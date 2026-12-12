@@ -938,7 +938,8 @@ html.is-dark .appbar .theme-btn .i-sun, html.is-dark .spill .ptheme .i-sun { dis
 .appbar .nav-btn { display: none; flex: none; width: 34px; height: 32px; place-items: center; padding: 0; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.3); color: var(--on-maroon); border-radius: 6px; cursor: pointer; }
 /* ten nav links: tighter spacing from 1320px up (they fill the capped bar); below 1320px they no longer fit in one row, so they fold into the menu button
    (instructor, Dec 2026: every link stays reachable instead of scrolling out of sight) */
-@media (min-width: 1320px) { .appbar-in { gap: 12px; } .appbar nav a { padding: 8px 6px; } }
+@media (min-width: 1320px) { .appbar-in { gap: 12px; } }
+@media (min-width: 1320px) and (max-width: 1399px) { .appbar nav a { padding: 8px 6px; } }   /* from 1400px the items keep 8px 12px, the same spacing as the AI Atlas page */
 @media (max-width: 1319px) {
   .appbar-in { gap: 12px; }
   .appbar .nav-btn { display: grid; }
