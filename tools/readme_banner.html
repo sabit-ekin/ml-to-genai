@@ -9,7 +9,7 @@
 <style>
   html, body { margin: 0; }
   body { width: 100vw; height: 100vh; overflow: hidden; position: relative;
-         background: linear-gradient(100deg, #3f0000 0%, #500000 45%, #6a1414 100%); font-family: "Open Sans", Arial, sans-serif; color: #fff; }
+         background: #500000; font-family: "Open Sans", Arial, sans-serif; color: #fff; }
   svg.net { position: absolute; top: 0; height: 100%; opacity: .13; }
   .wrap { position: absolute; inset: 0; display: flex; align-items: center; gap: calc(var(--u) * 3.4); padding-left: calc(var(--u) * 5.4); }
   .ico { flex: none; width: calc(var(--u) * 11); height: calc(var(--u) * 11); }
@@ -19,6 +19,16 @@
   .pills { display: flex; gap: calc(var(--u) * .8); }
   .pills span { font-weight: 600; font-size: calc(var(--u) * 1.15); padding: calc(var(--u) * .45) calc(var(--u) * 1); border-radius: 999px;
                 background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.28); }
+  svg.net { color: #fff; }
+  /* background options: add ?bg=gradient|light|charcoal to the file URL (default: solid maroon, chosen by the instructor, Dec 2026) */
+  body.bg-gradient { background: linear-gradient(100deg, #3f0000 0%, #500000 45%, #6a1414 100%); }
+  body.bg-charcoal { background: #1e1e23; }
+  body.bg-light { background: #f6f3ee; color: #2a2a2a; }
+  body.bg-light h1 { color: #500000; }
+  body.bg-light .eyebrow { color: #9a6b00; }
+  body.bg-light .pills span { background: #fff; border-color: rgba(80,0,0,.35); color: #500000; }
+  body.bg-light svg.net { color: #500000; opacity: .1; }
+  body.bg-light .ico rect { fill: #500000; } body.bg-light .ico g[fill] { fill: #fff; } body.bg-light .ico g[stroke] { stroke: rgba(255,255,255,.7); }
 </style></head>
 <body>
 <svg class="net" id="net" aria-hidden="true"></svg>
@@ -32,6 +42,7 @@
   </div>
 </div>
 <script>
+  const bg = new URLSearchParams(location.search).get('bg'); if (bg) document.body.classList.add('bg-' + bg);
   // one size unit = 1% of the shorter scale, so both image sizes share the layout
   const W = innerWidth, H = innerHeight, u = W < 1500 ? 14.8 : 20;   // banner 1920x540: 20px; social preview 1280x640: 14.8px
   document.documentElement.style.setProperty('--u', u + 'px');
@@ -41,8 +52,8 @@
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.style.left = 0; svg.style.width = W + 'px';
   const pts = layers.map((n, l) => Array.from({ length: n }, (_, i) => [x0 + l * dx, H * (.12 + .76 * (i + .5) / n) + (l % 2 ? -H * .04 : 0)]));
   for (let l = 0; l < pts.length - 1; l++) for (const p of pts[l]) for (const q of pts[l + 1]) {
-    const e = document.createElementNS(NS, 'line'); Object.entries({ x1: p[0], y1: p[1], x2: q[0], y2: q[1], stroke: '#fff', 'stroke-width': 2 }).forEach(([k, v]) => e.setAttribute(k, v)); svg.appendChild(e);
+    const e = document.createElementNS(NS, 'line'); Object.entries({ x1: p[0], y1: p[1], x2: q[0], y2: q[1], stroke: 'currentColor', 'stroke-width': 2 }).forEach(([k, v]) => e.setAttribute(k, v)); svg.appendChild(e);
   }
-  pts.flat().forEach(([x, y]) => { const c = document.createElementNS(NS, 'circle'); c.setAttribute('cx', x); c.setAttribute('cy', y); c.setAttribute('r', H * .03); c.setAttribute('fill', '#fff'); svg.appendChild(c); });
+  pts.flat().forEach(([x, y]) => { const c = document.createElementNS(NS, 'circle'); c.setAttribute('cx', x); c.setAttribute('cy', y); c.setAttribute('r', H * .03); c.setAttribute('fill', 'currentColor'); svg.appendChild(c); });
 </script>
 </body></html>
