@@ -223,9 +223,11 @@
     const chFirst = c && c.sections ? (c.readySecs[0] || c.sections[0]) : null;   // the chapter chip opens the chapter's first section
     $('crumb').innerHTML = `<a class="cr-home" href="#home" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg></a>${crSep}`
       + `<a class="cr-ch" style="--pc:var(${pCol})" title="${esc(chTxt)}: go to its start" href="${chFirst ? secHash(chFirst, slides) : '#lecture-' + n + (slides ? '-slides' : '')}"${chFirst ? ` data-start="${esc(chFirst.pid)}"` : ''}${s ? '' : ' aria-current="page"'}><b>Ch ${n}</b><span>${esc(c ? c.title : '')}</span></a>`
-      + (s ? `${crSep}<a class="cr-sec" title="${esc(secTxt)}: go to its start" href="${secHash(s, slides)}" data-start="${esc(s.pid)}" aria-current="page"><b>${esc(s.pid)}</b><span>${esc(s.title)}</span></a>` : '');
+      + (s ? `${crSep}<a class="cr-sec" title="${esc(secTxt)}: go to its start" href="${secHash(s, slides)}" data-start="${esc(s.pid)}" aria-current="page"><b>${esc(s.pid)}</b><span>${esc(s.title)}</span></a>${crSep}<button type="button" class="cr-sub" id="otpBtn" aria-expanded="false" aria-controls="otp" hidden><b></b><span></span></button>` : '');
     $('crumb').title = ['Home', chTxt, secTxt].filter(Boolean).join(' / ');
     const pid = s ? s.pid : 'ch' + n;
+    openOnPage(false);
+    if (lecN === pid) syncOtpBtn();      // same section (Notes/Slides switch): the chip was just redrawn; a new section sets it in renderOnPage
     if (lecN !== pid || loadFailed === pid) {   // a section whose file or scripts failed loads again when reopened
       lecN = pid; sec = s; loadFailed = null;
       const tok = ++loadTok;
@@ -531,16 +533,43 @@
     renderOnPage();
   }
 
-  // "On this page": the subsections of the open section, in a column on the right (or a menu above the
-  // section on narrower screens). The subsection being read is highlighted while you scroll.
-  let otpIO = null;
+  // "On this page": the subsections of the open section, in a list that opens from the last breadcrumb chip (or, on
+  // phones, a menu above the section). The chip and the list follow the subsection being read.
+  let otpIO = null, otpCur = null;   // otpCur: the subsection being read
+  function syncOtpBtn() {
+    const b = $('otpBtn'); if (!b) return;
+    b.hidden = $('otp').hidden;
+    const no = otpCur ? otpCur.dataset.no : '', t = otpCur ? otpCur.dataset.toc || otpCur.dataset.title : 'On this page';
+    b.children[0].textContent = no; b.children[1].textContent = t;
+    b.title = (otpCur ? no + ' ' + t + ': ' : '') + 'all subsections on this page';
+    b.setAttribute('aria-label', 'On this page' + (otpCur ? ', now at ' + no + ' ' + t : ''));
+  }
+  function openOnPage(on, refocus) {
+    const rail = $('otp'), b = $('otpBtn');
+    if (!on && !rail.classList.contains('open')) return;
+    rail.classList.toggle('open', on);
+    if (b) b.setAttribute('aria-expanded', String(on));
+    if (on && b) {
+      const bar = rail.parentNode.getBoundingClientRect(), x = b.getBoundingClientRect().left - bar.left;
+      rail.style.left = Math.max(0, Math.min(x, bar.width - rail.offsetWidth)) + 'px';
+      const l = rail.querySelector('.otp-l'), a = l.querySelector('a.on') || l.querySelector('a');
+      if (a) { l.scrollTop += a.getBoundingClientRect().top - l.getBoundingClientRect().top - l.clientHeight / 3; a.focus({ preventScroll: true }); }
+    } else if (refocus && b) b.focus({ preventScroll: true });
+  }
+  $('crumb').addEventListener('click', e => { if (e.target.closest('#otpBtn')) openOnPage(!$('otp').classList.contains('open')); });
+  $('otp').addEventListener('click', e => { if (e.target.closest('a')) openOnPage(false); });
+  document.addEventListener('click', e => { if (!e.target.closest('#otp, #otpBtn')) openOnPage(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('otp').classList.contains('open')) { e.stopPropagation(); openOnPage(false, true); } }, true);
+  $('otp').addEventListener('focusout', e => { if (e.relatedTarget && !e.relatedTarget.closest('#otp, #otpBtn')) openOnPage(false); });
+  addEventListener('resize', () => openOnPage(false));
   function renderOnPage() {
     if (otpIO) { otpIO.disconnect(); otpIO = null; }
     const subs = units.filter(u => u.dataset.level === '2');
     const rail = $('otp'), menu = $('otpM');
-    if (!sec || !subs.length) { rail.hidden = true; menu.hidden = true; return; }
+    otpCur = null;
+    if (!sec || !subs.length) { rail.hidden = true; menu.hidden = true; syncOtpBtn(); return; }
     const list = subs.map(u => `<a href="#" data-u="${esc(u.dataset.id)}"><span class="tn">${esc(u.dataset.no)}</span><span>${esc(u.dataset.toc || u.dataset.title)}</span></a>`).join('');
-    rail.innerHTML = `<div class="otp-prog" id="otpProg" hidden></div><div class="otp-h">On this page</div><div class="otp-l">${list}</div><a href="#" class="otp-top">Back to top</a>`;
+    rail.innerHTML = `<div class="otp-h">On this page</div><div class="otp-l">${list}</div><a href="#" class="otp-top">Back to top</a><div class="otp-prog" id="otpProg" hidden></div>`;
     menu.innerHTML = `<summary><span class="otp-h">On this page</span><span class="otp-cur"></span></summary><div class="otp-l">${list}</div>`;
     rail.hidden = false; menu.hidden = false; menu.open = false;
     const links = [...rail.querySelectorAll('.otp-l a'), ...menu.querySelectorAll('.otp-l a')];
@@ -554,14 +583,14 @@
       const k = subs.findIndex(u => u.dataset.id === id);
       links.forEach(a => { const j = subs.findIndex(u => u.dataset.id === a.dataset.u); a.classList.toggle('on', j === k); a.classList.toggle('done', k >= 0 && j < k); });
       const u = subs[k]; menu.querySelector('.otp-cur').textContent = u ? u.dataset.no + ' ' + u.dataset.title : '';
-      const on = rail.querySelector('.otp-l a.on'); if (on && rail.scrollHeight > rail.clientHeight) { const r = on.getBoundingClientRect(), b = rail.getBoundingClientRect(); if (r.top < b.top + 40 || r.bottom > b.bottom - 40) rail.scrollTop += r.top - b.top - b.height / 3; }
+      otpCur = u || null; syncOtpBtn();
     };
-    renderOtpProg();
+    renderOtpProg(); syncOtpBtn();
     otpIO = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting && !slides) mark(e.target.dataset.level === '2' ? e.target.dataset.id : e.target.classList.contains('py') ? (units.find(x => x.classList.contains('py') && x.dataset.level === '2') || {}).dataset?.id : null); }), { rootMargin: '-15% 0px -75% 0px' });
     units.forEach(u => otpIO.observe(u));
   }
 
-  // Progress in the right column of a section (only while progress is on): this section, its chapter, the course.
+  // Progress at the end of the On this page list (only while progress is on): this section, its chapter, the course.
   function renderOtpProg() {
     const box = $('otpProg'); if (!box) return;
     if (!progOn || !sec) { box.hidden = true; box.innerHTML = ''; return; }

@@ -685,9 +685,27 @@ html.slides .ex-tog { display: none; }
 html.slides .example { margin: .3em 0 .5em; }
 html.printing .example > .ex-sol { display: grid !important; visibility: visible !important; }
 html.printing .ex-tog { display: none !important; }
-/* On this page (subsections of the open section): right column on wide screens, menu above the section otherwise */
+/* On this page (instructor's pick A, Dec 2026: one nav on the left, nothing on the right): the last breadcrumb chip names the
+   subsection being read and opens the list of all of them. The chip has a fixed width, so the section name next to it does not
+   change length while you scroll. On phones the bar scrolls away, so the list is a menu above the section (.otp-m) instead. */
 .otp, .otp-m { font: 500 13px/1.35 var(--ui); }
-.otp { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 54px); align-self: start; max-height: calc(100vh - 54px); overflow: auto; padding-block: 22px; display: none; }
+.crumb .cr-sub { flex: 0 0 232px; width: 232px; display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 11px 0 9px; border-radius: 6px; border: 1px solid var(--maroon); background: var(--surface); color: var(--ink); font: 600 13px var(--ui); text-align: left; cursor: pointer; transition: background-color .15s; }
+.crumb .cr-sub b { flex: none; font: 600 11.5px/1 var(--mono); color: var(--maroon-ink); }
+.crumb .cr-sub b:empty { display: none; }
+.crumb .cr-sub span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crumb .cr-sub::after { content: ""; flex: none; width: 6px; height: 6px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); }
+.crumb .cr-sub[aria-expanded="true"]::after { transform: translateY(2px) rotate(225deg); }
+.crumb .cr-sub:hover, .crumb .cr-sub[aria-expanded="true"] { background: var(--maroon-soft); }
+.crumb .cr-sub[hidden], .crumb .cr-sep:has(+ .cr-sub[hidden]), html.slides .crumb .cr-sub, html.slides .crumb .cr-sep:has(+ .cr-sub) { display: none; }
+html:not(.slides) .crumb:has(.cr-sub:not([hidden])) .cr-ch { flex: none; min-width: 0; padding-right: 4px; }
+html:not(.slides) .crumb:has(.cr-sub:not([hidden])) .cr-ch span { display: none; }
+@container (max-width: 600px) { .crumb .cr-sub { flex-basis: 176px; width: 176px; } }
+@container (max-width: 440px) { .crumb .cr-sub { flex-basis: 150px; width: 150px; } }
+.otp { display: none; position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; width: 370px; max-width: 100%; max-height: min(660px, calc(100vh - 190px)); padding: 14px 14px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 18px 44px -20px rgba(0,0,0,.45); }
+.otp.open:not([hidden]) { display: flex; flex-direction: column; }
+.otp > * { flex: none; }
+.otp > .otp-l { flex: 0 1 auto; min-height: 0; overflow: auto; }
+html:not(.slides) #chap .unit { scroll-margin-top: var(--topbars, 120px); }
 .otp-h { font: 600 12px var(--head); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2); }
 .otp > .otp-h { display: block; margin: 0 0 8px 12px; }
 .otp-l { display: grid; }
@@ -698,10 +716,12 @@ html.printing .ex-tog { display: none !important; }
   .otp-l a { grid-column: 1 / -1; grid-template-columns: subgrid; }
 }
 .otp-l a .tn { font: 600 11px var(--mono); padding-top: 1px; white-space: nowrap; }
+.otp-l a:focus-visible { outline-offset: -2px; }
+.otp-m > summary .otp-h { white-space: nowrap; }
 .otp-l a:hover { color: var(--ink); background: var(--sunk); }
 .otp-l a.done { color: var(--ink); }
 .otp-l a.on { color: var(--maroon-ink); font-weight: 700; border-left-color: var(--maroon); background: var(--maroon-soft); }
-.otp-top { display: inline-block; margin: 12px 0 0 12px; font: 600 12px var(--ui); color: var(--ink-2); }
+.otp-top { align-self: flex-start; margin: 10px 0 0 12px; font: 600 12px var(--ui); color: var(--ink-2); }
 .otp-m { margin: 12px 0 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
 .otp-m > summary { display: flex; align-items: baseline; gap: 10px; padding: 8px 12px; cursor: pointer; list-style: none; }
 .otp-m > summary::-webkit-details-marker { display: none; }
@@ -709,11 +729,10 @@ html.printing .ex-tog { display: none !important; }
 .otp-m[open] > summary::after { content: "▴"; }
 .otp-m .otp-cur { font-weight: 600; color: var(--maroon-ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .otp-m .otp-l { padding: 0 8px 10px; max-height: 50vh; overflow: auto; }
-@media (min-width: 1300px) {
-  .lec:has(> .otp:not([hidden])) { max-width: 1600px; grid-template-columns: 250px minmax(0, 1fr) 220px; gap: 36px; }
-  .otp { display: block; }
-  .otp-m { display: none; }
-}
+@media (min-width: 761px) { .otp-m { display: none; } }
+@media (max-width: 760px) { .otp.open:not([hidden]), .crumb .cr-sub, .crumb .cr-sep:has(+ .cr-sub) { display: none; } }
+/* the reading column: centered in the space the right column used to take */
+@media (min-width: 901px) { html:not(.slides):not(.printing) .chap { max-width: 1000px; margin-inline: auto; } }
 html.slides .otp, html.slides .otp-m { display: none !important; }
 /* instructor details: home page line, home page card, site footer */
 .home .who { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; font: 500 14.5px var(--ui); color: var(--ink-2); flex-wrap: wrap; }
@@ -1024,8 +1043,8 @@ html.is-dark .appbar .theme-btn .i-sun, html.is-dark .spill .ptheme .i-sun { dis
 .pc-ch .pc-b { grid-column: 2 / -1; height: 4px; margin-top: 3px; background: var(--sunk); border-radius: 2px; overflow: hidden; }
 .pc-ch .pc-b i { display: block; height: 100%; background: var(--pc); }
 .pc-ch.done .pc-b i { background: var(--good); }
-/* progress under "On this page" in a section */
-.otp-prog { margin: 0 0 18px 12px; padding-bottom: 14px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--ink-2); }
+/* progress at the end of the "On this page" list */
+.otp-prog { margin: 10px 0 0; padding: 10px 12px 0; border-top: 1px solid var(--line); font-size: 12px; color: var(--ink-2); }
 .otp-prog[hidden] { display: none; }
 .otp-prog .otp-h { display: block; margin-bottom: 6px; }
 .otp-prog p { margin: 8px 0 0; }
@@ -1784,11 +1803,11 @@ a.pg-card:hover { transform: translateY(-2px); border-color: var(--p-blue); }
             <div class="note" id="psNote">Printing and downloads work on the course website and the local copy. The Claude-hosted preview blocks them.</div>
           </div>
         </div>
+        <nav class="otp" id="otp" aria-label="On this page" hidden></nav>
       </div>
       <details class="otp-m" id="otpM" hidden></details>
       <div class="stagewrap"><article class="chap" id="chap"></article></div>
     </div>
-    <aside class="otp" id="otp" aria-label="On this page" hidden></aside>
   </div>
 </div>
 
