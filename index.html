@@ -154,18 +154,44 @@ table.sched { width: 100%; border-collapse: collapse; min-width: 620px; }
 @media (max-width: 980px) { .home { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---------- lecture: notes layout ---------- */
-.lec { max-width: 1400px; margin: 0 auto; display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 40px; padding-block: 0 80px; }
-.lec > * { min-width: 0; }
-.side-nav { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 54px); align-self: start; max-height: calc(100vh - 54px); overflow: auto; padding-block: 22px; }
-.side-nav .m { font: 600 12px var(--head); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2); margin: 16px 0 6px; }
-.side-nav a { display: flex; gap: 8px; padding: 6px 10px; border-radius: 4px; color: var(--ink); text-decoration: none; font-weight: 600; font-size: 14px; }
-.side-nav a span { font: 600 12px var(--mono); color: var(--ink-2); min-width: 18px; }
-.side-nav a.cur { background: var(--maroon-soft); color: var(--maroon-ink); }
-.side-nav .lock { color: var(--ink-2); opacity: .9; }
-.side-nav .toc { margin: 4px 0 6px 28px; border-left: 2px solid var(--line); }
-.side-nav .toc a { font-weight: 600; font-size: 13px; color: var(--ink-2); padding: 4px 10px; border-radius: 0; margin-left: -2px; border-left: 2px solid transparent; }
-.side-nav .toc a.on { color: var(--maroon-ink); border-left-color: var(--maroon-ink); }
-@media (max-width: 900px) { .lec { grid-template-columns: minmax(0, 1fr); } .side-nav { display: none; } }
+.lec { max-width: 1400px; margin: 0 auto; padding-block: 0 80px; }
+/* Contents panel of the notes (instructor, Dec 2026): the slides' drawer, brought to the notes. A tab on the left edge (a
+   button in the breadcrumb where the margin is too narrow for the tab) opens it over the page and it hides after a pick;
+   the pin docks it beside the page. The rows share the drawer's classes (.odh, .ods, .odl, .odc, .odsec, .odi). */
+:root { --navw: 310px; }
+.side-nav { display: flex; flex-direction: column; position: fixed; left: 0; top: calc(env(safe-area-inset-top, 0px) + 54px); bottom: 0; z-index: 27; width: min(var(--navw), 88vw); padding-left: env(safe-area-inset-left, 0px); background: var(--surface); border-right: 1px solid var(--line); box-shadow: 0 10px 40px -12px rgba(0,0,0,.45); transform: translateX(-104%); visibility: hidden; transition: transform .22s ease, visibility 0s linear .22s; }
+html.navopen .side-nav { transform: none; visibility: visible; transition: transform .22s ease; }
+.side-nav .odh b { flex: 1; }
+.side-nav .odi { grid-template-columns: 4.2em minmax(0, 1fr); }
+.side-nav .odi .on { white-space: nowrap; }
+.side-nav .odp { display: flex; align-items: center; gap: 8px; }
+.side-nav .nrev { margin-left: auto; font: 600 10.5px/1.6 var(--ui); letter-spacing: 0; text-transform: none; color: var(--pc); text-decoration: none; border: 1px solid currentColor; border-radius: 999px; padding: 0 .6em; white-space: nowrap; }
+.side-nav .nrev:hover { background: var(--surface); }
+.side-nav .tick { font-style: normal; color: var(--good); font-weight: 700; }
+.side-nav :is(.odi, .odsec, summary):focus-visible { outline-offset: -2px; }
+.sn-pin { width: 30px; height: 28px; margin-right: 4px; padding: 0; display: grid; place-items: center; border: 1px solid transparent; border-radius: 6px; background: none; color: inherit; cursor: pointer; }
+.sn-pin svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sn-pin:hover { border-color: currentColor; }
+.sn-pin[aria-pressed="true"] { background: var(--on-maroon); color: var(--maroon); }
+.sn-pin[aria-pressed="true"] svg { fill: currentColor; }
+.side-nav .odh button:focus-visible { outline: 2px solid var(--on-maroon); outline-offset: 1px; }
+.sn-tab { display: grid; place-items: center; position: fixed; left: 0; top: calc(50% - 120px); z-index: 14; width: 34px; height: 62px; padding: 0; border: 1px solid rgba(255,255,255,.35); border-left: 0; border-radius: 0 12px 12px 0; background: color-mix(in srgb, var(--maroon) 60%, transparent); color: #fff; opacity: .85; cursor: pointer; transition: opacity .25s, background-color .2s; }
+.sn-tab:hover, .sn-tab:focus-visible { opacity: 1; background: color-mix(in srgb, var(--maroon) 85%, transparent); }
+.sn-tab svg { width: 22px; height: 22px; filter: drop-shadow(0 1px 1px rgba(0,0,0,.45)); }
+.crumb .cr-nav { display: none; flex: none; width: 34px; height: 30px; place-items: center; padding: 0; border: 1px solid var(--maroon); border-radius: 6px; background: var(--maroon); color: var(--on-maroon); cursor: pointer; }
+.crumb .cr-nav svg { width: 19px; height: 19px; }
+@media (max-width: 1100px) { .sn-tab { display: none; } html:not(.slides) .crumb .cr-nav { display: grid; } }
+@media (max-width: 900px) { .sn-pin { display: none; } }
+@media screen and (min-width: 901px) {
+  html.navpin:not(.slides):not(.printing) .side-nav { box-shadow: none; }
+  html.navpin:not(.slides):not(.printing) :is(#v-lecture, #v-lecture:not([hidden]) ~ .sitefoot) { padding-left: calc(var(--navw) + 28px); }
+  html.navpin:not(.slides):not(.printing) .dock { left: calc(50% + var(--navw) / 2); }
+  html.navpin:not(.slides) :is(.sn-tab, .crumb .cr-nav) { display: none; }
+}
+/* docked in a narrower window: the panel already shows the subsection, so its breadcrumb chip leaves the room to the section name */
+@media screen and (min-width: 901px) and (max-width: 1240px) { html.navpin:not(.slides) .crumb :is(.cr-sub, .cr-sep:has(+ .cr-sub)) { display: none; } }
+html.slides .sn-tab { display: none; }
+@media (prefers-reduced-motion: reduce) { .side-nav, html.navopen .side-nav { transition: none; } }
 
 .lecbar { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 54px); z-index: 15; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 10px; padding-block: 9px; flex-wrap: wrap; }
 .crumb { font: 600 13px var(--ui); color: var(--ink-2); margin-right: auto; min-width: 0; display: flex; align-items: center; gap: 3px; white-space: nowrap; }
@@ -231,8 +257,6 @@ html:not(.slides) .unit.py:not(.pyfirst) > .pyhead { display: none; }
 .unit.section-head { padding-top: 2.4em; }
 .unit.section-head > h2 { font-size: 2.15em; border-bottom: 3px solid var(--maroon); padding-bottom: .25em; }
 .unit.section-head > p { font: italic 400 1.08em/1.5 var(--read); color: var(--ink-2); }
-.side-nav .toc a .tn { font: 600 11px var(--mono); color: inherit; opacity: .8; margin-right: 6px; }
-.side-nav .toc a.lv2 { padding-left: 22px; font-weight: 500; }
 .unit h2 { font: 600 1.75em/1.15 var(--head); font-variant-caps: small-caps; letter-spacing: .03em; margin: .6em 0 .45em; scroll-margin-top: 120px; text-wrap: balance; }
 .unit h2 .no { color: var(--maroon-ink); margin-right: .35em; }
 .unit p, .unit li { font: 400 1.06em/1.7 var(--read); }
@@ -649,19 +673,6 @@ html.slides .slidefoot { position: absolute; left: 0; right: 0; bottom: 0; displ
 .overview .ot-in { position: absolute; top: 0; left: 0; transform-origin: 0 0; pointer-events: none; box-shadow: none !important; border-radius: 0 !important; }
 .overview .ot-l { font: 600 12.5px/1.35 var(--ui); }
 .overview .ot-l b { font: 700 12px var(--mono); color: var(--maroon-ink); margin-right: .35em; }
-/* sidebar: one card per part (instructor's pick N2) */
-.side-nav .ncard { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin: 0 0 12px; }
-.side-nav .nh { background: color-mix(in srgb, var(--pc) var(--txk), #000); color: var(--surface); font: 600 12px var(--head); letter-spacing: .12em; text-transform: uppercase; padding: 6px 12px; }
-.side-nav .ncard > a[data-ch] { border-radius: 0; padding: 8px 12px; border-top: 1px solid var(--line); }
-.side-nav .ncard > .nh + a[data-ch] { border-top: 0; }
-.side-nav .ncard > a[data-ch].cur { background: color-mix(in srgb, var(--pc) 14%, var(--surface)); color: var(--ink); }
-.side-nav .ncard .secs { margin: 0; border-left: 0; background: color-mix(in srgb, var(--pc) 14%, var(--surface)); padding: 0 8px 8px 22px; }
-.side-nav .ncard .secs a.sec { margin-left: 0; border-left: 0; border-radius: 5px; }
-.side-nav .ncard .secs a.sec.on { background: var(--surface); box-shadow: inset 3px 0 0 var(--pc), 0 1px 0 var(--line); color: var(--ink); }
-.side-nav .ncard .secs a.sec:hover:not(.lock) { background: color-mix(in srgb, var(--surface) 60%, transparent); }
-.side-nav .ncard .secs .toc { margin: 2px 0 4px 30px; border-left-color: color-mix(in srgb, var(--maroon-ink) 25%, transparent); }
-.side-nav a span.tl { font: inherit; color: inherit; min-width: 0; }
-.side-nav .tick { font-style: normal; color: var(--good); font-weight: 700; }
 
 /* worked examples (instructor's pick E2): problem first, numbered, solution behind a button; in slides the solution is the next click */
 .example { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); margin: .6em 0 1em; overflow: hidden; }
@@ -1259,9 +1270,6 @@ div.practice .btn.primary { background: var(--maroon); border-color: var(--maroo
 .pz-m.r { color: var(--good); } .pz-m.h { color: var(--p-gold); } .pz-m.w { color: var(--warn); }
 .pz-prompt { white-space: pre-wrap; font: .8em/1.5 var(--mono); background: var(--sunk); border-radius: 6px; padding: .5em .7em; max-height: 9em; overflow: auto; }
 .pz-print { display: none; }
-.side-nav .nh:has(.nrev) { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-.side-nav .nh .nrev { margin-left: auto; font: 600 10.5px/1.6 var(--ui); letter-spacing: 0; text-transform: none; color: var(--surface); text-decoration: none; border: 1px solid currentColor; border-radius: 999px; padding: 0 .6em; opacity: .9; white-space: nowrap; }
-.side-nav .nh .nrev:hover { opacity: 1; background: color-mix(in srgb, var(--surface) 20%, transparent); }
 #v-review div.practice { margin-top: 2em; }
 @container (max-width: 560px) { .pz-ord, .pz-bins { grid-template-columns: minmax(0, 1fr); } .pz-bin { min-height: 3em; } .pz-est { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 560px) { .pz-ord, .pz-bins { grid-template-columns: minmax(0, 1fr); } .pz-bin { min-height: 3em; } .pz-est { grid-template-columns: minmax(0, 1fr); } .pz-card { padding: .7em .7em .3em; } }
@@ -1368,18 +1376,7 @@ html.slides .unit > h2, html.slides .unit > h1 { padding-right: 0; }
 .unit table.tbl { border-collapse: collapse; width: 100%; font: 400 .9em/1.4 var(--ui); background: var(--surface); }
 .unit table.tbl th, .unit table.tbl td { border: 1px solid var(--line); padding: .4em .6em; text-align: left; vertical-align: top; }
 .unit table.tbl th { background: var(--sunk); font-weight: 700; }
-/* chapters > sections in the sidebar, references, simulation index, read-only code */
-.side-nav .secs { margin: 2px 0 8px 14px; border-left: 2px solid var(--line); }
-.side-nav a.tog::after { content: ""; flex: none; width: .42em; height: .42em; margin-left: auto; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); opacity: .55; transition: transform .15s; align-self: center; }
-.side-nav a.tog.open::after { transform: rotate(45deg); }
-.side-nav .secs a.sec { font-size: 13px; font-weight: 600; color: var(--ink); padding: 5px 8px; border-radius: 0 4px 4px 0; margin-left: -2px; border-left: 2px solid transparent; gap: 6px; }
-.side-nav .secs a.sec .tn { font: 600 11px var(--mono); color: var(--ink-2); min-width: 26px; }
-.side-nav .secs a.sec.on { color: var(--maroon-ink); border-left-color: var(--maroon-ink); background: var(--maroon-soft); }
-.side-nav .secs a.sec.lock { color: var(--ink-2); opacity: .9; cursor: default; }
-.side-nav .secs .toc { margin: 0 0 4px 30px; }
-.side-nav .toc a .tn, .side-nav .secs a.sec .tn { flex: none; }
-.side-nav .toc a.lv2 .tn { min-width: 3.4em; }
-.side-nav .secs .toc a.lv2 { padding-left: 8px; }
+/* references, simulation index, read-only code */
 ol.refs { margin: .4em 0 0; padding-left: 1.4em; display: grid; gap: .45em; }
 ol.refs li { font: 400 .92em/1.5 var(--ui); }
 /* Phone widths: nothing in a section may widen the page. Long inline code, links
@@ -1465,7 +1462,7 @@ html.print-no-code .cell, html.print-no-code .exercise .cell, html.print-no-code
 html.print-solutions .exercise .print-sol { display: block; }
 @media print {
   html, body { background: #fff !important; }
-  body::before, .appbar, .side-nav, .otp, .otp-m, .sitefoot, .lecbar, .dock, .spk, .tip, .search, .overview, .sarrow, .otab, .odrawer, .sprog, .timer, .spot, .blank, .menu, .spill { display: none !important; }
+  body::before, .appbar, .side-nav, .sn-tab, .otp, .otp-m, .sitefoot, .lecbar, .dock, .spk, .tip, .search, .overview, .sarrow, .otab, .odrawer, .sprog, .timer, .spot, .blank, .menu, .spill { display: none !important; }
   /* the full-window slide view is pinned to the screen and one slide tall: undo that so every slide prints on its own page */
   html.slides .stagewrap { position: static !important; height: auto !important; display: block !important; padding: 0 !important; background: none !important; }
   html.slides .chap { height: auto !important; overflow: visible !important; box-shadow: none !important; border-radius: 0 !important; }
@@ -1761,7 +1758,13 @@ a.pg-card:hover { transform: translateY(-2px); border-color: var(--p-blue); }
 <!-- LECTURE -->
 <div id="v-lecture" class="gut view" hidden>
   <div class="lec">
-    <nav class="side-nav" aria-label="Lectures" id="sideNav"></nav>
+    <button type="button" class="sn-tab" id="snTab" aria-label="Contents" title="Contents (M)" aria-controls="sideNav" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5 H13 M3 12 H13 M3 17.5 H13 M17 8 L21 12 L17 16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <nav class="side-nav" aria-label="Contents" id="sideNav">
+      <div class="odh"><b>Contents</b><button type="button" class="sn-pin" id="snPin" aria-label="Keep the contents open" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4.5l-4 4-4 1.5-1.5 1.5 7 7 1.5-1.5 1.5-4 4-4"/><path d="M9 15l-4.5 4.5M14.5 4L20 9.5"/></svg></button><button type="button" class="odx" id="snClose" aria-label="Close contents" title="Close (M)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 L8 12 L15 19" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+      <div class="ods"><input id="snSearch" type="search" placeholder="Search sections and subsections" aria-label="Search the contents"></div>
+      <div class="odl" id="snList"></div>
+      <div class="odnone" id="snNone" hidden>No matching section</div>
+    </nav>
     <div style="min-width:0">
       <div class="lecbar">
         <span class="crumb" id="crumb"></span>
