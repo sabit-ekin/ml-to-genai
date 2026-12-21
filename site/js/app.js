@@ -194,6 +194,12 @@
     units.forEach((u, i) => { if (u.offsetParent && u.getBoundingClientRect().top <= line) k = i; });
     return k;
   }
+  // Height of the bars that stay on top in the notes, so a jump lands below them (CSS --topbars on every unit).
+  function setTopBars() {
+    let h = 0;
+    document.querySelectorAll('.appbar, .lecbar').forEach(b => { if (b.offsetParent !== null && getComputedStyle(b).position === 'sticky') h += b.offsetHeight; });
+    root.style.setProperty('--topbars', (h || 54) + 12 + 'px');
+  }
   // the unit a search result asked for (set by jumpTo), read once and cleared, so it never fires on a later page
   function takeJump() {
     let id = null;
@@ -226,7 +232,7 @@
       + (s ? `${crSep}<a class="cr-sec" title="${esc(secTxt)}: go to its start" href="${secHash(s, slides)}" data-start="${esc(s.pid)}" aria-current="page"><b>${esc(s.pid)}</b><span>${esc(s.title)}</span></a>${crSep}<button type="button" class="cr-sub" id="otpBtn" aria-expanded="false" aria-controls="otp" hidden><b></b><span></span></button>` : '');
     $('crumb').title = ['Home', chTxt, secTxt].filter(Boolean).join(' / ');
     const pid = s ? s.pid : 'ch' + n;
-    openOnPage(false); openSideNav(navDocked());
+    openOnPage(false); openCrumbMenu(null); setCrumbMenus(chTxt, secTxt); openSideNav(navDocked());
     if (lecN === pid) syncOtpBtn();      // same section (Notes/Slides switch): the chip was just redrawn; a new section sets it in renderOnPage
     if (lecN !== pid || loadFailed === pid) {   // a section whose file or scripts failed loads again when reopened
       lecN = pid; sec = s; loadFailed = null;
@@ -256,18 +262,18 @@
       if (cur >= units.length || cur < 0) cur = 0;
       if (!slides) {
         const target = takeJump();
-        if (target) setTimeout(() => target.scrollIntoView(), 120); else window.scrollTo(0, 0);
+        if (target) setTimeout(() => { setTopBars(); target.scrollIntoView(); }, 120); else window.scrollTo(0, 0);
       }
     } else renderSideNav();
     // a search result in the open section (chosen from its slides) wins over the slide position the notes would restore
     const jumpU = switchTo === 'notes' ? takeJump() : null;
-    if (jumpU) requestAnimationFrame(() => jumpU.scrollIntoView());
+    if (jumpU) requestAnimationFrame(() => { setTopBars(); jumpU.scrollIntoView(); });
     if (switchTo === 'slides') cur = Math.max(0, Math.min(units.length - 1, fromUnit));
     if (slides) { sizeStage(); show(cur, switchTo === 'slides' ? 'all' : 'keep'); }
     else { units.forEach(u => { u.classList.remove('cur'); u.style.fontSize = ''; }); }
     if (switchTo === 'notes' && !jumpU && units[fromUnit]) {
       const u = units[fromUnit];
-      requestAnimationFrame(() => window.scrollTo({ top: u.getBoundingClientRect().top + scrollY - 120, behavior: 'auto' }));
+      requestAnimationFrame(() => { setTopBars(); u.scrollIntoView(); });
     }
     requestAnimationFrame(() => { redrawIn($('chap')); Ink.redrawAll(); });
     syncDock();
@@ -277,8 +283,9 @@
 
   // Breadcrumb chips go to the START (instructor, Nov 2026): the chapter chip to the top / first slide of the chapter's
   // first section, the section chip to the top / first slide of this section, also when you are already there.
-  $('crumb').addEventListener('click', e => {
-    const a = e.target.closest('a[data-start]'); if (!a) return;
+  // A plain click on these two chips opens a list instead (openCrumbMenu below); its current entry goes to the start.
+  const goStart = e => {
+    const a = e.target.closest('a[data-start]'); if (!a || e.defaultPrevented) return;
     const pid = a.dataset.start;
     if (pid === lecN && units.length) {
       e.preventDefault();
@@ -287,7 +294,58 @@
       return;
     }
     try { sessionStorage.setItem('slide-' + pid, '0'); } catch (err) { /* ignore */ }   // do not restore the last slide seen there
+  };
+
+  // Pull-down lists of the chapter chip (all chapters) and the section chip (this chapter's sections), in the notes
+  // and in the slides (instructor, Dec 2026).
+  let crumbOpen = null;   // the chip whose list is open
+  function setCrumbMenus(chTxt, secTxt) {
+    [['.cr-ch', chTxt, 'all chapters'], ['.cr-sec', secTxt, 'all sections of this chapter']].forEach(([q, now, what]) => {
+      const a = $('crumb').querySelector(q); if (!a) return;
+      a.title = now + ': ' + what;
+      a.setAttribute('role', 'button'); a.setAttribute('aria-label', now + ', open the list of ' + what);
+      a.setAttribute('aria-expanded', 'false'); a.setAttribute('aria-controls', 'crMenu');
+    });
+  }
+  function openCrumbMenu(chip, refocus) {
+    const box = $('crMenu'), was = crumbOpen;
+    if (!chip && !was) return;
+    if (was) was.setAttribute('aria-expanded', 'false');
+    crumbOpen = chip; box.hidden = !chip;
+    if (!chip) { if (refocus && was) was.focus({ preventScroll: true }); return; }
+    const ofCh = chip.classList.contains('cr-ch'), cn = +location.hash.split('-')[1], ch = chByN(cn);
+    const row = (no, title, to, on, tick) => `<a ${to ? `href="${secHash(to, slides)}" data-start="${esc(to.pid)}"` : 'class="off" aria-disabled="true"'}${on ? ' class="on" aria-current="page"' : ''}><span class="tn">${esc(no)}</span><span>${esc(title)}${tick ? ' <i class="tick" title="Read">✓</i>' : ''}${to ? '' : ' <small>soon</small>'}</span></a>`;
+    const rows = ofCh
+      ? PLAN.parts.flatMap(p => p.chapters).map(chByN).filter(Boolean).map(c => row(String(c.n), c.title, c.readySecs[0], c.n === cn))
+      : ((ch && ch.sections) || []).map(s => row(s.pid, s.title, s.ready ? s : null, sec && s.pid === sec.pid, Progress.has('read', s.pid)));
+    box.setAttribute('aria-label', ofCh ? 'Chapters' : 'Sections of chapter ' + cn);
+    box.innerHTML = `<div class="otp-h">${ofCh ? 'Chapters' : 'Chapter ' + cn + ' · sections'}</div><div class="otp-l">${rows.join('')}</div>`;
+    chip.setAttribute('aria-expanded', 'true');
+    const bar = box.parentNode.getBoundingClientRect(), x = chip.getBoundingClientRect().left - bar.left;
+    box.style.left = Math.max(0, Math.min(x, bar.width - box.offsetWidth)) + 'px';
+    const l = box.querySelector('.otp-l'), a = l.querySelector('a.on') || l.querySelector('a[href]');
+    if (a) { l.scrollTop += a.getBoundingClientRect().top - l.getBoundingClientRect().top - l.clientHeight / 3; a.focus({ preventScroll: true }); }
+  }
+  $('crumb').addEventListener('click', e => {
+    const a = e.target.closest('.cr-ch, .cr-sec');
+    if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;   // a new tab still opens from the chip
+    e.preventDefault(); openCrumbMenu(crumbOpen === a ? null : a);
   });
+  $('crumb').addEventListener('click', goStart);
+  $('crumb').addEventListener('keydown', e => { const a = e.target.closest('.cr-ch, .cr-sec'); if (a && e.key === ' ') { e.preventDefault(); e.stopPropagation(); a.click(); } });
+  $('crMenu').addEventListener('click', e => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; goStart(e); if (e.target.closest('a[href]')) openCrumbMenu(null); });
+  document.addEventListener('click', e => { if (crumbOpen && !e.target.closest('#crMenu, .cr-ch, .cr-sec')) openCrumbMenu(null); });
+  document.addEventListener('keydown', e => {
+    const box = crumbOpen ? $('crMenu') : $('otp').classList.contains('open') ? $('otp') : null;
+    if (!box) return;
+    if (e.key === 'Escape' && crumbOpen) { e.stopPropagation(); openCrumbMenu(null, true); }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      const l = [...box.querySelectorAll('.otp-l a[href]')], i = l.indexOf(document.activeElement);
+      if (l.length) { e.preventDefault(); e.stopPropagation(); l[Math.max(0, Math.min(l.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))].focus(); }
+    }
+  }, true);
+  $('crMenu').addEventListener('focusout', e => { if (e.relatedTarget && !e.relatedTarget.closest('#crMenu, .cr-ch, .cr-sec')) openCrumbMenu(null); });
+  addEventListener('resize', () => openCrumbMenu(null));
 
   // Outline: chapter > section (the unit with an <h2>) > subsection (<h3 class="sub">). Numbers are automatic.
   // Headings are numbered here. All units marked .py (everything after the take-aways) form ONE
@@ -326,7 +384,7 @@
       const no = el.querySelector('.secno'); if (no) no.textContent = units[k].dataset.no || '';
       el.setAttribute('role', 'link'); el.tabIndex = 0;
       el.setAttribute('aria-label', 'Go to ' + (units[k].dataset.no || '') + ' ' + (units[k].dataset.title || ''));
-      const go = e => { e.preventDefault(); e.stopPropagation(); if (slides) { show(k, 'all'); return; } const bar = (document.querySelector('.appbar') || {}).offsetHeight || 0; window.scrollTo({ top: units[k].getBoundingClientRect().top + scrollY - bar - 12, behavior: motion() ? 'smooth' : 'auto' }); };
+      const go = e => { e.preventDefault(); e.stopPropagation(); if (slides) { show(k, 'all'); return; } setTopBars(); units[k].scrollIntoView({ behavior: motion() ? 'smooth' : 'auto' }); };
       el.onclick = go; el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') go(e); };
     });
   }
@@ -508,9 +566,10 @@
     });
     chap.querySelectorAll('.course-py').forEach(p => coursePy().then(t => (p.textContent = t)));
     // looping animations (GIFs) show a still first: <img src="still.png" data-anim="anim.gif">. A Play / Pause
-    // button over the image swaps the two; with reduced motion there is no button and the still stays.
+    // button over the image swaps the two. Nothing moves until the student presses Play, so the button is there
+    // with reduced motion too.
     chap.querySelectorAll('img[data-anim]').forEach(img => {
-      if (G.reducedMotion() || img.dataset.animReady) return;
+      if (img.dataset.animReady) return;
       img.dataset.animReady = '1';
       const still = img.getAttribute('src'), host = img.closest('figure') || img.parentNode;
       host.classList.add('anim-host');
@@ -537,14 +596,16 @@
 
   // "On this page": the subsections of the open section, in a list that opens from the last breadcrumb chip (or, on
   // phones, a menu above the section). The chip and the list follow the subsection being read.
-  let otpIO = null, otpCur = null;   // otpCur: the subsection being read
+  let otpIO = null, otpCur = null, otpMark = null;   // otpCur: the subsection being read or shown; otpMark(id) sets it
   function syncOtpBtn() {
     const b = $('otpBtn'); if (!b) return;
     b.hidden = $('otp').hidden;
-    const no = otpCur ? otpCur.dataset.no : '', t = otpCur ? otpCur.dataset.toc || otpCur.dataset.title : 'On this page';
+    const what = slides ? 'In this section' : 'On this page', h = $('otp').querySelector('.otp-h'), top = $('otp').querySelector('.otp-top');
+    if (h) h.textContent = what; if (top) top.textContent = slides ? 'First slide' : 'Back to top';
+    const no = otpCur ? otpCur.dataset.no : '', t = otpCur ? otpCur.dataset.toc || otpCur.dataset.title : what;
     b.children[0].textContent = no; b.children[1].textContent = t;
-    b.title = (otpCur ? no + ' ' + t + ': ' : '') + 'all subsections on this page';
-    b.setAttribute('aria-label', 'On this page' + (otpCur ? ', now at ' + no + ' ' + t : ''));
+    b.title = (otpCur ? no + ' ' + t + ': ' : '') + 'all subsections';
+    b.setAttribute('aria-label', what + (otpCur ? ', now at ' + no + ' ' + t : ''));
   }
   function openOnPage(on, refocus) {
     const rail = $('otp'), b = $('otpBtn');
@@ -568,7 +629,7 @@
     if (otpIO) { otpIO.disconnect(); otpIO = null; }
     const subs = units.filter(u => u.dataset.level === '2');
     const rail = $('otp'), menu = $('otpM');
-    otpCur = null;
+    otpCur = null; otpMark = null;
     if (!sec || !subs.length) { rail.hidden = true; menu.hidden = true; syncOtpBtn(); return; }
     const list = subs.map(u => `<a href="#" data-u="${esc(u.dataset.id)}"><span class="tn">${esc(u.dataset.no)}</span><span>${esc(u.dataset.toc || u.dataset.title)}</span></a>`).join('');
     rail.innerHTML = `<div class="otp-h">On this page</div><div class="otp-l">${list}</div><a href="#" class="otp-top">Back to top</a><div class="otp-prog" id="otpProg" hidden></div>`;
@@ -578,10 +639,11 @@
     links.forEach(a => a.addEventListener('click', e => {
       e.preventDefault(); menu.open = false;
       const u = units.find(x => x.dataset.id === a.dataset.u);
-      if (u) u.scrollIntoView({ behavior: motion() ? 'smooth' : 'auto' });
+      if (u && slides) show(units.indexOf(u), 'all');
+      else if (u) { setTopBars(); u.scrollIntoView({ behavior: motion() ? 'smooth' : 'auto' }); }
     }));
-    rail.querySelector('.otp-top').addEventListener('click', e => { e.preventDefault(); scrollTo({ top: 0, behavior: motion() ? 'smooth' : 'auto' }); });
-    const mark = id => {
+    rail.querySelector('.otp-top').addEventListener('click', e => { e.preventDefault(); if (slides) show(0, 'all'); else scrollTo({ top: 0, behavior: motion() ? 'smooth' : 'auto' }); });
+    const mark = otpMark = id => {
       const k = subs.findIndex(u => u.dataset.id === id);
       links.forEach(a => { const j = subs.findIndex(u => u.dataset.id === a.dataset.u); a.classList.toggle('on', j === k); a.classList.toggle('done', k >= 0 && j < k); });
       const u = subs[k]; menu.querySelector('.otp-cur').textContent = u ? u.dataset.no + ' ' + u.dataset.title : '';
@@ -696,7 +758,7 @@
     const s = e.target.closest('summary'), b = e.target.closest('.odi'), a = e.target.closest('a');
     if (s) { const d = s.parentNode, n = +d.dataset.ch; if (d.open) navState.open.delete(n); else navState.open.add(n); return; }
     if (a && (e.metaKey || e.ctrlKey || e.shiftKey)) return;   // opens in a new tab: nothing changes here
-    if (b) { const u = units.find(x => x.dataset.id === b.dataset.u); if (u) u.scrollIntoView({ behavior: motion() ? 'smooth' : 'auto' }); }
+    if (b) { const u = units.find(x => x.dataset.id === b.dataset.u); if (u) { setTopBars(); u.scrollIntoView({ behavior: motion() ? 'smooth' : 'auto' }); } }
     if (a && a.classList.contains('cur')) { e.preventDefault(); scrollTo({ top: 0, behavior: motion() ? 'smooth' : 'auto' }); }
     if ((a || b) && !navDocked()) openSideNav(false);
   });
@@ -737,7 +799,8 @@
     const u = units[cur], fs = frags(u);
     if (mode !== 'keep') fs.forEach((f, k) => f.classList.toggle('shown', mode === 'all' || k < (mode || 0)));
     if (autoFirst(u) && fs.length && !fs.some(f => f.classList.contains('shown'))) fs[0].classList.add('shown');
-    $('sCount').textContent = `${cur + 1} / ${units.length}`;
+    // the last breadcrumb chip names the subsection this slide belongs to
+    if (slides && otpMark) { let k = cur; while (k > 0 && units[k].dataset.level !== '2' && !units[k].classList.contains('section-head')) k--; otpMark(units[k].dataset.level === '2' ? units[k].dataset.id : null); }
     $('pNum').innerHTML = `<b>${cur + 1}</b><span class="sl"> / </span><i>${units.length}</i>`; $('pNum').setAttribute('aria-label', `Slide ${cur + 1} of ${units.length}. Activate to type another slide number`); syncPill();
     $('sProg').style.setProperty('--p', ((cur + 1) / units.length * 100) + '%');
     if ($('oDrawer').classList.contains('open')) $('oList').querySelectorAll('.odi').forEach(b => b.classList.toggle('cur', +b.dataset.k === cur));
@@ -754,14 +817,48 @@
   // through --gb) and a card grid that ends the slide stretches down to the footer. Titles and paragraphs keep their size.
   const over = u => u.scrollHeight > u.clientHeight + 4;
   const GROW = ':scope > .ccards, :scope ol.refs, :scope > .tw, :scope .chat, :scope .prompt-anat';
+  // A slide that is still too tall (an exercise, a long reference list, a simulation on a phone) scrolls. It then ends
+  // above the footer (.scrolls), and a button over its lower edge says that there is more and scrolls to it.
+  function scrollCue(u) {
+    const chap = $('chap');
+    let cue = chap.querySelector(':scope > .scroll-cue');
+    if (!cue) {
+      cue = document.createElement('div'); cue.className = 'scroll-cue';
+      cue.innerHTML = '<button type="button" data-a="more"></button><button type="button" class="alt" data-a="notes">Open in notes</button>';
+      chap.appendChild(cue);
+      cue.querySelector('[data-a=more]').onclick = () => { const c = units[cur]; if (c) c.scrollBy({ top: c.clientHeight * 0.8, behavior: motion() ? 'smooth' : 'auto' }); };
+      cue.querySelector('[data-a=notes]').onclick = () => { if (sec) location.hash = secHash(sec).slice(1); };
+    }
+    const scrolls = u.scrollHeight > u.clientHeight + 6;
+    u.classList.toggle('scrolls', scrolls);
+    if (scrolls) u.tabIndex = 0; else u.removeAttribute('tabindex');   // so the arrow keys can scroll it once it has the focus
+    const ex = [...u.querySelectorAll('.exercise')];
+    const upd = () => {
+      if (units[cur] !== u) return;
+      const left = u.scrollHeight - u.clientHeight - u.scrollTop;
+      cue.classList.toggle('on', slides && u.classList.contains('scrolls') && left > 12);
+      const next = ex.findIndex(e => e.getBoundingClientRect().top > u.getBoundingClientRect().bottom - 40);
+      cue.querySelector('[data-a=more]').textContent = next > 0 ? `Exercise ${next + 1} of ${ex.length} below ↓` : 'More below ↓';
+      cue.querySelector('[data-a=notes]').hidden = !(innerWidth < 900 && u.querySelector('.bench'));
+    };
+    if (!u.dataset.cue) { u.dataset.cue = '1'; u.addEventListener('scroll', () => u.cueUpd && u.cueUpd(), { passive: true }); }
+    u.cueUpd = upd; upd();
+  }
   function fitSlide(u) {
     if (!u) return;
     u.style.fontSize = ''; u.style.removeProperty('--gb'); u.style.removeProperty('--fk');
     u.querySelectorAll(':scope > .ccards[style]').forEach(c => (c.style.minHeight = ''));
-    if (!slides || u.querySelector('.exercise')) return;
+    u.classList.remove('scrolls', 'tight');
+    if (!slides) return;
+    if (u.querySelector('.exercise')) { scrollCue(u); return; }
+    // a reference list stays readable: it shrinks a little, then scrolls above the footer
+    const minPct = u.classList.contains('refs-unit') ? 80 : 64;
     let pct = 100;
-    while (over(u) && pct > 64) { pct -= 4; u.style.fontSize = pct + '%'; u.style.setProperty('--fk', 100 / pct); }
+    while (over(u) && pct > minPct) { pct -= 4; u.style.fontSize = pct + '%'; u.style.setProperty('--fk', 100 / pct); }
     u.dataset.fit = String(pct);
+    if (u.classList.contains('chopen')) { const q = $('chap').querySelector(':scope > .scroll-cue'); if (q) q.classList.remove('on'); return; }   // a chapter opener is cropped by design (the big numeral)
+    if (over(u)) u.classList.add('tight');   // at the smallest size and still a little too tall: close up the gaps
+    scrollCue(u);
     if (pct !== 100 || u.classList.contains('section-head')) return;
     if (![...u.querySelectorAll(GROW)].some(e => e.offsetParent)) return;
     if ([...u.querySelectorAll('.bench, .cell, canvas:not(.ink-layer)')].some(e => e.offsetParent)) return;
@@ -805,7 +902,6 @@
     try { sessionStorage.setItem('slide-' + t.pid, d > 0 ? '0' : 'last'); } catch (e) { /* ignore */ }
     location.hash = secHash(t, true);
   }
-  $('sNext').onclick = next; $('sPrev').onclick = prev;
   $('sNotes').onclick = () => { spkOn = !spkOn; $('sNotes').setAttribute('aria-pressed', String(spkOn)); $('spk').hidden = !spkOn; };
   // All slides: live thumbnails (each slide cloned and scaled down), filterable by number or words
   const slideKey = (u, k) => ((u.dataset.no || '') + ' ' + (u.dataset.title || '') + ' #' + (k + 1)).toLowerCase();
@@ -1360,7 +1456,7 @@
   }
   function jumpTo(s, unitId) {
     try { if (unitId) sessionStorage.setItem('jump', unitId); } catch (e) { /* ignore */ }
-    if (lecN === s.pid && !slides) { const u = units.find(x => x.dataset.id === unitId); if (u) u.scrollIntoView(); try { sessionStorage.removeItem('jump'); } catch (e) { /* ignore */ } }
+    if (lecN === s.pid && !slides) { const u = units.find(x => x.dataset.id === unitId); if (u) { setTopBars(); u.scrollIntoView(); } try { sessionStorage.removeItem('jump'); } catch (e) { /* ignore */ } }
     location.hash = secHash(s);
   }
 
@@ -1457,6 +1553,7 @@
     $('revTitle').textContent = 'Mixed review · ' + part.title;
     Feedback.attachPage(document.querySelector('#v-review .page'), { id: 'page:review-' + n, title: 'Mixed review · ' + part.title });
     const secs = part.chapters.map(k => chByN(k)).filter(Boolean).flatMap(c => c.readySecs || []);
+    if (!secs.length) { box.innerHTML = '<p class="sub">The sections of this part are not open yet. Its mixed review opens with the first one. Until then, try the review of another part: its link is in the Contents panel of any section.</p>'; return; }
     box.innerHTML = '<p class="sub">Collecting questions…</p>';
     const pool = [];
     await Promise.all(secs.map(s => fetchSection(s).then(html => {
@@ -1555,7 +1652,12 @@
     try {
       const md = await fetchText('img/CREDITS.md');
       const rows = md.split('\n').filter(l => /^\|/.test(l) && !/^\|\s*-/.test(l)).map(l => l.replace(/^\||\|\s*$/g, '').split('|').map(c => c.trim()));
-      const cell = c => esc(c).replace(/https:\/\/[^\s,;)]+/g, u => `<a href="${u}" target="_blank" rel="noopener">${u.replace(/^https:\/\//, '')}</a>`);
+      // web addresses become links: brackets inside an address are kept when they are balanced, punctuation after it is not part of it
+      const cell = c => c.split(/(https:\/\/(?:[^\s,;()]|\([^\s,;()]*\))+)/).map((t, i) => {
+        if (i % 2 === 0) return esc(t);
+        const u = t.replace(/[.:!?'"]+$/, '');
+        return `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.replace(/^https:\/\//, ''))}</a>${esc(t.slice(u.length))}`;
+      }).join('');
       const [head, ...body] = rows;
       box.innerHTML = '<p>Each image is also credited in its caption. Images from other sources are used under their own licenses, listed here; they can be replaced by a redrawn figure if a rights holder asks.</p>'
         + '<div class="tw"><table class="credits"><thead><tr>' + head.map(h => `<th>${esc(h)}</th>`).join('') + '</tr></thead><tbody>'
@@ -1831,7 +1933,7 @@
     inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') finish(true); else if (e.key === 'Escape') finish(false); });
     inp.addEventListener('blur', () => finish(false));
   }
-  ['pNum', 'sCount'].forEach(id => {
+  ['pNum'].forEach(id => {
     const n = $(id);
     n.addEventListener('click', e => { e.stopPropagation(); editNum(n); });
     n.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === n) { e.preventDefault(); editNum(n); } });
@@ -1894,7 +1996,7 @@
 
   /* ===== redraw plumbing ===== */
   let rT = 0;
-  window.addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(() => { if (slides) { sizeStage(); fitSlide(units[cur]); } if (view === 'lecture') redrawIn($('chap')); Ink.redrawAll(); }, 60); });
+  window.addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(() => { setTopBars(); if (slides) { sizeStage(); fitSlide(units[cur]); } if (view === 'lecture') redrawIn($('chap')); Ink.redrawAll(); }, 60); });
   G.onTheme(() => setTimeout(() => { redrawIn(document.body); Ink.redrawAll(); }, 40));
 
   /* ===== light / dark switch: the choice is kept in this browser; landing back on the system's theme clears it, so the page follows the system again ===== */

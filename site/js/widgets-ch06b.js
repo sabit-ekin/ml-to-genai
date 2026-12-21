@@ -8,19 +8,19 @@
   const root = typeof window !== 'undefined' ? window : globalThis;
   const W = (root.Widgets = root.Widgets || {});
 
-  /* ---- the zoo: [name, abbreviation, family, diagram, section that teaches it (or null), one line, newer than the 2016 chart] */
+  /* ---- the zoo: [name, abbreviation, family, diagram, section that teaches it (or null), one line, not on the original 2016 chart] */
   const L = (t, n) => Array(n).fill(t);
   const ZOO = [
     ['Perceptron', 'P', 'Feedforward', { layers: [L('i', 2), L('o', 1)] }, '6.1', 'One neuron: a weighted sum and a step. It can only draw a straight line.'],
     ['Feedforward network', 'FF', 'Feedforward', { layers: [L('i', 3), L('h', 4), L('o', 2)] }, '6.2', 'Layers of neurons, each connected to the next. The workhorse, trained by backpropagation.'],
     ['Deep feedforward network', 'DFF', 'Feedforward', { layers: [L('i', 3), L('h', 4), L('h', 4), L('h', 4), L('o', 2)] }, '6.2', 'The same with many hidden layers. Chapter 7 is about training it.'],
-    ['Radial basis function network', 'RBF', 'Feedforward', { layers: [L('i', 3), L('p', 4), L('o', 1)] }, null, 'Each hidden unit responds to the distance from a center. The idea returns as the RBF kernel of support vector machines (4.10).'],
+    ['Radial basis function network', 'RBF', 'Feedforward', { layers: [L('i', 3), L('h', 4), L('o', 1)] }, null, 'Each hidden unit responds to the distance from a center. The idea returns as the RBF kernel of support vector machines (4.10).'],
     ['Deep residual network', 'ResNet', 'Feedforward', { layers: [L('i', 3), L('h', 3), L('h', 3), L('h', 3), L('h', 3), L('o', 2)], skip: true }, '9.1', 'Skip connections add a layer\'s input to its output, so the network can be very deep.'],
     ['Extreme learning machine', 'ELM', 'Feedforward', { layers: [L('i', 3), L('h', 4), L('h', 4), L('o', 2)], conn: 'rand' }, null, 'Random, fixed hidden weights; only the output layer is trained.'],
     ['Convolutional network', 'CNN', 'Convolutional', { layers: [L('i', 5), L('k', 4), L('c', 3), L('h', 3), L('o', 2)], conn: 'local' }, '9.1', 'Small kernels slide over an image and find local patterns, layer by layer.'],
     ['Transposed-convolution decoder', 'DN', 'Convolutional', { layers: [L('i', 2), L('h', 3), L('c', 3), L('k', 4), L('o', 5)] }, '9.6', 'Convolution run backwards: it upsamples, as in the decoder half of a segmentation network (U-Net).'],
     ['Deep convolutional inverse graphics network', 'DCIGN', 'Convolutional', { layers: [L('i', 4), L('k', 3), L('p', 2), L('k', 3), L('m', 4)], conn: 'local', localN: 1 }, null, 'A convolutional variational autoencoder that learns pose and lighting as separate factors.'],
-    ['Capsule network', 'CapsNet', 'Convolutional', 'caps', null, 'Groups of neurons (capsules) describe a part and its pose instead of one number.'],
+    ['Capsule network', 'CapsNet', 'Convolutional', 'caps', null, 'Groups of neurons (capsules) describe a part and its pose instead of one number.', true],
     ['Recurrent network', 'RNN', 'Recurrent', { layers: [L('i', 3), L('r', 3), L('r', 3), L('o', 2)] }, '9.2', 'Its hidden state loops back, so it reads a sequence one step at a time.'],
     ['Long short-term memory', 'LSTM', 'Recurrent', { layers: [L('i', 3), L('l', 3), L('l', 3), L('o', 2)] }, '9.2', 'Memory cells with input, forget and output gates keep information over long sequences.'],
     ['Gated recurrent unit', 'GRU', 'Recurrent', { layers: [L('i', 3), L('g', 3), L('g', 3), L('o', 2)] }, '9.2', 'A lighter LSTM with two gates.'],
@@ -31,22 +31,22 @@
     ['Variational autoencoder', 'VAE', 'Autoencoders', { layers: [L('i', 4), L('p', 2), L('m', 4)] }, '12.2', 'The bottleneck is a probability distribution, so you can sample new data from it.'],
     ['Denoising autoencoder', 'DAE', 'Autoencoders', { layers: [L('n', 4), L('h', 3), L('m', 4)] }, '12.2', 'Learns to rebuild the clean input from a noisy one: the seed of diffusion models.'],
     ['Sparse autoencoder', 'SAE', 'Autoencoders', { layers: [L('i', 2), L('h', 5), L('m', 2)] }, null, 'A wide hidden layer with few units active at once; used today to find readable features inside large language models.'],
-    ['Hopfield network', 'HN', 'Energy-based', { circle: ['b'] }, null, 'Every neuron is connected to every other; the network settles into a stored memory.'],
-    ['Boltzmann machine', 'BM', 'Energy-based', { circle: ['b', 'p'] }, null, 'A random (stochastic) Hopfield network with hidden units.'],
-    ['Restricted Boltzmann machine', 'RBM', 'Energy-based', { layers: [L('b', 4), L('p', 3)] }, null, 'Connections only between the visible and the hidden layer, which makes it trainable.'],
-    ['Deep belief network', 'DBN', 'Energy-based', { layers: [L('b', 4), L('p', 3), L('p', 3), L('o', 2)] }, null, 'Stacked restricted Boltzmann machines trained layer by layer; part of the 2006 deep learning revival (1.2).'],
-    ['Self-organizing map', 'SOM', 'Energy-based', 'som', null, 'Kohonen\'s grid of neurons that arranges itself to mirror the data, without labels.'],
+    ['Hopfield network', 'HN', 'Energy models and maps', { circle: ['b'] }, null, 'Every neuron is connected to every other; the network settles into a stored memory.'],
+    ['Boltzmann machine', 'BM', 'Energy models and maps', { circle: ['b', 'p'] }, null, 'A random (stochastic) Hopfield network with hidden units.'],
+    ['Restricted Boltzmann machine', 'RBM', 'Energy models and maps', { layers: [L('b', 4), L('p', 3)] }, null, 'Connections only between the visible and the hidden layer, which makes it trainable.'],
+    ['Deep belief network', 'DBN', 'Energy models and maps', { layers: [L('b', 4), L('p', 3), L('p', 3), L('o', 2)] }, null, 'Stacked restricted Boltzmann machines trained layer by layer; part of the revival of deep learning in 2006.'],
+    ['Self-organizing map', 'SOM', 'Energy models and maps', 'som', null, 'Kohonen\'s grid of neurons that arranges itself to mirror the data, without labels. It has no energy function; it is here as the other classic unsupervised network.'],
     ['Generative adversarial network', 'GAN', 'Generative', 'gan', '12.3', 'A generator and a discriminator trained against each other.'],
     ['Diffusion model', 'DDPM', 'Generative', 'diff', '12.4', 'Learns to remove noise step by step, turning noise into data.', true],
-    ['Transformer', 'AN', 'Attention', 'tf', '11.5', 'Every token attends to every other token. The basis of large language models.'],
+    ['Transformer', 'AN', 'Attention', 'tf', '11.5', 'Each token gathers information from others by attention: from all of them in an encoder, only from itself and earlier ones in a language model.', true],
     ['Vision transformer', 'ViT', 'Attention', 'vit', '13.1', 'Cuts an image into patches and treats them like tokens.', true],
-    ['Mixture of experts', 'MoE', 'Attention', 'moe', '11.13', 'A router sends each token to a few expert networks out of many.', true],
-    ['State-space model', 'SSM', 'Attention', 'ssm', '11.13', 'A recurrent state, updated in a way that also trains in parallel, as in Mamba.', true],
+    ['Mixture of experts', 'MoE', 'Attention', 'moe', '11.13', 'Usually a transformer whose feedforward layer is split: a router sends each token to a few expert networks out of many.', true],
+    ['State-space model', 'SSM', 'Recurrent', 'ssm', '11.13', 'A recurrent state, updated in a way that also trains in parallel, as in Mamba.', true],
     ['Graph neural network', 'GNN', 'Graphs and physics', 'gnn', '9.3', 'Nodes pass messages to their neighbors on a graph.', true],
     ['Physics-informed network', 'PINN', 'Graphs and physics', 'pinn', '9.4', 'A network trained on data and on how badly it breaks a physical law.', true]
   ];
-  const FAM = ['Feedforward', 'Convolutional', 'Recurrent', 'Autoencoders', 'Energy-based', 'Generative', 'Attention', 'Graphs and physics'];
-  const FC = { Feedforward: 'green', Convolutional: 'rose', Recurrent: 'purple', Autoencoders: 'orange', 'Energy-based': 'gold', Generative: 'teal', Attention: 'blue', 'Graphs and physics': 'slate' };
+  const FAM = ['Feedforward', 'Convolutional', 'Recurrent', 'Autoencoders', 'Energy models and maps', 'Generative', 'Attention', 'Graphs and physics'];
+  const FC = { Feedforward: 'green', Convolutional: 'rose', Recurrent: 'purple', Autoencoders: 'orange', 'Energy models and maps': 'gold', Generative: 'teal', Attention: 'blue', 'Graphs and physics': 'slate' };
   W.c6zoolib = { ZOO, FAM };
   if (typeof document === 'undefined') return;
 
@@ -352,7 +352,7 @@
       const z = ZOO[sel];
       det.style.setProperty('--c', c);
       det.innerHTML = `<span class="fam">${esc(z[2])}</span><h4>${esc(z[0])} (${esc(z[1])})</h4><svg viewBox="0 0 300 160" role="img" aria-label="Node diagram of a ${esc(z[0])}"><g transform="translate(6,6)">${diagram(z, 288, 148, 1.6)}</g></svg><div class="ln">${esc(z[5])}</div>`
-        + `<div class="go">${z[4] ? `<a href="${pidHash(z[4])}">Taught in ${z[4]} →</a>` : '<span>Not taught in this course; good to know</span>'}${z[6] ? ' <span class="nw">· newer than the 2016 chart</span>' : ''}</div>`;
+        + `<div class="go">${z[4] ? `<a href="${pidHash(z[4])}">Taught in ${z[4]} →</a>` : '<span>Not taught in this course; good to know</span>'}${z[6] ? ' <span class="nw">· not on the original 2016 chart</span>' : ''}</div>`;
     }
     paint();
     return { redraw() {}, onSlide() {}, destroy() {} };

@@ -247,7 +247,7 @@ COMPARE = r'''<section class="unit" data-id="c04-s09-compare" data-title="Forest
     <tr><th>Each tree is</th><td>deep: low bias, high variance</td><td>shallow: high bias, low variance</td></tr>
     <tr><th>Mainly reduces</th><td>variance</td><td>bias, then variance</td></tr>
     <tr><th>Regularization</th><td>indirect: limits on the trees</td><td>explicit: penalties, shrinkage</td></tr>
-    <tr><th>More trees</th><td>never hurt; accuracy levels off</td><td>can overfit; stop early</td></tr>
+    <tr><th>More trees</th><td>steadier vote; accuracy levels off</td><td>can overfit; stop early</td></tr>
     <tr><th>Tuning effort</th><td>low: defaults work well</td><td>higher: stages, rate and depth interact</td></tr>
     <tr><th>Best use</th><td>a quick, robust baseline</td><td>the last points of accuracy</td></tr>
   </table></div>
@@ -260,7 +260,7 @@ SUM = r'''<section class="unit" data-id="c04-s09-sum" data-title="Take-aways">
   <h3 class="sub">Take-aways</h3>
   <ul>
     <li class="f">Averaging \(n\) models reduces variance to \(\rho\sigma^2 + (1-\rho)\sigma^2/n\): many models, as different as possible.</li>
-    <li class="f">Random forest = deep trees on bootstrap samples + \(m\) random features at each split + a vote. More trees never hurt.</li>
+    <li class="f">Random forest = deep trees on bootstrap samples + \(m\) random features at each split + a vote. More trees make the vote steadier; accuracy levels off.</li>
     <li class="f">Read impurity importance with care; permutation importance on held-out data is the safer score.</li>
     <li class="f">Boosting adds small trees in sequence, each fitted to the residuals and scaled by \(\nu\). XGBoost adds penalties and speed. Stop early.</li>
     <li class="f"><b>Next section:</b> a different idea altogether, the widest possible margin between classes.</li>

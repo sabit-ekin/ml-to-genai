@@ -233,7 +233,7 @@ answer = 1240 + 32 * (0 - e_a)
 </script>
     </div>
     <div class="pq" data-type="tf" data-answer="false">
-      <p>On an arena leaderboard, a model rated 20 points above another <mark data-fix="wins about 53% of" data-alts="wins about 70% of|loses most of">wins nearly all of</mark> their head-to-head votes.</p>
+      <p>On an arena leaderboard, a model rated 20 points above another <mark data-fix="wins about 53% of" data-alts="wins about 70% of|loses most of">wins nearly all of</mark> their head-to-head votes, leaving out ties.</p>
       <div class="why">\(E_A = 1/(1 + 10^{-20/400}) \approx 0.53\). A 20-point gap is close to a coin flip; it takes about 400 points to reach a 91% chance.</div>
     </div>
     <div class="pq" data-type="twotier" data-answer="1,2">
@@ -259,7 +259,7 @@ answer = 1240 + 32 * (0 - e_a)
       <div class="reply"><span class="s">In an arena, people vote between two anonymous answers to the same prompt.</span> <span class="s bad">Because the names are hidden, the votes measure correctness only, not style.<span class="why">Hiding names removes brand bias, not style bias: voters still reward long, confident, well-formatted answers. Check the style-controlled view.</span></span> <span class="s">When two models' intervals overlap heavily, their order may swap as more votes come in.</span> <span class="s bad">The most used model in a usage ranking is the highest-quality one.<span class="why">Usage rankings measure popularity, which also reflects price and reliability, not quality alone.</span></span> <span class="s">On an intelligence-against-price chart, a model is dominated when another one is both smarter and cheaper.</span></div>
     </div>
     <div class="pq" data-type="num" data-answer="190.8" data-tol="1" data-label="Gap \(R_A - R_B\) =" data-unit="points">
-      <p>How many rating points must model A be above model B for A to win 75% of their votes, that is, \(E_A = 0.75\)?</p>
+      <p>How many rating points must model A be above model B for A to win 75% of their votes, leaving out ties, that is, \(E_A = 0.75\)?</p>
       <div class="hint">Set \(1/(1 + 10^{-d/400}) = 0.75\) with \(d = R_A - R_B\), solve for \(10^{-d/400}\) first, then take \(\log_{10}\). The section's 200 points gives about 76%, so the answer is a little below 200.</div>
       <div class="sol">
         <ol class="ex-steps">

@@ -295,7 +295,7 @@
     <li class="f">Expected squared test error = bias² + variance + noise.</li>
     <li class="f">The classical rule: choose the capacity that minimizes bias² + variance.</li>
     <li class="f">More data lowers variance; it does not lower bias.</li>
-    <li class="f">Diagnose from one run: high training error is bias; a wide train–validation gap is variance.</li>
+    <li class="f">Diagnose from one run: high training error points to bias; a wide train–validation gap points to variance.</li>
     <li class="f">Very large networks can show double descent (8.2); the decomposition still holds.</li>
     <li class="f"><b>Next section:</b> all the models of this chapter on the same data, and how to choose among them.</li>
   </ul>
@@ -363,7 +363,7 @@ answer = 0.01 ** (1 / 20)
       <p>A degree-9 polynomial fitted to 25 points of the sine data has training error 0.054 and test error 0.151. The noise floor is \(\sigma^2 = 0.09\). What is the diagnosis?</p>
       <ol class="a"><li>High bias: underfitting</li><li>A good fit</li><li>High variance: overfitting</li></ol>
       <ol class="r"><li>The test error is above the noise floor, so the model is too simple</li><li>The training error is below a floor no model beats on new data, so the fit follows its own sample's noise</li><li>The training error is low, so the model has learned \(f\)</li><li>The noise floor is the lowest training error any model can reach</li></ol>
-      <div class="why">On new data nobody gets under \(\sigma^2 = 0.09\). A training error of 0.054 means the polynomial has bent to reach noisy labels, and the generalization gap \(0.151 - 0.054 = 0.097\) is the visible trace of variance. The decomposition agrees: bias² ≈ 0 and variance 0.061, so \(0 + 0.061 + 0.09 = 0.151\). Training error can go below the floor; expected test error cannot. Remedies: more data, stronger regularization or a lower degree.</div>
+      <div class="why">On new data nobody gets under \(\sigma^2 = 0.09\). A training error of 0.054 alone would prove little, since a sample can be lucky. Together with a test error of 0.151 it says that the polynomial has bent to reach noisy labels: the generalization gap \(0.151 - 0.054 = 0.097\) is the visible trace of variance. The decomposition, which we know here because the data are simulated, confirms it: bias² ≈ 0 and variance 0.061, so \(0 + 0.061 + 0.09 = 0.151\). Training error can go below the floor; expected test error cannot. Remedies: more data, stronger regularization or a lower degree.</div>
     </div>
     <div class="pq" data-type="critique">
       <div class="ask">My classifier has 9 % training error and 10 % validation error. People get about 1 % on this task. What should I do next?</div>

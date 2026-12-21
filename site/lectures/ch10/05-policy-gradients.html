@@ -20,7 +20,7 @@
   "glossary": {
     "policy gradient": "A method that learns the policy directly by gradient ascent on the expected return J(θ), instead of learning values and acting greedily on them.",
     "log-derivative trick": "The identity ∇π = π ∇log π, which turns the gradient of an expectation into an expectation that can be estimated from samples; also called the score-function or likelihood-ratio trick.",
-    "REINFORCE": "Williams's 1992 policy-gradient algorithm: play an episode, then move θ by α G_t ∇log π(a_t | s_t; θ) for every step.",
+    "REINFORCE": "Williams's 1992 policy-gradient algorithm: play an episode, then move θ by α γ^t G_t ∇log π(a_t | s_t; θ) for every step t. Without discounting (γ = 1) the factor γ^t is 1.",
     "baseline": "A number b subtracted from the return in a policy-gradient step; it does not change the expected step as long as it does not depend on the action, but it can make the step much less noisy.",
     "advantage": "A(s, a) = Q(s, a) − V(s): how much better an action is than the policy's average in that state.",
     "actor–critic": "A policy-gradient method with two learners: the actor (the policy) and the critic (a value function) whose TD error tells the actor whether an action turned out better or worse than expected.",
@@ -298,7 +298,7 @@
   <h3 class="sub">Take-aways</h3>
   <ul>
     <li class="f">Policy gradients learn \(\pi(a \mid s; \theta)\) directly: continuous actions and random policies come free.</li>
-    <li class="f">The log-derivative trick: step along \(G_t\, \nabla \log \pi(a_t \mid s_t)\), no model needed.</li>
+    <li class="f">The log-derivative trick: step along \(\gamma^t G_t\, \nabla \log \pi(a_t \mid s_t)\), no model needed (\(\gamma^t = 1\) without discounting).</li>
     <li class="f">A baseline, best the value \(V(s)\), cuts the noise without bias; actor–critic learns it by TD.</li>
     <li class="f">PPO clips the probability ratio to \(1 \pm \varepsilon\), so a batch can be reused safely.</li>
     <li class="f"><b>Next section:</b> reinforcement learning in practice: reward design, tools and pitfalls.</li>
@@ -369,7 +369,7 @@ answer = alpha * adv * (a - mu) / sigma ** 2
       <p>Which method does each card describe best?</p>
       <ul>
         <li data-bin="0">Waits for the end of the episode to compute \(G_t\)<span class="why">it is a Monte Carlo method: it needs the whole return.</span></li>
-        <li data-bin="0">Weights each action by the return that followed it<span class="why">the step is \(\alpha G_t \nabla \log \pi(a_t \mid s_t)\).</span></li>
+        <li data-bin="0">Weights each action by the return that followed it<span class="why">the step is \(\alpha \gamma^t G_t \nabla \log \pi(a_t \mid s_t)\), with \(\gamma^t = 1\) when there is no discounting.</span></li>
         <li data-bin="1">Updates after every step, without waiting for the episode to end<span class="why">the critic's estimate \(V(s')\) stands in for the rest of the return.</span></li>
         <li data-bin="1">Uses \(\delta = r + \gamma V(s') - V(s)\) as its advantage<span class="why">the TD error of a learned critic, which averages to \(A(s, a)\) when \(V\) is right.</span></li>
         <li data-bin="2">Reuses each batch for several epochs of gradient steps<span class="why">the probability ratio corrects for the policy having changed since the batch was collected.</span></li>
@@ -378,8 +378,8 @@ answer = alpha * adv * (a - mu) / sigma ** 2
       <div class="why">REINFORCE judges each action by a whole return; actor–critic replaces \(G_t - b\) with the critic's TD error and learns step by step. PPO is itself an actor–critic method; what sets it apart is the clipped ratio, which lets it reuse a batch safely.</div>
     </div>
     <div class="pq" data-type="tf" data-answer="false">
-      <p>Subtracting a baseline \(b\) that does not depend on the action <mark data-fix="leaves the expected step unchanged" data-alts="makes every step point uphill|adds a small bias to the step">makes the expected step smaller</mark> and makes single steps less noisy.</p>
-      <div class="why">\(\mathbb{E}[b\, \nabla \log \pi(A)] = b \sum_a \nabla \pi(a) = b\, \nabla 1 = 0\): the probabilities always sum to 1, so their gradients sum to zero. The baseline changes no average, only the noise. Single steps can still point the wrong way; they just do so less often.</div>
+      <p>Subtracting a baseline \(b\) that does not depend on the action <mark data-fix="leaves the expected step unchanged" data-alts="makes every step point uphill|adds a small bias to the step">makes the expected step smaller</mark>. A well-chosen one also makes single steps less noisy.</p>
+      <div class="why">\(\mathbb{E}[b\, \nabla \log \pi(A)] = b \sum_a \nabla \pi(a) = b\, \nabla 1 = 0\): the probabilities always sum to 1, so their gradients sum to zero. The baseline changes no average, only the noise, and a bad one adds noise. Take two equally likely actions that both pay 1, with gradients of \(\pm 0.5\): the step has variance 0.25 without a baseline, 0 with \(b = 1\) and 20.25 with \(b = 10\). The value \(V(s)\) is the usual good choice.</div>
     </div>
     <div class="pq" data-type="order">
       <p>Put the lines in order: REINFORCE on a four-armed bandit, with the average reward so far as the baseline \(b\). One line is a trap.</p>

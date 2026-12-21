@@ -22,7 +22,7 @@
     "step function": "An activation that outputs one value when its input is at or above zero and another value below zero.",
     "decision boundary": "The set of inputs where a classifier switches from one class to the other. For a perceptron it is the line (hyperplane) w·x + b = 0.",
     "hyperplane": "A flat surface with one dimension fewer than the space around it: a line in 2-D, a plane in 3-D.",
-    "perceptron learning rule": "For each misclassified example (x, y), add y·x to the weights and y to the bias. Correctly classified examples change nothing.",
+    "perceptron learning rule": "For each example with y·z ≤ 0 (on the wrong side, or exactly on the line), add y·x to the weights and y to the bias. Examples with y·z > 0 change nothing.",
     "linearly separable": "A two-class dataset is linearly separable when one hyperplane puts every example of one class on one side and every example of the other class on the other side.",
     "margin": "How much room a separating boundary leaves: the smallest value of y·(w·x + b) over the training points, measured after scaling the weights to unit length.",
     "XOR problem": "Four points labeled by exclusive-or: opposite corners of a square share a label. No single line separates the two classes."
@@ -66,7 +66,7 @@
   <h3 class="sub">Inspired by a real neuron</h3>
   <p class="notes-only">The artificial neuron borrows its plan from a nerve cell. A real neuron receives signals from thousands of other cells through branches called <dfn>dendrites</dfn>. Each contact point, a <dfn>synapse</dfn>, passes its signal on more or less strongly. The cell body adds up what arrives, and if the total passes a threshold the cell fires: a short electrical spike travels down a long fiber, the <dfn>axon</dfn>, to the synapses of the next cells. Press Next below to match each part to its counterpart in the model.</p>
   <div class="bench" data-widget="c6bio" data-title="Explainer · A real neuron and an artificial one"></div>
-  <p class="notes-only">Warren McCulloch and Walter Pitts turned this picture into mathematics in 1943: a unit that adds weighted inputs and fires when the sum reaches a threshold. Frank Rosenblatt's perceptron (1958) added the missing piece, a rule that learns the weights from examples. That rule is the subject of this section.</p>
+  <p class="notes-only">Warren McCulloch and Walter Pitts turned this picture into mathematics in 1943: a unit that counts its active excitatory inputs and fires when the count reaches a fixed threshold, unless an inhibitory input is active and blocks it. Nothing in that unit is learned. Frank Rosenblatt's perceptron (1958) added adjustable weights and a rule that learns them from examples. That rule is the subject of this section.</p>
   <p class="notes-only">Treat the analogy as a memory aid, not as biology. A real neuron fires a train of spikes over time, and the timing carries information. Its dendrites do their own processing before the signals reach the cell body. And the brain does not learn by backpropagation, the method that trains almost every artificial network (Chapter 7). Modern networks keep only the core idea: weigh the inputs, add them up, and pass the result through a simple rule.</p>
   <aside class="aside"><b>Same colors, same roles.</b> In the figure, blue is input, gold is weight, teal is the sum, rose is the threshold and orange is the output, in both drawings and in the cards below them.</aside>
   <div class="speaker">Step through all six stops; each lights one pair. Linger on synapses = weights: that is the part learning changes. End on the last step and say plainly that this is an analogy, not a model of the brain.</div>
@@ -128,7 +128,7 @@
 </section>
 <section class="unit" data-id="c06-s01-rule" data-title="Learning from mistakes">
   <h3 class="sub">Learning from mistakes</h3>
-  <p class="f">Training data are pairs \((\mathbf{x}_i, \class{sym-y}{y}_i)\) with labels \(y_i = \pm 1\). A point is classified correctly exactly when \(y_i z_i > 0\): the score has the same sign as the label.</p>
+  <p class="f">Training data are pairs \((\mathbf{x}_i, \class{sym-y}{y}_i)\) with labels \(y_i = \pm 1\). The rule wants \(y_i z_i > 0\) for every point: a score on the correct side of the line, not on it.</p>
   <div class="box def f"><b>Definition · Perceptron learning rule</b>
     <p>Start with \(\mathbf{w} = \mathbf{0}\), \(b = 0\). Visit the examples one at a time. Whenever \(y_i(\mathbf{w}\cdot\mathbf{x}_i + b) \le 0\), update</p>
     <div class="eq">$$ \mathbf{w} \leftarrow \mathbf{w} + y_i\,\mathbf{x}_i, \qquad b \leftarrow b + y_i . $$</div>
@@ -137,14 +137,14 @@
   <p class="f">A missed +1 point pulls \(\mathbf{w}\) toward it. A missed −1 point pushes \(\mathbf{w}\) away.</p>
   <p class="notes-only">The <dfn>perceptron learning rule</dfn> changes nothing when a point is already on the correct side. When a point is wrong, the update raises that point's own score in the right direction. After the update the quantity \(y_i z_i\) has grown by exactly \(\lVert\mathbf{x}_i\rVert^2 + 1\):</p>
   <div class="eq notes-only">$$ y_i\bigl((\mathbf{w} + y_i\mathbf{x}_i)\cdot\mathbf{x}_i + b + y_i\bigr) = y_i(\mathbf{w}\cdot\mathbf{x}_i + b) + \lVert\mathbf{x}_i\rVert^2 + 1 . $$</div>
-  <p class="notes-only">One update may not be enough to fix the point, and it can break points that were correct before. The surprise, proved below, is that on suitable data this back-and-forth always ends. A point with a score of exactly zero sits on the boundary, and the rule treats it as a mistake whatever its label. That is why the very first example always triggers an update when the weights start at zero.</p>
+  <p class="notes-only">One update may not be enough to fix the point, and it can break points that were correct before. The surprise, proved below, is that on suitable data this back-and-forth always ends. A point with a score of exactly zero sits on the boundary. The neuron outputs +1 there, so a point with label +1 is still classified correctly, but it has no margin. The learning rule asks for more than a correct output and updates on every zero score, whatever the label. That is why the very first example always triggers an update when the weights start at zero.</p>
   <aside class="aside"><b>No learning rate?</b> Starting from zero, multiplying every update by a step size \(\eta\) only rescales \(\mathbf{w}\) and \(b\) together. The boundary and every prediction stay the same, so \(\eta = 1\) loses nothing.</aside>
   <aside class="aside"><b>With 0/1 labels</b> the same rule reads \(\mathbf{w} \leftarrow \mathbf{w} + (y - \hat y)\,\mathbf{x}\). The factor \(y - \hat y\) is 0 for a correct point and ±1 for a wrong one.</aside>
-  <div class="speaker">Stress two things: the rule is mistake-driven (correct points are ignored), and each update is just vector addition. Compare with gradient descent in 4.2, where every point contributes on every step.</div>
+  <div class="speaker">Stress two things: the rule is mistake-driven (points with y·z > 0 are ignored), and each update is just vector addition. Compare with gradient descent in 4.2, where every point contributes on every step.</div>
 </section>
 <section class="unit" data-id="c06-s01-sim" data-title="Simulation: the learning rule">
   <h3 class="sub">Watch the rule work</h3>
-  <p class="notes-only">Discs are labeled +1 and squares −1. A dashed ring marks a point that is currently misclassified. Press <b>Step</b> to apply one update and watch the weight vector turn; <b>Play</b> runs until the rule stops. Then try the AND and OR data, drag a point across the boundary, or click a point to flip its label.</p>
+  <p class="notes-only">Discs are labeled +1 and squares −1. A dashed ring marks a point that still needs an update. Press <b>Step</b> to apply one update and watch the weight vector turn; <b>Play</b> runs until the rule stops. Then try the AND and OR data, drag a point across the boundary, or click a point to flip its label.</p>
   <div class="bench" data-widget="c6perceptron" data-preset="separable" data-title="Playground · The perceptron learning rule"></div>
   <div class="speaker">Step three times on the separable clusters: it converges after 3 updates. Then choose AND and press Play: 18 updates, because the points are close together compared with their distance from the origin. OR needs 9. Leave XOR for two slides later.</div>
 </section>
@@ -252,15 +252,15 @@ answer = w @ x + b
     <div class="pq" data-type="twotier" data-answer="1,2">
       <p>Label the corners of the unit square by exclusive or (XOR): \((0,1)\) and \((1,0)\) are +1, \((0,0)\) and \((1,1)\) are −1. You run the perceptron learning rule for 1,000 passes instead of 100. What happens?</p>
       <ol class="a"><li>It converges; it only needed more passes</li><li>It still never classifies all four points correctly</li><li>It converges to the diagonal line through \((0,0)\) and \((1,1)\)</li></ol>
-      <ol class="r"><li>The learning rate is too large, so the weights overshoot the right line</li><li>The bound \((R/\gamma)^2\) for these points is larger than the updates that 1,000 passes make</li><li>No \(\mathbf{w}, b\) satisfy the four inequalities: adding them in pairs gives \(w_1 + w_2 + 2b \lt 0\) and \(w_1 + w_2 + 2b \gt 0\)</li><li>The weights start at zero; a different starting point would converge</li></ol>
-      <div class="why">The four points force \(b \lt 0\), \(w_1 + w_2 + b \lt 0\), \(w_1 + b \gt 0\) and \(w_2 + b \gt 0\), and these contradict each other. No separating line exists, so no number of passes and no starting point can find one; here the weights even return to zero every four updates. The rule has no learning rate to tune: a step size only rescales \(\mathbf{w}\) and \(b\) together. And the bound \((R/\gamma)^2\) needs a margin \(\gamma \gt 0\), which XOR does not have, so the theorem says nothing here.</div>
+      <ol class="r"><li>The learning rate is too large, so the weights overshoot the right line</li><li>The bound \((R/\gamma)^2\) for these points is larger than the updates that 1,000 passes make</li><li>No \(\mathbf{w}, b\) satisfy the four inequalities: adding them in pairs gives \(w_1 + w_2 + 2b \lt 0\) and \(w_1 + w_2 + 2b \ge 0\)</li><li>The weights start at zero; a different starting point would converge</li></ol>
+      <div class="why">The four points force \(b \lt 0\), \(w_1 + w_2 + b \lt 0\), \(w_1 + b \ge 0\) and \(w_2 + b \ge 0\), and these contradict each other. No separating line exists, so no number of passes and no starting point can find one; here the weights even return to zero every four updates. The rule has no learning rate to tune: a step size only rescales \(\mathbf{w}\) and \(b\) together. And the bound \((R/\gamma)^2\) needs a margin \(\gamma \gt 0\), which XOR does not have, so the theorem says nothing here.</div>
     </div>
     <div class="pq" data-type="sort" data-bins="Linearly separable|Not linearly separable">
       <p>Can a single perceptron classify every point of each dataset correctly?</p>
       <ul>
         <li data-bin="0">AND on the four corners of the unit square: only \((1,1)\) is +1<span class="why">the line \(x_1 + x_2 = 1.5\) cuts off the one +1 corner; the section's rule finds a line after 18 updates.</span></li>
         <li data-bin="1">\((0,0)\) and \((1,1)\) are +1, \((0,1)\) and \((1,0)\) are −1<span class="why">this is XOR with the labels swapped. Flipping every label flips every inequality, and the same contradiction remains.</span></li>
-        <li data-bin="1">Three points on a line, \(x = 0, 1, 2\), with labels −1, +1, −1<span class="why">one threshold cuts a line only once. Formally: \(b \lt 0\) and \(2w + b \lt 0\) average to \(w + b \lt 0\), but the middle point needs \(w + b \gt 0\).</span></li>
+        <li data-bin="1">Three points on a line, \(x = 0, 1, 2\), with labels −1, +1, −1<span class="why">one threshold cuts a line only once. Formally: \(b \lt 0\) and \(2w + b \lt 0\) average to \(w + b \lt 0\), but the middle point needs \(w + b \ge 0\).</span></li>
         <li data-bin="0">Three points on a line, \(x = 0, 1, 2\), with labels −1, −1, +1<span class="why">a threshold at 1.5 works: \(w = 1\), \(b = -1.5\).</span></li>
         <li data-bin="1">+1 points near the center of a disc, −1 points on a ring all around them<span class="why">a +1 point inside lies on the segment between two ring points on opposite sides, and along a segment the score changes linearly, so it lies between their two scores. If both ring scores are negative, so is the inner point's. This needs a curved boundary.</span></li>
         <li data-bin="0">Any two different points with opposite labels<span class="why">the perpendicular bisector of the segment between them separates them.</span></li>
@@ -323,7 +323,7 @@ answer = np.max(np.sum(X ** 2, axis=1)) / gamma ** 2
         <li data-hint="Adding y times x is the learning rule. Ask why this line never runs.">            w = w + yi * xi</li>
         <li data-hint="Adding y to the bias is the learning rule. Ask why this line never runs.">            b = b + yi</li>
       </ol>
-      <div class="why">With zero weights every score is exactly 0, so \(y_i z_i = 0\) and the strict test <code>&lt; 0</code> never fires: no update ever happens. The rule treats a point on the boundary as a mistake. Write <code>&lt;= 0</code>.</div>
+      <div class="why">With zero weights every score is exactly 0, so \(y_i z_i = 0\) and the strict test <code>&lt; 0</code> never fires: no update ever happens. The rule updates on a point on the boundary too. Write <code>&lt;= 0</code>.</div>
     </div>
     <div class="pq" data-type="cloze">
       <p>The convergence theorem needs data that are linearly <b class="gap">separable</b>. It bounds the number of updates by \((R/\gamma)^2\), so a wider <b class="gap">margin</b> means <b class="gap">fewer</b> updates. On exclusive or (XOR) the rule <b class="gap">never stops</b>.</p>
@@ -336,10 +336,10 @@ answer = np.max(np.sum(X ** 2, axis=1)) / gamma ** 2
     </div>
     <div class="pq" data-type="num" data-answer="-5" data-tol="0.01" data-label="Score \(z\) =">
       <p>Start at \(\mathbf{w} = \mathbf{0}\), \(b = 0\). Visit \((2, 1)\) with \(y = +1\), then \((1, 3)\) with \(y = -1\), updating whenever \(y\,z \le 0\). What is the score of \((1, 3)\) after these two visits?</p>
-      <div class="hint">The first visit is a mistake because its score is exactly 0. Recompute the score of \((1, 3)\) with the new weights before deciding on the second update, and remember to update \(b\) both times.</div>
+      <div class="hint">The first visit needs an update because its score is exactly 0. Recompute the score of \((1, 3)\) with the new weights before deciding on the second update, and remember to update \(b\) both times.</div>
       <div class="sol">
         <ol class="ex-steps">
-          <li><span>Visit \((2, 1)\): \(z = 0\), so \(y\,z = 0 \le 0\), a mistake. \(\mathbf{w} \leftarrow (2, 1)\), \(b \leftarrow 1\).</span></li>
+          <li><span>Visit \((2, 1)\): \(z = 0\), so \(y\,z = 0 \le 0\): update. \(\mathbf{w} \leftarrow (2, 1)\), \(b \leftarrow 1\).</span></li>
           <li><span>Visit \((1, 3)\): \(z = 2 + 3 + 1 = 6\) and \(y\,z = -6 \le 0\), a mistake. \(\mathbf{w} \leftarrow (2, 1) - (1, 3) = (1, -2)\), \(b \leftarrow 1 - 1 = 0\).</span></li>
           <li><span>New score of \((1, 3)\): \(z = 1 - 6 + 0 = -5\).</span></li>
         </ol>
@@ -413,7 +413,7 @@ def perceptron_train(X, y, max_epochs=100):
     for epoch in range(max_epochs):
         mistakes = 0
         for xi, yi in zip(X, y):
-            # TODO: if this example is misclassified (or on the boundary),
+            # TODO: if this example is on the wrong side or on the boundary (y*z <= 0),
             #       update w and b, and add 1 to updates and to mistakes
             pass
         if mistakes == 0:
@@ -436,7 +436,7 @@ _C = _np.array([[0, 0], [0, 1], [1, 0], [1, 1]], dtype=float)
 _and, _or, _xor = _np.array([-1, -1, -1, 1]), _np.array([-1, 1, 1, 1]), _np.array([-1, 1, 1, -1])
 _w, _b, _u = perceptron_train(_C, _and)
 check("AND is classified correctly", _np.all(_and * (_C @ _np.asarray(_w, dtype=float) + _b) > 0), "after training every y*(w.x + b) must be positive; did you apply w = w + y*x and b = b + y?")
-check("AND takes 18 updates", _u == 18, "count one update per misclassified visit, and treat a score of exactly 0 as a mistake (use <= 0)")
+check("AND takes 18 updates", _u == 18, "count one update per visit with y*z <= 0, including a score of exactly 0")
 _w2, _b2, _u2 = perceptron_train(_C, _or)
 check("OR gives the reference weights", _np.allclose(_w2, [2, 2]) and abs(_b2 + 1) < 1e-9 and _u2 == 9, "the update is w + y*x (not w + x) and b + y")
 _w3, _b3, _u3 = perceptron_train(_C, _xor, max_epochs=10)

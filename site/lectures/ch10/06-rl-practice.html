@@ -169,7 +169,7 @@
       <li><span>Staying wins when \(10(b - 1) > 10\), that is when \(b > 2\). At \(b = 2\) the two tie.</span></li>
       <li><span>Check with \(b = 3\): staying is worth \(10 \times 2 = 20\), finishing 10. Value iteration gives 20.00 for that cell and 11.87 for the start (3.12 without the bonus).</span></li>
     </ol>
-    <p class="ex-ans">Any bonus \(b > 2\) makes the agent park forever. Over a 100-move episode it then collects +191 in undiscounted reward, against +9 for walking to the goal.</p></div>
+    <p class="ex-ans">Any bonus \(b > 2\) makes the agent park forever. For example, with \(b = 3\) and 100 moves, starting in the cell left of the goal, parking collects \(100 \times 2 = +200\) in undiscounted reward against +10 for stepping into the goal. From the start of the grid it is +191 against +9.</p></div>
   </div>
   <p class="notes-only">Two lessons hide in the arithmetic. First, a reward paid for being somewhere pays again every time, so it accumulates without limit while the goal pays only once. Second, the threshold depends on \(\gamma\): with \(\gamma = 0.99\) staying is worth \(100(b - 1)\), which ties with finishing at \(b = 1.1\), so any bonus above 1.1 is enough. The more an agent values the future, the more it is tempted by rewards it can collect repeatedly.</p>
 </section>

@@ -197,7 +197,7 @@
         <li data-bin="1">20 random features, 20 noisy points<span class="why">\(p = n\): one solution, which must absorb all the noise.</span></li>
         <li data-bin="2">160 random features, 20 noisy points<span class="why">\(p \gt n\): many interpolating solutions to choose from.</span></li>
       </ul>
-      <div class="why">Count unknowns against equations. Below the threshold there is in general no exact fit; at \(p = n\) exactly one; beyond it infinitely many, and the training error cannot tell them apart.</div>
+      <div class="why">Count unknowns against equations. Assume the features are linearly independent wherever they can be (full rank), as random features almost always are. Below the threshold an exact fit exists only for special targets, not for noisy ones; at \(p = n\) there is exactly one; beyond it there are infinitely many, and the training error cannot tell them apart.</div>
     </div>
     <div class="pq" data-type="num" data-answer="2" data-tol="0.01" data-label="\(\lVert\mathbf{w}_{\min}\rVert\) =">
       <p>One training example, two features: \(\Phi = (3\;\;4)\) and \(y = 10\). Every \(\mathbf{w}\) with \(3w_1 + 4w_2 = 10\) fits it exactly. What is the norm of the minimum-norm solution, the one gradient descent from \(\mathbf{w} = \mathbf{0}\) finds?</p>

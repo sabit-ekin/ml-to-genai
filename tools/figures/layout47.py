@@ -208,8 +208,8 @@ SUM = r'''<section class="unit" data-id="c04-s07-sum" data-title="Take-aways">
 
 KNNPRED = r'''<section class="unit" data-id="c04-s07-knnpred" data-title="Predict: k = 1">
   <h3 class="sub">Predict: k = 1 on the training points</h3>
-  <div data-widget="predict" data-answer="2" data-why="With k = 1 every training point is its own nearest neighbor, so it is always right. That says nothing about new points.">
-    <p class="pq">Set \(k = 1\) and classify the training points themselves. What accuracy do you get?</p>
+  <div data-widget="predict" data-answer="2" data-why="With k = 1 every training point is its own nearest neighbor, so it is always right, as long as no two identical inputs carry different labels. That says nothing about new points.">
+    <p class="pq">Set \(k = 1\) and classify the training points themselves (no two of them share the same position). What accuracy do you get?</p>
     <ul><li>About 50%</li><li>About 90%</li><li>Exactly 100%</li></ul>
   </div>
   <div class="speaker">Take a quick vote by show of hands, then go to the next slide and check with the simulation.</div>

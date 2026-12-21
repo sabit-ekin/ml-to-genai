@@ -73,7 +73,7 @@ S('ch01/10-vibe-coding', [
     ('p-teal', 'Tools', 'icon:tool', 'pick a tool', [('spectrum', 'Autocomplete to agent'), ('tools', 'The tools'), ('artifacts', 'Artifacts')]),
     ('p-purple', 'Agents', 'icon:agent', 'watch it', [('loop', 'The agent loop'), ('session', 'An agent at work')]),
     ('p-orange', 'Good habits', 'checklist', 'habits', [('goodbad', 'Shines and fails'), ('habits', 'Good habits'), ('example', 'Write a spec')]),
-    ('p-blue', 'Second view', 'people', 'check it', [('codex', 'Codex review'), ('review', 'Code Review'), ('advisor', 'The advisor'), ('second', 'Which one when'), ('practice', 'Practice')]),
+    ('p-blue', 'Second view', 'people', 'check it', [('codex', 'Codex review'), ('review', 'Code Review'), ('advisor', 'A fresh reader'), ('second', 'Which one when'), ('practice', 'Practice')]),
 ])
 S('ch01/11-github', [
     ('p-slate', 'A repository', 'book', 'start here', [('what', 'One page')]),
@@ -338,7 +338,7 @@ S('ch07/02-minibatch-sgd', [
     ('p-blue', 'The problem', 'bars', 'start here', [('why', 'Why not all data?')]),
     ('p-teal', 'Mini-batches', 'icon:batch', 'sample a few', [('mb', 'Mini-batch gradient')]),
     ('p-orange', 'Batch size', 'zigzag', 'choose it', [('predict', 'Predict first'), ('lab', 'Try batch sizes')]),
-    ('p-purple', 'Schedules', 'decay', 'then slow down', [('sched', 'Never settles'), ('practice', 'Practice')]),
+    ('p-purple', 'Schedules', 'decay', 'then slow down', [('sched', 'May not settle'), ('practice', 'Practice')]),
 ])
 S('ch07/03-learning-curves', [
     ('p-blue', 'Vocabulary', 'split', 'start here', [('vocab', 'Batch, epoch'), ('epochsim', 'One epoch')]),

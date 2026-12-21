@@ -40,7 +40,7 @@
 
   /* ---------- perceptron ----------
      Points are { x, y, c } with label c = +1 or -1. Score s = w·(x, y) + b.
-     A point is a mistake when c·s <= 0 (a point exactly on the boundary counts as a mistake).
+     A point needs an update when c·s <= 0 (on the wrong side, or exactly on the boundary).
      One update: w <- w + c·(x, y), b <- b + c. Points are visited in cyclic order. */
   const pt = a => ({ x: a[0], y: a[1], c: a[2] });
   C6.PRESETS = {
@@ -56,7 +56,7 @@
   C6.percNew = () => ({ w: [0, 0], b: 0, i: 0, updates: 0, last: -1 });
   C6.percScore = (S, p) => S.w[0] * p.x + S.w[1] * p.y + S.b;
   C6.percMistakes = (S, pts) => pts.filter(p => p.c * C6.percScore(S, p) <= 0).length;
-  // Apply the next update (if any). Returns the index of the point used, or -1 when no point is a mistake.
+  // Apply the next update (if any). Returns the index of the point used, or -1 when no point needs one.
   C6.percStep = function (S, pts) {
     const n = pts.length;
     for (let k = 0; k < n; k++) {
@@ -440,7 +440,7 @@ html.slides table.c6-tbl { font-size: 1.08em; }
       ['Reset weights', false, () => { stop(); resetW(); }],
       ['Restore points', false, () => { stop(); pts = C6.percPoints(preset); touched = false; resetW(); }]
     ]);
-    const M = metrics(ui, ['Updates', 'Misclassified', 'Converged']);
+    const M = metrics(ui, ['Updates', 'Need an update', 'Converged']);
     const eq = mk('div', 'liveeq'); eq.setAttribute('aria-live', 'polite'); ui.panel.append(eq);
     const note = mk('div', 'c6-note'); note.setAttribute('aria-live', 'polite'); ui.panel.append(note);
 
@@ -478,8 +478,8 @@ html.slides table.c6-tbl { font-size: 1.08em; }
           ? `<b>Stopped after ${CAP} updates.</b> XOR is not linearly separable: no line puts all four points on the correct side, so the rule cycles forever.`
           : `<b>Stopped after ${CAP} updates without converging.</b> Either no separating line exists or the margin is very small. Move a point or reset the weights.`)
         : done ? `<b>Converged after ${S.updates} update${S.updates === 1 ? '' : 's'}.</b> Every point is on the correct side, so the rule has nothing left to fix.`
-          : S.updates === 0 ? '<b>Start: w = (0, 0), b = 0.</b> Every score is zero, and a point on the boundary counts as a mistake.'
-            : `<b>${mis} point${mis === 1 ? '' : 's'} still misclassified</b> (ringed). The next update uses the next ringed point in order.`;
+          : S.updates === 0 ? '<b>Start: w = (0, 0), b = 0.</b> Every score is zero, so every point needs an update.'
+            : `<b>${mis} point${mis === 1 ? ' still needs' : 's still need'} an update</b> (ringed). The next update uses the next ringed point in order.`;
       bStep.disabled = capped || done;
       const A = fit(cv, 1.3);
       if (!A) return;

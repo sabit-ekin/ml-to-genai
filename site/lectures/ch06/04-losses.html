@@ -106,13 +106,13 @@
 </section>
 <section class="unit" data-id="c06-s04-simreg" data-title="Simulation: one outlier">
   <h3 class="sub">What one outlier does</h3>
-  <p class="slides-only">Seven targets have mean 3.0 and median 3.0. Add the outlier at 9: whose best single prediction moves the most?</p>
-  <div class="notes-only" data-widget="predict" data-answer="0" data-why="The mean moves from 3.00 to 3.75. The median moves only to 3.10 and the Huber minimizer to about 3.17.">
-    <p class="pq">Seven targets have mean 3.0 and median 3.0. One outlier at 9 is added. Whose best single prediction moves the most?</p>
+  <p class="slides-only">Seven targets: 2, 2.4, 2.7, 3, 3.2, 3.6, 4.1 (mean 3.0, median 3.0). Add the outlier at 9: whose best single prediction moves the most?</p>
+  <div class="notes-only" data-widget="predict" data-answer="0" data-why="The mean moves from 3.00 to 3.75. The median moves only to 3.10, the midpoint of 3 and 3.2, and the Huber minimizer to about 3.17.">
+    <p class="pq">Seven targets are 2, 2.4, 2.7, 3, 3.2, 3.6 and 4.1: mean 3.0, median 3.0. One outlier at 9 is added. Whose best single prediction moves the most?</p>
     <ul><li>MSE (the mean)</li><li>MAE (the median)</li><li>They move equally</li></ul>
   </div>
   <div class="bench" data-widget="c6loss" data-mode="reg" data-title="Playground · Loss explorer"></div>
-  <p class="notes-only">The dots on the horizontal axis are the targets. The model here is as simple as possible: one number \(\hat y\) used as the prediction for every point. Each curve shows the average loss as a function of that number, and the small triangles mark where each curve is lowest. Tick the outlier box and watch which triangle moves.</p>
+  <p class="notes-only">The dots on the horizontal axis are the targets. The model here is as simple as possible: one number \(\hat y\) used as the prediction for every point. Each curve shows the average loss as a function of that number, and the small triangles mark where each curve is lowest. Tick the outlier box and watch which triangle moves. With eight targets every value between the two middle ones, 3 and 3.2, gives the same lowest MAE; the usual convention, used here, is to report their midpoint, 3.1.</p>
   <div class="speaker">Tick the outlier box after the vote. The MSE curve jumps up and its minimum slides right; the other two barely move.</div>
 </section>
 <section class="unit" data-id="c06-s04-bce" data-title="Cross-entropy for two classes">

@@ -366,8 +366,8 @@ answer = math.erf(1 / (sigma * math.sqrt(2)))   # P(-1 < x < 1) for N(0, sigma^2
 </script>
     </div>
     <div class="pq" data-type="tf" data-answer="false">
-      <p>Minimizing the reverse divergence \(\mathrm{KL}(q\|p)\) with one Gaussian \(q\) and a two-peaked \(p\) puts \(q\) <mark data-fix="on one peak" data-alts="midway between the peaks|over both peaks at once">wide over both peaks</mark>.</p>
-      <div class="why">Reverse KL punishes \(q\) for putting mass where \(p\) has none, so \(q\) sits on one peak (\(\mu = \pm 2\), \(\sigma = 0.6\)) and ignores the other. That is mode seeking. The wide fit over both peaks comes from the forward divergence \(\mathrm{KL}(p\|q)\), which maximum likelihood minimizes.</div>
+      <p>Minimizing the reverse divergence \(\mathrm{KL}(q\|p)\) with one Gaussian \(q\), when \(p\) has two well-separated equal peaks at \(\pm 2\), each of width 0.6, puts \(q\) <mark data-fix="on one peak" data-alts="midway between the peaks|over both peaks at once">wide over both peaks</mark>.</p>
+      <div class="why">Reverse KL punishes \(q\) for putting mass where \(p\) has none, so \(q\) sits on one peak (\(\mu = \pm 2\), \(\sigma = 0.6\)) and ignores the other. That is mode seeking. It is a tendency, not a law: with peaks at \(\pm 1.1\) of width 1, which overlap, a centered Gaussian of the same variance as \(p\) has \(\mathrm{KL}(q\|p) \approx 0.02\), far below the 0.38 of a Gaussian on one peak. The wide fit over both peaks comes from the forward divergence \(\mathrm{KL}(p\|q)\), which maximum likelihood minimizes.</div>
     </div>
     <div class="pq" data-type="cloze">
       <p>Draw a short <b class="gap">latent</b> vector \(\mathbf{z}\) from \(\mathcal{N}(\mathbf{0}, \mathbf{I})\) and pass it through a network called the <b class="gap">generator</b>. The vector \(\mathbf{z}\) usually has far <b class="gap">fewer</b> numbers than the image.</p>

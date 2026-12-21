@@ -170,7 +170,7 @@
   ]
  },
  "universal-approximation": {
-  "d": "The theorem that a network with one hidden layer and enough units can approximate any continuous function on a bounded region as closely as you like.",
+  "d": "The theorem that a network with one hidden layer and enough suitable units can approximate any continuous function on a closed, bounded region as closely as you like.",
   "x": "Each hidden unit with a nonlinear activation contributes a bend or a bump; with enough of them and the right weights, the network can trace any continuous curve to any tolerance. Classic proofs from around 1989 covered sigmoid units, and later results extended them to ReLU (rectified linear unit) and other activations. The theorem says a good network exists. It does not say how many units are needed, that gradient descent will find the weights, or that the result will generalize. In practice deep networks often represent functions with far fewer units than shallow ones.",
   "ex": "A one-hidden-layer ReLU network can produce any piecewise-linear curve. Joining sin(x) on [0, π] at 4 equally spaced points (3 pieces) gives a maximum error of 0.134; joining it at 11 points (10 pieces) cuts the error to 0.012. More units, smaller error.",
   "rel": [

@@ -163,7 +163,7 @@
       <li><span>Mean: \(3/8 = 0.375\).</span></li>
       <li><span>Standard deviation: \(\sqrt{0.375 \times 0.625} = 0.484\) (for rewards of 0 and 1, the spread is \(\sqrt{p(1-p)}\) with \(p\) the fraction right).</span></li>
       <li><span>Right answers: \((1 - 0.375)/0.484 = +1.29\). Wrong answers: \((0 - 0.375)/0.484 = −0.77\).</span></li>
-      <li><span>Check: \(3 \times 1.29 - 5 \times 0.77 = 0\): the advantages of a group add up to zero.</span></li>
+      <li><span>Check without rounding: the advantages are \(\sqrt{5/3}\) and \(-\sqrt{3/5}\), and \(3\sqrt{5/3} - 5\sqrt{3/5} = \sqrt{15} - \sqrt{15} = 0\). The advantages of a group add up to zero. (The rounded values give 0.02.)</span></li>
       <li><span>All 8 right: every reward equals the mean, so every advantage is 0 (the spread is 0 too, and implementations treat 0/0 as 0).</span></li>
     </ol><p class="ex-ans">+1.29 for each right answer and −0.77 for each wrong one. A group whose answers all agree, all right or all wrong, gives every answer advantage 0 and teaches nothing.</p></div>
   </div>
@@ -394,8 +394,8 @@ answer = 2 * 32e9 * 10000 / 1e12
 </script>
     </div>
     <div class="pq" data-type="tf" data-answer="false">
-      <p>In GRPO, a group of 8 answers that are all wrong <mark data-fix="leaves the model unchanged" data-alts="makes every answer more likely|makes the shortest answer more likely">makes every answer less likely</mark>, because each gets reward 0.</p>
-      <div class="why">Every reward equals the group mean, 0, so every advantage is 0 (implementations treat 0/0 as 0), and the update is zero. GRPO learns only from differences within a group: all wrong or all right teaches nothing, which is why large runs drop questions the model always or never solves.</div>
+      <p>In GRPO without a Kullback–Leibler (KL) penalty, the reward part of the update from a group of 8 answers that are all wrong <mark data-fix="is zero" data-alts="makes every answer more likely|makes the shortest answer more likely">makes every answer less likely</mark>, because each gets reward 0.</p>
+      <div class="why">Every reward equals the group mean, 0, so every advantage is 0 (implementations treat 0/0 as 0), and this group adds no reward gradient. The weights can still move for other reasons: a KL penalty with \(\beta > 0\), other groups in the batch, or the optimizer's momentum. GRPO learns only from differences within a group: all wrong or all right teaches nothing, which is why large runs drop questions the model always or never solves.</div>
     </div>
     <div class="pq" data-type="order">
       <p>Put the four stages of the DeepSeek-R1 recipe in order, starting from the base model DeepSeek-V3-Base.</p>

@@ -209,7 +209,7 @@
 <section class="unit" data-id="c11-s05-lnsim" data-title="Simulation: normalize one token">
   <h3 class="sub">Simulation: what normalization keeps and what it removes</h3>
   <div class="bench" data-widget="c11ln" data-title="Playground · Normalize one token"></div>
-  <p class="notes-only">The token has eight features. The first slider multiplies all of them by the same factor, the second adds the same number to all of them. With layer norm, the input bars grow, shrink and move, but the output bars stay exactly where they are: what survives normalization is the pattern of the features relative to each other, not their overall size or offset. Switch to RMSNorm and move the second slider: now the output changes, because RMSNorm divides by the root mean square but does not subtract the mean.</p>
+  <p class="notes-only">The token has eight features. The first slider multiplies all of them by the same factor, the second adds the same number to all of them. With layer norm, the input bars grow, shrink and move, but the output bars stay where they are (exactly, because the simulation uses \(\varepsilon = 0\); with \(\varepsilon > 0\) a shift still changes nothing, and a change of scale changes the output only slightly, since the variance becomes \(v/(v + \varepsilon)\) instead of 1): what survives normalization is the pattern of the features relative to each other, not their overall size or offset. Switch to RMSNorm and move the second slider: now the output changes, because RMSNorm divides by the root mean square but does not subtract the mean.</p>
   <div class="speaker">Let a student drive. The punchline: the output column does not move.</div>
 </section>
 
@@ -631,7 +631,7 @@ _X = _r.normal(3, 2, (6, 8)); _g = _r.normal(1, 0.2, 8); _b = _r.normal(0, 0.5, 
 _Y = layer_norm(_X, np.ones(8), np.zeros(8))
 check("the result has the shape of X", np.shape(_Y) == (6, 8), "return one normalized row for every row of X")
 check("every row has mean 0", np.allclose(np.mean(_Y, axis=1), 0, atol=1e-6), "take the mean along each row (axis = -1, keepdims = True), not down the columns")
-check("every row has variance 1", np.allclose(np.var(_Y, axis=1), 1, atol=1e-3), "divide each row by its own standard deviation, computed along the row")
+check("every row has variance just under 1 (within 0.001)", np.allclose(np.var(_Y, axis=1), 1, atol=1e-3), "divide each row by its own standard deviation, computed along the row")
 check("(2, 4, 6, 8) gives (-1.342, -0.447, 0.447, 1.342)", np.allclose(layer_norm(np.array([[2.0, 4, 6, 8]]), np.ones(4), np.zeros(4), eps=0.0), [[-1.342, -0.447, 0.447, 1.342]], atol=1e-3), "mean 5, variance (9 + 1 + 1 + 9) / 4 = 5")
 check("gamma and beta are applied per feature", np.allclose(layer_norm(_X, _g, _b), _ln(_X, _g, _b)), "multiply the normalized rows by gamma and add beta, both of length d")
 check("a single token works too", np.allclose(layer_norm(_X[:1], _g, _b), _ln(_X[:1], _g, _b)), "with one row, normalizing down the columns gives nan or zeros: normalize along the row")

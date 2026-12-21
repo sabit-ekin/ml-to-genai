@@ -2,7 +2,7 @@
   "tokenization": {
     "aka": "byte-pair encoding, subword tokenization",
     "d": "Tokenization splits text into small pieces called tokens (whole words, parts of words or single characters) and maps each piece to an integer id that a model can process.",
-    "x": "A language model never sees letters, only a sequence of token ids. Byte-pair encoding (BPE), the most common method, starts from single characters or bytes and repeatedly merges the most frequent adjacent pair into a new token until the vocabulary reaches a set size, often tens of thousands of entries. Common words become one token and rare words split into pieces, so any string can be encoded. It matters because limits, prices and speed are all counted in tokens, and odd splits explain quirks such as trouble counting the letters in a word.",
+    "x": "A language model never sees letters, only a sequence of token ids. Byte-pair encoding (BPE), the most common method, starts from single characters or bytes and repeatedly merges the most frequent adjacent pair into a new token until the vocabulary reaches a set size, often tens of thousands of entries. Common words become one token and rare words split into pieces; a tokenizer that starts from bytes can encode any string. It matters because limits, prices and speed are all counted in tokens, and odd splits explain quirks such as trouble counting the letters in a word.",
     "ex": "Split 'low', 'lower' and 'lowest' into letters. The pairs l+o and o+w each appear three times; merging l+o gives 'lo', then 'lo'+'w' gives 'low'. After two merges the words read low, low+e+r and low+e+s+t. In English, 100 tokens is roughly 75 words, a common rule of thumb.",
     "rel": [
       [
@@ -307,7 +307,7 @@
   "scaling-laws": {
     "d": "Scaling laws are empirical rules showing that a language model's test loss falls smoothly and predictably as you increase its parameters, its training data and its compute.",
     "x": "Plot loss against model size, dataset size or compute on log-log axes and the points fall close to straight lines over many orders of magnitude, so a few small runs can forecast a big one. Kaplan and colleagues at OpenAI described these power laws in 2020. In 2022 DeepMind's Chinchilla study found many models were undertrained for their size: for a fixed compute budget, parameters and training tokens should grow in roughly equal proportion. The laws predict loss, not specific skills, which can appear more abruptly.",
-    "ex": "Chinchilla has 70 billion parameters and was trained on 1.4 trillion tokens, 20 tokens per parameter. It beat the 280-billion-parameter Gopher, which used about the same compute but far fewer tokens per parameter.",
+    "ex": "Chinchilla has 70 billion parameters and was trained on 1.4 trillion tokens, 20 tokens per parameter. It beat the 280-billion-parameter Gopher, which used comparable compute but far fewer tokens per parameter.",
     "f": "L(N, D) = E + \\frac{A}{N^{\\alpha}} + \\frac{B}{D^{\\beta}}",
     "fx": "\\(L\\): test loss; \\(N\\): number of parameters; \\(D\\): number of training tokens; \\(E\\): the loss no model can beat; \\(A, B, \\alpha, \\beta\\): constants fitted to training runs.",
     "rel": [

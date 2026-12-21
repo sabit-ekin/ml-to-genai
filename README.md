@@ -109,7 +109,7 @@ Full-page labs where you choose the data and the methods and compare them side b
 
 ## Features
 
-- **Notes and slides from one source.** Read a section as a page, or click **Slides** to present it. Presenter view opens a second window with speaker notes and a timer. Keys: P pen, H highlighter, E eraser, Z undo, B blank screen, L spotlight, T timer, F fullscreen.
+- **Notes and slides from one source.** Read a section as a page, or click **Slides** to present it. Speaker notes open under the slide with the N key or the notes button, in the same window. Keys: N speaker notes, P pen, H highlighter, E eraser, Z undo, B blank screen, L spotlight, T timer, F fullscreen.
 - **Python in the browser.** Code cells run on [Pyodide](https://pyodide.org/) with NumPy, SciPy, matplotlib and scikit-learn. Exercises grade themselves.
 - **Practice in every section.** Ten self-check questions of many kinds (multiple choice, true or false, fill in the blanks, estimate a number, find the bug, critique a chatbot answer), plus a prompt to make new ones with your own chatbot.
 - **Questions.** Every page and section has an **Ask or comment** button. Questions and answers are public in [Discussions](https://github.com/sabit-ekin/ml-to-genai/discussions).

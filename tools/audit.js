@@ -52,6 +52,8 @@
     out.units = units.length;
     out.math = chap.querySelectorAll('mjx-container').length;
     chap.querySelectorAll('mjx-merror, [data-mjx-error]').forEach(e => out.mathErrors.push((e.getAttribute('data-mjx-error') || e.textContent || '').slice(0, 120)));
+    // a command MathJax does not know is typeset as red text inside the formula, without an error node
+    chap.querySelectorAll('mjx-container').forEach(m => { const g = m.querySelector('[data-mml-node="merror"], [data-mml-node][fill="red"], [data-mml-node][stroke="red"]'); if (g) { const u = m.closest('.unit'); out.mathErrors.push('red command in ' + (u ? u.dataset.id : '?')); } });
     // raw TeX left in text (delimiters that never got typeset)
     const walker = document.createTreeWalker(chap, NodeFilter.SHOW_TEXT);
     let node; while ((node = walker.nextNode())) {

@@ -400,7 +400,7 @@
  },
  "tsne": {
   "aka": "t-distributed stochastic neighbor embedding",
-  "d": "A nonlinear method for drawing high-dimensional data as a 2-D or 3-D map in which points that were neighbors in the original space stay neighbors on the map.",
+  "d": "A nonlinear method for drawing high-dimensional data as a 2-D or 3-D map in which points that were neighbors in the original space tend to stay neighbors on the map.",
   "x": "t-SNE turns distances into probabilities that two points are neighbors, once in the original space and once on the map, and moves the map points to make the two sets of probabilities match by minimizing their Kullback-Leibler (KL) divergence. On the map it uses a heavy-tailed Student t distribution, which lets moderately distant points spread apart and gives clear clusters. The perplexity setting is roughly the number of neighbors each point considers. The picture is for looking only: cluster sizes and gaps between clusters do not mean much, and different runs can differ.",
   "ex": "Mapping 70,000 handwritten digit images (784 pixels each) to 2-D with t-SNE gives ten well-separated islands, one per digit, while principal component analysis (PCA) on the same data gives overlapping blobs. scikit-learn's default perplexity is 30; values from about 5 to 50 are typical.",
   "rel": [

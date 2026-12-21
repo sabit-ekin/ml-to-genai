@@ -317,7 +317,7 @@
   const fmt = n => Number(n).toLocaleString('en-US');
   const FEATS = c => [
     { k: 'notes', g: 'Read', col: 'p-slate', name: 'Notes', n: c.sections, unit: 'sections of notes', desc: 'Written like a textbook: equations whose symbols explain themselves on hover, figures, margin notes and references.', href: '#lecture-4-2', go: 'Read section 4.2' },
-    { k: 'slides', g: 'Read', col: 'p-purple', name: 'Slides', n: c.slides, unit: 'slides', desc: 'Every section is also a slide deck from the same source, with step-by-step reveals, speaker notes, a pen and print to PDF.', href: '#lecture-4-2-slides', go: 'Open 4.2 as slides' },
+    { k: 'slides', g: 'Read', col: 'p-purple', name: 'Slides', n: c.slides, unit: 'slides', desc: 'Every section is also a slide deck from the same source, with step-by-step reveals, speaker notes, a pen and print to PDF. Chapter openers and reference slides are not counted.', href: '#lecture-4-2-slides', go: 'Open 4.2 as slides' },
     { k: 'examples', g: 'Read', col: 'p-gold', name: 'Examples', n: c.examples, unit: 'worked examples', desc: 'Try the problem first, then reveal the solution one step at a time. Every number is computed.', href: '#lecture-4-2', go: 'See a worked example' },
     { k: 'simulations', g: 'Explore', col: 'p-teal', name: 'Simulations', n: c.simulations, unit: 'simulations', desc: 'Playgrounds inside the sections: set the knobs, press Run and ask "what happens if…".', href: '#lecture-4-2', go: 'Try one in 4.2' },
     { k: 'animations', g: 'Explore', col: 'p-orange', name: 'Animations', n: c.animations, unit: 'animated explainers', desc: 'One idea shown in motion. They start when you scroll to them, and you can step through or replay them.', href: '#lecture-1-2', go: 'Watch the history of AI' },
@@ -329,7 +329,7 @@
     { k: 'questions', g: 'Practise', col: 'p-purple', name: 'Questions', n: c.polls + c.predict, unit: 'polls and predict-first questions', desc: 'Vote in class, predict before you look, and pin your own question to the paragraph you are stuck on.', href: '#lecture-4-2', go: 'See a class poll' }
   ];
   const YOU = c => ({ k: 'you', g: 'You', col: 'maroon-ink', soft: 'maroon-soft', name: 'You', n: c.chapters, unit: 'chapters, at your own pace', desc: 'Everything leads to you. The site keeps your progress in this browser: sections read, exercises passed, practice finished, your pen notes and edited code. You can switch it off.', href: '#lecture-1', go: 'Start with Chapter 1' });
-  const DEFAULT = { sections: 103, slides: 2468, examples: 111, simulations: 171, animations: 70, interactives: 247, cells: 255, listings: 76, exercises: 116, practice: 1030, polls: 112, predict: 116, figures: 766, playgrounds: 25, playgrounds_open: 17, concepts: 318, paths: 12, chapters: 13 };
+  const DEFAULT = { sections: 103, slides: 2472, examples: 111, simulations: 171, animations: 70, interactives: 247, cells: 255, listings: 76, exercises: 116, practice: 1030, polls: 112, predict: 116, figures: 766, playgrounds: 25, playgrounds_open: 17, concepts: 318, paths: 12, chapters: 13 };
   const colorVars = f => `--c:var(--${f.col});--cs:var(--${f.soft || f.col + '-soft'})`;
   const icon = k => `<svg class="hi-ic" viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
   const reduced = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;

@@ -43,6 +43,9 @@ def check(name, cond, hint=""):
 CHILD = r'''
 import sys, json, io, contextlib, traceback, signal, os, warnings
 os.environ["MPLBACKEND"] = "Agg"
+# one thread per process: on a busy machine many small matrix products otherwise wait on each other and time out
+for _v in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"):
+    os.environ.setdefault(_v, "1")
 warnings.filterwarnings("ignore")
 sys.path.insert(0, sys.argv[1])
 jobs = json.load(sys.stdin)
@@ -467,7 +470,7 @@ def check_file(path, run, seen_ids, known_widgets):
             errs.append(f"cell '{cid.group(1)}' has no <script type=\"text/x-python\">")
             continue
         jobs.append({"id": "cell:" + cid.group(1), "parts": [code[0]]})
-    for em in re.finditer(r'<div class="exercise"([^>]*)>(.*?)(?=<div class="speaker"|</section>)', src, re.S):
+    for em in re.finditer(r'<div class="exercise"([^>]*)>(.*?)(?=<div class="exercise"|<div class="speaker"|</section>)', src, re.S):
         eid = re.search(r'data-ex="([^"]+)"', em.group(1))
         if not eid:
             errs.append("exercise without data-ex")
@@ -516,6 +519,16 @@ def check_file(path, run, seen_ids, known_widgets):
     return rel, errs, warns, len(jobs)
 
 
+def duplicate_widgets():
+    """Widget names defined in more than one place: the script that loads last silently replaces the other."""
+    where = {}
+    for f in sorted(glob.glob(os.path.join(SITE, "js", "**", "*.js"), recursive=True)):
+        t = open(f, encoding="utf-8").read()
+        for m in re.finditer(r"(?:\bW|\bWidgets)\.(\w+)\s*=(?!=)", t):
+            where.setdefault(m.group(1), []).append(f"{os.path.relpath(f, SITE)}:{t[:m.start()].count(chr(10)) + 1}")
+    return {k: v for k, v in where.items() if len(v) > 1}
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     run = "--no-run" not in sys.argv
@@ -534,6 +547,9 @@ def main():
     known = widget_names()
     plan = open(os.path.join(SITE, "js", "course-plan.js"), encoding="utf-8").read()
     total_e = total_w = 0
+    for name, places in duplicate_widgets().items():
+        print(f"   ERROR  widget '{name}' is defined twice: {', '.join(places)}")
+        total_e += 1
     for t in targets:
         rel, errs, warns, njobs = check_file(t, run, seen, known)
         m = re.match(r"\d+-(.+)\.html$", os.path.basename(t))

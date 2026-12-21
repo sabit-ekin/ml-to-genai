@@ -238,7 +238,7 @@
       const what = m.kind === 'boost' ? `${m.it} of ${m.steps} trees` : m.kind === 'linear' ? `${m.it} of ${m.steps} gradient steps` : (m.it ? 'rows stored' : 'not stored yet');
       run.info(!m.done() ? `Training: ${what}.` : nrep < NREP ? `Trained. Shuffles: ${nrep} of ${NREP}.` : `Done: trained, ${NREP} shuffles per column.`);
       runNote.innerHTML = 'Run trains the model, then shuffles each held-out column again and again. Test R² is the coefficient of determination on the held-out rows (1 is perfect, 0 is no better than the mean); MSE is the mean squared error.';
-      bNote.innerHTML = E.li ? `${F(E.li.ess, 0)} of ${st.ns} samples count (effective number); weighted R² of the line ${F(E.li.r2, 2)}.` : '';
+      bNote.innerHTML = E.li && !E.li.ok ? `<b>Too few samples count</b> (about ${F(E.li.ess, 1)}): a line through ${d()} features needs at least ${d() + 1}. Widen the kernel or draw more samples.` : E.li ? `${F(E.li.ess, 0)} of ${st.ns} samples count (effective number); weighted R² of the line ${F(E.li.r2, 2)}.` : '';
     }
 
     /* ---------- drawing ---------- */
@@ -356,7 +356,7 @@
       PG.abBadge(ctx, 'A', 8, 14, C.blue, 'Shapley', { C, size: 11.5 });
       PG.abBadge(ctx, 'B', 96, 14, C.purple, 'LIME (dashed)', { C, size: 11.5 });
       const lab = Math.min(120, Math.max(60, w * 0.2)), x0 = lab + 46, x1 = w - 46, top = 32, rowH = Math.min(40, (h - top - 22) / n);
-      let mx = 1e-9; for (let j = 0; j < n; j++) mx = Math.max(mx, Math.abs(S.phi[j]), Math.abs(li.contrib[j]));
+      let mx = 1e-9; for (let j = 0; j < n; j++) mx = Math.max(mx, Math.abs(S.phi[j]), li.ok ? Math.abs(li.contrib[j]) : 0);
       mx *= 1.1;
       const X = v => (x0 + x1) / 2 + (x1 - x0) / 2 * v / mx;
       axisLine(ctx, C, X(0), top - 4, X(0), top + n * rowH);
@@ -365,17 +365,20 @@
         const onA = a && a.kind === 'phi' && a.j === j, onB = a && a.kind === 'lime' && a.j === j;
         const va = S.phi[j], vb = li.contrib[j];
         ctx.fillStyle = PG.rgba(C.blue, 0.85); ctx.fillRect(Math.min(X(0), X(va)), yc - bh - 1, Math.abs(X(va) - X(0)), bh);
-        ctx.save(); ctx.fillStyle = PG.rgba(C.purple, 0.16); ctx.fillRect(Math.min(X(0), X(vb)), yc + 1, Math.abs(X(vb) - X(0)), bh);
-        ctx.setLineDash([4, 3]); ctx.strokeStyle = C.purple; ctx.lineWidth = 1.6; ctx.strokeRect(Math.min(X(0), X(vb)), yc + 1, Math.abs(X(vb) - X(0)), bh); ctx.restore();
+        // no bar for B when too few samples carry weight: there is no fit to show
+        if (li.ok) { ctx.save(); ctx.fillStyle = PG.rgba(C.purple, 0.16); ctx.fillRect(Math.min(X(0), X(vb)), yc + 1, Math.abs(X(vb) - X(0)), bh);
+        ctx.setLineDash([4, 3]); ctx.strokeStyle = C.purple; ctx.lineWidth = 1.6; ctx.strokeRect(Math.min(X(0), X(vb)), yc + 1, Math.abs(X(vb) - X(0)), bh); ctx.restore(); }
         if (onA || onB) { ctx.strokeStyle = C.gold; ctx.lineWidth = 2; ctx.strokeRect(2, onA ? yc - bh - 3 : yc - 1, w - 4, bh + 4); }
         PG.text(ctx, fitText(ctx, C, D.names[j], lab - 6, 12, true), lab, yc, { C, size: 12, bold: true, align: 'right' });
         PG.text(ctx, (va >= 0 ? '+' : '') + F(va, 2), va >= 0 ? Math.max(X(va), X(0)) + 4 : Math.min(X(va), X(0)) - 4, yc - bh / 2 - 1, { C, size: 10, align: va >= 0 ? 'left' : 'right', color: C.blue, halo: true });
-        PG.text(ctx, (vb >= 0 ? '+' : '') + F(vb, 2), vb >= 0 ? Math.max(X(vb), X(0)) + 4 : Math.min(X(vb), X(0)) - 4, yc + bh / 2 + 1, { C, size: 10, align: vb >= 0 ? 'left' : 'right', color: C.purple, halo: true });
+        if (!li.ok) PG.text(ctx, 'no fit', X(0) + 4, yc + bh / 2 + 1, { C, size: 10, color: C.purple, halo: true });
+        else PG.text(ctx, (vb >= 0 ? '+' : '') + F(vb, 2), vb >= 0 ? Math.max(X(vb), X(0)) + 4 : Math.min(X(vb), X(0)) - 4, yc + bh / 2 + 1, { C, size: 10, align: vb >= 0 ? 'left' : 'right', color: C.purple, halo: true });
         c.hits.push({ x0: 0, x1: w, y0: y, y1: yc, sel: { kind: 'phi', id: 'p' + j, j } });
         c.hits.push({ x0: 0, x1: w, y0: yc, y1: y + rowH, sel: { kind: 'lime', id: 'l' + j, j } });
       }
-      PG.text(ctx, w > 420 ? `width ${F(li.width, 2)} · ${F(li.ess, 0)} samples count · line ${F(li.local, 2)}, model ${F(li.fx, 2)} at the row` : `width ${F(li.width, 2)} · ${F(li.ess, 0)} samples count`, 10, h - 9, { C, size: 10, color: C.ink2 });
-      c.el.setAttribute('aria-label', 'Shapley values (A, solid blue) and LIME contributions (B, dashed purple) per feature: ' + D.names.map((nm, j) => `${nm} ${F(S.phi[j], 2)} and ${F(li.contrib[j], 2)}`).join('; ') + '.');
+      PG.text(ctx, !li.ok ? `width ${F(li.width, 2)} · only ${F(li.ess, 1)} samples count: too few for this line` : w > 420 ? `width ${F(li.width, 2)} · ${F(li.ess, 0)} samples count · line ${F(li.local, 2)}, model ${F(li.fx, 2)} at the row` : `width ${F(li.width, 2)} · ${F(li.ess, 0)} samples count`, 10, h - 9, { C, size: 10, color: C.ink2 });
+      c.el.setAttribute('aria-label', !li.ok ? 'Shapley values (A, solid blue) per feature: ' + D.names.map((nm, j) => `${nm} ${F(S.phi[j], 2)}`).join('; ') + '. LIME (B) has no fit: too few samples count.'
+        : 'Shapley values (A, solid blue) and LIME contributions (B, dashed purple) per feature: ' + D.names.map((nm, j) => `${nm} ${F(S.phi[j], 2)} and ${F(li.contrib[j], 2)}`).join('; ') + '.');
     }
     function drawLime() {
       const c = cv.lime; if (!c || !c.visible()) return;
@@ -394,21 +397,21 @@
       const g = []; for (let k = 0; k <= 60; k++) g.push(zlo + (zhi - zlo) * k / 60);
       ctx.save(); ctx.strokeStyle = C.teal; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.beginPath(); g.forEach((z, k) => { const t = x.slice(); t[j] = z; const v = m.predict(t); k ? ctx.lineTo(X(z), Y(v)) : ctx.moveTo(X(z), Y(v)); }); ctx.stroke(); ctx.restore();
       // LIME's line along this feature, through the row: local + β_j (z − x_j)
-      ctx.save(); ctx.beginPath(); ctx.rect(b.l, b.t, b.r - b.l, b.b - b.t); ctx.clip();
-      ctx.strokeStyle = C.purple; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(X(zlo), Y(li.local + li.beta[j] * (zlo - x[j]))); ctx.lineTo(X(zhi), Y(li.local + li.beta[j] * (zhi - x[j]))); ctx.stroke(); ctx.restore();
+      if (li.ok) { ctx.save(); ctx.beginPath(); ctx.rect(b.l, b.t, b.r - b.l, b.b - b.t); ctx.clip();
+      ctx.strokeStyle = C.purple; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(X(zlo), Y(li.local + li.beta[j] * (zlo - x[j]))); ctx.lineTo(X(zhi), Y(li.local + li.beta[j] * (zhi - x[j]))); ctx.stroke(); ctx.restore(); }
       ctx.beginPath(); ctx.arc(X(x[j]), Y(li.fx), 6, 0, 7); ctx.fillStyle = C.ink; ctx.fill(); ctx.strokeStyle = C.surface; ctx.lineWidth = 2; ctx.stroke();
       PG.text(ctx, F(lo + py, 1), b.l - 5, Y(lo + py), { C, size: 10, align: 'right', color: C.ink2 }); PG.text(ctx, F(hi - py, 1), b.l - 5, Y(hi - py), { C, size: 10, align: 'right', color: C.ink2 });
       PG.text(ctx, F(zlo + pz, 1), X(zlo + pz), b.b + 12, { C, size: 10, align: 'center', color: C.ink2 }); PG.text(ctx, F(zhi - pz, 1), X(zhi - pz), b.b + 12, { C, size: 10, align: 'center', color: C.ink2 });
       PG.text(ctx, D.names[j] + ' →', (b.l + b.r) / 2, b.b + 12, { C, size: 10.5, align: 'center', color: C.ink2 });
       let lx = b.l + 8; const ly = b.t + 4;
-      [['LIME line, slope ' + F(li.beta[j], 2), C.purple, 3, []], ['the model along this feature (ICE)', C.teal, 2, [6, 4]]].forEach(([t, col, lw, dash]) => {
+      [[li.ok ? 'LIME line, slope ' + F(li.beta[j], 2) : 'no LIME line: too few samples', C.purple, 3, []], ['the model along this feature (ICE)', C.teal, 2, [6, 4]]].forEach(([t, col, lw, dash]) => {
         ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.setLineDash(dash); ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx + 18, ly); ctx.stroke(); ctx.restore();
         PG.text(ctx, t, lx + 22, ly, { C, size: 10.5, halo: true }); ctx.font = `600 10.5px ${C.font}`; lx += 34 + ctx.measureText(t).width;
       });
       PG.text(ctx, 'bigger, darker dot = more weight', b.r, b.b - 8, { C, size: 10, align: 'right', color: C.ink2, halo: true });
       c.hits.push({ x0: X(x[j]) - 9, x1: X(x[j]) + 9, y0: Y(li.fx) - 9, y1: Y(li.fx) + 9, sel: { kind: 'lime', id: 'l' + j, j } });
       c.hits.push({ x0: b.l, x1: b.r, y0: b.t, y1: b.b, sel: { kind: 'lime', id: 'l' + j, j } });
-      c.el.setAttribute('aria-label', `LIME samples for row ${st.row + 1} along ${D.names[j]}: ${st.ns} samples, dot size by weight; LIME's line has slope ${F(li.beta[j], 2)}; the model's own curve is dashed. Enter explains the line.`);
+      c.el.setAttribute('aria-label', `LIME samples for row ${st.row + 1} along ${D.names[j]}: ${st.ns} samples, dot size by weight; ${li.ok ? `LIME's line has slope ${F(li.beta[j], 2)}` : 'no LIME line, because too few samples count'}; the model's own curve is dashed. Enter explains LIME.`);
     }
 
     /* ---------- Inspector ---------- */
@@ -512,6 +515,10 @@
     }
     function limeCard(j) {
       const li = E.li, x = D.Xte[st.row];
+      if (!li.ok) return { kicker: 'Local · LIME', title: `${nm(j)}: no fit`, color: C0('purple'),
+        body: `LIME draws ${st.ns} rows and weights each by its distance d to row ${st.row + 1}. At this kernel width only about ${F(li.ess, 1)} of them count, and a line through ${d()} features needs at least ${d() + 1}. Widen the kernel or draw more samples. Shapley for this feature: ${F(E.S.phi[j], 3)}.`,
+        tex: [`w_i = \\sqrt{\\exp(-d_i^2 / \\sigma^2)},\\quad \\sigma = ${T(li.width, 2)}`],
+        rows: [['samples that count', `${F(li.ess, 1)} of ${st.ns} (effective number (Σw)² / Σw²)`]] };
       return { kicker: 'Local · LIME', title: `${nm(j)}: slope ${F(li.beta[j], 3)}, contribution ${F(li.contrib[j], 3)}`, color: C0('purple'),
         body: `LIME draws ${st.ns} rows from the training distribution (each feature normal with its training mean and standard deviation), asks the model about each, and weights each by its distance d to row ${st.row + 1} in standard units. A straight line fitted by weighted least squares is the explanation. To compare with Shapley, a slope becomes a contribution: \\(\\beta_j (x_j - \\bar x_j)\\). Shapley here: ${F(E.S.phi[j], 3)}. The kernel width decides what "local" means: narrow and few samples count (the line jumps with New samples); wide and the line describes the whole model.`,
         tex: [`w_i = \\sqrt{\\exp(-d_i^2 / \\sigma^2)},\\quad \\sigma = ${T(li.width, 2)}`, `\\min_{b_0, \\beta} \\sum_i w_i \\big(f(\\mathbf{z}_i) - b_0 - \\beta^{\\top}\\mathbf{z}_i\\big)^2`, `\\beta_{${texName(j)}}(x_{${texName(j)}} - \\bar x) = ${T(li.beta[j], 3)} \\cdot (${T(x[j], 3)} - ${T(li.mu[j], 3)}) = ${T(li.contrib[j], 3)}`],
@@ -626,6 +633,7 @@
         st.gx = { a, b };
         return b > 1.2 * a ? 'up' : b < 0.8 * a ? 'down' : 'same';
       }
+      if (st.gq === 'agree' && !E.li.ok) return 'nofit';
       if (st.gq === 'agree') return E.S.phi.every((v, j) => Math.sign(v) === Math.sign(E.li.contrib[j]) || (Math.abs(v) < 1e-9 && Math.abs(E.li.contrib[j]) < 1e-9)) ? 'yes' : 'no';
       return String(M_argmax(E.pi.mean));
     }
@@ -635,8 +643,8 @@
       const g = guessQ(), done = m.done() && nrep >= NREP;
       let verdict;
       if (st.guess != null && done) {
-        const ans = truthAnswer(), ok = ans === st.guess, name = g.opts.find(o => o[0] === ans)[1];
-        verdict = `<b class="${ok ? 'ok' : 'no'}">${ok ? 'Right.' : 'Not this time.'}</b> The answer: ${name}. `
+        const ans = truthAnswer(), ok = ans === st.guess, name = (g.opts.find(o => o[0] === ans) || [])[1];
+        verdict = ans === 'nofit' ? `<b>No score this time.</b> Only about ${F(E.li.ess, 1)} samples count at this kernel width, too few for a LIME fit. Widen the kernel or draw more samples, then guess again.` : `<b class="${ok ? 'ok' : 'no'}">${ok ? 'Right.' : 'Not this time.'}</b> The answer: ${name}. `
           + (st.gq === 'copy' && isMade() ? `x₁ alone: ${F(st.gx.a, 2)}; with its copy: x₁ ${F(st.gx.b, 2)}, the copy ${F(E.pi.mean[3], 2)}. ${st.gx.b < 0.8 * st.gx.a ? 'The copy carries the same information, so the credit is shared.' : 'Here the model kept leaning on x₁ itself, so its importance barely moved.'}`
             : st.gq === 'agree' ? `Shapley: ${E.S.phi.map(v => F(v, 2)).join(', ')}; LIME: ${E.li.contrib.map(v => F(v, 2)).join(', ')}.`
               : `Importances: ${D.names.map((n, j) => `${esc(n)} ${F(E.pi.mean[j], 2)}`).join(', ')}.`) + ' Change a setting, then guess again.';
@@ -658,7 +666,7 @@
     function reveal() {
       if (st.mx !== 'guess' || st.guess == null) return;
       if (!(m.done() && nrep >= NREP) || st._scored === m) { paintGuess(); return; }
-      st._scored = m; st.score[1]++; if (truthAnswer() === st.guess) st.score[0]++;
+      st._scored = m; const ans = truthAnswer(); if (ans !== 'nofit') { st.score[1]++; if (ans === st.guess) st.score[0]++; }
       paintGuess();
     }
 

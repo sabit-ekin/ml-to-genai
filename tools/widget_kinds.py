@@ -54,7 +54,7 @@ KIND = {
     'c10replay': P, 'c10dqn': P, 'c10reinforce': P, 'c10ppo': P, 'c10hack': P, 'c10sim2real': P,
     # Transformers and LLMs
     'c11next': E, 'c11pipe': E, 'c11bpe': E, 'c11lookup': E, 'c11embed': P, 'c11seq': E,
-    'c11scale': P, 'c11attn': E, 'c11mha': E, 'c11split': P, 'c11pe': P, 'c11clock': P,
+    'c11scale': P, 'c11computeBudget': P, 'c11attn': E, 'c11mha': E, 'c11split': P, 'c11pe': P, 'c11clock': P,
     'c11rope': P, 'c11block': E, 'c11ln': P, 'c11depth': P, 'c11params': P, 'c11mask': E,
     'c11gen': E, 'c11surp': P, 'c11train': P, 'c11forget': P, 'c11flow': E, 'c11lora': P,
     'c11beta': P, 'c11loop': E, 'c11beam': E, 'c11temp': P, 'c11filter': P, 'c11write': P,

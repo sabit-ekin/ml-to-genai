@@ -78,7 +78,8 @@
     io.observe(el);
     return io;
   }
-  function themed(redraw) { if (G() && G().onTheme) G().onTheme(() => redraw()); }
+  // returns the function that removes the listeners; call it in destroy()
+  function themed(redraw) { return (G() && G().onTheme && G().onTheme(() => redraw())) || (() => {}); }
 
   if (!document.getElementById('c13g-style')) {
     const st = document.createElement('style'); st.id = 'c13g-style';
@@ -294,8 +295,8 @@ html.slides .c13g-chks small { display: none; }`;
     $(`#${id}-o`).oninput = e => { O = +e.target.value; draw(); };
     metrics(teamPlan(k, O));
     draw();
-    themed(draw);
-    return { redraw: draw, onSlide: draw, destroy() {} };
+    const off = themed(draw);
+    return { redraw: draw, onSlide: draw, destroy() { off(); } };
   };
 
   /* ====================================================================
@@ -364,8 +365,8 @@ html.slides .c13g-chks small { display: none; }`;
     $(`#${id}-p`).oninput = e => { p = +e.target.value; draw(); };
     $(`#${id}-n`).oninput = e => { n = +e.target.value; draw(); };
     $(`#${id}-k`).oninput = e => { k = +e.target.value; draw(); };
-    metrics(); draw(); themed(draw);
-    return { redraw: draw, onSlide: draw, destroy() {} };
+    metrics(); draw(); const off = themed(draw);
+    return { redraw: draw, onSlide: draw, destroy() { off(); } };
   };
   function pct(v) {
     if (v >= 1) return '100%';

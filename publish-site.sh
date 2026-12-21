@@ -20,4 +20,5 @@ git push origin main
 rev=$(git subtree split --prefix site main)
 git push --force origin "$rev:refs/heads/gh-pages"
 echo "Published version $v. The site updates in about a minute:"
-echo "  https://sabit-ekin.github.io/$(basename "$(git rev-parse --show-toplevel)" | tr 'A-Z' 'a-z')/"
+# the site address comes from the repository name, not from the folder (a worktree can have any name)
+echo "  https://sabit-ekin.github.io/$(basename "$(git remote get-url origin)" .git)/"
