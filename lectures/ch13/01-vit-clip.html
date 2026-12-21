@@ -245,7 +245,7 @@
         <li><span>At 336 pixels: \(336/16 = 21\), \(N = 441\). With 14-pixel patches at 224 pixels: \(16^2 = 256\); at 336 pixels: \(24^2 = 576\).</span></li>
         <li><span>Attention compares every token with every token: \(197^2 = 38{,}809\) scores per head and layer at 224 pixels, \(577^2 = 332{,}929\) for 14-pixel patches at 336 pixels, about 8.6 times as many.</span></li>
       </ol>
-      <p class="ex-ans">197 tokens of 768 numbers; \(E\) has 590,592 parameters. Finer patches or larger images give more tokens, and the attention cost grows with the square of the token count.</p>
+      <p class="ex-ans">197 tokens of 768 numbers; the matrix \(E\) holds 589,824 numbers (590,592 parameters with the biases). Finer patches or larger images give more tokens, and the attention cost grows with the square of the token count.</p>
     </div>
   </div>
   <div class="speaker">Build the figure in three clicks: flatten, multiply by E, line up the sequence. Ask why not one token per pixel: 50,176 tokens, and attention cost grows with the square.</div>

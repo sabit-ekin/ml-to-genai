@@ -151,7 +151,7 @@
     <li class="f"><b>Distances between clusters mean little.</b> Two far-apart blobs are not "more different" than two close ones.</li>
     <li class="f"><b>The picture depends on perplexity and on the random seed.</b> Run several of each before you believe a feature.</li>
     <li class="f"><b>The axes have no meaning,</b> and the plot may be rotated or mirrored from run to run.</li>
-    <li class="f"><b>What you can read:</b> which points are near neighbors of which.</li>
+    <li class="f"><b>What you can read:</b> which points are probably near neighbors; check a few in the original features.</li>
   </ul>
   <div class="box pit notes-only"><b>Common pitfall</b><p>At low perplexity t-SNE breaks even structureless data into small clumps, because each point attends to only a couple of neighbors. Seeing blobs in a t-SNE plot does not prove that the data has clusters. Confirm with a clustering method on the original features (Sections 5.1 to 5.4) before you report them.</p></div>
   <div class="speaker">These five lines are what students should take away from the whole t-SNE part. Recommend the Distill article in the references: it is interactive and short.</div>
@@ -249,15 +249,15 @@
 <section class="unit" data-id="c05-s07-check" data-title="Check your understanding">
   <h3 class="sub">Check your understanding</h3>
   <div data-widget="poll" data-poll="c05-s07-q1" data-answer="2">
-    <p class="pq">In a t-SNE plot of customer data, blobs A and B lie close together and blob C lies far from both. Blob A is much larger than B. What can you conclude?</p>
+    <p class="pq">In a t-SNE plot of customer data, blobs A and B lie close together and blob C lies far from both. Blob A is much larger than B. Which reading is the most reasonable?</p>
     <ul>
       <li>C is the most unusual group of customers</li>
       <li>Group A is more varied than group B</li>
-      <li>The points inside each blob are near neighbors in the original data. Size and distance are not reliable</li>
+      <li>Points close together in the plot are probably similar customers. Check them in the original features; size and distance of blobs are not reliable</li>
       <li>There are exactly three customer segments</li>
     </ul>
   </div>
-  <div class="speaker">Answer C. D is tempting: but blobs can be an artifact of low perplexity, and should be confirmed on the original features.</div>
+  <div class="speaker">Answer C. The map tries to keep neighbors together, but it can also place points side by side that were not neighbors, so look up a few pairs in the original features. D is tempting, but blobs can be an artifact of low perplexity.</div>
 </section>
 
 <section class="unit" data-id="c05-s07-sum" data-title="Take-aways">
@@ -266,7 +266,7 @@
     <li class="f">Curved structure cannot be flattened by a linear projection. Nonlinear methods keep neighbors together instead of keeping all distances.</li>
     <li class="f">t-SNE matches neighbor probabilities between the data and a 2-D picture. Perplexity sets the neighborhood size.</li>
     <li class="f">UMAP builds a nearest-neighbor graph and lays it out; it is faster and can place new points.</li>
-    <li class="f">In both pictures, trust who is next to whom. Do not read sizes, gaps or axes, and rerun with other settings.</li>
+    <li class="f">In both pictures, who is next to whom is the most reliable part, and still worth checking in the original features. Do not read sizes, gaps or axes, and rerun with other settings.</li>
     <li class="f"><b>Next section:</b> anomaly detection, where distances and reconstruction error become alarm signals.</li>
   </ul>
   <div class="speaker">One sentence each.</div>
@@ -299,7 +299,7 @@ answer = (row(0)[1] + row(1)[0]) / (2 * len(x))
     <div class="pq" data-type="sort" data-bins="Read it from the picture|Do not read it">
       <p>You are shown a t-SNE picture of digit images. Which features of the picture carry meaning?</p>
       <ul>
-        <li data-bin="0">Which images are each other's near neighbors<span class="why">this is the one thing t-SNE and UMAP try to keep.</span></li>
+        <li data-bin="0">Which images are probably each other's near neighbors<span class="why">this is the one thing t-SNE and UMAP try to keep. They can still break or invent a few pairs, so check important ones in the original features.</span></li>
         <li data-bin="1">One group is drawn three times as large as another<span class="why">t-SNE gives every point its own width \(\sigma_i\), which evens out density: tight and loose groups come out about the same size.</span></li>
         <li data-bin="1">A wide gap between two groups<span class="why">the heavy tail lets t-SNE push groups apart at little cost, so gaps are not to scale. In the section, a group 60 away in PCA came out 37 away.</span></li>
         <li data-bin="1">The direction of the horizontal axis<span class="why">the axes mean nothing, and another run may rotate or mirror the picture.</span></li>

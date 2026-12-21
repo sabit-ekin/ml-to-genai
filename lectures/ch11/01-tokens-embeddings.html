@@ -116,7 +116,7 @@
     <span class="p-slate">26<i>characters</i></span><span class="p-rose">Transformers<i>word</i></span><span class="p-rose">␣are<i>word</i></span><span class="p-rose">␣powerful<i>word</i></span><span class="p-rose">.<i>word</i></span><span class="p-green">Transform<i>piece</i></span><span class="p-green">ers<i>piece</i></span><span class="p-green">␣are<i>piece</i></span><span class="p-green">␣power<i>piece</i></span><span class="p-green">ful<i>piece</i></span><span class="p-green">.<i>piece</i></span>
   </div>
   <p class="notes-only">A <dfn>tokenizer</dfn> cuts text into tokens from a fixed <dfn>vocabulary</dfn> of size \(\class{sym-V}{V}\). There are three natural choices of unit. <b>Characters</b> give a vocabulary of a few hundred entries that can spell any text, but the sentence "Transformers are powerful." becomes 26 tokens, and the model must learn spelling before it can learn meaning. Because a transformer's cost grows with the square of the sequence length (11.2), long sequences are expensive. <b>Whole words</b> give short sequences, here 4 tokens, but English alone has hundreds of thousands of word forms (power, powers, powerful, powerfully…), each would need its own vector, and any word not in the list, a new product name or a typo, could not be represented at all.</p>
-  <p class="notes-only"><b>Subwords</b> are the compromise every current model uses. Frequent words are single tokens; rarer words are split into frequent pieces, so "powerful" can become "power" + "ful" and "Transformers" can become "Transform" + "ers". The split shown is an illustration; each real tokenizer splits differently. The vocabulary has some tens of thousands of entries, sequences stay short, and nothing is ever out of vocabulary, because in the worst case a word falls back to single characters or bytes. Notice the ␣ symbol: in most tokenizers the space before a word belongs to that word's token, so " are" and "are" are different tokens.</p>
+  <p class="notes-only"><b>Subwords</b> are the compromise every current model uses. Frequent words are single tokens; rarer words are split into frequent pieces, so "powerful" can become "power" + "ful" and "Transformers" can become "Transform" + "ers". The split shown is an illustration; each real tokenizer splits differently. The vocabulary has some tens of thousands of entries, sequences stay short, and new words are rarely a problem, because a word can fall back to smaller pieces. Only a tokenizer whose vocabulary contains all 256 byte values can encode any text at all; others need an "unknown" token for characters they have never seen. Notice the ␣ symbol: in most tokenizers the space before a word belongs to that word's token, so " are" and "are" are different tokens.</p>
   <div class="speaker">Ask the class to count: 26, 4, 6. Then ask what goes wrong with words: a vocabulary entry for every typo. Subwords give the best of both.</div>
 </section>
 
@@ -139,7 +139,7 @@
   <h3 class="sub">Byte-pair encoding, one merge at a time</h3>
   <div class="bench" data-widget="c11bpe" data-title="Explainer · Train a tiny BPE tokenizer"></div>
   <p class="notes-only">The corpus is the one Sennrich et al. use to explain the method: the words low (5 times), lower (2), newest (6) and widest (3). The table lists the most frequent adjacent pairs; the top one is merged when you press the button. The line under the words lists the merges learned so far, the vocabulary size and the length of the whole corpus in tokens. Type any lowercase word into the box to see how the current merges split it.</p>
-  <p class="notes-only">Things to try. Before the first merge, "lowest" is seven tokens, one per letter plus the end marker. After three merges the tokenizer has learned the suffix "est_" from newest and widest, and after five it has learned "low". "lowest" never occurs in the corpus, yet it is now split into two meaningful pieces, low and est_. Try "slower" and "newer" as well, and a word with letters the corpus lacks, such as "quiz": it stays as single characters, which is still a valid encoding.</p>
+  <p class="notes-only">Things to try. Before the first merge, "lowest" is seven tokens, one per letter plus the end marker. After three merges the tokenizer has learned the suffix "est_" from newest and widest, and after five it has learned "low". "lowest" never occurs in the corpus, yet it is now split into two meaningful pieces, low and est_. Try "slower" and "newer" as well, and "tools": no merge fits it, so it stays as single characters, each of which is in the vocabulary. "quiz" is different. The letters q, u and z do not occur in this corpus, so they have no vocabulary entry. The box shows them as single characters and marks them: this tokenizer cannot turn them into IDs. A real one would use an unknown token or fall back to bytes.</p>
   <div class="speaker">Ask for the first merge before pressing: e+s, 9 times (6 from newest, 3 from widest). Then press until "lowest" becomes two tokens.</div>
 </section>
 
@@ -549,8 +549,10 @@ def encode(word):
         sym = merge(sym, a, b)
     return sym
 
+known = {c for w in corpus for c in w}   # letters the tokenizer has seen
 for w in ["lowest", "newer", "slower", "quiz"]:
-    print(f"{w:7} -> {encode(w)}")
+    new = [c for c in w if c not in known]
+    print(f"{w:7} -> {encode(w)}", f"  not in the vocabulary: {new}" if new else "")
 </script></div>
 </section>
 

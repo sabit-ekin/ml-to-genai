@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:ital,wght@0,400;0,600;0,700;0,800;1,400&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=JetBrains+Mono:wght@400;600&display=swap">
 <script>
-  window.MathJax = { loader: { load: ['[tex]/html'] }, tex: { packages: { '[+]': ['html'] }, inlineMath: [['\\(', '\\)']] }, svg: { fontCache: 'global' }, options: { enableMenu: false } };
+  window.MathJax = { loader: { load: ['[tex]/html', '[tex]/boldsymbol'] }, tex: { packages: { '[+]': ['html', 'boldsymbol'] }, inlineMath: [['\\(', '\\)']] }, svg: { fontCache: 'global' }, options: { enableMenu: false } };
 </script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
@@ -226,19 +226,11 @@ html.slides .sn-tab { display: none; }
 /* short on room: the chapter chip keeps only its badge (full name in its tooltip), so the section name gets the space */
 @container (max-width: 680px) { .crumb .cr-ch span { display: none; } .crumb .cr-ch { flex: none; min-width: 0; padding-right: 4px; } }
 @media (max-width: 640px) { .lecbar .crumb { flex-basis: 100%; } }
-.navg { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
-.navg .btn { border: 0; background: none; padding: .48em .5em; border-radius: 5px; color: var(--ink-2); }
-.navg .btn:hover { background: var(--sunk); color: var(--ink); }
-.navg .btn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .lecbar .btn.lb { padding: .55em .8em; gap: .45em; }
 .btn.lb svg.car { width: 13px; height: 13px; margin: 0 -.2em 0 -.15em; stroke: currentColor; opacity: .7; }
 .lb-sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; flex: none; }
 @media (max-width: 1240px) { .lecbar .btn.lb .bl { display: none; } .lecbar .btn.lb { padding: .55em .62em; } }
-@media (max-width: 760px) { html:not(.slides) .lecbar { position: static; } html:not(.slides) .story .fig { top: calc(env(safe-area-inset-top, 0px) + 60px) !important; } }
-.slide-ctl .count { font: 600 13px var(--mono); color: var(--ink-2); min-width: 58px; text-align: center; font-variant-numeric: tabular-nums; cursor: text; border-radius: 6px; padding: 4px 2px; }
-.slide-ctl .count:hover { background: var(--sunk); }
-.slide-ctl .count input { width: 3.4em; font: inherit; text-align: center; color: var(--ink); background: var(--surface); border: 1px solid var(--maroon-ink); border-radius: 5px; padding: 1px 0; -moz-appearance: textfield; }
-.slide-ctl .count input::-webkit-inner-spin-button, .slide-ctl .count input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+@media (max-width: 760px) { html:not(.slides) .lecbar { position: relative; top: 0; } html:not(.slides) .story .fig { top: calc(env(safe-area-inset-top, 0px) + 60px) !important; } }
 
 /* chapter typography (em-based so slides can scale it) */
 .chap { font-size: 17px; container-type: inline-size; }
@@ -355,7 +347,8 @@ details.home-more p { margin: .6em 0 0; max-width: 62em; }
 .logo-grid > :is(a, span) > .lt { grid-row: span 2; }
 .logo-grid.compact { grid-template-columns: repeat(auto-fill, minmax(8.5em, 1fr)); }
 .logo-grid.compact > :is(a, span) > span:not(.lt) { display: none; }
-.logo-grid.compact > :is(a, span) { grid-template-columns: 2.2em 1fr; padding: .4em .5em; }
+.logo-grid.compact > :is(a, span) { grid-template-columns: 2.2em minmax(0, 1fr); padding: .4em .5em; }
+.logo-grid.compact > :is(a, span) > b { overflow-wrap: anywhere; }
 .logo-grid.compact .lt { width: 2.2em; height: 2.2em; grid-row: auto; }
 .lt { width: 2.6em; height: 2.6em; border-radius: 9px; display: grid; place-items: center; background: var(--tile); border: 1px solid var(--tile-line); }
 .lt.dark { background: #1d1b1b; border-color: #1d1b1b; }
@@ -618,6 +611,7 @@ html.slides .unit.py > h3.sub.pysub, html.printing.print-slides .unit.py > h3.su
 html.slides .unit .ccards, html.slides .unit ol.refs, html.slides .unit .tw { font-size: calc(1em * var(--gb, 1)); }
 html.slides .unit .chat { font-size: calc(.9em * var(--gb, 1)); }
 html.slides .unit .prompt-anat { font-size: calc(.95em * var(--gb, 1)); }
+html.slides .unit:not(.section-head) > :is(h3.sub, .pyhead) { padding-right: calc(3.4em * .54); }   /* long titles wrap before the corner logos */
 html.slides .unit.section-head { align-content: center; }
 html.slides .unit.section-head > h2 { font-size: 2.95em; }   /* section titles also in L2 small capitals (instructor, Nov 2026) */
 html.slides .unit.section-head > p { font-size: 1.25em; }
@@ -659,6 +653,17 @@ html.slides .title-unit h1 { font-size: 4.4em; }
 html.slides .slidefoot { position: absolute; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: baseline; gap: 1em; padding: calc(var(--sw) * .006) calc(var(--sw) * .018) calc(var(--sw) * .008); border-top: 1px solid var(--line); font: 600 calc(var(--sw) * .0112)/1.3 var(--ui); color: var(--ink-2); pointer-events: none; z-index: 1; }
 .slidefoot > span:first-child { justify-self: start; } .slidefoot > span:nth-child(2) { justify-self: center; text-align: center; white-space: nowrap; } .slidefoot > span:last-child { justify-self: end; text-align: right; white-space: nowrap; }
 .slidefoot { display: none; }
+html.slides:not(.printing) .unit.scrolls { padding-bottom: 0; }
+html.slides:not(.printing) .unit.scrolls > .slidefoot { position: sticky; bottom: 0; z-index: 3; background: var(--surface); margin: calc(var(--sw) * .012) calc(var(--sw) * -.0447) 0; }   /* the footer stays put; -.0447 undoes the slide's side padding */
+html.slides .unit.tight .predict { padding: .4em 1em; margin: 0 0 .2em; }
+html.slides .unit.tight .predict .fb { margin-top: .15em; line-height: 1.35; }
+html.slides .unit.tight .bench { margin-top: 1.5em; }
+.scroll-cue { display: none; }
+html.slides .scroll-cue.on { display: flex; gap: .5em; position: absolute; left: 50%; bottom: calc(var(--sw) * .042); transform: translateX(-50%); z-index: 4; }
+.scroll-cue button { font: 600 13px var(--ui); color: var(--on-maroon); background: var(--maroon); border: 1px solid var(--maroon); border-radius: 999px; padding: 5px 13px; cursor: pointer; box-shadow: 0 6px 18px -8px rgba(0,0,0,.6); white-space: nowrap; }
+.scroll-cue button.alt { color: var(--maroon-ink); background: var(--surface); }
+.scroll-cue button:focus-visible { outline: 2px solid var(--maroon-ink); outline-offset: 2px; }
+html.printing .scroll-cue { display: none !important; }
 .spk { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); width: min(760px, calc(100% - 32px)); background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--maroon); border-radius: 6px; padding: 10px 14px; font-size: 14px; z-index: 25; box-shadow: 0 10px 30px -15px rgba(0,0,0,.4); }
 .spk b { color: var(--maroon-ink); }
 .overview { position: fixed; inset: 0; z-index: 40; background: var(--bg); overflow: auto; padding: calc(16px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 16px max(16px, env(safe-area-inset-left, 0px)); }
@@ -699,7 +704,7 @@ html.printing .ex-tog { display: none !important; }
 /* On this page (instructor's pick A, Dec 2026: one nav on the left, nothing on the right): the last breadcrumb chip names the
    subsection being read and opens the list of all of them. The chip has a fixed width, so the section name next to it does not
    change length while you scroll. On phones the bar scrolls away, so the list is a menu above the section (.otp-m) instead. */
-.otp, .otp-m { font: 500 13px/1.35 var(--ui); }
+.otp, .otp-m, .crm { font: 500 13px/1.35 var(--ui); }
 .crumb .cr-sub { flex: 0 0 232px; width: 232px; display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 11px 0 9px; border-radius: 6px; border: 1px solid var(--maroon); background: var(--surface); color: var(--ink); font: 600 13px var(--ui); text-align: left; cursor: pointer; transition: background-color .15s; }
 .crumb .cr-sub b { flex: none; font: 600 11.5px/1 var(--mono); color: var(--maroon-ink); }
 .crumb .cr-sub b:empty { display: none; }
@@ -707,16 +712,26 @@ html.printing .ex-tog { display: none !important; }
 .crumb .cr-sub::after { content: ""; flex: none; width: 6px; height: 6px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); }
 .crumb .cr-sub[aria-expanded="true"]::after { transform: translateY(2px) rotate(225deg); }
 .crumb .cr-sub:hover, .crumb .cr-sub[aria-expanded="true"] { background: var(--maroon-soft); }
-.crumb .cr-sub[hidden], .crumb .cr-sep:has(+ .cr-sub[hidden]), html.slides .crumb .cr-sub, html.slides .crumb .cr-sep:has(+ .cr-sub) { display: none; }
-html:not(.slides) .crumb:has(.cr-sub:not([hidden])) .cr-ch { flex: none; min-width: 0; padding-right: 4px; }
-html:not(.slides) .crumb:has(.cr-sub:not([hidden])) .cr-ch span { display: none; }
+.crumb .cr-sub[hidden], .crumb .cr-sep:has(+ .cr-sub[hidden]) { display: none; }
+.crumb:has(.cr-sub:not([hidden])) .cr-ch { flex: none; min-width: 0; }
+.crumb:has(.cr-sub:not([hidden])) .cr-ch span { display: none; }
 @container (max-width: 600px) { .crumb .cr-sub { flex-basis: 176px; width: 176px; } }
 @container (max-width: 440px) { .crumb .cr-sub { flex-basis: 150px; width: 150px; } }
 .otp { display: none; position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; width: 370px; max-width: 100%; max-height: min(660px, calc(100vh - 190px)); padding: 14px 14px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 18px 44px -20px rgba(0,0,0,.45); }
 .otp.open:not([hidden]) { display: flex; flex-direction: column; }
 .otp > * { flex: none; }
 .otp > .otp-l { flex: 0 1 auto; min-height: 0; overflow: auto; }
-html:not(.slides) #chap .unit { scroll-margin-top: var(--topbars, 120px); }
+html:not(.slides) #chap .unit { scroll-margin-top: var(--topbars, 120px); }   /* --topbars: height of the bars that stay on top (app.js, setTopBars) */
+/* the lists of the chapter and section chips (instructor, Dec 2026): the same look as On this page, also on phones */
+.crm { display: flex; flex-direction: column; position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; width: 400px; max-width: 100%; max-height: min(660px, calc(100vh - 190px)); padding: 14px 14px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 18px 44px -20px rgba(0,0,0,.45); }
+.crm > .otp-h { flex: none; margin: 0 0 8px 12px; }
+.crm > .otp-l { min-height: 0; overflow: auto; }
+.crm .otp-l a.off { opacity: .6; cursor: default; }
+.crm .tick { color: var(--good); font-style: normal; }
+.crm small { font-size: 11px; }
+.crumb :is(.cr-ch, .cr-sec) { padding-right: 11px; cursor: pointer; }
+.crumb :is(.cr-ch, .cr-sec)::after { content: ""; flex: none; width: 6px; height: 6px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-2px) rotate(45deg); }
+.crumb :is(.cr-ch, .cr-sec)[aria-expanded="true"]::after { transform: translateY(2px) rotate(225deg); }
 .otp-h { font: 600 12px var(--head); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2); }
 .otp > .otp-h { display: block; margin: 0 0 8px 12px; }
 .otp-l { display: grid; }
@@ -744,7 +759,7 @@ html:not(.slides) #chap .unit { scroll-margin-top: var(--topbars, 120px); }
 @media (max-width: 760px) { .otp.open:not([hidden]), .crumb .cr-sub, .crumb .cr-sep:has(+ .cr-sub) { display: none; } }
 /* the reading column: centered in the space the right column used to take */
 @media (min-width: 901px) { html:not(.slides):not(.printing) .chap { max-width: 1000px; margin-inline: auto; } }
-html.slides .otp, html.slides .otp-m { display: none !important; }
+html.slides .otp-m { display: none !important; }
 /* instructor details: home page line, home page card, site footer */
 .home .who { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; font: 500 14.5px var(--ui); color: var(--ink-2); flex-wrap: wrap; }
 .home .who img { width: 22px; height: auto; border-radius: 3px; }
@@ -782,7 +797,7 @@ html.is-dark .spill { --pill-bg: rgba(32,28,30,.5); --pill-menu: rgba(32,28,30,.
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .spill { --pill-bg: rgba(255,255,255,.94); } html.is-dark .spill { --pill-bg: rgba(32,28,30,.94); } }
 html.inking { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 html.slides .lecbar { position: fixed; top: 0; left: 0; right: 0; z-index: 30; padding-inline: 16px; transform: translateY(-100%); transition: transform .2s ease; box-shadow: 0 6px 20px -12px rgba(0,0,0,.4); }
-html.slides .lecbar.peek, html.slides .lecbar:focus-within { transform: none; }
+html.slides .lecbar.peek, html.slides .lecbar:focus-within, html.slides .lecbar:has([aria-expanded="true"]) { transform: none; }   /* the bar stays while one of its lists or menus is open */
 /* real full screen on a Mac: the system title bar drops over the top ~36px when the mouse reaches the top edge, so the top bar starts below it */
 html.slides.fs-mac .lecbar { padding-top: calc(9px + 36px); }
 html.slides .stagewrap { position: fixed; inset: 0; z-index: 25; height: 100vh; height: 100dvh; padding: 0; background: var(--bg); display: grid; place-items: center; }
@@ -927,7 +942,7 @@ html.slides.fs .dock { z-index: 40; }
 /* ---------- ink ---------- */
 .unit > .ink-layer { grid-column: auto; grid-row: auto; }
 html.slides .ink-layer { max-width: 100%; max-height: 100%; }
-.ink-layer { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 5; touch-action: auto; }
+.ink-layer { position: absolute; left: 0; top: 0; max-width: 100%; pointer-events: none; z-index: 5; touch-action: auto; }
 html.inking .ink-layer { pointer-events: auto; touch-action: none; cursor: crosshair; }
 html[data-ink-tool="eraser"] .ink-layer { cursor: cell; }
 /* notes: the same frosted-glass pill as in slides (instructor, Dec 2026), centered at the bottom: pen tools, then theme,
@@ -1462,7 +1477,7 @@ html.print-no-code .cell, html.print-no-code .exercise .cell, html.print-no-code
 html.print-solutions .exercise .print-sol { display: block; }
 @media print {
   html, body { background: #fff !important; }
-  body::before, .appbar, .side-nav, .sn-tab, .otp, .otp-m, .sitefoot, .lecbar, .dock, .spk, .tip, .search, .overview, .sarrow, .otab, .odrawer, .sprog, .timer, .spot, .blank, .menu, .spill { display: none !important; }
+  body::before, .appbar, .side-nav, .sn-tab, .otp, .otp-m, .crm, .sitefoot, .lecbar, .dock, .spk, .tip, .search, .overview, .sarrow, .otab, .odrawer, .sprog, .timer, .spot, .blank, .menu, .spill { display: none !important; }
   /* the full-window slide view is pinned to the screen and one slide tall: undo that so every slide prints on its own page */
   html.slides .stagewrap { position: static !important; height: auto !important; display: block !important; padding: 0 !important; background: none !important; }
   html.slides .chap { height: auto !important; overflow: visible !important; box-shadow: none !important; border-radius: 0 !important; }
@@ -1769,12 +1784,6 @@ a.pg-card:hover { transform: translateY(-2px); border-color: var(--p-blue); }
       <div class="lecbar">
         <span class="crumb" id="crumb"></span>
         <div class="slide-ctl">
-          <div class="navg" role="group" aria-label="Slide navigation">
-            <button class="btn" id="sPrev" aria-label="Previous slide" title="Previous slide (←)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-            <span class="count" id="sCount" role="button" tabindex="0" title="Type a slide number to jump to it">1 / 1</span>
-            <button class="btn" id="sNext" aria-label="Next slide" title="Next slide (→)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
-          </div>
-          <span class="lb-sep" aria-hidden="true"></span>
           <button class="btn lb" style="--bc:var(--p-blue)" id="sOver" aria-label="Overview" title="All slides (O)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span class="bl">Overview</span></button>
           <button class="btn lb" style="--bc:var(--p-teal)" id="sNotes" aria-pressed="false" aria-label="Speaker notes" title="Speaker notes (N)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg><span class="bl">Speaker notes</span></button>
                     <div class="menu-wrap"><button class="btn lb" style="--bc:var(--p-orange)" id="sTools" aria-expanded="false" aria-label="Classroom tools" title="Classroom tools: blank screen, spotlight, timer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg><span class="bl">Tools</span><svg class="car" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>
@@ -1807,6 +1816,7 @@ a.pg-card:hover { transform: translateY(-2px); border-color: var(--p-blue); }
           </div>
         </div>
         <nav class="otp" id="otp" aria-label="On this page" hidden></nav>
+        <nav class="crm" id="crMenu" aria-label="Chapters" hidden></nav>
       </div>
       <details class="otp-m" id="otpM" hidden></details>
       <div class="stagewrap"><article class="chap" id="chap"></article></div>

@@ -181,7 +181,7 @@
   </div>
   <div class="bench reveal-target" data-widget="c9pinn" data-title="Playground · Data only vs. physics-informed"></div>
   <p class="notes-only">The plot shows the true motion (dashed), the measurements (dots, in the shaded stretch), the data-only network (orange) and the physics-informed network (blue). The small blue marks along the time axis are the collocation points. <b>Train</b> runs 30,000 Adam steps on both networks at once; the tiles show each one's RMS distance from the true motion over the whole second. With the defaults the data-only network ends at 0.60, the physics-informed one at 0.002.</p>
-  <p class="notes-only">Things to try. <b>Physics weight.</b> Set \(\lambda\) to 0 and the two networks become the same plain network. At 0.001 the physics barely counts (error 0.15), at 0.1 it helps (0.08), at 1 it wins (0.002); at 10 the data barely count, and the result is still good (0.011) because the equation and the starting conditions alone determine this motion. <b>Collocation points.</b> With 2 points the physics-informed network is worse than no physics at all (0.93): it obeys the equation at two instants and nowhere else. Four give 0.15, ten give 0.009. <b>Measurements.</b> Move "Measured up to" to 1 s with 20 points, and the data-only network does fine too (0.004): the physics matters most where data are missing. Set "Measured up to" back to 0.36 s, then drop to 2 measurements: the physics-informed network still finds the motion (0.016), because the start term and the equation carry it.</p>
+  <p class="notes-only">Things to try. <b>Physics weight.</b> Set \(\lambda\) to 0 and the two networks become the same plain network. At 0.001 the physics barely counts (error 0.15), at 0.1 it helps (0.08), at 1 it wins (0.002); at 10 the data barely count, and the result is still good (0.011) because the equation and the starting conditions alone determine this motion. <b>Collocation points.</b> With 2 points the physics-informed network is worse than no physics at all (0.93): it obeys the equation at two instants and nowhere else. Four give 0.14, ten give 0.009. <b>Measurements.</b> Move "Measured up to" to 1 s with 20 points, and the data-only network does fine too (0.004): the physics matters most where data are missing. Set "Measured up to" back to 0.36 s, then drop to 2 measurements: the physics-informed network still finds the motion (0.016), because the start term and the equation carry it.</p>
   <div class="speaker">Predict aloud first. Train once with defaults; watch the orange curve flatten or drift after the band while the blue one keeps swinging. Then collocation points to 2: the class should see the blue curve go wrong between the two marks.</div>
 </section>
 
@@ -227,7 +227,7 @@
     <li class="f">Make an unknown coefficient trainable and the same loss estimates it: an inverse problem.</li>
     <li class="f">Best with sparse data and a trusted equation. Hard to train on fast or stiff behavior; a classical solver wins when everything is known.</li>
   </ul>
-  <div class="speaker">The chapter ends here: structure can enter through the architecture (CNN, RNN, GNN) or through the loss (PINN).</div>
+  <div class="speaker">Sum up the three families seen so far: structure can enter through the architecture (CNN, RNN, GNN) or through the loss (PINN).</div>
 </section>
 
 <section class="unit practice" data-id="c09-s04-practice" data-title="Practice">
@@ -285,7 +285,7 @@ answer = d2u + 3 * du + 225 * u
     <div class="pq" data-type="sort" data-bins="Data term|Equation term|Start term">
       <p>Which part of the PINN loss does each quantity belong to?</p>
       <ul>
-        <li data-bin="0">\(u_\theta(0.12) - 0.48\), where 0.48 was measured at 0.12 s<span class="why">a measured value enters: data term.</span></li>
+        <li data-bin="0">\(u_\theta(0.12) + 0.10\), where \(-0.10\) was measured at 0.12 s<span class="why">a measured value enters: data term.</span></li>
         <li data-bin="1">\(u_\theta''(0.7) + 3u_\theta'(0.7) + 225u_\theta(0.7)\)<span class="why">the equation evaluated at a collocation time.</span></li>
         <li data-bin="2">\(u_\theta'(0)\), which should be 0<span class="why">the mass starts at rest: a starting condition.</span></li>
         <li data-bin="2">\(u_\theta(0) - 1\)<span class="why">the mass is released at displacement 1.</span></li>

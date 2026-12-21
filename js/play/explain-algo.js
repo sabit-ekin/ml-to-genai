@@ -275,14 +275,16 @@
     const Zs = o.U.map(u => u.map((v, j) => mu[j] + sd[j] * v));
     const ys = Zs.map(z => m.predict(z));
     const dist = o.U.map(u => Math.sqrt(M.dist2(u, xu)));
-    const w = dist.map(t => Math.sqrt(Math.exp(-(t * t) / (width * width))));
-    const fit = A.wls(Zs, ys, w);
+    // the fit uses the weights relative to the largest one, from their logarithms, so they cannot all round to zero
+    const lw = dist.map(t => -(t * t) / (2 * width * width)), top = Math.max(...lw), w = lw.map(Math.exp), r = lw.map(v => Math.exp(v - top));
+    const fit = A.wls(Zs, ys, r);
     const contrib = fit.beta.map((b, j) => b * (x[j] - mu[j]));
-    const pred = Zs.map(z => fit.b0 + M.dot(fit.beta, z)), sw = w.reduce((s, v) => s + v, 0);
-    const my = w.reduce((s, v, i) => s + v * ys[i], 0) / sw;
-    let rss = 0, tss = 0; ys.forEach((t, i) => { rss += w[i] * (t - pred[i]) ** 2; tss += w[i] * (t - my) ** 2; });
-    const ess = sw * sw / w.reduce((s, v) => s + v * v, 0);
-    return { Zs, ys, w, dist, b0: fit.b0, beta: fit.beta, contrib, local: fit.b0 + M.dot(fit.beta, x), fx: m.predict(x), r2: tss > 0 ? 1 - rss / tss : 1, ess, width, mu, sd, d };
+    const pred = Zs.map(z => fit.b0 + M.dot(fit.beta, z)), sw = r.reduce((s, v) => s + v, 0);
+    const my = r.reduce((s, v, i) => s + v * ys[i], 0) / sw;
+    let rss = 0, tss = 0; ys.forEach((t, i) => { rss += r[i] * (t - pred[i]) ** 2; tss += r[i] * (t - my) ** 2; });
+    const ess = sw * sw / r.reduce((s, v) => s + v * v, 0);
+    // a plane through d features needs d + 1 points: with fewer in effect, its slopes mean nothing
+    return { ok: ess >= d + 1, Zs, ys, w, dist, b0: fit.b0, beta: fit.beta, contrib, local: fit.b0 + M.dot(fit.beta, x), fx: m.predict(x), r2: tss > 0 ? 1 - rss / tss : 1, ess, width, mu, sd, d };
   };
 
   return A;

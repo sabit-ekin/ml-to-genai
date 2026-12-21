@@ -109,7 +109,7 @@
   <table class="c7b-tbl f">
     <tr><th>Rule</th><th>Weight variance \(\sigma_w^2\)</th><th>Use with</th></tr>
     <tr><td><b>Xavier</b> (Glorot)</td><td>\(\dfrac{2}{n_\text{in} + \class{sym-nout}{n_\text{out}}}\)</td><td>tanh, sigmoid</td></tr>
-    <tr><td><b>He</b> (Kaiming)</td><td>\(\dfrac{2}{n_\text{in}}\)</td><td>ReLU and its relatives</td></tr>
+    <tr><td><b>He</b> (Kaiming)</td><td>\(\dfrac{2}{n_\text{in}}\)</td><td>ReLU. Leaky ReLU with slope \(a\): \(\dfrac{2}{(1 + a^2)\,n_\text{in}}\)</td></tr>
   </table>
   <ul>
     <li class="f"><b>Xavier.</b> Near zero \(\tanh(z) \approx z\): forward needs \(n_\text{in}\sigma_w^2 = 1\), backward needs \(n_\text{out}\sigma_w^2 = 1\). Average the two widths.</li>

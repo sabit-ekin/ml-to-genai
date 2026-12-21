@@ -244,8 +244,8 @@
     <div class="ex-prob"><p>A view has cosine similarity 0.87 with its partner and 0.50, −0.34, −0.94, −0.50 with the four other views of a batch of \(N = 3\) images. Temperature \(\tau = 0.2\). Find the probability the softmax gives the partner, and the loss \(\ell_i\).</p></div>
     <div class="ex-sol"><ol class="ex-steps">
       <li><span>Divide by \(\tau\): scores 4.35, 2.50, −1.70, −4.70, −2.50.</span></li>
-      <li><span>Exponentiate: 77.48, 12.18, 0.18, 0.01, 0.08; sum 89.94.</span></li>
-      <li><span>Partner: \(77.48 / 89.94 = 0.861\). Loss: \(-\ln 0.861 = 0.149\).</span></li>
+      <li><span>Exponentiate: 77.478, 12.182, 0.183, 0.009, 0.082; sum 89.935.</span></li>
+      <li><span>Partner: \(77.478 / 89.935 = 0.8615\). Loss: \(-\ln 0.8615 = 0.149\).</span></li>
     </ol>
     <p class="ex-ans">\(p = 0.861\), \(\ell_i = 0.149\). Guessing among the 5 others would give \(\ln 5 = 1.609\).</p></div>
   </div>

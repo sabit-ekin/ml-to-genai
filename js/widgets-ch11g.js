@@ -5,7 +5,7 @@
    c11surp   surprise, token by token: four sentences scored by the true language or by the previous word only.
    c11train  train the bigram softmax model in the browser: the loss starts at ln 16 and falls to the bigram floor,
              which stays above the entropy of the language.
-   c11scale  spend a compute budget: the Chinchilla loss fit (replication by Besiroglu et al., 2024) along C = 6ND.
+   c11computeBudget  spend a compute budget: the Chinchilla loss fit (replication by Besiroglu et al., 2024) along C = 6ND.
    Needs widgets-ch11a.js (.c11-wrap) and widgets-ch11b.js (.c11-seg) first.
    Contract: Widgets.NAME(el, ctx) -> { redraw(), onSlide?(), destroy?() }. Fixed height in every state. */
 (function () {
@@ -282,9 +282,9 @@
   };
 
   /* ====================================================================
-     c11scale: spend a compute budget (C = 6ND)
+     c11computeBudget: spend a compute budget (C = 6ND)
      ==================================================================== */
-  W.c11scale = function (el) {
+  W.c11computeBudget = function (el) {
     const n = ++uid;
     const PRE = [['Gopher and Chinchilla', Math.log10(5.88e23)], ['Llama 3 405B', Math.log10(3.8e25)], ['A small lab', 21]];
     const PTS = [['Gopher', 280e9, 300e9, 'rose'], ['Chinchilla', 70e9, 1.4e12, 'teal']];
@@ -324,7 +324,7 @@
       const gap = Lm - o.L;
       say.innerHTML = `<b>Your model: ${big(Nm)} parameters on ${big(Dm)} tokens (${(Dm / Nm).toFixed(1)} per parameter), loss ${Lm.toFixed(3)}.</b> ` +
         (gap < 0.005 ? 'That is at the bottom of the curve: the budget is split well.' : Nm > o.N ? `Too big for this budget: it sees too few tokens. ${(gap).toFixed(3)} above the best.` : `Too small: more tokens cannot make up for the missing parameters. ${(gap).toFixed(3)} above the best.`) +
-        (near ? ' Gopher (280B on 300B tokens) and Chinchilla (70B on 1.4T) used about this budget.' : '');
+        (near ? ' Gopher (280B on 300B tokens, 5.0 × 10²³ FLOPs) and Chinchilla (70B on 1.4T, 5.9 × 10²³) used comparable budgets.' : '');
     }
     cS.addEventListener('input', draw); nS.addEventListener('input', draw);
     el.querySelectorAll('[data-p]').forEach(b => b.addEventListener('click', () => {

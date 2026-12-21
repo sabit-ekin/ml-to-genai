@@ -297,7 +297,9 @@
     }
     function tryWord() {
       const w = ($('#' + id).value || '').toLowerCase().replace(/[^a-z]/g, '');
-      $('.out').innerHTML = w ? chips(bpeEncode(w, run.merges.slice(0, j))) : '';
+      // letters that never occur in the corpus have no vocabulary entry, so they have no ID
+      const known = new Set(run.states[0].flatMap(x => x.sym)), miss = [...new Set(w)].filter(c => !known.has(c));
+      $('.out').innerHTML = w ? chips(bpeEncode(w, run.merges.slice(0, j))) + (miss.length ? `<span class="mini">not in the vocabulary: ${miss.map(esc).join(', ')}</span>` : '') : '';
     }
     $('#' + id).addEventListener('input', tryWord);
     $('[data-a=reset]').onclick = () => show(0);

@@ -149,8 +149,8 @@
 </section>
 <section class="unit" data-id="c09-s03-sim" data-title="Simulation: message passing">
   <h3 class="sub">Message passing on a graph you can edit</h3>
-  <p class="slides-only">Mean aggregation, round after round, on a connected graph. Where do the node values end up? Vote, then press Run.</p>
-  <div class="notes-only" data-widget="predict" data-answer="1" data-why="Every round replaces each value by an average over a neighborhood, and the graph is connected, so differences shrink each round. The spread falls from 2.0 to 0.5 after 20 rounds and 0.04 after 60. The single bridge between the communities is why it takes that long.">
+  <p class="slides-only">Mean aggregation, each node included in its own average, round after round on a connected graph. Where do the node values end up? Vote, then press Run.</p>
+  <div class="notes-only" data-widget="predict" data-answer="1" data-why="Every round replaces each value by an average over the node and its neighbors, and the graph is connected, so differences shrink each round. The spread falls from 2.0 to 0.5 after 20 rounds and 0.04 after 60. The single bridge between the communities is why it takes that long.">
     <p class="pq">The graph has two tightly connected groups joined by one edge. One group starts with positive values, the other with negative values. Each round, every node takes the mean of its neighbors' values and its own. After many rounds, the values</p>
     <ul><li>settle on one value per group, positive in one and negative in the other</li><li>all converge to the same single value</li><li>grow without bound</li></ul>
   </div>
@@ -302,8 +302,8 @@ answer = math.factorial(10)
       <div class="why">The message-passing layers are the same in all three. Only the output stage differs: one output per node, a score for a pair of node vectors, or a readout that pools all nodes into one vector.</div>
     </div>
     <div class="pq" data-type="tf" data-answer="false">
-      <p>Many rounds of mean aggregation on a connected graph make the node vectors <mark data-fix="nearly identical" data-alts="grow without bound|split into one value per group">more and more distinct</mark>, which is called over-smoothing.</p>
-      <div class="why">Each round replaces a node's vector by an average over its neighborhood, and repeated averaging erases differences. On a connected graph every node drifts to the same value, as in the simulation. That is why graph networks usually have only 2 to 4 layers.</div>
+      <p>In each round, every node of a connected, undirected graph takes the plain mean of its own vector and its neighbors' vectors. Many rounds make the node vectors <mark data-fix="nearly identical" data-alts="grow without bound|split into one value per group">more and more distinct</mark>, which is called over-smoothing.</p>
+      <div class="why">Repeated averaging erases differences, and on a connected graph every node drifts to the same value, as in the simulation. Including the node itself matters: two connected nodes at +1 and −1 that take only each other's value swap forever, while with self-loops both become 0 after one round. That is why graph networks usually have only 2 to 4 layers.</div>
     </div>
     <div class="pq" data-type="bug" data-answer="1">
       <p>This code predicts whether a molecule is toxic. It must work for molecules of any size, however the atoms are numbered. Click the line at fault.</p>

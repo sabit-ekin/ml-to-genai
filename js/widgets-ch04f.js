@@ -91,11 +91,18 @@
   // weights each by an exponential kernel of its distance to x0, and fits a weighted straight line.
   function limeSamples(n, seed) { const r = rng(seed), s = []; for (let i = 0; i < n; i++) s.push(Math.max(-3, Math.min(3, 1.5 * r.n()))); return s; }
   function limeFit(x0, width, xs) {
-    let sw = 0, sx = 0, sy = 0, sxx = 0, sxy = 0;
-    const pts = xs.map(x => { const w = Math.sqrt(Math.exp(-((x - x0) ** 2) / (width * width))); const y = bb(x); sw += w; sx += w * x; sy += w * y; sxx += w * x * x; sxy += w * x * y; return { x, y, w }; });
-    const mx = sx / sw, my = sy / sw, vx = sxx / sw - mx * mx, slope = vx > 1e-12 ? (sxy / sw - mx * my) / vx : 0;
-    const ess = sw * sw / pts.reduce((s, p) => s + p.w * p.w, 0);       // effective number of points
-    return { slope, icpt: my - slope * mx, pts, ess };
+    // sqrt(exp(-d^2 / width^2)) = exp(-d^2 / (2 width^2)). The fit uses the weights relative to the largest one, computed
+    // from their logarithms, so they cannot all round to zero when every sample is many widths away from x0.
+    const lw = xs.map(x => -((x - x0) ** 2) / (2 * width * width)), top = Math.max(...lw);
+    const pts = xs.map((x, i) => ({ x, y: bb(x), w: Math.exp(lw[i]), r: Math.exp(lw[i] - top) }));
+    const sum = f => pts.reduce((s, p) => s + p.r * f(p), 0), sw = sum(() => 1);
+    const mx = sum(p => p.x) / sw, my = sum(p => p.y) / sw;
+    const vx = sum(p => (p.x - mx) ** 2) / sw, cxy = sum(p => (p.x - mx) * (p.y - my)) / sw;
+    const ess = sw * sw / sum(p => p.r);                                // effective number of points
+    // a line needs two points: with less than that in effect, or no spread in x, there is no slope to report
+    const ok = ess >= 2 && vx > 1e-9;
+    const slope = ok ? cxy / vx : NaN;
+    return { slope, icpt: ok ? my - slope * mx : NaN, pts, ess, ok };
   }
 
   W.c4xplib = { FEAT, BG, MODELS, value, perms, shapley, rng, permData, mse, shuffleCol, permImportance, withCopy, bb, bbSlope, limeSamples, limeFit };
@@ -294,7 +301,7 @@ html.slides .c4xp-tbl { font-size: .66em; }
      ==================================================================== */
   W.c4xplime = function (el) {
     const L = W.c4xplib;
-    const s0 = slider('Point to explain x₀', -2.5, 2.5, 0.1, 0.4), s1 = slider('Kernel width', 0.1, 3, 0.05, 0.75), s2 = slider('Samples', 10, 200, 10, 40);
+    const s0 = slider('Point to explain x₀', -2.5, 2.5, 0.1, 0.4), s1 = slider('Kernel width (units of x)', 0.1, 3, 0.05, 0.75), s2 = slider('Samples', 10, 200, 10, 40);
     el.innerHTML = `
       <div class="bench-h"><b>${esc(el.dataset.title || 'LIME in one dimension')}</b><span class="mini">black box f(x) = sin(1.6x) + 0.35x</span></div>
       <div class="bench-b">
@@ -325,13 +332,14 @@ html.slides .c4xp-tbl { font-size: .66em; }
         `<path d="${curve}" style="fill:none;stroke:var(--ink);stroke-width:2.2"/>` +
         fit.pts.map(p => `<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="${(2 + 7 * p.w).toFixed(1)}" style="fill:var(--p-gold);fill-opacity:${(0.15 + 0.6 * p.w).toFixed(2)};stroke:var(--p-gold);stroke-width:1"/>`).join('') +
         `<line ${ln(ts, L.bb(x0) - ts * x0)} style="stroke:var(--p-teal);stroke-width:2;stroke-dasharray:6 4"/>` +
-        `<line ${ln(fit.slope, fit.icpt)} style="stroke:var(--p-rose);stroke-width:3"/></g>` +
+        (fit.ok ? `<line ${ln(fit.slope, fit.icpt)} style="stroke:var(--p-rose);stroke-width:3"/>` : '') + '</g>' +
         `<line class="guide" x1="${X(x0)}" y1="10" x2="${X(x0)}" y2="270"/><circle cx="${X(x0)}" cy="${Y(L.bb(x0))}" r="6" style="fill:var(--p-rose);stroke:var(--surface);stroke-width:2"/>` +
-        `<text x="38" y="26" class="b" style="fill:var(--p-rose)">LIME line</text><text x="38" y="44" class="b" style="fill:var(--p-teal)">true tangent</text><text x="38" y="62" class="b" style="fill:var(--p-gold)">samples (size = weight)</text>`;
-      $('[data-o=lime]').textContent = fmt(fit.slope, 2); $('[data-o=true]').textContent = fmt(ts, 2); $('[data-o=ess]').textContent = fit.ess.toFixed(1);
+        `<text x="38" y="26" class="b" style="fill:var(--p-rose)">${fit.ok ? 'LIME line' : 'no LIME line: too few points'}</text><text x="38" y="44" class="b" style="fill:var(--p-teal)">true tangent</text><text x="38" y="62" class="b" style="fill:var(--p-gold)">samples (size = weight)</text>`;
+      $('[data-o=lime]').textContent = fit.ok ? fmt(fit.slope, 2) : 'none'; $('[data-o=true]').textContent = fmt(ts, 2); $('[data-o=ess]').textContent = fit.ess.toFixed(1);
       const err = Math.abs(fit.slope - ts);
       let msg;
-      if (fit.ess < 4) msg = `<b>Too narrow.</b> Only about ${fit.ess.toFixed(1)} samples carry weight, so the line depends on which few points happened to land near x₀. Press New sample and watch it jump.`;
+      if (!fit.ok) msg = `<b>No fit.</b> Only about ${fit.ess.toFixed(1)} samples carry weight, and a line needs at least two. Widen the kernel or draw more samples.`;
+      else if (fit.ess < 4) msg = `<b>Few points.</b> Only about ${fit.ess.toFixed(1)} samples carry weight. The slope is ${fmt(fit.slope, 2)} (true: ${fmt(ts, 2)}), but it rests on whichever points landed near x₀. With Samples at 10 there are often too few for any line.`;
       else if (err < 0.25) msg = `<b>Faithful here.</b> The weighted line follows the curve near x₀: its slope ${fmt(fit.slope, 2)} is close to the true ${fmt(ts, 2)}.`;
       else if (wd > 1.2) msg = `<b>Too wide.</b> Far-away samples count almost as much as near ones, so the line describes the whole curve, not the neighborhood of x₀.`;
       else msg = `<b>Not faithful.</b> The curve bends inside the window, so no single line matches it. LIME's slope (${fmt(fit.slope, 2)}) and the true local slope (${fmt(ts, 2)}) disagree.`;

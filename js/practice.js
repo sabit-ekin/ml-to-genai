@@ -28,6 +28,13 @@
   const OK = '<b class="pz-ok">Right.</b> ', NO = '<b class="pz-no">Not quite.</b> ';
   const LET = 'ABCDEFGH';
   const fmtN = v => (Math.abs(v) >= 1000 ? Math.round(v).toLocaleString('en-US') : String(+v.toPrecision(4)));
+  // a printed answer keeps enough digits for its tolerance: 1217.49 with tolerance 1 is not cut to 1,217
+  const fmtA = it => {
+    const lim = it.tol > 0 ? it.tol / 10 : Math.abs(it.ans) * 5e-4;
+    if (Math.abs(+it.ans.toPrecision(4) - it.ans) <= lim && Math.abs(it.ans) < 1000) return fmtN(it.ans);
+    for (let d = 0; d <= 8; d++) if (Math.abs(+it.ans.toFixed(d) - it.ans) <= lim) return (+it.ans.toFixed(d)).toLocaleString('en-US', { maximumFractionDigits: 8 });
+    return fmtN(it.ans);
+  };
 
   /* ---------------- parse one .pq into a plain item ---------------- */
   function parse(src) {
@@ -200,7 +207,7 @@
       tries++; api.tried();
       const ok = Math.abs(v - it.ans) <= it.tol + 1e-12;
       if (ok) { done = true; inp.disabled = true; box.querySelector('.pz-go').disabled = true; }
-      fb(box, ok ? OK + (it.why || `The answer is ${fmtN(it.ans)}${it.unit ? ' ' + it.unit : ''}.`) : NO + (it.hint || 'Check your working.') + (it.sol ? ' The detailed solution is below the card.' : ''));
+      fb(box, ok ? OK + (it.why || `The answer is ${fmtA(it)}${it.unit ? ' ' + it.unit : ''}.`) : NO + (it.hint || 'Check your working.') + (it.sol ? ' The detailed solution is below the card.' : ''));
       if (ok) api.done(tries === 1 ? 1 : 0.5);
     };
     box.querySelector('.pz-go').onclick = check;
@@ -216,10 +223,12 @@
     const sl = box.querySelector('input'), out = box.querySelector('output'), go = box.querySelector('.pz-go');
     sl.oninput = () => (out.textContent = fmtN(val(+sl.value)));
     go.onclick = () => {
+      // one rule for the score and the message: full credit within 10% of the exact value, half within a factor of 2
       api.tried(); const g = val(+sl.value), r = Math.max(g / it.ans, it.ans / g);
+      const full = Math.abs(g - it.ans) <= 0.1 * Math.abs(it.ans) + 1e-12;
       sl.disabled = go.disabled = true;
-      fb(box, (r <= 1.1 ? OK + 'Within 10%. ' : r <= 2 ? '<b class="pz-ok">Close:</b> within a factor of 2. ' : `<b class="pz-no">Off by a factor of ${r.toFixed(1)}.</b> `) + `The exact value is <b>${fmtN(it.ans)}${it.unit ? ' ' + it.unit : ''}</b>. ${it.why}`);
-      api.done(r <= 1.1 ? 1 : r <= 2 ? 0.5 : 0);
+      fb(box, (full ? OK + 'Within 10%. ' : r <= 2 ? '<b class="pz-ok">Close:</b> within a factor of 2. ' : `<b class="pz-no">Off by a factor of ${r.toFixed(1)}.</b> `) + `The exact value is <b>${fmtA(it)}${it.unit ? ' ' + it.unit : ''}</b>. ${it.why}`);
+      api.done(full ? 1 : r <= 2 ? 0.5 : 0);
     };
   };
 
@@ -339,7 +348,7 @@
       case 'twotier': return `${LET[it.ans[0]]}. ${it.a[it.ans[0]]} · reason ${LET[it.ans[1]]}. ${it.r[it.ans[1]]}`;
       case 'tf': { const m = document.createElement('div'); m.innerHTML = it.stem; const mk = m.querySelector('mark'); return it.truth ? 'True.' : 'False' + (mk ? `: replace “${mk.innerHTML}” with “${mk.dataset.fix}”.` : '.'); }
       case 'cloze': { const m = document.createElement('div'); m.innerHTML = it.stem; return [...m.querySelectorAll('.gap')].map((g, i) => `(${i + 1}) ${g.innerHTML}`).join('; '); }
-      case 'num': case 'estimate': return `${fmtN(it.ans)}${it.unit ? ' ' + it.unit : ''}`;
+      case 'num': case 'estimate': return `${fmtA(it)}${it.unit ? ' ' + it.unit : ''}`;
       case 'order': return '<ol>' + it.items.map(x => `<li>${it.code ? `<code>${x}</code>` : x}</li>`).join('') + '</ol>';
       case 'bug': return `Line ${it.ans + 1}.`;
       case 'sort': return it.bins.map((b, k) => `<b>${esc(b)}:</b> ` + it.cards.filter(c => c.bin === k).map(c => c.html).join(', ')).join('<br>');

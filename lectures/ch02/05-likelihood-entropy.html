@@ -2,7 +2,7 @@
 <script type="application/json" class="lecture-meta">
 {
   "symbols": {
-    "lik": "𝓛(θ): the likelihood. The probability of the observed data, read as a function of the parameter θ.",
+    "lik": "𝓛(θ): the likelihood. The probability (or, for continuous data, the density) of the observed data, read as a function of the parameter θ with the data held fixed.",
     "ll": "ℓ(θ): the log-likelihood, the natural logarithm of the likelihood.",
     "theta": "θ (theta): the parameters of the model, the quantities being estimated.",
     "hat": "A hat marks an estimate computed from data, such as p̂ for the estimated probability of heads.",
@@ -186,7 +186,7 @@
 <section class="unit" data-id="c02-s05-sum" data-title="Take-aways">
   <h3 class="sub">Take-aways</h3>
   <ul>
-    <li class="f">Likelihood: the probability of the data as a function of the parameters. Maximum likelihood picks the best-explaining parameters.</li>
+    <li class="f">Likelihood: the probability or density of the observed data, read as a function of the parameters. Maximum likelihood picks the best-explaining parameters.</li>
     <li class="f">Use the log: sums instead of products, no underflow, same maximum.</li>
     <li class="f">Normal noise gives squared error. Categorical labels give cross-entropy.</li>
     <li class="f">Entropy is average surprise. Cross-entropy is average surprise under the wrong model.</li>

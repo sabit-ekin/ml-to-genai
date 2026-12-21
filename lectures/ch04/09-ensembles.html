@@ -280,7 +280,7 @@
     <tr><th>Each tree is</th><td>deep: low bias, high variance</td><td>shallow: high bias, low variance</td></tr>
     <tr><th>Mainly reduces</th><td>variance</td><td>bias, then variance</td></tr>
     <tr><th>Regularization</th><td>indirect: limits on the trees</td><td>explicit: penalties, shrinkage</td></tr>
-    <tr><th>More trees</th><td>never hurt; accuracy levels off</td><td>can overfit; stop early</td></tr>
+    <tr><th>More trees</th><td>steadier vote; accuracy levels off</td><td>can overfit; stop early</td></tr>
     <tr><th>Tuning effort</th><td>low: defaults work well</td><td>higher: stages, rate and depth interact</td></tr>
     <tr><th>Best use</th><td>a quick, robust baseline</td><td>the last points of accuracy</td></tr>
   </table></div>
@@ -300,7 +300,7 @@
   <h3 class="sub">Take-aways</h3>
   <ul>
     <li class="f">Averaging \(n\) models reduces variance to \(\rho\sigma^2 + (1-\rho)\sigma^2/n\): many models, as different as possible.</li>
-    <li class="f">Random forest = deep trees on bootstrap samples + \(m\) random features at each split + a vote. More trees never hurt.</li>
+    <li class="f">Random forest = deep trees on bootstrap samples + \(m\) random features at each split + a vote. More trees make the vote steadier; accuracy levels off.</li>
     <li class="f">Read impurity importance with care; permutation importance on held-out data is the safer score.</li>
     <li class="f">Boosting adds small trees in sequence, each fitted to the residuals and scaled by \(\nu\). XGBoost adds penalties and speed. Stop early.</li>
     <li class="f"><b>Next section:</b> a different idea altogether, the widest possible margin between classes.</li>
@@ -426,7 +426,7 @@ answer = 100 * gini([50, 50]) - 60 * gini([45, 15]) - 40 * gini([5, 35])
     <div class="pq" data-type="twotier" data-answer="1,2">
       <p>You train gradient boosting for 300 stages. The training error falls at every stage; the validation error is lowest at stage 40 and rises after that. What do you keep?</p>
       <ol class="a"><li>All 300 stages</li><li>The model after 40 stages</li><li>The model after 300 stages with \(\nu = 1\)</li></ol>
-      <ol class="r"><li>More trees never hurt, as in a random forest</li><li>Larger steps fit the training noise less</li><li>Each later stage fits noise in the training data</li><li>The training error is the score to trust</li></ol>
+      <ol class="r"><li>Adding trees always lowers the test error</li><li>Larger steps fit the training noise less</li><li>Each later stage fits noise in the training data</li><li>The training error is the score to trust</li></ol>
       <div class="why">Each boosting stage fits what the sum so far still gets wrong, and after a point that is mostly noise in the training data. Unlike a forest, a boosted model can have too many trees, so the number of stages is chosen by early stopping on validation data. A larger learning rate reaches the overfitting point sooner, not later.</div>
     </div>
   </div>

@@ -282,7 +282,7 @@
   <div class="example" data-title="Hour of day, raw and cyclic">
     <div class="ex-prob"><p>Two readings were taken at 23:00 and 01:00, two hours apart. Compare their distance when the hour \(h\) is a raw number and when it is encoded as \(\bigl(\sin(2\pi h/24),\ \cos(2\pi h/24)\bigr)\).</p></div>
     <div class="ex-sol"><ol class="ex-steps">
-      <li><span><b>Raw.</b> \(|23 - 1| = 22\): to the model, the two readings are as far apart as possible.</span></li>
+      <li><span><b>Raw.</b> \(|23 - 1| = 22\): to the model, the two readings are almost as far apart as two hours can be (the most is 23).</span></li>
       <li><span><b>Cyclic.</b> \(h = 23\): \((\sin 345^\circ, \cos 345^\circ) = (-0.259,\ 0.966)\). \(h = 1\): \((\sin 15^\circ, \cos 15^\circ) = (0.259,\ 0.966)\).</span></li>
       <li><span><b>Distance.</b> \(\sqrt{(0.259 + 0.259)^2 + 0^2} = 0.518\), exactly the distance between 11:00 and 13:00. Midnight and noon are the farthest pair, distance 2.</span></li>
     </ol>
