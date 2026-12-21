@@ -221,12 +221,12 @@
     const pIdx = Math.max(0, PLAN.parts.findIndex(p => p.chapters.includes(n)));
     const pCol = ['--p-teal', '--p-blue', '--p-purple', '--p-orange', '--p-gold'][pIdx % 5];
     const chFirst = c && c.sections ? (c.readySecs[0] || c.sections[0]) : null;   // the chapter chip opens the chapter's first section
-    $('crumb').innerHTML = `<a class="cr-home" href="#home" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg></a>${crSep}`
+    $('crumb').innerHTML = `<button type="button" class="cr-nav" aria-label="Contents" title="Contents (M)" aria-controls="sideNav" aria-expanded="false">${$('snTab').innerHTML}</button><a class="cr-home" href="#home" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg></a>${crSep}`
       + `<a class="cr-ch" style="--pc:var(${pCol})" title="${esc(chTxt)}: go to its start" href="${chFirst ? secHash(chFirst, slides) : '#lecture-' + n + (slides ? '-slides' : '')}"${chFirst ? ` data-start="${esc(chFirst.pid)}"` : ''}${s ? '' : ' aria-current="page"'}><b>Ch ${n}</b><span>${esc(c ? c.title : '')}</span></a>`
       + (s ? `${crSep}<a class="cr-sec" title="${esc(secTxt)}: go to its start" href="${secHash(s, slides)}" data-start="${esc(s.pid)}" aria-current="page"><b>${esc(s.pid)}</b><span>${esc(s.title)}</span></a>${crSep}<button type="button" class="cr-sub" id="otpBtn" aria-expanded="false" aria-controls="otp" hidden><b></b><span></span></button>` : '');
     $('crumb').title = ['Home', chTxt, secTxt].filter(Boolean).join(' / ');
     const pid = s ? s.pid : 'ch' + n;
-    openOnPage(false);
+    openOnPage(false); openSideNav(navDocked());
     if (lecN === pid) syncOtpBtn();      // same section (Notes/Slides switch): the chip was just redrawn; a new section sets it in renderOnPage
     if (lecN !== pid || loadFailed === pid) {   // a section whose file or scripts failed loads again when reopened
       lecN = pid; sec = s; loadFailed = null;
@@ -271,6 +271,8 @@
     }
     requestAnimationFrame(() => { redrawIn($('chap')); Ink.redrawAll(); });
     syncDock();
+    // back from the slides: look again at what is on screen, so the breadcrumb and the Contents panel name the right subsection
+    if (switchTo === 'notes' && otpIO) requestAnimationFrame(() => requestAnimationFrame(() => units.forEach(u => { otpIO.unobserve(u); otpIO.observe(u); })));
   }
 
   // Breadcrumb chips go to the START (instructor, Nov 2026): the chapter chip to the top / first slide of the chapter's
@@ -583,7 +585,7 @@
       const k = subs.findIndex(u => u.dataset.id === id);
       links.forEach(a => { const j = subs.findIndex(u => u.dataset.id === a.dataset.u); a.classList.toggle('on', j === k); a.classList.toggle('done', k >= 0 && j < k); });
       const u = subs[k]; menu.querySelector('.otp-cur').textContent = u ? u.dataset.no + ' ' + u.dataset.title : '';
-      otpCur = u || null; syncOtpBtn();
+      otpCur = u || null; syncOtpBtn(); markSideNav();
     };
     renderOtpProg(); syncOtpBtn();
     otpIO = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting && !slides) mark(e.target.dataset.level === '2' ? e.target.dataset.id : e.target.classList.contains('py') ? (units.find(x => x.classList.contains('py') && x.dataset.level === '2') || {}).dataset?.id : null); }), { rootMargin: '-15% 0px -75% 0px' });
@@ -607,33 +609,106 @@
     box.querySelector('[data-progoff]').onclick = e => { e.preventDefault(); Progress.set(false); };
   }
 
-  // Sidebar: two levels (chapter, section). Clicking the open chapter collapses it; clicking again expands it.
-  const navState = { ch: null, chOpen: true };
+  // Contents panel of the notes (instructor, Dec 2026; the slides have their own drawer, openOutline): the whole course, with
+  // the subsections of the open section under it. It opens over the page and hides after a pick; pinned, it stays docked
+  // beside the page. The pin is kept in this browser; it needs a window wide enough for both.
+  const NPINKEY = 'entc689-nav-pin', navWide = matchMedia('(min-width: 901px)');
+  const navState = { key: null, open: new Set(), pinned: false };   // key: what the list was drawn for; open: the chapters unfolded
+  try { navState.pinned = localStorage.getItem(NPINKEY) === '1'; } catch (e) { /* storage unavailable */ }
+  const navDocked = () => navState.pinned && navWide.matches;
+  const navIsOpen = () => root.classList.contains('navopen');
   function renderSideNav() {
     const cn = sec ? sec.ch.n : (lecN && +String(lecN).replace('ch', '')) || 0;
-    if (navState.ch !== cn) { navState.ch = cn; navState.chOpen = true; }
+    const subs = units.filter(u => u.dataset.level === '2');
+    const key = lecN + (subs.length ? '' : ' loading'), fresh = navState.key !== key;
+    if (fresh) { navState.key = key; navState.open = new Set([cn]); $('snSearch').value = ''; }
     const PARTC = ['--p-teal', '--p-blue', '--p-purple', '--p-orange', '--p-gold'];
-    $('sideNav').innerHTML = PLAN.parts.map((p, pi) => `<div class="ncard" style="--pc:var(${PARTC[pi % PARTC.length]})"><div class="nh">${esc(p.title)}<a class="nrev" href="#review-${pi + 1}" title="Mixed practice from every section of this part">Mixed review</a></div>` + p.chapters.map(k => {
-      const c = chByN(k); if (!c) return '';
-      const isCur = k === cn;
-      const chOpen = isCur && navState.chOpen;
-      let h = `<a href="#lecture-${k}" class="${isCur ? 'cur' : ''} ${c.readySecs.length ? '' : 'lock'} ${c.sections ? 'tog' : ''} ${chOpen ? 'open' : ''}" ${c.sections ? `aria-expanded="${chOpen}"` : ''} data-ch="${k}"><span>${k}</span>${esc(c.title)}</a>`;
-      if (chOpen && c.sections) {
-        h += '<div class="secs">' + c.sections.map(s => {
+    const row = (no, title) => `<span class="on">${esc(no)}</span><span>${title}</span>`;
+    const find = (no, title) => `data-s="${esc((no + ' ' + title).toLowerCase())}"`;
+    const l = $('snList'), top = l.scrollTop;
+    l.innerHTML = PLAN.parts.map((p, pi) => {
+      const chs = p.chapters.map(chByN).filter(Boolean);
+      const review = chs.some(c => (c.readySecs || []).length) ? `<a class="nrev" href="#review-${pi + 1}" title="Mixed practice from every section of this part">Mixed review</a>` : '';
+      return `<div class="odp" style="--pc:var(${PARTC[pi % PARTC.length]})"><span>${esc(p.title)}</span>${review}</div>` + chs.map(c => {
+        const secs = (c.sections || []).map(s => {
           const on = sec && s.pid === sec.pid;
-          let a = `<a class="sec ${on ? 'on' : ''} ${s.ready ? '' : 'lock'}" ${on ? 'data-cursec="1"' : ''} ${s.ready ? `href="${secHash(s, slides)}"` : ''} ${on ? 'aria-current="page"' : ''}><span class="tn">${s.pid}</span><span class="tl">${esc(s.title)}${Progress.has('read', s.pid) ? ' <i class="tick" title="Read">✓</i>' : ''}</span></a>`;
-          return a;
-        }).join('') + '</div>';
-      }
-      return h;
-    }).join('') + '</div>').join('');
-    $('sideNav').querySelectorAll('a[data-ch]').forEach(a => a.addEventListener('click', e => {
-      if (+a.dataset.ch !== cn || !a.classList.contains('tog')) return;     // another chapter: navigate as usual
-      e.preventDefault(); navState.chOpen = !navState.chOpen; renderSideNav();
-    }));
-    const cs = $('sideNav').querySelector('a[data-cursec]');
-    if (cs) cs.addEventListener('click', e => { e.preventDefault(); if (slides) show(0, 'all'); else scrollTo({ top: 0, behavior: motion() ? 'smooth' : 'auto' }); });
+          if (!s.ready) return `<span class="odsec off" ${find(s.pid, s.title)}>${row(s.pid, esc(s.title))}<span class="opn">soon</span></span>`;
+          const tick = Progress.has('read', s.pid) ? ' <i class="tick" title="Read">✓</i>' : '';
+          return `<a class="odsec${on ? ' cur' : ''}" href="${secHash(s)}"${on ? ' aria-current="page"' : ''} ${find(s.pid, s.title)}>${row(s.pid, esc(s.title) + tick)}</a>`
+            + (on && subs.length ? '<div class="odslides">' + subs.map(u => { const t = u.dataset.toc || u.dataset.title || ''; return `<button type="button" class="odi" data-u="${esc(u.dataset.id)}" ${find(u.dataset.no, t)}>${row(u.dataset.no, esc(t))}</button>`; }).join('') + '</div>' : '');
+        }).join('');
+        return `<details class="odc" data-ch="${c.n}" ${find(c.n, c.title)}${navState.open.has(c.n) ? ' open' : ''}><summary>${row(String(c.n), esc(c.title))}</summary>${secs || '<span class="odsec off"><span class="on"></span><span>Sections coming soon</span></span>'}</details>`;
+      }).join('');
+    }).join('');
+    l.scrollTop = top; filterSideNav(); markSideNav(fresh);
   }
+  // Highlight the subsection being read; center: bring it (or the open section) into view in the list, never scrolling the page
+  function markSideNav(center) {
+    const l = $('snList'), id = otpCur ? otpCur.dataset.id : null;
+    l.querySelectorAll('.odi').forEach(b => { const on = b.dataset.u === id; b.classList.toggle('cur', on); b.toggleAttribute('aria-current', on); if (on) b.setAttribute('aria-current', 'location'); });
+    const c = l.querySelector('.odi.cur') || l.querySelector('.odsec.cur'); if (!c || !navIsOpen()) return;
+    const r = c.getBoundingClientRect(), b = l.getBoundingClientRect();
+    if (center || ((r.top < b.top || r.bottom > b.bottom) && !$('sideNav').matches(':hover'))) l.scrollTop += r.top - b.top - b.height / 3;
+  }
+  function filterSideNav() {
+    const q = $('snSearch').value.trim(), l = $('snList'); let n = 0;
+    if (q) l.querySelectorAll('details.odc').forEach(d => {
+      const all = matches(d.dataset.s, q); let any = all;
+      d.querySelectorAll('.odsec, .odi').forEach(b => { const ok = all || !!(b.dataset.s && matches(b.dataset.s, q)); b.hidden = !ok; any = any || ok; });
+      d.hidden = !any; d.open = any; if (any) n++;
+    });
+    if (q) l.querySelectorAll('.odp').forEach(p => { let e = p.nextElementSibling, any = false; while (e && !e.matches('.odp')) { any = any || !e.hidden; e = e.nextElementSibling; } p.hidden = !any; });
+    $('snNone').hidden = !q || n > 0;
+  }
+  const navOpeners = () => [$('snTab'), $('crumb').querySelector('.cr-nav')].filter(Boolean);
+  function openSideNav(on, focus) {
+    if (on && !navIsOpen() && $('snSearch').value) { $('snSearch').value = ''; renderSideNav(); }   // opens on the whole course
+    root.classList.toggle('navopen', on);
+    navOpeners().forEach(b => b.setAttribute('aria-expanded', String(on)));
+    if (on) markSideNav(true);
+    if (!focus) return;
+    const t = on ? $('snList').querySelector('.odi.cur') || $('snList').querySelector('.odsec.cur') || $('snSearch') : navOpeners().find(b => b.offsetParent || b.getClientRects().length);
+    if (t) t.focus({ preventScroll: true });
+  }
+  function pinSideNav(on, keepOpen) {
+    // the page gets narrower or wider: keep the line being read where it is
+    const box = $('chap').getBoundingClientRect(), at = document.elementFromPoint(box.left + box.width / 2, innerHeight * 0.35);
+    const u = at && at !== $('chap') && $('chap').contains(at) ? at : units[unitInView()], y = u ? u.getBoundingClientRect().top : 0;
+    navState.pinned = on;
+    try { localStorage.setItem(NPINKEY, on ? '1' : '0'); } catch (e) { /* storage unavailable */ }
+    syncNavPin(); openSideNav(keepOpen);
+    if (u) scrollBy({ top: u.getBoundingClientRect().top - y, behavior: 'instant' });
+    requestAnimationFrame(() => { redrawIn($('chap')); Ink.redrawAll(); });
+  }
+  function syncNavPin() {
+    const on = navState.pinned; root.classList.toggle('navpin', on);
+    $('snPin').setAttribute('aria-pressed', String(on));
+    $('snPin').title = on ? 'Pinned: stays open. Click to let it hide after a pick' : 'Pin: keep the contents open beside the page';
+  }
+  const closeSideNav = focus => { if (navDocked()) pinSideNav(false, false); else openSideNav(false); if (focus) openSideNav(false, true); };
+  syncNavPin(); openSideNav(navDocked());
+  navWide.addEventListener('change', () => openSideNav(navDocked()));
+  $('snTab').onclick = () => openSideNav(true, true);
+  $('snClose').onclick = () => closeSideNav(true);
+  $('snPin').onclick = () => pinSideNav(!navState.pinned, true);
+  $('crumb').addEventListener('click', e => { if (e.target.closest('.cr-nav')) openSideNav(!navIsOpen(), true); });
+  $('snList').addEventListener('click', e => {
+    const s = e.target.closest('summary'), b = e.target.closest('.odi'), a = e.target.closest('a');
+    if (s) { const d = s.parentNode, n = +d.dataset.ch; if (d.open) navState.open.delete(n); else navState.open.add(n); return; }
+    if (a && (e.metaKey || e.ctrlKey || e.shiftKey)) return;   // opens in a new tab: nothing changes here
+    if (b) { const u = units.find(x => x.dataset.id === b.dataset.u); if (u) u.scrollIntoView({ behavior: motion() ? 'smooth' : 'auto' }); }
+    if (a && a.classList.contains('cur')) { e.preventDefault(); scrollTo({ top: 0, behavior: motion() ? 'smooth' : 'auto' }); }
+    if ((a || b) && !navDocked()) openSideNav(false);
+  });
+  $('snSearch').addEventListener('input', () => renderSideNav());
+  $('snSearch').addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); if (e.target.value) { e.target.value = ''; renderSideNav(); } else if (!navDocked()) closeSideNav(true); }
+    if (e.key === 'Enter') { const t = [...$('snList').querySelectorAll('a.odsec, .odi')].find(x => !x.hidden && !x.closest('details[hidden]') && matches(x.dataset.s, e.target.value)); if (t) t.click(); }
+  });
+  // a click anywhere outside the open panel hides it, unless it is pinned
+  document.addEventListener('pointerdown', e => {
+    if (navIsOpen() && !navDocked() && !e.target.closest('#sideNav, #snTab, .cr-nav')) openSideNav(false);
+  }, true);
 
   /* ===== slides ===== */
   let spkOn = false;
@@ -1801,6 +1876,9 @@
       if (k === 'l' || k === 'L') return toggleSpot();
       if (k === 't' || k === 'T') return startTimer(timerEl.hidden ? 2 : 0);
       if (k === 'd' || k === 'D') return toggleTheme();
+    } else {   // the Contents panel of the notes
+      if (k === 'm' || k === 'M') return navIsOpen() ? closeSideNav(true) : openSideNav(true, true);
+      if (k === 'Escape' && navIsOpen() && !navDocked()) return closeSideNav(true);
     }
     if (k === 'p' || k === 'P') $('tPen').click();
     else if (k === 'h' || k === 'H') $('tHl').click();
