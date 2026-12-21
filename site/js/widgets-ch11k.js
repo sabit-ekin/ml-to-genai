@@ -269,7 +269,7 @@
       for (let i = 0; i <= st; i++) { pa.push(`${X(i).toFixed(1)},${Ya(run.hist[i].acc).toFixed(1)}`); pl.push(`${X(i).toFixed(1)},${Yl(run.hist[i].len).toFixed(1)}`); }
       o.push(`<g style="${pal('green')}"><polyline class="ps" points="${pa.join(' ')}" style="stroke-width:2.4"/><text class="pt" x="${cx + 6}" y="${cy + 14}" style="font-weight:700">accuracy (left)</text></g>`);
       o.push(`<g style="${pal('orange')}"><polyline class="ps" points="${pl.join(' ')}" style="stroke-width:2.4"/><text class="pt" x="${cx + cw2 - 6}" y="${cy + 14}" text-anchor="end" style="font-weight:700">tokens per answer (right)</text></g>`);
-      svg.innerHTML = o.join('');
+      svg.innerHTML = (svg.querySelector('desc') || { outerHTML: '' }).outerHTML + o.join('');   // keep the description screen readers use
       $('.m-a').textContent = (100 * h.acc).toFixed(0) + '%'; $('.m-l').textContent = h.len.toFixed(0);
       $('.m-f').textContent = st === 0 ? '–' : `${h.flat} of ${st}`;
       const fr = st ? h.flat / st : 0;
@@ -344,7 +344,7 @@
       bar(20, 'Time to the answer (at least)', fs(r.time), Math.log10(1 + r.time) / Math.log10(1 + tmax), 'blue', `${r.steps.toLocaleString('en-US')} decoding steps; without thinking: ${fs(base.time)} (bar on a log scale up to 10 min)`);
       bar(100, `Memory on a ${d.mem} GB chip`, `${fG(r.mem)} GB${fits ? '' : ': does not fit'}`, r.mem / Math.max(memC, r.mem), fits ? 'teal' : 'rose', `weights ${fG(r.w)} GB + KV caches ${fG(r.kv)} GB for ${N} answer${N > 1 ? 's' : ''}`);
       bar(180, 'Tokens generated (billed as output by APIs)', (r.tokens).toLocaleString('en-US'), r.tokens / (64 * 32200), 'orange', `${N} × (${T.toLocaleString('en-US')} thinking + ${L.ANSWER} answer)`);
-      svg.innerHTML = o.join('');
+      svg.innerHTML = (svg.querySelector('desc') || { outerHTML: '' }).outerHTML + o.join('');   // keep the description screen readers use
       say.innerHTML = `<b>${m.full}, ${bits} bits, on the ${d.name.split(',')[0]}:</b> ${T ? `${T.toLocaleString('en-US')} thinking tokens make the answer ${(r.time / base.time).toFixed(0)} times slower than answering at once` : 'no thinking: the fastest answer'}. ${N > 1 ? `Sampling ${N} answers together costs little extra time but ${N} KV caches and ${N} times the tokens.` : 'Longer thinking costs time; more answers in parallel cost memory.'}`;
       return r;
     }

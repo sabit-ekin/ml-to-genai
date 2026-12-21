@@ -226,10 +226,12 @@ html.slides .sn-tab { display: none; }
 /* short on room: the chapter chip keeps only its badge (full name in its tooltip), so the section name gets the space */
 @container (max-width: 680px) { .crumb .cr-ch span { display: none; } .crumb .cr-ch { flex: none; min-width: 0; padding-right: 4px; } }
 @media (max-width: 640px) { .lecbar .crumb { flex-basis: 100%; } }
+@media (max-width: 960px) { html.slides .lecbar .crumb { flex-basis: 100%; } }   /* tablets held upright: the slides' bar has more buttons, so the breadcrumb takes its own row */
 .lecbar .btn.lb { padding: .55em .8em; gap: .45em; }
 .btn.lb svg.car { width: 13px; height: 13px; margin: 0 -.2em 0 -.15em; stroke: currentColor; opacity: .7; }
 .lb-sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; flex: none; }
 @media (max-width: 1240px) { .lecbar .btn.lb .bl { display: none; } .lecbar .btn.lb { padding: .55em .62em; } }
+@media (max-width: 1330px) { html.slides .lecbar .btn.lb .bl { display: none; } html.slides .lecbar .btn.lb { padding: .55em .62em; } }   /* the slides' bar has four more buttons */
 @media (max-width: 760px) { html:not(.slides) .lecbar { position: relative; top: 0; } html:not(.slides) .story .fig { top: calc(env(safe-area-inset-top, 0px) + 60px) !important; } }
 
 /* chapter typography (em-based so slides can scale it) */
@@ -886,8 +888,8 @@ html.slides .unit.chopen.cur, html.printing.print-slides .unit.chopen { display:
 .unit.chopen .co-secs > * { font: 600 1.1cqw var(--ui); padding: .28cqw .85cqw; border-radius: 99cqw; background: var(--ps); color: var(--pc); border: 1px solid color-mix(in srgb, var(--pc) 40%, transparent); text-decoration: none; }
 .unit.chopen .co-secs a:hover { border-color: var(--pc); text-decoration: underline; }
 .unit.chopen .co-secs .off { opacity: .55; }
-/* phones: the bottom or top pill wraps onto two rows so every control stays on screen */
-@media (max-width: 640px) { html.slides .spill.dock-b, html.slides .spill.dock-t { flex-wrap: wrap; justify-content: center; row-gap: 2px; border-radius: 20px; width: max-content; } html.slides .spill.dock-b .psep, html.slides .spill.dock-t .psep { display: none; } }
+/* phones and tablets held upright: the bottom or top pill wraps onto two rows so every control stays on screen */
+@media (max-width: 960px) { html.slides .spill.dock-b, html.slides .spill.dock-t { flex-wrap: wrap; justify-content: center; row-gap: 2px; border-radius: 20px; width: max-content; } html.slides .spill.dock-b .psep, html.slides .spill.dock-t .psep { display: none; } }
 @media (max-height: 860px) { .spill.dock-l .pinks [data-c="--ink-red"], .spill.dock-r .pinks [data-c="--ink-red"], .spill.dock-l .pinks [data-c="--ink-green"], .spill.dock-r .pinks [data-c="--ink-green"], .spill.dock-l .pinks [data-c="--ink-purple"], .spill.dock-r .pinks [data-c="--ink-purple"] { display: none; } }
 @media (max-height: 620px) { .spill.dock-l .pinks [data-c], .spill.dock-r .pinks [data-c], .spill.dock-l [data-p="hl"], .spill.dock-r [data-p="hl"], .spill.dock-l [data-p="clr"], .spill.dock-r [data-p="clr"] { display: none; } }
 @media (max-width: 640px) { html.slides .spill .pinks [data-c="--ink-red"], html.slides .spill .pinks [data-c="--ink-green"], html.slides .spill .pinks [data-c="--ink-purple"], html.slides .spill .pinks [data-p="hl"], html.slides .spill .pinks [data-p="er"], html.slides .spill .pinks [data-p="clr"] { display: none; } .spill button { width: 30px; height: 30px; } }

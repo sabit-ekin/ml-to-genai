@@ -239,7 +239,7 @@
       const path = k => hist.map((h, s) => `${s ? 'L' : 'M'}${X(s).toFixed(1)},${Y(h[k]).toFixed(1)}`).join('');
       p.push(`<g style="${pal('purple')}"><path class="ps" d="${path(0)}" style="stroke-width:2.6"/><text class="pt" x="${CX0 + 4}" y="292">— task A</text></g>`);
       p.push(`<g style="${pal('teal')}"><path class="ps" d="${path(1)}" style="stroke-width:2.6;stroke-dasharray:6 3"/><text class="pt" x="${CX0 + 80}" y="292">- - task B</text></g>`);
-      svg.innerHTML = p.join('');
+      svg.innerHTML = (svg.querySelector('desc') || { outerHTML: '' }).outerHTML + p.join('');   // keep the description screen readers use
       const h = hist[hist.length - 1], h0 = hist[0];
       $('.m-s').textContent = steps; $('.m-a').textContent = pct(h[0]); $('.m-b').textContent = pct(h[1]);
       const mix = MIXES[+mxS.value];
@@ -309,7 +309,7 @@
       p.push(`<text class="sm" x="${(LX0 + LX1) / 2}" y="${LY1 + 28}" text-anchor="middle">training step</text><text class="sm" x="12" y="${(LY0 + LY1) / 2}" text-anchor="middle" transform="rotate(-90 12 ${(LY0 + LY1) / 2})">error left</text>`);
       p.push(`<g style="${pal('gold')}"><line class="ps" x1="${LX0}" x2="${LX1}" y1="${Y(fl)}" y2="${Y(fl)}" style="stroke-dasharray:6 4;stroke-width:1.6"/><text class="pt" x="${LX1}" y="${Y(fl) - 4}" text-anchor="end">best any rank-${r} update can do: ${pct(fl)}</text></g>`);
       p.push(`<g style="${pal('purple')}"><path class="ps" d="${hist.map((e, s) => `${s ? 'L' : 'M'}${X(s).toFixed(1)},${Y(e).toFixed(1)}`).join('')}" style="stroke-width:2.6"/></g>`);
-      svg.innerHTML = p.join('');
+      svg.innerHTML = (svg.querySelector('desc') || { outerHTML: '' }).outerHTML + p.join('');   // keep the description screen readers use
       const e = hist[hist.length - 1];
       $('.m-p').textContent = `${M.params} of ${LD * LD}`; $('.m-e').textContent = pct(e); $('.m-f').textContent = pct(fl);
       say.innerHTML = M.steps === 0
@@ -379,7 +379,7 @@
       [0.1, 1, 10].forEach(b => p.push(`<text class="sm" x="${XB(Math.log10(b))}" y="${RY1 + 14}" text-anchor="middle">${b}</text>`));
       p.push(`<text class="sm" x="${(RX0 + RX1) / 2}" y="${RY1 + 28}" text-anchor="middle">β (log scale)</text>`);
       p.push(`<line x1="${XB(lb)}" x2="${XB(lb)}" y1="${RY0}" y2="${RY1}" style="stroke:var(--ink-blue);stroke-width:1.4"/>`);
-      svg.innerHTML = p.join('');
+      svg.innerHTML = (svg.querySelector('desc') || { outerHTML: '' }).outerHTML + p.join('');   // keep the description screen readers use
       $('.m-r').textContent = S.rm.toFixed(2); $('.m-q').textContent = S.q.toFixed(2); $('.m-k').textContent = S.kl.toFixed(2);
       say.innerHTML = beta < 0.2
         ? `<b>β = ${beta.toFixed(2)}: almost no penalty.</b> Nearly all probability goes to the flattering answer the reward model likes best. Quality ${S.q.toFixed(2)}: reward hacking.`

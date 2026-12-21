@@ -395,7 +395,7 @@
           <div class="say tall" aria-live="polite"></div>
         </div>
       </div>`;
-    const $ = s => el.querySelector(s), svg = $('svg'), say = $('.say'), gen = $('.gen');
+    const $ = s => el.querySelector(s), svg = $('svg'), say = $('.say'), gen = $('.gen'), D = svg.innerHTML;   // D: the description screen readers use
     const S = { s: $(`#c11gpt-s${n}`), h: $(`#c11gpt-h${n}`), m: $(`#c11gpt-m${n}`) };
     const H = langEntropy().perChar;
     let tr = null, hist = [], sample = '', raf = 0, busy = false, base = 0, set = null;
@@ -429,7 +429,7 @@
       const ly = cy + chh + 30;
       o.push(`<g style="${pal('blue')}"><line class="ps" x1="${cx}" x2="${cx + 18}" y1="${ly - 4}" y2="${ly - 4}" style="stroke-width:2.4"/><text class="pt" x="${cx + 23}" y="${ly}" style="font-weight:700">training text</text></g>`);
       o.push(`<g style="${pal('orange')}"><line class="ps" x1="${cx + 112}" x2="${cx + 130}" y1="${ly - 4}" y2="${ly - 4}" style="stroke-width:2.4"/><text class="pt" x="${cx + 135}" y="${ly}" style="font-weight:700">new text</text></g>`);
-      svg.innerHTML = o.join('');
+      svg.innerHTML = D + o.join('');
       const h = hist[hist.length - 1];
       $('.m-s').textContent = h.s; $('.m-t').textContent = h.t.toFixed(3); $('.m-v').textContent = h.v.toFixed(3);
       gen.innerHTML = `<i>step ${Math.floor(h.s / 50) * 50}, after "the":</i>${esc(sample.slice(4))}`;
@@ -482,7 +482,7 @@
         </div>
       </div>
       <div class="c11-l" style="margin-top:.5em"><div class="say" aria-live="polite"></div></div>`;
-    const $ = s => el.querySelector(s), svg = $('svg'), say = $('.say'), inp = $(`#c11look-i${n}`);
+    const $ = s => el.querySelector(s), svg = $('svg'), say = $('.say'), inp = $(`#c11look-i${n}`), D = svg.innerHTML;   // D: the description screen readers use
     let tr = null, raf = 0, seen = null, u = rng(77);
     function ready() { return tr && tr.m.steps() >= STEPS; }
     function draw() {
@@ -492,10 +492,10 @@
         const k = tr ? tr.m.steps() : 0;
         o.push(`<text class="ink" x="280" y="118" text-anchor="middle" style="font-weight:700">Training the model: step ${k} of ${STEPS}</text>`);
         o.push(`<g style="${pal('blue')}"><rect class="pf" x="130" y="134" width="300" height="12" rx="6"/><rect class="pd" x="130" y="134" width="${(300 * k / STEPS).toFixed(1)}" height="12" rx="6"/></g>`);
-        svg.innerHTML = o.join(''); say.innerHTML = '<b>One moment.</b> The same code as the simulation trains a fresh model in your browser.'; return;
+        svg.innerHTML = D + o.join(''); say.innerHTML = '<b>One moment.</b> The same code as the simulation trains a fresh model in your browser.'; return;
       }
       const ids = encode(inp.value).slice(-tr.m.cfg.T);
-      if (!ids.length) { svg.innerHTML = ''; say.innerHTML = 'Type a prompt using the letters of the toy language.'; return; }
+      if (!ids.length) { svg.innerHTML = D; say.innerHTML = 'Type a prompt using the letters of the toy language.'; return; }
       const f = tr.m.forward(ids), N = ids.length, last = N - 1, cw = 29.5, x0 = 556 - N * cw;
       o.push(`<text class="sm" x="8" y="26">${N < tr.m.cfg.T ? 'prompt' : 'last 16'}</text>`);
       ids.forEach((c, i) => o.push(`<g style="${pal('slate')}"><rect class="pf" x="${x0 + i * cw + 1}" y="10" width="${cw - 2}" height="24" rx="4" style="stroke-width:1"/></g><text class="mono" x="${x0 + i * cw + cw / 2}" y="27" text-anchor="middle">${esc(show(CHARS[c]))}</text>`));
@@ -517,7 +517,7 @@
         const y = yb + 10 + i * 20;
         o.push(`<text class="mono" x="128" y="${y + 13}" text-anchor="end">${esc(show(CHARS[j]))}</text><g style="${pal(i ? 'slate' : 'green')}"><rect class="pd" x="136" y="${y + 2}" width="${Math.max(1, 360 * p).toFixed(1)}" height="14" rx="3"/></g><text class="sm" x="${142 + 360 * p}" y="${y + 13}">${(100 * p).toFixed(1)}%</text>`);
       });
-      svg.innerHTML = o.join('');
+      svg.innerHTML = D + o.join('');
       const top = pr[0], A0 = f.blocks[0].att;
       const look = A0.map(A => { let b = 0; for (let s = 0; s <= last; s++) if (A[last * N + s] > A[last * N + b]) b = s; return `"${show(CHARS[ids[b]])}" ${last - b === 0 ? '(itself)' : `${last - b} back`}`; });
       say.innerHTML = `<b>Next: "${esc(show(CHARS[top[1]]))}" at ${(100 * top[0]).toFixed(top[0] > 0.995 ? 1 : 0)}%.</b> From the last position, head 1 looks hardest at ${look[0]} and head 2 at ${look[1]}. Numbers are attention weights in percent; each row sums to 100.`;
