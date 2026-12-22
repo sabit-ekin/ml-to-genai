@@ -163,7 +163,7 @@
     s += T(24, 162, 'learning rate', 'hi-ts') + R(24, 172, 112, 4, 2, 'hi-sk') + C(24 + 112 * 0.4, 174, 6, 'hi-cf');
     s += T(24, 198, 'noise', 'hi-ts') + R(24, 208, 112, 4, 2, 'hi-sk') + C(24 + 112 * 0.25, 210, 6, 'hi-cf');
     const train = t > 0.14 && t < 0.86;
-    s += R(24, 234, 112, 26, 13, train ? 'hi-out' : 'hi-cf') + T(80, 251, train ? '❚❚ Pause' : '▶ Train', (train ? 'hi-t' : 'hi-tw') + ' hi-mid hi-b');
+    s += R(24, 234, 112, 26, 13, train ? 'hi-out' : 'hi-cf') + T(80, 251, train ? '❚❚ Pause' : '▶\uFE0E Train', (train ? 'hi-t' : 'hi-tw') + ' hi-mid hi-b');
     const p = ez(seg(t, 0.16, 0.84)), th = TH0 + (TH1 - TH0) * p, n = [Math.cos(th), Math.sin(th)];
     const X = v => 250 + v * 52, Y = v => 168 - v * 52;
     s += R(148, 52, 204, 230, 6, 'hi-sk');
@@ -219,7 +219,7 @@
     let s = R(14, 12, 452, 166, 8, 'hi-sk') + R(14, 12, 6, 166, 3, '', fill('py-blue'));
     s += T(34, 34, 'Python', 'hi-t hi-b', fill('py-blue'));
     const down = t > 0.5 && t < 0.56;
-    s += R(390, 20, 64, 22, 11, '', fill('py-blue') + (down ? ' opacity=".75"' : '')) + T(422, 35, '▶ Run', 'hi-tw hi-mid hi-b');
+    s += R(390, 20, 64, 22, 11, '', fill('py-blue') + (down ? ' opacity=".75"' : '')) + T(422, 35, '▶\uFE0E Run', 'hi-tw hi-mid hi-b');
     const total = CODE.join('').length; let used = 0; const k = seg(t, 0.03, 0.46) * total;
     CODE.forEach((ln, i) => { const n = cl(k - used, 0, ln.length); used += ln.length; const shown = ln.slice(0, Math.round(n)); const ci = shown.indexOf('#'); s += T(34, 64 + i * 22, ci < 0 ? xmlEsc(shown) : xmlEsc(shown.slice(0, ci)) + `<tspan class="hi-cm">${xmlEsc(shown.slice(ci))}</tspan>`, 'hi-tm'); });
     if (t < 0.5) { let li = 0, rem = k; while (li < CODE.length - 1 && rem > CODE[li].length) { rem -= CODE[li].length; li++; } s += R(34 + Math.min(rem, CODE[li].length) * 7.2, 52 + li * 22, 2, 15, 0, 'hi-caret'); }

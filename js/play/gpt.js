@@ -656,7 +656,7 @@
     function paintTour() {
       if (st.mx !== 'tour') return;
       const N = TOUR.length, b = tourBar.querySelector('[data-t=play]'), cap = tourBar.querySelector('.gp-cap');
-      b.innerHTML = tourT ? '<span aria-hidden="true">❚❚</span> Pause' : st.rev >= N - 1 ? '<span aria-hidden="true">↺</span> Replay' : '<span aria-hidden="true">▶</span> Replay';
+      b.innerHTML = tourT ? '<span aria-hidden="true">❚❚</span> Pause' : st.rev >= N - 1 ? '<span aria-hidden="true">↺</span> Replay' : '<span aria-hidden="true">▶&#xFE0E;</span> Replay';
       const tt = f ? `token ${focus} (“${esc(cut(tokStr(focus), 14))}”)` : '';
       cap.innerHTML = !f ? 'Type a prompt first.' : st.rev < 0 ? `Press Replay to follow ${tt} through the model: ${N} stages, about one a second.` : `<b>Stage ${st.rev + 1} of ${N}</b> · ${stageName(TOUR[st.rev])} · ${tt}`;
     }
