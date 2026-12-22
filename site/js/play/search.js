@@ -20,7 +20,7 @@
     ['guess', 'Guess first', 'Click the frontier cell you think the search expands next, then see the ranking and keep score']
   ];
   const SOLO = ['bfs', 'dfs', 'ucs', 'greedy', 'astar'];   // one frontier: the searches Detective, Storyteller and Guess first explain
-  const ARROW = ['↑', '→', '↓', '←', '↗', '↘', '↙', '↖'];
+  const ARROW = ['↑', '→', '↓', '←', '↗\uFE0E', '↘\uFE0E', '↙\uFE0E', '↖\uFE0E'];   // \uFE0E: iOS would draw these four as emoji
   const KEYN = al => (al === 'ucs' ? 'g' : al === 'greedy' ? 'h' : al === 'astar' ? 'f' : null);
   const SIZES = { s: [21, 13], m: [31, 19], l: [41, 25] };
   const SHORT = { bfs: 'Breadth-first', dfs: 'Depth-first', ucs: 'Uniform cost', greedy: 'Greedy best-first', astar: 'A*', wastar: 'Weighted A*', bibfs: 'Bidirectional BFS' };

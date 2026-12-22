@@ -737,7 +737,7 @@
         label = 'Split conformal: scores on the calibration set, their k-th smallest, and the band';
       }
       const rv = st.rev >= 0 ? `Step ${st.rev + 1} of ${ord.length}` : 'Click a box, or Replay to go through it in order.';
-      diag.innerHTML = `<div class="cb-bar"><button type="button" class="btn primary" data-act="replay">${replayT ? '<span aria-hidden="true">❚❚</span> Pause' : '<span aria-hidden="true">▶</span> Replay'}</button><button type="button" class="btn" data-act="prev" aria-label="Previous box">‹</button><button type="button" class="btn" data-act="next" aria-label="Next box">›</button><span>${rv}</span></div>`
+      diag.innerHTML = `<div class="cb-bar"><button type="button" class="btn primary" data-act="replay">${replayT ? '<span aria-hidden="true">❚❚</span> Pause' : '<span aria-hidden="true">▶&#xFE0E;</span> Replay'}</button><button type="button" class="btn" data-act="prev" aria-label="Previous box">‹</button><button type="button" class="btn" data-act="next" aria-label="Next box">›</button><span>${rv}</span></div>`
         + D.svg(236, s, label) + `<p class="pg-note">${st.part === 'A' ? `Numbers for map A (${A.METHODS[st.ma].toLowerCase()}) on the test set, now.` : `Numbers for ${showA() ? 'the same-width score (A)' : 'the scaled score (B)'}, this split.`}</p>`;
     }
     function onPanelBtn(e) {
