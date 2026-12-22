@@ -24,7 +24,7 @@
     classic: { name: 'Small 4 × 4 classic (Sutton & Barto)', rows: ['G...', '....', '....', '...G'], goal: -1, pit: -1, step: -1, gamma: 1, slip: 0, start: [1, 1],
       note: 'Every move costs −1 and the two shaded corners end the episode. Evaluate the random policy to get the textbook values (−14, −20, −22).' },
     rn43: { name: '4 × 3 world (Russell & Norvig)', rows: ['...G', '.#.P', 'S...'], goal: 1, pit: -1, step: -0.04, gamma: 1, slip: 0.2,
-      note: 'Moves go the intended way with probability 0.8 and sideways with 0.1 each. The −1 pit sits next to the +1 goal.' },
+      note: 'With slip 0.20, moves go the intended way with probability 0.8 and sideways with 0.1 each. The −1 pit sits next to the +1 goal.' },
     cliff: { name: 'Cliff walking', rows: ['............', '............', '............', 'SPPPPPPPPPPG'], goal: -1, pit: -100, step: -1, gamma: 1, slip: 0, pitReset: true,
       note: 'Each step costs −1; stepping off the cliff costs −100 and sends you back to the start. Compare SARSA with Q-learning.' },
     windy: { name: 'Windy grid world', rows: ['..........', '..........', '..........', 'S......G..', '..........', '..........', '..........'], wind: [0, 0, 0, 1, 1, 1, 2, 2, 1, 0], goal: -1, step: -1, gamma: 1, slip: 0,

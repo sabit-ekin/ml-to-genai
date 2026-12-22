@@ -126,7 +126,7 @@
     PG.ui.slider(gTrain, { label: 'Learning rate (Adam)', min: -80, max: -30, step: 1, value: st.lr, map: v => +Math.pow(10, v / 20).toPrecision(2), unmap: v => Math.round(Math.log10(v) * 20), fmt: v => v.toPrecision(2), onInput: v => { st.lr = v; if (tr) tr.lr = v; save(); } });
     PG.ui.buttons(gTrain, [{ label: 'New random start', title: 'Initialize the weights from another seed', onClick: () => { st.seed = st.seed % 9999 + 1; rebuild(true); } }]);
     const met = PG.ui.metrics(gTrain, ['Step', 'Loss', 'Token accuracy', 'Sequence accuracy']);
-    PG.ui.note(gTrain, 'Each step: Adam on 32 fresh random sequences. Loss and accuracy are measured on 100 fixed sequences the model never trains on.');
+    PG.ui.note(gTrain, 'Each step: Adam on 32 fresh random sequences. Loss and accuracy are measured on 100 fixed sequences, drawn separately. (Repeat a pattern has so few sequences that most of them also turn up in training.)');
 
     const gView = PG.ui.group(L.rail, 'View');
     gView.hidden = mixOn();

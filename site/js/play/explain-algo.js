@@ -48,14 +48,16 @@
   const corr = (a, b) => { const ma = M.mean(a), mb = M.mean(b); let s = 0, sa = 0, sb = 0; for (let i = 0; i < a.length; i++) { s += (a[i] - ma) * (b[i] - mb); sa += (a[i] - ma) ** 2; sb += (b[i] - mb) ** 2; } return sa > 0 && sb > 0 ? s / Math.sqrt(sa * sb) : 0; };
   A.corr = corr;
   // Z: rows of standardized features (data-algo's full.Z), y: the target in its own units. Keeps `first` (the column you
-  // picked) and the columns that correlate most with y, up to MAXF; a third of the rows (seeded) is held out.
+  // picked) and the columns that correlate most with y in the training rows, up to MAXF; a third of the rows (seeded) is held out first.
   A.fromTable = function (Z, y, names, o) {
     o = o || {};
     const d = names.length, notes = [];
     if (Z.length < 12) return { error: 'The lab needs at least 12 complete rows: two thirds to train on and a third to test on.' };
     if (!d) return { error: 'The table has no number column besides the target, so there is nothing to explain the prediction with.' };
     const first = o.first >= 0 && o.first < d ? o.first : -1;
-    const score = names.map((_, j) => Math.abs(corr(Z.map(r => r[j]), y)));
+    const r = M.rng(o.seed || 3), idx = r.shuffle(Z.map((_, i) => i)), nTe = Math.max(4, Math.round(Z.length / 3));
+    const te = idx.slice(0, nTe).sort((a, b) => a - b), tr = idx.slice(nTe).sort((a, b) => a - b);
+    const score = names.map((_, j) => Math.abs(corr(tr.map(i => Z[i][j]), tr.map(i => y[i]))));   // the test rows choose nothing
     let keep = names.map((_, j) => j);
     if (d > A.MAXF) {
       const rest = keep.filter(j => j !== first).sort((a, b) => score[b] - score[a] || a - b);
@@ -63,8 +65,6 @@
       const dropped = names.filter((_, j) => !keep.includes(j));
       notes.push(`Exact Shapley values need every coalition of features (2ᵈ of them), so the lab keeps ${A.MAXF} of your ${d} number columns: ${first >= 0 ? `“${names[first]}” (the chosen column) and ` : ''}the ${first >= 0 ? A.MAXF - 1 : A.MAXF} that correlate most with “${o.target || 'the target'}”. Left out: ${dropped.map(s => `“${s}”`).join(', ')}.`);
     }
-    const r = M.rng(o.seed || 3), idx = r.shuffle(Z.map((_, i) => i)), nTe = Math.max(4, Math.round(Z.length / 3));
-    const te = idx.slice(0, nTe).sort((a, b) => a - b), tr = idx.slice(nTe).sort((a, b) => a - b);
     const pick = i => keep.map(j => Z[i][j]);
     return { names: keep.map(j => names[j]), role: keep.map(() => ''), keep, Xtr: tr.map(pick), ytr: tr.map(i => y[i]), Xte: te.map(pick), yte: te.map(i => y[i]), notes, made: false };
   };

@@ -662,4 +662,8 @@
       notes: ['12.2', '12.3'],
       thumb: TH.vaegan() },
   ];
+  // labs with a tutorial under them (js/play/<slug>-tutorial.js, laid out by tutorial.js): listed here once it is finished and
+  // passes tools/check_tutorials.py
+  const TUTORIALS = ['cluster', 'classify', 'optimize', 'neural', 'dimred', 'rl', 'search', 'generative', 'cnn', 'language', 'attention', 'gpt', 'regression', 'bayes', 'pinn', 'explain', 'calibrate', 'evaluate', 'privacy', 'rag', 'sequence', 'agents', 'fairness', 'graph', 'vaegan'];
+  window.PG_CATALOG.forEach(c => (c.tutorial = TUTORIALS.includes(c.slug)));
 })();

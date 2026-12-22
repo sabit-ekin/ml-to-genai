@@ -185,7 +185,8 @@
       BG = A.background(D.Xtr, NBG, 17);
       selF.input.innerHTML = D.names.map((n, j) => `<option value="${j}">${esc(n)}</option>`).join(''); selF.set(String(st.f), true);
       sRow.input.max = String(D.Xte.length); sRow.set(st.row + 1, true);
-      if (!st.wUser) setW();
+      if (!st.wUser) st.w = null;   // the default width follows the number of features
+      setW();
       m = null; insp.pin(null); st.rev = -1;   // the old model's numbers do not fit the new table: nothing draws until newModel
       newModel();
     }

@@ -45,6 +45,29 @@ animation frame, observer and listener on `window`/`document`.
   Draw the selected thing highlighted (ring, path, receptive field…) using `insp.active()`.
 - Numbers: `PG.fmt(x, d)` for text, `PG.tex.n / vec / row / mat` for MathJax.
 
+## The tutorial under a lab (`tutorial.js`, `window.PG.tutorial`; content in `<slug>-tutorial.js`)
+Every lab is self-contained: under it a guided tutorial teaches the ideas from zero. `cluster-tutorial.js` is the model.
+The content file sets `window.PG_TUT.<slug> = { title, lead, lab, lessons, words, warm, ready }`:
+- `lab(settings)` → the id of the lesson that fits the lab's current settings (what `api.save` wrote; defaults are often missing or
+  null), or null. `warm`: a list of small functions (each under about 80 ms) that compute and remember the runs behind the pictures while
+  the page is idle. `ready()` → a promise, only when the lessons need a file first (pretrained weights). `words`: `[[term, meaning], …]`.
+- a lesson: `{ id, short (pill), title, color (palette name), def ("What it is"), idea, set, run, runner, watch, ask, note, aspect }`.
+  `set` = link parameters of the lab; the button "Show it in the lab" opens a second copy of the lab with them. `run` = a speed name of the
+  lab's runner: the example then plays by itself; `runner` counts the visible Run rows from 0. `watch` = one or two sentences for the guide bar.
+  `def, idea, sym, choose, pick, good, bad, note, own, watch` and the facts may be text or functions that return it, for sentences with
+  computed numbers. `set` is always a plain object, never a function.
+  `ask: [question, () => answer]`. `aspect` = width / height of its pictures ('4/3'), default square.
+- the middle of a lesson, any of these, always shown in this order: `film()` (a row of pictures `[[draw, caption], …]`), `steps()` (the chart),
+  `sym` (what the symbols mean) with `choose, pick(), good, bad` or free `facts: [[label, html, 'g'|'b'|''], …]`, `how` (tiles), `table`
+  (rows × columns with a score and small pictures) or `tex` + `sym`, `work()` (a worked example with a picture), `tree` (which method?), `own` (a tip).
+- `steps()` → `{ ok, loop, list: [{ t, d, draw, alt, tex | rule, n: [html, …] }, …] }`: one column per step with its box, picture, formula
+  (or `rule`, a short rule in words) and the same step in real numbers. `loop = { from, to, ask, back, on }` draws the arrow back over steps
+  `from`–`to`. `ok` = every calculation shown on the page gives, from the rounded numbers shown, the rounded result shown (`PG.tut.same`).
+- `draw` is `(ctx, w, h, C) => …` (colors from `C`, text through `PG.text`, at least 11 px) or a string of HTML (`PG.tut.tok`, `PG.tut.bub`, a table).
+  `PG.tut` holds the shared helpers: numbers, color keys, dots, lines, axes, bars, heat maps, nodes, boxes.
+- Everything is computed with the lab's own `-algo.js` on the same data, seeds and settings the example opens, so tutorial and lab agree.
+- Check: `uv run --with playwright python tools/check_tutorials.py <slug>` (server: `python3 tools/serve.py 8813`).
+
 ## Rules
 - **Correct first.** Every formula in the Inspector is filled from the same fitted/stepped object the canvas draws.
   The algorithm file is tested in node: compare to scikit-learn/NumPy/SciPy or to a closed form. A lab is not

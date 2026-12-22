@@ -128,7 +128,7 @@
         return covA.length < cap;
       },
       reset: () => { resetSplits(); },
-      toEnd: () => { if (st.mx === 'guess' && st.guess == null) { guessNudge(); return; } const cap = st.mx === 'guess' ? GUESS_SPLITS : Math.max(covA.length, 200); while (covA.length < cap) { split++; runSplit(); } },
+      toEnd: () => { if (st.mx === 'guess' && st.guess == null) { guessNudge(); return; } const cap = st.mx === 'guess' ? GUESS_SPLITS : SPLITS; while (covA.length < cap) { split++; runSplit(); } },
       draw: () => { refreshB(); if (st.mx === 'guess' && covA.length >= GUESS_SPLITS) reveal(); },
       done: () => reveal(),
       visible: () => !!L.stage.offsetParent
@@ -635,7 +635,7 @@
           const rows = [['raw probability p', F(p, 3)], ['logit z = log(p/(1−p))', F(z, 3)], ['temperature σ(z/T)', `${F(A.sig(z / Tn), 3)} (T = ${F(Tn, 3)})`], ['Platt σ(az + b)', `${F(A.sig(fits.P.a * z + fits.P.b), 3)} (a = ${F(fits.P.a, 3)}, b = ${F(fits.P.b, 3)})`], ['isotonic', F(gI, 3) + (fits.I.next ? '' : ' (not fitted)')]];
           if (madeUp()) rows.push(['true chance (made-up data)', F(A.truth(kindA(), p), 3)]);
           return { kicker: 'Calibration maps', title: `What a raw ${F(p, 2)} becomes`, color: C0('teal'),
-            body: 'Each map turns the model’s raw probability into a calibrated one. All three keep the order of the examples (a higher raw p never gets a lower p̂), so accuracy at threshold 0.5 can change only through Platt’s or isotonic’s shift, never through temperature.',
+            body: 'Each map turns the model’s raw probability into a calibrated one. Temperature and isotonic keep the order of the examples (a higher raw p never gets a lower p̂), and so does Platt when a is positive, as here for any useful model. So accuracy at threshold 0.5 can change only through Platt’s or isotonic’s shift, never through temperature.',
             tex: [`\\sigma\\!\\left(\\tfrac{z}{T}\\right) = \\sigma\\!\\left(\\tfrac{${T(z, 3)}}{${T(Tn, 3)}}\\right) = ${T(A.sig(z / Tn), 4)}`, `\\sigma(a z + b) = \\sigma(${T(fits.P.a, 3)}\\cdot ${T(z, 3)} ${fits.P.b < 0 ? '-' : '+'} ${T(Math.abs(fits.P.b), 3)}) = ${T(A.sig(fits.P.a * z + fits.P.b), 4)}`],
             rows, foot: 'Ticks along the top are validation examples of class 1, along the bottom class 0. Arrow keys move the marker.' };
         }
@@ -978,8 +978,8 @@
 ${HAS_DATA ? '<li><b>Your data.</b> Part A: a comma-separated values (CSV) table with a 0/1 label and a predicted probability (or a raw score such as a margin); half fits the maps, half tests them. Part B: a measured y and an input x (the lab trains a small polynomial on 40% of the rows) or a model’s prediction ŷ. The table is read in your browser and never uploaded.</li>' : ''}</ul>
 <h2>Things to try</h2>
 <ul><li>Overconfident network: fit, and read T. Then switch to the underconfident model and guess T before you fit.</li>
-<li>Overconfident and biased: temperature cannot fix it, Platt can. Not a sigmoid shape: only isotonic follows it.</li>
-<li>Isotonic with 50 validation examples: a jumpy staircase, and a log loss worse than raw. Then 2,000.</li>
+<li>Overconfident and biased: temperature cannot fix it, Platt can. Not a sigmoid shape: Platt helps, isotonic follows it best.</li>
+<li>Underconfident model, isotonic with 50 validation examples: a jumpy staircase, and a log loss worse than raw. Then 2,000.</li>
 <li>Set the bins to 25 with equal width, then equal count: the ECE changes though the model did not.</li>
 <li>Part B, n = 10 and α = 0.05: the band is infinite. Why? Then n = 20.</li>
 <li>Part B, Repeat with the same width: the mean coverage lands on k/(n + 1), but about half the splits fall short of 90%, and the misses pile up on the right.</li></ul>

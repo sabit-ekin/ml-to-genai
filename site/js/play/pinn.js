@@ -93,7 +93,7 @@
     const srcCard = PG.el(gData, 'div', 'pn-src'); srcCard.hidden = true;
     const sNd = PG.ui.slider(gData, { label: 'Measurements', min: 2, max: 30, value: st.nd, onChange: v => { st.nd = v; newRun(); } });
     const sReach = PG.ui.slider(gData, { label: 'Measured up to t', min: 0.1, max: 1, step: 0.02, value: st.reach, fmt: v => v.toFixed(2) + ' s', onChange: v => { st.reach = v; newRun(); } });
-    const sNoise = PG.ui.slider(gData, { label: 'Noise σ', min: 0, max: 0.3, step: 0.01, value: st.noise, fmt: v => v.toFixed(2), onChange: v => { st.noise = v; newRun(); } });
+    const sNoise = PG.ui.slider(gData, { label: 'Noise σ (typical error)', min: 0, max: 0.3, step: 0.01, value: st.noise, fmt: v => v.toFixed(2), onChange: v => { st.noise = v; newRun(); } });
     if (HAS_DATA) PG.ui.buttons(gData, [{ label: 'Your data…', primary: true, title: 'Paste or upload a table with a time column and a displacement column', onClick: () => openData() }, { label: 'Download CSV', title: 'Save the measurements as a table', onClick: () => exportCSV() }]);
 
     const gShow = PG.ui.group(L.rail, 'Show');
@@ -119,6 +119,7 @@
       cvU.el.addEventListener('keydown', onKey);
     }
     function onKey(e) {
+      if (e.key === 'Escape' && insp.pinned) { insp.pin(null); drawAll(); return; }
       const d = { ArrowRight: 0.01, ArrowLeft: -0.01, ArrowUp: 0.05, ArrowDown: -0.05 }[e.key];
       if (d == null && e.key !== 'Enter') return;
       e.preventDefault();
@@ -386,7 +387,7 @@
         nets.forEach(([n, name]) => { const z = A.at(n, t, R); rows.push([name, `u = ${uu(z.u)}, r = ${F(z.r, 4)}`]); });
         return { kicker: sel.kind === 'col' ? `Collocation point ${sel.i + 1} of ${Mc}` : 'One time', title: sel.kind === 'col' ? 'Where the equation is checked' : 'The equation at one time', color: C0('blue'),
           body: `The network's derivatives come in closed form: \\(u_\\theta' = \\sum_j v_j w_j (1-s_j^2)\\) and \\(u_\\theta'' = \\sum_j v_j w_j^2 (-2 s_j)(1-s_j^2)\\), with \\(s_j = \\tanh(w_j t + b_j)\\). Plug them into the equation: the residual \\(r\\) is zero where the network obeys the physics. ${sel.kind === 'col' ? `Here it adds \\(\\lambda r^2/M\\) to ${inv() ? 'the' : "B's"} loss.` : 'This time is not a collocation point unless it is marked ▲; the residual can be anything between them.'} Values for ${inv() ? 'the network' : nets.length > 1 ? 'B' : 'A'}${ext() ? ', in scaled time and displacement' : ''}:`,
-          tex: `r(t) = \\frac{u'' + c\\,u' + k\\,u}{k} = \\frac{${T(a.d2, 2)} + ${T(cv, 2)}\\cdot(${T(a.du, 3)}) + ${T(kk, 1)}\\cdot(${T(a.u, 3)})}{${T(kk, 1)}} = ${T(a.r, 4)}`,
+          tex: `r(t) = \\frac{u'' + c\\,u' + k\\,u}{k} = \\frac{${T(a.d2, 2)} + ${T(cv, 2)}\\cdot(${T(a.du, 3)}) + ${T(kk, 1)}\\cdot(${T(a.u, 5)})}{${T(kk, 1)}} = ${T(a.r, 4)}`,
           rows, foot: sel.kind === 't' ? 'Arrow keys move the time marker when the plot has the focus.' : '' };
       }
       return null;

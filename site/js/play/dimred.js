@@ -641,10 +641,11 @@
       ctx.strokeStyle = C.line; ctx.beginPath(); if (half) { ctx.moveTo(half + 0.5, 8); ctx.lineTo(half + 0.5, h - 8); } else { ctx.moveTo(8, h / 2 + 0.5); ctx.lineTo(w - 8, h / 2 + 0.5); } ctx.stroke();
     }
     let detBoxes = {};
-    const title = (ctx, C, b, s) => PG.text(ctx, s, b[0] + 10, b[1] + 12, { C, size: 11, bold: true, color: C.ink2 });
+    // `short` is used where the full title would run into the next chart
+    const title = (ctx, C, b, s, short) => PG.text(ctx, short && s.length * 6.1 > b[2] - 16 ? short : s, b[0] + 10, b[1] + 12, { C, size: 11, bold: true, color: C.ink2 });
     function scree(ctx, C, b) {
       const kmax = Math.min(D.d, 12), x0 = b[0] + 30, x1 = b[0] + b[2] - 12, y0 = b[1] + 24, y1 = b[1] + b[3] - 20, bw = (x1 - x0) / kmax;
-      title(ctx, C, b, 'Variance explained by each component (bars) and in total (line)');
+      title(ctx, C, b, 'Variance explained by each component (bars) and in total (line)', 'Variance: each (bars), total (line)');
       ctx.strokeStyle = C.line; ctx.beginPath(); ctx.moveTo(x0, y1 + 0.5); ctx.lineTo(x1, y1 + 0.5); ctx.stroke();
       const a = insp.active(), rects = [];
       let cum = 0; const pts = [];
@@ -670,7 +671,7 @@
     }
     function strip(ctx, C, b) {
       const idx = stripIdx(), cols = idx.length, lab = 58, s = Math.min((b[2] - lab - 14) / cols - 4, (b[3] - 36) / 2 - 4), y0 = b[1] + 22, a = activePt();
-      title(ctx, C, b, `Reconstruction from k = ${st.rk} of 64 components: x̂ = μ + Σ z_j w_j`);
+      title(ctx, C, b, `Reconstruction from k = ${st.rk} of 64 components: x̂ = μ + Σ z_j w_j`, `Reconstruction from k = ${st.rk} of 64 components`);
       PG.text(ctx, 'original', b[0] + 8, y0 + s / 2, { C, size: 10, color: C.ink2 }); PG.text(ctx, `k = ${st.rk}`, b[0] + 8, y0 + s * 1.5 + 6, { C, size: 10, bold: true, color: C.purple });
       detBoxes.strip = [];
       idx.forEach((i, c) => {
@@ -748,7 +749,8 @@
       ctx.beginPath(); hs.forEach((hh, t) => { const x = x0 + (x1 - x0) * hh[0] / MAXIT, y = y1 - (y1 - y0) * hh[1] / my; t ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
       ctx.strokeStyle = C.purple; ctx.lineWidth = 2; ctx.stroke();
       PG.text(ctx, F(my, 2), x0 - 4, y0 + 4, { C, size: 9, align: 'right', color: C.ink2 }); PG.text(ctx, '0', x0 - 4, y1, { C, size: 9, align: 'right', color: C.ink2 });
-      const last = hs[hs.length - 1]; PG.text(ctx, 'KL ' + last[1].toFixed(3), x0 + (x1 - x0) * last[0] / MAXIT + 6, y1 - (y1 - y0) * last[1] / my - 8, { C, size: 10.5, bold: true, color: C.purple, halo: true });
+      const last = hs[hs.length - 1], lx = x0 + (x1 - x0) * last[0] / MAXIT, inside = lx + 64 > x1;   // near the end the label goes to the left, inside the box
+      PG.text(ctx, 'KL ' + last[1].toFixed(3), inside ? Math.min(lx, x1) - 6 : lx + 6, y1 - (y1 - y0) * last[1] / my - 9, { C, size: 10.5, bold: true, align: inside ? 'right' : 'left', color: C.purple, halo: true });
     }
     function sigmaHist(ctx, C, b) {
       const s = TP.sigma, lo = Math.min(...s), hi = Math.max(...s), nb = 24, cnt = new Array(nb).fill(0), span = Math.max(1e-12, hi - lo);

@@ -164,7 +164,7 @@
       { label: 'Redraw by another hand', title: 'A new random slant and wobble (digits, letters, noise); your image goes back to how it was loaded', onClick: () => { st.seed++; img = makeImg(st.img, st.seed); changed(); } },
       { label: 'Clear', onClick: () => { img = { ch: img.ch.map(() => A.grid(N, N)), color: img.color }; changed(); } }
     ]);
-    const segTool = PG.ui.seg(gImg, { label: 'Pointer on the input', value: st.tool, options: [['brush', 'Brush', 'Paint white strokes'], ['erase', 'Eraser', 'Paint black'], ['inspect', 'Inspect', 'Click pixels to explain them']], onChange: v => { st.tool = v; } });
+    const segTool = PG.ui.seg(gImg, { label: 'Pointer on the input', value: st.tool, options: [['brush', 'Brush', 'Paint strokes (value 1)'], ['erase', 'Eraser', 'Paint background (value 0)'], ['inspect', 'Inspect', 'Click pixels to explain them']], onChange: v => { st.tool = v; } });
     const slBrush = PG.ui.slider(gImg, { label: 'Brush size', min: 0.6, max: 3, step: 0.2, value: st.brush, fmt: v => v.toFixed(1) + ' px', onInput: v => { st.brush = v; } });
     function setMsg(t) { imgMsg = t || ''; msgEl.textContent = imgMsg; msgEl.hidden = !imgMsg; }
     setMsg(imgMsg);
@@ -1029,7 +1029,7 @@
       } else if (st.mx === 'showdown') {
         const fr = sd.fire, tot = fr.none + fr.onlyA + fr.onlyB + fr.both, m = out.length, vA = P.eA.act, vB = P.eB.act, C = PG.col();
         const pct = n => `${n} (${(100 * n / tot).toFixed(0)}%)`;
-        h += `<div class="pg-verdict cn-fix" style="--c:var(--p-purple)">At pixel (${P.i}, ${P.j}): A gives ${F(vA, 3)}, B gives ${F(vB, 3)}${st.relu ? ' after the ReLU' : ''}. ${Math.abs(vA - vB) < 1e-9 ? 'They agree here.' : `${Math.abs(vA) >= Math.abs(vB) ? 'A' : 'B'} responds more strongly.`}</div>`;
+        h += `<div class="pg-verdict cn-fix" style="--c:var(--p-purple)">At pixel (${P.i}, ${P.j}): A gives ${F(Math.abs(vA) < 1e-12 ? 0 : vA, 3)}, B gives ${F(Math.abs(vB) < 1e-12 ? 0 : vB, 3)}${st.relu ? ' after the ReLU' : ''}. ${Math.abs(vA - vB) < 1e-9 ? 'They agree here.' : `${Math.abs(vA) >= Math.abs(vB) ? 'A' : 'B'} responds more strongly.`}</div>`;
         h += `<table class="cn-tbl"><tr><th></th><th><span class="cn-sw" style="--c:${C.blue}"></span>A · ${esc(short(st.ker))}</th><th><span class="cn-sw" style="--c:${C.orange}"></span>B · ${esc(short(st.kb))}</th></tr>`
           + `<tr><th>output map</th><td>${m}×${out[0].length}</td><td>${m}×${out[0].length}</td></tr>`
           + `<tr><th>largest positive value</th><td>${F(2 * fr.tA, 3)}</td><td>${F(2 * fr.tB, 3)}</td></tr>`
@@ -1266,7 +1266,7 @@
       e.terms.forEach(t => rows.push([`${img.color ? CH[t.ch][0].toUpperCase() + ' ' : ''}w<sub>${t.a + 1},${t.b + 1}</sub> · ${t.pad ? 'padding' : `x(${t.r},${t.c})`}`, `${F(t.w, 2)} × ${F(t.x, 2)} = ${F(t.prod, 3)}`]));
       rows.push(['bias b', F(e.bias, 3)], ['<b>total</b>', `<b>${F(e.total, 3)}</b>`]);
       if (st.relu) rows.push(['ReLU: max(0, total)', `<b>${F(y, 3)}</b>`]);
-      const body = `<p>The window's top-left tap sits at input row ${i}·${st.s} − ${o.pad} = ${r0}, column ${j}·${st.s} − ${o.pad} = ${c0}${st.d > 1 ? `, and its taps are ${st.d} pixels apart (dilation)` : ''}. Multiply each kernel weight by the pixel under it, add the ${k * k * img.ch.length} products and the bias.${npad ? ` ${npad} taps fall on padding, which is zero.` : ''}${nz === 0 ? ' Every product is zero here: the window sees a flat black patch, so only the bias is left.' : ''}</p>`;
+      const body = `<p>The window's top-left tap sits at input row ${i}·${st.s} − ${o.pad} = ${r0}, column ${j}·${st.s} − ${o.pad} = ${c0}${st.d > 1 ? `, and its taps are ${st.d} pixels apart (dilation)` : ''}. Multiply each kernel weight by the pixel under it, add the ${k * k * img.ch.length} products and the bias.${npad ? ` ${npad} taps fall on padding, which is zero.` : ''}${nz === 0 ? ' Every product is zero here: the window sees only empty background, so only the bias is left.' : ''}</p>`;
       const card = {
         kicker: fromScan ? `Sliding window · pixel ${scan.filled} of ${scan.total}` : `Output pixel (${i}, ${j})`, color: C.purple,
         title: `y(${i}, ${j}) = ${F(y, 3)}`, body, rows,
@@ -1423,7 +1423,7 @@
             body: '<p>A convolutional neural network (CNN) stacks convolution layers, each followed by a rectified linear unit (ReLU), with pooling in between. The first layer finds edges and spots; the second combines those maps into larger patterns. These weights are set by hand so each map has a meaning; a trained network finds its own.</p>'
               + '<p><b>Pooling</b> summarizes each small window by its maximum or its average. The maps get smaller, later layers see more of the picture for the same 3×3 kernel, and small shifts of the input matter less.</p>'
               + '<p><b>Receptive field.</b> A pixel deep in the network depends on a square of input pixels. Each layer adds (k − 1) times the product of all strides below it, so pooling makes the field grow fast. Click any pixel to light up its field on every earlier map.</p>',
-            tex: ['r_l=r_{l-1}+(k_l-1)\\prod_{i<l}s_i,\\qquad r_0=1', steps.length ? 'r=1' + steps.map(t => `+(${t.k}-1)\\cdot${t.jump}`).join('') + `=${steps[steps.length - 1].r}` : 'r=1'],
+            tex: ['r_l=r_{l-1}+(k_l-1)\\prod_{i\\lt l}s_i,\\qquad r_0=1', steps.length ? 'r=1' + steps.map(t => `+(${t.k}-1)\\cdot${t.jump}`).join('') + `=${steps[steps.length - 1].r}` : 'r=1'],
             rows: net ? net.stages.slice(1).map((s, t) => [s.name, `${A.rfSize(A.layersTo(net, t + 1))}×${A.rfSize(A.layersTo(net, t + 1))}`]) : [],
             foot: 'With dilation d, a layer adds d(k − 1) instead of (k − 1). Hover a column title for that stage\'s shape arithmetic.'
           };

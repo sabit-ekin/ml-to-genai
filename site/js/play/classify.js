@@ -19,7 +19,7 @@
     forest: [['trees', 'Trees', 'int', 25, [1, 100]], ['maxDepth', 'Maximum depth', 'int', 6, [1, 12]], ['maxFeatures', 'Features tried per split', 'seg', '1', [['1', 'One (random)'], ['2', 'Both']]]],
     ada: [['rounds', 'Rounds', 'int', 30, [1, 120]], ['lr', 'Learning rate η', 'num', 1, [0.1, 2, 0.05]], ['depth', 'Depth of each tree', 'int', 1, [1, 3]]],
     gboost: [['rounds', 'Rounds', 'int', 40, [1, 150]], ['lr', 'Learning rate η', 'num', 0.3, [0.02, 1, 0.02]], ['depth', 'Depth of each tree', 'int', 2, [1, 4]]],
-    svm: [['kernel', 'Kernel', 'seg', 'rbf', [['linear', 'Linear'], ['poly', 'Polynomial'], ['rbf', 'RBF']]], ['C', 'Penalty C', 'log', 1, [0.01, 1000]], ['gamma', 'Kernel width γ', 'log', 4, [0.1, 100]], ['degree', 'Degree (polynomial)', 'int', 3, [2, 5]]]
+    svm: [['kernel', 'Kernel', 'seg', 'rbf', [['linear', 'Linear'], ['poly', 'Polynomial'], ['rbf', 'RBF']]], ['C', 'Penalty C', 'log', 1, [0.01, 1000]], ['gamma', 'Kernel γ (large: narrow)', 'log', 4, [0.1, 100]], ['degree', 'Degree (polynomial)', 'int', 3, [2, 5]]]
   };
   // real tables for "Your data" (UCI Machine Learning Repository, CC BY 4.0; see tools/make_sample_data.py)
   const SAMPLES = [

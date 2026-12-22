@@ -239,7 +239,10 @@ def test_your_table(js):
       out = { D, Z: b.full.Z, y, names: b.full.names, r2: A.r2(m, D.Xte, D.yte) };""")
     D = r["D"]; Z = np.array(r["Z"]); y = np.array(r["y"])
     assert len(r["names"]) == 29 and len(D["names"]) == 5 and "mean radius" in D["names"], D["names"]
-    c = np.abs([np.corrcoef(Z[:, j], y)[0, 1] for j in range(29)])
+    test = {tuple(row) + (t,) for row, t in zip(D["Xte"], D["yte"])}   # the test rows must not help to choose the columns
+    tr = [i for i in range(len(y)) if tuple(Z[i, D["keep"]]) + (y[i],) not in test]
+    assert len(tr) == len(D["Xtr"])
+    c = np.abs([np.corrcoef(Z[tr, j], y[tr])[0, 1] for j in range(29)])
     others = [j for j in np.argsort(-c, kind="stable") if r["names"][j] != "mean radius"][:4]
     assert sorted(D["keep"]) == sorted(others + [r["names"].index("mean radius")]), (D["keep"], others)
     assert len(D["Xte"]) == round(len(y) / 3) and len(D["Xtr"]) + len(D["Xte"]) == len(y)

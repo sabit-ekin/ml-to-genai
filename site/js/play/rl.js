@@ -431,7 +431,7 @@
       }
       const sel = insp.active();
       if (sel && sel.kind === 'ep') { ctx.strokeStyle = C.purple; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(X(sel.id), padT); ctx.lineTo(X(sel.id), padT + h); ctx.stroke(); }
-      PG.text(ctx, `episode ${n - 1}`, padL + w, padT + h + 10, { C, size: 10, align: 'right', color: C.ink2 });
+      PG.text(ctx, `episode ${Math.max(1, ...sets.map(([l]) => l.returns.length))}`, padL + w, padT + h + 10, { C, size: 10, align: 'right', color: C.ink2 });
       curve.X = X; curve.n = n; curve.padL = padL; curve.w = w;
     }
     function draw() { cvs.forEach(drawGrid); drawCurve(); }
@@ -447,7 +447,7 @@
         metLabels(['Sweeps', 'max |ΔV|', 'V(start)']);
         met.set(String(k), dpHist.length ? F(last, 2) : '–', F(V[g.start], 3));
         let note = '';
-        if (st.method === 'pi') note = piState.error ? piState.error : `Policy iteration: round ${piState.iter + 1}, ${piState.done ? 'done: the policy is stable, so it is optimal' : piState.phase === 'eval' ? 'evaluating the current policy' : 'next: improve the policy (act greedily)'}.${piState.changed.length && !piState.done ? ` The last improvement changed ${piState.changed.length} cells (purple dots).` : ''}`;
+        if (st.method === 'pi') note = piState.error ? piState.error : `Policy iteration: round ${piState.iter + (piState.done ? 0 : 1)},${piState.done ? 'done: the policy is stable, so it is optimal' : piState.phase === 'eval' ? 'evaluating the current policy' : 'next: improve the policy (act greedily)'}.${piState.changed.length && !piState.done ? ` The last improvement changed ${piState.changed.length} cells (purple dots).` : ''}`;
         else if (st.method === 'vi') note = dpHist.length && last <= 1e-10 ? `Converged after ${k} sweeps: V satisfies the Bellman optimality equation.` : 'Each sweep backs up every cell once from the previous values.';
         else note = (st.pe === 'custom' ? 'Evaluating your arrows. ' : 'Evaluating the uniform random policy. ') + (peExact ? `The exact value of the start is ${F(peExact[g.start], 3)}.` : 'This policy never ends from some cell, so with γ = 1 its values are infinite.');
         metNote.textContent = note; if (runner) runner.info(st.method === 'pi' ? (piState.done ? 'stable' : piState.phase) : '');
@@ -457,7 +457,7 @@
       const R = LA.returns, avg = R.length ? R.slice(-20).reduce((a, b) => a + b, 0) / Math.min(20, R.length) : NaN;
       met.set(String(LA.ep), R.length ? F(R[R.length - 1], 2) : '–', R.length ? F(avg, 2) : '–');
       let note = `${NAMES[st.method]}: ${LA.steps} steps, ε now ${F(LA.epsNow(), 3)}.`;
-      const cut = LA.truncated.filter(x => x).length; if (cut) note += ` ${cut} episodes hit the step cap.`;
+      const cut = LA.truncated.filter(x => x).length; if (cut) note += ` ${cut} episode${cut === 1 ? '' : 's'} hit the step cap.`;
       if (LB) { const RB = LB.returns, ab = RB.length ? RB.slice(-20).reduce((a, b) => a + b, 0) / Math.min(20, RB.length) : NaN; note += ` B (${NAMES[st.cmp]}): average of the last 20 returns ${F(ab, 2)}.`; }
       metNote.textContent = note; if (runner) runner.info(LA.s >= 0 ? `ep ${LA.ep}, t ${LA.t}` : '');
     }

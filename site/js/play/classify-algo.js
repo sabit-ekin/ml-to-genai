@@ -398,7 +398,7 @@
       // a soft score for shading the picture (not a calibrated probability): σ(2f) for two classes, soft votes for more
       proba(x) {
         if (K === 2) { const q = sigmoid(2 * f(pairs[0], x)); return [1 - q, q]; }
-        const v = zeros(K); pairs.forEach(pr => { const q = sigmoid(2 * f(pr, x)); v[pr.b] += q; v[pr.a] += 1 - q; }); return v.map(a => a / (K - 1));
+        const v = zeros(K); pairs.forEach(pr => { const q = sigmoid(2 * f(pr, x)); v[pr.b] += q; v[pr.a] += 1 - q; }); return v.map(a => a / pairs.length);   // one vote per pair of classes, so the shares add up to 1
       },
       explain(x) { return { pairs: pairs.map(pr => ({ a: pr.a, b: pr.b, bias: pr.bias, f: f(pr, x), terms: pr.sv.map(t => ({ i: t.i, coef: t.coef, k: kern(X[t.i], x), contrib: t.coef * kern(X[t.i], x), bound: t.bound })).sort((u, v) => Math.abs(v.contrib) - Math.abs(u.contrib)) })), pred: model.predict(x) }; }
     };

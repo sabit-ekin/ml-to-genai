@@ -441,6 +441,7 @@
       }
       if (j < 2) {
         const ab = 'AB'[j], y = p.y - m.top, x = [m.v.ix(p.x), m.v.iy(y)]; if (y < 0) return null; let best = null, bd = 6;
+        const lab = A.CENTERS.findIndex(q => Math.hypot(q[0] * 0.75 - x[0], q[1] * 0.75 - x[1]) < 0.12); if (lab >= 0) return { kind: 'mode', id: ab + lab, ab, k: lab };   // the percentage of a cluster wins over a fake behind it
         for (let i = 0; i < 400; i++) { const q = R[ab].samples[i], d = Math.hypot(m.v.X(q[0]) - p.x, m.v.Y(q[1]) - y); if (d < bd) { bd = d; best = i; } }
         if (best != null) return { kind: 'fake', id: ab + 'f' + best, ab, i: best };
         const k = A.CENTERS.findIndex(q => Math.hypot(q[0] - x[0], q[1] - x[1]) < 0.24 || Math.hypot(q[0] * 0.75 - x[0], q[1] * 0.75 - x[1]) < 0.12); if (k >= 0) return { kind: 'mode', id: ab + k, ab, k };

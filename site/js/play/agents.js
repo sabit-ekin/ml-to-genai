@@ -781,7 +781,7 @@
     }
 
     /* ---------- start ---------- */
-    ready = true; syncPart(); buildStage(); startRound(); refresh();
+    ready = true; syncPart(); buildStage(); startRound(); refresh(); save();
     const offR = PG.onResize(body, () => { fitStage(); if (st.part === 'B') drawB(); }), offT = PG.onTheme(() => { if (st.part === 'B') drawB(); });
     window.addEventListener('resize', fitStage);
     api.about(`<h2>How to use this lab</h2>

@@ -877,7 +877,7 @@
     }
 
     /* ---------- start ---------- */
-    sMu.set(st.mu, true); openA(); if (guessing()) enterGuess(); show(); buildStage(); refresh(); paintDiag();
+    sMu.set(st.mu, true); openA(); if (guessing()) enterGuess(); show(); buildStage(); refresh(); paintDiag(); save();
     const offR = PG.onResize(L.stage, () => drawAll()), offT = PG.onTheme(() => drawAll());
 
     api.about(`<h2>How to use this lab</h2>
