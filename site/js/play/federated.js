@@ -160,7 +160,7 @@
     }
     function refreshB() {
       if (st.part !== 'B' || !bun) return;
-      metB.set(small(gapB('A', rB)), small(gapB('B', rB)));
+      metB.set(...['A', 'B'].map(k => small(gapB(k, rB)).replace('under ', '< ')));
       runB.info(rB ? `Round ${rB} of ${RB}` : 'Round 0: the starting line.');
       [['A', noteBA], ['B', noteBB]].forEach(([s, n]) => { const r = bun[s]; n.textContent = r.fixGap < 1e-9 ? 'With more rounds it reaches the best shared line.' : `With more rounds it settles ${small(r.fixGap)} above the best loss.`; });
       paintAll('B');
@@ -245,10 +245,11 @@
     /* ---------- Part A pictures ---------- */
     function drawShared(j) {
       const { c, ctx, w, h, C } = start(j), s = Math.min((w - 26) / 2, h - 66), dy = Math.max(0, (h - 66 - s) / 2), y = 46 + dy, sel = insp.active(), maps = []; title(ctx, C, 'The shared model');
-      let lx = Math.max(112, w - 196); CLS.forEach((k, i) => { PG.marker(ctx, lx + 5, 14, 4, i, C[k]); PG.text(ctx, w > 300 ? `class ${i + 1}` : String(i + 1), lx + 13, 14, { C, size: 11, color: C.ink2 }); lx += w > 300 ? 64 : 28; });
+      const wide = w > 335; let lx = w - (wide ? 196 : 86); CLS.forEach((k, i) => { PG.marker(ctx, lx + 5, 14, 4, i, C[k]); PG.text(ctx, wide ? `class ${i + 1}` : String(i + 1), lx + 13, 14, { C, size: 11, color: C.ink2 }); lx += wide ? 64 : 28; });
       ['A', 'B'].forEach((ab, i) => {
         const cx = w * (i ? 0.75 : 0.25) + (i ? -2 : 2), x = cx - s / 2, H = run[ab].hist[rA], v = inBox(x, y, s);
-        PG.abBadge(ctx, ab, x, 34 + dy, COL(C, ab), NAME[st.a[ab].alg], { C, r: 7.5, size: 11.5 }); PG.text(ctx, F(H.acc, 3), x + s, 34 + dy, { C, size: 12, mono: true, align: 'right' });
+        const two = s < 138 && dy > 16;   // narrow maps (tablets): name and accuracy on two lines
+        PG.abBadge(ctx, ab, x, 34 + dy - (two ? 17 : 0), COL(C, ab), NAME[st.a[ab].alg], { C, r: 7.5, size: 11.5 }); PG.text(ctx, F(H.acc, 3), two ? x : x + s, 34 + dy, { C, size: 12, mono: true, align: two ? 'left' : 'right' });
         ctx.save(); ctx.beginPath(); ctx.rect(x, y, s, s); ctx.clip(); ctx.imageSmoothingEnabled = true; ctx.drawImage(regions(H.w, 90, C), x, y, s, s);
         D.test.X.forEach((p, n) => { if (n % 4) return; const ok = A.netClass(H.w, p) === D.test.y[n]; PG.marker(ctx, v.X(p[0]), v.Y(p[1]), 2.7, D.test.y[n], C[CLS[D.test.y[n]]], ok ? C.surface : C.ink, ok ? 0.7 : 1.5); });
         if (sel && sel.kind === 'pt') { ctx.beginPath(); ctx.arc(v.X(sel.x), v.Y(sel.y), 7, 0, 7); ctx.strokeStyle = C.ink; ctx.lineWidth = 2.2; ctx.stroke(); }
@@ -264,7 +265,7 @@
       if (w > 250) PG.text(ctx, rA ? `round ${rA}` : 'round 0', w - 8, 14, { C, size: 11, align: 'right', color: C.ink2 });
       D.clients.forEach((q, k) => {
         const x0 = 5 + (k % 4) * cw, y0 = top + Math.floor(k / 4) * ch, x = x0 + (cw - s) / 2, y1 = y0 + (ch - 20 - s) / 2, y = y1 + 16, i = H.S.indexOf(k), on = i >= 0, v = inBox(x, y, s), me = sel && sel.kind === 'cl8' && sel.i === k;
-        PG.text(ctx, `${k + 1}`, x + 1, y1 + 8, { C, size: 11.5, bold: true, color: on || !rA ? C.ink : C.ink2 }); PG.text(ctx, on || !rA ? pl(q.n, 'point') : 'sat out', x + s, y1 + 8, { C, size: 11, align: 'right', color: C.ink2 });
+        PG.text(ctx, `${k + 1}`, x + 1, y1 + 8, { C, size: 11.5, bold: true, color: on || !rA ? C.ink : C.ink2 }); PG.text(ctx, on || !rA ? (s < 84 ? `${q.n} pts` : pl(q.n, 'point')) : 'sat out', x + s, y1 + 8, { C, size: 11, align: 'right', color: C.ink2 });
         ctx.save(); ctx.beginPath(); ctx.rect(x, y, s, s); ctx.clip(); ctx.fillStyle = C.sunk; ctx.fillRect(x, y, s, s); if (on) ctx.drawImage(regions(H.ws[i], 36, C), x, y, s, s); ctx.globalAlpha = on || !rA ? 1 : 0.35;
         q.X.forEach((p, n) => PG.marker(ctx, v.X(p[0]), v.Y(p[1]), s < 80 ? 1.7 : 2.1, q.y[n], C[CLS[q.y[n]]], C.surface, 0.5)); ctx.restore();
         ctx.strokeStyle = me ? C.ink : on ? COL(C, st.sh) : C.line; ctx.lineWidth = me ? 2.8 : 1.3; ctx.strokeRect(x, y, s, s); rects.push([x0, y0, cw, ch, { kind: 'cl8', id: 'cl' + k, i: k }]);
@@ -287,7 +288,7 @@
       [0, 0.5, 1].forEach(v => { line(ctx, [[b.l, Y(v)], [b.r, Y(v)]], PG.rgba(C.line, 0.8), 1); PG.text(ctx, pct(v), b.l - 4, Y(v), { C, size: 11, align: 'right', color: C.ink2 }); });
       CLS.forEach((k, i) => {
         const m = b.l + gw * (i + 0.5), on = sel && sel.kind === 'cls' && sel.c === i; if (on) { ctx.fillStyle = PG.rgba(C.ink, 0.07); ctx.fillRect(m - gw / 2 + 2, b.t - 4, gw - 4, b.b - b.t + 26); }
-        [[pa[i], C.blue, m - bw - 2], [pb[i], C.purple, m + 2]].forEach(([v, col, x], n) => { ctx.fillStyle = PG.rgba(col, n ? 0.55 : 0.85); ctx.fillRect(x, Y(v), bw, b.b - Y(v)); ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.strokeRect(x, Y(v), bw, b.b - Y(v)); PG.text(ctx, pct(v), x + bw / 2, v > 0.9 ? Y(v) + 11 : Y(v) - 8, { C, size: 11, bold: true, align: 'center', color: v > 0.9 ? C.surface : C.ink, halo: v <= 0.9 }); });
+        [[pa[i], C.blue, m - bw - 2], [pb[i], C.purple, m + 2]].forEach(([v, col, x], n) => { ctx.fillStyle = PG.rgba(col, n ? 0.55 : 0.85); ctx.fillRect(x, Y(v), bw, b.b - Y(v)); ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.strokeRect(x, Y(v), bw, b.b - Y(v)); PG.text(ctx, bw < 36 ? pct(v).replace('%', '') : pct(v), x + bw / 2, v > 0.9 ? Y(v) + 11 : Y(v) - 8, { C, size: 11, bold: true, align: 'center', color: v > 0.9 ? C.surface : C.ink, halo: v <= 0.9 }); });
         PG.marker(ctx, m - 24, b.b + 13, 4, i, C[k]); PG.text(ctx, `class ${i + 1}`, m - 15, b.b + 13, { C, size: 11 }); rects.push([m - gw / 2, b.t - 6, gw, b.b - b.t + 32, { kind: 'cls', id: 'cls' + i, c: i }]);
       });
       c.map = { rects };
@@ -306,7 +307,7 @@
       const hit = [], put = (p, s) => hit.push([v.X(p[0]), v.Y(p[1]), s]);
       P.clients.forEach((q, i) => { mark(ctx, v.X(q.opt[0]), v.Y(q.opt[1]), 6, i, C.surface, C[CLC[i]], 2.2); put(q.opt, { kind: 'co', id: 'co' + i, i }); });
       [['B', D11, 1], ['A', [], 0]].forEach(([s, dash, sh]) => { line(ctx, bun[s].hist.slice(0, rB + 1).map(q => [v.X(q.w[0]), v.Y(q.w[1])]), COL(C, s), 2.2, dash); bun[s].hist.slice(0, rB + 1).forEach(q => mark(ctx, v.X(q.w[0]), v.Y(q.w[1]), 2.1, sh, COL(C, s))); });
-      if (H.paths) H.paths.forEach((p, i) => { const on = sel && sel.kind === 'c4' && sel.i === i, col = C[CLC[i]], e = p[p.length - 1]; line(ctx, p.map(q => [v.X(q[0]), v.Y(q[1])]), col, on ? 2.8 : 1.7); if (p.length < 25) p.slice(1, -1).forEach(q => mark(ctx, v.X(q[0]), v.Y(q[1]), 1.9, 0, col)); mark(ctx, v.X(e[0]), v.Y(e[1]), 7, i, col, on ? C.ink : C.surface, on ? 2.4 : 1.3); PG.text(ctx, String(i + 1), v.X(e[0]), v.Y(e[1]) + (i === 2 ? 1.5 : 0.5), { C, size: 11, bold: true, align: 'center', color: C.surface }); put(e, { kind: 'c4', id: 'c4' + i, i }); });
+      if (H.paths) H.paths.forEach((p, i) => { const on = sel && sel.kind === 'c4' && sel.i === i, col = C[CLC[i]], e = p[p.length - 1]; line(ctx, p.map(q => [v.X(q[0]), v.Y(q[1])]), col, on ? 2.8 : 1.7); if (p.length < 25) p.slice(1, -1).forEach(q => mark(ctx, v.X(q[0]), v.Y(q[1]), 1.9, 0, col)); mark(ctx, v.X(e[0]), v.Y(e[1]), i === 2 ? 9.5 : 7, i, col, on ? C.ink : C.surface, on ? 2.4 : 1.3); PG.text(ctx, String(i + 1), v.X(e[0]), v.Y(e[1]) + (i === 2 ? 2.5 : 0.5), { C, size: 11, bold: true, align: 'center', color: C.surface }); put(e, { kind: 'c4', id: 'c4' + i, i }); });
       star(ctx, v.X(P.opt[0]), v.Y(P.opt[1]), 9, C.gold, C.ink); put(P.opt, { kind: 'opt', id: 'opt' });
       ['A', 'B'].forEach((s, i) => { const q = bun[s].hist[Math.min(at, rB)].w; mark(ctx, v.X(q[0]), v.Y(q[1]), s === st.bs ? 5.5 : 4.5, i, COL(C, s), C.ink, 1.5); put(q, { kind: 'rb', id: 'rb' + Math.min(at, rB), r: Math.min(at, rB) }); });
       title(ctx, C, 'Every line is one point here');
@@ -352,7 +353,7 @@
       const val = v => { const s = Math.round(A.decode(v) * 1000); return (s < 0 ? '−' : '') + int(Math.abs(s)); };
       for (let k = 0; k < 6; k++) {
         const y = top + rh * (k + 0.5), out = isOut(k); if (sel && sel.kind === 'c6' ? sel.i === k : st.cu === k) { ctx.fillStyle = PG.rgba(C.ink, 0.07); ctx.fillRect(3, y - rh / 2 + 1, w - 6, rh - 2); }
-        ctx.globalAlpha = out ? 0.45 : 1; who6(ctx, C, k, 17, y); if (w > 300) PG.text(ctx, out ? 'silent' : isBad(k) ? 'cheats' : 'honest', 31, y, { C, size: 11, color: C.ink2 });
+        ctx.globalAlpha = out ? 0.45 : 1; who6(ctx, C, k, 17, y); if (w > 258) PG.text(ctx, out ? 'silent' : isBad(k) ? 'cheats' : 'honest', 31, y, { C, size: 11, color: C.ink2 });
         PG.text(ctx, val(q.plain[k][0]), x1, y, { C, size: 12.5, mono: true, align: 'right', color: C.ink2 }); if (!out) PG.arrow(ctx, x1 + 8, y, Math.max(x1 + 20, x2 - tw(ctx, C, '000 000', 13, true) - 10), y, { color: C.line, lw: 1.4, head: 5 }); PG.text(ctx, out ? 'nothing' : six(q.sent[k][0]), x2, y, { C, size: 13, mono: true, bold: true, align: 'right', color: out ? C.ink2 : C.blue }); ctx.globalAlpha = 1;
         rects.push([0, y - rh / 2, w, rh, { kind: 'c6', id: 'c6' + k, i: k }]);
       }
@@ -368,7 +369,7 @@
       const row = (i, s, n, o) => { const y = top + rh * (i + 0.5); PG.text(ctx, s, o && o.v != null ? 32 : 9, y, { C, size: 11.5, bold: o && o.b, color: o && o.b ? C.ink : C.ink2 }); if (o && o.v != null) who6(ctx, C, o.v, 17, y, 7.5); PG.text(ctx, n, x2, y, { C, size: 13, mono: true, bold: o && o.b, align: 'right', color: o && o.c || C.ink }); };
       const lost = v => st.dr === 'lost' && (v === 0 || u === 0);
       row(0, w > 260 ? 'its own number (secret)' : 'own number', six(q.plain[u][0]), { b: true, c: C.teal });
-      [0, 1, 2, 3, 4, 5].filter(v => v !== u).forEach((v, i) => { const pos = u < v, s = pos ? q.pair[u][v][0] : q.pair[v][u][0]; row(i + 1, lost(v) ? (w > 280 ? `shared with ${v + 1}: not cancelled` : 'not cancelled') : w > 280 ? `shared with ${v + 1}: that one ${pos ? 'subtracts' : 'adds'} it` : `with ${v + 1}`, (pos ? '+ ' : '− ') + six(s), { v, c: lost(v) ? C.warn : pos ? C.orange : C.slate }); rects.push([0, top + rh * (i + 1), w, rh, { kind: 'pair', id: 'p' + u + v, u, v }]); });
+      [0, 1, 2, 3, 4, 5].filter(v => v !== u).forEach((v, i) => { const pos = u < v, s = pos ? q.pair[u][v][0] : q.pair[v][u][0]; row(i + 1, lost(v) ? (w > 280 ? `shared with ${v + 1}: not cancelled` : 'not cancelled') : w > 332 ? `shared with ${v + 1}: that one ${pos ? 'subtracts' : 'adds'} it` : w > 262 ? `with ${v + 1}, who ${pos ? 'subtracts' : 'adds'} it` : `with ${v + 1}`, (pos ? '+ ' : '− ') + six(s), { v, c: lost(v) ? C.warn : pos ? C.orange : C.slate }); rects.push([0, top + rh * (i + 1), w, rh, { kind: 'pair', id: 'p' + u + v, u, v }]); });
       const y = top + rh * 6; line(ctx, [[8, y], [w - 8, y]], C.ink2, 1.2); row(6, w > 280 ? 'sent: the last six digits' : 'sent', isOut(u) ? 'nothing' : six(q.sent[u][0]), { b: true, c: C.blue }); PG.text(ctx, w > 330 ? 'Click a client in the table to see its masks.' : 'Pick a client in the table.', 9, top + rh * 7.5, { C, size: 11, color: C.ink2 });
       rects.push([0, top, w, rh, { kind: 'c6', id: 'c6' + u, i: u }], [0, y, w, rh, { kind: 'c6', id: 'c6' + u, i: u }]); c.map = { rects };
       c.el.setAttribute('aria-label', `The masks of client ${u + 1} in round ${rC}: one random number shared with each other client, which one of the two adds and the other subtracts. Arrow keys choose another client.`);
@@ -385,7 +386,8 @@
       const cross = (p, col, s) => { const x = v.X(p[0]), y = v.Y(p[1]); [[C.surface, 6], [col, 3]].forEach(([q, lw]) => { line(ctx, [[x - 9, y - 9], [x + 9, y + 9]], q, lw); line(ctx, [[x - 9, y + 9], [x + 9, y - 9]], q, lw); }); hit.push([x, y, { kind: 'agg', id: 'agg' + s, s }]); };
       cross(mean, C.slate, 'mean'); if (st.ru !== 'mean') cross(H.up, C.purple, 'rule');
       let lx = 9; [[C.slate, 'mean']].concat(st.ru === 'mean' ? [] : [[C.purple, ruleName()]]).forEach(([col, s]) => { line(ctx, [[lx, 28], [lx + 9, 37]], col, 3); line(ctx, [[lx, 37], [lx + 9, 28]], col, 3); PG.text(ctx, s, lx + 15, 33, { C, size: 11.5, bold: true }); lx += 28 + tw(ctx, C, s, 11.5) + 4; });
-      mark(ctx, lx + 5, 33, 5, 0, C.teal); PG.text(ctx, 'honest', lx + 14, 33, { C, size: 11, color: C.ink2 }); if (st.bad && w > 270) { mark(ctx, lx + 62, 33, 5, 1, C.rose); PG.text(ctx, 'cheats', lx + 71, 33, { C, size: 11, color: C.ink2 }); }
+      if (!st.bad || lx + 112 < w) { mark(ctx, lx + 5, 33, 5, 0, C.teal); PG.text(ctx, 'honest', lx + 14, 33, { C, size: 11, color: C.ink2 }); lx += 57; }
+      if (st.bad) { mark(ctx, lx + 5, 33, 5, 1, C.rose); PG.text(ctx, 'cheats', lx + 14, 33, { C, size: 11, color: C.ink2 }); }
       c.map = { hit };
       c.el.setAttribute('aria-label', `The updates of round ${rC} in run B, change of slope and intercept: ${on.map(k => `client ${k + 1} ${H.U[k].map(q => F(q, 2)).join(', ')}`).join('; ')}. Their mean is ${mean.map(q => F(q, 2)).join(', ')}, the ${ruleName()} ${H.up.map(z3).join(', ')}. Arrow keys choose a client.`);
     }

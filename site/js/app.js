@@ -1795,7 +1795,7 @@
       mnt.style.minHeight = mnt.offsetHeight + 'px';   // the page keeps its height while the example is built
       endDemo(); own.el.hidden = true;
       const el = document.createElement('div'); el.className = 'pg-mount';
-      el.innerHTML = `<div class="tu-demo"><span><b>Example from the tutorial.</b> Your own lab is kept as you left it.</span><button type="button" class="btn">Back to my lab</button></div><div class="pg-body" role="region" aria-label="Example from the tutorial"></div>`;
+      el.innerHTML = `<div class="tu-demo"><button type="button" class="btn primary">← Back to my lab</button><span><b>Example from the tutorial.</b> Your own lab is kept as you left it.</span></div><div class="pg-body" role="region" aria-label="Example from the tutorial"></div>`;
       mnt.append(el); el.querySelector('.tu-demo button').onclick = back;
       const m = (demo = playMount = { el, inst: null, state: null });
       try { m.inst = PG.mount(slug, el.querySelector('.pg-body'), Object.assign(apiFor(Object.fromEntries(Object.entries(settings).map(([k, v]) => [k, String(v)])), m), { about() {} })) || {}; }
