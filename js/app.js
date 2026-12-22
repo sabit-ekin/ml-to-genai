@@ -1715,6 +1715,16 @@
     if (document.title !== baseTitle && /Playgrounds/.test(document.title)) document.title = baseTitle;
     const mnt = $('pgMount'); if (mnt) mnt.innerHTML = '';
   }
+  // "Further reading" right after "Things to try" (js/play/further-reading.js), before any later heading of the lab's text
+  function addReading(slug, about) {
+    const list = (window.PG_READING || {})[slug]; if (!list || !list.length) return;
+    const KIND = { web: ['Web', 'teal'], book: ['Book', 'purple'], paper: ['Paper', 'blue'], docs: ['Guide', 'gold'] };
+    const hs = [...about.querySelectorAll('h2')], at = hs.findIndex(h => h.textContent.trim() === 'Things to try'), before = at < 0 ? null : hs[at + 1] || null;
+    const h = document.createElement('h2'), p = document.createElement('p'), ul = document.createElement('ul');
+    h.textContent = 'Further reading'; p.textContent = 'To go deeper, if you like. The easier ones come first, and none of them is needed for the lab.'; ul.className = 'pg-read';
+    ul.innerHTML = list.map(([k, title, who, url, why]) => `<li style="--c:var(--p-${KIND[k][1]})"><span class="k">${KIND[k][0]}</span><div><b>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(title)}</a>` : esc(title)}</b><span class="w">${esc(who)}</span><span class="y">${esc(why)}</span></div></li>`).join('');
+    [h, p, ul].forEach(n => about.insertBefore(n, before));
+  }
   async function renderPlay(slug, query) {
     if (playSlug === slug && playInst) return;   // only the settings in the link changed (written by the lab itself)
     closePlay();
@@ -1733,7 +1743,7 @@
     // a full-page lab has no blue "Interactive" frame (instructor, Dec 2026): the page is the lab, so it fits the window
     mnt.innerHTML = `<div class="pg-mount"><div class="pg-body" role="region" aria-label="Playground · ${esc(c.title)}"><p class="pg-note" style="padding:1em">Loading the lab…</p></div></div>`;
     // scripts: other files a lab builds on, such as a section's widget file whose math it reuses (pinn: js/widgets-ch09b.js)
-    for (const f of [...(c.scripts || []), 'js/play/pgmath.js', 'js/play/core.js', ...(c.uses || []).flatMap(u => [`js/play/${u}-algo.js`, `js/play/${u}.js`]), ...(c.algos || []).map(a => `js/play/${a}-algo.js`), `js/play/${slug}-algo.js`, `js/play/${slug}.js`]) await loadScript(f);   // uses: shared extras such as 'data' (Your data); algos: another lab's algorithms (vaegan: generative)
+    for (const f of [...(c.scripts || []), 'js/play/further-reading.js', 'js/play/pgmath.js', 'js/play/core.js', ...(c.uses || []).flatMap(u => [`js/play/${u}-algo.js`, `js/play/${u}.js`]), ...(c.algos || []).map(a => `js/play/${a}-algo.js`), `js/play/${slug}-algo.js`, `js/play/${slug}.js`]) await loadScript(f);   // uses: shared extras such as 'data' (Your data); algos: another lab's algorithms (vaegan: generative)
     if (tok !== playToken) return;   // left the page while loading
     const body = mnt.querySelector('.pg-body');
     if (!window.PG || !PG.has(slug)) { body.innerHTML = '<div class="soon-note">This playground could not load.</div>'; return; }
@@ -1748,7 +1758,7 @@
         clearTimeout(playSaveT);
         playSaveT = setTimeout(() => { if (tok === playToken && playMount === m && location.hash.startsWith(`#play-${slug}`)) history.replaceState(null, '', `#play-${slug}${q ? '?' + q : ''}`); }, 250);
       },
-      about(html) { $('pgAbout').innerHTML = html; const mj = window.MathJax; if (mj && mj.startup && mj.startup.promise) mj.startup.promise.then(() => mj.typesetPromise([$('pgAbout')])).catch(() => {}); },
+      about(html) { $('pgAbout').innerHTML = html; addReading(slug, $('pgAbout')); const mj = window.MathJax; if (mj && mj.startup && mj.startup.promise) mj.startup.promise.then(() => mj.typesetPromise([$('pgAbout')])).catch(() => {}); },
       // share(label, tip): rename the Copy link button when the link leaves something out (a typed prompt stays local)
       share(label, tip) { const b = $('pgShare'); if (!b || tok !== playToken) return; b.dataset.label = label || ''; b.textContent = label || 'Copy link'; b.title = tip || ''; }
     });

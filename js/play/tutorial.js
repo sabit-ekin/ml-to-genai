@@ -223,7 +223,7 @@
     const unset = () => { const mj = window.MathJax; if (mj && mj.typesetClear) try { mj.typesetClear([root]); } catch (e) { /* nothing typeset yet */ } };
     function render() {
       pics = []; closeBar(); unset(); built = true;
-      root.innerHTML = `<span class="tu-k">Tutorial</span><h2>${esc(T.title)}</h2><p class="tu-lead">${T.lead}</p>` + page();
+      root.innerHTML = `<span class="tu-k">Tutorial (introductory)</span><h2>${esc(T.title)}</h2><p class="tu-lead">${T.lead}</p>` + page();
       show(cur);
       const mj = window.MathJax; if (mj && mj.startup && mj.startup.promise) mj.startup.promise.then(() => dead || mj.typesetPromise([root])).catch(() => {});
       paint();
@@ -269,7 +269,7 @@
     const touch = e => { if (e.target.closest && e.target.closest('.pg-mount .pg-body')) touched = true; };
     ['pointerdown', 'keydown'].forEach(k => document.addEventListener(k, touch, true));
     // the runs behind the pictures are computed in small pieces after the lab is up, or at once when the reader gets here first
-    root.innerHTML = `<span class="tu-k">Tutorial</span><h2>${esc(T.title)}</h2>`;
+    root.innerHTML = `<span class="tu-k">Tutorial (introductory)</span><h2>${esc(T.title)}</h2>`;
     const warm = (T.warm || []).slice(); let idle = 0;
     const next = () => { idle = 0; if (dead || built) return; const f = warm.shift(); if (!f) { render(); return; } try { f(); } catch (e) { console.error('tutorial', e); } idle = setTimeout(next, 25); };
     // T.ready() → promise: files the lessons need first, such as the weights of a pretrained model (the lab loads them too)
