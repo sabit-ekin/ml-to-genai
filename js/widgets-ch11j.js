@@ -159,7 +159,7 @@
       o.push(`<g style="${pal('teal')}"><rect class="pf" x="20" y="208" width="520" height="16" rx="8" style="stroke-width:1"/><rect class="pd" x="20" y="208" width="${(520 * sp).toFixed(1)}" height="16" rx="8"/></g>`);
       o.push(`<text class="sm" x="20" y="242">0</text><text class="sm" x="540" y="242" text-anchor="end">200 tokens/s per sequence</text>`);
       o.push(`<text class="ink" x="280" y="242" text-anchor="middle">${B > 1 ? `all ${B} together: ≤ ${tokAll.toFixed(0)} tokens/s` : ''}</text>`);
-      svg.innerHTML = o.join('');
+      svg.innerHTML = (svg.querySelector('desc') || { outerHTML: '' }).outerHTML + o.join('');   // keep the description screen readers use
       const why = !fits ? (w > mem ? ' The weights alone are too big: use fewer bits or a smaller model.' : ' The KV cache tips it over: shorten the context, shrink the batch or store the cache in 8 bits.')
         : (kv > w ? ' The KV cache is now larger than the weights.' : '');
       say.innerHTML = `<b>${m.full}</b> needs ${fGB(w)} GB for its weights at ${bits} bits and ${fGB(kv)} GB of KV cache for ${B} × ${kfmt(ctx)} tokens. ${fits ? `It fits in ${d.mem} GB.` : `That is more than ${d.mem} GB.`}${why} The speed limit ignores computing time, so real speeds are lower.`;
@@ -289,7 +289,7 @@
       o.push(`<line x1="22" x2="556" y1="${base}" y2="${base}" style="stroke:var(--ink-2)"/>`);
       [-lim, 0, lim].forEach(v => o.push(`<text class="sm" x="${Xg(v).toFixed(1)}" y="${base + 14}" text-anchor="middle">${+v.toFixed(1)}</text>`));
       o.push(`<g style="${pal('gold')}"><text class="pt" x="22" y="${base + 26}" style="font-weight:700">gold lines: the ${2 * r.qmax + 1} values a weight of the first group can take (step s = ${s0.toFixed(3)})</text></g>`);
-      svg.innerHTML = o.join('');
+      svg.innerHTML = (svg.querySelector('desc') || { outerHTML: '' }).outerHTML + o.join('');   // keep the description screen readers use
       $('.m-z').textContent = `${zeros} of ${normal.length}`; $('.m-e').textContent = err.toFixed(3); $('.m-s').textContent = bpw.toFixed(2);
       say.innerHTML = out && g === 96 && bits <= 4
         ? `<b>The outlier sets the step for everyone:</b> s = ${L.OUTV} / ${r.qmax} = ${s0.toFixed(3)}, so ${zeros} of the ${normal.length} ordinary weights round to 0. Smaller groups confine the damage to the outlier's group.`

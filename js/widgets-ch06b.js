@@ -180,7 +180,7 @@
     el.innerHTML = `
       <div class="bench-h"><b>${esc(el.dataset.title || 'Explainer · A real neuron and an artificial one')}</b></div>
       <div class="c6b-fig"><svg viewBox="0 0 1200 330" role="img" aria-label="A biological neuron with dendrites, cell body, axon and synapses, next to an artificial neuron with inputs, weights, a sum, a step activation and an output. Matching parts share a color.">${defs}<g class="c6b-all">${B.svg}${art(id, AP)}<text x="300" y="322" text-anchor="middle" font-size="19" font-weight="700" style="fill:var(--ink)">A real neuron</text><text x="${AP.sx}" y="322" text-anchor="middle" font-size="19" font-weight="700" style="fill:var(--ink)">An artificial neuron</text></g><g class="c6b-fx"></g></svg></div>
-      <div class="c6b-keys">${PAIRS.map(([p, c, a, b, why]) => `<div class="c6b-key c6b-dim" data-p="${p}" style="--c:${V(c)};--cs:${S(c)}"><b>${a}</b><i>↕</i><b>${b}</b><span>${why}</span></div>`).join('')}</div>
+      <div class="c6b-keys">${PAIRS.map(([p, c, a, b, why]) => `<div class="c6b-key c6b-dim" data-p="${p}" style="--c:${V(c)};--cs:${S(c)}"><b>${a}</b><i>↕&#xFE0E;</i><b>${b}</b><span>${why}</span></div>`).join('')}</div>
       <div class="c6b-bar"><button type="button" class="btn" data-a="prev">Previous</button><button type="button" class="btn primary" data-a="next">Next</button><button type="button" class="btn" data-a="replay">Replay</button><span class="c6b-cap" aria-live="polite"></span></div>`;
     const svg = el.querySelector('svg'), fx = el.querySelector('.c6b-fx'), cap = el.querySelector('.c6b-cap');
     const dims = [...el.querySelectorAll('.c6b-dim')];
