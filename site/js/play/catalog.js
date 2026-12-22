@@ -366,6 +366,23 @@
       o += draw(pd(xs.map(x => [X(x), L(x)])), 'purple', 2.2);
       return B('slate', o + tx(97, 24, 'with', 8, 'var(--ink)') + tx(34, 24, 'without', 8, 'var(--ink)') + tx(16, 80, 'ratio ≤ e^ε', 7.5, 'var(--ink)'));
     },
+    federated: () => {
+      // one round of federated averaging in the plane of a line's two weights (Part B of the lab as it opens: 20 local steps):
+      // from the shared point each client walks to its own best line; the average of the four ends (purple) is not the best
+      // shared line (gold). The rings are lines of equal pooled loss. All numbers come from federated-algo.js, makeB(1).
+      const X = x => 12 + (x + 1.6) * 47, Y = y => 89 - (y + 1.35) * 34, at = p => [X(p[0]), Y(p[1])], best = [0.502, -0.173], avg = [0.236, -0.01];
+      const W = [['orange', [[-1.5, -1], [-1.145, -1.206], [-0.949, -1.254], [-0.823, -1.235], [-0.65, -1.129], [-0.444, -0.941], [-0.203, -0.704], [0.209, -0.298]]], ['teal', [[-1.5, -1], [-0.54, 0.03], [-0.115, 0.491], [0.071, 0.7], [0.184, 0.841], [0.196, 0.885], [0.179, 0.906], [0.144, 0.94]]],
+        ['rose', [[-1.5, -1], [-0.796, -0.864], [-0.278, -0.791], [0.105, -0.754], [0.596, -0.739], [0.951, -0.763], [1.125, -0.793], [1.196, -0.815]]], ['green', [[-1.5, -1], [-0.605, -0.272], [-0.373, -0.085], [-0.313, -0.038], [-0.292, -0.024], [-0.287, -0.026], [-0.284, -0.031], [-0.277, -0.039]]]];
+      const H = [1.065, 0.242, 1], ring = lv => pd(Array.from({ length: 49 }, (_, i) => { const t = i * Math.PI / 24, c = Math.cos(t), z = Math.sin(t), r = Math.sqrt(2 * lv / (H[0] * c * c + 2 * H[1] * c * z + H[2] * z * z)); return at([best[0] + r * c, best[1] + r * z]); }));
+      let o = '';
+      [0.05, 0.25, 0.65, 1.3].forEach(lv => (o += `<path d="${ring(lv)}" fill="none" stroke="${v('slate')}" stroke-opacity=".45"/>`));
+      W.forEach(([c, p]) => { o += draw(pd(p.map(at)), c, 2.4); });
+      W.forEach(([c, p]) => { const e = at(p[p.length - 1]); o += `<circle class="pop" cx="${f1(e[0])}" cy="${f1(e[1])}" r="4.6" fill="${v(c)}" stroke="var(--surface)" stroke-width="1.2"/>`; });
+      const s0 = at([-1.5, -1]), a = at(avg), b = at(best);
+      o += `<rect x="${f1(s0[0] - 4.5)}" y="${f1(s0[1] - 4.5)}" width="9" height="9" rx="2" fill="var(--ink)"/><circle class="pop" cx="${f1(a[0])}" cy="${f1(a[1])}" r="5.4" fill="${v('purple')}" stroke="var(--surface)" stroke-width="1.4"/>`;
+      o += `<path d="M${f1(b[0])} ${f1(b[1] - 6)}l5.4 6l-5.4 6l-5.4 -6z" fill="${v('gold')}" stroke="var(--ink)" stroke-width=".9"/>`;
+      return B('teal', o + tx(118, 88, 'best', 8, 'var(--ink)') + tx(6, 14, 'average', 8, v('purple'), 'font-weight="700"') + `<circle cx="44" cy="11.2" r="3" fill="${v('purple')}"/><path d="M112 82l3 3.2l-3 3.2l-3 -3.2z" fill="${v('gold')}"/>`);
+    },
     graph: () => {
       // one message-passing step of a graph convolutional network at the target node (gold ring): the four neighbors and the
       // node itself send weight × value, weight = 1/√(d̃ᵢ d̃ⱼ), computed here from the edges; the bars add the messages up
@@ -620,6 +637,13 @@
       notes: ['7.8', '1.4'],
       thumb: TH.privacy() },
 
+    { slug: 'federated', ready: true, topic: 'deep', title: 'Federated learning lab',
+      tagline: 'Train one model while everybody keeps their data.',
+      blurb: 'Eight clients with different data train one network together: compare FedAvg, FedProx, SCAFFOLD and server momentum. Watch every local step pull a small model off course, hide updates with masks that cancel in the sum, and keep cheating clients out.',
+      methods: ['federated averaging (FedAvg)', 'FedProx', 'SCAFFOLD', 'server momentum (FedAvgM)', 'non-IID clients', 'Dirichlet split', 'client drift', 'communication cost', 'secure aggregation', 'robust aggregation'],
+      notes: ['7.8', '7.2'],
+      thumb: TH.federated() },
+
     { slug: 'rag', ready: true, topic: 'language', title: 'Retrieval and RAG lab', scripts: ['js/widgets-ch13d.js'],
       tagline: 'Follow an answer from the page to the prompt, and see where it gets lost.',
       blurb: 'Split a handbook into chunks, search it by keywords or by meaning, and see exactly what retrieval-augmented generation (RAG) puts into the prompt. Then test two retrievers on 13 questions.',
@@ -664,6 +688,6 @@
   ];
   // labs with a tutorial under them (js/play/<slug>-tutorial.js, laid out by tutorial.js): listed here once it is finished and
   // passes tools/check_tutorials.py
-  const TUTORIALS = ['cluster', 'classify', 'optimize', 'neural', 'dimred', 'rl', 'search', 'generative', 'cnn', 'language', 'attention', 'gpt', 'regression', 'bayes', 'pinn', 'explain', 'calibrate', 'evaluate', 'privacy', 'rag', 'sequence', 'agents', 'fairness', 'graph', 'vaegan'];
+  const TUTORIALS = ['cluster', 'classify', 'optimize', 'neural', 'dimred', 'rl', 'search', 'generative', 'cnn', 'language', 'attention', 'gpt', 'regression', 'bayes', 'pinn', 'explain', 'calibrate', 'evaluate', 'privacy', 'rag', 'sequence', 'agents', 'fairness', 'graph', 'vaegan', 'federated'];
   window.PG_CATALOG.forEach(c => (c.tutorial = TUTORIALS.includes(c.slug)));
 })();

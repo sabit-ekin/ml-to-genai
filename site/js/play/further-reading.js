@@ -149,6 +149,14 @@
       ['paper', 'Membership inference attacks against machine learning models', 'R. Shokri et al., IEEE Symposium on Security and Privacy, 2017', ax('1610.05820'), 'How to tell whether a record was used for training.'],
       ['book', 'The Algorithmic Foundations of Differential Privacy', 'C. Dwork, A. Roth, Now Publishers, 2014. Chapters 2 and 3', 'https://www.cis.upenn.edu/~aaroth/Papers/privacybook.pdf', 'The definitions and proofs, by people who built the field. Free online.']
     ],
+    federated: [
+      ['web', 'How federated learning protects privacy', 'Google PAIR', 'https://pair.withgoogle.com/explorables/federated-learning/', 'A short interactive story: what the server sees, and what it does not.'],
+      ['web', 'Federated Learning Playground', 'B. Shan, A. Z. Tan, H. Yu', 'https://oseltamivir.github.io/playground', 'Another playground in the browser: up to 54 clients, more network settings, clustering of clients.'],
+      ['paper', 'Communication-efficient learning of deep networks from decentralized data', 'H. B. McMahan et al., AISTATS 2017', ax('1602.05629'), 'The paper that introduced federated averaging.'],
+      ['paper', 'SCAFFOLD: stochastic controlled averaging for federated learning', 'S. P. Karimireddy et al., ICML 2020', ax('1910.06378'), 'Why clients drift, and the correction used in Parts A and B.'],
+      ['paper', 'Practical secure aggregation for federated learning on user-held data', 'K. Bonawitz et al., 2016', ax('1611.04482'), 'Masks that cancel in the sum, also when phones drop out.'],
+      ['paper', 'Advances and open problems in federated learning', 'P. Kairouz, H. B. McMahan et al., Foundations and Trends in Machine Learning, 2021', ax('1912.04977'), 'The long survey: phones and hospitals, efficiency, privacy, attacks and fairness.']
+    ],
     rag: [
       ['web', 'Contextual retrieval in AI systems', 'Anthropic, 2024', 'https://www.anthropic.com/engineering/contextual-retrieval', 'How word search and embeddings are combined in practice, with measured gains.'],
       ['book', 'Introduction to Information Retrieval', 'C. D. Manning, P. Raghavan, H. Schütze, Cambridge University Press, 2008. Chapters 6, 8, 11 and 18', '', 'Word weights, measures of ranking, BM25 and latent semantic analysis: the background of this lab.'],

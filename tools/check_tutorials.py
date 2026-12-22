@@ -20,6 +20,7 @@ ap.add_argument("slugs", nargs="*")
 ap.add_argument("--shots")
 ap.add_argument("--port", default="8813")
 ap.add_argument("--engine", default="chrome", choices=["chrome", "webkit"])
+ap.add_argument("--only", choices=["sizes", "examples"], help="after the content check, only the other window sizes or only the examples: run both at the same time to finish sooner")
 ap.add_argument("--jobs", type=int, default=3, help="browsers at the same time")
 a = ap.parse_args()
 BASE = f"http://localhost:{a.port}/"
@@ -145,7 +146,7 @@ def check(slug):
         pg.close()
 
         # other sizes and the dark theme
-        for w, h, sc in ((1201, 800, "light"), (820, 1100, "light"), (375, 812, "light"), (1440, 900, "dark")):
+        for w, h, sc in ((1201, 800, "light"), (820, 1100, "light"), (375, 812, "light"), (1440, 900, "dark")) if a.only != "examples" else ():
             pg, errs = page(w, h, sc); ready(pg); r = pg.evaluate(LESSONS)
             [add(k, l, f"[{w} {sc}] {m}") for k, l, m in r["out"]]
             if a.shots and (w == 375 or sc == "dark"):
@@ -156,6 +157,7 @@ def check(slug):
             if errs: add("FAIL", 0, f"[{w} {sc}] console errors: " + " | ".join(errs[:4]))
             pg.close()
 
+        if a.only == "sizes": T["sets"], T["cells"] = [], []
         # the examples: open each one, compare the lab's settings with the lesson's, go back
         pg, errs = page(1440, 900); ready(pg)
         state = "() => Object.fromEntries(new URLSearchParams(location.hash.split('?')[1] || ''))"
@@ -188,7 +190,7 @@ def check(slug):
             pg.evaluate("() => document.querySelector('.tu-demo button').click()"); pg.wait_for_timeout(600); after = pg.evaluate(state)
             if after != before: add("FAIL", 0, f"“Back to my lab” did not restore the reader's settings: {before} became {after}")
             if pg.evaluate("() => document.querySelectorAll('.pg-mount').length") != 1: add("FAIL", 0, "an example stayed on the page")
-        else: add("FAIL", 0, "no lesson opens an example in the lab")
+        elif a.only != "sizes": add("FAIL", 0, "no lesson opens an example in the lab")
         if errs: add("FAIL", 0, "console errors while opening examples: " + " | ".join(errs[:4]))
         b.close()
     seen, out = set(), []

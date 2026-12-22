@@ -290,6 +290,8 @@ window.COURSE_RESOURCES = {
         ['paper', 'A gentle introduction to conformal prediction', 'Angelopoulos and Bates', 'https://arxiv.org/abs/2107.07511', 'Prediction sets with a coverage guarantee, explained with code.'],
         'Privacy-preserving learning',
         ['paper', 'Communication-efficient learning of deep networks from decentralized data', 'McMahan et al., 2017', 'https://arxiv.org/abs/1602.05629', 'The paper that introduced federated averaging.'],
+        ['explainer', 'How federated learning protects privacy', 'Google PAIR', 'https://pair.withgoogle.com/explorables/federated-learning/', 'A short interactive story: what the server sees when phones train a model together.'],
+        ['playground', 'Federated Learning Playground', 'Shan, Tan and Yu', 'https://oseltamivir.github.io/playground', 'Train small networks on up to 54 simulated clients and compare averaging methods, in the style of TensorFlow Playground.'],
         ['paper', 'Deep learning with differential privacy', 'Abadi et al., 2016', 'https://arxiv.org/abs/1607.00133', 'DP-SGD: clip each example\'s gradient, add noise, and count the privacy spent.'],
         ['tool', 'Flower', 'Flower Labs', 'https://flower.ai/', 'An open-source framework for federated learning with PyTorch, TensorFlow and others.'],
         ['tool', 'Opacus', 'PyTorch', 'https://opacus.ai/', 'Train PyTorch models with differential privacy in a few lines.'],
