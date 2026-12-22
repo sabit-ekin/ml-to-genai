@@ -450,7 +450,8 @@
         PG.text(ctx, name, l - 6, y + 7, { C, size: 11.5, bold: true, align: 'right' });
         if (ok) { ctx.fillStyle = PG.rgba(c1, 0.8); ctx.fillRect(l + 2, y, bw * v, 14); box(ctx, l + 2 + bw * v, y, bw * (1 - v), 14, c2, 0.12, true, false, C); }
         ctx.strokeStyle = on ? C.ink : C.ink2; ctx.lineWidth = on ? 2.4 : 1; ctx.strokeRect(l + 2, y, bw, 14);
-        PG.text(ctx, ok ? `${pct(v)} ${txt}` : id === 'prec' ? '–  no alarms, so 0/0: undefined' : '–', l + 2, y + 25, { C, size: 11.5 });
+        const cap = ok ? `${pct(v)} ${txt}` : id === 'prec' ? '–  no alarms, so 0/0: undefined' : '–';
+        PG.text(ctx, cap, Math.min(l + 2, w - 8 - measure(ctx, C, cap, 11.5)), y + 25, { C, size: 11.5 });   // a long caption moves left instead of being cut off
         rects.push({ id, x: l, y: y - 3, w: bw + 4, h: 34 });
       });
       c.map = { rects };
@@ -657,7 +658,7 @@
       const { c, ctx, w, h, C, b } = start('loss', [38, 14, 32, 28]), g = st.mx === 'guess', ser = g ? [['A', NA, C.blue]] : [['A', NA, C.blue], ['B', NB, C.purple]], sel = insp.active();
       const top = niceTop(Math.max(0.7, Math.min(4, Math.max(...ser.map(s => Math.max(...s[1].va)))))), X = v => b.l + (b.r - b.l) * v / A.MAXIT, Y = v => b.b - (b.b - b.t) * Math.min(1.02, v / top);
       axes(ctx, C, b); for (let i = 0; i <= 4; i++) { const v = top * i / 4; line(ctx, [[b.l, Y(v)], [b.r, Y(v)]], PG.rgba(C.line, 0.55), 1); tick(ctx, C, F(v, top <= 1 ? 2 : 1), b.l - 5, Y(v), 'right'); } (w > 480 ? [0, 300, 600, 900, 1200, 1500] : [0, 500, 1000, 1500]).forEach(v => tick(ctx, C, int(v), X(v), b.b + 12, v === 1500 ? 'right' : 'center'));
-      tick(ctx, C, 'step →', X(w > 480 ? 1350 : 750), b.b + 12);
+      tick(ctx, C, 'step →', X(w > 480 ? 1350 : 750) - (w > 480 && w < 560 ? 7 : 0), b.b + 12);
       ctx.save(); ctx.beginPath(); ctx.rect(b.l, b.t - 8, b.r - b.l + 8, b.b - b.t + 10); ctx.clip();
       ser.forEach(([m, R, col]) => { line(ctx, R.its.map((v, i) => [X(v), Y(R.tr[i])]), col, 1.6, [3, 3]); line(ctx, R.its.map((v, i) => [X(v), Y(R.va[i])]), col, 2.4, []); });
       ctx.restore();

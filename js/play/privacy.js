@@ -249,19 +249,21 @@
 
     /* ---------- Part A pictures ---------- */
     function drawTable() {
-      const { c, ctx, w, h, C } = start(0), n = A.PEOPLE.length, two = w < 520, per = two ? 5 : n, rows = two ? 2 : 1, side = two ? 0 : 156, top = 24, bot = two ? 38 : 8;
+      const { c, ctx, w, h, C } = start(0), n = A.PEOPLE.length, two = w < 520, per = two ? 5 : n, rows = two ? 2 : 1, side = two ? 0 : 156, top = 24, low = two && h < 130, bot = low ? 20 : two ? 38 : 8;
+      // low: a wide, short box (iPad sideways, small laptop): name and answer share a line, and so do the three labels below
       const cw = (w - 16 - side) / per, chh = (h - top - bot) / rows - (two ? 5 : 0), sel = insp.active(), cells = [];
       PG.text(ctx, w < 520 ? 'Made-up table: hurt at work?' : 'Made-up table: “Have you been hurt at work?” Click a person.', 9, 13, { C, size: 11.5, color: C.ink2 });
       A.PEOPLE.forEach((p, i) => {
         const x = 8 + (i % per) * cw, y = top + Math.floor(i / per) * (chh + 5), me = i === st.who, on = me || (sel && sel.kind === 'per' && sel.i === i), gone = me && !st.real;
         ctx.fillStyle = p[1] ? PG.rgba(C.slate, 0.2) : C.surface; ctx.strokeStyle = me ? C.ink : C.line; ctx.lineWidth = me ? 2.4 : on ? 2 : 1;
         ctx.save(); if (gone) { ctx.setLineDash([4, 3]); ctx.fillStyle = C.surface; } ctx.beginPath(); ctx.rect(x + 2, y, cw - 4, chh); ctx.fill(); ctx.stroke(); ctx.restore();
-        PG.text(ctx, p[0], x + cw / 2, y + chh * 0.32, { C, size: 12, bold: me, align: 'center', color: gone ? C.ink2 : C.ink });
-        PG.text(ctx, gone ? (cw < 56 ? 'out' : 'left out') : p[1] ? 'yes' : 'no', x + cw / 2, y + chh * 0.72, { C, size: 12, bold: !!p[1], align: 'center', color: p[1] && !gone ? C.ink : C.ink2 });
+        PG.text(ctx, p[0], low ? x + 9 : x + cw / 2, y + chh * (low ? 0.53 : 0.32), { C, size: 12, bold: me, align: low ? 'left' : 'center', color: gone ? C.ink2 : C.ink });
+        PG.text(ctx, gone ? (low || cw < 56 ? 'out' : 'left out') : p[1] ? 'yes' : 'no', low ? x + cw - 9 : x + cw / 2, y + chh * (low ? 0.53 : 0.72), { C, size: 12, bold: !!p[1], align: low ? 'right' : 'center', color: p[1] && !gone ? C.ink : C.ink2 });
         cells.push([x, y, cw, chh, i]);
       });
       const lab = (key, x, y) => { const isW = key === 'with', real = isW === st.real; PG.marker(ctx, x, y, 5, isW ? 0 : 1, isW ? C.teal : C.surface, isW ? C.teal : C.orange, 2); PG.text(ctx, `${key} ${who()}: ${RA.c[key]} yes`, x + 11, y, { C, size: 12.5, bold: real, color: C.ink }); };
-      if (two) { lab('with', 16, h - 26); lab('without', w / 2 + 6, h - 26); PG.text(ctx, `real table: ${st.real ? 'with' : 'without'} ${who()}`, 10, h - 9, { C, size: 11, color: C.ink2 }); }
+      if (low) { lab('with', 16, h - 10); lab('without', 16 + 0.33 * w, h - 10); PG.text(ctx, `real: ${st.real ? 'with' : 'without'} ${who()}`, w - 10, h - 10, { C, size: 11, align: 'right', color: C.ink2 }); }
+      else if (two) { lab('with', 16, h - 26); lab('without', w / 2 + 6, h - 26); PG.text(ctx, `real table: ${st.real ? 'with' : 'without'} ${who()}`, 10, h - 9, { C, size: 11, color: C.ink2 }); }
       else { const x = w - side + 12; lab('with', x, top + 8); lab('without', x, top + 29); PG.text(ctx, `real: ${st.real ? 'with' : 'without'}`, x + 11, top + 48, { C, size: 11, color: C.ink2 }); }
       c.map = { cells };
       c.el.setAttribute('aria-label', `Made-up table of ten people and a yes or no answer. The person in question is ${who()}, who answered ${RA.c.answer ? 'yes' : 'no'}; the count is ${RA.c.with} with ${who()} and ${RA.c.without} without. Arrow keys choose a person, Enter switches the real table.`);

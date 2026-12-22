@@ -439,7 +439,10 @@
     function dotAt(ctx, x, y, r, sh, fill, stroke, lw) { if (sh < 3) PG.marker(ctx, x, y, r, sh, fill, stroke, lw); else { ctx.beginPath(); ctx.moveTo(x, y - r * 1.2); ctx.lineTo(x + r * 1.2, y); ctx.lineTo(x, y + r * 1.2); ctx.lineTo(x - r * 1.2, y); ctx.closePath(); if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 1.4; ctx.stroke(); } } }
     function drawMap() {
       const { c, ctx, w, h, C } = start('map', [0, 0, 0, 0]), { ix, P, f, list, c: g } = cur, sel = insp.active(), z = i => [P[i][0] || 0, P[i][1] || 0], q = [f[0] || 0, f[1] || 0], has = list.length > 0, hide = hidden() && st.guess == null, pts = ix.chunks.map((x, i) => z(i)).concat([[0, 0]], has ? [q] : []);
-      const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), px = 0.06 * (Math.max(...xs) - Math.min(...xs) || 1), py = 0.06 * (Math.max(...ys) - Math.min(...ys) || 1), top = 28, bot = own() ? 24 : 42, V = PG.view({ x0: Math.min(...xs) - px, x1: Math.max(...xs) + px, y0: Math.min(...ys) - py, y1: Math.max(...ys) + py }, w, h - top - bot, { equal: true, pad: 14 }), X = p => V.X(p[0]), Y = p => top + V.Y(p[1]);
+      // the topic legend, laid out first: a narrow map needs a third row
+      const leg = []; let lx = 10, row = 0; if (!own()) A.TOPICS.forEach(t => { const tw = wid(ctx, C, t, 11) + 26; if (lx + tw > w - 4 && lx > 10) { lx = 10; row++; } leg.push([t, lx, row]); lx += tw; });
+      const rows = Math.max(2, row + 1), room = own() ? w - 20 : row + 1 < rows ? w - 20 : w - lx - 8;
+      const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), px = 0.06 * (Math.max(...xs) - Math.min(...xs) || 1), py = 0.06 * (Math.max(...ys) - Math.min(...ys) || 1), top = 28, bot = own() ? 24 : 10 + 16 * rows, V = PG.view({ x0: Math.min(...xs) - px, x1: Math.max(...xs) + px, y0: Math.min(...ys) - py, y1: Math.max(...ys) + py }, w, h - top - bot, { equal: true, pad: 14 }), X = p => V.X(p[0]), Y = p => top + V.Y(p[1]);
       title(ctx, C, w > 300 ? 'Map: the first 2 latent dimensions' : 'Map: 2 latent dimensions', 10, 13);
       line(ctx, [[0, Y([0, 0])], [w, Y([0, 0])]], PG.rgba(C.line, 0.9), 1); line(ctx, [[X([0, 0]), top], [X([0, 0]), h - bot]], PG.rgba(C.line, 0.9), 1);
       // the axis names go where the fewest points are
@@ -455,8 +458,8 @@
       if (has) { const x = X(q), y = Y(q); ctx.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? 4.6 : 10.5; ctx.lineTo(x + rr * Math.cos(a), y + rr * Math.sin(a)); } ctx.closePath(); ctx.fillStyle = C.gold; ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = sel && sel.kind === 'query' ? 2.8 : 1.4; ctx.stroke(); used.push([x, y, 8]); put('question', x, y, { size: 12 }); }
       const an = marks.filter(m => evid(m.i) !== 'none'); if (an.length) { const m = an.find(x => evid(x.i) === 'whole') || an[0]; put(evid(m.i) === 'whole' ? 'answer' : 'piece of answer', m.x, m.y, { size: 11.5, color: C.green }); }
       topk.forEach(o => { const m = marks[o.i]; put('#' + Rk.get(o.i), m.x, m.y, { size: 11.5 }); });
-      if (!own()) { let lx = 10, ly = h - 29; A.TOPICS.forEach((t, i) => { const tw = wid(ctx, C, t, 11) + 26; if (lx + tw > w - 4) { lx = 10; ly += 16; } dotAt(ctx, lx + 5, ly, 4.5, i, C[TCOL[i]]); PG.text(ctx, t, lx + 14, ly, { C, size: 11, color: C.ink2 }); lx += tw; }); }
-      small(ctx, C, fitT(ctx, C, [hide ? '' : 'lines go to the top k of the full ranking', hide ? '' : 'lines: top k', ''], w - (own() ? 20 : 150), 11), w - 8, h - (own() ? 10 : 12), 'right');
+      leg.forEach(([t, x, r], i) => { const ly = h - 13 - 16 * (rows - 1 - r); dotAt(ctx, x + 5, ly, 4.5, i, C[TCOL[i]]); PG.text(ctx, t, x + 14, ly, { C, size: 11, color: C.ink2 }); });
+      small(ctx, C, fitT(ctx, C, [hide ? '' : 'lines go to the top k of the full ranking', hide ? '' : 'lines: top k', ''], room, 11), w - 8, h - (own() ? 10 : 12), 'right');
       c.map = { marks, q: has ? { x: X(q), y: Y(q) } : null };
       c.el.setAttribute('aria-label', `${NAME.map}. ${topk.length ? 'Closest in the full ranking: ' + topk.slice(0, 3).map(o => pageName(ix.chunks[o.i].p)).join('; ') + '.' : ''} Arrow keys step through the ranking.`);
     }

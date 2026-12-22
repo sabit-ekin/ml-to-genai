@@ -361,6 +361,8 @@
         loop = { x: P[t][0] + d * Math.cos(a), y: P[t][1] + d * Math.sin(a), a, lr };
         ring(ctx, loop.x, loop.y, lr, state[t] === 2 ? C.teal : C.slate, state[t] === 2 ? 4 : 2.4, state[t] === 2 ? [] : [5, 4]);
       }
+      // "(target)" is left out when a weight box would cover it: the gold ring and the title say which node it is
+      const at = (j, k) => P[j][k] + 0.47 * (P[t][k] - P[j][k]), covered = msg.list.some(m => m.j !== t && Math.abs(at(m.j, 0) - P[t][0]) < 72 && Math.abs(at(m.j, 1) - P[t][1] - r - 14) < 26);
       P.forEach(([x, y], i) => {
         const v = valNow(i);
         if (i === t) ring(ctx, x, y, r + 5, C.gold, 4);
@@ -368,7 +370,7 @@
         if (i === from || (focused(0) && i === kc)) ring(ctx, x, y, r + 9, i === from ? C.gold : C.ink, 2, [4, 3]);
         ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = C.surface; ctx.fill(); ctx.fillStyle = paintVal(C, v); ctx.fill(); ctx.strokeStyle = v < 0 ? C.blue : C.orange; ctx.lineWidth = 1.8; ctx.stroke();
         PG.text(ctx, hd && ly + ph > 0 ? '?' : sgn(v), x, y + 0.5, { C, size: 12, bold: true, align: 'center' });
-        PG.text(ctx, nar ? String(i + 1) : i === t ? `node ${i + 1} (target)` : `node ${i + 1}`, x, y + r + (i === t ? 14 : 11), { C, size: 11, align: 'center', halo: true, color: i === t ? C.ink : C.ink2, bold: i === t });
+        PG.text(ctx, nar ? String(i + 1) : i === t && !covered ? `node ${i + 1} (target)` : `node ${i + 1}`, x, y + r + (i === t ? 14 : 11), { C, size: 11, align: 'center', halo: true, color: i === t ? C.ink : C.ink2, bold: i === t });
       });
       // weights on the edges into the target, and the message in flight
       const S = '×', wt = (i, j) => (hd ? '?' : F(Mx[i][j], 3));
