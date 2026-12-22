@@ -6,6 +6,7 @@
    methods  what the lab covers (chips on the card, and the search index)
    notes    sections of the course notes that teach these methods (pids like '4.5')
    uses     shared extras loaded before the lab (js/play/<use>-algo.js and <use>.js), e.g. 'data' for Your data
+   algos    other labs' algorithm files this lab reuses (vaegan: generative), loaded before its own
    scripts  other files loaded first, e.g. a section's widget file whose math the lab reuses (pinn: js/widgets-ch09b.js)
    tagline  the one line under the card title (blurb is the lab page's intro and is searched)
    thumb    the card image: an inline SVG (viewBox 0 0 160 96) drawn with the palette tokens, from TH below */
@@ -307,6 +308,166 @@
       for (let i = 0; i < 14; i++) { const x = 10 * R(i + 900), z = 1.9 * (R(i + 950) - 0.5) * 2, y = fx(x) + z * sd(x); o += (Math.abs(z) <= q ? dot : box)(U(x), V(y), 1.8, Math.abs(z) <= q ? 'teal' : 'rose', 16 + i); }
       o += tx(131, 12, 'ŷ ± q̂ σ̂(x)', 6.4, v('purple'), 'text-anchor="middle" font-weight="700"');
       return B('purple', o);
+    },
+    evaluate: () => {
+      // left: score histograms of two normal classes (means −0.8 and 0.8, SD 1) cut by a threshold; solid bars are right
+      // decisions, pale ones are misses (orange) and false alarms (teal). Right: the ROC curve of the same two classes,
+      // computed here from the normal tail, with the operating point of that threshold
+      const Q = z => { const u = 1 / (1 + 0.2316419 * Math.abs(z)), p = Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI) * u * (0.31938153 + u * (-0.356563782 + u * (1.781477937 + u * (-1.821255978 + u * 1.330274429)))); return z >= 0 ? p : 1 - p; };
+      const M = 0.8, T = 0.25, X = z => 8 + (z + 3.25) * 14, bar = (z, m) => (Q(z - m) - Q(z + 0.5 - m)) * 300;
+      let o = '';
+      for (let i = 0; i < 13; i++) {
+        const z = -3.25 + i / 2, right = z >= T;
+        [[-M, 'teal', !right], [M, 'orange', right]].forEach(([m, c, ok]) => { const h = bar(z, m); if (h > 0.6) o += `<rect class="pop" style="--i:${i}" x="${f1(X(z) + 0.4)}" y="${f1(84 - h)}" width="6.2" height="${f1(h)}" fill="${v(c)}" fill-opacity="${ok ? 0.75 : 0.22}" stroke="${v(c)}" stroke-width=".9"${ok ? '' : ' stroke-dasharray="2 1.2"'}/>`; });
+      }
+      o += `<path d="M8 84H99" stroke="var(--ink)" stroke-opacity=".5"/>` + draw(`M${f1(X(T))} 14V88`, 'slate', 2);
+      o += tx(X(T) - 4, 12, 'pass', 6, 'var(--ink)', 'text-anchor="end" font-weight="700"') + tx(X(T) + 4, 12, 'alarm', 6, 'var(--ink)', 'font-weight="700"');
+      const U = f => 108 + 46 * f, V = r => 76 - 46 * r, tpr = Q(T - M), fpr = Q(T + M);
+      o += `<rect x="108" y="30" width="46" height="46" fill="var(--surface)" fill-opacity=".7" stroke="${v('slate')}" stroke-opacity=".5"/><path d="M108 76L154 30" stroke="${v('slate')}" stroke-opacity=".6" stroke-dasharray="2.5 2"/>`;
+      o += draw(pd(Array.from({ length: 41 }, (_, i) => { const t = 4 - i / 5; return [U(Q(t + M)), V(Q(t - M))]; })), 'blue', 2.4);
+      o += dot(U(fpr), V(tpr), 3.6, 'purple', 14);
+      o += tx(131, 24, 'ROC', 7, v('blue'), 'text-anchor="middle" font-weight="700"') + tx(131, 87, `recall ${Math.round(100 * tpr)}%`, 6.2, v('purple'), 'text-anchor="middle" font-weight="700"');
+      return B('blue', o);
+    },
+    fairness: () => {
+      // left: scores of two groups (section 1.4's loan case), people who repay (orange) and who do not (teal), and one
+      // threshold for both; the pale parts are the mistakes. Right: the rates that this one threshold gives each group,
+      // computed here from the normal tail; the bars never line up
+      const Q = z => { const u = 1 / (1 + 0.2316419 * Math.abs(z)), p = Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI) * u * (0.31938153 + u * (-0.356563782 + u * (1.781477937 + u * (-1.821255978 + u * 1.330274429)))); return z >= 0 ? p : 1 - p; };
+      const G = [{ m0: 0.35, m1: 0.65, sd: 0.12, p: 0.5, c: 'blue', y: 45 }, { m0: 0.40, m1: 0.58, sd: 0.14, p: 0.3, c: 'purple', y: 86 }], T = 0.5, X = s => 6 + 90 * s;
+      const pdf = (x, m, sd) => Math.exp(-((x - m) ** 2) / (2 * sd * sd)) / sd, xs = (a, b) => Array.from({ length: 37 }, (_, i) => a + (b - a) * i / 36);
+      let o = '';
+      G.forEach((g, k) => {
+        const Y = (x, m, w) => g.y - 6.2 * w * pdf(x, m, g.sd);
+        [['teal', g.m0, 1 - g.p, false], ['orange', g.m1, g.p, true]].forEach(([c, m, w, right]) => {
+          [[0, T, !right], [T, 1, right]].forEach(([a, b, ok]) => { o += `<path d="${pd([[X(a), g.y]].concat(xs(a, b).map(x => [X(x), Y(x, m, w)]), [[X(b), g.y]]))}Z" fill="${v(c)}" fill-opacity="${ok ? 0.6 : 0.2}"/>`; });
+          o += draw(pd(xs(0, 1).map(x => [X(x), Y(x, m, w)])), c, 1.5);
+        });
+        o += `<path d="M6 ${g.y}H96" stroke="var(--ink)" stroke-opacity=".5"/>` + (k ? box : dot)(11, g.y - 25, 4, g.c, k) + tx(17.5, g.y - 22.8, 'AB'[k], 7, v(g.c), 'font-weight="700"');
+      });
+      o += draw(`M${f1(X(T))} 11V90`, 'slate', 2.2) + tx(X(T) + 4, 11, 'approve', 6, 'var(--ink)', 'font-weight="700"') + tx(X(T) - 4, 11, 'deny', 6, 'var(--ink)', 'text-anchor="end" font-weight="700"');
+      const rate = G.map(g => { const t = Q((T - g.m1) / g.sd), f = Q((T - g.m0) / g.sd), q = g.p * t + (1 - g.p) * f; return [q, t, f, g.p * t / q]; });
+      ['selected', 'TPR', 'FPR', 'precision'].forEach((name, i) => {
+        const y = 6 + 22 * i;
+        o += tx(104, y + 5, name, 6, 'var(--ink)', 'font-weight="700"') + tx(156, y + 5, Math.round(100 * rate[0][i]) + ' | ' + Math.round(100 * rate[1][i]), 6, 'var(--ink)', 'text-anchor="end"');
+        G.forEach((g, k) => { const yy = y + 7.5 + 5.6 * k; o += `<rect x="104" y="${f1(yy)}" width="52" height="4.6" rx="1" fill="var(--surface)" fill-opacity=".7"/><rect class="pop" style="--i:${2 * i + k + 4}" x="104" y="${f1(yy)}" width="${f1(52 * rate[k][i])}" height="4.6" rx="1" fill="${v(g.c)}" fill-opacity="${k ? 0.6 : 0.85}" stroke="${v(g.c)}" stroke-width=".6"/>`; });
+      });
+      return B('rose', o);
+    },
+    privacy: () => {
+      // a count released with Laplace noise at ε = 1: densities for the table with one person (true count 6, solid teal,
+      // bars) and without (true count 5, dashed orange). Below, the log of their ratio: it never leaves the band ±ε.
+      const X = x => 12 + (x + 0.5) * 11.4, pdf = (x, c) => 0.5 * Math.exp(-Math.abs(x - c)), Y = p => 62 - 92 * p, L = x => 80 - 7 * (Math.abs(x - 5) - Math.abs(x - 6));
+      const xs = Array.from({ length: 97 }, (_, i) => -0.5 + i * 0.125), curve = c => pd(xs.map(x => [X(x), Y(pdf(x, c))]));
+      let o = '';
+      for (let i = 0; i < 12; i++) o += `<rect x="${f1(X(i - 0.5) + 0.7)}" y="${f1(Y(pdf(i, 6)))}" width="10" height="${f1(62 - Y(pdf(i, 6)))}" fill="${v('teal')}" fill-opacity=".3"/>`;
+      o += `<path d="${curve(5)}" fill="none" stroke="${v('orange')}" stroke-width="2" stroke-dasharray="4 2.4"/>` + draw(curve(6), 'teal', 2.2);
+      o += `<path d="M10 62H151" stroke="var(--ink)" stroke-opacity=".5"/><rect x="12" y="73" width="137" height="14" fill="${v('purple')}" fill-opacity=".14"/>`;
+      o += draw(pd(xs.map(x => [X(x), L(x)])), 'purple', 2.2);
+      return B('slate', o + tx(97, 24, 'with', 8, 'var(--ink)') + tx(34, 24, 'without', 8, 'var(--ink)') + tx(16, 80, 'ratio ≤ e^ε', 7.5, 'var(--ink)'));
+    },
+    graph: () => {
+      // one message-passing step of a graph convolutional network at the target node (gold ring): the four neighbors and the
+      // node itself send weight × value, weight = 1/√(d̃ᵢ d̃ⱼ), computed here from the edges; the bars add the messages up
+      const P = [[18, 18], [20, 62], [61, 40], [104, 16], [106, 60], [140, 38]], x = [2, -1, 1, 3, 0.5, -2], E = [[0, 2], [1, 2], [2, 3], [2, 4], [3, 4], [3, 5], [4, 5]], t = 2;
+      const d = x.map((_, i) => 1 + E.filter(e => e.includes(i)).length), w = j => 1 / Math.sqrt(d[t] * d[j]), T = 'text-anchor="middle" font-weight="700"';
+      let o = '';
+      E.filter(e => !e.includes(t)).forEach(([a, b]) => (o += `<path d="${pd([P[a], P[b]])}" stroke="${v('slate')}" stroke-opacity=".6" stroke-width="1.3"/>`));
+      const from = [t, 0, 1, 3, 4];
+      from.slice(1).forEach(j => (o += draw(pd([P[j], P[t]]), 'teal', 7 * w(j) + 0.8)));
+      P.forEach(([px, py], i) => {
+        if (i === t) o += `<circle cx="${px}" cy="${py}" r="12.6" fill="none" stroke="${v('gold')}" stroke-width="2.6"/>`;
+        o += `<circle class="pop" style="--i:${i}" cx="${px}" cy="${py}" r="9.4" fill="${s(x[i] < 0 ? 'blue' : 'orange')}" stroke="${v(x[i] < 0 ? 'blue' : 'orange')}" stroke-width="1.6"/>` + tx(px, py + 2.6, String(x[i]).replace('-', '−'), 7.4, 'var(--ink)', T);
+      });
+      from.slice(1).forEach(j => { const a = P[j][0] + 0.52 * (P[t][0] - P[j][0]), b = P[j][1] + 0.52 * (P[t][1] - P[j][1]); o += `<rect x="${f1(a - 7)}" y="${f1(b - 4.4)}" width="14" height="8.8" rx="1.5" fill="var(--surface)" stroke="${v('teal')}" stroke-width=".8"/>` + tx(a, b + 2.2, w(j).toFixed(2).slice(1), 6, 'var(--ink)', T); });
+      let sum = 0; const X = q => 16 + 78 * q;
+      from.forEach((j, k) => { const p = w(j) * x[j], a = X(Math.min(sum, sum + p)), y = 79 + 3.1 * k; o += `<rect class="pop" style="--i:${k + 6}" x="${f1(a)}" y="${f1(y)}" width="${f1(78 * Math.abs(p))}" height="2.8" fill="${v(p < 0 ? 'rose' : 'teal')}" fill-opacity=".85"/>`; sum += p; });
+      o += `<path d="M${f1(X(sum))} 78.5V95"stroke="${v('purple')}" stroke-width="1.8"/>` + tx(X(sum) + 4, 90.6, 'Σ = ' + sum.toFixed(2), 8, v('purple'), 'font-weight="700"');
+      return B('green', o);
+    },
+    sequence: () => {
+      // two cells unrolled over 9 steps. A tanh unit, h = tanh(0.9 h + x) with small random inputs, multiplies the effect of
+      // the first input by 0.9 (1 − h²) at every step; a forget gate of 0.97 keeps 97% per step. The fill of each cell and
+      // the two curves show that effect
+      const n = 9, X = t => 38 + 13.6 * t, a = [1], b = [1];
+      let h = Math.tanh(1), o = '';
+      for (let t = 1; t < n; t++) { h = Math.tanh(0.9 * h + 1.2 * (R(t + 40) - 0.5)); a.push(a[t - 1] * 0.9 * (1 - h * h)); b.push(b[t - 1] * 0.97); }
+      [['RNN', a, 'blue', 17], ['LSTM', b, 'purple', 39]].forEach(([name, e, c, y], k) => {
+        o += tx(6, y + 2.6, name, 7.5, v(c), 'font-weight="700"') + draw(`M${X(0)} ${y}H${f1(X(n - 1))}`, c, 1.6);
+        e.forEach((q, t) => { o += `<rect class="pop" style="--i:${t + 4 * k}" x="${f1(X(t) - 4.8)}" y="${y - 4.8}" width="9.6" height="9.6" rx="${k ? 1.5 : 4.8}" fill="var(--surface)" stroke="${v(c)}" stroke-width="1.2"/><rect class="pop" style="--i:${t + 4 * k}" x="${f1(X(t) - 4.8)}" y="${y - 4.8}" width="9.6" height="9.6" rx="${k ? 1.5 : 4.8}" fill="${v(c)}" fill-opacity="${q.toFixed(3)}"/>`; });
+      });
+      const Y = q => 87 - 30 * q;
+      o += `<path d="M${X(0)} 54V87H${f1(X(n - 1) + 4)}" fill="none" stroke="var(--ink)" stroke-opacity=".5"/>`;
+      o += draw(pd(b.map((q, t) => [X(t), Y(q)])), 'purple', 2.4) + draw(pd(a.map((q, t) => [X(t), Y(q)])), 'blue', 2.4);
+      o += tx(6, 68, 'signal', 6.2, 'var(--ink)', 'font-weight="700"') + tx(6, 76, 'from x₁', 6.2, 'var(--ink)', 'font-weight="700"');
+      o += tx(X(n - 1), 72.6, `${Math.round(100 * b[n - 1])}% left`, 6.4, v('purple'), 'text-anchor="end" font-weight="700"') + tx(X(n - 1), 81.4, `${(100 * a[n - 1]).toFixed(1)}% left`, 6.4, v('blue'), 'text-anchor="end" font-weight="700"');
+      return B('purple', o);
+    },
+    rag: () => {
+      // left: nine chunks as points in a 2-D space and a question (gold star), its three closest chunks by cosine joined to it;
+      // right: the prompt, filled with these three in rank order until the token budget is full. The third does not fit:
+      // it is found and still never read. Ranks, lengths and the cut are computed here
+      const q = [0.62, 0.78], P = Array.from({ length: 9 }, (_, i) => { const a = 0.1 + 1.38 * (i + 0.7 * R(i + 41)) / 9, r = 0.3 + 0.75 * R(i + 96); return [r * Math.cos(a), r * Math.sin(a), 24 + Math.round(16 * R(i + 90))]; });
+      const cos = p => (p[0] * q[0] + p[1] * q[1]) / Math.hypot(p[0], p[1]) / Math.hypot(q[0], q[1]), top = P.map((p, i) => i).sort((a, b) => cos(P[b]) - cos(P[a])).slice(0, 3);
+      const X = p => 9 + 62 * p[0], Y = p => 88 - 74 * p[1], x0 = 92, w = 60, y0 = 18, u = 0.62, budget = 92;
+      let o = `<path d="M9 12V88H78" fill="none" stroke="var(--ink)" stroke-opacity=".45"/>`, used = 12, y = y0;
+      top.forEach(i => { o += draw(pd([[X(q), Y(q)], [X(P[i]), Y(P[i])]]), 'teal', 1.6); });
+      P.forEach((p, i) => { const k = top.indexOf(i); o += k < 0 ? dot(X(p), Y(p), 2.6, 'slate', i) : dot(X(p), Y(p), 4, 'teal', i); });
+      const star = Array.from({ length: 10 }, (_, k) => { const a = -Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? 2.7 : 6; return [X(q) + r * Math.cos(a), Y(q) + r * Math.sin(a)]; });
+      o += `<path class="pop" style="--i:9" d="${pd(star)}Z" fill="${v('gold')}" stroke="var(--ink)" stroke-width=".8"/>`;
+      o += tx(x0, 12, 'prompt', 7, 'var(--ink)', 'font-weight="700"') + `<rect x="${x0}" y="${y0}" width="${w}" height="${f1(used * u)}" fill="${v('slate')}" fill-opacity=".45"/>`; y += used * u;
+      top.forEach((i, k) => {
+        const t = P[i][2], fits = used + t <= budget, h = t * u - 1.6, ty = y + 1.6 + (fits ? h / 2 + 2.4 : h - 3.2); used += t;
+        o += `<rect class="pop" style="--i:${10 + k}" x="${x0}" y="${f1(y + 1.6)}" width="${w}" height="${f1(h)}" rx="1.5" fill="${v(fits ? 'teal' : 'rose')}" fill-opacity="${fits ? 0.55 : 0.12}" stroke="${v(fits ? 'teal' : 'rose')}" stroke-width="1.2"${fits ? '' : ' stroke-dasharray="3 2"'}/>` + tx(x0 + 4, ty, `[${k + 1}]`, 6.8, 'var(--ink)', 'font-weight="700"') + (fits ? '' : tx(x0 + 18, ty, 'no room', 6.8, v('rose'), 'font-weight="700"'));
+        y += t * u;
+      });
+      const yb = y0 + budget * u; o += `<path d="M${x0 - 5} ${f1(yb)}H${x0 + w + 3}" stroke="var(--ink)" stroke-width="1.6"/>`;
+      return B('teal', o);
+    },
+    agents: () => {
+      const cx = 39, cy = 48, r = 25, st = [['plan', 'orange'], ['call', 'blue'], ['tool', 'teal'], ['see', 'gold']];
+      const at = a => [cx + r * Math.sin(a), cy - r * Math.cos(a)], q = Math.PI / 2, gap = 0.42;
+      let o = '';
+      st.forEach(([, c], i) => {
+        const P = []; for (let k = 0; k <= 12; k++) P.push(at(i * q + gap + (q - 2 * gap) * k / 12));
+        o += draw(pd(P), c, 2.2);
+        const [x, y] = P[12], d = (i + 1) * q - gap, ux = Math.cos(d), uy = Math.sin(d);   // the arrow head points along the circle
+        o += `<path d="${pd([[x - 3.6 * ux + 2.6 * uy, y - 3.6 * uy - 2.6 * ux], [x + 1.6 * ux, y + 1.6 * uy], [x - 3.6 * ux - 2.6 * uy, y - 3.6 * uy + 2.6 * ux]])}" fill="none" stroke="${v(c)}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>`;
+      });
+      st.forEach(([t, c], i) => { const [x, y] = at(i * q); o += `<circle class="pop" style="--i:${i}" cx="${f1(x)}" cy="${f1(y)}" r="9" fill="var(--surface)" stroke="${v(c)}" stroke-width="1.8"/>` + tx(x, y + 2, t, 6, v(c), 'text-anchor="middle" font-weight="700"'); });
+      const X = n => 86 + 64 * (n - 1) / 29, Y = p => 78 - 58 * p, p = 0.95, c1 = [], c2 = [];
+      for (let n = 1; n <= 30; n++) { c1.push([X(n), Y(Math.pow(p, n))]); c2.push([X(n), Y(Math.pow(1 - (1 - p) * (1 - p), n))]); }
+      o += `<path d="M86 17V78H152" fill="none" stroke="${v('slate')}" stroke-width="1.1"/>` + `<path d="M${f1(X(20))} 20V78" fill="none" stroke="${v('slate')}" stroke-width=".9" stroke-dasharray="2 2"/>`;
+      o += draw(pd(c1), 'blue', 2.2) + `<path d="${pd(c2)}" fill="none" stroke="${v('purple')}" stroke-width="2.2" stroke-dasharray="5 3" stroke-linecap="round"/>`;
+      o += dot(X(20), Y(Math.pow(p, 20)), 3.2, 'blue', 5) + box(X(20), Y(Math.pow(1 - (1 - p) * (1 - p), 20)), 2.8, 'purple', 6);
+      o += tx(X(20) - 5, Y(Math.pow(p, 20)) + 8, Math.round(100 * Math.pow(p, 20)) + '%', 7, v('blue'), 'text-anchor="end" font-weight="700"') + tx(X(20) - 5, Y(Math.pow(1 - (1 - p) * (1 - p), 20)) + 10, Math.round(100 * Math.pow(1 - (1 - p) * (1 - p), 20)) + '%', 7, v('purple'), 'text-anchor="end" font-weight="700"');
+      o += tx(X(20), 87, '20 calls', 6, v('slate'), 'text-anchor="middle"');
+      return B('orange', o);
+    },
+    vaegan: () => {
+    // left: code space, 13.5 units of the picture per 1 unit of z, centered at (40, 46)
+    const U = 13.5, X = z => 40 + U * z, Y = z => 46 - U * z;
+    const cloud = [[0.85, -0.45, 0.32, 0.29, 'gold', '8'], [-1.25, 0.95, 0.34, 0.3, 'blue', '7'], [-1.2, -1.0, 0.3, 0.34, 'teal', '4']];
+    const kl = ([a, b, p, q]) => 0.5 * (a * a + p * p - 1 - 2 * Math.log(p) + b * b + q * q - 1 - 2 * Math.log(q));
+    let o = `<circle cx="${X(0)}" cy="${Y(0)}" r="${2 * U}" fill="var(--surface)" fill-opacity=".45" stroke="${v('slate')}" stroke-width="1.1" stroke-dasharray="3 2.4"/>`;
+    o += draw(pd([[X(-1.25), Y(0.95)], [X(-1.2), Y(-1.0)]]), 'slate', 1.6);
+    cloud.forEach(([a, b, p, q, c, t], i) => {
+      [2, 1].forEach(k => (o += `<ellipse class="pop" style="--i:${i * 2 + 2 - k}" cx="${f1(X(a))}" cy="${f1(Y(b))}" rx="${f1(k * p * U)}" ry="${f1(k * q * U)}" fill="${v(c)}" fill-opacity="${k === 2 ? 0.22 : 0.4}" stroke="${v(c)}" stroke-width="1.1"/>`));
+      o += tx(X(a), Y(b) + 2.9, t, 8, 'var(--ink)', 'text-anchor="middle" font-weight="700"');
+    });
+    o += tx(40, 88, 'KL ' + kl(cloud[0]).toFixed(2) + ' nats', 7, 'var(--ink)', 'text-anchor="middle" font-weight="700"');
+    // right: eight centers on a ring; the generator sends its samples to three of them
+    const C = Array.from({ length: 8 }, (_, k) => [119 + 28 * Math.cos(k * Math.PI / 4), 42 - 28 * Math.sin(k * Math.PI / 4)]), rr = 6.4, goes = [4, 5, 6], S = [];
+    for (let i = 0; i < 18; i++) { const c = C[goes[i % 3]], r = 5 * Math.sqrt(R(i + 3)), a = 6.283 * R(i + 40); S.push([c[0] + r * Math.cos(a), c[1] + r * Math.sin(a)]); }
+    const on = C.map(c => S.filter(q => Math.hypot(q[0] - c[0], q[1] - c[1]) <= rr).length >= 0.02 * S.length && S.some(q => Math.hypot(q[0] - c[0], q[1] - c[1]) <= rr));
+    C.forEach((c, k) => {
+      o += `<circle cx="${f1(c[0])}" cy="${f1(c[1])}" r="${rr}" fill="var(--surface)" fill-opacity=".6" stroke="${v(on[k] ? 'purple' : 'slate')}" stroke-width="${on[k] ? 1.8 : 1}"${on[k] ? '' : ' stroke-dasharray="2 1.8"'}/>`;
+      for (let j = 0; j < 4; j++) o += `<circle cx="${f1(c[0] + 2.6 * Math.cos(j * 1.57 + k))}" cy="${f1(c[1] + 2.6 * Math.sin(j * 1.57 + k))}" r=".9" fill="${v('slate')}"/>`;
+    });
+    S.forEach((q, i) => (o += box(q[0], q[1], 1.5, 'purple', i + 6)));
+    o += tx(119, 45, on.filter(Boolean).length + ' of 8', 8.5, 'var(--ink)', 'text-anchor="middle" font-weight="700"');
+    o += tx(119, 88, 'clusters covered', 7, 'var(--ink)', 'text-anchor="middle" font-weight="700"');
+    return B('gold', o);
     }
   };
 
@@ -445,60 +606,60 @@
       thumb: TH.calibrate() },
 
     // coming soon (instructor, Dec 8, 2026): placeholders for labs to be built later, in build order
-    { slug: 'evaluate', ready: false, topic: 'supervised', title: 'Evaluation and overfitting lab',
-      tagline: 'Move a threshold, read the confusion matrix and watch overfitting appear.',
-      blurb: 'Move the decision threshold and read the confusion matrix, ROC and precision-recall curves; run k-fold cross-validation; drag a complexity slider to trace the bias-variance U-curve; and see how dropout and early stopping hold overfitting back.',
-      methods: ['threshold and confusion matrix', 'ROC curve', 'precision-recall curve', 'k-fold cross-validation', 'bias-variance trade-off', 'dropout', 'early stopping'],
+    { slug: 'evaluate', ready: true, topic: 'supervised', title: 'Evaluation and overfitting lab', uses: ['data'], scripts: ['js/widgets-ch04c.js'],
+      tagline: 'Move a threshold, compare models fairly and watch overfitting appear.',
+      blurb: 'Move the decision threshold and read the confusion matrix, ROC and precision-recall curves; run k-fold cross-validation; drag a complexity slider to trace the bias-variance U-curve; and see how dropout and early stopping hold overfitting back. Bring your own labels and scores.',
+      methods: ['threshold and confusion matrix', 'ROC curve', 'precision-recall curve', 'k-fold cross-validation', 'bias-variance trade-off', 'expected cost', 'one-standard-error rule', 'dropout', 'weight decay', 'early stopping'],
       notes: ['3.5', '4.4', '4.5', '4.12', '8.1', '8.2'],
-      thumb: SOON('blue', 'Evaluation') },
+      thumb: TH.evaluate() },
 
-    { slug: 'privacy', ready: false, topic: 'supervised', title: 'Privacy-preserving learning lab',
-      tagline: 'Train across clients without sharing data, and add noise with a privacy budget.',
-      blurb: 'Federated averaging (FedAvg) with clients whose data differ; the Laplace and Gaussian mechanisms with a privacy budget (epsilon) slider and a neighbouring-dataset toggle; and differentially private SGD (DP-SGD) with clipping and noise, with an optional membership-inference check.',
-      methods: ['federated averaging (FedAvg)', 'non-IID clients', 'differential privacy', 'Laplace and Gaussian mechanisms', 'DP-SGD', 'membership inference'],
-      notes: [],
-      thumb: SOON('slate', 'Privacy') },
+    { slug: 'privacy', ready: true, topic: 'supervised', title: 'Privacy-preserving learning lab', scripts: ['js/widgets-ch07c.js'],
+      tagline: 'Hide one person in the noise, and count what it costs.',
+      blurb: 'Release a noisy count and watch the privacy budget add up, average models from four clients that keep their data, and train a classifier with clipped, noisy gradients while an attacker guesses who was in the training data.',
+      methods: ['differential privacy', 'Laplace and Gaussian mechanisms', 'privacy budget', 'federated averaging (FedAvg)', 'non-IID clients', 'DP-SGD', 'membership inference'],
+      notes: ['7.8', '1.4'],
+      thumb: TH.privacy() },
 
-    { slug: 'rag', ready: false, topic: 'language', title: 'Retrieval and RAG lab',
-      tagline: 'Chunk and embed documents, search them, and see what goes into the prompt.',
-      blurb: 'Chunk and embed short documents, search an embedding map, choose the similarity and top-k, and see exactly what retrieval-augmented generation (RAG) puts into the prompt.',
-      methods: ['chunking', 'embeddings', 'cosine similarity', 'top-k retrieval', 'retrieval-augmented generation (RAG)'],
+    { slug: 'rag', ready: true, topic: 'language', title: 'Retrieval and RAG lab', scripts: ['js/widgets-ch13d.js'],
+      tagline: 'Follow an answer from the page to the prompt, and see where it gets lost.',
+      blurb: 'Split a handbook into chunks, search it by keywords or by meaning, and see exactly what retrieval-augmented generation (RAG) puts into the prompt. Then test two retrievers on 13 questions.',
+      methods: ['chunking', 'BM25', 'TF-IDF', 'latent semantic analysis (LSA)', 'hybrid search', 'recall@k and nDCG', 'retrieval-augmented generation (RAG)'],
       notes: ['13.3', '13.4'],
-      thumb: SOON('teal', 'Retrieval') },
+      thumb: TH.rag() },
 
-    { slug: 'sequence', ready: false, topic: 'deep', title: 'Sequence models lab',
+    { slug: 'sequence', ready: true, topic: 'deep', title: 'Sequence models lab', uses: ['data'],
       tagline: 'Unroll an RNN, LSTM or GRU step by step and watch its gates and gradients.',
-      blurb: 'Unroll a recurrent neural network (RNN), a long short-term memory (LSTM) or a gated recurrent unit (GRU) step by step; watch the gates and the gradient norms; and train on memory and sine-wave tasks.',
-      methods: ['recurrent neural network (RNN)', 'LSTM', 'GRU', 'gates', 'vanishing and exploding gradients', 'backpropagation through time'],
-      notes: ['9.2', '7.4'],
-      thumb: SOON('purple', 'Sequences') },
+      blurb: 'Unroll a recurrent neural network (RNN), a long short-term memory (LSTM) or a gated recurrent unit (GRU) step by step; watch the gates and the gradient norms; and train on a memory task, a sine wave or your own series.',
+      methods: ['recurrent neural network (RNN)', 'LSTM', 'GRU', 'gates', 'vanishing and exploding gradients', 'gradient clipping', 'backpropagation through time', 'time-series forecasting'],
+      notes: ['9.2', '7.4', '9.7'],
+      thumb: TH.sequence() },
 
-    { slug: 'agents', ready: false, topic: 'language', title: 'Agents and tool calling lab',
-      tagline: 'Run a plan, tool, observe loop and see what a broken tool or an injection does.',
-      blurb: 'A simulated agent loop: plan, call a tool, observe the result, repeat. Pick the tools it may use, then inject a tool error or a prompt injection and see how the agent copes.',
-      methods: ['agent loop', 'tool calling', 'planning', 'observations', 'tool errors', 'prompt injection'],
-      notes: ['13.5', '13.6', '13.7'],
-      thumb: SOON('orange', 'Agents') },
+    { slug: 'agents', ready: true, topic: 'language', title: 'Agents and tool calling lab',
+      tagline: 'Break a tool or hide an order in an email, and see what the agent does.',
+      blurb: 'Two rule-based agents get the same job and the same failure. Choose how each recovers, compare long jobs with the formula, and see which layer stops a hidden instruction. No language model runs.',
+      methods: ['agent loop', 'tool calling', 'schema check', 'recovery policies', 'reliability', 'prompt injection'],
+      notes: ['13.5', '13.6', '13.7', '1.9'],
+      thumb: TH.agents() },
 
-    { slug: 'fairness', ready: false, topic: 'supervised', title: 'Fairness and bias lab',
-      tagline: 'Compare error rates across groups with one threshold or one per group.',
-      blurb: 'Compare per-group error rates, demographic parity and equalized odds, and see what changes when you use one threshold for everyone or one threshold per group.',
-      methods: ['per-group error rates', 'demographic parity', 'equalized odds', 'group thresholds'],
-      notes: ['1.4'],
-      thumb: SOON('rose', 'Fairness') },
+    { slug: 'fairness', ready: true, topic: 'supervised', title: 'Fairness and bias lab', uses: ['data'], scripts: ['js/widgets-ch01.js'],
+      tagline: 'One threshold or one per group: see which error rates match and which cannot.',
+      blurb: 'Set thresholds for two groups, compare their error rates, find the most accurate rule under demographic parity, equal opportunity or equalized odds, and see why equal error rates can still mean unequal precision. Bring your own labels, scores and groups.',
+      methods: ['per-group error rates', 'demographic parity', 'equal opportunity', 'equalized odds', 'group thresholds'],
+      notes: ['1.4', '4.4'],
+      thumb: TH.fairness() },
 
-    { slug: 'graph', ready: false, topic: 'deep', title: 'Graph neural network lab',
+    { slug: 'graph', ready: true, topic: 'deep', title: 'Graph neural network lab', scripts: ['js/widgets-ch09.js'],
       tagline: 'Edit a small graph, step through message passing and train a node classifier.',
-      blurb: 'Edit a small graph, step through message passing layer by layer, train a node classifier, and see over-smoothing when the network gets too deep.',
+      blurb: 'Edit a small graph and watch each message, weight × value, add up. Train a graph network against one that cannot see the edges, then stack layers until the nodes look alike.',
       methods: ['graph neural network (GNN)', 'message passing', 'node classification', 'over-smoothing'],
       notes: ['9.3'],
-      thumb: SOON('green', 'Graphs') },
+      thumb: TH.graph() },
 
-    { slug: 'vaegan', ready: false, topic: 'generative', title: 'VAE and GAN lab',
-      tagline: 'Explore a VAE latent space and watch a GAN generator and discriminator compete.',
-      blurb: 'Deeper views of two generative models: the latent space of a variational autoencoder (VAE) with a beta slider and interpolation, and the generator and discriminator losses of a generative adversarial network (GAN) over training, with mode collapse.',
+    { slug: 'vaegan', ready: true, topic: 'generative', title: 'VAE and GAN lab', algos: ['generative'], scripts: ['js/play/vaegan-digits.js'],
+      tagline: 'See codes collapse and a generator forget clusters.',
+      blurb: 'Train a variational autoencoder (VAE) on small digits, change β and walk through its latent space. Then train two generative adversarial networks (GANs) side by side and count the clusters each one covers.',
       methods: ['VAE latent space', 'beta-VAE', 'latent interpolation', 'GAN losses', 'mode collapse'],
       notes: ['12.2', '12.3'],
-      thumb: SOON('gold', 'VAE and GAN') },
+      thumb: TH.vaegan() },
   ];
 })();

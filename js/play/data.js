@@ -7,7 +7,11 @@
                                 o.current = { name, text, spec } to reopen what the lab shows; o.onUse(built, meta).
                                 o.kind: 'class' (default), 'points' (no answer; groups optional) or 'target' (a number
                                 to predict, drawn as the vertical axis); see PGA.data.build. o.maxClasses (3).
-                                o.labels = { target, x }: the lab's own names for those two column pickers.
+                                o.labels = { target, x, group }: the lab's own names for the column pickers. With kind
+                                'target', labels.group turns the third picker into a group column (built.group), and
+                                o.rowOrder: true offers "row order" as x, chosen first (a series read top to bottom).
+                                o.placeholder: the example shown in the empty table box.
+                                o.samplesTitle: the heading over the samples, when they are not real data.
      PG.data.sample(s)        → fetches a sample's text
      PG.data.remember(slug, meta) / recall(slug) / forget(slug)
      PG.data.download(name, text)
@@ -115,7 +119,7 @@
       <label class="pg-note" for="${ids.ta}">Table text</label>
       <textarea class="pgd-ta" id="${ids.ta}" spellcheck="false" placeholder="sepal length,petal length,species&#10;5.1,1.4,setosa&#10;7.0,4.7,versicolor&#10;6.3,6.0,virginica"></textarea>
     </div>
-    <p class="pgd-st">or start from real data</p>
+    <p class="pgd-st">${esc(o.samplesTitle || 'or start from real data')}</p>
     <div class="pgd-samples">${(o.samples || []).map(s => `<button type="button" class="pgd-sm" data-s="${esc(s.id)}" aria-pressed="false"><b>${esc(s.name)}</b><span>${esc(s.about)}</span></button>`).join('')}</div>
     <p class="pgd-src"></p>
   </div>
@@ -146,9 +150,12 @@
     }
     // o.labels: a lab's own names for the columns it asks for, e.g. { target: 'Displacement', x: 'Time' }
     if (o.labels) { if (o.labels.target) $('label[for="' + ids.lab + '"]').textContent = o.labels.target; if (o.labels.x) $('label[for="' + ids.x + '"]').textContent = o.labels.x; }
+    const byGroup = kind === 'target' && !!(o.labels && o.labels.group);   // the third picker holds the group column
+    if (byGroup) { $('label[for="' + ids.y + '"]').textContent = o.labels.group; $('#' + ids.y).closest('.ctl').hidden = false; }
+    if (o.placeholder) $('.pgd-ta').placeholder = o.placeholder;
     const ta = $('.pgd-ta'), selL = $('#' + ids.lab), selX = $('#' + ids.x), selY = $('#' + ids.y), useB = $('.pgd-use'), rem = $('#' + ids.rem);
     const segScale = PG.ui.seg($('.pgd-scale'), { label: 'Scale of the axes', value: 'auto', options: [['auto', 'Automatic', 'Each axis fills the plane; principal components share one scale'], ['each', 'Fill each', 'Stretch each axis to fill the plane'], ['same', 'Same', 'One scale for both axes: keeps the true shape']], onChange: () => rebuild() });
-    $('.pgd-scale').replaceWith(segScale.el); segScale.el.classList.add('pgd-scale');
+    $('.pgd-scale').replaceWith(segScale.el); segScale.el.classList.add('pgd-scale'); segScale.el.hidden = kind === 'target';
     let table = null, cols = null, built = null, name = '', sampleId = null, text = '', keep = null, parseT = 0;
     rem.checked = !!(o.current && o.current.remembered);
 
@@ -172,10 +179,15 @@
       const nums = cols.filter(c => c.numeric);
       selL.innerHTML = kind === 'target' ? nums.map(c => opt(c)).join('')
         : (kind === 'points' ? '<option value="-1">(none)</option>' : '') + cols.map(c => opt(c, c.numeric ? `numbers, ${c.unique > 1000 ? 'many' : c.unique} values` : `${c.unique} values`)).join('');
-      selX.innerHTML = `<option value="pca">${kind === 'target' ? 'First principal component of the other number columns' : 'Principal components of all number columns'}</option>` + nums.map(c => opt(c)).join('');
+      selX.innerHTML = (o.rowOrder ? '<option value="row">Row order (top to bottom)</option>' : '') + `<option value="pca">${kind === 'target' ? 'First principal component of the other number columns' : 'Principal components of all number columns'}</option>` + nums.map(c => opt(c)).join('');
       if (kind === 'target' && !(spec && spec.label != null)) { const last = nums[nums.length - 1]; g.label = last ? last.i : null; g.x = nums.length > 1 ? nums[0].i : null; if (g.x === g.label) g.x = null; }
       if (kind === 'points' && !(spec && spec.label != null) && g.label == null) g.label = -1;
-      selY.innerHTML = nums.map(c => opt(c)).join('');
+      if (o.rowOrder && !(spec && spec.x != null)) g.x = 'row';
+      if (byGroup) {   // any column but the two others; start with a text column of a few values, else a number column with two to eight values
+        const few = cols.filter(c => c.unique >= 2 && c.unique <= 8 && c.i !== g.label && c.i !== g.x), pick = few.find(c => !c.numeric) || few[0];
+        selY.innerHTML = cols.map(c => opt(c, `${c.unique > 1000 ? 'many' : c.unique} values`)).join('');
+        g.y = spec && spec.group != null ? spec.group : pick ? pick.i : null;
+      } else selY.innerHTML = nums.map(c => opt(c)).join('');
       if (g.label != null) selL.value = g.label;
       if (g.x != null) selX.value = g.x; else selX.value = 'pca';
       if (g.y != null) selY.value = g.y;
@@ -185,11 +197,11 @@
     }
     function specNow() {
       const sc = segScale.get();
-      return { kind, label: +selL.value, x: selX.value === 'pca' ? 'pca' : +selX.value, y: +selY.value, keep: keep || undefined, maxClasses: o.maxClasses || 3, maxRows: o.maxRows || 300, seed: 1, scale: sc === 'auto' ? undefined : sc };
+      return { kind, label: +selL.value, x: selX.value === 'pca' || selX.value === 'row' ? selX.value : +selX.value, y: +selY.value, group: byGroup ? +selY.value : undefined, keep: keep || undefined, maxClasses: o.maxClasses || 3, maxRows: o.maxRows || 300, seed: 1, scale: sc === 'auto' ? undefined : sc };
     }
     function rebuild() {
       if (!table) return;
-      selY.disabled = selX.value === 'pca';
+      selY.disabled = selX.value === 'pca' && !byGroup;
       built = D.build(table, specNow());
       $('.pgd-out').innerHTML = built.error ? `<p class="pgd-err">${esc(built.error)}</p>` : '';
       useB.disabled = !!built.error;
@@ -207,7 +219,7 @@
       } else box.innerHTML = '';
       const msgs = (table.notes || []).concat(built.error ? [] : built.notes);
       if (!built.error) {
-        msgs.unshift(built.target ? `${built.X.length} points: ${built.axes[0].name} across, ${built.axes[1].name} up.`
+        msgs.unshift(built.target ? `${built.X.length} points: ${built.axes[0].name} across, ${built.axes[1].name} up.` + (built.group ? ` Groups from ${built.group.name}: ${built.group.levels.map((v, k) => `${v} (${built.group.counts[k]})`).join(', ')}.` : '')
           : built.unlabeled ? `${built.X.length} points, no groups.` + (built.full && built.full.names.length > 2 ? ` The lab also gets all ${built.full.names.length} number columns.` : '')
           : `${built.X.length} points in ${built.classes.length} ${kind === 'points' ? 'groups' : 'classes'}: ${built.classes.map((c, k) => `${kind === 'points' ? k + 1 : 'ABCDEFGH'[k]} = ${c} (${built.counts[k]})`).join(', ')}.`);
         if (built.pca) msgs.push(`PC1 mixes mostly ${top(built.pca, 0)}; PC2 mostly ${top(built.pca, 1)}. Both use every number column, each scaled to mean 0 and variance 1.`);
@@ -220,9 +232,9 @@
     function paintTable() {
       const tw = $('.pgd-tw');
       if (!table) { tw.innerHTML = ''; return; }
-      const L = +selL.value, X = selX.value === 'pca' ? -1 : +selX.value, Y = selX.value === 'pca' || kind === 'target' ? -1 : +selY.value;
+      const L = +selL.value, X = selX.value === 'pca' || selX.value === 'row' ? -1 : +selX.value, Y = byGroup ? +selY.value : selX.value === 'pca' || kind === 'target' ? -1 : +selY.value;
       const cl = i => (i === L ? 'r-lab' : i === X ? 'r-x' : i === Y ? 'r-y' : '');
-      const role = i => (i === L ? (kind === 'target' ? 'target' : kind === 'points' ? 'groups' : 'label') : i === X ? 'x₁' : i === Y ? 'x₂' : cols[i].numeric ? 'number' : 'text');
+      const role = i => (i === L ? (kind === 'target' ? 'target' : kind === 'points' ? 'groups' : 'label') : i === X ? 'x₁' : i === Y ? (byGroup ? 'group' : 'x₂') : cols[i].numeric ? 'number' : 'text');
       tw.innerHTML = `<table class="pgd-t"><thead><tr>${cols.map(c => `<th class="${cl(c.i)}" scope="col">${esc(c.name)}<i>${role(c.i)}${c.nMissing ? ' · ' + c.nMissing + ' missing' : ''}</i></th>`).join('')}</tr></thead><tbody>${table.rows.slice(0, 8).map(r => `<tr>${r.map((v, i) => `<td class="${cl(i)}">${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table>` + (table.rows.length > 8 ? `<p class="pg-note" style="padding:.3em .6em">… ${table.rows.length - 8} more rows</p>` : '');
     }
     function paintPreview() {
