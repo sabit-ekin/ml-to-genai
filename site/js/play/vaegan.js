@@ -237,7 +237,11 @@
       cv.forEach((c, j) => {
         const map = st.part === 'A' && j === 0, setZ = p => { const m = c.map; if (!m) return; stopWalk(); st.z = [m.v.ix(p.x), m.v.iy(p.y - m.top)].map(q => Math.max(-m.R, Math.min(m.R, q))); };
         offs.push(PG.pointer(c.el, {
-          down: p => map && c.map && p.y > c.map.top, drag: p => { setZ(p); refresh(true); }, up: () => { save(); insp.refresh(); },
+          down: p => {   // touch: only a press on the cross drags, so a swipe over the map still scrolls the page (a tap moves the cross)
+            if (!map || !c.map || p.y <= c.map.top) return false;
+            if (p.e.pointerType !== 'touch') return true;
+            const z = curZ(), m = c.map; return Math.hypot(m.v.X(z[0]) - p.x, m.v.Y(z[1]) + m.top - p.y) < 28;
+          }, drag: p => { setZ(p); refresh(true); }, up: () => { save(); insp.refresh(); },
           hover: p => { insp.hover(pick(j, p)); drawAll(); }, leave: () => { insp.hover(null); drawAll(); },
           click: p => {
             const s = pick(j, p); if (!s) return;
@@ -274,18 +278,20 @@
     const tw = (ctx, C, s, size, bold) => { ctx.font = `${bold ? 700 : 600} ${size}px ${C.font}`; return ctx.measureText(s).width; };
     const start = j => { const c = cv[j], f = c.fit(); f.ctx.clearRect(0, 0, f.w, f.h); return { c, ctx: f.ctx, w: f.w, h: f.h, C: PG.col() }; };
     const clsCol = (C, y) => [C.blue, C.orange, C.teal, C.purple, C.gold, C.rose, C.green, C.slate, C.ink, C.warn][y];
+    const TOUCH = matchMedia('(pointer: coarse)').matches;
     const tile = document.createElement('canvas'); tile.width = tile.height = 8;
     // an 8 x 8 image: 0 = page color, 1 = ink
     function paintPix(cx, x, y, img, C) { const d = cx.createImageData(8, 8), a = PG.rgb(C.surface), b = PG.rgb(C.ink); for (let j = 0; j < 64; j++) { const p = Math.max(0, Math.min(1, img[j])); for (let q = 0; q < 3; q++) d.data[4 * j + q] = a[q] + (b[q] - a[q]) * p; d.data[4 * j + 3] = 255; } cx.putImageData(d, x, y); }
-    function digit(ctx, img, x, y, s, C, stroke, lw) { paintPix(tile.getContext('2d'), 0, 0, img, C); ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(tile, x, y, s, s); ctx.restore(); ctx.strokeStyle = stroke || C.line; ctx.lineWidth = lw || 1; ctx.strokeRect(x, y, s, s); }
+    // the size is set again each time: without that, Safari draws every digit of one frame with the pixels written last
+    function digit(ctx, img, x, y, s, C, stroke, lw) { tile.width = tile.height = 8; paintPix(tile.getContext('2d'), 0, 0, img, C); ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(tile, x, y, s, s); ctx.restore(); ctx.strokeStyle = stroke || C.line; ctx.lineWidth = lw || 1; ctx.strokeRect(x, y, s, s); }
     const lookCache = new Map(), look = img => { let k = 0; for (let j = 0; j < 64; j++) k = (k * 31 + Math.round(img[j] * 4096)) | 0; if (!lookCache.has(k)) { if (lookCache.size > 400) lookCache.clear(); lookCache.set(k, A.nearest(img)); } return lookCache.get(k); };
 
     /* ---------- Part A pictures ---------- */
     function rangeOf(ev) { const m = ev.codes.map(c => Math.max(Math.abs(c.mu[0]), Math.abs(c.mu[1]))).sort((a, b) => a - b), q = m[Math.floor(0.985 * m.length)]; return RANGES.find(r => r >= q * 1.02) || RANGES[RANGES.length - 1]; }
     function drawMap() {
       const { c, ctx, w, h, C } = start(0), m = model(), top = 40, Rg = Math.max(rangeOf(m.ev), 3), v = PG.view({ x0: -Rg, x1: Rg, y0: -Rg, y1: Rg }, w, h - top, { equal: true, pad: 4 }), act = insp.active();
-      PG.text(ctx, `Codes of 200 held-out digits, β = ${m.beta}`, 9, 14, { C, size: 12.5, bold: true });
-      PG.text(ctx, w > 330 ? 'each drawn at its mean μ · drag anywhere to decode' : 'at their means μ · drag to decode', 9, 30, { C, size: 11.5, color: C.ink2 });
+      PG.text(ctx, `${w > 330 ? 'Codes of 200 held-out digits' : '200 held-out codes'}, β = ${m.beta}`, 9, 14, { C, size: 12.5, bold: true });
+      PG.text(ctx, TOUCH ? (w > 345 ? 'each drawn at its mean μ · drag the cross or tap to decode' : 'at their means μ · drag the cross or tap') : w > 330 ? 'each drawn at its mean μ · drag anywhere to decode' : 'at their means μ · drag to decode', 9, 30, { C, size: 11.5, color: C.ink2 });
       const pt = w > 345 ? 'prior, 86% inside' : 'prior', px = w - 9 - tw(ctx, C, pt, 11); PG.text(ctx, pt, px, 14, { C, size: 11, color: C.ink2 }); line(ctx, [[px - 22, 14], [px - 4, 14]], C.ink2, 1.3, [5, 4]);
       ctx.save(); ctx.translate(0, top); ctx.beginPath(); ctx.rect(0, 0, w, h - top); ctx.clip();
       if (st.grid) {
@@ -318,7 +324,7 @@
       digit(ctx, img, sx, 42, S, C, act && act.kind === 'z' ? C.ink : C.line, act && act.kind === 'z' ? 2.4 : 1);
       line(ctx, [[9, y1], [w - 9, y1]], C.line, 1);
       const col = clsCol(C, A.yte[st.i]), S2 = Math.min((w - 60) / 2, h - y1 - 58), ty = y1 + 36, xa = w / 2 - 17 - S2, xb = w / 2 + 17;
-      PG.text(ctx, `Selected: ${an(A.yte[st.i])}`, 9, y1 + 14, { C, size: 12.5, bold: true, color: col }); PG.text(ctx, `error ${fx(s.rec, 1)} · KL ${fx(s.kl)}`, w - 9, y1 + 14, { C, size: 11.5, align: 'right', color: C.ink2 });
+      PG.text(ctx, w > 236 ? `Selected: ${an(A.yte[st.i])}` : `Digit ${A.yte[st.i]}`, 9, y1 + 14, { C, size: 12.5, bold: true, color: col }); PG.text(ctx, `error ${fx(s.rec, 1)} · KL ${fx(s.kl)}`, w - 9, y1 + 14, { C, size: 11.5, align: 'right', color: C.ink2 });
       const on = act && act.kind === 'digit' && act.i === st.i;
       digit(ctx, x, xa, ty - 8, S2, C, on ? col : C.line, on ? 2.4 : 1); digit(ctx, m.v.decode(s.mu), xb, ty - 8, S2, C, on ? col : C.line, on ? 2.4 : 1);
       PG.arrow(ctx, w / 2 - 11, ty - 8 + S2 / 2, w / 2 + 11, ty - 8 + S2 / 2, { color: C.ink2, lw: 2, head: 6 });
