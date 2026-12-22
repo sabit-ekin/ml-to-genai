@@ -80,7 +80,9 @@
     mq.addEventListener ? mq.addEventListener('change', cb) : mq.addListener(cb);
     const mo = new MutationObserver(cb);
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class'] });
-    return () => { mq.removeEventListener ? mq.removeEventListener('change', cb) : mq.removeListener(cb); mo.disconnect(); };
+    const fs = document.fonts && document.fonts.addEventListener ? document.fonts : null;   // a canvas has to be painted again when its font arrives
+    if (fs) fs.addEventListener('loadingdone', cb);
+    return () => { if (fs) fs.removeEventListener('loadingdone', cb); mq.removeEventListener ? mq.removeEventListener('change', cb) : mq.removeListener(cb); mo.disconnect(); };
   }
   // while the page is being printed nothing starts to animate (widgets keep their complete state)
   const reducedMotion = () => document.documentElement.classList.contains('printing') || matchMedia('(prefers-reduced-motion: reduce)').matches;
