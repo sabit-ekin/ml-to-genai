@@ -5,7 +5,8 @@
      equalized odds; the ROC plane with what both groups can reach; the accuracy along the search (Run walks it); a table of
      what each criterion satisfies and costs. Equalized odds may need a lottery: rates there are expected rates.
    Part C, Why not all: the same TPR and FPR in both groups, different base rates, so different precision. Run draws people.
-   Modes (link parameter mx): Classic; Inside the math (block diagram with Replay); Guess first.
+   Modes (link parameter mx): Classic; Inside the math (block diagram with Replay); Detective (one score,
+     group A or B, all five rules of Part B side by side; it has no parts); Guess first.
    Your data (Parts A and B): a 0/1 outcome, a score and a group column.
    Channels: group A = blue, circle, solid line; group B = purple, square, dashed line. Positive outcome = orange,
    negative = teal, mistakes = hatched. */
@@ -15,6 +16,7 @@
   const MIXES = [
     ['classic', 'Classic', ''],
     ['pipe', 'Inside the math', 'A block diagram of the computation with the current numbers. Replay builds it one box at a time; click a box for its math.'],
+    ['detective', 'Detective', 'One person, five rules. Move the score and see under which rules the decision depends on the group.'],
     ['guess', 'Guess first', 'Make a guess, then the lab runs and shows whether you were right.']
   ];
   const CR = Object.keys(A.CRIT), KS = 100, CAP = 300;
@@ -42,12 +44,13 @@
       + '.fa-tab tbody tr{cursor:pointer}.fa-tab tbody tr:hover{background:color-mix(in srgb,var(--p-rose) 7%,var(--surface))}.fa-tab tbody tr.on{background:color-mix(in srgb,var(--p-rose) 14%,var(--surface));box-shadow:inset 4px 0 0 var(--p-rose)}'
       + '.fa-tab td{font-family:var(--mono);white-space:nowrap}.fa-tab td.ok{color:var(--good);font-weight:700}'
       + '.fa-tab button{all:unset;cursor:pointer;font:600 1em var(--ui);color:var(--ink);padding-left:.35em}.fa-tab button:focus-visible{outline:2px solid var(--p-blue);outline-offset:2px}'
+      + '.pg-stage.fa-mix.fa-det>.pg-cv{height:25em}.fa-dt tbody th,.fa-dt tbody td{height:1.95em;box-sizing:border-box}.fa-dt td{font-family:var(--ui)}.fa-dt td.diff{font-weight:700;color:var(--p-rose)}.fa-dt td.yes{font-weight:700}.fa-dh{margin:.1em 0 .5em;font:600 1.02em/1.4 var(--ui);text-align:center;min-height:1.4em}.fa-say{margin:.6em 0 0;min-height:4.4em}.fa-say+.pg-note{margin:.3em 0 0}'
       + '.fa-guess{min-height:22em}.fa-guess .pg-guess{padding:.4em}.fa-verdict{text-align:center;margin:.3em 0 0;min-height:5.6em}'
       + '.fa-guess .btn:disabled{opacity:.5;cursor:default}.fa-guess .btn[aria-pressed=true]{opacity:1;background:color-mix(in srgb,var(--c) 18%,var(--surface));font-weight:700}'
       + '.fa-verdict b.ok{color:var(--good)}.fa-verdict b.no{color:var(--warn)}'
       + '@media (max-width:760px){.pg-stage.fa-stage,.pg-stage.fa-stage.fa-B,.pg-stage.fa-mix{grid-template-columns:minmax(0,1fr);grid-template-rows:auto}'
       + '.pg-stage.fa-stage>.pg-cv,.pg-stage.fa-mix>.pg-cv{min-height:0;height:80vw}.pg-stage.fa-stage>.pg-cv.fa-tall,.pg-stage.fa-mix>.pg-cv.fa-tall{height:104vw}'
-      + '.fa-tw{padding:.3em}.fa-tab{font-size:.78em}.fa-tab th,.fa-tab td{padding:.4em .15em}.pg-stage.fa-mix:not(.fa-g)>.pg-dpanel{min-height:19.5em}.fa-guess{min-height:32em}.fa-verdict{min-height:11em}}';
+      + '.fa-tw{padding:.3em}.fa-tab{font-size:.78em}.fa-tab th,.fa-tab td{padding:.4em .15em}.pg-stage.fa-mix:not(.fa-g)>.pg-dpanel{min-height:19.5em}.pg-stage.fa-mix.fa-det>.pg-cv{height:88vw}.fa-dh{min-height:2.8em}.fa-say{min-height:10.5em}.fa-guess{min-height:32em}.fa-verdict{min-height:11em}}';
     document.head.appendChild(s);
   }
 
@@ -65,6 +68,8 @@
       rev: -1, guess: null, gObj: null, scored: false, score: { A: [0, 0], B: [0, 0], C: [0, 0] }, gq: { A: 0, B: 0, C: 0 }
     };
     if (st.lk) st.tb = st.ta;
+    st.s = num(Q.s, -1e9, 1e9, 0.55); st.back = null; let walk = -1;            // Detective: the score, the part to return to, the Run step
+    const detOn = () => st.mx === 'detective'; if (detOn()) { st.back = st.part; st.part = 'B'; }
     let dead = false, playT = 0, replayT = 0, EXT = null, extMsg = '', thrMsg = '';
     let cur = null, GG = null, dom = { lo: 0, hi: 1 }, sols = {}, trs = {}, hp = {};     // groups, guessing groups, score axis, solutions, search curves, hull points
     let sweep = -1, run = -1, gstep = -1, focusG = 'A';                                  // Part A sweep step, Part B search step (-1: finished), guess run, group that the keys move
@@ -109,6 +114,14 @@
     const selCr = PG.ui.select(gCr, { label: 'What must be equal?', value: st.cr, options: CR.map(c => [c, A.CRIT[c].name]), onChange: v => setCrit(v) });
     const noteCr = PG.ui.note(gCr, '', 'fa-n4');
 
+    /* Detective */
+    const gRunD = PG.ui.group(L.rail, 'Run · walk through the scores', { run: true });
+    const runD = PG.runner(gRunD, { playLabel: 'Walk', speeds: [['Slow', 0.2], ['Normal', 0.6], ['Fast', 2]], speed: 1, visible: vis,
+      step: () => { walk++; if (walk > KS) { walk = -1; return false; } return true; }, reset: () => { walk = -1; st.s = dom0(); }, toEnd: () => { walk = -1; }, draw: () => refreshD() });
+    const gOne = PG.ui.group(L.rail, 'The person');
+    const sS = PG.ui.slider(gOne, { label: 'Score', min: 0, max: 200, value: 0, map: v => dom.lo + v / 200 * (dom.hi - dom.lo), unmap: v => Math.round(200 * (v - dom.lo) / (dom.hi - dom.lo)), fmt: () => tx(walk < 0 ? st.s : curS()), onInput: v => setS(v) });      // built before curS exists
+    PG.ui.note(gOne, 'Only the score and the group are known. Drag the line in a picture to move the score.');
+
     /* the two groups (Parts A and B) */
     const gA = PG.ui.group(L.rail, 'Group A', { ab: 'A', color: 'blue' }), noteA = PG.ui.note(gA, '', 'fa-n3');
     const gB = PG.ui.group(L.rail, 'Group B', { ab: 'B', color: 'purple' }), noteB = PG.ui.note(gB, '', 'fa-n3');
@@ -139,8 +152,9 @@
     PG.ui.buttons(gTry, [{ label: 'New applicants', title: 'Draw other made-up people', onClick: () => { st.sd = st.sd % 999 + 1; runC.stop(); changedC(); } }]);
 
     function syncGroups() {
-      const g = guessing(), map = { A: [gRunA, gThr, gA, gB, gData], B: [gRunB, gCr, gA, gB, gData], C: [gRunC, gEq, gCA, gCB, gTry] }, on = new Set(g ? [map[st.part][0]] : map[st.part]);
-      [...new Set([].concat(map.A, map.B, map.C))].forEach(e => (e.hidden = !on.has(e)));
+      const g = guessing(), map = { A: [gRunA, gThr, gA, gB, gData], B: [gRunB, gCr, gA, gB, gData], C: [gRunC, gEq, gCA, gCB, gTry], D: [gRunD, gOne, gA, gB, gData] }, on = new Set(detOn() ? map.D : g ? [map[st.part][0]] : map[st.part]);
+      gPart.hidden = detOn();
+      [...new Set([].concat(map.A, map.B, map.C, map.D))].forEach(e => (e.hidden = !on.has(e)));
       metA.el.hidden = metB.el.hidden = metC.el.hidden = g;
       Object.keys(slG).forEach(k => (slG[k].el.hidden = own())); lvA.el.hidden = lvB.el.hidden = !own() || EXT.prep.levels.length < 3;
       PG.ui.retitle(gRunA, g ? 'Run · move B’s threshold' : 'Run · sweep the threshold');
@@ -148,16 +162,28 @@
 
     /* ---------- stage ---------- */
     let cv = {}, diag = null, tab = null, offs = [];
-    const LAY = { A: [['dens', 1], ['bars', 0], ['roc', 0]], B: [['plane', 0], ['search', 0]], C: [['mos', 1], ['bars', 0], ['ppv', 0]] };
-    const NAME = { dens: 'Score densities of both groups with the thresholds, and the confusion matrices', bars: 'Rates per group', roc: 'ROC curves of both groups', plane: 'ROC plane: what both groups can reach', search: 'Accuracy along the search', mos: 'Outcomes and decisions of both groups as areas', ppv: 'Precision against the base rate' };
-    const DRAW = { dens: drawDens, bars: drawBars, roc: drawRoc, plane: drawPlane, search: drawSearch, mos: drawMos, ppv: drawPpv };
+    const LAY = { A: [['dens', 1], ['bars', 0], ['roc', 0]], B: [['plane', 0], ['search', 0]], C: [['mos', 1], ['bars', 0], ['ppv', 0]], D: [['lanes', 0], ['near', 0]] };
+    const NAME = { dens: 'Score densities of both groups with the thresholds, and the confusion matrices', bars: 'Rates per group', roc: 'ROC curves of both groups', plane: 'ROC plane: what both groups can reach', search: 'Accuracy along the search', mos: 'Outcomes and decisions of both groups as areas', ppv: 'Precision against the base rate', lanes: 'Scores that each rule approves in each group', near: 'Chance of a positive outcome against the score' };
+    const DRAW = { dens: drawDens, bars: drawBars, roc: drawRoc, plane: drawPlane, search: drawSearch, mos: drawMos, ppv: drawPpv, lanes: drawLanes, near: drawNear };
     function buildStage() {
       offs.forEach(f => f()); offs = [];
       [...L.stage.children].forEach(c => { if (!c.classList.contains('pgd-ov')) c.remove(); });
-      L.stage.className = 'pg-stage ' + (st.mx === 'classic' ? 'fa-stage fa-' + st.part : 'fa-mix' + (guessing() ? ' fa-g' : ''));
+      L.stage.className = 'pg-stage ' + (st.mx === 'classic' ? 'fa-stage fa-' + st.part : 'fa-mix' + (guessing() ? ' fa-g' : detOn() ? ' fa-det' : ''));
       cv = {}; tab = null; diag = null;
-      LAY[st.part].forEach(([key, wide]) => {
-        const c = cv[key] = PG.canvas(L.stage, { label: NAME[key], cls: (wide ? 'fa-wide fa-tall' : ''), drag: key === 'dens' && !guessing() });
+      LAY[detOn() ? 'D' : st.part].forEach(([key, wide]) => {
+        const c = cv[key] = PG.canvas(L.stage, { label: NAME[key], cls: (wide ? 'fa-wide fa-tall' : ''), drag: detOn() || (key === 'dens' && !guessing()) });
+        if (detOn()) {       // both pictures share the score axis: press or drag to move the score, hover a strip for its rule
+          const inX = p => c.map && p.x > c.map.l - 8 && p.x < c.map.r + 8, rule = p => (key === 'lanes' && c.map ? CR.find((q, i) => p.y >= c.map.t + i * c.map.rh && p.y < c.map.t + (i + 1) * c.map.rh) : null);
+          offs.push(PG.pointer(c.el, {
+            down: p => inX(p) && (p.e.pointerType !== 'touch' || Math.abs(p.x - c.map.X(curS())) < 26), drag: p => setS(c.map.ix(p.x)), click: p => { if (inX(p)) setS(c.map.ix(p.x)); },
+            hover: p => { c.el.style.cursor = inX(p) ? 'ew-resize' : ''; const q = rule(p); insp.hover(q ? { kind: 'crit', id: q } : null); drawAll(); }, leave: () => { insp.hover(null); drawAll(); }
+          }));
+          const k = e => {
+            const d = { ArrowRight: 1, ArrowLeft: -1 }[e.key], v = { ArrowUp: -1, ArrowDown: 1 }[e.key]; if (d == null && (v == null || key !== 'lanes')) return; e.preventDefault();
+            if (d) setS(curS() + d * (dom.hi - dom.lo) / 200); else { const a = insp.pinned && insp.pinned.kind === 'crit' ? CR.indexOf(insp.pinned.id) : v > 0 ? -1 : CR.length; insp.pin({ kind: 'crit', id: CR[Math.max(0, Math.min(CR.length - 1, a + v))] }); refreshD(); }
+          };
+          c.el.addEventListener('keydown', k); offs.push(() => c.el.removeEventListener('keydown', k)); return;
+        }
         const dr = key === 'dens' && !guessing();
         offs.push(PG.pointer(c.el, {
           down: dr ? p => { const m = c.map; if (!m || p.x > m.r + 8) return false; focusG = rowAt(m, p.y); return Math.abs(p.x - m.X(thr(focusG))) < (p.e.pointerType === 'touch' ? 26 : 12); } : null,
@@ -202,11 +228,11 @@
     function buildG() {
       sols = {}; trs = {}; hp = {};
       cur = own() ? { A: EXT.pair.A, B: EXT.pair.B } : mkG();
-      dom = A.axis(cur.A, cur.B); st.ta = clampT(st.ta); st.tb = clampT(st.tb);
+      dom = A.axis(cur.A, cur.B); st.ta = clampT(st.ta); st.tb = clampT(st.tb); if (!(st.s >= dom.lo && st.s <= dom.hi)) st.s = dom0();
       gData.querySelector('.pg-gh').textContent = own() ? 'Rows' : 'Applicants';
     }
     const clampT = t => (Number.isNaN(t) ? (dom.lo + dom.hi) / 2 : Math.max(dom.lo, Math.min(dom.hi, t)));
-    function setScen(k) { const S = A.SCEN[k]; stopSweep(); run = -1; st.sc = k; st.d = 'made'; EXT = null; st.pa = S.A.base; st.pb = S.B.base; st.da = S.A.d; st.db = S.B.d; st.sh = S.B.share; st.ta = st.tb = 0.5; st.lk = true; thrMsg = ''; insp.pin(null); buildG(); syncA(); save(); refresh(); }
+    function setScen(k) { const S = A.SCEN[k]; stopSweep(); run = -1; st.sc = k; st.d = 'made'; EXT = null; st.pa = S.A.base; st.pb = S.B.base; st.da = S.A.d; st.db = S.B.d; st.sh = S.B.share; st.ta = st.tb = 0.5; st.s = 0.55; st.lk = true; thrMsg = ''; insp.pin(null); buildG(); syncA(); save(); refresh(); }
     function syncA() {
       segLk.set(st.lk ? '1' : '0', true); sTb.el.hidden = st.lk; sTa.el.querySelector('label').textContent = st.lk ? 'Threshold, both groups' : 'Threshold, group A';
       sTa.set(st.ta, true); sTb.set(st.tb, true); Object.keys(slG).forEach(k => slG[k].set(st[k], true)); selD.set(own() ? st.d : st.sc, true);
@@ -235,7 +261,7 @@
     }
     const resA = () => A.result(G().A, G().B, A.cut(thr('A')), A.cut(thr('B')));
     function changedA() { sTa.set(st.ta, true); sTb.set(st.tb, true); save(); refresh(); }
-    function refresh() { if (st.part === 'A') refreshA(); else if (st.part === 'B') refreshB(); else refreshC(); }
+    function refresh() { if (detOn()) refreshD(); else if (st.part === 'A') refreshA(); else if (st.part === 'B') refreshB(); else refreshC(); }
     function refreshA() { if (st.part !== 'A') return; paintRailA(); drawAll(); insp.refresh(); paintDiag(); }
     function paintRailA() {
       const r = resA(), w = W();
@@ -286,6 +312,73 @@
       if (tab._h !== html) { tab._h = html; tab.innerHTML = html; }
     }
 
+    /* ---------- Detective: one score, both groups, every rule ---------- */
+    // the opening score: 0.55 for the made-up groups; in a table the score where the group matters under the most rules, nearest to the middle
+    function dom0() {
+      const mid = (dom.lo + dom.hi) / 2; if (!own()) return 0.55; if (!okB()) return mid;
+      let best = mid, bn = -1; for (let i = 0; i <= 100; i++) { const s = mid + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (dom.hi - dom.lo) / 200, n = CR.filter(c => { const r = sol(c); return Math.abs(A.chance(r.polA, s) - A.chance(r.polB, s)) > 1e-6; }).length; if (n > bn) { bn = n; best = s; } } return best;
+    }
+    const curS = () => (walk >= 0 ? dom.lo + (dom.hi - dom.lo) * walk / KS : st.s), NEAR = 20;
+    function setS(v) { runD.stop(); walk = -1; const q = (dom.hi - dom.lo) / 200; st.s = clampT(dom.lo + Math.round((v - dom.lo) / q) * q); save(); refreshD(); }
+    const chances = c => { const r = sol(c), s = curS(); return [A.chance(r.polA, s), A.chance(r.polB, s)]; }, unlike = c => { const [a, b] = chances(c); return Math.abs(a - b) > 1e-6; };
+    const rangeTxt = c => { const r = sol(c), d = A.differ(r.polA, r.polB, dom.lo, dom.hi); return d.length ? d.map(q => `${tx(q.lo)} to ${tx(q.hi)}`).join(', ') : 'at no score'; };
+    function refreshD() {
+      if (!detOn() || !cur) return; const s = curS(), w = W(); sS.set(s, true);
+      const ok = okB(), n = ok ? CR.filter(unlike).length : 0;
+      runD.info(!ok ? 'Both groups need both outcomes.' : `Score ${tx(s)}: the group matters under ${n} of ${CR.length} rules.`);
+      ['A', 'B'].forEach(g => { (g === 'A' ? noteA : noteB).textContent = own() ? `${nameOf(g)}: ${G()[g].n} rows. Of the ${Math.min(NEAR, G()[g].n)} with the closest scores, ${pct(A.near(G()[g], s, NEAR), 0)} are positive.` : `With this score, ${pct(A.near(G()[g], s))} of group ${g} ${w.of}.`; PG.ui.retitle(g === 'A' ? gA : gB, 'Group ' + g + (own() ? ' · ' + nameOf(g) : '')); });
+      drawAll(); insp.refresh(); paintDiag();
+    }
+    function paintDet() {
+      const s = curS(), w = W(), ok = okB(), kb = document.activeElement && diag.contains(document.activeElement) ? document.activeElement.dataset.k : null;
+      const word = p => (p > 1 - 1e-9 ? w.Ap : p < 1e-9 ? w.Dn : `${pct(p, 0)} by lot`), cap = t => t[0].toUpperCase() + t.slice(1), pin = insp.pinned && insp.pinned.kind === 'crit' ? insp.pinned.id : null;
+      const rows = CR.map(c => { if (!ok) return `<tr><th scope="row">${A.CRIT[c].name}</th><td>–</td><td>–</td><td>–</td></tr>`; const [a, b] = chances(c), d = unlike(c); return `<tr data-k="${c}" class="${pin === c ? 'on' : ''}"><th scope="row"><button type="button" data-act="rule" data-k="${c}" aria-pressed="${pin === c}">${A.CRIT[c].name}</button></th><td${a ? ' class="yes"' : ''}>${cap(word(a))}</td><td${b ? ' class="yes"' : ''}>${cap(word(b))}</td><td${d ? ' class="diff"' : ''}>${d ? `Yes, for ${a > b ? 'A' : 'B'}` : 'No'}</td></tr>`; }).join('');
+      const pa = ok ? A.near(G().A, s, NEAR) : NaN, pb = ok ? A.near(G().B, s, NEAR) : NaN, up = ok ? CR.filter(c => { const [a, b] = chances(c); return a > b + 1e-6; }) : [], dn = ok ? CR.filter(c => { const [a, b] = chances(c); return b > a + 1e-6; }) : [];
+      const say = !ok ? 'One group has only one kind of outcome, so the rules cannot be compared.' : (up.length + dn.length === 0 ? 'At this score every rule treats A and B alike.' : up.length && dn.length ? `The same person does better as a member of A under ${up.length} rule${up.length > 1 ? 's' : ''} and as a member of B under ${dn.length}.` : `Where the group matters, it helps a member of ${up.length ? 'A' : 'B'}.`)
+        + ` ${pct(pa, 0) === pct(pb, 0) ? 'The score means about the same in both groups' : 'The score itself does not mean the same'}: ${pct(pa, 0)} of ${own() ? 'the closest rows in A are positive' : `A with this score ${w.of}`}, ${pct(pa, 0) === pct(pb, 0) ? 'and' : 'against'} ${pct(pb, 0)} in B.` + (own() ? '' : ' One threshold treats equal scores alike. The best threshold per group treats equal chances alike: it approves from 50% on.');
+      const html = `<p class="fa-dh">A person has the score ${tx(s)}. Does it matter whether they are in A or B?</p><table class="fa-tab fa-dt"><thead><tr><th scope="col">Best rule under each criterion</th><th scope="col">In group A</th><th scope="col">In group B</th><th scope="col">Does the group matter?</th></tr></thead><tbody>${rows}</tbody></table><p class="fa-say">${say}</p><p class="pg-note">In the strips: filled means ${w.ap}, hatched means by lot, and the thick line marks the scores where the group matters.</p>`;
+      if (diag._h !== html) { diag._h = html; diag.innerHTML = html; if (kb) { const b = diag.querySelector(`button[data-k="${kb}"]`); if (b) b.focus({ preventScroll: true }); } }
+    }
+    function drawLanes() {
+      const { c, ctx, w, h, C } = start('lanes', [0, 0, 0, 0]), l = 30, r = w - 12, t = 24, bot = h - 22, rh = (bot - t) / CR.length, X = v => l + (r - l) * (v - dom.lo) / (dom.hi - dom.lo), ix = x => dom.lo + (dom.hi - dom.lo) * (x - l) / (r - l), s = curS(), sel = insp.active();
+      title(ctx, C, `Scores each rule ${own() ? 'selects' : 'approves'}`, 10, 13); c.map = { l, r, t, rh, X, ix };
+      if (!okB()) { PG.text(ctx, 'A rate is undefined in one group.', w / 2, h / 2, { C, size: 12, align: 'center', color: C.ink2 }); return; }
+      const lh = Math.max(8, Math.min(15, (rh - 25) / 2));
+      CR.forEach((k, i) => {
+        const y = t + i * rh, q = sol(k); if (sel && sel.kind === 'crit' && sel.id === k) { ctx.fillStyle = PG.rgba(C.ink, 0.07); ctx.fillRect(4, y, w - 8, rh - 2); }
+        PG.text(ctx, A.CRIT[k].name, l, y + 9, { C, size: 11.5, bold: true });
+        [['A', q.polA], ['B', q.polB]].forEach(([g, pol], j) => {
+          const yy = y + 17 + j * (lh + 2), col = gcol(C, g); PG.marker(ctx, 18, yy + lh / 2, 4.2, j, col); ctx.fillStyle = PG.rgba(C.slate, 0.1); ctx.fillRect(l, yy, r - l, lh);
+          A.bands(pol).forEach(b => {
+            if (b.p < 1e-9) return; const x0 = X(Math.max(dom.lo, b.lo)), x1 = X(Math.min(dom.hi, b.hi)); if (x1 - x0 < 0.5) return; const full = b.p > 1 - 1e-9;
+            ctx.fillStyle = PG.rgba(col, full ? 0.5 : 0.12); ctx.fillRect(x0, yy, x1 - x0, lh);
+            if (!full) { ctx.save(); ctx.beginPath(); ctx.rect(x0, yy, x1 - x0, lh); ctx.clip(); hatch(ctx, x0, yy, x1, yy + lh, col, 7); ctx.restore(); }
+            ctx.save(); ctx.setLineDash(j ? [4, 2.5] : []); ctx.strokeStyle = col; ctx.lineWidth = 1.3; ctx.strokeRect(x0, yy, x1 - x0, lh); ctx.restore();
+          });
+        });
+        A.differ(q.polA, q.polB, dom.lo, dom.hi).forEach(d => { ctx.fillStyle = C.rose; ctx.fillRect(X(d.lo), y + 17 + 2 * lh + 4, Math.max(2, X(d.hi) - X(d.lo)), 3); });
+      });
+      const nk = nice(dom.lo, dom.hi); nk.v.forEach(v => tick(ctx, C, F(v, nk.d), X(v), bot + 11));
+      line(ctx, [[X(s), t - 4], [X(s), bot]], C.ink, 2);
+      c.el.setAttribute('aria-label', `Scores that each rule approves in each group. At score ${tx(s)}: ${CR.map(k => { const [a, b] = chances(k); return `${A.CRIT[k].name}, A ${pct(a, 0)}, B ${pct(b, 0)}`; }).join('; ')}. Left and right arrow keys move the score, up and down step through the rules.`);
+    }
+    function drawNear() {
+      const { c, ctx, w, h, C, b } = start('near', [38, 12, 28, 36]), X = v => b.l + (b.r - b.l) * (v - dom.lo) / (dom.hi - dom.lo), ix = x => dom.lo + (dom.hi - dom.lo) * (x - b.l) / (b.r - b.l), Y = v => b.b - (b.b - b.t) * v, s = curS();
+      title(ctx, C, own() ? `Share positive, ${NEAR} closest rows` : 'Chance to repay at each score', 10, 13); c.map = { l: b.l, r: b.r, X, ix };
+      [0, 0.25, 0.5, 0.75, 1].forEach(v => { line(ctx, [[b.l, Y(v)], [b.r, Y(v)]], v === 0.5 ? C.ink2 : C.line, 1, v === 0.5 ? [2, 3] : []); tick(ctx, C, 100 * v + '%', b.l - 5, Y(v), 'right'); });
+      const nk = nice(dom.lo, dom.hi); nk.v.forEach(v => tick(ctx, C, F(v, nk.d), X(v), b.b + 11)); tick(ctx, C, 'score', b.r, b.b + 25, 'right');
+      line(ctx, [[X(s), b.t], [X(s), b.b]], C.ink, 2);
+      ['A', 'B'].forEach((g, j) => { const q = G()[g], p = []; for (let i = 0; i <= 200; i++) { const v = dom.lo + (dom.hi - dom.lo) * i / 200; p.push([X(v), Y(A.near(q, v, NEAR))]); } line(ctx, p, gcol(C, g), 2.4, gdash(g)); });
+      const va = A.near(G().A, s, NEAR), vb = A.near(G().B, s, NEAR), left = X(s) > (b.l + b.r) / 2, hi = va >= vb, ya = Y(va), yb = Y(vb), gap = Math.max(0, 15 - Math.abs(ya - yb)) / 2;
+      [['A', va, ya + (hi ? -gap : gap)], ['B', vb, yb + (hi ? gap : -gap)]].forEach(([g, v, y], j) => { PG.marker(ctx, X(s), Y(v), 5.5, j, gcol(C, g), C.surface, 1.5); PG.text(ctx, `${g} ${pct(v, 0)}`, X(s) + (left ? -12 : 12), Math.max(b.t + 6, Math.min(b.b - 6, y)), { C, size: 12.5, bold: true, halo: true, align: left ? 'right' : 'left', color: gcol(C, g) }); });
+      c.el.setAttribute('aria-label', `Chance of a positive outcome at score ${tx(s)}: A ${pct(va, 0)}, B ${pct(vb, 0)}. Left and right arrow keys move the score.`);
+    }
+    function detCard() {
+      const s = curS(), q = G(); return card('Detective', `One person with the score ${tx(s)}`, 'rose', `The other views compare groups. Here one person asks: would the answer be the same if I belonged to the other group? A rule that makes some rate equal for the groups can still treat two people with the same score differently. The table lists the scores where that happens.`,
+        own() ? null : ['\\Pr(\\text{repay}\\mid s) = \\frac{\\pi f_1(s)}{\\pi f_1(s) + (1-\\pi) f_0(s)}', `\\text{A: } ${R3(A.posterior(q.A, s))},\\quad \\text{B: } ${R3(A.posterior(q.B, s))}`],
+        CR.map(c => [A.CRIT[c].name, rangeTxt(c)]), own() ? 'Click a rule for its card.' : 'π: the group’s base rate. f₁ and f₀: the score curves of those who would and would not repay. Click a rule for its card.');
+    }
+
     /* ---------- Part C: state ---------- */
     const parC = () => (guessing() ? (st.gObj || guessQ()).par : { tp: st.tp, fp: st.fp, qa: st.qa, qb: st.qb });
     const fullC = () => { const p = parC(); return { a: A.full({ base: p.qa }, p.tp, p.fp), b: A.full({ base: p.qb }, p.tp, p.fp) }; };
@@ -307,7 +400,7 @@
       partNote.textContent = { A: 'One score, two groups, one rule. Are the groups treated alike?', B: 'Pick what must be equal. The lab finds the most accurate rule and shows its price.', C: 'Give both groups the same error rates. Something else must differ.' }[st.part];
       syncGroups();
     }
-    function stopAll() { runA.stop(); runB.stop(); runC.stop(); clearTimeout(playT); stopReplay(); }
+    function stopAll() { runD.stop(); walk = -1; runA.stop(); runB.stop(); runC.stop(); clearTimeout(playT); stopReplay(); }
     function open() {
       st.rev = -1; st.guess = null; st.gObj = null; st.scored = false; sweep = -1; run = -1; gstep = -1; hp = {}; sols = {}; trs = {};
       if (guessing()) { GG = guessG(); dom = { lo: 0, hi: 1 }; nP = 0; } else { buildG(); nP = CAP; }
@@ -317,7 +410,11 @@
     function guessG() { const S = A.SCEN[st.part === 'B' ? guessQ().scen : 'sec']; return { A: A.norm(S.A), B: A.norm(S.B) }; }
     function leaveQ() { if (st.scored) st.gq[st.part]++; st.scored = false; }
     function setPart(v) { if (v === st.part) return; leaveQ(); stopAll(); insp.pin(null); st.part = v; syncPart(); open(); save(); }
-    function setMix(v) { leaveQ(); stopAll(); st.guess = null; insp.pin(null); st.mx = v; modeBar.set(v); grow.stick(v === 'classic'); if (v !== 'guess') buildG(); else GG = guessG(); syncPart(); open(); save(); }
+    // Detective has no parts: remember the part and come back to it
+    function setMix(v) {
+      leaveQ(); stopAll(); st.guess = null; insp.pin(null);      // this repaints the old view, so the part changes only after it
+      if (v === 'detective' && !detOn()) { st.back = st.part; st.part = 'B'; } else if (v !== 'detective' && detOn()) { st.part = st.back || 'A'; st.back = null; }
+ st.mx = v; modeBar.set(v); grow.stick(v === 'classic'); if (v !== 'guess') buildG(); else GG = guessG(); syncPart(); open(); save(); }
 
     /* ---------- drawing helpers ---------- */
     function drawAll() { if (!cur) return; Object.keys(cv).forEach(k => { if (cv[k].visible()) DRAW[k](); }); }
@@ -553,6 +650,7 @@
     function ab(r, k) { return `${pct(r.a[k])} / ${pct(r.b[k])}`; }      // hoisted: the Inspector calls idle() right away
     function idle() {
       if (!cur) return null;
+      if (detOn() && okB()) return detCard();
       if (guessing() && !(st.guess != null && st.scored)) return card('Guess first', 'Make a guess', 'rose', 'Pick an answer on the left. The lab then runs, shows the numbers and explains them. Every question uses made-up groups.');
       if (st.part === 'A') {
         const r = resA();
@@ -649,6 +747,7 @@
     function paintDiag() {
       if (!diag) return;
       if (guessing()) { paintGuess(); return; }
+      if (detOn()) { paintDet(); return; }
       const ord = order(), sel = insp.pinned && insp.pinned.kind === 'box' ? 'fa' + insp.pinned.id : null, D = PG.dg({ sel, dim: new Set(st.rev >= 0 ? ord.slice(st.rev + 1) : []), prefix: 'fa' });
       const lit = id => st.rev < 0 || ord.indexOf(id) <= st.rev, wire = (x1, y1, x2, y2, to) => D.edge(x1, y1, x2, y2, lit(to)), two = (r, k) => `A ${pts(r.a[k])} · B ${pts(r.b[k])}`;
       let s = '', label = '', note = ''; const y1 = 14, y2 = 100, ym = 57, H = 160;
@@ -676,6 +775,7 @@
       diag.innerHTML = `<div class="fa-bar"><button type="button" class="btn primary" data-act="replay">${replayT ? '<span aria-hidden="true">❚❚</span> Pause' : '<span aria-hidden="true">▶&#xFE0E;</span> Replay'}</button><button type="button" class="btn" data-act="prev" aria-label="Previous box">‹</button><button type="button" class="btn" data-act="next" aria-label="Next box">›</button><span>${rv}</span></div>` + D.svg(H, s, label) + `<p class="pg-note">${note}</p>`;
     }
     function onPanelBtn(e) {
+      if (detOn()) { const r = e.target.closest('tr[data-k]'); if (r) { insp.toggle({ kind: 'crit', id: r.dataset.k }); refreshD(); } return; }
       const btn = e.target.closest('[data-act]'); if (!btn) return;
       const ord = order(), act = btn.dataset.act;
       if (act === 'replay') {
@@ -771,7 +871,7 @@
     }
     // after a change of table or groups: start from the most accurate shared threshold, unless the link gives one
     function fresh(keep) {
-      run = -1; sweep = -1; thrMsg = ''; if (!keep) { st.lk = true; st.ta = st.tb = NaN; }
+      run = -1; sweep = -1; thrMsg = ''; if (!keep) { st.lk = true; st.ta = st.tb = st.s = NaN; }
       buildG(); if (!keep) { const t = A.solve('one', cur.A, cur.B).t; st.ta = st.tb = clampT(t); }
       insp.pin(null); syncA(); save(); refresh();
     }
@@ -796,7 +896,7 @@
     /* ---------- link ---------- */
     function save() {
       const d = (v, def) => (v === def ? null : v), S = A.SCEN[st.sc], m = !own(), n = (v, def) => (Math.abs(v - def) < 1e-9 ? null : +v.toFixed(4));
-      api.save({ p: d(st.part, 'A'), mx: d(st.mx, 'classic'), sc: d(st.sc, 'sec'), pa: m ? n(st.pa, S.A.base) : null, pb: m ? n(st.pb, S.B.base) : null, da: m ? n(st.da, S.A.d) : null, db: m ? n(st.db, S.B.d) : null, sh: m ? n(st.sh, S.B.share) : null,
+      api.save({ p: d(st.back || st.part, 'A'), s: detOn() && Math.abs(st.s - 0.55) > 1e-9 ? +st.s.toPrecision(6) : null, mx: d(st.mx, 'classic'), sc: d(st.sc, 'sec'), pa: m ? n(st.pa, S.A.base) : null, pb: m ? n(st.pb, S.B.base) : null, da: m ? n(st.da, S.A.d) : null, db: m ? n(st.db, S.B.d) : null, sh: m ? n(st.sh, S.B.share) : null,
         lk: st.lk ? null : 0, ta: m ? n(st.ta, 0.5) : +st.ta.toPrecision(6), tb: st.lk ? null : +st.tb.toPrecision(6), cr: d(st.cr, 'odds'), qa: d(st.qa, 0.2), qb: d(st.qb, 0.8), tp: d(st.tp, 0.8), fp: d(st.fp, 0.2), sd: d(st.sd, 1), d: m ? null : st.d, ga: m ? null : d(st.ga, 0), gb: m ? null : d(st.gb, 1) });
     }
 
@@ -811,6 +911,7 @@
 <ul><li><b>Part A, thresholds.</b> Drag the threshold line. Both groups face the same threshold until you choose <i>One per group</i>. The boxes on the right are the confusion matrices, the bars compare the rates, the receiver operating characteristic (ROC) curves show every threshold at once. <i>Sweep</i> moves the threshold from high to low and draws both curves.</li>
 <li><b>Part B, criteria.</b> Choose what must be equal, or click a row of the table. The lab finds the most accurate rule that keeps it equal. <i>Search</i> walks through the candidates. The green region of the ROC plane is what both groups can reach.</li>
 <li><b>Part C, why not all at once.</b> Both groups have the same error rates. Slide the base rates and watch the precision. <i>Draw</i> adds made-up people one by one.</li>
+<li><b>Detective.</b> One person has a score. The table shows what each rule of Part B decides if that person is in group A, and if they are in group B. Drag the score, or press <i>Walk</i>.</li>
 ${HAS_DATA ? '<li><b>Your data (Parts A and B).</b> A comma-separated values (CSV) table with an outcome (0 or 1), a score and a group column. It is read in your browser and never uploaded.</li>' : ''}</ul>
 <h2>Things to try</h2>
 <ul><li>Part A: at the shared threshold 0.5, press <i>Equal TPR</i>. The false positive rate of group B jumps from 23.8% to 48.6%. Then press <i>Equal FPR</i>: overall accuracy rises to 83.7%, and 48.6% of group B’s applicants who would repay are denied.</li>
@@ -818,6 +919,7 @@ ${HAS_DATA ? '<li><b>Your data (Parts A and B).</b> A comma-separated values (CS
 <li>Part B: compare the rows of the table. The best threshold per group is the most accurate rule and has the largest gap in the true positive rate, about 40 points. Equalized odds costs 8 to 9 points of accuracy, and group A’s accuracy pays for it.</li>
 <li>Part B: choose the source with the same score curves. One threshold now satisfies equalized odds and equal opportunity for free. Demographic parity does not come free: the true positive rates end up about 30 points apart.</li>
 <li>Part B: choose the source with the same base rate. The best threshold per group already gives demographic parity, and still the true positive rates are 15 points apart.</li>
+<li>Detective: keep the score at 0.55. One threshold approves the person in either group. The best threshold per group approves them only in A, and equal opportunity only in B. Move the score to 0.4: only equalized odds still looks at the group.</li>
 <li>Part C: press <i>Better model</i>. The precision gap falls from 44 to 16 points. Press <i>No false approvals</i>: it is 0.</li></ul>
 <h2>What is simplified</h2>
 <p>All groups are invented and have no link to real people. The made-up scores follow normal curves, and their rates are exact expected values, not counts. In a table the rates are counted on the same rows that choose the rule, so the best rule looks a little better than it will be on new people. A lottery gives expected rates; a real batch would scatter around them.</p>

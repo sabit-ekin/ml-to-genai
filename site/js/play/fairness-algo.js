@@ -21,6 +21,8 @@
        (normal scores) or the best corner (tables) is the global best.
      interior(g, f, r)    a point under a group's hull as a mixture of thresholds with the narrowest band decided by lot
      ppv, npv, people     Part C: same error rates, different base rates
+     differ(polA, polB, lo, hi)   Detective: the score ranges where the group changes the decision
+     near(g, s, k)        Detective: the share of positives at score s (normal scores), or among the k closest rows of a table
      prepare, csv         your table and the made-up ones */
 (function (root, factory) {
   const node = typeof module !== 'undefined' && module.exports;
@@ -97,6 +99,24 @@
   A.cut = t => [{ w: 1, t }];
   // the probability that a policy approves somebody with score s
   A.chance = (pol, s) => pol.reduce((q, c) => q + (s >= c.t ? c.w : 0), 0);
+  // Detective: the ranges [lo, hi) of scores where two policies treat the same score differently
+  A.differ = function (pa, pb, lo, hi) {
+    const cuts = [lo, hi].concat([...pa, ...pb].map(c => c.t).filter(t => t > lo && t < hi)).sort((a, b) => a - b), o = [];
+    for (let i = 0; i + 1 < cuts.length; i++) {
+      if (cuts[i + 1] - cuts[i] <= 1e-7 * (hi - lo)) continue;
+      const m = (cuts[i] + cuts[i + 1]) / 2; if (Math.abs(A.chance(pa, m) - A.chance(pb, m)) < 1e-6) continue;
+      const q = o[o.length - 1]; if (q && Math.abs(q.hi - cuts[i]) <= 2e-7 * (hi - lo)) q.hi = cuts[i + 1]; else o.push({ lo: cuts[i], hi: cuts[i + 1] });
+    }
+    return o;
+  };
+  // the share of positives near score s: exact for normal scores, counted on the k rows with the closest scores in a table
+  A.near = function (g, s, k) {
+    if (g.kind === 'norm') return A.posterior(g, s);
+    const r = g.srt || (g.srt = g.s.map((v, i) => [v, g.y[i]]).sort((a, b) => a[0] - b[0])), n = r.length; k = Math.min(k, n);
+    let i = 0, j = n; while (i < j) { const m = (i + j) >> 1; if (r[m][0] < s) i = m + 1; else j = m; }
+    let a = i, b = i; while (b - a < k) { if (b >= n || (a > 0 && s - r[a - 1][0] <= r[b][0] - s)) a--; else b++; }
+    let p = 0; for (let q = a; q < b; q++) p += r[q][1]; return p / k;
+  };
   // the same policy as bands of scores from the top: everyone in [lo, hi) is approved with probability p (thresholds fall along pol)
   A.bands = function (pol) { const o = []; let p = pol.reduce((s, c) => s + c.w, 0), hi = Infinity; pol.forEach(c => { if (c.t < hi) o.push({ lo: c.t, hi, p }); p -= c.w; hi = c.t; }); return o; };
   // area under the ROC curve

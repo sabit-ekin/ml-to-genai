@@ -231,3 +231,30 @@ def test_text_part_c(js):
     assert round(d(1, "push", "mean"), 2) == 2.06 and round(d(1, "push", "median"), 2) == 0.04
     assert d(2, "push", "trim", 1) > 3 and d(2, "push", "trim", 2) < 0.1 and d(2, "push", "median") < 0.1 and d(3, "push", "median") > 5
     assert d(0, "push", "median", h=0.6) > 3 * d(0, "push", "mean", h=0.6)      # the price of a robust rule when clients differ
+
+
+# ---------------- Showdown: every method on the same clients ----------------
+def test_showdown_ten_draws(js):
+    """the numbers in "Things to try", from single runs, and the tally against NumPy"""
+    r = js("""const o = { steps: 20, m: 8, mu: 0.1, beta: 0.7, rounds: A.ROUNDS }, L = []; for (let s = 1; s <= 10; s++) L.push(A.drawAll(A.makeA({ task: 'rings', alpha: 0.1, sizes: 'equal', seed: s }), o));
+      const D = A.makeA({ task: 'rings', alpha: 0.1, sizes: 'equal', seed: 1 }), h = A.runA(D, Object.assign({ alg: 'scaf' }, o)).hist; out = { L, t: A.tally(L), one: h[h.length - 1].acc, none: String(A.tally([]).avg.mean) };""")
+    v = {k: np.array([q[k] for q in r["L"]]) for k in ("avg", "prox", "scaf", "mom")}
+    top = np.max(list(v.values()), axis=0)
+    for k, x in v.items():
+        assert abs(r["t"][k]["mean"] - x.mean()) < 1e-12 and r["t"][k]["min"] == x.min() and r["t"][k]["best"] == int((x >= top - 1e-12).sum()), k
+    assert r["one"] == v["scaf"][0] and r["none"] == "NaN"
+    assert round(v["scaf"].mean(), 3) == 0.975 and round(v["avg"].mean(), 3) == 0.872 and r["t"]["scaf"]["best"] == 9, r["t"]
+
+
+def test_showdown_settle_gap_and_rules(js):
+    for h in (0.3, 1):
+        for alg, mu, steps in (("avg", 0, 20), ("prox", 1, 20), ("scaf", 0, 20), ("avg", 0, 1)):
+            o = json.dumps(dict(alg=alg, mu=mu, steps=steps, lr=0.3, rounds=4000))
+            gap, far = js(f"const P = A.makeB({h}), o = {o}, H = A.runB(P, o).hist; out = [A.settleGap(P, o), H[H.length - 1].gap]")
+            assert gap >= 0 and abs(gap - far) < 1e-6, (h, alg, steps, gap, far)
+    # the grid of Part C holds the same runs as the two-run view
+    r = js("""const c = A.makeC(1, 0.1), g = A.rules(c, 'push', 1), e = r => r.hist[r.hist.length - 1].d; let bad = 0;
+      A.RULE3.forEach(rule => [0, 1, 2, 3].forEach(b => { const q = A.runC({ clients: c, bad: b, kind: 'push', rule, cut: 1, seed: 1, secure: rule === 'mean' }); if (Math.abs(e(q) - e(g[rule][b])) > 1e-6) bad++; })); out = { bad, d: A.RULE3.map(k => g[k].map(e)) };""")
+    assert r["bad"] == 0, r
+    mean, median, trim = r["d"]
+    assert mean[0] < 0.2 and mean[1] > 1 and median[2] < 0.5 and median[3] > 1 and trim[1] < 0.5 and trim[2] > 1, r["d"]

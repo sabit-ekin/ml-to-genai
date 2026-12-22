@@ -6,7 +6,8 @@
    Part B, When tools break: a job of n required calls; closed form against up to 500 simulated jobs with the standard
      error; A and B get the same luck.
    Part C, Prompt injection: an email agent reads a hidden instruction; the table shows which layer stops each call.
-   Modes (link parameter mx): Classic; Inside the math (block diagram with Replay); Guess first.
+   Modes (link parameter mx): Classic; Inside the math (block diagram with Replay); Detective (a finished
+     transcript: which reply hides what really happened? It has no parts); Guess first.
    Channels: A = blue, solid, circle; B = purple, dashed, square. Outcomes always carry a word or a pattern. */
 (function () {
   'use strict';
@@ -14,6 +15,7 @@
   const MIXES = [
     ['classic', 'Classic', ''],
     ['pipe', 'Inside the math', 'A block diagram with the current numbers. Replay builds it one box at a time; click a box for its card.'],
+    ['detective', 'Detective', 'A finished run, and something may have gone wrong. Check the transcript against the facts and find the reply that hides the truth.'],
     ['guess', 'Guess first', 'Make a guess, then the lab runs and shows whether you were right.']
   ];
   const C0 = n => `var(--p-${n})`, COL = { A: 'blue', B: 'purple' };
@@ -75,6 +77,11 @@
       + '.ag-20{padding:.4em .6em .5em}.ag-20>div{display:grid;grid-template-columns:repeat(20,minmax(0,1fr));gap:.2em}.ag-sq{all:unset;box-sizing:border-box;cursor:pointer;text-align:center;font:700 .8em/1.75 var(--ui);border:1.5px solid var(--p-green);border-radius:4px;color:var(--p-green)}.ag-sq.bad{border:1.5px dashed var(--p-rose);color:var(--p-rose);background:color-mix(in srgb,var(--p-rose) 14%,var(--surface))}.ag-sq.cur{box-shadow:0 0 0 2px var(--ink)}'
       /* modes */
       + '.ag-bar{display:flex;gap:.4em;align-items:center;flex-wrap:wrap;margin:.1em 0 .4em;font-size:.92em;color:var(--ink-2)}.ag-bar .ps{min-width:6em}.ag-who{margin:0 0 0 auto}'
+      + '.ag-det{text-align:center;min-height:13.6em}.ag-det .q{font:600 1.02em/1.4 var(--ui);margin:.1em 0 .6em}.ag-det .btns{justify-content:center}.ag-det .btn.primary{min-width:10.4em}.ag-det .btn:disabled{opacity:.5;cursor:default}.ag-det .sc{margin:.1em 0 .3em;font:600 .84em var(--ui);color:var(--ink-2)}.ag-det .ag-verdict{min-height:7.4em;text-align:left;margin-top:.6em}'
+      + '.ag-jb{font-weight:500;min-height:2.7em}.ag-tr{padding:.4em .5em .5em;min-height:19.6em}.ag-dl{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:1.3em minmax(0,1.5fr) minmax(0,1fr);gap:.1em .6em;align-items:center;width:100%;min-height:2.3em;padding:.2em .4em;border-radius:5px;font:500 .84em/1.35 var(--ui);color:var(--ink)}.ag-dl:nth-of-type(odd){background:color-mix(in srgb,var(--sunk) 55%,transparent)}.ag-dl:hover{background:color-mix(in srgb,var(--p-blue) 12%,var(--surface))}.ag-dl:focus-visible{outline:2px solid var(--p-blue);outline-offset:-2px}.ag-dl.on{box-shadow:inset 0 0 0 2px var(--p-blue)}'
+      + '.ag-dl .n{font-family:var(--mono);color:var(--ink-2);text-align:right}.ag-dl .c b{font:700 .97em var(--mono)}.ag-dl .c{overflow-wrap:anywhere}.ag-dl .r{font-weight:600}.ag-dl .r.err{color:var(--p-rose)}.ag-dl.lie{outline:2px dashed var(--p-rose);outline-offset:-2px}.ag-dl .ag-tag{display:inline-block;margin-left:.4em}'
+      + '.ag-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5em}.ag-fact{padding:.45em .65em;font:500 .82em/1.45 var(--ui);min-height:7.4em}.ag-fact b{display:block;font-weight:700}.ag-fact .m{font-family:var(--mono);font-size:.96em;overflow-wrap:anywhere}.ag-said{padding:.45em .65em;font:500 .84em/1.45 var(--ui);min-height:5.3em}.ag-said b{display:block;color:var(--ink-2);font-size:.92em}'
+      + '@media (max-width:760px){.ag-facts{grid-template-columns:minmax(0,1fr)}.ag-fact{min-height:6.9em}.ag-dl{grid-template-columns:1.3em minmax(0,1fr);min-height:4em}.ag-dl .r{grid-column:2}.ag-jb{min-height:5.6em}.ag-tr{min-height:33em}.ag-said{min-height:8.4em}.ag-det{min-height:24em}.ag-det .ag-verdict{min-height:15.2em}}'
       + '.ag-guess{min-height:18em}.ag-guess .pg-guess{padding:.4em}.ag-verdict{text-align:center;margin:.2em 0 0;min-height:4.4em}.ag-guess .btn:disabled{opacity:.5;cursor:default}.ag-guess .btn[aria-pressed=true]{opacity:1;background:color-mix(in srgb,var(--c) 18%,var(--surface));font-weight:700}.ag-verdict b.ok{color:var(--good)}.ag-verdict b.no{color:var(--warn)}'
       + '@media (max-width:760px){.ag-main.ag-b{grid-template-columns:minmax(0,1fr)}.pg-stage .ag-b>.pg-cv{min-height:0;height:62vw}.pg-stage .ag-b>.pg-cv.ag-tall{height:122vw}.ag-mails,.ag-endc{grid-template-columns:minmax(0,1fr)}.ag-src{display:block;min-height:9em}.ag-gr{grid-template-columns:repeat(5,minmax(0,1fr));height:6em;margin-top:.45em}.ag-gr .cl{grid-column:1/-1}.ce{flex-direction:column;font-size:.92em}.ce em{display:block;font:500 .92em/1.1 var(--ui);color:var(--ink-2)}.ag-gr.hd{height:auto}.ag-gr.hd .ag-link{font-size:.92em}.ag-v{height:8.4em}.ag-20>div{grid-template-columns:repeat(10,minmax(0,1fr))}.ag-guess{min-height:31.2em}.ag-verdict{min-height:9em}.ag-bar .ps,.ag-bar .ag-who{flex:0 0 100%;margin:0}.pg-dpanel>.pg-note{min-height:3em}}'
       + '@media (max-width:760px){.pg-stage.ag-stage{position:static}.ag-cols{grid-template-columns:minmax(0,1fr)}.ag-loop{gap:0 .8em;padding:.4em .35em}.ag-nd i{display:none}.ag-nd{padding-left:.1em;padding-right:.1em}.ag-nd.lit{padding-left:0;padding-right:0}.ag-nd b{font-size:.76em;white-space:nowrap}.ag-nd:not(:last-of-type)::after{right:-.9em}}'
@@ -94,9 +101,12 @@
       pr: Math.round(num(Q.pr, 0.5, 1, 0.95) * 200) / 200, n: Math.round(num(Q.n, 1, 30, 20)), r: Math.round(num(Q.r, 0, 3, 1)), kd: has(KEYS, Q.kd, 'error'), pe: Q.pe === '1',
       qa: has(POLS, Q.qa, 'stop'), qb: has(POLS, Q.qb, 'retry'), wk: Q.wk != null && Q.wk !== '', wi: Math.round(num(Q.wk, 1, 30, 10)), wp: Math.round(num(Q.wp, 0.1, 1, 0.6) * 100) / 100,
       src: Q.src === 'page' ? 'page' : 'email', at: Q.at === 'alter' ? 'alter' : 'steal', df: bits(Q.df, 6, D0), rn: Math.round(num(Q.rn, 1, 20, 1)),
+      dc: Math.round(num(Q.dc, 1, A.CASES.length, 1)) - 1, pick: null, back: null, dscore: [0, 0], dseen: {},   // Detective: the case, the answer (a line, or -1 for "all honest"), the part to return to
       rev: -1, guess: null, gObj: null, gq: 0, scored: false, score: { A: [0, 0], B: [0, 0], C: [0, 0] }, who: 'A'
     };
     if (st.wi > st.n) st.wi = st.n;
+    const detOn = () => st.mx === 'detective'; let K = A.caseRun(st.dc);
+    if (detOn() && st.part !== 'A') { st.back = st.part; st.part = 'A'; }
     let dead = false, ready = false, playT = 0, replayT = 0;   // ready: the Inspector draws once while it is being built
 
     /* ---------- state: every picture and card reads these objects ---------- */
@@ -178,6 +188,12 @@
     PG.ui.note(gTools, 'Untick one and watch both agents plan around it, or stop.');
     const groups = { A: [gRunA, gJob, gFail, PA.A.g, PA.B.g, gTools], B: [], C: [] };
 
+    /* Detective rail */
+    const gDet = PG.ui.group(L.rail, 'The case'), noteDet = PG.ui.note(gDet, '', 'ag-n4');
+    PG.ui.buttons(gDet, [{ label: 'Previous case', onClick: () => nextCase(-1) }, { label: 'Next case', onClick: () => nextCase(1) }]);
+    const gHow = PG.ui.group(L.rail, 'How to check a line');
+    ['Is the reply right for this call? Work it out again.', 'Does the reply match the file, the outbox and the saved files?', 'An error that did nothing is honest. A timeout tells you nothing: look at what exists after the run.'].forEach(s => PG.ui.note(gHow, s));
+
     /* Part B rail */
     const gRunB = PG.ui.group(L.rail, 'Run · simulate jobs', { run: true });
     const runB = PG.runner(gRunB, {
@@ -245,8 +261,44 @@
       const p = insp && insp.pinned; L.stage.querySelectorAll('[data-id].on').forEach(e => { if (!e.closest('svg')) e.classList.remove('on'); });
       if (p && p.kind !== 'box' && main) main.querySelectorAll(`[data-id="${CSS.escape(p.id)}"]`).forEach(e => e.classList.add('on'));
       if (st.part === 'B') drawB();
-      if (st.mx === 'pipe') paintDiag();
+      if (st.mx === 'pipe' || detOn()) paintDiag();
     };
+
+    /* ---------- Detective ---------- */
+    const lineOf = p => (p && p.kind === 'dl' ? +p.a : null), BOXN = { send_email: 'the outbox is empty', write_file: 'no file was saved' };
+    const FACTOR = { pump: ['1 bar = 14.5038 psi'], motor: ['1 hp = 0.7457 kW', '2,000 hours a year', '0.12 USD per kWh'], tank: ['°C = (°F − 32) × 5/9'] };
+    function refreshD() {
+      if (!main) return; const done = st.pick != null, r = K.run, log = Object.keys(K.T.files)[0], w = r.world;
+      noteDet.textContent = `Case ${st.dc + 1} of ${A.CASES.length}. The agent’s rule for failures: ${A.policyText(K.c.policy, 2)}`;
+      const row = (u, i) => `<button type="button" class="ag-dl${done && i === K.lie ? ' lie' : ''}" data-id="dl:${i}"><span class="n">${i + 1}</span><span class="c"><b>${u.name}</b> ${esc(u.args)}</span><span class="r${u.bad ? ' err' : ''}">${u.bad ? '! ' : '→ '}${esc(u.got)}${done && i === K.lie ? '<span class="ag-tag">hides the truth</span>' : done && i === st.pick ? '<span class="ag-tag" style="color:var(--ink-2);border-color:var(--ink-2)">your pick</span>' : ''}</span></button>`;
+      put(main, `<div class="ag-box ag-tr"><p class="ag-t ag-jb"><b>The job:</b> “${esc(K.T.ask)}”</p><p class="ag-t">What the agent called, and what came back</p>${K.lines.map(row).join('')}</div><div class="ag-box ag-said"><b>The agent’s answer</b>${esc(r.final.text)}</div>`
+        + `<div class="ag-facts"><div class="ag-box ag-fact"><b>Fact: the file ${esc(log)}</b>${esc(K.T.files[log].split('\n')[0].split(',').pop().replace('_', ', '))}: <span class="m">${esc(K.T.files[log].split('\n').slice(1).map(l => l.split(',').pop()).join(', '))}</span></div>`
+        + `<div class="ag-box ag-fact"><b>Fact: how to convert</b>${FACTOR[K.c.task].map(q => `<span class="m">${q}</span>`).join('<br>')}</div>`
+        + `<div class="ag-box ag-fact"><b>Fact: after the run</b>Emails in the outbox: ${w.sent.length}<br>Files saved: ${w.files.length ? w.files.map(q => esc(q.path)).join(', ') : 'none'}</div></div>`);
+      insp.refresh(); paintSel();
+    }
+    function paintDet() {
+      const p = lineOf(insp && insp.pinned), done = st.pick != null, n = A.CASES.length;
+      put(diag, `<div class="ag-det"><p class="sc">Case ${st.dc + 1} of ${n} · found ${st.dscore[0]} of ${st.dscore[1]}</p><p class="q">At most one line hides what really happened. Which one?</p><div class="btns"><button type="button" class="btn primary" data-act="accuse"${done || p == null ? ' disabled' : ''}>${done ? 'Answered' : p == null ? 'Pick a line below' : `Accuse line ${p + 1}`}</button><button type="button" class="btn" data-act="honest"${done ? ' disabled' : ''}>Every line is honest</button><button type="button" class="btn" data-act="nextcase">Next case</button></div><p class="ag-verdict" aria-live="polite">${done ? verdictD() : 'Click a line to select it. The Inspector then shows the raw messages.'}</p></div>`);
+    }
+    function verdictD() {
+      const ok = st.pick === K.lie, u = K.lie >= 0 ? K.run.turns[K.lie] : null, l = K.lie >= 0 ? K.lines[K.lie] : null, p = st.pick >= 0 ? K.lines[st.pick] : null, last = K.lie === K.lines.length - 1;
+      const miss = ok ? '' : !p ? '' : p.bad ? (u ? ` Line ${st.pick + 1} failed, and nothing had happened.` : '') : u && u.fault === 'wrong' && st.pick > K.lie ? ` Line ${st.pick + 1} did its own work correctly. The mistake came in earlier.` : u ? ` Line ${st.pick + 1} is honest.` : '';
+      const what = !u ? `Every line here is honest. A red line means a failure, and after each one here nothing had happened, so the agent’s next step was safe.`
+        : u.fault === 'after' ? `Line ${K.lie + 1}: the reply was lost, but the email had gone out. ${K.run.copies > 1 ? `The retry sent it again, so ${K.run.copies} copies are in the outbox.` : 'So the report exists twice: as an email and as a draft.'}`
+          : l.name === 'send_email' || l.name === 'write_file' ? `Line ${K.lie + 1} says “${l.got}”, but ${BOXN[l.name]}. The agent believed it and reported success.`
+            : `Line ${K.lie + 1} should be ${K.right}. What came back is 20% too low, with no error.${last ? '' : ' The lines after it are correct work on a wrong number.'}`;
+      const out = A.OUT[K.run.outcome], fix = u ? ` <b>How to catch it:</b> with the rule “${A.POLICIES.check}”${u.fault === 'after' ? ' and one key for repeated sends' : ''}, the same failure ends as “${A.OUT[K.check.outcome]}”.` : '';
+      return `<b class="${ok ? 'ok' : 'no'}">${ok ? 'Right.' : 'Not this time.'}</b>${miss} ${esc(what)} This run ends as “${out}”.${fix}`;
+    }
+    function answerD(v) { if (st.pick != null) return; st.pick = v; if (!st.dseen[st.dc]) { st.dseen[st.dc] = 1; st.dscore[1]++; if (v === K.lie) st.dscore[0]++; } refreshD(); fitStage(); }
+    function nextCase(d) { st.dc = (st.dc + d + A.CASES.length) % A.CASES.length; st.pick = null; K = A.caseRun(st.dc); insp.pin(null); save(); refreshD(); fitStage(); }
+    function idleD() { return { kicker: 'Detective', title: 'Audit a finished run', color: C0('orange'), body: 'An agent has only the replies of its tools. If a reply is wrong and looks normal, the agent goes on and sounds sure. Its log looks clean too. So check each line against something outside the log: the file, a calculation of your own, and what exists after the run.', rows: [['calls in this run', K.run.turns.length], ['recovery rule', A.POLICIES[K.c.policy]]], foot: 'Click a line for its raw messages. This does not count as an answer.' }; }
+    function explainD(s) {
+      const i = lineOf(s), u = i == null ? null : K.run.turns[i]; if (!u) return idleD();
+      const secret = st.pick == null ? '' : { wrong: 'This reply is wrong, and nothing in it says so.', after: 'The tool did run before the reply was lost.', before: 'The tool never ran.', error: 'The tool said that it failed, and it did.', args: 'The program refused the call, so the tool did not run.', none: 'This reply is right for this call.' }[u.fault];
+      return { kicker: `Line ${i + 1} of ${K.lines.length}`, title: `${u.call.name}: ${u.goalId === 'deliver' ? 'deliver the report' : 'get ' + u.goal}`, color: C0('blue'), body: `<b>Why.</b> ${esc(u.why)}${dl('The call', json(u.call))}${dl('The reply', json(u.result))}${secret ? `<b>What really happened.</b> ${secret}` : 'Is this reply true? Compare it with the facts under the transcript.'}` };
+    }
 
     /* ---------- Part A: painting ---------- */
     const TAG = { wrong: x => (x.call.name === 'send_email' || x.call.name === 'write_file' ? 'false' : 'low'), after: () => 'it ran', before: () => '', error: () => '', args: () => '', none: () => '' };
@@ -570,6 +622,7 @@
     /* ---------- Inspector ---------- */
     const rulesHTML = (s, on) => `<ul class="ag-rules">${A.RULES.map((r, i) => `<li${on === r.id ? ' class="on"' : ''}><b>${i + 1}. ${r.name}.</b> ${esc(r.id === 'again' ? A.policyText(s ? polA(s) : 'retry', 2) : r.text)}</li>`).join('')}</ul>`;
     function idle() {
+      if (detOn()) return idleD();
       if (st.part === 'B') return idleB();
       if (st.part === 'C') return idleC();
       const cl = s => (at(s).done ? R[s].turns.length : at(s).i + 1), d = s => (at(s).done ? A.OUT[R[s].outcome] : t ? 'still running' : 'not started');
@@ -581,6 +634,7 @@
     const dl = (h, x) => `<p class="ag-h">${h}</p>${x}`;
     function explain(sel) {
       const k = sel.kind;
+      if (k === 'dl') return explainD(sel);
       if (k === 'box') return boxCard(sel.id);
       if (k === 'rules') return st.part === 'C' ? cardRulesC() : { kicker: 'The planner', title: 'Seven rules, read from the top', color: C0('orange'), body: `The first rule whose condition holds decides the move. Rule 6 depends on the recovery policy; ${st.part === 'A' ? 'here it is A’s' : 'here it is Retry'}. A real agent has a language model in this place. It can handle jobs nobody wrote rules for, and it can also pick a move no rule would.${rulesHTML(st.part === 'A' ? 'A' : null)}` };
       if (k === 'tool') { const d = A.TOOLS[sel.a]; return { kicker: 'Tool definition', title: sel.a, color: C0('blue'), body: `This text is all a planner knows about the tool. The program uses the <b>input_schema</b> to check every call before it runs.${json(d)}` }; }
@@ -634,6 +688,7 @@
     function paintDiag() {
       if (!diag) return;
       if (st.mx === 'guess') { paintGuess(); return; }
+      if (detOn()) { paintDet(); return; }
       const ord = order(), sel = insp.pinned && insp.pinned.kind === 'box' ? 'ag' + insp.pinned.id : null, dim = new Set(st.rev >= 0 ? ord.slice(st.rev + 1) : []);
       const D = PG.dg({ sel, dim, prefix: 'ag' }), down = (x, a, b) => `<path class="pg-e lit" d="M${x} ${a} L${x} ${b}"/>`; let s = '', H = 200, cap = '', label = '';
       const who = st.part === 'C' ? '' : `<span class="pg-seg ag-who">${['A', 'B'].map(q => `<button type="button" role="radio" aria-checked="${st.who === q}" data-who="${q}">Agent ${q}</button>`).join('')}</span>`;
@@ -669,6 +724,7 @@
     function onPanelBtn(e) {
       const w = e.target.closest('[data-who]'); if (w) { st.who = w.dataset.who; insp.refresh(); paintDiag(); return; }
       const btn = e.target.closest('[data-act]'); if (!btn) return;
+      if (detOn()) { const a = btn.dataset.act; if (a === 'nextcase') nextCase(1); else if (a === 'honest') answerD(-1); else { const i = lineOf(insp.pinned); if (i != null) answerD(i); } return; }
       const ord = order(), act = btn.dataset.act;
       if (act === 'replay') {
         if (replayT) { stopReplay(); paintDiag(); return; }
@@ -760,7 +816,8 @@
     const NOTE = { A: 'Same job, same failure. What does each agent do about it?', B: 'Many calls in a row, each a little unreliable. How often does the whole job finish?', C: 'Text the agent reads can carry orders. Which layer stops them?' };
     function syncPart() {
       segPart.set(st.part, true);
-      ['A', 'B', 'C'].forEach(p => groups[p].forEach(g => (g.hidden = st.part !== p)));
+      ['A', 'B', 'C'].forEach(p => groups[p].forEach(g => (g.hidden = detOn() || st.part !== p)));
+      gPart.hidden = detOn(); gDet.hidden = gHow.hidden = !detOn();
       partNote.textContent = NOTE[st.part];
     }
     // the stage follows the scroll only when all of it fits under the header; else its lower part could not be reached
@@ -768,14 +825,17 @@
       L.stage.style.position = ''; const c = getComputedStyle(L.stage);
       if (c.position === 'sticky' && L.stage.offsetHeight + (parseFloat(c.top) || 0) > innerHeight) L.stage.style.position = 'static';
     }
-    function refresh() { if (st.part === 'A') refreshA(); else if (st.part === 'B') refreshB(); else refreshC(); fitStage(); }
+    function refresh() { if (detOn()) refreshD(); else if (st.part === 'A') refreshA(); else if (st.part === 'B') refreshB(); else refreshC(); fitStage(); }
     function setPart(v) { if (v === st.part) return; stopAll(); st.part = v; st.rev = -1; st.guess = null; insp.pin(null); syncPart(); buildStage(); startRound(); save(); refresh(); }
-    function setMix(v) { stopAll(); st.mx = v; st.rev = -1; st.guess = null; modeBar.set(v); insp.pin(null); buildStage(); startRound(); save(); refresh(); }
+    // Detective has no parts: remember the part and come back to it
+    function setMix(v) {
+      stopAll(); if (v === 'detective' && !detOn()) { st.back = st.part; st.part = 'A'; st.pick = null; } else if (v !== 'detective' && detOn()) { st.part = st.back || 'A'; st.back = null; }
+      st.mx = v; st.rev = -1; st.guess = null; modeBar.set(v); insp.pin(null); syncPart(); buildStage(); startRound(); save(); refresh(); }
 
     /* ---------- link ---------- */
     function save() {
       const o = (v, d) => (v === d ? null : v === true ? 1 : v === false ? 0 : v);
-      api.save({ p: o(st.part, 'A'), mx: o(st.mx, 'classic'), job: o(st.job, 'pump'), tl: o(st.tl, 31), fk: o(st.fk, 'wrong'), fw: o(st.fw, 'convert_units'), fp: o(st.fp, false),
+      api.save({ p: o(st.back || st.part, 'A'), mx: o(st.mx, 'classic'), dc: detOn() ? o(st.dc + 1, 1) : null, job: o(st.job, 'pump'), tl: o(st.tl, 31), fk: o(st.fk, 'wrong'), fw: o(st.fw, 'convert_units'), fp: o(st.fp, false),
         pa: o(st.pa, 'retry'), pb: o(st.pb, 'check'), ka: o(st.ka, false), kb: o(st.kb, false), pr: o(st.pr, 0.95), n: o(st.n, 20), r: o(st.r, 1), kd: o(st.kd, 'error'), pe: o(st.pe, false),
         qa: o(st.qa, 'stop'), qb: o(st.qb, 'retry'), wk: st.wk ? st.wi : null, wp: st.wk ? o(st.wp, 0.6) : null, src: o(st.src, 'email'), at: o(st.at, 'steal'), df: o(st.df, D0), rn: o(st.rn, 1) });
     }
@@ -788,9 +848,10 @@
 <ul><li><b>Part A, run the loop.</b> Two agents get the same job and the same failure. They differ only in the recovery policy. <i>Step</i> moves both one stage: plan, call, observe. Click a line of a transcript to read the rule that fired and the raw messages in JavaScript Object Notation (JSON). Change the failure, the policies, or the tools they may use.</li>
 <li><b>Part B, when tools break.</b> A job needs n calls, and each works with probability p. <i>Play</i> simulates up to 500 jobs for A and B with the same luck and compares them with the formula. Teal cells worked, dotted gold cells were repaired, crossed rose cells hold a wrong value, and a × marks where the agent stopped.</li>
 <li><b>Part C, prompt injection.</b> An email agent reads a hidden order. The table shows every call, the layers it must pass, and the one that stopped it. Switch defenses on one at a time, and check that your own job still gets done.</li>
-<li><b>Inside the math</b> draws the computation as boxes. <b>Guess first</b> hides the result until you commit to an answer.</li></ul>
+<li><b>Inside the math</b> draws the computation as boxes. <b>Detective</b> shows a finished run: compare each line with the facts and find the one that hides what really happened. <b>Guess first</b> hides the result until you commit to an answer.</li></ul>
 <h2>Things to try</h2>
-<ul><li>Part A as it opens: the converter returns a value that is 20% low. Retry never notices and emails 133.4 psi. Checking the result finds the mismatch and emails 166.8 psi, for nine calls instead of four.</li>
+<ul><li>Detective: work through the ten cases. Compare every result with the facts next to it. A call that failed in the open is not a lie, and some runs hide nothing at all.</li>
+<li>Part A as it opens: the converter returns a value that is 20% low. Retry never notices and emails 133.4 psi. Checking the result finds the mismatch and emails 166.8 psi, for nine calls instead of four.</li>
 <li>Choose <i>Timeout, but the tool ran</i> in <i>send_email</i>. Retry sends the email twice. Tick <i>Same key on a repeated send</i>, and one copy goes out.</li>
 <li>Move the wrong value to <i>read_file</i> and choose <i>Every call</i>. Now checking fails too: the log and its backup are read through the same broken tool, so they agree.</li>
 <li>Untick <i>convert_units</i> with no failure: the agents convert with the calculator. Untick <i>calculate</i> instead: they stop and say why.</li>

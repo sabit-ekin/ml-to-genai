@@ -283,3 +283,37 @@ def test_claims_in_the_text(js):
     assert len(r["better"]["polA"]) == 1 and pts(r["better"]["acc"]) > 88
     # Part C: 95% / 5% error rates shrink the precision gap of base rates 20% and 80%, they do not close it
     assert abs(js("out = A.ppv(.8,.95,.05) - A.ppv(.2,.95,.05)") - 0.161) < 1e-3 and abs(js("out = A.ppv(.8,.8,.2) - A.ppv(.2,.8,.2)") - 0.441) < 1e-3
+
+
+# ---------------- Detective: one score, both groups, every rule ----------------
+def test_near_is_bayes_and_the_closest_rows(js):
+    for g, G in (("a", NA), ("b", NB)):
+        s = np.linspace(0, 1, 41)
+        m0, m1, sd, p = G
+        f1, f0 = p * norm.pdf(s, m1, sd), (1 - p) * norm.pdf(s, m0, sd)
+        assert np.allclose(js(f"{SEC} out = {json.dumps(s.tolist())}.map(q => A.near({g}, q, 20))"), f1 / (f1 + f0), atol=1e-9)
+    y, s = rows(3, 150, 0.4, 0.4, 0.6, 0.15, 6)        # six digits: no ties, so the 20 closest rows are one set
+    for q in np.linspace(s.min() - 0.1, s.max() + 0.1, 37):
+        k = np.argsort(np.abs(s - q), kind="stable")[:20]
+        assert abs(js(f"out = A.near({table(y, s, 0.5)}, {q}, 20)") - y[k].mean()) < 1e-12, q
+    assert abs(js("out = A.near(A.table([1, 0, 1], [1, 2, 3], 0.5), 9, 20)") - 2 / 3) < 1e-12      # fewer rows than asked for
+
+
+def test_differ_against_a_grid(js):
+    y1, s1 = rows(5, 160, 0.5, 0.4, 0.6, 0.15, 2); y2, s2 = rows(6, 120, 0.3, 0.42, 0.55, 0.15, 2)
+    grids = [f"{SEC}", "const a = A.norm(A.SCEN.same.A), b = A.norm(A.SCEN.same.B);", "const a = A.norm(A.SCEN.equal.A), b = A.norm(A.SCEN.equal.B);", f"const a = {table(y1, s1, 0.5)}, b = {table(y2, s2, 0.5)};"]
+    for G in grids:
+        for c in ("one", "free", "dp", "eo", "odds"):
+            r = js(f"{G} const x = A.axis(a, b), r = A.solve('{c}', a, b), d = A.differ(r.polA, r.polB, x.lo, x.hi); let bad = 0; for (let i = 0; i <= 5000; i++) {{ const s = x.lo + (x.hi - x.lo) * (i + 0.5) / 5001, u = Math.abs(A.chance(r.polA, s) - A.chance(r.polB, s)) > 1e-6; if (u !== d.some(q => s >= q.lo && s < q.hi)) bad++; }} out = {{ bad, d }};")
+            assert r["bad"] <= 2 and (c != "one" or r["d"] == []), (G[:40], c, r)
+
+
+def test_detective_claims(js):
+    at = lambda s: js(f"{SEC} out = Object.keys(A.CRIT).map(c => {{ const r = A.solve(c, a, b); return [A.chance(r.polA, {s}), A.chance(r.polB, {s})]; }});")
+    one, free, dp, eo, odds = at(0.55)
+    assert one == [1, 1] and free == [1, 0] and dp == [1, 1] and eo == [0, 1] and round(odds[0], 2) == 0.41 and odds[1] == 1
+    assert [abs(a - b) > 1e-6 for a, b in at(0.4)] == [False] * 4 + [True]
+    # "The best threshold per group treats equal chances alike: it approves from 50% on"
+    for sc_ in ("sec", "same", "equal"):
+        for g in "AB":
+            assert abs(js(f"const g = A.norm(A.SCEN.{sc_}.{g}), r = A.solve('free', A.norm(A.SCEN.{sc_}.A), A.norm(A.SCEN.{sc_}.B)); out = A.near(g, r.pol{g}[0].t, 20)") - 0.5) < 1e-9

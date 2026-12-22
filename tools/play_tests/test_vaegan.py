@@ -225,3 +225,35 @@ def test_no_nan_at_the_ends(js):
       for (const a of [-800, 0, 800]) { const q = A.lossesAt(a); ok('a ' + a, { d: q.D, l: q.lossD, n: q.ns.loss, m: q.mm.loss }); }
       out = { bad, zero: String(A.dStar(0, 0)), empty: A.cover([[9, 9]]).covered };""")
     assert r["bad"] == [] and r["zero"] == "NaN" and r["empty"] == 0, r
+
+
+# ---------------- Showdown: a VAE on the ring of the GANs ----------------
+def test_ring_vae_gradient(js):
+    r = js("""const run = A.ringVae({ seed: 2, s: 0.15 }); run.advance(40); const pts = [[1.4, 0.2], [-0.9, 1.1], [0.1, -1.5]], eps = [[0.3, -1.1], [-0.6, 0.2], [1.4, 0.8]];
+      const total = () => pts.reduce((q, x, i) => q + run.lossAt(x, eps[i]).loss, 0), h0 = total(), nets = [run.E, run.Dn];
+      nets.forEach(N => N.params().forEach(([w, g]) => g.fill(0))); pts.forEach((x, i) => run.lossAt(x, eps[i], true));
+      const g0 = nets.map(N => N.params().map(([w, g]) => [...g])); let worst = 0, n = 0, big = 0;
+      nets.forEach((N, a) => N.params().forEach(([w], b) => { for (let i = 0; i < w.length; i += 7) { const o = w[i], h = 1e-5; w[i] = o + h; const up = total(); w[i] = o - h; const dn = total(); w[i] = o;
+        worst = Math.max(worst, Math.abs((up - dn) / 2 / h - g0[a][b][i]) / (1 + Math.abs(g0[a][b][i]))); big = Math.max(big, Math.abs(g0[a][b][i])); n++; } }));
+      out = { h0, worst, n, big, parts: pts.map((x, i) => { const q = run.lossAt(x, eps[i]); return { x, e: eps[i], mu: q.mu, lv: q.lv, m: q.mean, rec: q.rec, kl: q.kl, z: q.z }; }) };""")
+    # the loss of each point from its definition, in NumPy
+    for q in r["parts"]:
+        mu, lv, m, x = (np.array(q[k]) for k in ("mu", "lv", "m", "x"))
+        assert np.allclose(q["z"], mu + np.exp(lv / 2) * q["e"]) and abs(q["rec"] - ((x - m) ** 2).sum() / (2 * 0.15 ** 2)) < 1e-9
+        assert abs(q["kl"] - 0.5 * (mu ** 2 + np.exp(lv) - 1 - lv).sum()) < 1e-9
+    assert abs(r["h0"] - sum(q["rec"] + q["kl"] for q in r["parts"])) < 1e-9
+    # the gradient of encoder and decoder against central differences
+    assert r["worst"] < 1e-5 and r["n"] > 150 and r["big"] > 0.1, (r["worst"], r["n"], r["big"])
+
+
+def test_showdown_claims(js):
+    """as it opens (start 1): the VAE covers 8 with fewer than half near, the balanced GAN 8 with about 75%, the strong discriminator 3 with over 80%"""
+    r = js("""const v = [1, 2, 3, 4, 5].map(s => { const q = A.ringVae({ seed: s }); q.advance(3000); const e = q.snaps[120]; return { c: e.covered, n: e.near, it: e.it, loss: e.rec + e.kl, first: q.snaps[1].rec + q.snaps[1].kl }; });
+      const g = ['even', 'strong'].map(k => { const q = A.ganRun(Object.assign({ seed: 1 }, A.PRESETS[k])); q.advance(3000); return { c: q.snaps[120].covered, n: q.snaps[120].near }; });
+      const wide = A.ringVae({ seed: 1, s: 0.3 }); wide.advance(3000); const again = A.ringVae({ seed: 1 }); again.advance(1000); again.advance(2000);
+      out = { v, g, wide: wide.snaps[120].near, same: again.snaps[120].near };""")
+    assert r["v"][0]["c"] == 8 and 0.4 < r["v"][0]["n"] < 0.48 and r["v"][0]["it"] == 3000, r["v"]
+    # GAN training magnifies the last digits of each browser's exp and log, so the text gives no exact share for the GANs
+    assert [q["c"] for q in r["g"]] == [8, 3] and 0.7 < r["g"][0]["n"] < 0.8 < r["g"][1]["n"] < 0.88, r["g"]
+    assert all(q["c"] == 8 and q["n"] < 0.55 and q["loss"] < q["first"] / 3 for q in r["v"]), r["v"]
+    assert r["wide"] < 0.35 and r["same"] == r["v"][0]["n"]

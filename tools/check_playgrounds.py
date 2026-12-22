@@ -13,7 +13,8 @@ tools/play_tests/test_<slug>.py: functions named test_* that get a bridge `js` a
 A = the lab's algorithm module and M = site/js/play/pgmath.js; the code ends by assigning `out`,
 which comes back as Python data (JSON). The math the Inspector shows is read from these same objects.
 """
-import importlib.util, json, os, subprocess, sys, glob, traceback
+import importlib.util, json, os, subprocess, sys, glob, time, traceback
+from concurrent.futures import ProcessPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PLAY = os.path.join(ROOT, "site", "js", "play")
@@ -31,27 +32,40 @@ def bridge(slug):
     return js
 
 
+MODS = {}
+
+
+def load(f):
+    if f not in MODS:
+        spec = importlib.util.spec_from_file_location("t_" + os.path.basename(f)[5:-3], f)
+        MODS[f] = importlib.util.module_from_spec(spec); spec.loader.exec_module(MODS[f])
+    return MODS[f]
+
+
+def one(job):
+    """run one test in a worker process: its name, the error message (None when it passes) and the seconds it took"""
+    f, slug, name = job
+    t = time.time()
+    try:
+        getattr(load(f), name)(bridge(slug))
+        return slug, name, None, time.time() - t
+    except Exception as e:
+        return slug, name, str(e) if isinstance(e, AssertionError) else traceback.format_exc(), time.time() - t
+
+
 def main():
     want = sys.argv[1:]
-    files = sorted(glob.glob(os.path.join(ROOT, "tools", "play_tests", "test_*.py")))
-    total = failed = 0
-    for f in files:
-        slug = os.path.basename(f)[5:-3]
-        if want and slug not in want:
-            continue
-        spec = importlib.util.spec_from_file_location("t_" + slug, f)
-        mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
-        js = bridge(slug)
-        for name in sorted(n for n in dir(mod) if n.startswith("test_")):
-            total += 1
-            try:
-                getattr(mod, name)(js)
-                print(f"  ok    {slug}.{name}")
-            except Exception as e:
-                failed += 1
-                msg = str(e) if isinstance(e, AssertionError) else traceback.format_exc()
-                print(f"  FAIL  {slug}.{name}: {msg}")
-    print(f"\n{total - failed} of {total} checks passed")
+    files = [(f, os.path.basename(f)[5:-3]) for f in sorted(glob.glob(os.path.join(ROOT, "tools", "play_tests", "test_*.py")))]
+    jobs = [(f, slug, n) for f, slug in files if not want or slug in want for n in sorted(dir(load(f))) if n.startswith("test_")]
+    total, failed, times = len(jobs), 0, []
+    workers = max(1, min(8, (os.cpu_count() or 2) // 2))          # half of the cores at most
+    with ProcessPoolExecutor(workers) as pool:                     # results come back in the order of the jobs
+        for slug, name, msg, sec in pool.map(one, jobs):
+            failed += msg is not None
+            times.append((sec, f"{slug}.{name}"))
+            print(f"  ok    {slug}.{name}" if msg is None else f"  FAIL  {slug}.{name}: {msg}", flush=True)
+    print("\nslowest: " + ", ".join(f"{n} {s:.0f} s" for s, n in sorted(times, reverse=True)[:3]))
+    print(f"{total - failed} of {total} checks passed")
     sys.exit(1 if failed or not total else 0)
 
 

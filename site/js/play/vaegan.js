@@ -5,7 +5,8 @@
    Part B, Generator against discriminator: two generative adversarial networks (GANs), A and B, trained on the same ring of
      eight clusters from the same starting weights. D's surface, both losses, D(real) and D(fake), and clusters covered.
      Every 25 steps a snapshot is kept, so any earlier step can be shown again.
-   Modes (link parameter mx): Classic; Inside the math (block diagram with Replay); Guess first.
+   Modes (link parameter mx): Classic; Inside the math (block diagram with Replay); Showdown (a VAE and the two GANs
+     of Part B on the same ring, from the same noise; it has no parts); Guess first.
    Training runs in short time slices (startJob), so the page never freezes. */
 (function () {
   'use strict';
@@ -13,6 +14,7 @@
   const MIXES = [
     ['classic', 'Classic', ''],
     ['pipe', 'Inside the math', 'A block diagram of the computation with the current numbers. Replay builds it one box at a time; click a box for its math.'],
+    ['showdown', 'Showdown', 'A VAE and two GANs learn the same ring of eight clusters and draw from the same noise. Who covers everything, and who draws clean samples?'],
     ['guess', 'Guess first', 'Make a guess, then the lab trains and shows whether you were right.']
   ];
   const LRS = [1e-4, 2e-4, 3e-4, 5e-4, 1e-3, 2e-3, 3e-3, 5e-3, 1e-2, 2e-2], BOX = { x0: -2.15, x1: 2.15, y0: -2.15, y1: 2.15 };
@@ -37,7 +39,11 @@
       + '.vg-guess{min-height:21em}.vg-guess .pg-guess{padding:.4em}.vg-verdict{text-align:center;margin:.3em 0 0;min-height:4.8em}'
       + '.vg-guess .btn:disabled{opacity:.5;cursor:default}.vg-guess .btn[aria-pressed=true]{opacity:1;background:color-mix(in srgb,var(--c) 18%,var(--surface));font-weight:700}'
       + '.vg-verdict b.ok{color:var(--good)}.vg-verdict b.no{color:var(--warn)}'
-      + '@media (max-width:760px){.vg-bar>span{flex-basis:100%}.pg-stage.vg-a,.pg-stage.vg-b,.pg-stage.vg-mix,.pg-stage.vg-mix.vg-mb{grid-template-columns:minmax(0,1fr);grid-template-rows:auto}'
+      + '.pg-stage.vg-mix.vg-sd>.pg-cv{height:24em}'
+      + '.vg-t{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.vg-t th,.vg-t td{padding:.34em .45em;text-align:right;border-bottom:1px solid var(--line)}.vg-t thead th{font-size:.86em;font-weight:600;color:var(--ink-2);line-height:1.25;vertical-align:bottom}.vg-t th:first-child{text-align:left}'
+      + '.vg-t td.best{font-weight:700;background:color-mix(in srgb,var(--good) 14%,transparent)}.vg-m{font:inherit;font-weight:700;color:var(--ink);background:none;border:0;padding:.15em .1em;cursor:pointer;display:inline-flex;align-items:center;gap:.45em;text-align:left}.vg-m svg{width:1em;height:1em;flex:none}.vg-m:hover,.vg-m[aria-pressed=true]{text-decoration:underline;text-underline-offset:.2em}'
+      + '.vg-say{min-height:6.1em;margin:.55em 0 0}.vg-say .pg-note{margin-top:.45em}.vg-say .btn:disabled{opacity:.6;cursor:default}'
+      + '@media (max-width:760px){.vg-t th,.vg-t td{padding:.34em .25em}.vg-t .hs{display:none}.vg-say{min-height:11.5em}.vg-bar>span{flex-basis:100%}.pg-stage.vg-a,.pg-stage.vg-b,.pg-stage.vg-mix,.pg-stage.vg-mix.vg-mb{grid-template-columns:minmax(0,1fr);grid-template-rows:auto}'
       + '.pg-stage>.pg-cv.vg-map,.pg-stage.vg-mix>.pg-cv.vg-map{min-height:0;height:98vw}.pg-stage>.pg-cv.vg-dec,.pg-stage.vg-mix>.pg-cv.vg-dec{min-height:0;height:88vw}'
       + '.pg-stage>.pg-cv.vg-strip,.pg-stage.vg-mix>.pg-cv.vg-strip{min-height:0;height:44vw}.pg-stage>.pg-cv.vg-low,.pg-stage.vg-mix>.pg-cv.vg-low{min-height:0;height:62vw}.pg-stage>.pg-cv.vg-strip.vg-low{height:46vw}'
       + '.vg-guess{min-height:29.4em}.vg-verdict{min-height:8.5em}.pg-stage.vg-mix>.pg-dpanel{min-height:22em}}';
@@ -59,11 +65,16 @@
       beta: near(Q.b, A.BETAS, 1), s: whole(Q.s, 1, 99, 1), i: whole(Q.i, 0, NT - 1, DEF.i), P: whole(Q.fp, 0, NT - 1, DEF.P), Q: whole(Q.fq, 0, NT - 1, DEF.Q), t: num(Q.t, 0, 1, 0.5),
       z: Q.zx != null && Q.zy != null && isFinite(+Q.zx) && isFinite(+Q.zy) ? [num(Q.zx, -40, 40, 0), num(Q.zy, -40, 40, 0)] : null, grid: Q.gr !== '0',
       a: cfgIn('pa', 'even', 'a'), b: cfgIn('pb', 'strong', 'b'), sb: whole(Q.sb, 1, 99, 1), cv: Q.cv === 'out' ? 'out' : 'loss', k: null, goal: A.STEPS, sh: Q.sh === 'A' ? 'A' : 'B', fi: whole(Q.f, 0, 999, 7),
+      vs: near(Q.vs, A.RV.list, A.RV.s), sy: Q.sy === 'near' ? 'near' : 'cov', back: null,   // Showdown: the VAE's output noise, the curve shown, and the part to return to
       rev: -1, guess: null, gObj: null, scored: false, score: { A: [0, 0], B: [0, 0] }, gq: { A: 0, B: 0 }
     };
     let dead = false, coarse = false /* while something moves, D's surface is computed on a coarser grid */, replayT = 0, walkT = 0, job = null, jobT = 0, lastPaint = 0, lastInsp = 0;
     const bank = A.epsBank(NT, 5), models = new Map();      // Part A: one model for each β, all from the same start and the same images in the same order
     let R = { A: null, B: null };                            // Part B: the two runs
+    let V = null;                                            // Showdown: the VAE on the ring
+    const sdOn = () => st.mx === 'showdown', SDN = { V: ['gold', 2, [2, 4], 'VAE'], A: ['blue', 0, [], 'GAN A'], B: ['purple', 1, [7, 4], 'GAN B'] }, WHO = ['V', 'A', 'B'];
+    if (sdOn() && st.part === 'A') { st.back = 'A'; st.part = 'B'; }
+    const live = () => (sdOn() && V ? [R.A, R.B, V] : [R.A, R.B]), itMin = () => Math.min(...live().map(r => r.it)), mkV = () => { V = A.ringVae({ seed: st.sb, s: st.vs }); };
 
     /* ---------- Part A state ---------- */
     function record(m) { m.ev = m.v.evaluate(A.Xte, bank); m.ver++; m.hist.push({ ep: m.v.ep, rec: m.ev.rec, kl: m.ev.kl }); }
@@ -77,9 +88,9 @@
     const cfg = ab => (ab === 'A' ? st.a : st.b);
     const presetOf = c => Object.keys(A.PRESETS).find(k => ['loss', 'lrG', 'lrD', 'kD'].every(q => A.PRESETS[k][q] === c[q])) || 'own';
     const mkRun = ab => { R[ab] = A.ganRun(Object.assign({ seed: st.sb }, cfg(ab))); };
-    const lastK = () => Math.min(R.A.snaps.length, R.B.snaps.length) - 1, curK = () => (st.k == null ? lastK() : Math.max(0, Math.min(lastK(), st.k)));
+    const lastK = () => Math.min(...live().map(r => r.snaps.length)) - 1, curK = () => (st.k == null ? lastK() : Math.max(0, Math.min(lastK(), st.k)));
     const snap = ab => R[ab].show(curK());
-    if (st.part === 'A') model(); else { mkRun('A'); mkRun('B'); }
+    if (st.part === 'A') model(); else { mkRun('A'); mkRun('B'); if (sdOn()) mkV(); }
 
     /* ---------- training in short slices, so the page stays responsive ---------- */
     function stopJob() { clearTimeout(jobT); job = null; }
@@ -97,7 +108,7 @@
     }
     const trainVae = (m, goal) => () => { if (m.v.ep < goal && m.v.step()) record(m); return m.v.ep < goal; };
     function openVae(done) { const m = model(); if (m.v.ep >= OPEN) { refresh(); done && done(); return; } startJob(trainVae(m, OPEN), done); }
-    function tickGan() { const g = Math.min(A.CAP, st.goal), r = R.A.it <= R.B.it ? R.A : R.B; if (r.it < g) r.advance(5); return R.A.it < g || R.B.it < g; }
+    function tickGan() { const g = Math.min(A.CAP, st.goal), r = live().reduce((a, b) => (b.it < a.it ? b : a)); if (r.it < g) r.advance(5); return itMin() < g; }
     function openGan(done) { startJob(tickGan, done); }
 
     /* ---------- layout and rail ---------- */
@@ -135,7 +146,7 @@
     const gRunB = PG.ui.group(L.rail, 'Run · train both GANs', { run: true });
     const runB = PG.runner(gRunB, { playLabel: 'Train', stepLabel: '25 steps', speeds: [['Slow', 0.1], ['Normal', 0.4], ['Fast', 1]], speed: 1,
       step: () => { if (blocked()) return false; if (job) { stopJob(); st.goal = Math.max(R.A.it, R.B.it); } st.k = null; st.goal = Math.min(A.CAP, Math.max(R.A.it, R.B.it) + A.EVERY); st.goal -= st.goal % A.EVERY; while (tickGan()); return st.goal < A.CAP; },
-      reset: () => { if (blocked()) return; stopJob(); st.k = null; st.goal = 0; mkRun('A'); mkRun('B'); },
+      reset: () => { if (blocked()) return; stopJob(); stopReps(); st.k = null; st.goal = 0; mkRun('A'); mkRun('B'); V = null; if (sdOn()) mkV(); },
       toEnd: () => { if (blocked()) return; st.k = null; st.goal = Math.min(A.CAP, Math.max(R.A.it, R.B.it) < A.STEPS ? A.STEPS : A.CAP); openGan(); }, draw: () => refresh(runB.playing()), done: () => refresh(), visible: vis });
     const metB = PG.ui.metrics(gRunB, ['Covered A', 'Covered B', 'Near a cluster A', 'Near a cluster B']);
     const sK = PG.ui.slider(gRunB, { label: 'Step shown', min: 0, max: 1, value: 1, fmt: v => int(v * A.EVERY), onInput: v => { runB.stop(); st.k = v >= lastK() ? null : v; refresh(true); }, onChange: () => refresh() });
@@ -148,11 +159,14 @@
       return { g, sync() { sel.set(presetOf(c), true); seg.set(c.loss, true); lg.set(c.lrG, true); ld.set(c.lrD, true); kd.set(c.kD, true); } };
     };
     const UA = ganGrp('A', 'blue'), UB = ganGrp('B', 'purple');
+    const gVae = PG.ui.group(L.rail, 'VAE'); L.rail.insertBefore(gVae, UA.g);
+    sl(gVae, 'Noise s added to its output', A.RV.list, st.vs, v => { st.vs = v; runB.stop(); stopJob(); stopReps(); st.k = null; st.goal = Math.max(A.STEPS, R.A.it, R.B.it); mkV(); save(); openGan(); });
+    PG.ui.note(gVae, 'The VAE says: a point is my drawing plus noise. Each real cluster has a spread of 0.08.', 'vg-n2');
     const gSeed = PG.ui.group(L.rail, 'Start');
     const noteSeed = PG.ui.note(gSeed, '', 'vg-n2');
     PG.ui.buttons(gSeed, [{ label: 'New start', title: 'Other starting weights and other random numbers, the same for A and B', onClick: () => { st.sb = st.sb % 99 + 1; rebuildB(); } }]);
 
-    const groups = { A: [gRunA, gBeta, gWalk, gSel, gView], B: [gRunB, UA.g, UB.g, gSeed] };
+    const groups = { A: [gRunA, gBeta, gWalk, gSel, gView], B: [gRunB, gVae, UA.g, UB.g, gSeed] };
     const NOTES = { A: 'A variational autoencoder (VAE) squeezes 64 pixels into 2 numbers and rebuilds the digit from them.', B: 'Two generative adversarial networks (GANs) learn the same ring of eight clusters.' };
 
     /* ---------- changes ---------- */
@@ -174,8 +188,8 @@
       walkT = requestAnimationFrame(f); paintWalk();
     }
     const paintWalk = () => { bWalk.innerHTML = walkT ? '<span aria-hidden="true">❚❚</span> Pause' : '<span aria-hidden="true">▶&#xFE0E;</span> Replay'; };
-    function cfgChanged(ab) { runB.stop(); stopJob(); if (st.mx === 'guess') { st.guess = null; } else st.goal = Math.max(A.STEPS, R[ab === 'A' ? 'B' : 'A'].it); st.k = null; mkRun(ab); syncB(); save(); if (st.mx === 'guess') { paintGuess(); refresh(); } else openGan(); }
-    function rebuildB() { runB.stop(); stopJob(); st.k = null; st.goal = A.STEPS; mkRun('A'); mkRun('B'); syncB(); save(); if (st.mx === 'guess') { st.guess = null; refresh(); paintDiag(); } else openGan(); }
+    function cfgChanged(ab) { runB.stop(); stopJob(); stopReps(); if (st.mx === 'guess') { st.guess = null; } else st.goal = Math.max(A.STEPS, R[ab === 'A' ? 'B' : 'A'].it); st.k = null; mkRun(ab); syncB(); save(); if (st.mx === 'guess') { paintGuess(); refresh(); } else openGan(); }
+    function rebuildB() { runB.stop(); stopJob(); stopReps(); st.k = null; st.goal = A.STEPS; mkRun('A'); mkRun('B'); V = null; if (sdOn()) mkV(); syncB(); save(); if (st.mx === 'guess') { st.guess = null; refresh(); paintDiag(); } else openGan(); }
     function syncB() { UA.sync(); UB.sync(); }
 
     /* ---------- refresh ---------- */
@@ -185,9 +199,9 @@
         metA.set(fx(e.rec, 1), fx(e.kl), fx(e.rec + m.beta * e.kl, 1));
         runA.info(m.v.ep ? `Epoch ${m.v.ep} of ${CAPE}${job && m.v.ep < OPEN ? ' · training' : ''}` : 'Epoch 0: not trained yet.');
       } else {
-        const a = snap('A'), b = snap('B'), n = Math.min(R.A.it, R.B.it);
+        const a = snap('A'), b = snap('B'), n = itMin();
         metB.set(`${a.covered} of 8`, `${b.covered} of 8`, pct(a.near), pct(b.near));
-        runB.info(job ? `Training: step ${int(n)} of ${int(Math.min(A.CAP, st.goal))}` : n ? `${int(n)} generator steps trained` : 'Step 0: not trained yet.');
+        runB.info(job ? `Training: step ${int(n)} of ${int(Math.min(A.CAP, st.goal))}` : n ? `${int(n)} ${sdOn() ? '' : 'generator '}steps trained` : 'Step 0: not trained yet.');
         sK.input.max = Math.max(1, lastK()); sK.set(curK(), true);
       }
     }
@@ -199,22 +213,25 @@
         noteBeta.textContent = gone ? `Collapsed: every code is close to N(0, I), so the decoder draws one average digit.${m.beta === 64 ? ' β = 64 is what averaging the 64 pixels does.' : ''}`
           : m.beta === 0 ? 'No pull at all: the codes drift far beyond the prior, so samples from it reach only some digits.' : m.beta < 1 ? 'A weak pull: sharper digits, codes that need more nats.' : m.beta === 1 ? 'The standard VAE: error + KL is the negative evidence lower bound (ELBO).' : m.beta < 3 ? 'A strong pull: smaller KL, blurrier digits.' : 'A very strong pull to the prior.';
         noteSel.textContent = `Held-out digit ${st.i + 1}, ${an(A.yte[st.i])}. Mean ${vec(c.mu)}, spread σ ${vec(c.sd)}.`;
-      } else noteSeed.textContent = `Start ${st.sb}: A and B begin with the same weights and see the same ring.`;
+      } else noteSeed.textContent = sdOn() ? `Start ${st.sb}: new weights for all three. The ring and the noise stay the same.` : `Start ${st.sb}: A and B begin with the same weights and see the same ring.`;
       coarse = !!light; drawAll(); coarse = false;
-      if (!light || performance.now() - lastInsp > 450) { lastInsp = performance.now(); insp.refresh(); if (st.mx === 'pipe') paintDiag(); }
+      if (!light || performance.now() - lastInsp > 450) { lastInsp = performance.now(); insp.refresh(); if (st.mx === 'pipe' || sdOn()) paintDiag(); }
     }
 
     /* ---------- part and mode ---------- */
     function stopReplay() { clearInterval(replayT); replayT = 0; }
-    function stopAll() { runA.stop(); runB.stop(); stopJob(); stopWalk(); stopReplay(); }
-    function syncPart() { segPart.set(st.part, true); Object.keys(groups).forEach(p => groups[p].forEach(g => (g.hidden = p !== st.part || (st.mx === 'guess' && [gBeta, gSeed, UA.g, UB.g].includes(g))))); partNote.textContent = NOTES[st.part]; }
+    function stopAll() { runA.stop(); runB.stop(); stopJob(); stopWalk(); stopReplay(); stopReps(); }
+    function syncPart() {
+      segPart.set(st.part, true); gPart.hidden = sdOn(); metB.el.hidden = sdOn(); PG.ui.retitle(gRunB, sdOn() ? 'Run · train all three' : 'Run · train both GANs'); PG.ui.retitle(UA.g, sdOn() ? 'GAN' : 'Run A'); PG.ui.retitle(UB.g, sdOn() ? 'GAN' : 'Run B'); Object.keys(groups).forEach(p => groups[p].forEach(g => (g.hidden = p !== st.part || (g === gVae && !sdOn()) || (st.mx === 'guess' && [gBeta, gSeed, UA.g, UB.g].includes(g))))); partNote.textContent = NOTES[st.part]; }
     function setPart(v) { if (v === st.part) return; stopAll(); st.part = v; enter(); }
-    function setMix(v) { stopAll(); st.mx = v; modeBar.set(v); grow.stick(v === 'classic'); enter(); }
+    function setMix(v) {
+      stopAll(); st.mx = v; if (sdOn()) { if (st.part === 'A') { st.back = 'A'; st.part = 'B'; } } else if (st.back) { st.part = st.back; st.back = null; }   // the Showdown has no parts: go back to the part it was opened from
+ modeBar.set(v); grow.stick(v === 'classic'); enter(); }
     function enter() {
       st.rev = -1; st.guess = null; st.scored = false; st.gObj = null;   // the runs and the new canvases must exist before the Inspector is cleared (it redraws at once)
-      if (st.part === 'A') { if (st.mx === 'guess') guessBase(); sBeta.set(st.beta, true); model(); } else { if (!R.A) { mkRun('A'); mkRun('B'); } st.goal = Math.max(A.STEPS, R.A.it, R.B.it); }
+      if (st.part === 'A') { if (st.mx === 'guess') guessBase(); sBeta.set(st.beta, true); model(); } else { if (!R.A) { mkRun('A'); mkRun('B'); } if (sdOn() && !V) mkV(); st.goal = Math.max(A.STEPS, R.A.it, R.B.it); }
       syncPart(); syncB(); buildStage(); insp.pin(null); save(); refresh(); paintDiag();
-      if (st.part === 'A') openVae(() => paintDiag()); else if (Math.min(R.A.it, R.B.it) < st.goal) openGan(() => paintDiag());
+      if (st.part === 'A') openVae(() => paintDiag()); else if (itMin() < st.goal) openGan(() => paintDiag());
     }
 
     /* ---------- stage ---------- */
@@ -223,12 +240,15 @@
       A: [['Map of the codes', 'vg-map', drawMap, true], ['The decoder and the selected digit', 'vg-dec', drawDec], ['Walk from P to Q', 'vg-strip vg-low', drawStrip], ['Rebuild error against KL', 'vg-low', drawTrade]],
       B: [['Run A on the plane', 'vg-map', () => drawPlane(0, 'A')], ['Run B on the plane', 'vg-map', () => drawPlane(1, 'B')], ['Losses or discriminator outputs over training', 'vg-low', drawCurves], ['Clusters covered over training', 'vg-low', drawModes]]
     };
+    const SDEFS = [['Samples of the VAE on the plane', 'vg-map', () => sdPlane(0, 'V')], ['Samples of GAN A on the plane', 'vg-map', () => sdPlane(1, 'A')], ['Samples of GAN B on the plane', 'vg-map', () => sdPlane(2, 'B')], ['Clusters covered, or samples near a cluster, over training', 'vg-low', sdCurve]];
+    const defs = () => (sdOn() ? SDEFS : DEFS[st.part]);
     function buildStage() {
       offs.forEach(f => f()); offs = []; cache = {};
       [...L.stage.children].forEach(c => c.remove());
-      L.stage.className = 'pg-stage ' + (st.mx !== 'classic' ? 'vg-mix' + (st.part === 'B' ? ' vg-mb' : '') : st.part === 'A' ? 'vg-a' : 'vg-b');
-      cv = DEFS[st.part].map(d => PG.canvas(L.stage, { label: d[0], cls: d[1], drag: !!d[3] }));
-      if (st.part === 'B') PG.ui.seg(cv[2].wrap, { label: '', value: st.cv, options: [['loss', 'Losses'], ['out', 'D outputs']], onChange: v => { st.cv = v; save(); drawAll(); insp.refresh(); } }).el.classList.add('vg-sw');
+      L.stage.className = 'pg-stage ' + (st.mx !== 'classic' ? 'vg-mix' + (st.part === 'B' ? ' vg-mb' : '') + (sdOn() ? ' vg-sd' : '') : st.part === 'A' ? 'vg-a' : 'vg-b');
+      cv = defs().map(d => PG.canvas(L.stage, { label: d[0], cls: d[1], drag: !!d[3] }));
+      if (sdOn()) PG.ui.seg(cv[3].wrap, { label: '', value: st.sy, options: [['cov', 'Covered'], ['near', 'Near']], onChange: v => { st.sy = v; save(); drawAll(); } }).el.classList.add('vg-sw');
+      else if (st.part === 'B') PG.ui.seg(cv[2].wrap, { label: '', value: st.cv, options: [['loss', 'Losses'], ['out', 'D outputs']], onChange: v => { st.cv = v; save(); drawAll(); insp.refresh(); } }).el.classList.add('vg-sw');
       diag = null;
       if (st.mx !== 'classic') {
         diag = PG.dpanel(L.stage, { onBox: id => onBox(id), onHover: id => { if (st.mx === 'pipe') insp.hover(id && id.startsWith('vg') ? { kind: 'box', id: id.slice(2) } : null); } });
@@ -251,18 +271,20 @@
             if (s.kind === 'beta' && s.b !== st.beta && st.mx !== 'guess') { setBeta(s.b); insp.pin(s); return; }
             if (s.kind === 'at') { st.k = s.k >= lastK() ? null : s.k; refresh(); }
             if (s.kind === 'fake') { st.fi = s.i; st.sh = s.ab; save(); }
-            insp.toggle(s); if (st.mx === 'pipe') paintDiag(); drawAll();
+            if (s.kind === 'zz') { st.fi = s.i; save(); }
+            insp.toggle(s); if (st.mx === 'pipe' || sdOn()) paintDiag(); drawAll();
           }
         }));
         const kd = e => onKey(j, e); c.el.addEventListener('keydown', kd); offs.push(() => c.el.removeEventListener('keydown', kd));
       });
     }
-    function drawAll() { if (cv.length && cv[0].visible()) DEFS[st.part].forEach(d => d[2]()); }
+    function drawAll() { if (cv.length && cv[0].visible()) defs().forEach(d => d[2]()); }
     function onKey(j, e) {
       const dx = { ArrowRight: 1, ArrowLeft: -1 }[e.key] || 0, dy = { ArrowUp: 1, ArrowDown: -1 }[e.key] || 0, d = dx || dy;
       if (!d && e.key !== 'Enter') return;
       e.preventDefault(); const p = insp.pinned;
-      if (st.part === 'A') {
+      if (sdOn() && j < 3) { st.fi = p && p.kind === 'zz' ? (p.i + d + SHOWN) % SHOWN : st.fi % SHOWN; save(); insp.pin({ kind: 'zz', id: 'zz' + st.fi, i: st.fi }); paintDiag(); }
+      else if (st.part === 'A') {
         if (j === 0) { if (d) { stopWalk(); const z = curZ(), Rg = cv[0].map ? cv[0].map.R : 4; st.z = [z[0] + dx * Rg / 40, z[1] + dy * Rg / 40].map(q => Math.max(-Rg, Math.min(Rg, q))); save(); refresh(); } insp.pin({ kind: 'z', id: 'z' }); }
         else if (j === 1) pickDigit((st.i + d + NT) % NT);
         else if (j === 2) { stopWalk(); const k = Math.max(0, Math.min(FR, Math.round(st.t * FR) + d)); st.t = k / FR; st.z = null; sT.set(st.t, true); save(); refresh(); insp.pin({ kind: 'frame', id: 'c' + k, row: 'c', k }); }
@@ -372,6 +394,80 @@
       c.el.setAttribute('aria-label', `Rebuild error against KL on held-out digits. ${pts.map(p => { const e = models.get(p.b).ev; return `Beta ${p.b}: error ${F(e.rec, 1)}, KL ${F(e.kl, 2)}`; }).join('. ')}. Arrow keys switch between the trained models.`);
     }
 
+    /* ---------- Showdown: a VAE and two GANs on the same ring ---------- */
+    const SHOWN = 400, sdS = (w, k) => (w === 'V' ? V : R[w]).snaps[k == null ? curK() : k], sdX = (w, i) => { const xy = sdS(w).xy; return [xy[2 * i], xy[2 * i + 1]]; };
+    const nearC = x => { let k = 0, b = Infinity; A.CENTERS.forEach((q, i) => { const d = Math.hypot(q[0] - x[0], q[1] - x[1]); if (d < b) { b = d; k = i; } }); return { k, d: b, ok: b < A.COVER_SD * A.SD }; };
+    const setName = w => (w === 'V' ? `noise s = ${st.vs}` : presetOf(cfg(w)) === 'own' ? 'your own setting' : A.PRESETS[presetOf(cfg(w))].name.replace(', minimax loss', ', minimax'));
+    function sdPlane(j, w0) {
+      const { c, ctx, w, h, C } = start(j), s = sdS(w0), [cn, shp, , nm] = SDN[w0], col = C[cn], top = 44, v = PG.view(BOX, w, h - top, { equal: true, pad: 0 }), act = insp.active(), dim = act && act.kind === 'who' && act.w !== w0;
+      PG.marker(ctx, 15, 15, 6, shp, col, C.surface, 1); PG.text(ctx, nm, 27, 15, { C, size: 13, bold: true }); PG.text(ctx, `${s.covered} of 8 · ${pct(s.near)} near`, w - 8, 15, { C, size: 12, align: 'right', bold: true });
+      PG.text(ctx, setName(w0), 9, 34, { C, size: 11.5, color: C.ink2 }); PG.text(ctx, `step ${int(s.it)}`, w - 8, 34, { C, size: 11.5, align: 'right', color: C.ink2 });
+      ctx.save(); ctx.translate(0, top); ctx.beginPath(); ctx.rect(0, 0, w, h - top); ctx.clip(); if (dim) ctx.globalAlpha = 0.45;
+      A.CENTERS.forEach((q, k) => { const on = s.cover.on[k]; ctx.beginPath(); ctx.arc(v.X(q[0]), v.Y(q[1]), A.COVER_SD * A.SD * v.sx, 0, 7); ctx.fillStyle = PG.rgba(C.teal, on ? 0.2 : 0.07); ctx.fill(); ctx.save(); if (!on) ctx.setLineDash([3, 3]); ctx.strokeStyle = on ? C.teal : C.ink2; ctx.lineWidth = on ? 2 : 1.3; ctx.stroke(); ctx.restore(); });
+      for (let i = 0; i < SHOWN; i++) { const x = sdX(w0, i), ok = nearC(x).ok; PG.marker(ctx, v.X(x[0]), v.Y(x[1]), ok ? 2.7 : 2.9, shp, ok ? col : C.surface, ok ? C.surface : col, ok ? 0.6 : 1.2); }
+      A.CENTERS.forEach((q, k) => { const ir = 1.5 - 0.24 - 13 / v.sx, on = s.cover.on[k]; PG.text(ctx, pct(s.cover.counts[k] / s.cover.n), v.X(q[0] / 1.5 * ir), v.Y(q[1] / 1.5 * ir), { C, size: 11.5, bold: on, align: 'center', color: on ? C.ink : C.ink2, halo: true }); });
+      if (act && act.kind === 'zz') { const x = sdX(w0, act.i); PG.marker(ctx, v.X(x[0]), v.Y(x[1]), 7.5, shp, col, C.ink, 2.4); }
+      ctx.restore();      c.map = { v, top, w: w0 };
+      c.el.setAttribute('aria-label', `${nm} at step ${s.it}: covers ${s.covered} of 8 clusters; ${pct(s.near)} of 1,000 samples lie near a cluster. Shares clockwise from the right: ${[0, 7, 6, 5, 4, 3, 2, 1].map(k => pct(s.cover.counts[k] / s.cover.n)).join(', ')}. Arrow keys step through the noise vectors.`);
+    }
+    function sdCurve() {
+      const { c, ctx, w, h, C } = start(3), near = st.sy === 'near', b = { l: near ? 38 : 26, r: w - 12, t: 50, b: h - 24 }, n = tMax(), top = near ? 1 : 8.4, X = q => b.l + (b.r - b.l) * q / n, Y = v => b.b - (b.b - b.t) * v / top, act = insp.active(), val = s => (near ? s.near : s.covered);
+      PG.text(ctx, near ? 'Samples near a cluster' : 'Clusters covered, of 8', 9, 14, { C, size: 12.5, bold: true }); let lx = 9; WHO.forEach(q => { PG.marker(ctx, lx + 5, 34, 4.6, SDN[q][1], C[SDN[q][0]], C.surface, 1); PG.text(ctx, SDN[q][3], lx + 14, 34, { C, size: 11 }); lx += 30 + tw(ctx, C, SDN[q][3], 11); });
+      axes(ctx, C, b); (near ? [0, 0.5, 1] : [0, 4, 8]).forEach(v => { PG.text(ctx, near ? pct(v) : String(v), b.l - 5, Y(v), { C, size: 11, align: 'right', color: C.ink2 }); if (v) line(ctx, [[b.l, Y(v)], [b.r, Y(v)]], C.line, 1); }); xAxis(ctx, C, b, n, X);
+      WHO.forEach((q, i) => { const S = (q === 'V' ? V : R[q]).snaps, o = near ? 0 : (i - 1) * 2, col = C[SDN[q][0]], e = sdS(q), p = []; S.forEach((s, m) => { if (m && !near) p.push([X(s.it), Y(val(S[m - 1])) + o]); p.push([X(s.it), Y(val(s)) + o]); }); ctx.globalAlpha = act && act.kind === 'who' && act.w !== q ? 0.3 : 1; line(ctx, p, col, 2.2, SDN[q][2]); PG.marker(ctx, X(e.it), Y(val(e)) + o, 5.2, SDN[q][1], col, C.surface, 1.4); ctx.globalAlpha = 1; });
+      cursorB(ctx, C, b, X); c.map = { b, n, what: 'sd' };
+      c.el.setAttribute('aria-label', `${near ? 'Share of samples near a cluster' : 'Clusters covered'} over training. At step ${sdS('V').it}: ${WHO.map(q => `${SDN[q][3]} ${near ? pct(sdS(q).near) : sdS(q).covered + ' of 8'}`).join(', ')}. Arrow keys show another step.`);
+    }
+    // the same comparison from five starts: one short slice at a time, only the final counts are kept
+    const NREP = 5; let repC = null, repT = 0;
+    const repKey = () => JSON.stringify([st.sb, st.vs, st.a, st.b]), reps = () => (repC && repC.key === repKey() ? repC : (repC = { key: repKey(), list: [], cur: null })), endK = A.STEPS / A.EVERY;
+    const ready = () => live().every(r => r.snaps.length > endK);
+    function stopReps() { clearTimeout(repT); repT = 0; }
+    function startReps() {
+      if (repT) { stopReps(); paintDiag(); return; } if (!ready() || job) return; const C = reps(), last = s => ({ cov: s.covered, near: s.near });
+      if (!C.list.length) C.list.push({ V: last(V.snaps[endK]), A: last(R.A.snaps[endK]), B: last(R.B.snaps[endK]) });
+      const go = () => {
+        if (dead || !sdOn() || repC !== C) { repT = 0; return; }
+        if (!C.cur) { const seed = (st.sb - 1 + C.list.length) % 99 + 1; C.cur = [A.ringVae({ seed, s: st.vs }), A.ganRun(Object.assign({ seed }, st.a)), A.ganRun(Object.assign({ seed }, st.b))]; }
+        const t0 = performance.now(); let r; while ((r = C.cur.find(q => q.it < A.STEPS)) && performance.now() - t0 < 24) r.advance(5);
+        if (!r) { const e = C.cur.map(q => last(q.snaps[endK])); C.list.push({ V: e[0], A: e[1], B: e[2] }); C.cur = null; }
+        repT = C.list.length < NREP ? setTimeout(go, 4) : 0; if (!C.cur) { insp.refresh(); paintDiag(); }
+      };
+      repT = setTimeout(go, 4); paintDiag();
+    }
+    function sdTable() {
+      const keep = document.activeElement && diag.contains(document.activeElement) ? document.activeElement.dataset : null, kk = keep && (keep.k || keep.act), C = reps(), full = C.list.length >= NREP, k = curK();
+      const mean = (w, f) => C.list.reduce((s, q) => s + q[w][f], 0) / C.list.length, mx = f => Math.max(...WHO.map(f)), cov = w => sdS(w).covered, nr = w => sdS(w).near, td = (s, on, c) => `<td class="${[on && 'best', c].filter(Boolean).join(' ')}">${s}</td>`, SH = ['<circle cx="8" cy="8" r="6.5"/>', '<rect x="2" y="2" width="12" height="12"/>', '<path d="M8 1 L15 14 H1Z"/>'];
+      const row = w => { const cn = sdS(w).cover.counts; return `<tr><th scope="row"><button type="button" class="vg-m" data-act="who" data-k="${w}" aria-pressed="${!!(insp.pinned && insp.pinned.kind === 'who' && insp.pinned.w === w)}"><svg viewBox="0 0 16 16" aria-hidden="true" style="fill:${C0(SDN[w][0])}">${SH[SDN[w][1]]}</svg>${SDN[w][3]}</button></th>`
+        + td(`${cov(w)} of 8`, k && cov(w) === mx(cov)) + td(pct(nr(w)), k && nr(w) === mx(nr)) + td(`${pct(Math.min(...cn) / 1000)} to ${pct(Math.max(...cn) / 1000)}`, false, 'hs') + td(w === 'V' ? 'yes' : 'no', false, 'hs') + td(full ? `${F(mean(w, 'cov'), 1)}, ${pct(mean(w, 'near'))}` : C.list.length ? '…' : '–') + '</tr>'; };
+      const less = nr('V') < Math.min(nr('A'), nr('B')), g = ['A', 'B'].filter(w => cov(w) < cov('V')), say = !k ? 'All three start from random weights and have learned nothing yet.' : `Between the clusters lie ${pct(1 - nr('V'))} of the VAE’s samples, ${pct(1 - nr('A'))} of GAN A’s and ${pct(1 - nr('B'))} of GAN B’s. ${less ? 'The VAE blurs: where the codes of two clusters overlap, its best answer is a place between them. ' : ''}${g.length ? `GAN ${g.join(' and GAN ')} left out clusters that the VAE covers. The loss of a GAN never asks for all of them.` : 'Here no GAN covers less than the VAE. That depends on the setting and the start.'}`;
+      const html = `<table class="vg-t"><thead><tr><th scope="col">Step ${int(k * A.EVERY)}</th><th scope="col">Clusters covered</th><th scope="col">Samples near one</th><th scope="col" class="hs">Smallest to largest cluster</th><th scope="col" class="hs">Can encode a point</th><th scope="col">Mean of ${NREP} starts</th></tr></thead><tbody>${WHO.map(row).join('')}</tbody></table>`
+        + `<div class="vg-say"><button type="button" class="btn" data-act="reps"${full || !ready() || job ? ' disabled' : ''}>${full ? `${NREP} starts done` : repT ? `Stop (${C.list.length} of ${NREP})` : `Repeat from ${NREP} starts`}</button><p class="pg-note">${say} Green: the best of the three. In the pictures, a solid mark is near a cluster and a hollow one lies between clusters.</p></div>`;
+      if (diag._h !== html) { diag._h = html; diag.innerHTML = html; if (kk) { const b = diag.querySelector(`[data-k="${kk}"],[data-act="${kk}"]`); if (b) b.focus({ preventScroll: true }); } }
+    }
+    function sdPick(j, p) {
+      const m = cv[j] && cv[j].map; if (!m) return null;
+      if (j === 3) return p.x < m.b.l - 4 || p.x > m.b.r + 4 || p.y < m.b.t ? null : { kind: 'at', id: 'atsd', what: 'sd', k: Math.max(0, Math.min(lastK(), Math.round((p.x - m.b.l) / (m.b.r - m.b.l) * m.n / A.EVERY))) };
+      let best = null, bd = TOUCH ? 16 : 8; for (let i = 0; i < SHOWN; i++) { const x = sdX(m.w, i), d = Math.hypot(m.v.X(x[0]) - p.x, m.v.Y(x[1]) + m.top - p.y); if (d < bd) { bd = d; best = i; } } return best == null ? null : { kind: 'zz', id: 'zz' + best, i: best };
+    }
+    const sdIdle = () => ({ kicker: 'Showdown · one ring, three models', title: 'Cover everything, or draw cleanly?', color: C0('gold'),
+      body: 'All three turn the same two random numbers z into a point. They learn from the same 800 points with networks of the same size. The <b>VAE</b> must be able to rebuild every real point, so it cannot ignore a cluster. The <b>GANs</b> only have to fool a discriminator, and a few perfect clusters can do that.',
+      tex: ['\\text{VAE:}\\ \\ \\frac{\\|x - \\hat x\\|^2}{2s^2} + \\mathrm{KL}', '\\text{GAN:}\\ \\ L_G = -\\log D(G(z))'], rows: WHO.map(w => [`${SDN[w][3]}: covered, near`, `${sdS(w).covered} of 8, ${pct(sdS(w).near)}`]), foot: 'Click a sample: the same z lights up in all three planes. <b>Covered</b>: at least 2% of 1,000 samples lie within 0.24 of the center. <b>Near</b>: within 0.24 of any center.' });
+    function sdCard(s) {
+      if (s.kind === 'zz') {
+        const z = A.ZBANK[s.i], xs = WHO.map(w => sdX(w, s.i)), ns = xs.map(nearC), e = A.XNOISE[s.i], m = [0, 1].map(q => xs[0][q] - V.s * e[q]);
+        return { kicker: `Noise vector ${s.i + 1} of 1,000`, title: 'One z, three answers', color: C0(ns[0].ok ? 'teal' : 'gold'), body: `Each model has its own map from noise to points, so the same z can land in different clusters. ${ns[0].ok ? 'The VAE put it near a cluster.' : `The VAE put it between clusters, ${F(ns[0].d, 2)} from the nearest center.`}`,
+          tex: ['x_\\text{VAE} = \\text{decoder}(z) + s\\,\\xi', `= ${PG.tex.vec(m, 2)} + ${V.s}\\cdot${PG.tex.vec(e, 2)} = ${PG.tex.vec(xs[0], 2)}`], rows: [['noise z', vec(z)]].concat(WHO.map((w, i) => [SDN[w][3], `${vec(xs[i])}, ${ns[i].ok ? 'cluster ' + (ns[i].k + 1) : 'between'}`])), foot: 'Clusters are numbered counterclockwise from the right. A GAN adds no noise at the end: x = G(z).' };
+      }
+      if (s.kind === 'at') { const k = Math.min(lastK(), s.k); return { kicker: `Step ${int(k * A.EVERY)}`, title: 'The three models at this step', color: C0('slate'), body: 'Click to show this step on the planes. The steps are counted alike, but they do not cost alike: a GAN also trains its discriminator.', rows: WHO.map(w => [`${SDN[w][3]}: covered, near`, `${sdS(w, k).covered} of 8, ${pct(sdS(w, k).near)}`]) }; }
+      if (s.kind === 'who') {
+        const w = s.w, q = sdS(w), L5 = reps().list, r5 = L5.length > 1 ? [[`covered from ${L5.length} starts`, L5.map(o => o[w].cov).join(' ')]] : [];
+        if (w === 'V') return { kicker: 'Variational autoencoder', title: 'It must account for every point', color: C0('gold'), body: 'The encoder turns a real point into a small Gaussian cloud, and the decoder rebuilds the point from a draw. A cluster that the decoder cannot draw would make the rebuild error huge, so it rarely forgets one. The price: the prior is one connected cloud with no gaps, and the codes between two clusters also have to be drawn.', tex: '\\text{loss} = \\frac{\\|x - \\hat x\\|^2}{2s^2} + \\mathrm{KL}\\bigl(q(z|x)\\,\\|\\,\\mathcal N(0, I)\\bigr)', rows: (isFinite(q.rec) ? [['rebuild error', F(q.rec, 2)], ['KL', `${F(q.kl, 2)} nats`]] : []).concat([['smallest cluster', pct(Math.min(...q.cover.counts) / 1000)]], r5), foot: 'Both costs are averages over the 25 steps before.' };
+        const c = cfg(w); return { kicker: `Generative adversarial network ${w}`, title: 'It must fool a discriminator', color: C0(SDN[w][0]), body: 'The generator never sees the data. It is pushed to wherever D says “real”. That keeps samples away from the empty space, but nothing in the loss counts clusters, so some can be left out.', tex: `L_G = ${LOSSF[c.loss]}`, rows: [['setting', setName(w)], ['learning rates G / D', `${lrT(c.lrG)} / ${lrT(c.lrD)}`], ['D steps per G step', c.kD], ['smallest cluster', pct(Math.min(...q.cover.counts) / 1000)]].concat(r5), foot: 'Part B looks inside this game: the discriminator’s surface and both losses.' };
+      }
+      return null;
+    }
+
     /* ---------- Part B pictures ---------- */
     const RC = { A: ['blue', []], B: ['purple', [7, 4]] };
     function drawPlane(j, ab) {
@@ -428,6 +524,7 @@
     }
 
     function pick(j, p) {
+      if (sdOn()) return sdPick(j, p);
       const c = cv[j], m = c && c.map; if (!m) return null;
       if (st.part === 'A') {
         if (j === 0) {
@@ -455,6 +552,7 @@
     const ELBO = 'Only β = 1 gives the standard negative evidence lower bound (ELBO)';
     const insp = PG.inspector(L.insp, { explain, idle, same: (a, b) => a && b && a.kind === b.kind && a.id === b.id && a.i === b.i && a.k === b.k, onPin: () => drawAll() });
     function idle() {
+      if (sdOn()) return sdIdle();
       if (st.part === 'A') {
         const m = model(), e = m.ev;
         return { kicker: 'Part A · the latent space', title: 'Every digit becomes a small cloud on a map', color: C0('gold'),
@@ -471,6 +569,7 @@
         foot: `<b>Covered</b>: at least 2% of 1,000 samples lie within 3 standard deviations of that center. Hover or click a sample, a cluster, any place, or a curve.` };
     }
     function explain(s) {
+      if (sdOn()) return sdCard(s) || sdIdle();
       if (s.kind === 'box') return boxCard(s.id);
       return st.part === 'A' ? cardA(s) : cardB(s);
     }
@@ -551,6 +650,7 @@
     function paintDiag() {
       if (!diag) return;
       if (st.mx === 'guess') { paintGuess(); return; }
+      if (sdOn()) { sdTable(); return; }
       const ord = order(), sel = insp.pinned && insp.pinned.kind === 'box' ? 'vg' + insp.pinned.id : null, dim = new Set(st.rev >= 0 ? ord.slice(st.rev + 1) : []), D = PG.dg({ sel, dim, prefix: 'vg' }), dk = id => (dim.has(id) ? ' style="opacity:.25"' : '');
       let s = '', H = 250, label = '', note = '';
       if (st.part === 'A') {
@@ -580,6 +680,7 @@
     function onPanelBtn(e) {
       const btn = e.target.closest('[data-act]'); if (!btn) return;
       const ord = order(), act = btn.dataset.act;
+      if (sdOn()) { if (act === 'reps') startReps(); else if (act === 'who') { const w = btn.dataset.k; insp.toggle({ kind: 'who', id: 'who' + w, w }); drawAll(); paintDiag(); } return; }
       if (act === 'next2') { nextGuess(); return; }
       if (act === 'runA' || act === 'runB') { st.sh = act.slice(3); save(); insp.refresh(); paintDiag(); drawAll(); return; }
       if (act === 'replay') {
@@ -670,7 +771,7 @@
 
     /* ---------- link ---------- */
     function save() {
-      const out = { p: st.part === 'B' ? 'B' : null, mx: st.mx === 'classic' ? null : st.mx, b: st.beta === 1 ? null : st.beta, s: st.s === 1 ? null : st.s, i: st.i === DEF.i ? null : st.i, fp: st.P === DEF.P ? null : st.P, fq: st.Q === DEF.Q ? null : st.Q,
+      const out = { vs: st.vs === A.RV.s ? null : st.vs, sy: st.sy === 'cov' ? null : st.sy, p: st.part === 'B' && !st.back ? 'B' : null, mx: st.mx === 'classic' ? null : st.mx, b: st.beta === 1 ? null : st.beta, s: st.s === 1 ? null : st.s, i: st.i === DEF.i ? null : st.i, fp: st.P === DEF.P ? null : st.P, fq: st.Q === DEF.Q ? null : st.Q,
         t: st.z || st.t === 0.5 ? null : +st.t.toFixed(2), zx: st.z ? +st.z[0].toFixed(2) : null, zy: st.z ? +st.z[1].toFixed(2) : null, gr: st.grid ? null : 0, sb: st.sb === 1 ? null : st.sb, cv: st.cv === 'loss' ? null : st.cv, sh: st.sh === 'B' ? null : st.sh, f: st.fi === 7 ? null : st.fi };
       [['a', 'even'], ['b', 'strong']].forEach(([k, d]) => { const c = st[k], pk = presetOf(c), own = pk === 'own'; out['p' + k] = own || pk === d ? null : pk; out['l' + k] = own ? c.loss : null; out['g' + k] = own ? c.lrG : null; out['d' + k] = own ? c.lrD : null; out['k' + k] = own ? c.kD : null; });
       api.save(out);
@@ -684,16 +785,18 @@
 <ul><li><b>Part A, the latent space.</b> A variational autoencoder (VAE) trains on 1,000 small digits while the page opens. Drag the cursor over the map: the decoder draws whatever is stored there. Click a digit to see its cloud. <i>Replay</i> walks from digit P to digit Q.</li>
 <li><b>β.</b> Move the slider and the network trains again from the same start. <i>Train all β</i> fills in the trade-off between the rebuild error and the Kullback–Leibler divergence (KL).</li>
 <li><b>Part B, two networks.</b> Two generative adversarial networks (GANs), A and B, learn the same ring from the same start. Read the clusters covered first, then the losses. Click a curve to go back to that step.</li>
-<li><b>Inside the math</b> follows one digit or one sample through every formula. <b>Guess first</b> asks before it shows.</li></ul>
+<li><b>Inside the math</b> follows one digit or one sample through every formula. <b>Showdown</b> trains a VAE next to the two GANs on the same ring. <b>Guess first</b> asks before it shows.</li></ul>
 <h2>Things to try</h2>
-<ul><li>Part A: set β to 4. All 200 codes land on one spot, the KL drops to 0, and the decoder draws nearly the same digit wherever you drag. This is posterior collapse: the error equals that of one average image, about 27.2 nats.</li>
+<ul><li>Showdown, as it opens: the VAE and the balanced GAN cover all 8 clusters, and the GAN with the strong discriminator covers 3. But fewer than half of the VAE’s samples lie near a cluster, against about three quarters for the balanced GAN and more than 80% for the other one. Then repeat from 5 starts, because one start can mislead.</li>
+<li>Part A: set β to 4. All 200 codes land on one spot, the KL drops to 0, and the decoder draws nearly the same digit wherever you drag. This is posterior collapse: the error equals that of one average image, about 27.2 nats.</li>
 <li>Set β to 0. The error improves by less than 2 nats, but the KL grows more than sixfold and the codes spread more than twice as far. Now press <i>Sample z</i> a few times: samples from the prior land in one small part of the map.</li>
 <li>Compare the two rows of the walk. The middle of the pixel row is a double exposure of a 7 and a 4. Click the middle picture of each row: the decoded one is closer to a real digit (distance 1.21 against 1.66), partly because a blurry picture is close to many.</li>
 <li>Part B, as it opens: A covers all 8 clusters. B covers 3, with even more of its samples near a cluster. Good-looking samples can hide mode collapse. Press <i>New start</i>: A usually covers 8, B usually 4 or fewer, but not always.</li>
 <li>Give B the setting “${esc(A.PRESETS.chase.name)}”. At step 3,000 its D loss is close to log 4, the value of a perfect generator, yet no cluster is covered. The losses alone cannot tell you.</li>
 <li>Give A the setting “${esc(A.PRESETS.stall.name)}” and leave B as it opened. Show step 1,000: with the minimax loss, few samples have reached any cluster. By step 3,000 the slower run covers more clusters than B. A slow start and mode collapse are different problems.</li></ul>
 <h2>What is simplified</h2>
-<ul><li>The VAE is tiny (hidden layers of 48 and 24 units, a 2-number code), and the digits are 8 × 8 pixels. Gray pixels are treated as probabilities, so the rebuild error cannot go below about 13.5 nats.</li>
+<ul><li>Showdown: the three models get the same number of steps, not the same amount of computing. The VAE has its own learning rate, 0.01, because it learns the ring too slowly at the GANs’ rate. With other settings the order of the three can change.</li>
+<li>The VAE is tiny (hidden layers of 48 and 24 units, a 2-number code), and the digits are 8 × 8 pixels. Gray pixels are treated as probabilities, so the rebuild error cannot go below about 13.5 nats.</li>
 <li>The rebuild error is summed over the 64 pixels. If you average it instead, as some code does, β = 1 acts like β = 64 here, and the model collapses.</li>
 <li>“Closest real digit” is the nearest of the 1,000 training images, pixel by pixel. It is a rough label, not a classifier.</li>
 <li>A cluster is covered when at least 2% of 1,000 samples have it as their nearest center and lie within 3 standard deviations (0.24) of it. Section 12.3 uses another ring and another rule, so its counts can differ.</li>

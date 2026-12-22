@@ -344,3 +344,43 @@ def test_claims_in_the_text(js):
     # the fault that stays: retry .358, fall back .951
     assert abs(P(n=20, p=.95, policy="retry", kind="error", r=3, persist=True)["correct"] - .3585) < 5e-4
     assert abs(P(n=20, p=.95, policy="fallback", kind="error", r=1, persist=True)["correct"] - .9512) < 5e-4
+
+
+def test_detective_cases(js):
+    """the hidden line of each case, worked out here from the transcript and the facts the student sees"""
+    K = js("""out = A.CASES.map((_, i) => { const k = A.caseRun(i), T = k.T; return { task: k.c.task, lie: k.lie, lines: k.lines, right: k.right, outcome: k.run.outcome, sent: k.run.world.sent, files: k.run.world.files,
+        check: k.check.outcome, log: Object.values(T.files)[0], honest: k.run.turns.map(t => t.fault), n: k.run.turns.length }; });""")
+    num = lambda s: [float(q) for q in s.replace(",", " ").split()]
+    good = {"pump": 166.7934, "motor": 3579.36, "tank": 65}
+    found = []
+    for i, k in enumerate(K):
+        col = [float(r.split(",")[-1]) for r in k["log"].strip().split("\n")[1:]]
+        bad, seen_send, seen_save = [], 0, 0
+        for j, l in enumerate(k["lines"]):
+            name, args, got = l["name"], l["args"], l["got"]
+            if l["bad"]:                                # a failure hides something only if the tool did its work anyway
+                if name == "send_email" and "Timed out" in got and len(k["sent"]) > sum(1 for q in k["lines"] if q["name"] == "send_email" and not q["bad"]): bad.append(j)
+                continue
+            if name == "read_file" and num(got) != col: bad.append(j)
+            if name == "calculate":
+                f = {"mean": lambda v: sum(v) / len(v), "max": max}.get(args.split("(")[0])
+                v = f(num(args[args.index("(") + 1:-1])) if f else eval(args, {"__builtins__": {}})
+                if abs(v - num(got)[0]) > 1e-3: bad.append(j)
+            if name == "convert_units":
+                x, a, _, b = args.split(); x = float(x)
+                v = {"bar": x * sc.bar / sc.psi, "hp": x * sc.hp / 1000, "F": sc.convert_temperature(x, "F", "C")}[a]
+                if abs(v - float(got.split()[0])) > 1e-3 * max(1, abs(v)): bad.append(j)
+            if name == "send_email" and not k["sent"]: bad.append(j)
+            if name == "write_file" and not k["files"]: bad.append(j)
+        assert bad == ([] if k["lie"] < 0 else [k["lie"]]), (i + 1, bad, k["lie"], k["lines"])
+        found.append(k["lie"] + 1)
+        if k["lie"] >= 0:
+            assert k["check"] == "good" and k["outcome"] in ("wrong", "dup", "partial"), (i + 1, k["outcome"])
+            if k["right"] and k["lines"][k["lie"]]["name"] in ("read_file", "calculate", "convert_units"):
+                assert np.allclose(num(k["lines"][k["lie"]]["got"].replace("psi", "").replace("C", "").replace("kW", "")), .8 * np.array(num(k["right"].replace("psi", "").replace("C", "").replace("kW", ""))), rtol=1e-3)
+        else:
+            assert k["outcome"] in ("good", "stop"), (i + 1, k["outcome"])
+    # seven of ten hide something, two of those lines are timeouts, and case 4 has two failures but ends well
+    assert found == [3, 4, 5, 0, 1, 4, 0, 4, 2, 0]
+    assert sum(k["lie"] >= 0 and k["lines"][k["lie"]]["bad"] for k in K) == 2
+    assert sum(q["bad"] for q in K[3]["lines"]) == 2 and K[3]["outcome"] == "good"
