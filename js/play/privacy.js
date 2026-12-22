@@ -717,7 +717,7 @@
 
     api.about(`<h2>How to use this lab</h2>
 <ul><li><b>Part A, noise and the budget.</b> Choose ε and press <i>Release</i>. Each release adds fresh noise to the same count, once for the table with one person and once for the table without. Click any output to see how much more likely it is under one table. Below, an attacker averages the releases while the budget adds up.</li>
-<li><b>Part B, federated averaging (FedAvg).</b> Set how different the clients are and how many local steps runs A and B take, then press <i>Train</i>. Click a record on the map to see what its gradient gives away.</li>
+<li><b>Part B, federated averaging (FedAvg).</b> Set how different the clients are and how many local steps runs A and B take, then press <i>Train</i>. Click a record on the map to see what its gradient gives away. For more clients, other methods, traffic and secure sums, open the <a href="#play-federated">Federated learning lab</a>.</li>
 <li><b>Part C, private training.</b> Run A trains plainly, run B with differentially private stochastic gradient descent (DP-SGD): clip each person’s gradient, add noise. Read the accuracy, the budget ε, and how well an attacker can tell who was in the training data.</li></ul>
 <h2>Things to try</h2>
 <ul><li>Part A: halve ε. Both kinds of noise get larger, and Laplace noise exactly doubles.</li>
