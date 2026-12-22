@@ -302,7 +302,7 @@
         const ok = nf > 1 && one;
         metB.set(ok ? 'deg ' + one.best : '–', ok ? 'deg ' + one.pick : '–', ok ? F(one.se, 3) : '–');
         runB.info(nf ? `${nf} of ${folds.length} folds scored.` : 'No fold scored yet.');
-        resB.innerHTML = !ok ? 'Each fold is held out once. Two folds are needed for a standard error (SE).' : `Degree ${one.best} has the lowest mean loss. Line: ${F(sumB[one.best].mean, 3)} + ${F(one.se, 3)} = ${F(one.line, 3)}. ${one.pick < one.best ? `The one-standard-error rule takes the simpler degree ${one.pick}.` : 'No simpler degree is under it.'}`;
+        resB.innerHTML = !ok ? 'Each fold is held out once. Two folds are needed for a standard error (SE).' : `Degree ${one.best} has the lowest mean loss. Line: ${F(sumB[one.best].mean, 4)} + ${F(one.se, 4)} = ${F(one.line, 4)}. ${one.pick < one.best ? `The one-standard-error rule takes the simpler degree ${one.pick}.` : 'No simpler degree is under it.'}`;
       } else {
         const s = bvS(st.deg);
         metB.set(F(s.bias2, 3), F(s.variance, 3), F(s.total, 3)); runB.info(`${BV.K} training set${BV.K === 1 ? '' : 's'} so far.`);
@@ -949,7 +949,7 @@
     syncPart(); buildA();
     if (wantA === 'own') { const m = PG.data.recall('evaluate'); if (!(m && m.text && useTable(m, null, true))) { extMsg = 'Your own table is not part of the link and was not remembered in this browser, so the lab opened the made-up parts.'; paintSrc(); } }
     else if (wantA !== 'made') loadSample(SAMPLES.find(s => s.id === wantA), true);
-    open();
+    open(); if (wantA === 'made') save();
     const offR = PG.onResize(L.stage, () => drawAll()), offT = PG.onTheme(() => { drawAll(); insp.refresh(); });
 
     api.about(`<h2>How to use this lab</h2>

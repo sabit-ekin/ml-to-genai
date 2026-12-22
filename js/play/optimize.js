@@ -163,6 +163,8 @@
       if (st.mu !== 0.9) o.mu = st.mu; if (st.b1 !== 0.9) o.b1 = st.b1; if (st.b2 !== 0.999) o.b2 = st.b2; if (st.rho !== 0.9) o.rho = st.rho;
       if (st.mx !== 'classic') o.mx = st.mx;
       if (focus() && st.io) o.io = st.io;
+      const lrs = [...st.on].filter(k => st.lr[k] && st.lr[k] !== S.lrs[k]).map(k => `${k}:${st.lr[k]}`).join(',');   // only the rates the reader changed
+      if (lrs) o.lrs = lrs;
       api.save(o);
     }
     const at = (k, t) => { const p = paths[k]; return p ? p[Math.min(t, p.length - 1)] : null; };
@@ -660,7 +662,7 @@
       if (id === 'r1' && key === 'adam') return card('second moment', 'The mean square v', 'v is a running average of squared gradients, one per coordinate: how large the slope has been lately in each direction, whatever its sign.', `v_{${k}}=\\beta_2 v_{${k - 1}}+(1-\\beta_2)\\,g_{${k}}^2=${T.n(hp.b2, 4)}${vecT(a.vPrev, 5)}+${T.n(1 - hp.b2, 4)}${vecT(sq(a.g), 4)}=${vecT(a.v, 5)}`);
       if (id === 'r1' && key === 'adagrad') return card('sum of squares', 'The sum of squared gradients s', 's adds up every squared gradient so far, one per coordinate. It only grows, so the rate it sets only shrinks.', `s_{${k}}=s_{${k - 1}}+g_{${k}}^2=${vecT(a.sPrev, 4)}+${vecT(sq(a.g), 4)}=${vecT(a.s, 4)}`);
       if (id === 'r1') return card('average of squares', 'The average of squared gradients s', 's forgets old squared gradients by a factor ρ per step, so it tracks how large the slope has been lately in each coordinate.', `s_{${k}}=\\rho\\,s_{${k - 1}}+(1-\\rho)\\,g_{${k}}^2=${T.n(hp.rho, 3)}${vecT(a.sPrev, 4)}+${T.n(1 - hp.rho, 3)}${vecT(sq(a.g), 4)}=${vecT(a.s, 4)}`);
-      if (id === 'r2' && key === 'newton') return card('damping', 'Damping: H + λI', `λ is raised until H + λI is positive definite, so the step goes downhill even at a saddle or a hilltop. Its smallest eigenvalue is now λ₂ + λ = ${F(a.minEig, 4)}.`, [`\\lambda=${T.n(a.lam, 4)}`, `H+\\lambda I=${T.mat(a.Hd, 3)}`]);
+      if (id === 'r2' && key === 'newton') return card('damping', 'Damping: H + λI', `λ is raised until H + λI is positive definite, so the step points downhill even at a saddle or a hilltop (a step that is too long can still end higher). Its smallest eigenvalue is now λ₂ + λ = ${F(a.minEig, 4)}.`, [`\\lambda=${T.n(a.lam, 4)}`, `H+\\lambda I=${T.mat(a.Hd, 3)}`]);
       if (id === 'r2' && key === 'adam') return card('rate', 'A rate for each coordinate', 'The bias-corrected mean square v̂ sets the rate: coordinates with large gradients lately get small rates. So Adam\'s steps are about η long in every coordinate, whatever the scale of the gradient.', [`\\hat v_{${k}}=\\frac{v_{${k}}}{1-\\beta_2^{${k}}}=${vecT(a.vh, 5)}`, `r_i=\\frac{\\eta}{\\sqrt{\\hat v_i}+\\epsilon}=\\frac{${T.n(a.lr, 4)}}{\\sqrt{\\hat v_i}+10^{-8}}:\\ ${vecT(a.r, 4)}`]);
       if (id === 'r2' && (key === 'adagrad' || key === 'rmsprop')) return card('rate', 'A rate for each coordinate', 'Each coordinate gets its own rate: η divided by the root of s. Steep coordinates get small rates, flat ones large rates.', `r_i=\\frac{\\eta}{\\sqrt{s_i}+\\epsilon}=\\frac{${T.n(a.lr, 4)}}{\\sqrt{s_i}+10^{-8}}:\\ ${vecT(a.r, 4)}`);
       if (id === 'r2') return card('rate', 'The learning rate η', 'One rate for every coordinate, set by the slider under the optimizer\'s name.', `r=\\eta=${T.n(a.lr, 4)}`);
@@ -709,7 +711,7 @@
 
     /* ---------- start ---------- */
     buildSurfaceControls();
-    if (P.lrs) P.lrs.split(',').forEach(t => { const [k, v] = t.split(':'); if (KEYS.includes(k) && +v > 0) st.lr[k] = +v; });
+    if (P.lrs) { P.lrs.split(',').forEach(t => { const [k, v] = t.split(':'); if (KEYS.includes(k) && +v > 0) st.lr[k] = +v; }); optControls(); }   // the sliders show the rates of the link
     rebuild(true);
     const offR = PG.onResize(L.stage, () => { L.stage.classList.toggle('op-wide', st.mx !== 'classic' && L.stage.clientWidth > 1100); draw(); }), offT = PG.onTheme(() => { field = field && Object.assign(field, { img: null }); draw(); });
     api.about(`<h2>How to use this lab</h2>
@@ -720,7 +722,7 @@
 <li><b>3-D view.</b> Switch the view to see the same surface in perspective; drag to rotate.</li>
 <li><b>Modes.</b> The tabs above the lab pick a mode. <i>Classic</i> is the race. <i>Inside the update</i> opens one update of one optimizer as a block diagram with its real numbers: every optimizer builds a direction u and a rate r for each coordinate and steps Δθ = −r ⊙ u. The bars under the diagram show which past gradients the step is made of (for AdaGrad and RMSProp, which ones make up the scale s; for Newton's method, the two curvature directions), and they add up to the total. <i>Step by step</i> plays the same update one box at a time, in sync with the map. <i>Guess the winner</i> hides the race until you pick the optimizer you think will first get within 10⁻³ of the lowest loss; then the race plays and your score is kept. Click any box or bar for its math.</li></ul>
 <h2>Things to try</h2>
-<ul><li>Narrow valley, κ = 10, then κ = 100: why does gradient descent zig-zag, and which optimizer is least affected? Read the "largest stable rate 2/λ_max" on hover.</li>
+<ul><li>Narrow valley, κ = 10, then κ = 40: why does gradient descent zig-zag in the narrow one, and which optimizer is least affected? Read the "largest stable rate 2/λ_max" on hover.</li>
 <li>Raise gradient descent's η a little at a time on the narrow valley until it diverges. Compare with 2/λ_max.</li>
 <li>Rosenbrock with 1000 steps: everyone finds the valley quickly; who gets to (1, 1)? Pin late Adam steps and compare m̂ and v̂.</li>
 <li>Himmelblau: drag the start around the middle. Which of the four minima does each optimizer pick, and why does momentum sometimes go to a different one?</li>

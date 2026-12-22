@@ -1706,8 +1706,11 @@
   }
   let playInst = null, playSlug = null, playToken = 0, playSaveT = 0;
   const baseTitle = document.title;
+  let playMount = null, playTut = null;   // playMount: the copy of the lab on screen { el, inst, state }; playTut: the tutorial under it (js/play/tutorial.js)
   function closePlay() {
     if (playInst) { try { playInst.destroy && playInst.destroy(); } catch (e) { console.error(e); } }
+    if (playTut) { playTut.destroy(); playTut = null; }
+    playMount = null;
     playInst = null; playSlug = null; playToken++;
     if (document.title !== baseTitle && /Playgrounds/.test(document.title)) document.title = baseTitle;
     const mnt = $('pgMount'); if (mnt) mnt.innerHTML = '';
@@ -1728,28 +1731,80 @@
     $('pgAbout').innerHTML = '';
     const mnt = $('pgMount');
     // a full-page lab has no blue "Interactive" frame (instructor, Dec 2026): the page is the lab, so it fits the window
-    mnt.innerHTML = `<div class="pg-body" role="region" aria-label="Playground · ${esc(c.title)}"><p class="pg-note" style="padding:1em">Loading the lab…</p></div>`;
+    mnt.innerHTML = `<div class="pg-mount"><div class="pg-body" role="region" aria-label="Playground · ${esc(c.title)}"><p class="pg-note" style="padding:1em">Loading the lab…</p></div></div>`;
     // scripts: other files a lab builds on, such as a section's widget file whose math it reuses (pinn: js/widgets-ch09b.js)
     for (const f of [...(c.scripts || []), 'js/play/pgmath.js', 'js/play/core.js', ...(c.uses || []).flatMap(u => [`js/play/${u}-algo.js`, `js/play/${u}.js`]), ...(c.algos || []).map(a => `js/play/${a}-algo.js`), `js/play/${slug}-algo.js`, `js/play/${slug}.js`]) await loadScript(f);   // uses: shared extras such as 'data' (Your data); algos: another lab's algorithms (vaegan: generative)
     if (tok !== playToken) return;   // left the page while loading
     const body = mnt.querySelector('.pg-body');
     if (!window.PG || !PG.has(slug)) { body.innerHTML = '<div class="soon-note">This playground could not load.</div>'; return; }
     const params = Object.fromEntries(new URLSearchParams(query));
-    const api = {
+    const apiFor = (params, m) => ({
       slug, params,
       save(obj) {
+        m.state = obj; if (playMount !== m) return;   // a copy that is hidden or gone (a late download) must not touch the page
+        if (playTut) playTut.state(obj);
         // coalesced: browsers limit how often the address may change (Safari ~100 per 30 s), and sliders call this on every input
         const q = new URLSearchParams(Object.entries(obj).filter(([, v]) => v !== undefined && v !== null && v !== '').map(([k, v]) => [k, String(v)])).toString();
         clearTimeout(playSaveT);
-        playSaveT = setTimeout(() => { if (tok === playToken && location.hash.startsWith(`#play-${slug}`)) history.replaceState(null, '', `#play-${slug}${q ? '?' + q : ''}`); }, 250);
+        playSaveT = setTimeout(() => { if (tok === playToken && playMount === m && location.hash.startsWith(`#play-${slug}`)) history.replaceState(null, '', `#play-${slug}${q ? '?' + q : ''}`); }, 250);
       },
       about(html) { $('pgAbout').innerHTML = html; const mj = window.MathJax; if (mj && mj.startup && mj.startup.promise) mj.startup.promise.then(() => mj.typesetPromise([$('pgAbout')])).catch(() => {}); },
       // share(label, tip): rename the Copy link button when the link leaves something out (a typed prompt stays local)
       share(label, tip) { const b = $('pgShare'); if (!b || tok !== playToken) return; b.dataset.label = label || ''; b.textContent = label || 'Copy link'; b.title = tip || ''; }
-    };
+    });
+    const own = (playMount = { el: mnt.querySelector('.pg-mount'), inst: null, state: null }), api = apiFor(params, own);
     api.share(null);
     body.innerHTML = '';
-    try { playInst = PG.mount(slug, body, api) || {}; } catch (e) { console.error(e); body.innerHTML = '<div class="soon-note">This playground failed to start.</div>'; }
+    try { own.inst = PG.mount(slug, body, api) || {}; playInst = { destroy: () => unmountPlay(own) }; } catch (e) { console.error(e); body.innerHTML = '<div class="soon-note">This playground failed to start.</div>'; return; }
+    if (!c.tutorial) return;
+    for (const f of ['js/play/tutorial.js', `js/play/${slug}-tutorial.js`]) await loadScript(f);   // after the lab, so the lab is never kept waiting
+    if (tok === playToken && window.PG_TUT && PG_TUT[slug]) startTutorial(slug, apiFor, own);
+  }
+  // The tutorial between the lab and its "How to use" text. Its buttons open an example: a second copy of the lab, mounted
+  // with the example's settings (the link parameters every lab already reads) while the reader's own lab waits, hidden and
+  // untouched, for "Back to my lab". A lab needs no code of its own for this.
+  function unmountPlay(m) {
+    try { m.inst && m.inst.destroy && m.inst.destroy(); } catch (e) { console.error(e); }
+    m.el.querySelectorAll('.pg-body').forEach(b => (b._pgOff || []).forEach(f => f()));
+  }
+  function startTutorial(slug, apiFor, own) {
+    const mnt = $('pgMount'), about = $('pgAbout');
+    let t = 0, demo = null, inst = null;
+    const endDemo = () => { clearTimeout(t); if (demo) { unmountPlay(demo); demo.el.remove(); demo = null; } };
+    const back = () => {
+      if (!demo) return;
+      endDemo(); own.el.hidden = false; playMount = own;
+      if (own.state) apiFor({}, own).save(own.state);   // the address shows the reader's settings again
+      inst.closeGuide(); toLab();
+    };
+    const open = (settings, o) => {
+      mnt.style.minHeight = mnt.offsetHeight + 'px';   // the page keeps its height while the example is built
+      endDemo(); own.el.hidden = true;
+      const el = document.createElement('div'); el.className = 'pg-mount';
+      el.innerHTML = `<div class="tu-demo"><span><b>Example from the tutorial.</b> Your own lab is kept as you left it.</span><button type="button" class="btn">Back to my lab</button></div><div class="pg-body" role="region" aria-label="Example from the tutorial"></div>`;
+      mnt.append(el); el.querySelector('.tu-demo button').onclick = back;
+      const m = (demo = playMount = { el, inst: null, state: null });
+      try { m.inst = PG.mount(slug, el.querySelector('.pg-body'), Object.assign(apiFor(Object.fromEntries(Object.entries(settings).map(([k, v]) => [k, String(v)])), m), { about() {} })) || {}; }
+      catch (e) { console.error(e); back(); return; } finally { mnt.style.minHeight = ''; }
+      if (!o || !o.speed) return;
+      ['pointerdown', 'keydown'].forEach(k => el.addEventListener(k, () => clearTimeout(t), { once: true, capture: true }));   // the reader took over
+      // o.runner counts the Run rows that can be seen: a lab with Parts hides the rows of the other Parts, and a lab that loads its model first adds its row later
+      const go = tries => {
+        const box = [...el.querySelectorAll('.pg-run')].filter(b => b._run && b.offsetParent)[o.runner || 0];
+        if (!box) { if (tries && el.isConnected) t = setTimeout(() => go(tries - 1), 200); return; }
+        box._run.speed(o.speed); box._run.reset();
+        t = setTimeout(() => { if (box.isConnected) box._run.start(); }, 900);   // after the scroll, so the start is seen
+      };
+      go(40);
+    };
+    const toLab = () => window.scrollTo({ top: mnt.getBoundingClientRect().top + scrollY - 62, behavior: PG.reduced() ? 'auto' : 'smooth' });
+    const focusLab = () => { const b = playMount && playMount.el.querySelector('.pg-run button'); if (b) b.focus({ preventScroll: true }); };
+    about.classList.add('tu-after');   // the older texts fold away under the tutorial
+    [...about.querySelectorAll('h2')].forEach(h => { const d = document.createElement('details'), s = document.createElement('summary'); s.textContent = h.textContent; h.before(d); let n = h.nextSibling; h.remove(); d.append(s); while (n && n.nodeName !== 'H2') { const x = n.nextSibling; d.append(n); n = x; } });
+    const host = document.createElement('div'); about.before(host);
+    inst = PG.tutorial(host, PG_TUT[slug], { open, toLab, focusLab, cancel: () => clearTimeout(t) });
+    if (own.state) inst.state(own.state);
+    playTut = { state: inst.state, destroy() { endDemo(); inst.destroy(); host.remove(); about.classList.remove('tu-after'); } };
   }
   $('pgShare') && ($('pgShare').onclick = () => {
     const b = $('pgShare'), done = t => { b.textContent = t; setTimeout(() => (b.textContent = b.dataset.label || 'Copy link'), 1600); };

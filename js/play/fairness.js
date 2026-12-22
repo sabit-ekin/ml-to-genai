@@ -566,7 +566,8 @@
         `\\mathrm{precision} = \\frac{\\pi\\,\\mathrm{TPR}}{\\pi\\,\\mathrm{TPR} + (1-\\pi)\\,\\mathrm{FPR}}`, [['Base rate A / B', `${pct(P.qa, 0)} / ${pct(P.qb, 0)}`], ['Selection rate A / B', `${pct(a.sel)} / ${pct(b.sel)}`], ['Precision A / B', `${pct(a.ppv)} / ${pct(b.ppv)}`]],
         'So equal TPR, equal FPR and equal precision cannot hold together when the base rates differ and both rates are above 0 (Chouldechova, 2017).');
     }
-    const TEX = { sel: ['\\pi\\,\\mathrm{TPR} + (1-\\pi)\\,\\mathrm{FPR}', q => `${R3(q.base)}\\cdot ${R3(q.tpr)} + ${R3(1 - q.base)}\\cdot ${R3(q.fpr)}`], tpr: ['\\frac{TP}{TP+FN}', q => `\\frac{${R3(q.tp)}}{${R3(q.tp)} + ${R3(q.fn)}}`], fpr: ['\\frac{FP}{FP+TN}', q => `\\frac{${R3(q.fp)}}{${R3(q.fp)} + ${R3(q.tn)}}`], ppv: ['\\frac{TP}{TP+FP}', q => `\\frac{${R3(q.tp)}}{${R3(q.tp)} + ${R3(q.fp)}}`] };
+    const R4 = v => (isFinite(v) ? T(v, 4) : '\\text{–}');   // one digit more than the result, so the printed parts give it
+    const TEX = { sel: ['\\pi\\,\\mathrm{TPR} + (1-\\pi)\\,\\mathrm{FPR}', q => `${R4(q.base)}\\cdot ${R4(q.tpr)} + ${R4(1 - q.base)}\\cdot ${R4(q.fpr)}`], tpr: ['\\frac{TP}{TP+FN}', q => `\\frac{${R4(q.tp)}}{${R4(q.tp)} + ${R4(q.fn)}}`], fpr: ['\\frac{FP}{FP+TN}', q => `\\frac{${R4(q.fp)}}{${R4(q.fp)} + ${R4(q.tn)}}`], ppv: ['\\frac{TP}{TP+FP}', q => `\\frac{${R4(q.tp)}}{${R4(q.tp)} + ${R4(q.fp)}}`] };
     function rateCard(k) {
       const r = st.part === 'C' ? fullC() : st.part === 'B' ? nowB() : resA(), w = W(), gap = Math.abs(r.a[k] - r.b[k]), cn = st.part === 'C' && nP ? [A.count(ppl.A, nP), A.count(ppl.B, nP)] : null;
       const txt = { sel: `The share of the whole group that is ${w.ap}. Demographic parity asks for this to be equal. It does not look at the true outcomes at all.`, tpr: `Of the ${w.posP}, the share that is ${w.ap}. Equal opportunity asks for this to be equal. One minus the TPR is the share of them that is wrongly turned down.`, fpr: `Of the ${w.negP}, the share that is ${w.ap} by mistake. Equalized odds asks for the FPR and the TPR to be equal.`, ppv: `Of the people ${w.ap}, the share that is right. This is what the decision maker sees afterward. It depends on the base rate, not only on the error rates.` }[k];
@@ -801,7 +802,7 @@
 
     /* ---------- start ---------- */
     const wantD = st.d; st.d = 'made';
-    syncA(); syncPart(); open();
+    syncA(); syncPart(); open(); if (wantD === 'made') save();
     if (wantD === 'own') { const m = PG.data.recall('fairness'); if (!(m && m.text && useTable(m, null, true))) { extMsg = 'Your own table is not part of the link and was not remembered in this browser, so the lab opened the made-up loan case.'; paintSrc(); } }
     else if (wantD !== 'made') loadSample(SAMPLES.find(s => s.id === wantD), true);
     const offR = PG.onResize(L.stage, () => drawAll()), offT = PG.onTheme(() => { drawAll(); insp.refresh(); });

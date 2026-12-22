@@ -70,7 +70,7 @@
 .lg-ptbl{table-layout:fixed;margin-top:.2em}
 .lg-ptbl th,.lg-ptbl td{overflow:hidden;text-overflow:ellipsis}
 .lg-ptbl th:first-child{width:34%}
-.lg-ptbl tr.pk td{background:var(--p-gold-soft);font-weight:700}
+.lg-ptbl tr.lg-pk td{background:var(--p-gold-soft);font-weight:700}
 .lg-ptbl tr.sum td{border-top:2px solid var(--line);font-weight:700}
 .lg-ptbl td.off{color:var(--ink-2)}
 .lg-ptbl .lg-chip{max-width:7.5em;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
@@ -733,7 +733,8 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
         if (off) PG.text(ctx, off, bx + bw * 0.38, y + ph - 7, { C, size: 9, align: 'center', bold: true, color: C.ink2 });
         if (bw > 13) { const lab = vis(ltok(i)); PG.text(ctx, lab.length > 5 ? lab.slice(0, 4) + '…' : lab, bx + bw * 0.38, y + ph + 9, { C, size: bw > 26 ? 10.5 : 9, mono: true, align: 'center', color: i === opt.pick ? C.ink : C.ink2, bold: i === opt.pick }); }
       });
-      PG.text(ctx, `max ${mx.toFixed(3)}`, x + pw, y - 10, { C, size: 9.5, align: 'right', color: C.ink2 });
+      ctx.font = `700 11px ${C.font}`; const tw = ctx.measureText(opt.title).width; ctx.font = `400 9.5px ${C.font}`;
+      const lab = `max ${mx.toFixed(3)}`; if (tw + ctx.measureText(lab).width + 12 < pw) PG.text(ctx, lab, x + pw, y - 10, { C, size: 9.5, align: 'right', color: C.ink2 });
     }
     function drawPipe(ctx, w, h, C, s, m, side) {
       const tr = s.tr, R = Math.max(5, Math.min(14, Math.floor((w - 60) / 3 / 18)));
@@ -922,7 +923,7 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
       const showPick = at('token') || (!m.greedy && at('sample'));
       const td = (c, txt, cls) => `<td class="n${cls ? ' ' + cls : ''}">${at(c.at) ? txt : ''}</td>`;
       return `<table class="lg-tbl lg-ptbl"><tr><th>token (rank)</th>${C.map(c => `<th style="text-align:right">${c.h}</th>`).join('')}</tr>`
-        + pl.rows.map(r => `<tr${showPick && r.pick ? ' class="pk"' : ''}><td>${r.rank}. ${chipL(r.i)}</td>${C.map(c => td(c, c.cell(r), c.off && c.off(r) ? 'off' : '')).join('')}</tr>`).join('')
+        + pl.rows.map(r => `<tr${showPick && r.pick ? ' class="lg-pk"' : ''}><td>${r.rank}. ${chipL(r.i)}</td>${C.map(c => td(c, c.cell(r), c.off && c.off(r) ? 'off' : '')).join('')}</tr>`).join('')
         + `<tr><td>other ${pl.rest.n} tokens</td>${C.map(c => td(c, c.rest)).join('')}</tr>`
         + `<tr class="sum"><td>all ${pl.V} tokens</td>${C.map(c => td(c, c.sum)).join('')}</tr></table>`;
     }

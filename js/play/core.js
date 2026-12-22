@@ -80,7 +80,7 @@
     body.classList.add('pg-lab');
     body.innerHTML = `<div class="pg-dock" role="group" aria-label="Run"></div><div class="pg-rail" role="group" aria-label="Settings"></div><div class="pg-stage"></div><aside class="pg-insp" aria-label="Inspector"></aside>${o.foot ? '<div class="pg-foot"></div>' : ''}`;
     const L = { rail: body.querySelector('.pg-rail'), stage: body.querySelector('.pg-stage'), insp: body.querySelector('.pg-insp'), foot: body.querySelector('.pg-foot'), dock: body.querySelector('.pg-dock') };
-    svgKeys(body); dock(L.rail, L.dock); keepFocus(body);
+    svgKeys(body); (body._pgOff = body._pgOff || []).push(dock(L.rail, L.dock)); keepFocus(body);   // _pgOff: run when the lab is taken off the page
     return L;
   };
   // explain diagrams: every clickable box (an SVG <g data-id>) becomes a keyboard button with a name. Tab reaches one
@@ -139,6 +139,7 @@
     };
     new MutationObserver(sync).observe(rail, { childList: true, subtree: true });
     mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
   }
   // a lab that rebuilds a panel (a replay toolbar, a diagram) would drop the keyboard focus on the page: put it back
   //   on the control that matches the one that had it (same tag and data-* attributes, else the same place)
@@ -409,6 +410,8 @@
     bStep.addEventListener('click', () => { stop(); o.step(); o.draw && o.draw(); });
     bReset.addEventListener('click', () => { stop(); o.reset(); o.draw && o.draw(); });
     paint();
+    // box._run: the tutorial under a lab drives the first runner through this, whatever its buttons are called
+    box._run = { reset() { stop(); o.reset(); o.draw && o.draw(); }, start() { if (!playing) play(); }, speed(name) { const i = o.speeds ? o.speeds.findIndex(s => s[0] === name) : -1; if (i >= 0) sp.set(String(i)); } };
     return { el: box, stop, play, playing: () => playing, info: t => (info.textContent = t), destroy: stop };
   };
 
@@ -417,12 +420,27 @@
      steps ([html]), foot (HTML), mini(ctx, w, h) for a small drawing, color (a CSS color for the accent) }
      The lab gives explain(sel) → card; sel is anything the lab uses to name a selected thing ({kind, id, ...}).
      same(a, b) says whether two selections are the same thing (default: same kind and id). */
+  // A long formula shrinks to the width of the card, down to 70%; if that is not enough it scrolls and its edge fades.
+  const fitEq = node => {
+    const qs = [...node.querySelectorAll('.pg-ieq')];
+    qs.forEach(q => { q.classList.remove('more'); q.style.fontSize = ''; });
+    const ratio = q => { const c = q.querySelector('mjx-container'), s = c && c.querySelector('svg'); return s && c.clientWidth ? c.clientWidth / s.getBoundingClientRect().width : 1; };
+    const need = qs.map(ratio);
+    qs.forEach((q, i) => { if (need[i] < 0.995) { q.style.fontSize = (0.95 * Math.max(0.7, need[i] * 0.95)).toFixed(3) + 'em'; if (need[i] < 0.7) q.classList.add('more'); } });
+  };
   PG.inspector = (el, o) => {
     el.classList.add('pg-insp');
     el.innerHTML = '<div class="pg-ih"><span class="pg-ik">Inspector</span><span class="pg-ipin" hidden>Pinned · <button type="button" class="pg-iclr">clear</button></span></div><div class="pg-ib" aria-live="polite"></div>';
     const body = el.querySelector('.pg-ib'), pinTag = el.querySelector('.pg-ipin');
     let pinned = null, hovered = null, shown = '', tsq = Promise.resolve(), hoverT = 0;
     const same = o.same || ((a, b) => a && b && a.kind === b.kind && a.id === b.id);
+    // fit the formulas when MathJax has drawn them (whoever asked for it) and when the width of the card changes
+    let w0 = 0, fitT = 0;
+    const fitSoon = () => { cancelAnimationFrame(fitT); fitT = requestAnimationFrame(() => fitEq(body)); };
+    const ro = new ResizeObserver(() => { const w = body.clientWidth; if (w && w !== w0) { w0 = w; fitSoon(); } });
+    const mo = new MutationObserver(ms => { if (ms.some(m => [...m.addedNodes].some(n => n.nodeName === 'MJX-CONTAINER'))) fitSoon(); });
+    ro.observe(body); mo.observe(body, { childList: true, subtree: true });
+    if (document.fonts) document.fonts.ready.then(fitSoon);   // formula widths are in ex, so they change with the text font
     const render = sel => {
       const c = sel ? o.explain(sel) : (o.idle ? o.idle() : null);
       if (!c) return;
@@ -457,7 +475,7 @@
       get pinned() { return pinned; },
       get hovered() { return hovered; },
       active: () => pinned || hovered,
-      destroy() { clearTimeout(hoverT); }
+      destroy() { clearTimeout(hoverT); cancelAnimationFrame(fitT); ro.disconnect(); mo.disconnect(); }
     };
     el.querySelector('.pg-iclr').addEventListener('click', () => api.pin(null));
     el.addEventListener('keydown', e => { if (e.key === 'Escape' && pinned) { e.stopPropagation(); api.pin(null); } });

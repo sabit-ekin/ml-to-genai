@@ -337,7 +337,7 @@
   function ess(a, maxLag) {
     const n = a.length; if (n < 4) return n;
     const m = a.reduce((s, v) => s + v, 0) / n; let v0 = 0; for (const v of a) v0 += (v - m) ** 2; v0 /= n;
-    if (!(v0 > 0)) return n;
+    if (!(v0 > 0)) return 1;   // a chain that never moved holds one point, however long it is
     const rho = k => { let s = 0; for (let i = 0; i + k < n; i++) s += (a[i] - m) * (a[i + k] - m); return s / n / v0; };
     const K = Math.min(maxLag || 2000, n - 2);
     let s = 0;   // Geyer: add pairs ρ_2m + ρ_2m+1 while they stay positive (lags computed only as far as needed)

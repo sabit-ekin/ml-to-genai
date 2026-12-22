@@ -168,7 +168,7 @@
       // (observations used), and the guessing round (a batch of new observations kept out of the data until the guess)
       const X2 = { th: null, rev: 0, lastN: 0, batch: null, res: null };
       const post = (k) => (s.model === 'coin' ? A.coinPosterior(s.a, s.b, data.slice(0, k == null ? data.length : k), s.level) : A.normalPosterior(s.mu0, s.tau0, s.sig, data.slice(0, k == null ? data.length : k), s.level));
-      function rebuildHist() { hist = []; for (let t = 0; t <= data.length; t++) hist.push(post(t)); X2.res = null; st.guess = null; if (X2.batch && X2.batch.model !== s.model) X2.batch = null; }
+      function rebuildHist() { hist = []; for (let t = 0; t <= data.length; t++) hist.push(post(t)); X2.rev = Math.min(X2.rev, data.length); X2.res = null; st.guess = null; if (X2.batch && X2.batch.model !== s.model) X2.batch = null; }
       function add(v) { if (data.length >= MAXN) return false; data.push(v); hist.push(post()); refresh(); return true; }
       function refresh() {
         if (data.length !== X2.lastN) { X2.lastN = data.length; if (st.mx === 'story') { stopStory(); X2.rev = data.length; } }
@@ -868,7 +868,7 @@
       const scrub = PG.ui.slider(gScrub, { label: 'Proposal', min: 0, max: 1, value: 0, fmt: v => (ch && ch.recs.length ? '#' + (ch.recs[0].t + v + 1) : '–'), onInput: v => { if (!ch || !ch.recs.length) return; runner.stop(); s.follow = false; chkF.set(false, true); s.scrub = ch.recs[0].t + v; insp.pin(mxOn() ? null : { kind: 'rec', id: s.scrub }); draw(); renderMx(); insp.refresh(); } });
       const chkF = PG.ui.check(gScrub, { label: 'Follow the latest proposal', value: true, onChange: v => { s.follow = v; if (v) { s.scrub = -1; insp.pin(null); } after(); } });
       PG.ui.buttons(gScrub, [{ label: 'New random seed', onClick: () => { st.seed++; newChain(); } }]);
-      PG.ui.note(gScrub, 'Click the plane to restart the chain from that point.');
+      PG.ui.note(gScrub, 'Click the plane to restart the chain from that point. A new step size keeps the samples drawn so far: press Reset to judge it alone.');
       const met = PG.ui.metrics(railBox, ['Acceptance', 'ESS x₁ · x₂', 'Samples']);
       function samplerControls() {
         gS.innerHTML = '';

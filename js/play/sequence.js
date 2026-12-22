@@ -743,7 +743,7 @@
 
     /* ---------- start ---------- */
     const want = st.d; if (!A.WAVES[want]) st.d = 'sine';
-    open();
+    open(); if (A.WAVES[want]) save();
     if (want === 'own') { const m = HAS_DATA && PG.data.recall('sequence'); if (!(m && m.text && useTable(m))) { extMsg = 'Your own table is not part of the link and was not remembered in this browser, so the lab opened a made-up wave.'; if (P) paintSrc(); } } else if (!A.WAVES[want]) pickData(want);
     const offR = PG.onResize(L.stage, () => drawAll()), offT = PG.onTheme(() => drawAll());
 

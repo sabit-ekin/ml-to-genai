@@ -288,7 +288,7 @@
       ctx.restore(); axes(ctx, C, b);
       if (!k) PG.text(ctx, 'curves: what to expect', b.r, b.t + 4, { C, size: 11, align: 'right', color: C.ink2 });
       // the ratio strip: log(density with / density without), with the bound ±ε
-      const lim = 1.75 * st.eps, V = v => (q.t + q.b) / 2 - (q.b - q.t) / 2 * Math.max(-1, Math.min(1, v / lim)), e = Math.exp(st.eps), es = e < 1000 ? F(e, e < 10 ? 1 : 0) : 'e^ε';
+      const lim = 1.75 * st.eps, V = v => (q.t + q.b) / 2 - (q.b - q.t) / 2 * Math.max(-1, Math.min(1, v / lim)), e = Math.exp(st.eps), es = e < 1000 ? F(e, e < 10 ? 2 : 0) : 'e^ε';
       ctx.fillStyle = PG.rgba(C.good, 0.1); ctx.fillRect(b.l, V(st.eps), b.r - b.l, V(-st.eps) - V(st.eps));
       [st.eps, -st.eps].forEach(v => line(ctx, [[b.l, V(v)], [b.r, V(v)]], C.ink2, 1, [4, 3])); line(ctx, [[b.l, V(0)], [b.r, V(0)]], C.line, 1);
       const top1 = e < 1000 ? es + '×' : es;
@@ -610,7 +610,7 @@
         s += G.edge(108, 110, 126, 44, true) + G.edge(108, 110, 126, 134, true) + G.edge(234, 134, 252, 104, true) + G.edge(234, 134, 252, 180, true) + '<path class="pg-e lit" d="M234 38 H360 C384 38 376 74 400 74"/><path class="pg-e lit" d="M234 50 H346 C378 50 366 146 400 146"/>' + G.edge(356, 104, 400, 90, true) + G.edge(356, 180, 400, 166, true) + G.edge(512, 82, 532, 82, true) + G.edge(512, 158, 532, 158, true);
         s += G.node('table', 4, 86, 104, 48, 'slate', 'table', `${st.real ? 10 : 9} people`) + G.node('count', 126, 20, 108, 48, 'teal', 'count of “yes”', `${RA.c[side]} (secret)`) + G.node('sens', 126, 110, 108, 48, 'gold', 'sensitivity Δ', '1 person: 1');
         s += G.node('lapS', 252, 80, 104, 48, 'blue', 'A: b = Δ/ε', `1/${st.eps} = ${F(a.s, 2)}`) + G.node('gauS', 252, 156, 104, 48, 'purple', 'B: σ(ε, δ)', F(b.s, 2)) + G.node('lapR', 400, 58, 112, 48, 'blue', 'A: count + noise', k ? F(a.seen[k - 1], 2) : 'none yet') + G.node('gauR', 400, 134, 112, 48, 'purple', 'B: count + noise', k ? F(b.seen[k - 1], 2) : 'none yet');
-        s += G.node('ratio', 532, 58, 104, 48, 'orange', 'A: ratio', k ? `${F(Math.exp(A.logRatio('lap', a.s, a.seen[kk - 1], RA.c.with, RA.c.without)), 2)} ≤ ${F(Math.exp(st.eps), 1)}` : `≤ ${F(Math.exp(st.eps), 1)}`) + G.node('budget', 532, 134, 104, 48, 'rose', 'budget k·ε', F(k * st.eps, 1));
+        s += G.node('ratio', 532, 58, 104, 48, 'orange', 'A: ratio', k ? `${F(Math.exp(A.logRatio('lap', a.s, a.seen[kk - 1], RA.c.with, RA.c.without)), 2)} ≤ ${F(Math.exp(st.eps), 2)}` : `≤ ${F(Math.exp(st.eps), 2)}`) + G.node('budget', 532, 134, 104, 48, 'rose', 'budget k·ε', F(k * st.eps, 1));
         label = 'From the secret count to a noisy release and the budget'; foot = k ? `Numbers for release ${int(k)}. Step makes the next one.` : 'Press Step to make the first release.';
       } else if (st.part === 'B') {
         const R = FR(st.sh), H = R.hist[rd];

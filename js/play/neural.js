@@ -139,7 +139,7 @@
     selBox.after(srcCard); srcCard.after(dataBtns.el);
     dataSelect();
     const sN = PG.ui.slider(gData, { label: 'Points', min: 40, max: 400, step: 10, value: st.n, onChange: v => { st.n = v; newData(); } });
-    const sNoise = PG.ui.slider(gData, { label: 'Noise', min: 0, max: 0.6, step: 0.02, value: st.noise, fmt: v => v.toFixed(2), onChange: v => { st.noise = v; newData(); } });
+    const sNoise = PG.ui.slider(gData, { label: 'Noise', min: 0, max: 0.6, step: 0.01, value: st.noise, fmt: v => v.toFixed(2), onChange: v => { st.noise = v; newData(); } });
     PG.ui.slider(gData, { label: 'Held out for testing', min: 0, max: 0.6, step: 0.05, value: st.test, fmt: v => Math.round(v * 100) + '%', onChange: v => { st.test = v; newData(); } });
     const bNew = PG.ui.buttons(gData, [{ label: 'New sample', onClick: () => { st.seed++; newData(); } }]);
 
@@ -782,10 +782,10 @@
       if (!cvGrad.visible()) return;
       const f = cvGrad.fit(), ctx = f.ctx, C = PG.col(), Lx = TR.net.sizes.length - 1, la = TR.last ? TR.last.layerAbs : null;
       ctx.fillStyle = C.surface; ctx.fillRect(0, 0, f.w, f.h);
-      PG.text(ctx, 'Gradient size per layer: mean |∂L/∂W| (log scale)', 8, 10, { C, size: 10.5, bold: true });
+      PG.text(ctx, f.w < 300 ? 'Gradient size: mean |∂L/∂W| (log)' : 'Gradient size per layer: mean |∂L/∂W| (log scale)', 8, 10, { C, size: 10.5, bold: true });
       const x0 = 40, x1 = f.w - 10, y0 = 24, y1 = f.h - 18, Y = lg => y1 - (y1 - y0) * (M.clamp(lg, LO, HI) - LO) / (HI - LO);
       for (const e of [-12, -9, -6, -3, 0]) { ctx.strokeStyle = PG.rgba(C.line, e === 0 ? 1 : 0.6); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0, Y(e)); ctx.lineTo(x1, Y(e)); ctx.stroke(); PG.text(ctx, '1e' + e, x0 - 4, Y(e), { C, size: 9, align: 'right', color: C.ink2, mono: true }); }
-      if (!la) { PG.text(ctx, 'Press Step or Play: the bars show the last batch.', (x0 + x1) / 2, (y0 + y1) / 2, { C, size: 11, align: 'center', color: C.ink2 }); return; }
+      if (!la) { PG.text(ctx, f.w < 330 ? 'Press Step or Play' : 'Press Step or Play: the bars show the last batch.', (x0 + x1) / 2, (y0 + y1) / 2, { C, size: 11, align: 'center', color: C.ink2 }); return; }
       const bw = (x1 - x0) / Lx;
       for (let l = 1; l <= Lx; l++) {
         const v = la[l], lg = v > 0 ? Math.log10(v) : -Infinity, bx = x0 + (l - 1) * bw + bw * 0.18, w = bw * 0.64;
@@ -810,7 +810,7 @@
       met2.set(st.task === 'reg' ? F(sc.train, 3) : pct(sc.train), TR.test.length ? (st.task === 'reg' ? F(sc.test, 3) : pct(sc.test)) : '–', String(A.paramCount(TR.net.sizes)));
       runner.info(`step ${TR.iter}`);
       metNote.innerHTML = TR.diverged ? '<span class="nn-warn">The weights became infinite (the loss is NaN). Lower the learning rate and press Reset.</span>'
-        : `${TR.train.length} training and ${TR.test.length} test points; a batch of ${TR.batchSize()} means ${Math.ceil(TR.train.length / TR.batchSize())} steps per epoch.` + (st.task === 'reg' ? ' R² (coefficient of determination): 1 is a perfect fit, 0 is no better than predicting the mean.' : '');
+        : `${TR.train.length} training and ${TR.test.length} test points; a batch of ${TR.batchSize()} means ${TR.train.length % TR.batchSize() ? 'about ' : ''}${+(TR.train.length / TR.batchSize()).toFixed(1)} steps per epoch.` + (st.task === 'reg' ? ' R² (coefficient of determination): 1 is a perfect fit, 0 is no better than predicting the mean.' : '');
     }
     let pauseT = 0;
     function drawPics() { if (!TR) return; drawNet(); drawMap(); drawLoss(); drawGrad(); if (mixOn()) mixSoon(); }
