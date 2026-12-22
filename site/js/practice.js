@@ -518,17 +518,17 @@
   }
 
   /* ---------------- the widget ---------------- */
-  W.practice = function (el) {
+  W.practice = function (el, ctx) {
     const items = [...el.querySelectorAll(':scope > .pq')].map(parse);
     const unit = el.closest('.unit');
     const chapEl = unit && unit.parentElement;
     // the section's take-aways, read before MathJax typesets them (TeX stays readable in the prompt)
     const tk = chapEl && [...chapEl.querySelectorAll(':scope > .unit')].find(u => /^take-?aways$/i.test((u.dataset.title || '').trim()));
     const takeaways = tk ? [...tk.querySelectorAll('li')].filter(li => !li.closest('.speaker')).map(li => li.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean) : [];
-    const m = location.hash.match(/^#lecture-(\d+)-(\d+)/), pid = m ? `${m[1]}.${m[2]}` : '';
+    const sp = (ctx && ctx.section) || null, pid = sp ? sp.pid : '';
     const head = chapEl && chapEl.querySelector('.unit.section-head h2');
     const secTitle = head ? head.textContent.replace(/^\s*[\d.]+\s*/, '').trim() : '';
-    const plan = window.COURSE_PLAN, ch = m ? +m[1] : 0;
+    const plan = window.COURSE_PLAN, ch = sp ? sp.ch.n : 0;
     const pi = plan && plan.parts ? plan.parts.findIndex(p => p.chapters.includes(ch)) : -1;
     // what the chatbot prompt needs, read now while the TeX is still plain text
     const txt = n => n.textContent.replace(/\s+/g, ' ').trim();
@@ -538,8 +538,7 @@
       .filter(t => t && !/^(predict\b|check your understanding|take-?aways|the section at a glance)/i.test(t)) : [];
     const plain = h => { const d = document.createElement('div'); d.innerHTML = h || ''; return txt(d); };
     const examples = items.filter(it => /^(choice|num|tf|twotier)$/.test(it.type)).slice(0, 2).map(it => plain(it.stem) + (it.type === 'choice' ? ' ' + it.opts.map((o, k) => `(${LET[k]}) ${plain(o.html)}`).join(' ') : it.type === 'tf' ? ' (True or false?)' : ''));
-    const chp = plan && plan.chapters ? plan.chapters.find(c => c.n === ch) : null, sp = chp && m ? chp.sections[+m[2] - 1] : null;
-    const gen = pid ? { section: `${pid} ${secTitle}`, url: sp && sp.file ? SITE + sp.file : '', goals, subs, takeaways: takeaways.filter(t => !/^next( section)?\s*:/i.test(t)), examples } : null;
+    const gen = pid ? { section: `${pid} ${secTitle}`, url: sp.file ? SITE + sp.file : '', goals, subs, takeaways: takeaways.filter(t => !/^next( section)?\s*:/i.test(t)), examples } : null;
     const api = build(el, items, {
       title: (pid ? pid + ' ' : '') + (secTitle || 'Practice') + ` · ${items.length} questions`, key: pid || 'p', section: (pid ? pid + ' ' : '') + secTitle, takeaways, gen,
       reviewHref: pi >= 0 ? `#review-${pi + 1}` : '', reviewLabel: pi >= 0 ? `Mixed review: ${plan.parts[pi].title}` : '',
