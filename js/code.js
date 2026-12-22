@@ -177,7 +177,7 @@ def _course_figs():
     root.innerHTML = `
       <div class="cell-bar"><span class="lang">Python</span><span class="edited" hidden>Edited</span><span class="sp"></span>
         <span class="kbd">⌘/Ctrl + Enter</span>
-        <button class="btn primary" data-run>▶ Run</button><button class="btn" data-reset disabled>Reset to default</button><button class="btn" data-copy>Copy</button></div>
+        <button class="btn primary" data-run>▶&#xFE0E; Run</button><button class="btn" data-reset disabled>Reset to default</button><button class="btn" data-copy>Copy</button></div>
       <div class="cell-body"><div class="ed"></div>
         <div class="result">${opts.plotCanvas ? '<canvas class="runmap" aria-label="The path produced by your code"></canvas>' : ''}
           <div class="figs" hidden></div>

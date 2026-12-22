@@ -321,7 +321,7 @@ html.slides .c1-art { font-size: 1.1em; }
 .c1-pk p { margin: 0; font: 400 .82em/1.4 var(--ui) !important; color: var(--ink); }
 .c1-pk a.go { display: block; overflow-wrap: anywhere; font: 600 .82em/1.3 var(--ui); color: var(--pc); background: var(--surface); border: 1px solid var(--pc); border-radius: 8px; padding: .3em .5em; text-decoration: none; }
 .c1-pk a.go:hover { text-decoration: underline; }
-.c1-pk a.go::after { content: " ↗"; font-size: .85em; }
+.c1-pk a.go::after { content: " ↗\uFE0E"; font-size: .85em; }
 .c1-pk .chips { display: flex; flex-wrap: wrap; gap: .3em; }
 .c1-pk .chips span { font: 600 .74em var(--ui); border-radius: 999px; padding: .2em .55em; border: 1px solid var(--line); color: var(--ink-2); background: var(--surface); opacity: .55; }
 .c1-pk .chips span.hot { opacity: 1; color: var(--surface); background: var(--pc); border-color: var(--pc); }
@@ -884,7 +884,7 @@ html.slides .c1-pk { font-size: 1.2em; }
         <p class="c1c-cap" data-cap style="margin:.55em 0 .5em"></p>
         <div class="c1-rk" aria-live="polite"></div>
         <div class="c1-rk-status"><span class="dot"></span><span data-st>Loading…</span></div>
-        <p class="c1c-src" style="margin:.35em 0 0">Intelligence, speed and price for the same models: <a href="https://artificialanalysis.ai/leaderboards/models" target="_blank" rel="noopener">Artificial Analysis leaderboard ↗</a> (shown on their site; their terms do not allow copying the data here).</p>
+        <p class="c1c-src" style="margin:.35em 0 0">Intelligence, speed and price for the same models: <a href="https://artificialanalysis.ai/leaderboards/models" target="_blank" rel="noopener">Artificial Analysis leaderboard ↗&#xFE0E;</a> (shown on their site; their terms do not allow copying the data here).</p>
       </div>`;
     const box = el.querySelector('.c1-rk'), st = el.querySelector('[data-st]'), dot = el.querySelector('.dot'), cap = el.querySelector('[data-cap]');
     let cur = 0, alive = true;
