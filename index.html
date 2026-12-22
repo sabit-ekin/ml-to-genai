@@ -1705,6 +1705,7 @@ html.printing .pg-read li { break-inside: avoid; }
 @media (max-width: 1180px) {
   .pg-lab { grid-template-columns: minmax(14em, 16em) minmax(0, 1fr); grid-template-rows: var(--pg-h) 24em auto; grid-template-areas: "rail stage" "insp insp" "foot foot"; }
   .pg-lab.pg-grow { grid-template-rows: minmax(var(--pg-h), auto) 24em auto; }
+  .pg-lab.pg-grow .pg-insp, .pg-lab.pg-grow.pg-stick .pg-stage { position: relative; top: auto; }   /* the Inspector sits below here: a sticky stage would slide down behind it as the page scrolls */
 }
 @media (max-width: 760px) {
   .pg-lab.pg-grow .pg-insp, .pg-lab.pg-grow.pg-stick .pg-stage { position: static; height: auto; top: auto; }   /* top: some labs set position: relative inline on the stage, which would keep the sticky offset and cover the rail */
