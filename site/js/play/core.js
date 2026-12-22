@@ -67,6 +67,10 @@
 
   /* ---------- numbers ---------- */
   PG.fmt = (x, d) => { if (x === undefined || x === null || Number.isNaN(x)) return '–'; if (!isFinite(x)) return x > 0 ? '∞' : '−∞'; d = d == null ? 3 : d; const s = Math.abs(x) >= 1e5 || (Math.abs(x) < 1e-3 && x !== 0) ? x.toExponential(Math.max(1, d - 1)) : x.toFixed(d); return s.replace(/^-/, '−'); };
+  // A printed sum or product: "=" when the rounded parts really give the printed result, "≈" when rounding moves its last digit.
+  // PG.rnd(x, d): the number that PG.fmt prints. PG.eq(calc, v, d, tex): calc from the rounded parts, v the exact result.
+  PG.rnd = (x, d) => { d = d == null ? 3 : d; return !isFinite(x) ? x : +(Math.abs(x) >= 1e5 || (Math.abs(x) < 1e-3 && x !== 0) ? x.toExponential(Math.max(1, d - 1)) : x.toFixed(d)); };
+  PG.eq = (calc, v, d, tex) => (PG.fmt(calc, d) === PG.fmt(v, d) ? '=' : tex ? '\\approx' : '≈');
   PG.tex = {
     n: (x, d) => { if (!isFinite(x)) return x > 0 ? '\\infty' : '-\\infty'; d = d == null ? 3 : d; if (Math.abs(x) >= 1e5 || (Math.abs(x) < 1e-3 && x !== 0)) { const [m, e] = x.toExponential(Math.max(1, d - 1)).split('e'); return `${m}\\times 10^{${+e}}`; } return x.toFixed(d); },
     vec: (v, d) => '\\begin{bmatrix}' + v.map(x => PG.tex.n(x, d)).join('\\\\') + '\\end{bmatrix}',
@@ -398,8 +402,9 @@
       if (o.visible && !o.visible()) { stop(); return; }
       const n = per(); let more = true;
       if (n < 1) { acc += n; if (acc >= 1) { acc -= 1; more = o.step(); } } else for (let i = 0; i < n && more; i++) more = o.step();
+      if (more === false) stop();   // before the last picture: labs that refresh the Inspector only now and then while playing show the final numbers
       o.draw && o.draw();
-      if (more === false) { stop(); o.done && o.done(); return; }
+      if (more === false) { o.done && o.done(); return; }
       raf = requestAnimationFrame(frame);
     };
     const play = () => {

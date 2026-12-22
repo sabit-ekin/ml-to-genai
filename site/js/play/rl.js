@@ -206,6 +206,7 @@
         else { lastKind = 'improve'; prevV = V; dpHist.push({ imp: true, changed: piState.changed.length }); }
         return more;
       }
+      if (dpHist.length && dpHist[dpHist.length - 1].d <= 1e-10) return false;   // converged: more sweeps change nothing, so they are not counted
       const r = st.method === 'vi' ? A.viSweep(mdp, V) : A.evalSweep(mdp, V, currentPi());
       prevV = V; V = r.V; k++; dpHist.push({ d: r.delta });
       return r.delta > 1e-10 && k < 100000;
@@ -400,7 +401,8 @@
           PG.text(ctx, 'Policy iteration with exact evaluation: cells whose action changed at each improvement', padL, 9, { C, size: 11, color: C.ink2 });
           if (!im.length) { PG.text(ctx, 'Press Sweep or Play: each press evaluates exactly or improves once.', padL + w / 2, padT + h / 2, { C, align: 'center', size: 12, color: C.ink2 }); return; }
           const mx = Math.max(1, ...im.map(o => o.changed)), bw = Math.min(60, w / Math.max(4, im.length));
-          im.forEach((o, i) => { const hh = h * o.changed / mx; ctx.fillStyle = C.purple; ctx.fillRect(padL + 8 + i * bw, padT + h - hh, bw * 0.7, hh); PG.text(ctx, String(o.changed), padL + 8 + i * bw + bw * 0.35, padT + h - hh - 7, { C, size: 10, align: 'center', color: C.ink2 }); });
+          im.forEach((o, i) => { const hh = (h - 15) * o.changed / mx;   // room for the number over the tallest bar
+            ctx.fillStyle = C.purple; ctx.fillRect(padL + 8 + i * bw, padT + h - hh, bw * 0.7, hh); PG.text(ctx, String(o.changed), padL + 8 + i * bw + bw * 0.35, padT + h - hh - 7, { C, size: 10, align: 'center', color: C.ink2 }); });
           return;
         }
         PG.text(ctx, st.method === 'pi' ? 'Largest change max |ΔV| per evaluation sweep (log scale); purple lines: policy improvements' : 'Largest change max |ΔV| per sweep (log scale)', padL, 9, { C, size: 11, color: C.ink2 });
@@ -447,7 +449,7 @@
         metLabels(['Sweeps', 'max |ΔV|', 'V(start)']);
         met.set(String(k), dpHist.length ? F(last, 2) : '–', F(V[g.start], 3));
         let note = '';
-        if (st.method === 'pi') note = piState.error ? piState.error : `Policy iteration: round ${piState.iter + (piState.done ? 0 : 1)},${piState.done ? 'done: the policy is stable, so it is optimal' : piState.phase === 'eval' ? 'evaluating the current policy' : 'next: improve the policy (act greedily)'}.${piState.changed.length && !piState.done ? ` The last improvement changed ${piState.changed.length} cells (purple dots).` : ''}`;
+        if (st.method === 'pi') note = piState.error ? piState.error : `Policy iteration: round ${piState.iter + (piState.done ? 0 : 1)}, ${piState.done ? 'done: the policy is stable, so it is optimal' : piState.phase === 'eval' ? 'evaluating the current policy' : 'next: improve the policy (act greedily)'}.${piState.changed.length && !piState.done ? ` The last improvement changed ${piState.changed.length} cells (purple dots).` : ''}`;
         else if (st.method === 'vi') note = dpHist.length && last <= 1e-10 ? `Converged after ${k} sweeps: V satisfies the Bellman optimality equation.` : 'Each sweep backs up every cell once from the previous values.';
         else note = (st.pe === 'custom' ? 'Evaluating your arrows. ' : 'Evaluating the uniform random policy. ') + (peExact ? `The exact value of the start is ${F(peExact[g.start], 3)}.` : 'This policy never ends from some cell, so with γ = 1 its values are infinite.');
         metNote.textContent = note; if (runner) runner.info(st.method === 'pi' ? (piState.done ? 'stable' : piState.phase) : '');

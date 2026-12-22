@@ -488,7 +488,7 @@
       return { kicker: 'Local · Shapley value', title: `φ of ${nm(j)} = ${F(S.phi[j], 3)}`, color: C0('blue'),
         body: `v(S) is the average prediction over ${BG.length} background rows with the features in S set to row ${st.row + 1}'s values (${nm(j)} = ${F(x[j], 3)}). The value of ${nm(j)} is its average gain when it joins, over all coalitions S of the other features, each weighted by its share of the orders. ${chk} The values add up: \\(\\sum_j \\varphi_j = f(x) - \\mathrm{E}f = ${T(S.fx - S.base, 3)}\\).`,
         tex: `\\varphi_{${texName(j)}} = \\sum_{S} w_S\\,\\big(v(S\\cup\\{${texName(j)}\\}) - v(S)\\big) = ${tab.slice(0, 2).map(t => `${T(t.w, 3)}\\cdot(${T(t.gain, 2)})`).join(' + ')}${tab.length > 2 ? ' + \\dots' : ''} = ${T(S.phi[j], 4)}`,
-        rows: [['S (others fixed)', 'w<sub>S</sub> · (v(S ∪ j) − v(S))']].concat(tab.map(t => [setTxt(t.S), `${F(t.w, 3)} · (${F(t.vSj, 3)} − ${F(t.vS, 3)}) = ${F(t.part, 4)}`])),
+        rows: [['S (others fixed)', 'w<sub>S</sub> · (v(S ∪ j) − v(S))']].concat(tab.map(t => [setTxt(t.S), `${F(t.w, 3)} · (${F(t.vSj, 3)} − ${F(t.vS, 3)}) ${PG.eq(PG.rnd(t.w, 3) * (PG.rnd(t.vSj, 3) - PG.rnd(t.vS, 3)), t.part, 3)} ${F(t.part, 3)}`])),
         mini: (ctx, w, h) => miniWF(ctx, w, h, j) };
     }
     function miniWF(ctx, w, h, jSel) {
@@ -559,7 +559,7 @@
         s += G.edge(140, y + 12, 196, y + 12, on);
         s += G.lab(250, y + 16, F(t.vS, 3), '', 'middle') + G.lab(380, y + 16, F(t.vSj, 3), '', 'middle');
         s += G.edge(282, y + 12, 344, y + 12, on, 1.4, t.gain >= 0 ? 'blue' : 'rose', t.gain < 0);
-        s += G.lab(520, y + 16, `${F(t.w, 3)} × ${F(t.gain, 2)} = ${F(t.part, 3)}`, '', 'middle', on ? 'blue' : null);
+        s += G.lab(520, y + 16, `${F(t.w, 3)} × ${F(t.gain, 3)} ${PG.eq(PG.rnd(t.w, 3) * PG.rnd(t.gain, 3), t.part, 3)} ${F(t.part, 3)}`, '', 'middle', on ? 'blue' : null);
       });
       const yS = top + n * rowH + 6;
       s += `<g class="pg-n pg-c-blue" data-id="xcsum" role="button" aria-label="Shapley value of ${nm(j)}: ${F(part, 3)}"><rect x="400" y="${yS}" width="236" height="34" rx="6"/><text x="518" y="${yS + 22}" text-anchor="middle">φ ${nm(j)} = ${st.rev >= 0 && lit < n ? 'so far ' : ''}${F(part, 4)}</text></g>`;

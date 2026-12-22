@@ -196,7 +196,7 @@
         tex: '\\text{error}=\\sqrt{\\frac{1}{201}\\sum_{q=1}^{201}\\big(u_\\theta(t_q)-u(t_q)\\big)^2}',
         sym: '\\(u_\\theta(t)\\) is what the network says at time \\(t\\), and \\(u(t)\\) the exact motion. \\(\\sum\\) adds up over 201 evenly spaced times \\(t_q\\). They only judge the result: training never sees them. This is the <b>root-mean-square (RMS)</b> error. It covers the whole second, not only the measured part. We can compute it here because this spring is <b>made up</b> and has a known solution. The “measurements” are points of that solution too, with random noise added when you ask for it.',
         work: ERROR, set: preset('early', { lo: 'res' }), run: 'Normal',
-        watch: 'Both networks learn the dots first. Then watch the right side: orange (A) leaves the plot, where it is drawn flat along the top edge, and blue (B) starts to swing. The lab trains longer than the lesson: at the end Error A is about 0.60 and Error B about 0.01.',
+        watch: 'Both networks learn the dots first. Then watch the right side: orange (A) shoots far above the exact motion, so the axis stretches to hold it, and blue (B) starts to swing. The lab trains longer than the lesson: at the end Error A is about 0.60 and Error B about 0.01.',
         ask: ['Why does A run away after the last dot?', () => 'Its training only asks for the ten dots. Past them, every curve is equally good for it, so it continues in whatever way its weights happen to go. Leaving the measured range like this is called <b>extrapolation</b>. A is not broken: nobody told it about springs.'] },
 
       { id: 'eq', short: 'The equation', title: 'What a differential equation says', color: 'teal', aspect: '4/3',

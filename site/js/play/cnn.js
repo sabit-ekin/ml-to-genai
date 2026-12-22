@@ -924,8 +924,8 @@
       if (P.diff) chain.push(['out', 'purple', 'A − B (before ReLU)', F(e.total, 3)]);
       else {
         chain.push(['bias', 'slate', `+ bias ${F(e.bias, 2)}`, `z = ${F(e.total, 3)}`]);
-        if (st.relu) chain.push(['relu', 'green', 'ReLU', `max(0, z) = ${F(e.act, 3)}`]);
-        if (e.pool) chain.push(['pool', 'gold', `${e.pool.type === 'max' ? 'max' : 'average'} pool 2×2`, e.pool.dropped ? 'pixel dropped' : e.pool.type === 'max' ? (e.pool.isWin ? `wins: ${F(e.pool.value, 3)}` : `loses to ${F(e.pool.value, 3)}`) : `mean ${F(e.pool.value, 3)}`]);
+        if (st.relu) chain.push(['relu', 'green', 'ReLU: max(0, z)', `= ${F(e.act, 3)}`]);
+        if (e.pool) chain.push(['pool', 'gold', `${e.pool.type === 'max' ? 'max' : 'avg'} pool 2×2`, e.pool.dropped ? 'pixel dropped' : e.pool.type === 'max' ? (e.pool.isWin ? `wins: ${F(e.pool.value, 3)}` : `loses to ${F(e.pool.value, 3)}`) : `mean ${F(e.pool.value, 3)}`]);
         chain.push(['out', 'purple', e.pool && !e.pool.dropped ? `pooled (${e.pool.I}, ${e.pool.J})` : `output y(${P.i}, ${P.j})`, e.pool && e.pool.dropped ? 'none' : F(e.value, 3)]);
       }
       const cy = q => 24 + q * (bh + gp);
