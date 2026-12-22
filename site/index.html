@@ -1620,6 +1620,14 @@ a.pg-card:hover { transform: translateY(-2px); border-color: var(--p-blue); }
 .pg-about { max-width: 64rem; margin: 22px 0 0; font: 400 16px/1.6 var(--read); }
 .pg-about h2 { font: 700 17px var(--ui); margin: 1.4em 0 .4em; }
 .pg-about p, .pg-about li { margin: 0 0 .6em; }
+/* Further reading: a small colored tag for the kind of source, then title, authors and why to read it */
+.pg-about ul.pg-read { list-style: none; margin: 0; padding: 0; display: grid; gap: .85em; }
+.pg-read li { display: grid; grid-template-columns: 4.1em minmax(0, 1fr); gap: .9em; align-items: start; margin: 0; }
+.pg-read .k { font: 700 12px/1.7 var(--ui); text-align: center; color: var(--c); border: 1.5px solid var(--c); border-radius: 6px; margin-top: .25em; }
+.pg-read b { display: block; font: 600 16px/1.45 var(--ui); overflow-wrap: anywhere; }
+.pg-read .w { display: block; font: 400 14px/1.5 var(--ui); color: var(--ink-2); }
+.pg-read .y { display: block; }
+html.printing .pg-read li { break-inside: avoid; }
 .pg-lab { --pg-h: min(76vh, 46em); display: grid; grid-template-columns: minmax(15em, 17.5em) minmax(0, 1fr) minmax(19em, 25em); grid-template-rows: var(--pg-h) auto; grid-template-areas: "rail stage insp" "foot foot foot"; gap: .8em; padding: .8em; font-size: 15px; }
 .pg-dock { display: none; }   /* phones only: the Run sections move here, above the stage (core.js dock) */
 .pg-rail { grid-area: rail; overflow: auto; display: flex; flex-direction: column; gap: .75em; padding-right: .35em; scrollbar-width: thin; }
