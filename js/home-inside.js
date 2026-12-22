@@ -36,7 +36,7 @@
     s += T(64, 42, 'Gradient descent', 'hi-th');
     [352, 336, 236].forEach((w, i) => (s += R(64, 56 + i * 13, w * ez(seg(t, 0.03 + i * 0.07, 0.11 + i * 0.07)), 6, 3, 'hi-bar')));
     const e = seg(t, 0.28, 0.38);
-    s += `<g ${op(e)}>${R(160, 102, 160, 36, 8, 'hi-soft')}${T(178, 126, 'w ← w −', 'hi-ser')}${T(234, 126, 'η', 'hi-ser hi-tc')}${T(248, 126, '∇L(w)', 'hi-ser')}</g>`;
+    s += `<g ${op(e)}>${R(160, 102, 160, 36, 8, 'hi-soft')}${T(170, 126, 'w ← w −', 'hi-ser')}${T(238, 126, 'η', 'hi-ser hi-tc')}${T(252, 126, '∇L(w)', 'hi-ser')}</g>`;
     [196, 186, 196, 150].forEach((w, i) => (s += R(64, 156 + i * 13, w * ez(seg(t, 0.38 + i * 0.05, 0.45 + i * 0.05)), 6, 3, 'hi-bar')));
     const fg = seg(t, 0.5, 0.6);
     const px = w => 284 + (w + 2) * 32, py = L => 214 - L * 14;
@@ -461,7 +461,7 @@
 .hi-th.hi-sm { font-size: 13px; }
 .hi-tm { font: 500 12px var(--mono); fill: var(--ink); white-space: pre; }
 .hi-cm { fill: var(--ink-2); }
-.hi-ser { font: italic 17px "Source Serif 4", Georgia, serif; fill: var(--ink); }
+.hi-ser { font: italic 17px var(--serif); fill: var(--ink); }
 .hi-tc { fill: var(--c); } .hi-good { fill: var(--good); }
 .hi-b { font-weight: 700; } .hi-big { font-size: 15px; } .hi-huge { font-size: 26px; font-weight: 700; }
 .hi-mid { text-anchor: middle; } .hi-end { text-anchor: end; }

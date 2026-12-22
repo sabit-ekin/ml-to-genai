@@ -280,7 +280,7 @@
           show: v => pct(v), score: (m, k) => avg(k, m), hi: (v, m, k) => v >= avg(k, m === 'gcn' ? 'mlp' : 'gcn') + 0.02, draw: (m, k) => strip(k, m), set: (m, k) => linkOf(k),
           watch: (m, k) => `${CASES[k].name}. The two graphs above are one example. The table’s numbers are under “Many graphs, every mixing”: wait until 10 graphs are done, and it says A ${pct(avg(k, 'gcn'))}, B ${pct(avg(k, 'mlp'))}.`
         },
-        tex: '\\text{same-class share}=\\frac{\\text{edges within a class}}{\\text{all edges}}',
+        tex: '\\text{same-class share}=\\frac{\\text{same-class edges}}{\\text{all edges}}',
         sym: () => { const D = runB().D; const q = D.edges.filter(([u, v]) => D.lab[u] && D.lab[v]), s = q.filter(([u, v]) => D.y[u] === D.y[v]).length; return `It is also called <b>homophily</b>. With all true classes, lesson 5 has ${D.same}/${D.edges.length} = ${f(D.hom)}. On your own graph you can count only edges with a label at both ends. Lesson 5 has ${q.length} of those, which gives ${s}/${q.length} = ${f(s / q.length)}: far too few edges to trust.`; },
         work: JUDGE,
         tree: { q: 'Do linked nodes tell you something about each other?', ways: [

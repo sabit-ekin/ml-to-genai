@@ -927,7 +927,7 @@ html.slides .c4b-tbl.wide th,html.slides .c4b-tbl.wide td{padding:.28em .5em}
         <div class="panel">
           ${seg('kernel', [['linear', 'Linear'], ['rbf', 'RBF kernel']], S.kernel)}
           ${ctl(id + 'c', 'Penalty C', -2, 3, 0.25, S.logC)}
-          ${ctl(id + 'g', 'RBF width <i style="font-family:var(--read)">γ</i>', -1, 1.25, 0.125, S.logG)}
+          ${ctl(id + 'g', 'RBF width <i style="font-family:var(--serif)">γ</i>', -1, 1.25, 0.125, S.logG)}
           <div class="mini">Starting points</div>
           ${seg('set', [['sep', 'Separable'], ['overlap', 'Overlapping'], ['ring', 'Ring']], S.set)}
           <div class="metrics"><div><span>Support vectors</span><b class="nsv">–</b></div><div><span>Margin width</span><b class="mw">–</b></div><div><span>Training errors</span><b class="err">–</b></div></div>
