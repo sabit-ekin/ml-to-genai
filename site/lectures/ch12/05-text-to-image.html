@@ -228,13 +228,13 @@
 <section class="unit" data-id="c12-s05-parts" data-title="Three networks">
   <h3 class="sub">Three networks, trained separately</h3>
   <div class="ccards">
-    <div class="ccard p-purple f"><svg class="ic" viewBox="0 0 24 24"><path d="M2.5 4.5 10 9.5v5l-7.5 5z"/><path d="M21.5 4.5 14 9.5v5l7.5 5z"/><rect x="10.7" y="10.3" width="2.6" height="3.4" rx=".6"/></svg><b>Autoencoder</b>Image ↔ latent, 8 times smaller per side. Encoder for training and editing, decoder once per image.</div>
+    <div class="ccard p-purple f"><svg class="ic" viewBox="0 0 24 24"><path d="M2.5 4.5 10 9.5v5l-7.5 5z"/><path d="M21.5 4.5 14 9.5v5l7.5 5z"/><rect x="10.7" y="10.3" width="2.6" height="3.4" rx=".6"/></svg><b>Autoencoder</b>Image ↔&#xFE0E; latent, 8 times smaller per side. Encoder for training and editing, decoder once per image.</div>
     <div class="ccard p-gold f"><svg class="ic" viewBox="0 0 24 24"><path d="M4 6h16M4 10h12M4 14h16M4 18h9"/></svg><b>Text encoder</b>Prompt → 77 token vectors. Taken from CLIP (Contrastive Language–Image Pre-training), kept frozen.</div>
     <div class="ccard p-blue f"><svg class="ic" viewBox="0 0 24 24"><path d="M3 5v5l4 3v-3M21 5v5l-4 3v-3M7 13l2.5 3h5L17 13"/><circle cx="12" cy="18.5" r="1.5"/></svg><b>Denoising U-Net</b>Predicts the noise in the latent; runs at every step, twice with guidance.</div>
   </div>
   <div class="tw notes-only"><table class="tbl">
     <tr><th>Part (Stable Diffusion 1.5)</th><th>Input → output</th><th>Trained on</th><th>Runs</th></tr>
-    <tr><td>autoencoder (KL-regularized VAE)</td><td>512 × 512 × 3 image ↔ 64 × 64 × 4 latent</td><td>images only</td><td>decoder once per image</td></tr>
+    <tr><td>autoencoder (KL-regularized VAE)</td><td>512 × 512 × 3 image ↔&#xFE0E; 64 × 64 × 4 latent</td><td>images only</td><td>decoder once per image</td></tr>
     <tr><td>text encoder (the text half of CLIP's large vision transformer (ViT) model, about 123 million parameters)</td><td>up to 77 tokens → 77 × 768 vectors</td><td>image–caption pairs (by OpenAI), frozen</td><td>once per prompt (twice with guidance: prompt and empty prompt)</td></tr>
     <tr><td>denoising U-Net (about 860 million parameters)</td><td>noisy latent, step, text vectors → noise estimate</td><td>image–caption pairs</td><td>every step, twice with guidance</td></tr>
   </table></div>

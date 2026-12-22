@@ -421,7 +421,7 @@
       if (inv()) { s += D.node('c', 244, 130, 96, 40, 'green', 'damping c', F(ext() ? A.unscaleC(nb.cc, EXT.prep.S) : nb.cc, 3)); s += D.edge(340, 150, 366, 92, true, 1.6, 'green'); }
       s += D.lab(250, 222, 'repeat ' + A.STEPS.toLocaleString('en-US') + ' times', 's', 'middle');
       const rv = st.rev >= 0 ? `Step ${st.rev + 1} of ${ord.length}` : 'Click a box, or Replay to build the loss in order.';
-      diag.innerHTML = `<div class="pn-bar"><button type="button" class="btn primary" data-act="replay">${replayT ? '<span aria-hidden="true">❚❚</span> Pause' : '<span aria-hidden="true">▶</span> Replay'}</button><button type="button" class="btn" data-act="prev" aria-label="Previous box">‹</button><button type="button" class="btn" data-act="next" aria-label="Next box">›</button><span>${rv}</span></div>`
+      diag.innerHTML = `<div class="pn-bar"><button type="button" class="btn primary" data-act="replay">${replayT ? '<span aria-hidden="true">❚❚</span> Pause' : '<span aria-hidden="true">▶&#xFE0E;</span> Replay'}</button><button type="button" class="btn" data-act="prev" aria-label="Previous box">‹</button><button type="button" class="btn" data-act="next" aria-label="Next box">›</button><span>${rv}</span></div>`
         + D.svg(230, s, `What ${inv() ? 'the network' : 'network B'} pays for: the data term, the equation term${R.ic ? ', the start term' : ''}, summed and minimized by Adam`)
         + `<p class="pg-note">Numbers are for ${inv() ? 'the network' : 'B, the physics-informed network'}, now. ${inv() ? '' : 'A uses only the data term.'}</p>`;
     }
