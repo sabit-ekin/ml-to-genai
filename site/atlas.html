@@ -390,18 +390,45 @@ button { font: inherit; color: inherit; }
 @media (max-width: 560px) {
   .stack { grid-template-columns: minmax(0, 1fr); }
   .at-head h1 { font-size: 24px; }
-  /* the search shrinks to its magnifier so all four views fit; tapping it widens it across the row */
+  /* the search shrinks to its magnifier so the views fit; tapping it widens it across the row */
   .srch { flex: 0 0 36px; min-width: 36px; }
   .srch input { padding-right: 0; cursor: pointer; }
   .srch input::placeholder { color: transparent; }
   .srch:focus-within { position: absolute; left: 0; right: 0; top: 7px; z-index: 2; }
   .srch:focus-within input { padding-right: 10px; cursor: text; }
   .srch:focus-within input::placeholder { color: var(--ink-2); }
+  .subbar nav { flex: 0 1 auto; }   /* the tabs scroll sideways, so the search box stays on screen */
   .subbar nav a { padding: 0 8px; font-size: 13px; }
   .subbar-in { gap: 8px; }
   .dom-h .dnav { margin-left: 0; }
   .panel { height: 36em; }
   .lst { columns: 1; }
+}
+/* the AI landscape tab: the frame of the course's interactive figures (.bench) and its palette helpers, copied from site/index.html */
+.ls-h { margin: 4px 0 0; font: 600 21px/1.2 var(--head); letter-spacing: .03em; color: var(--ink); }
+#v-landscape { font-size: 16px; }
+.p-blue { --pc: var(--p-blue); --ps: var(--p-blue-soft); } .p-teal { --pc: var(--p-teal); --ps: var(--p-teal-soft); }
+.p-gold { --pc: var(--p-gold); --ps: var(--p-gold-soft); } .p-green { --pc: var(--p-green); --ps: var(--p-green-soft); }
+.p-purple { --pc: var(--p-purple); --ps: var(--p-purple-soft); } .p-orange { --pc: var(--p-orange); --ps: var(--p-orange-soft); }
+.p-rose { --pc: var(--p-rose); --ps: var(--p-rose-soft); } .p-slate { --pc: var(--p-slate); --ps: var(--p-slate-soft); }
+.p-maroon { --pc: var(--maroon-ink); --ps: var(--maroon-soft); }
+.bench { position: relative; max-width: 1100px; background: var(--p-blue-soft); border: 2px solid var(--p-blue); border-radius: 12px; margin: 2.1em 0 1em; }
+.bench::before { content: "Interactive"; position: absolute; top: -1.62em; left: .9em; display: block; padding: .32em .75em .32em 2.1em; border-radius: 6px 6px 0 0; background: var(--p-blue); color: var(--surface); font: 700 .68em/1.2 var(--ui); letter-spacing: .1em; text-transform: uppercase; pointer-events: none; }
+.bench::after { content: ""; position: absolute; top: -.95em; left: 1em; width: .85em; height: .85em; background: var(--surface); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 11V5.5a1.5 1.5 0 0 1 3 0V11m0-1.5a1.5 1.5 0 0 1 3 0V12m0-1a1.5 1.5 0 0 1 3 0v4.5c0 3-2.2 5.5-5.5 5.5h-.8c-1.9 0-3.3-.8-4.4-2.3L4.5 15a1.6 1.6 0 0 1 2.4-2l2.1 1.8' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 11V5.5a1.5 1.5 0 0 1 3 0V11m0-1.5a1.5 1.5 0 0 1 3 0V12m0-1a1.5 1.5 0 0 1 3 0v4.5c0 3-2.2 5.5-5.5 5.5h-.8c-1.9 0-3.3-.8-4.4-2.3L4.5 15a1.6 1.6 0 0 1 2.4-2l2.1 1.8' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; pointer-events: none; }
+.bench-h { display: flex; justify-content: space-between; align-items: center; gap: .6em; flex-wrap: wrap; padding: .6em .9em .5em; color: var(--p-blue); }
+.bench-h b { font: 600 .85em var(--head); letter-spacing: .1em; text-transform: uppercase; color: var(--p-blue); }
+.bench > :not(.bench-h) { background: var(--surface); margin: 0 .5em .5em; border-radius: 8px; }
+.bench .btn.primary { background: var(--p-blue); border-color: var(--p-blue); color: var(--surface); }
+.bench .btns { display: flex; gap: .4em; }
+.bench .mini { font: 700 .74em var(--ui); letter-spacing: .02em; color: var(--ink-2); }
+@media (min-width: 1000px) {   /* wide screens: paths and explanation beside the map, as on the slides */
+  #v-landscape .bench { max-width: 1320px; }
+  #v-landscape .c1d-wrap { grid-template-columns: minmax(0, 1fr) 17em; grid-template-rows: auto 1fr auto; grid-template-areas: "map tours" "map bar" "steps bar"; align-items: start; }
+  #v-landscape .c1d-tours { flex-direction: column; align-items: stretch; }
+  #v-landscape .c1d-tours button { text-align: left; }
+  #v-landscape .c1d-cap { height: 17em; }
+  #v-landscape .btns { display: grid; grid-template-columns: 1fr 1fr; }
+  #v-landscape .btns .btn { justify-content: center; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 @media print {
@@ -438,6 +465,7 @@ button { font: inherit; color: inherit; }
   <div class="subbar-in">
     <nav aria-label="Atlas views" id="views">
       <a href="#/" data-v="map">Map</a>
+      <a href="#/landscape" data-v="landscape">AI landscape</a>
       <a href="#/paths" data-v="paths">Paths</a>
       <a href="#/time" data-v="time">Timeline</a>
       <a href="#/list" data-v="list">All concepts</a>
@@ -471,6 +499,7 @@ button { font: inherit; color: inherit; }
   <main id="main">
     <section id="v-map" class="view" aria-label="Map" hidden></section>
     <section id="v-dom" class="view" aria-label="Area" hidden></section>
+    <section id="v-landscape" class="view" aria-label="The AI landscape" hidden></section>
     <section id="v-paths" class="view" aria-label="Learning paths" hidden></section>
     <section id="v-time" class="view" aria-label="Timeline" hidden></section>
     <section id="v-list" class="view" aria-label="All concepts" hidden></section>
@@ -485,7 +514,7 @@ button { font: inherit; color: inherit; }
 <script src="js/course-plan.js?v=3"></script>
 <script src="js/icons-data.js?v=3"></script>
 <script src="js/atlas-data.js?v=5"></script>
-<script src="js/atlas.js?v=4"></script>
+<script src="js/atlas.js?v=5"></script>
 <script src="js/feedback.js?v=2"></script>
 <script>if (window.Feedback) { Feedback.attachPage(document.querySelector('.at-tools'), { id: 'page:atlas', title: 'AI Atlas' }); Feedback.connect(); }</script>
 <script>(function () { var bar = document.querySelector('.appbar'), btn = document.getElementById('navBtn'); if (!bar || !btn) return;
