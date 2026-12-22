@@ -859,7 +859,19 @@
 <li>Compare a decision tree of depth 12 with a random forest of 100 trees, then drag one point across the boundary. Which model changes more?</li>
 <li>LDA against QDA on three blobs: when do the straight boundaries of LDA cost accuracy?</li>
 <li>Gradient boosting with 1 round, then 5, then 150: pin a point and read the curve in the Inspector.</li></ul>
-<p>All ten models are written from scratch for this page and checked against scikit-learn: their probabilities match to many decimal places on the same data.</p>`);
+<p>All ten models are written from scratch for this page and checked against scikit-learn: their probabilities (for the SVM, its scores) match to many decimal places on the same data.</p>
+<h2>What is simplified</h2>
+<p>Every model sees only two numbers per point: two columns of a table, or its first two principal components. A table is cut to at most three classes and 300 rows, and rows with a missing value are skipped. The axes are scaled, and the principal components computed, from all points before any are held out. In a real project the test points must stay out of that step.</p>
+<p>The Log loss tile is measured on the training points, also when there is a test set. The SVM gives scores, not probabilities, so its shading only shows the size of the score. The forest starts with ${HP.forest[0][3]} trees and gradient boosting with ${HP.gboost[0][3]} rounds; scikit-learn uses 100 for both.</p>
+<h2>References</h2>
+<ul><li>T. Hastie, R. Tibshirani and J. Friedman, <a href="https://hastie.su.domains/ElemStatLearn/" target="_blank" rel="noopener">The Elements of Statistical Learning</a>, Springer, 2nd ed., 2009. Most of these methods in one book.</li>
+<li>R. A. Fisher, <a href="https://doi.org/10.1111/j.1469-1809.1936.tb02137.x" target="_blank" rel="noopener">The use of multiple measurements in taxonomic problems</a>, Annals of Eugenics, 1936. Discriminant analysis, and the iris flowers.</li>
+<li>T. Cover and P. Hart, <a href="https://doi.org/10.1109/TIT.1967.1053964" target="_blank" rel="noopener">Nearest neighbor pattern classification</a>, IEEE Transactions on Information Theory, 1967.</li>
+<li>L. Breiman, J. H. Friedman, R. A. Olshen and C. J. Stone, Classification and Regression Trees, Wadsworth, 1984.</li>
+<li>C. Cortes and V. Vapnik, <a href="https://doi.org/10.1007/BF00994018" target="_blank" rel="noopener">Support-vector networks</a>, Machine Learning, 1995.</li>
+<li>Y. Freund and R. E. Schapire, <a href="https://doi.org/10.1006/jcss.1997.1504" target="_blank" rel="noopener">A decision-theoretic generalization of on-line learning and an application to boosting</a>, Journal of Computer and System Sciences, 1997. AdaBoost.</li>
+<li>L. Breiman, <a href="https://doi.org/10.1023/A:1010933404324" target="_blank" rel="noopener">Random forests</a>, Machine Learning, 2001.</li>
+<li>J. H. Friedman, <a href="https://doi.org/10.1214/aos/1013203451" target="_blank" rel="noopener">Greedy function approximation: a gradient boosting machine</a>, Annals of Statistics, 2001.</li></ul>`);
     return { destroy() { offR(); offT(); offDrop(); insp.destroy(); stopStory(); modeBar.destroy(); cancelAnimationFrame(soon); cancelAnimationFrame(dsoon); cancelAnimationFrame(msoon); } };
   });
 })();

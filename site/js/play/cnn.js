@@ -1494,7 +1494,16 @@
 <li>In the pipeline, click a pixel of the last map with 2×2 pooling, then switch to 3×3 pooling. How much bigger does the receptive field get, and why does pooling grow it faster than another conv layer?</li>
 <li>Learn Sobel x on random noise, then on digits and letters with the same learning rate. Why are the smooth images slower? Raise η to 0.6 on the digits and watch the loss.</li>
 <li>Paint a single dot on a blank image and apply each kernel: the output is the kernel itself, mirrored. That mirror is the one difference between cross-correlation and convolution.</li></ul>
-<p>The convolutions, pooling, receptive fields and gradients are written from scratch for this page and checked against SciPy and NumPy (stride, padding, dilation, multi-channel sums, pooling windows, receptive fields by perturbation, and the gradient by finite differences).</p>`);
+<p>The convolutions, pooling, receptive fields and gradients are written from scratch for this page and checked against SciPy and NumPy (stride, padding, dilation, multi-channel sums, pooling windows, receptive fields by perturbation, and the gradient by finite differences).</p>
+<h2>What is simplified</h2>
+<p>The digits and letters are drawn by the lab’s own code; they are not real handwriting. The network in the pipeline is never trained. Its kernels were chosen so that most maps have a clear meaning, and the maps of a trained network are often harder to name.</p>
+<p>“Learn a kernel” is much easier than training a CNN: the right output is given for every pixel, without noise, and one layer without a ReLU has a loss with a single lowest point. A CNN that names pictures usually gets only one label per picture. The loss is measured on the same six pictures that the kernel learns from, so it does not test new pictures.</p>
+<h2>References</h2>
+<ul><li>Y. LeCun, L. Bottou, Y. Bengio and P. Haffner, <a href="https://doi.org/10.1109/5.726791" target="_blank" rel="noopener">Gradient-based learning applied to document recognition</a>, Proceedings of the IEEE, 1998. Learned kernels, shared weights and pooling.</li>
+<li>V. Nair and G. E. Hinton, <a href="https://www.cs.toronto.edu/~hinton/absps/reluICML.pdf" target="_blank" rel="noopener">Rectified linear units improve restricted Boltzmann machines</a>, International Conference on Machine Learning, 2010. The ReLU.</li>
+<li>V. Dumoulin and F. Visin, <a href="https://arxiv.org/abs/1603.07285" target="_blank" rel="noopener">A guide to convolution arithmetic for deep learning</a>, 2016. Stride, padding and dilation.</li>
+<li>A. Araujo, W. Norris and J. Sim, <a href="https://distill.pub/2019/computing-receptive-fields/" target="_blank" rel="noopener">Computing receptive fields of convolutional neural networks</a>, Distill, 2019.</li>
+<li>I. Goodfellow, Y. Bengio and A. Courville, <a href="https://www.deeplearningbook.org/" target="_blank" rel="noopener">Deep Learning</a>, MIT Press, 2016. Chapter 9.</li></ul>`);
     return {
       destroy() {
         runScan.stop(); runLearn.stop(); stopStory(); offR(); offT(); insp.destroy(); if (offPtr) offPtr(); modeBar.destroy();

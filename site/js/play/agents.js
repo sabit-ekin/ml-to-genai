@@ -796,7 +796,7 @@
 <li>Untick <i>convert_units</i> with no failure: the agents convert with the calculator. Untick <i>calculate</i> instead: they stop and say why.</li>
 <li>Part B: one retry lifts a 20-call job from 35.8% to 95.1%. Switch to <i>Broken stays broken</i>, and retry falls back to 35.8% while <i>Fall back</i> still reaches 95.1%. Switch the failure to a wrong value, and retry no longer helps at all.</li>
 <li>Part C: mark tool output as data and count the harm in 20 runs. Then use only the allow-list. Then let the hidden text change the summary, and see which defenses still matter.</li></ul>
-<h2>What this lab simplifies</h2>
+<h2>What is simplified</h2>
 <p>No language model runs here. The planner is a fixed list of rules that knows its three jobs, so it plans well and never misreads a result. Real models are less predictable: they can choose the wrong tool, invent arguments, or stop too early. The files, addresses and failures are made up. The tools run in your browser, and nothing is sent. Part B assumes independent calls that are all required. It also assumes that two wrong values never agree. Real failures come in groups, so real jobs can do better or worse than the formula. In Part C the share of runs in which marked text is still obeyed (1 in 4) is invented. No single defense against injection is complete; use several layers, and keep the strict ones outside the model.</p>
 <h2>References</h2>
 <ul><li>Yao et al., “ReAct: Synergizing Reasoning and Acting in Language Models,” 2023. <a href="https://arxiv.org/abs/2210.03629">arxiv.org/abs/2210.03629</a></li>

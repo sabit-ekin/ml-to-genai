@@ -1,6 +1,6 @@
 """Check every reference URL in the section files (and URLs inside read-only listings),
 every link on the Resources page (site/js/resources-data.js) and every "Further reading" link of the
-playgrounds (site/js/play/further-reading.js).
+playgrounds (site/js/play/further-reading.js), and every link in the text under them, such as References.
     python3 tools/check_links.py
 Prints each URL that does not answer 200, with the files that cite it."""
 import glob, json, os, re, subprocess, sys
@@ -34,6 +34,10 @@ if os.path.exists(rf):
     for u in re.findall(r"'(https?://[^']+)'", t) + ["https://arxiv.org/abs/" + i for i in re.findall(r"ax\('([^']+)'\)", t)]:
         if u != "https://arxiv.org/abs/":
             urls.setdefault(u, set()).add("site/js/play/further-reading.js")
+# References (and any other link) in the text under each playground
+for f in sorted(glob.glob(os.path.join(ROOT, "site", "js", "play", "*.js"))):
+    for u in re.findall(r'href="(https?://[^"$]+)"', open(f, encoding="utf-8").read()):
+        urls.setdefault(u, set()).add(os.path.relpath(f, ROOT))
 def status(u):
     try:
         out = subprocess.run(["curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", "-L", "--max-time", "25", "-A", "Mozilla/5.0 (link check)", u], capture_output=True, text=True, timeout=40).stdout.strip()

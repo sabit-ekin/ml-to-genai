@@ -1106,7 +1106,7 @@
       return {
         kicker: `Training step ${r.s}`, color: C.blue,
         title: `Step ${r.s}: loss ${F(r.loss, 3)}, ${(100 * r.acc).toFixed(1)}% of tokens right`,
-        body: `<p>The loss is the average cross-entropy on 100 evaluation sequences that are never used for training (each step trains on 32 fresh random sequences, so the model cannot memorize). A model that guesses uniformly scores ln ${V} = ${F(Math.log(V), 3)}.</p>`,
+        body: `<p>The loss is the average cross-entropy on 100 evaluation sequences, drawn separately from the 32 fresh random sequences of each training step (when few different inputs exist, some turn up in both). A model that guesses uniformly scores ln ${V} = ${F(Math.log(V), 3)}.</p>`,
         tex: R`\mathcal L=-\frac1N\sum_{\text{scored }(s,i)}\log p_\theta\big(y^{(s)}_i\mid x^{(s)}\big)=${n3(r.loss)}`,
         rows: [['evaluation loss', F(r.loss, 4)], ['last training batch loss', F(r.train, 4)], ['token accuracy', (100 * r.acc).toFixed(1) + '%'], ['whole sequences right', (100 * r.seqAcc).toFixed(1) + '%'], ['chance loss ln ' + V, F(Math.log(V), 4)]]
       };
@@ -1176,7 +1176,7 @@
       }
       return {
         kicker: 'Why divide by √d_k', color: C.rose, title: 'Without the scaling the softmax saturates',
-        body: `<p>If the entries of q and k have variance 1, their dot product over d<sub>k</sub> = ${c.dk} numbers has variance ${c.dk}. Large scores push the softmax toward a one-hot vector, whose gradient is almost zero, and training stalls. Dividing by \\(\\sqrt{d_k}\\) brings the variance back to 1. Tick "Without the √d<sub>k</sub> scaling" to run the trained model without the division (inference only) and see the rows sharpen.</p>`,
+        body: `<p>If the entries of q and k have variance 1, their dot product over d<sub>k</sub> = ${c.dk} numbers has variance ${c.dk}. Large scores push the softmax toward a one-hot vector, whose gradient is almost zero, and training can slow down or stall. Dividing by \\(\\sqrt{d_k}\\) brings the variance back to 1. Tick "Without the √d<sub>k</sub> scaling" to run the trained model without the division (inference only) and see the rows sharpen.</p>`,
         tex: [R`\mathrm{Var}(\mathbf q\cdot\mathbf k)=\sum_{t=1}^{d_k}\mathrm{Var}(q_tk_t)=d_k\ \Rightarrow\ \mathrm{Var}\Big(\frac{\mathbf q\cdot\mathbf k}{\sqrt{d_k}}\Big)=1`, R`\frac{\partial\alpha_j}{\partial s_k}=\alpha_j(\delta_{jk}-\alpha_k)\to0\ \text{ when }\ \boldsymbol\alpha\to\text{one-hot}`],
         rows: [['mean row entropy, this input', 'scaled → unscaled']].concat(ents).concat(tr.m.steps() ? [['token accuracy (100 evaluation sequences)', (ev => `${(100 * ev.acc).toFixed(1)}% → ${(100 * ev.accNS).toFixed(1)}%`)(evalBoth())]] : [])
       };
@@ -1217,7 +1217,18 @@
 <li><b>Saturation.</b> Train Sort with 1 head and width 32 (so d<sub>k</sub> = 32), then tick "Without the √d<sub>k</sub> scaling". Compare the row entropies in a cell's Inspector card, then open "Why √d<sub>k</sub>" to see the accuracy with and without the division. What would such sharp rows do to the gradient at the start of training?</li>
 <li><b>Repeat a pattern.</b> Choose "Repeat a pattern" with 2 blocks. The second copy of the pattern is predicted by looking back to the token after the earlier copy. Find the head that "attends n/2 − 1 positions back" and edit the second half of the input to break the pattern. Because the pattern length is fixed here, the head can solve this by position alone; real induction heads in language models find the earlier copy by its content.</li>
 <li><b>Heads and width.</b> Count occurrences with 1 head, then 4 heads; and MLP width 2 × d against 4 × d. Which settings reach 95% fastest on the curves?</li></ul>
-<p>Every number in the Inspector is read from the same forward pass that draws the picture. The model's forward pass, attention, layer norm and gradients are checked against NumPy and finite differences.</p>`);
+<p>Every number in the Inspector is read from the same forward pass that draws the picture. The model's forward pass, attention, layer norm and gradients are checked against NumPy and finite differences.</p>
+<h2>What is simplified</h2>
+<p>The model is tiny (at most about 26,000 weights) and learns one fixed length at a time, so you cannot test it on longer inputs. The 100 evaluation sequences are drawn separately, but when few different inputs exist, many also turn up in training: with Count occurrences and n = 6, 96 of the 100 had been seen after ${MAXSTEP.toLocaleString('en-US')} steps. Every position answers in one pass. Even with the causal mask, the model never reads its own answers back, as a text generator does.</p>
+<p>“Without the √d<sub>k</sub> scaling” changes a model that was trained with the division. A model trained without it learns other weights and can reach another accuracy.</p>
+<h2>References</h2>
+<ul><li>A. Vaswani et al., <a href="https://arxiv.org/abs/1706.03762" target="_blank" rel="noopener">Attention is all you need</a>, Advances in Neural Information Processing Systems, 2017.</li>
+<li>J. L. Ba, J. R. Kiros and G. E. Hinton, <a href="https://arxiv.org/abs/1607.06450" target="_blank" rel="noopener">Layer normalization</a>, 2016.</li>
+<li>K. He, X. Zhang, S. Ren and J. Sun, <a href="https://arxiv.org/abs/1512.03385" target="_blank" rel="noopener">Deep residual learning for image recognition</a>, Conference on Computer Vision and Pattern Recognition, 2016. Residual connections.</li>
+<li>R. Xiong et al., <a href="https://arxiv.org/abs/2002.04745" target="_blank" rel="noopener">On layer normalization in the transformer architecture</a>, International Conference on Machine Learning, 2020. Why the layer norm comes first in each block.</li>
+<li>D. Hendrycks and K. Gimpel, <a href="https://arxiv.org/abs/1606.08415" target="_blank" rel="noopener">Gaussian error linear units (GELUs)</a>, 2016. The activation in the MLP.</li>
+<li>D. P. Kingma and J. Ba, <a href="https://arxiv.org/abs/1412.6980" target="_blank" rel="noopener">Adam: a method for stochastic optimization</a>, International Conference on Learning Representations, 2015.</li>
+<li>C. Olsson et al., <a href="https://arxiv.org/abs/2209.11895" target="_blank" rel="noopener">In-context learning and induction heads</a>, 2022. The heads behind “Repeat a pattern”.</li></ul>`);
     return { destroy() { runner.destroy(); stopStory(); modeBar.destroy(); offR(); offT(); offSeq(); offAtt(); offCur(); insp.destroy(); cancelAnimationFrame(dsoon); clearTimeout(refT); clearTimeout(mixT); } };
   });
 })();

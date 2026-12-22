@@ -579,7 +579,14 @@ ${HAS_DATA ? '<li><b>Your data.</b> “Your data…” opens a table with a time
 <li>Forward, λ = 10: does B still go through the measurements? Compare the loss terms in the Loss panel.</li>
 <li>Inverse, noise 0.2 and 5 measurements: how close does c get? Then measure only up to 0.3 s.</li>
 <li>Guess first: predict before you train, and keep score.</li></ul>
-<p>The model and training are those of section 9.4: the same network, loss and hand-written gradients.</p>`);
+<p>The model and training are those of section 9.4: the same network, loss and hand-written gradients.</p>
+<h2>What is simplified</h2>
+<p>The lab can show an error only because the exact motion of this spring is known. In real use you see the loss and your measurements. Every run begins from the same random weights, and it is a lucky start: over ten starts, the error of B after full training lay between 0.002 and 0.037, and the lab’s start gave 0.002. B beat A from all ten.</p>
+<p>The residual is divided by k = 225 before it is squared, so λ = 1 here equals 1/50,625 on the undivided equation. Do not copy λ values to other code. In the inverse problem the lab reports one value of c without an uncertainty. Ten draws of noise 0.05 gave values from 2.64 to 3.25; the true value is 3.</p>
+<h2>References</h2>
+<ul><li>M. Raissi, P. Perdikaris and G. E. Karniadakis, <a href="https://doi.org/10.1016/j.jcp.2018.10.045" target="_blank" rel="noopener">Physics-informed neural networks: a deep learning framework for solving forward and inverse problems involving nonlinear partial differential equations</a>, Journal of Computational Physics, 2019.</li>
+<li>I. E. Lagaris, A. Likas and D. I. Fotiadis, <a href="https://arxiv.org/abs/physics/9705023" target="_blank" rel="noopener">Artificial neural networks for solving ordinary and partial differential equations</a>, IEEE Transactions on Neural Networks, 1998. The earlier idea.</li>
+<li>D. P. Kingma and J. Ba, <a href="https://arxiv.org/abs/1412.6980" target="_blank" rel="noopener">Adam: a method for stochastic optimization</a>, International Conference on Learning Representations, 2015.</li></ul>`);
 
     return { destroy() { dead = true; stopAll(); offR(); offT(); offDrop(); offU(); offL(); insp.destroy(); modeBar.destroy(); } };
   });

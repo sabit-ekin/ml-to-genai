@@ -1177,7 +1177,17 @@
 <li><b>Backpropagation by hand.</b> Pin a misclassified point and press Step through. Which hidden neuron receives the largest δ, and is its connection to the output large?</li>
 <li><b>Who decides?</b> Train XOR with one hidden layer of 4 tanh neurons, then open Detective and drag ◆ from one corner to the next. Which hidden unit's part of the output sum flips sign, and which stays small everywhere?</li>
 <li><b>One step at a time.</b> In Storyteller, pick a misclassified point and replay up to the gradient step with η = 0.03, then with η = 3. Does the loss at ◆ go down both times?</li></ul>
-<p>Everything is computed in your browser from scratch: forward pass, gradients and optimizers are checked against NumPy (finite differences for the gradients, PyTorch's documented formulas for momentum and Adam).</p>`);
+<p>Everything is computed in your browser from scratch: forward pass, gradients and optimizers are checked against NumPy (finite differences for the gradients, PyTorch's documented formulas for momentum and Adam).</p>
+<h2>What is simplified</h2>
+<p>The networks are tiny: at most ${MAXL} hidden layers of 8 neurons, or ${A.paramCount([A.FEATURES.length, ...new Array(MAXL).fill(8), 1])} weights and biases with every input feature switched on. With so few neurons, luck matters. On the spirals, nine of ten random starts of the opening network passed 95% test accuracy after 1,500 steps, and one stayed at 75%. In the opening data the test set holds only 47 points, so one point is worth about 2 percentage points.</p>
+<p>A table is rescaled with all its rows, and PCA also uses all of them, before the test rows are set aside. A strict test would compute both from the training rows only.</p>
+<h2>References</h2>
+<ul><li>D. E. Rumelhart, G. E. Hinton and R. J. Williams, <a href="https://doi.org/10.1038/323533a0" target="_blank" rel="noopener">Learning representations by back-propagating errors</a>, Nature, 1986.</li>
+<li>D. P. Kingma and J. Ba, <a href="https://arxiv.org/abs/1412.6980" target="_blank" rel="noopener">Adam: a method for stochastic optimization</a>, International Conference on Learning Representations, 2015.</li>
+<li>B. T. Polyak, <a href="https://doi.org/10.1016/0041-5553(64)90137-5" target="_blank" rel="noopener">Some methods of speeding up the convergence of iteration methods</a>, USSR Computational Mathematics and Mathematical Physics, 1964. Momentum.</li>
+<li>X. Glorot and Y. Bengio, <a href="https://proceedings.mlr.press/v9/glorot10a.html" target="_blank" rel="noopener">Understanding the difficulty of training deep feedforward neural networks</a>, AISTATS, 2010. Xavier starting weights.</li>
+<li>K. He, X. Zhang, S. Ren and J. Sun, <a href="https://arxiv.org/abs/1502.01852" target="_blank" rel="noopener">Delving deep into rectifiers</a>, International Conference on Computer Vision, 2015. He starting weights.</li>
+<li>N. Srivastava et al., <a href="https://www.jmlr.org/papers/v15/srivastava14a.html" target="_blank" rel="noopener">Dropout: a simple way to prevent neural networks from overfitting</a>, Journal of Machine Learning Research, 2014.</li></ul>`);
     return { destroy() { runner.stop(); stopStory(); offR(); offT(); offDrop(); insp.destroy(); modeBar.destroy(); clearTimeout(refT); clearTimeout(pauseT); clearTimeout(mixT); cancelAnimationFrame(dsoon); cancelAnimationFrame(msoon); } };
   });
 })();

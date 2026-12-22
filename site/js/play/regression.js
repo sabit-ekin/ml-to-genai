@@ -1229,7 +1229,17 @@ ${HAS_DATA ? '<li><b>Your data.</b> “Your data…” opens a table: choose a c
 <li>"Growing noise": why does a single model's residual plot fan out to the right, and why does the bias–variance panel's gray noise band grow?</li>
 <li>Detective with a regression tree on "Step": move ◆ across the jump. How many questions does the path ask, and which answer moves ŷ the most?</li>
 <li>Guess first, "The most influential point", on "A high-leverage point": then switch the method to Huber and guess again.</li></ul>
-<p>All seven methods are written from scratch for this page and checked against scikit-learn (LinearRegression, Ridge, Lasso, ElasticNet, HuberRegressor, KNeighborsRegressor, DecisionTreeRegressor) and NumPy (leverage, Cook's distance, the bias–variance split, the parts of each prediction and the influence of each point).</p>`);
+<p>All seven methods are written from scratch for this page and checked against scikit-learn (LinearRegression, Ridge, Lasso, ElasticNet, HuberRegressor, KNeighborsRegressor, DecisionTreeRegressor) and NumPy (leverage, Cook's distance, the bias–variance split, the parts of each prediction and the influence of each point).</p>
+<h2>What is simplified</h2>
+<p>Every model has one input, x. Its features are powers of x or bumps along x, so ridge and lasso weigh versions of one column here, not the many columns of a real table. Least squares and ridge are solved exactly; gradient descent runs only when you press Train. A table is cut to 200 random rows.</p>
+<p>The fresh test points and the bias–variance panel leave out the outliers and the high-leverage point, while cross-validation keeps them. So the tiles can disagree. On the opening data, cross-validation puts least squares slightly ahead of Huber (0.138 against 0.140), and the fresh points put Huber ahead (0.055 against 0.073). The five folds are cut once, in one fixed way, so a small gap in the CV tile proves little.</p>
+<h2>References</h2>
+<ul><li>A. E. Hoerl and R. W. Kennard, <a href="https://doi.org/10.1080/00401706.1970.10488634" target="_blank" rel="noopener">Ridge regression: biased estimation for nonorthogonal problems</a>, Technometrics, 1970.</li>
+<li>R. Tibshirani, <a href="https://doi.org/10.1111/j.2517-6161.1996.tb02080.x" target="_blank" rel="noopener">Regression shrinkage and selection via the lasso</a>, Journal of the Royal Statistical Society B, 1996.</li>
+<li>H. Zou and T. Hastie, <a href="https://doi.org/10.1111/j.1467-9868.2005.00503.x" target="_blank" rel="noopener">Regularization and variable selection via the elastic net</a>, Journal of the Royal Statistical Society B, 2005.</li>
+<li>P. J. Huber, <a href="https://doi.org/10.1214/aoms/1177703732" target="_blank" rel="noopener">Robust estimation of a location parameter</a>, Annals of Mathematical Statistics, 1964. The Huber loss.</li>
+<li>R. D. Cook, <a href="https://doi.org/10.1080/00401706.1977.10489493" target="_blank" rel="noopener">Detection of influential observation in linear regression</a>, Technometrics, 1977. Cook’s distance.</li>
+<li>L. Breiman, J. H. Friedman, R. A. Olshen and C. J. Stone, Classification and Regression Trees, Wadsworth, 1984.</li></ul>`);
     return { destroy() { dead = true; offR(); offT(); offDrop(); insp.destroy(); stopStory(); modeBar.destroy(); cancelAnimationFrame(soon); cancelAnimationFrame(dsoon); cancelAnimationFrame(msoon); clearTimeout(pTimer); clearTimeout(saveT); clearTimeout(errT); mains.forEach(o => o.off && o.off()); if (panel && panel.off) panel.off(); } };
   });
 })();

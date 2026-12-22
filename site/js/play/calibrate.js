@@ -983,7 +983,18 @@ ${HAS_DATA ? '<li><b>Your data.</b> Part A: a comma-separated values (CSV) table
 <li>Set the bins to 25 with equal width, then equal count: the ECE changes though the model did not.</li>
 <li>Part B, n = 10 and α = 0.05: the band is infinite. Why? Then n = 20.</li>
 <li>Part B, Repeat with the same width: the mean coverage lands on k/(n + 1), but about half the splits fall short of 90%, and the misses pile up on the right.</li></ul>
-<p>The conformal model, its data and the threshold come from section 8.3 (the same code as its playground).</p>`);
+<p>The conformal model, its data and the threshold come from section 8.3 (the same code as its playground).</p>
+<h2>What is simplified</h2>
+<p>No network is trained in Part A: the scores are drawn at random and the labels follow a formula. For the overconfident and the underconfident model this formula is exactly a temperature, and for “Overconfident and biased” exactly Platt scaling, so the repairs work better here than on a real model. The bins use the probability of class 1. Many papers bin by the probability of the predicted class instead, and then the biased classifier has an ECE of 0.134 instead of 0.182.</p>
+<p>In Part B the model is trained once, and only the calibration and test points change. They always come from the same source, as the guarantee requires. On the made-up data each split is tested on only ${A.N_TEST_B} points, so with many calibration points much of the spread in the histogram is luck in the test points.</p>
+<h2>References</h2>
+<ul><li>C. Guo, G. Pleiss, Y. Sun and K. Q. Weinberger, <a href="https://arxiv.org/abs/1706.04599" target="_blank" rel="noopener">On calibration of modern neural networks</a>, International Conference on Machine Learning, 2017. Temperature scaling.</li>
+<li>J. C. Platt, Probabilistic outputs for support vector machines and comparisons to regularized likelihood methods, Advances in Large Margin Classifiers, MIT Press, 1999. Platt scaling.</li>
+<li>B. Zadrozny and C. Elkan, <a href="https://doi.org/10.1145/775047.775151" target="_blank" rel="noopener">Transforming classifier scores into accurate multiclass probability estimates</a>, KDD, 2002. Isotonic regression.</li>
+<li>M. Pakdaman Naeini, G. F. Cooper and M. Hauskrecht, <a href="https://doi.org/10.1609/aaai.v29i1.9602" target="_blank" rel="noopener">Obtaining well calibrated probabilities using Bayesian binning</a>, AAAI, 2015. The expected calibration error.</li>
+<li>G. W. Brier, Verification of forecasts expressed in terms of probability, Monthly Weather Review, 1950. The Brier score.</li>
+<li>H. Papadopoulos, K. Proedrou, V. Vovk and A. Gammerman, <a href="https://doi.org/10.1007/3-540-36755-1_29" target="_blank" rel="noopener">Inductive confidence machines for regression</a>, European Conference on Machine Learning, 2002. Split conformal prediction.</li>
+<li>J. Lei, M. G’Sell, A. Rinaldo, R. J. Tibshirani and L. Wasserman, <a href="https://arxiv.org/abs/1604.04173" target="_blank" rel="noopener">Distribution-free predictive inference for regression</a>, Journal of the American Statistical Association, 2018. The scaled score.</li></ul>`);
 
     return { destroy() { dead = true; stopAll(); offR(); offT(); offDrop(); offs.forEach(f => f()); insp.destroy(); modeBar.destroy(); } };
   });

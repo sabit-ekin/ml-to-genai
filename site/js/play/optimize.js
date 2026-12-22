@@ -715,7 +715,7 @@
     rebuild(true);
     const offR = PG.onResize(L.stage, () => { L.stage.classList.toggle('op-wide', st.mx !== 'classic' && L.stage.clientWidth > 1100); draw(); }), offT = PG.onTheme(() => { field = field && Object.assign(field, { img: null }); draw(); });
     api.about(`<h2>How to use this lab</h2>
-<ul><li><b>Pick a surface</b> and the optimizers to race. Each has its own learning rate η (the slider under its name; the default is a sensible value for that surface).</li>
+<ul><li><b>Pick a surface</b> and the optimizers to race. Each has its own learning rate η (the slider under its name; the default is a reasonable first value for that surface).</li>
 <li><b>Move the start</b> by dragging the white start marker, or Shift-click anywhere on the map. All paths recompute at once.</li>
 <li><b>Replay and scrub.</b> Play animates the race from step 0; the "Show up to step" slider, or a click on the loss chart, jumps to any step.</li>
 <li><b>Inspect.</b> Click a dot on a path to pin that step: the Inspector shows the update with every number, and the map draws the actual step (colored arrow) next to what plain gradient descent would have done (dashed arrow). Hover the map for the gradient and the curvature (Hessian eigenvalues) at any point.</li>
@@ -731,7 +731,18 @@
 <li>Rastrigin: every method stops in a local minimum. Move the start and see how the answer changes.</li>
 <li>Inside the update, momentum on the narrow valley: step through the first ten updates and watch the bars. The gradients across the valley flip sign and cancel; the ones along it pile up.</li>
 <li>Inside the update, Adam: compare the rate r at update 1 and at update 50. Why are Adam's first steps about η long whatever the gradient?</li></ul>
-<p>The update rules follow the PyTorch documentation, and the paths are checked against an independent NumPy implementation.</p>`);
+<p>The update rules follow the PyTorch documentation, and the paths are checked against an independent NumPy implementation.</p>
+<h2>What is simplified</h2>
+<p>Every surface has two parameters, while a real network has thousands to billions. The suggested learning rates are fixed numbers for each method and surface, so a race compares these settings, not the methods alone. They ignore κ: with its suggested η = ${A.SURF.bowl.lrs.gd}, gradient descent diverges in the narrow valley above κ = 44. The noise slider adds random numbers to the gradient; only the linear regression surface draws real minibatches.</p>
+<p>The leaderboard counts steps, not time, although a Newton step costs more because it also needs the curvature. Newton takes its step without checking the loss, so it can go uphill: from the opening start on the saddle point, its third step raises the loss from 0.09 to 6.92 before it settles.</p>
+<h2>References</h2>
+<ul><li>I. Goodfellow, Y. Bengio and A. Courville, <a href="https://www.deeplearningbook.org/" target="_blank" rel="noopener">Deep Learning</a>, MIT Press, 2016. Chapter 8 covers all of these methods.</li>
+<li>H. Robbins and S. Monro, <a href="https://doi.org/10.1214/aoms/1177729586" target="_blank" rel="noopener">A stochastic approximation method</a>, Annals of Mathematical Statistics, 1951. Stochastic gradient descent.</li>
+<li>B. T. Polyak, <a href="https://doi.org/10.1016/0041-5553(64)90137-5" target="_blank" rel="noopener">Some methods of speeding up the convergence of iteration methods</a>, USSR Computational Mathematics and Mathematical Physics, 1964. Momentum.</li>
+<li>I. Sutskever, J. Martens, G. Dahl and G. Hinton, <a href="https://proceedings.mlr.press/v28/sutskever13.html" target="_blank" rel="noopener">On the importance of initialization and momentum in deep learning</a>, International Conference on Machine Learning, 2013. Nesterov momentum for networks.</li>
+<li>J. Duchi, E. Hazan and Y. Singer, <a href="https://www.jmlr.org/papers/v12/duchi11a.html" target="_blank" rel="noopener">Adaptive subgradient methods for online learning and stochastic optimization</a>, Journal of Machine Learning Research, 2011. AdaGrad.</li>
+<li>T. Tieleman and G. Hinton, <a href="https://www.cs.toronto.edu/~tijmen/csc321/slides/lecture_slides_lec6.pdf" target="_blank" rel="noopener">Lecture 6 of Neural Networks for Machine Learning</a>, online course, 2012. RMSProp.</li>
+<li>D. P. Kingma and J. Ba, <a href="https://arxiv.org/abs/1412.6980" target="_blank" rel="noopener">Adam: a method for stochastic optimization</a>, International Conference on Learning Representations, 2015.</li></ul>`);
     return { destroy() { run.destroy(); stopStory(); offR(); offT(); insp.destroy(); modeBar.destroy(); } };
   });
 })();

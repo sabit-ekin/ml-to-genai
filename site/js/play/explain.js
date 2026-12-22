@@ -751,7 +751,18 @@ ${HAS_DATA ? '<li><b>Your data.</b> “Your data…” opens a table (a comma-se
 <li>Add the near-copy of x₁. What happens to x₁'s importance? Where does its Shapley value go?</li>
 <li>Add the leaky column (section 4.14): every model grabs it. Nothing in the explanation says it is a leak.</li>
 <li>LIME up close: drag the kernel width from narrow to wide and press New samples. When does LIME agree with Shapley?</li></ul>
-<p>Shapley values here are exact (every coalition, interventional, over ${NBG} background rows), the quantity the SHAP library estimates. The math is that of section 4.15.</p>`);
+<p>Shapley values here are exact (every coalition, interventional, over ${NBG} background rows), the quantity the SHAP library estimates. The math is that of section 4.15.</p>
+<h2>What is simplified</h2>
+<p>The made-up table is small and always the same: 200 rows to train on and 100 to test on. The dots on an importance bar show only the luck of the shuffling, for one model and one test set. A new table can change the bar far more: over 30 new tables, with the boosted trees trained again each time, the importance of x₁ ran from 16.5 to 39.8. The settings of the trees and of the linear model are fixed, not tuned on validation data.</p>
+<p>Shapley values here also mix values from different rows, so with linked columns the model must answer for rows that never occur. LIME here fits one plane to the plain values of all features. The lime package by default cuts each number into four ranges first and draws 5,000 samples, so its numbers differ.</p>
+<h2>References</h2>
+<ul><li>L. Breiman, <a href="https://doi.org/10.1023/A:1010933404324" target="_blank" rel="noopener">Random forests</a>, Machine Learning, 2001. Importance by shuffling a column.</li>
+<li>A. Fisher, C. Rudin and F. Dominici, <a href="https://arxiv.org/abs/1801.01489" target="_blank" rel="noopener">All models are wrong, but many are useful</a>, Journal of Machine Learning Research, 2019. The same idea for any model.</li>
+<li>J. H. Friedman, <a href="https://doi.org/10.1214/aos/1013203451" target="_blank" rel="noopener">Greedy function approximation: a gradient boosting machine</a>, Annals of Statistics, 2001. Boosted trees and partial dependence.</li>
+<li>A. Goldstein, A. Kapelner, J. Bleich and E. Pitkin, <a href="https://arxiv.org/abs/1309.6392" target="_blank" rel="noopener">Peeking inside the black box</a>, Journal of Computational and Graphical Statistics, 2015. ICE curves.</li>
+<li>L. S. Shapley, A value for n-person games, Contributions to the Theory of Games II, Princeton University Press, 1953.</li>
+<li>S. M. Lundberg and S.-I. Lee, <a href="https://arxiv.org/abs/1705.07874" target="_blank" rel="noopener">A unified approach to interpreting model predictions</a>, Advances in Neural Information Processing Systems, 2017. SHAP.</li>
+<li>M. T. Ribeiro, S. Singh and C. Guestrin, <a href="https://arxiv.org/abs/1602.04938" target="_blank" rel="noopener">“Why should I trust you?” Explaining the predictions of any classifier</a>, KDD, 2016. LIME.</li></ul>`);
 
     return { destroy() { dead = true; stopAll(); offs.forEach(f => f()); offR(); offT(); offDrop(); insp.destroy(); modeBar.destroy(); } };
   });
