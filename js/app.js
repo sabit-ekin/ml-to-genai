@@ -85,6 +85,15 @@
     s.onerror = () => { console.warn('Could not load ' + src); delete loaded[src]; s.remove(); res(false); };
     document.head.appendChild(s);
   }));
+  // MathJax, once it is ready. It loads on its own, so on a slow connection a section can be on the page first.
+  const mathReady = () => new Promise((ok, no) => {
+    let n = 0;
+    (function look() {
+      const mj = window.MathJax;
+      if (mj && mj.startup && mj.startup.promise) mj.startup.promise.then(() => ok(mj), no);
+      else if (++n > 600) no(new Error('MathJax did not load')); else setTimeout(look, 100);
+    })();
+  });
 
   /* ===== state ===== */
   let view = 'home', slides = false, sec = null, lecN = null, units = [], cur = 0, meta = {};
@@ -581,8 +590,7 @@
       img.insertAdjacentElement('afterend', b);
     });
     initWidgets(chap);
-    const mj = window.MathJax;
-    if (mj && mj.startup && mj.startup.promise) mj.startup.promise.then(() => mj.typesetPromise([chap])).then(() => { markLongMath(chap); chap.dataset.typeset = lecN; Ink.redrawAll(); redrawIn(chap); }).catch(() => {});
+    mathReady().then(mj => mj.typesetPromise([chap])).then(() => { markLongMath(chap); chap.dataset.typeset = lecN; Ink.redrawAll(); redrawIn(chap); }).catch(() => {});
     Ink.attach(units);
     Feedback.attach(units.filter(u => !u.classList.contains('wb') && !u.classList.contains('chopen')), c ? { n: c.n, title: c.title } : { n: 0, title: '' });
     const last = units[units.length - 1];
@@ -1754,9 +1762,6 @@
   /* ===== home ===== */
   function renderHome() {
     syncNavCh();
-    // the AI landscape map from 1.1 (instructor, Dec 2026): its chapter-1 script is loaded only when home opens
-    const mapBox = $('homeMap'), mapEl = mapBox && mapBox.querySelector('[data-widget]');
-    if (mapEl && !instances.has(mapEl)) loadScript('js/widgets-ch01d.js').then(() => initWidgets(mapBox));
     // schedule grouped by part, in the part colors of the sidebar. Materials = what is published; this reader's progress is in the right column.
     const PCOL = ['--p-teal', '--p-blue', '--p-purple', '--p-orange', '--p-gold'];
     const partRow = (p, pi) => `<tr class="part" style="--pc:var(${PCOL[pi % PCOL.length]})"><th colspan="2" scope="rowgroup">${esc(p.title)}</th></tr>`;
