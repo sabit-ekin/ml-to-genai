@@ -1725,6 +1725,10 @@
     ul.innerHTML = list.map(([k, title, who, url, why]) => `<li style="--c:var(--p-${KIND[k][1]})"><span class="k">${KIND[k][0]}</span><div><b>${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(title)}</a>` : esc(title)}</b><span class="w">${esc(who)}</span><span class="y">${esc(why)}</span></div></li>`).join('');
     [h, p, ul].forEach(n => about.insertBefore(n, before));
   }
+  // every heading and its text → one folded block, once there is a tutorial above them
+  function foldAbout(about) {
+    [...about.querySelectorAll('h2')].forEach(h => { const d = document.createElement('details'), s = document.createElement('summary'); s.textContent = h.textContent; h.before(d); let n = h.nextSibling; h.remove(); d.append(s); while (n && n.nodeName !== 'H2') { const x = n.nextSibling; d.append(n); n = x; } });
+  }
   async function renderPlay(slug, query) {
     if (playSlug === slug && playInst) return;   // only the settings in the link changed (written by the lab itself)
     closePlay();
@@ -1758,7 +1762,7 @@
         clearTimeout(playSaveT);
         playSaveT = setTimeout(() => { if (tok === playToken && playMount === m && location.hash.startsWith(`#play-${slug}`)) history.replaceState(null, '', `#play-${slug}${q ? '?' + q : ''}`); }, 250);
       },
-      about(html) { $('pgAbout').innerHTML = html; addReading(slug, $('pgAbout')); const mj = window.MathJax; if (mj && mj.startup && mj.startup.promise) mj.startup.promise.then(() => mj.typesetPromise([$('pgAbout')])).catch(() => {}); },
+      about(html) { $('pgAbout').innerHTML = html; addReading(slug, $('pgAbout')); if ($('pgAbout').classList.contains('tu-after')) foldAbout($('pgAbout')); /* the tutorial was here first (gpt loads its weights) */ const mj = window.MathJax; if (mj && mj.startup && mj.startup.promise) mj.startup.promise.then(() => mj.typesetPromise([$('pgAbout')])).catch(() => {}); },
       // share(label, tip): rename the Copy link button when the link leaves something out (a typed prompt stays local)
       share(label, tip) { const b = $('pgShare'); if (!b || tok !== playToken) return; b.dataset.label = label || ''; b.textContent = label || 'Copy link'; b.title = tip || ''; }
     });
@@ -1810,7 +1814,7 @@
     const toLab = () => window.scrollTo({ top: mnt.getBoundingClientRect().top + scrollY - 62, behavior: PG.reduced() ? 'auto' : 'smooth' });
     const focusLab = () => { const b = playMount && playMount.el.querySelector('.pg-run button'); if (b) b.focus({ preventScroll: true }); };
     about.classList.add('tu-after');   // the older texts fold away under the tutorial
-    [...about.querySelectorAll('h2')].forEach(h => { const d = document.createElement('details'), s = document.createElement('summary'); s.textContent = h.textContent; h.before(d); let n = h.nextSibling; h.remove(); d.append(s); while (n && n.nodeName !== 'H2') { const x = n.nextSibling; d.append(n); n = x; } });
+    foldAbout(about);
     const host = document.createElement('div'); about.before(host);
     inst = PG.tutorial(host, PG_TUT[slug], { open, toLab, focusLab, cancel: () => clearTimeout(t) });
     if (own.state) inst.state(own.state);
