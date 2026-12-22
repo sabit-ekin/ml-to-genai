@@ -1477,7 +1477,16 @@
 <li><b>Digits and k.</b> With PCA on the digits, move k from 2 to 10 to 30 in the reconstruction strip. When do the digits become readable, and what share of the variance is that on the scree chart?</li>
 <li><b>MDS with Manhattan distances.</b> Switch the MDS distance to Manhattan and look at the eigenvalues: why do negative ones mean that no set of points in any dimension has exactly these distances?</li>
 <li><b>Where t-SNE starts.</b> On the Swiss roll compare t-SNE started from random positions with t-SNE started from PCA. Which keeps the order of the colors along the roll, and what happens to trustworthiness?</li></ul>
-<p>Every method is written from scratch for this page and checked against scikit-learn and NumPy: PCA axes and variance shares, Isomap's geodesic distances and map, trustworthiness, and the t-SNE perplexity calibration and gradient. The digit images are synthetic, drawn for this lab.</p>`);
+<p>Every method is written from scratch for this page and checked against scikit-learn and NumPy: PCA axes and variance shares, Isomap's geodesic distances and map, trustworthiness, and the t-SNE perplexity calibration and gradient. The digit images are synthetic, drawn for this lab.</p>
+<h2>What is simplified</h2>
+<p>t-SNE compares all pairs of points in every step, and the lab stops at ${MAXROWS} points; scikit-learn uses a faster approximation by default. The start here is random unless you choose PCA, and the first ${EXIT} steps multiply P. scikit-learn starts from PCA and multiplies P for 250 steps, so its map of the same data can look different. The MDS here is the classical kind, solved in one go with eigenvectors. The MDS class of scikit-learn moves the points step by step instead, to lower the mismatch of the distances.</p>
+<p>Both scores use straight-line distances in the data, also when MDS uses Manhattan distances or Isomap walks along its graph. The columns of a table are standardized, but the made-up data are not.</p>
+<h2>References</h2>
+<ul><li>H. Hotelling, <a href="https://doi.org/10.1037/h0070888" target="_blank" rel="noopener">Analysis of a complex of statistical variables into principal components</a>, Journal of Educational Psychology, 1933.</li>
+<li>W. S. Torgerson, <a href="https://doi.org/10.1007/BF02288916" target="_blank" rel="noopener">Multidimensional scaling: I. Theory and method</a>, Psychometrika, 1952. Classical MDS.</li>
+<li>J. B. Tenenbaum, V. de Silva and J. C. Langford, <a href="https://doi.org/10.1126/science.290.5500.2319" target="_blank" rel="noopener">A global geometric framework for nonlinear dimensionality reduction</a>, Science, 2000. Isomap.</li>
+<li>L. van der Maaten and G. Hinton, <a href="https://www.jmlr.org/papers/v9/vandermaaten08a.html" target="_blank" rel="noopener">Visualizing data using t-SNE</a>, Journal of Machine Learning Research, 2008.</li>
+<li>J. Venna and S. Kaski, <a href="https://doi.org/10.1007/3-540-44668-0_68" target="_blank" rel="noopener">Neighborhood preservation in nonlinear projection methods: an experimental study</a>, International Conference on Artificial Neural Networks, 2001. Trustworthiness.</li></ul>`);
     return { destroy() { runner.stop(); stopStory(); clearTimeout(finT); offR(); offT(); offDrop(); modeBar.destroy(); insp.destroy(); cancelAnimationFrame(dsoon); cancelAnimationFrame(d3soon); cancelAnimationFrame(pauseRaf); cancelAnimationFrame(rsoon); } };
   });
 })();

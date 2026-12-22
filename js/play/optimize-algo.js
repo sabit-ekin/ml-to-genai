@@ -53,7 +53,7 @@
       f: (x, y) => 0.5 * x * x + 0.25 * y ** 4 - 0.5 * y * y,
       g: (x, y) => [x, y ** 3 - y],
       h: (x, y) => [[1, 0], [0, 3 * y * y - 1]],
-      note: 'f = x²/2 + y⁴/4 − y²/2 has a saddle at the origin and minima at (0, ±1). Starting almost on the ridge, plain gradient descent lingers near the saddle; noise and momentum escape faster. Pure Newton\'s method would jump to the saddle (the Hessian is not positive definite there); the damped version here adds λI to make every step go downhill.' },
+      note: 'f = x²/2 + y⁴/4 − y²/2 has a saddle at the origin and minima at (0, ±1). Starting almost on the ridge, plain gradient descent lingers near the saddle; noise and momentum escape faster. Pure Newton\'s method would jump to the saddle (the Hessian is not positive definite there); the damped version here adds λI to make every step point downhill, though a step can still be too long.' },
     rastrigin: { name: 'Rastrigin (many local minima)', box: { x0: -5.12, x1: 5.12, y0: -5.12, y1: 5.12 }, start: [-4.3, 3.6], minima: [[0, 0]], lrs: { gd: 0.002, momentum: 0.001, nesterov: 0.001, adagrad: 0.3, rmsprop: 0.02, adam: 0.05, newton: 1 },
       f: (x, y) => 20 + x * x - 10 * Math.cos(2 * Math.PI * x) + y * y - 10 * Math.cos(2 * Math.PI * y),
       g: (x, y) => [2 * x + 20 * Math.PI * Math.sin(2 * Math.PI * x), 2 * y + 20 * Math.PI * Math.sin(2 * Math.PI * y)],

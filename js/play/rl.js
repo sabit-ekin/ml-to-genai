@@ -1036,7 +1036,19 @@
 <li><b>Planning pays.</b> Four rooms, Dyna-Q with n = 20 against Q-learning (Compare with), 50 episodes. How many episodes does each need before the curve flattens?</li>
 <li><b>Wind.</b> Windy grid world with SARSA for 200 episodes. Then raise the slip to 0.2: why do the arrows near the goal change?</li>
 <li><b>Policy iteration is fast.</b> Maze with traps, policy iteration with exact evaluation: count the rounds (purple dots mark cells whose action changed).</li></ul>
-<p>Every algorithm is written from scratch for this page and checked against an independent NumPy model of the same world: the policy evaluation matches the linear solve \\((I-\\gamma P_\\pi)V=r_\\pi\\), value iteration satisfies the Bellman optimality equation and equals policy iteration, and Q-learning converges to the optimal Q.</p>`);
+<p>Every algorithm is written from scratch for this page and checked against an independent NumPy model of the same world: the policy evaluation matches the linear solve \\((I-\\gamma P_\\pi)V=r_\\pi\\), value iteration satisfies the Bellman optimality equation and equals policy iteration, and in a world without slip Q-learning converges to the optimal Q.</p>
+<h2>What is simplified</h2>
+<p>The worlds are tiny (the largest preset has 13 × 13 cells). A learner keeps one number for every cell and move, so nothing it learns carries over to a similar cell; large problems replace this table with a neural network. Every Q value starts at 0. On the cliff, where every move costs something, 0 is too hopeful, so Q-learning tries the other moves even with ε = 0.</p>
+<p>The step size α never shrinks, so in a world with slip the Q values do not settle on the true ones. The average of the last 20 returns includes the random exploring moves, so it does not show how good the learned route is on its own. Two learners with the same seed do not have the same luck: they soon go different ways.</p>
+<h2>References</h2>
+<ul><li>R. S. Sutton and A. G. Barto, <a href="http://incompleteideas.net/book/the-book-2nd.html" target="_blank" rel="noopener">Reinforcement Learning: An Introduction</a>, MIT Press, 2nd ed., 2018. The cliff, the windy grid, the 4 × 4 grid and Monte Carlo control.</li>
+<li>S. Russell and P. Norvig, Artificial Intelligence: A Modern Approach, Pearson, 4th ed., 2020. The 4 × 3 world.</li>
+<li>R. Bellman, Dynamic Programming, Princeton University Press, 1957. Value iteration.</li>
+<li>R. A. Howard, Dynamic Programming and Markov Processes, MIT Press, 1960. Policy iteration.</li>
+<li>C. J. C. H. Watkins and P. Dayan, <a href="https://doi.org/10.1007/BF00992698" target="_blank" rel="noopener">Q-learning</a>, Machine Learning, 1992.</li>
+<li>G. A. Rummery and M. Niranjan, On-line Q-learning using connectionist systems, Technical report, Cambridge University, 1994. SARSA.</li>
+<li>H. van Seijen, H. van Hasselt, S. Whiteson and M. Wiering, <a href="https://doi.org/10.1109/ADPRL.2009.4927542" target="_blank" rel="noopener">A theoretical and empirical analysis of Expected Sarsa</a>, IEEE Symposium on Adaptive Dynamic Programming and Reinforcement Learning, 2009.</li>
+<li>R. S. Sutton, <a href="https://doi.org/10.1016/B978-1-55860-141-3.50030-4" target="_blank" rel="noopener">Integrated architectures for learning, planning, and reacting based on approximating dynamic programming</a>, International Conference on Machine Learning, 1990. Dyna-Q.</li></ul>`);
     return { destroy() { runner && runner.stop(); stopStory(); offR(); offT(); insp.destroy(); modeBar.destroy(); cancelAnimationFrame(dsoon); } };
   });
 })();

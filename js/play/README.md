@@ -16,7 +16,9 @@ app.js loads `pgmath.js`, `core.js`, `<slug>-algo.js`, `<slug>.js` in that order
 `body` is the empty working area inside the blue "Interactive" frame. `api.params` holds the settings from the link
 (`#play-slug?k=v&…`); `api.save(obj)` writes them back (keep links shareable); `api.about(html)` sets the text under
 the lab ("How to use this lab", "Things to try"; MathJax `\( \)` works there). The app adds "Further reading" after
-"Things to try" from `further-reading.js`: give every new lab 2 to 6 entries there, the easiest first. `destroy()` must stop every timer,
+"Things to try" from `further-reading.js`: give every new lab 2 to 6 entries there, the easiest first.
+End the text with "What is simplified" (what the lab does differently from the full method or a real system, every number
+read from the code) and "References" (the works behind the methods and data the lab uses). `destroy()` must stop every timer,
 animation frame, observer and listener on `window`/`document`.
 
 ## The kit (`core.js`, `window.PG`)

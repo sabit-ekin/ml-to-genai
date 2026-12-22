@@ -1119,7 +1119,7 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
         const walk = n => { if (!n.kids) return; steps.push(`${chip(n.id)} = ${chip(n.kids[0].id)} + ${chip(n.kids[1].id)} (merge ${n.merge + 1}, count ${bpe.merges[n.merge].n})`); n.kids.forEach(walk); };
         walk(tr);
         return { kicker: 'Token', title: `${chip(id)} · id ${id}`, color: C.purple,
-          body: tr.kids ? `<p>This token was made by merge ${tr.merge + 1}. Read the merges below from the top: each one joined the two tokens of a frequent pair.</p>` : '<p>A base token: one character of the text. Every character in the text has a base id, so no text can contain an unknown symbol.</p>',
+          body: tr.kids ? `<p>This token was made by merge ${tr.merge + 1}. Read the merges below from the top: each one joined the two tokens of a frequent pair.</p>` : '<p>A base token: one character of the text. Every character in the text has a base id, so the text itself holds no unknown symbol. Your own sentence can.</p>',
           steps: steps.length ? steps : null,
           rows: [['id', String(id)], ['characters', String(bpe.vocab[id].length)], ['copies in the text now', String(occ) + ' (all lit up)'], ['made at merge', tr.kids ? String(tr.merge + 1) : 'base character']] };
       }
@@ -1278,7 +1278,18 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
 <li><b>Characters or tokens?</b> In (b), compare bits per character for characters (n = 4) and BPE tokens (n = 2, with 100 merges). Why is per-token perplexity the wrong number to compare?</li>
 <li><b>Greedy loops.</b> In (c), Alice, characters, n = 3: setting A (greedy) repeats itself. Give A a repetition penalty of 2, then 3. The loop breaks for a while and comes back, or the text turns odd: why? (Look at which letters have already appeared.) Switch the model to BPE tokens with 100 merges and n = 2, and try again. Then make B beam search with width 5: is the most probable text a good text?</li>
 <li><b>Same draws, different rules.</b> In (c), set B to sampling with T = 0.5, then T = 2, keeping the same random draws. Click the first token where A and B differ and compare the bars. Then try top-p = 0.5 and min-p = 0.2 on the high temperature.</li></ul>
-<p>Everything is computed in your browser from the counts of the text: the BPE merges, the n-gram probabilities, the perplexities and every decoding rule are checked against independent Python and NumPy code. These are tiny models on a few kilobytes of text, so expect the output to be odd; the rules are the same ones large language models use.</p>`);
+<p>Everything is computed in your browser from the counts of the text: the BPE merges, the n-gram probabilities, the perplexities and every decoding rule are checked against independent Python and NumPy code. These are tiny models on a few kilobytes of text, so expect the output to be odd; the rules are the same ones large language models use.</p>
+<h2>What is simplified</h2>
+<p>The model only counts; there is no neural network here, and it looks back at most three tokens. The text is cleaned first: small letters only, no accents, no line breaks, few symbols. Real tokenizers keep most of this, and many start from bytes, so no character is unknown to them. The model has no end token, so every text stops at the length you set.</p>
+<p>The held-out text is the last 15% of the same text, so its perplexity depends on the cut: with six different cuts of the nursery rhymes it ran from 1.7 to 19.1 (characters, n = 4). Discounting uses plain counts for the shorter context. The better known Kneser-Ney method counts in how many different contexts a token appears.</p>
+<h2>References</h2>
+<ul><li>R. Sennrich, B. Haddow and A. Birch, <a href="https://arxiv.org/abs/1508.07909" target="_blank" rel="noopener">Neural machine translation of rare words with subword units</a>, ACL, 2016. BPE for words.</li>
+<li>H. Ney, U. Essen and R. Kneser, <a href="https://doi.org/10.1006/csla.1994.1001" target="_blank" rel="noopener">On structuring probabilistic dependences in stochastic language modelling</a>, Computer Speech and Language, 1994. Absolute discounting.</li>
+<li>S. F. Chen and J. Goodman, <a href="https://doi.org/10.1006/csla.1999.0128" target="_blank" rel="noopener">An empirical study of smoothing techniques for language modeling</a>, Computer Speech and Language, 1999. Add-k, discounting and perplexity compared.</li>
+<li>A. Fan, M. Lewis and Y. Dauphin, <a href="https://arxiv.org/abs/1805.04833" target="_blank" rel="noopener">Hierarchical neural story generation</a>, ACL, 2018. Top-k.</li>
+<li>A. Holtzman et al., <a href="https://arxiv.org/abs/1904.09751" target="_blank" rel="noopener">The curious case of neural text degeneration</a>, International Conference on Learning Representations, 2020. Top-p.</li>
+<li>M. N. Nguyen et al., <a href="https://arxiv.org/abs/2407.01082" target="_blank" rel="noopener">Turning up the heat: min-p sampling for creative and coherent LLM outputs</a>, International Conference on Learning Representations, 2025. Min-p.</li>
+<li>N. S. Keskar et al., <a href="https://arxiv.org/abs/1909.05858" target="_blank" rel="noopener">CTRL: a conditional transformer language model for controllable generation</a>, 2019. The repetition penalty.</li></ul>`);
     return { destroy() { stopAll(); offs.splice(0).forEach(f => f()); offR(); offT(); insp.destroy(); modeBar.destroy(); clearTimeout(soonT); cancelAnimationFrame(rafT); } };
   });
 })();
