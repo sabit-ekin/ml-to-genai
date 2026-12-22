@@ -15,7 +15,8 @@ way, with the formula and the current numbers. `classify.js` is the reference la
 app.js loads `pgmath.js`, `core.js`, `<slug>-algo.js`, `<slug>.js` in that order, then calls the mount function.
 `body` is the empty working area inside the blue "Interactive" frame. `api.params` holds the settings from the link
 (`#play-slug?k=v&…`); `api.save(obj)` writes them back (keep links shareable); `api.about(html)` sets the text under
-the lab ("How to use this lab", "Things to try"; MathJax `\( \)` works there). `destroy()` must stop every timer,
+the lab ("How to use this lab", "Things to try"; MathJax `\( \)` works there). The app adds "Further reading" after
+"Things to try" from `further-reading.js`: give every new lab 2 to 6 entries there, the easiest first. `destroy()` must stop every timer,
 animation frame, observer and listener on `window`/`document`.
 
 ## The kit (`core.js`, `window.PG`)

@@ -1,5 +1,6 @@
 """Check every reference URL in the section files (and URLs inside read-only listings),
-and every link on the Resources page (site/js/resources-data.js).
+every link on the Resources page (site/js/resources-data.js) and every "Further reading" link of the
+playgrounds (site/js/play/further-reading.js).
     python3 tools/check_links.py
 Prints each URL that does not answer 200, with the files that cite it."""
 import glob, json, os, re, subprocess, sys
@@ -26,6 +27,13 @@ rf = os.path.join(ROOT, "site", "js", "resources-data.js")
 if os.path.exists(rf):
     for u in re.findall(r"'(https?://[^']+)'", open(rf, encoding="utf-8").read()):
         urls.setdefault(u, set()).add("site/js/resources-data.js")
+# Further reading under the playgrounds: full URLs, and arXiv numbers written ax('…')
+rf = os.path.join(ROOT, "site", "js", "play", "further-reading.js")
+if os.path.exists(rf):
+    t = open(rf, encoding="utf-8").read()
+    for u in re.findall(r"'(https?://[^']+)'", t) + ["https://arxiv.org/abs/" + i for i in re.findall(r"ax\('([^']+)'\)", t)]:
+        if u != "https://arxiv.org/abs/":
+            urls.setdefault(u, set()).add("site/js/play/further-reading.js")
 def status(u):
     try:
         out = subprocess.run(["curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", "-L", "--max-time", "25", "-A", "Mozilla/5.0 (link check)", u], capture_output=True, text=True, timeout=40).stdout.strip()
@@ -35,9 +43,9 @@ def status(u):
 with ThreadPoolExecutor(8) as ex:
     res = list(ex.map(status, sorted(urls)))
 # Sites that refuse automated requests (bot protection) but work in a browser; checked by hand.
-BOT_PROTECTED = {"arena.ai"}
+BOT_PROTECTED = {"arena.ai", "doi.org"}   # doi.org: some publishers answer 403 or 202; check a new DOI in the registry
 host = lambda u: u.split("/")[2].removeprefix("www.")
-bad = [(u, s) for u, s in res if s != "200" and not (s == "403" and host(u) in BOT_PROTECTED)]
+bad = [(u, s) for u, s in res if s != "200" and not (s in ("403", "202") and host(u) in BOT_PROTECTED)]
 print(f"{nrefs} references, {len(urls)} distinct URLs, {len(bad)} not answering 200")
 for u, s in bad:
     print(f"  {s}  {u}\n        cited in: {', '.join(sorted(urls[u]))}")
