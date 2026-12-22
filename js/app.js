@@ -785,7 +785,10 @@
   function sizeStage() {
     // the slide fills the window (a small margin) or, in full screen, the whole screen edge to edge
     const m = root.classList.contains('fs') ? 0 : 16;
-    root.style.setProperty('--sw', Math.max(280, Math.min(innerWidth - m, (innerHeight - m) * 16 / 9)) + 'px');
+    // on a phone held sideways the stage keeps room at its sides for the toolbar, the Next arrow and the camera cutout
+    const st = root.classList.contains('slides') ? getComputedStyle(document.querySelector('.stagewrap')) : null;
+    const side = st ? parseFloat(st.paddingLeft) + parseFloat(st.paddingRight) : 0;
+    root.style.setProperty('--sw', Math.max(280, Math.min(innerWidth - side - m, (innerHeight - m) * 16 / 9)) + 'px');
   }
   const frags = u => [...u.querySelectorAll('.f')];
   const unitInsts = u => [...instances.entries()].filter(([el]) => u.contains(el)).map(([, i]) => i);
@@ -1494,7 +1497,7 @@
     if (r.k === -1) { location.hash = '#glossary'; return; }
     jumpTo(r.sec, r.id);
   }
-  function openSearch() { $('search').hidden = false; $('searchIn').value = ''; runSearch(''); setTimeout(() => $('searchIn').focus(), 20); buildIndex(); }
+  function openSearch() { $('search').hidden = false; $('searchIn').value = ''; runSearch(''); $('searchIn').focus(); buildIndex(); }   // focus at once: iPhones open the keyboard only during the tap itself
   function closeSearch() { $('search').hidden = true; }
   $('searchBtn').onclick = openSearch;
   $('search').addEventListener('click', e => { if (e.target === $('search')) closeSearch(); });
@@ -1936,7 +1939,8 @@
       else show(cur, 'keep');
     };
     inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') finish(true); else if (e.key === 'Escape') finish(false); });
-    inp.addEventListener('blur', () => finish(false));
+    // a phone's number pad has no Return key: its ✓ only leaves the field, so on touch screens leaving it means go
+    inp.addEventListener('blur', () => finish(matchMedia('(hover: none)').matches));
   }
   ['pNum'].forEach(id => {
     const n = $(id);
