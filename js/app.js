@@ -99,7 +99,8 @@
   let view = 'home', slides = false, sec = null, lecN = null, units = [], cur = 0, meta = {};
   let loadTok = 0, loadFailed = null;   // the section load in flight (newest wins) and a section whose load failed
   const instances = new Map();   // element -> widget instance
-  const ctx = { instanceOf: el => (el ? instances.get(el) : null) };
+  // ctx.section: the open section. Widgets must use this, not the address: #lecture-4 opens 4.1 without naming it.
+  const ctx = { instanceOf: el => (el ? instances.get(el) : null), get section() { return sec; } };
   // Inline formulas wider than a phone column (about 34ex, read from the SVG MathJax
   // writes, so it works for hidden units too) get .mjx-long; on narrow screens
   // index.html lets only those scroll sideways instead of widening the page.
