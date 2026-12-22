@@ -377,7 +377,7 @@
       const ref = cu === 'acc' ? [0.5, 'guessing'] : cu === 'loss' && inA ? [Math.LN2, 'guessing: ln 2'] : cu === 'gn' && (R.A.o.C || R.B.o.C) ? [cfgA().C, 'clipping threshold C'] : null;
       if (ref) line(ctx, [[b.l, Y(ref[0])], [b.r, Y(ref[0])]], C.ink2, 1.2, [3, 3]);
       ['A', 'B'].forEach(k => { const pts = S(k).map(q => [X(q[0]), Y(q[1])]), col = colOf(C, k); if (pts.length) { line(ctx, pts, col, cu === 'acc' ? 2.4 : 1.5, dashOf(k)); const e = pts[pts.length - 1]; PG.marker(ctx, e[0], e[1], 4.5, k === 'A' ? 0 : 1, col, C.surface, 1.2); } });
-      if (ref) PG.text(ctx, cu === 'acc' ? 'dashed line: guessing' : ref[1], cu === 'acc' ? (b.l + b.r) / 2 + 60 : b.r - 4, cu === 'acc' ? b.b - 8 : Y(ref[0]) - 10, { C, size: 11, align: 'right', color: C.ink2, halo: true });
+      if (ref) PG.text(ctx, cu === 'acc' ? 'dashed line: guessing' : ref[1], cu === 'acc' ? (b.l + b.r) / 2 + 60 : b.r - 4, cu === 'acc' ? b.b - 8 : Y(ref[0]) + (Y(ref[0]) - 10 < b.t + 6 ? 11 : -10), { C, size: 11, align: 'right', color: C.ink2, halo: true });
       let lx = 8; ['A', 'B'].forEach(k => { PG.abBadge(ctx, k, lx, 15, colOf(C, k), nm(R[k].o.cell), { C, size: 12 }); lx += 36 + measure(ctx, C, nm(R[k].o.cell), 12); });
       const tt = { acc: 'right answers on 200 new sequences', loss: inA ? 'loss of each batch' : 'training loss', gn: 'gradient norm of each batch, before clipping' }[cu]; if (lx + measure(ctx, C, tt, 12) < w - (inA ? 215 : 10)) title(ctx, C, tt, lx + 2, 15);
       if (sel && sel.kind === 'it' && sel.i <= it) { line(ctx, [[X(sel.i), b.t], [X(sel.i), b.b]], C.ink, 1.3, [3, 3]); }

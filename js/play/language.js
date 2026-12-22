@@ -879,7 +879,7 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
       rows.forEach((row, r) => {
         row.slice(1).forEach((id, i) => (b += D.edge(X(r, i) + Wb[r], top[r] + BH / 2, X(r, i + 1), top[r] + BH / 2, done(id))));
         if (r + 1 < rows.length) {   // from the end of this row down to the start of the next
-          const nx = rows[r + 1][0], mid = top[r] + BH + (top[r + 1] - top[r] - BH) / 2;
+          const nx = rows[r + 1][0], mid = top[r] + BH + (VW === 640 ? 8 : (top[r + 1] - top[r] - BH) / 2);   // wide: high enough to stay clear of heading 2
           b += `<path class="pg-e${done(m.greedy && nx !== 'token' && !used(nx) ? 'token' : nx) ? ' lit' : ''}" d="M${(X(r, row.length - 1) + Wb[r] / 2).toFixed(1)} ${top[r] + BH} V${mid.toFixed(1)} H${(X(r + 1, 0) + Wb[r + 1] / 2).toFixed(1)} V${top[r + 1]}"/>`;
         }
         row.forEach((id, i) => (b += D.node(id, X(r, i), top[r], Wb[r], BH, col[id], esc(t1[id]), esc(t2(id)), st.mx === 'story' && seq[reach] === id ? 'cur' : '')));
@@ -887,7 +887,7 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
       return mixSvg(VW, top[top.length - 1] + BH + 6, b, 'Block diagram of one decoding step: context, n-gram model, repetition penalty, temperature and softmax, top-k, top-p, min-p, renormalize, inverse CDF, next token');
     }
     const narrowMix = () => !!(V.diag && V.diag.clientWidth > 0 && V.diag.clientWidth < 560);
-    const mixSvg = (VW, H, b, label) => `<svg class="pg-svg" viewBox="0 0 ${VW} ${Math.ceil(H)}" role="img" aria-label="${esc(label)}">${b}</svg>`;
+    const mixSvg = (VW, H, b, label) => `<svg class="pg-svg"${VW < 640 ? ' style="min-width:0"' : ''} viewBox="0 0 ${VW} ${Math.ceil(H)}" role="img" aria-label="${esc(label)}">${b}</svg>`;
     // the shares laid end to end: q of the kept tokens (sampling) or every token after the penalty (greedy), and u
     function barSVG(m, reach) {
       const VW = narrowMix() ? 340 : 640, wide = VW === 640;

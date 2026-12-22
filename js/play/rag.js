@@ -466,7 +466,7 @@
     const DS = { cos: ['teal', [], 0], dot: ['orange', [7, 4], 1], dist: ['slate', [2, 4], 2] };
     function drawDim() {
       const { c, ctx, w, h, C, b } = start('dim', [38, 14, 28, 32]), { dim, full, ix, K, c: g } = cur, hide = hidden() && st.guess == null, lv = dim.cos.level; c.map = null;
-      title(ctx, C, w > 420 ? (lv === 'part' ? 'Rank of the best chunk with a piece of the answer' : 'Rank of the answer chunk') : 'Rank of the answer', 10, 13);
+      title(ctx, C, w > 420 ? (lv === 'part' ? 'Rank of the best chunk with a piece of the answer' : 'Rank of the answer chunk') : 'Answer rank', 10, 13);
       const msg = hide ? 'Shown after your guess.' : lv === 'none' ? (cur.q.kind === 'none' ? 'The handbook has no answer to this question, so there is no rank to follow.' : 'No answer sentence is marked, so there is no rank to follow.') : !cur.list.length ? 'The question has no known word.' : '';
       if (msg) { PG.text(ctx, fitT(ctx, C, [msg, 'Nothing to follow here.'], w - 30, 12), w / 2, h / 2, { C, size: 12, align: 'center', color: C.ink2 }); return; }
       const N = ix.N, X = k => b.l + (b.r - b.l) * (full > 1 ? (k - 1) / (full - 1) : 0.5), Y = r => b.t + (b.b - b.t) * Math.log(r) / Math.log(Math.max(2, N)), upto = run >= 0 ? K : full;
@@ -475,9 +475,11 @@
       const st0 = full > 24 ? 5 : full > 12 ? 2 : 1; for (let k = 1; k <= full; k += k === 1 && st0 > 1 ? st0 - 1 : st0) small(ctx, C, String(k), X(k), b.b + 11);
       line(ctx, [[X(K), b.t - 4], [X(K), b.b]], C.ink, 1.6);
       ['dist', 'dot', 'cos'].sort((p, q) => (p === g.sim) - (q === g.sim)).forEach(s => { const [col, dash, sh] = DS[s], on = s === g.sim, p = dim[s].r.slice(0, upto).map((r, i) => [X(i + 1), Y(r)]); ctx.globalAlpha = on ? 1 : 0.5; line(ctx, p, C[col], on ? 2.8 : 1.6, dash); p.forEach(([x, y], i) => { if (on || i % 3 === 0) PG.marker(ctx, x, y, on ? 3.8 : 3, sh, C[col], C.surface, 1); }); ctx.globalAlpha = 1; });
+      // a tie: a bar over all the ranks that share the answer's score, any of which could be its rank
+      dim[g.sim].tie.slice(0, upto).forEach(([a, z], i) => { if (z > a) line(ctx, [[X(i + 1), Y(a)], [X(i + 1), Y(z)]], PG.rgba(C[DS[g.sim][0]], 0.45), 6); });
       const r = dim[g.sim].r[K - 1]; if (r) { PG.marker(ctx, X(K), Y(r), 6.5, DS[g.sim][2], C[DS[g.sim][0]], C.ink, 2); PG.text(ctx, `K = ${K}: rank ${r}${cur.tie > 1 ? `, tied with ${cur.tie - 1} others` : ''}`, X(K) + (X(K) > w * 0.6 ? -10 : 10), Y(r) + (Y(r) > b.b - 22 ? -14 : 15), { C, size: 12, bold: true, align: X(K) > w * 0.6 ? 'right' : 'left', halo: true }); }
       let lx = w - 10; ['dist', 'dot', 'cos'].forEach(s => { const t = { cos: 'cosine', dot: 'dot', dist: 'distance' }[s], tw = wid(ctx, C, t, 11, s === g.sim); PG.text(ctx, t, lx, 13, { C, size: 11, bold: s === g.sim, align: 'right', color: s === g.sim ? C.ink : C.ink2 }); line(ctx, [[lx - tw - 24, 13], [lx - tw - 5, 13]], C[DS[s][0]], 2.4, DS[s][1]); PG.marker(ctx, lx - tw - 14.5, 13, 3.4, DS[s][2], C[DS[s][0]]); lx -= tw + 36; });
-      small(ctx, C, 'latent dimensions kept, K →', b.r, h - 8, 'right'); small(ctx, C, `shaded: inside the top ${g.k}`, b.l + 2, h - 8, 'left');
+      small(ctx, C, w > 420 ? 'latent dimensions kept, K →' : 'dimensions kept, K →', b.r, h - 8, 'right'); small(ctx, C, w > 420 ? `shaded: inside the top ${g.k}` : `shaded: top ${g.k}`, b.l + 2, h - 8, 'left');
       c.map = { X, full, b };
       c.el.setAttribute('aria-label', `${NAME.dim}: with K = ${K} it ranks ${r} of ${N} by ${SIMS[g.sim].toLowerCase()}. Left and right arrow keys change K.`);
     }

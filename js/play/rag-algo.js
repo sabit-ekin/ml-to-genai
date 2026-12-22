@@ -299,7 +299,13 @@
   // leave no chunk with a whole one, the chunks that hold a part of it are followed instead (level 'part')
   A.rankByDim = (ix, q, spans, sim, kmax) => {
     const has = lv => ix.chunks.map(c => spans.some(s => A.holds(c, s) === lv)), w = has('whole'), level = !spans.length ? 'none' : w.some(Boolean) ? 'whole' : 'part', h = level === 'whole' ? w : has('part');
-    return { level, r: Array.from({ length: Math.min(kmax, Math.max(1, A.lsa(ix).rank)) }, (_, j) => byVec(ix, q, 'lsa', j + 1, sim).findIndex(r => h[r.i]) + 1) };
+    // tie: the first and last rank with the same score as the answer (at K = 1 every cosine is 1, so its rank is only the order of the text)
+    const tie = [], r = Array.from({ length: Math.min(kmax, Math.max(1, A.lsa(ix).rank)) }, (_, j) => {
+      const l = byVec(ix, q, 'lsa', j + 1, sim), at = l.findIndex(o => h[o.i]); if (at < 0) { tie.push([0, 0]); return 0; }
+      let a = at, b = at; const same = i => l[i] && Math.abs(l[i].s - l[at].s) < 1e-9; while (same(a - 1)) a--; while (same(b + 1)) b++;
+      tie.push([a + 1, b + 1]); return at + 1;
+    });
+    return { level, r, tie };
   };
   return A;
 });

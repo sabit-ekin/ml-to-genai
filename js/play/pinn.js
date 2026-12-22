@@ -233,36 +233,38 @@
     }
 
     /* ---------- drawing ---------- */
-    const box = (w, h, small) => ({ l: small ? 46 : 44, r: w - 14, t: small ? 14 : 34, b: h - (small ? 24 : 26) });
-    const YM = 1.6;
+    const box = (w, h, small) => ({ l: small ? 46 : 44, r: w - 14, t: small ? 26 : 34, b: h - (small ? 24 : 26) });
+    // the plot reaches from −lo to hi, each the smallest of these that holds the networks' curves now (A can overshoot far beyond ±1)
+    const YS = [1.6, 2.4, 3.2, 4.8, 8, 16], M = 240, yMax = v => YS.find(y => v <= y - 0.05) || YS[YS.length - 1];
     const tLab = (t, d) => (ext() ? F(EXT.prep.t0 + t * EXT.prep.S, 3) : t.toFixed(d || 1) + (t === 1 || d ? ' s' : ''));
     function drawAll() { if (!cvU) return; drawU(); drawL(); if (diag && st.mx === 'loss') paintDiag(); }
     function drawU() {
       if (!cvU.visible() || !R) return;
       const { ctx, w, h } = cvU.fit(), C = PG.col(), b = box(w, h);
-      const X = t => b.l + (b.r - b.l) * t, Y = u => b.t + (b.b - b.t) * (YM - Math.max(-YM, Math.min(YM, u))) / (2 * YM);
+      const cu = (inv() || !(R.lam > 0) ? [R.nets[0]] : [R.nets[0], R.nets[1]]).map(net => Array.from({ length: M + 1 }, (_, i) => P.evalNet(net, i / M)[0])), all = [].concat(...cu, Array.from(R.data.u)).filter(isFinite);
+      const hi = yMax(Math.max(0, ...all)), lo = yMax(Math.max(0, ...all.map(v => -v)));
+      const X = t => b.l + (b.r - b.l) * t, Y = u => b.t + (b.b - b.t) * (hi - Math.max(-2 * lo, Math.min(2 * hi, u))) / (hi + lo);
       ctx.clearRect(0, 0, w, h);
       // measured stretch
       if (!ext()) { ctx.fillStyle = PG.rgba(C.gold, C.dark ? 0.16 : 0.13); ctx.fillRect(X(0), b.t, X(st.reach) - X(0), b.b - b.t); PG.text(ctx, 'measured', X(st.reach) - 4, b.t + 10, { C, size: 11, align: 'right', color: C.ink2 }); }
       ctx.strokeStyle = C.line; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(b.l, Y(0)); ctx.lineTo(b.r, Y(0)); ctx.moveTo(b.l, b.t); ctx.lineTo(b.l, b.b); ctx.stroke();
       for (let k = 0; k <= 5; k++) PG.text(ctx, tLab(k / 5), X(k / 5), b.b + 13, { C, size: 11, align: k === 5 ? 'right' : 'center', color: C.ink2 });
-      [-1, 0, 1].forEach(u => PG.text(ctx, (ext() ? F(u * EXT.prep.M, 2) : String(u)).replace('-', '−'), b.l - 6, Y(u), { C, size: 11, align: 'right', color: C.ink2 }));
+      const ts = hi + lo > 13 ? 4 : hi + lo > 6.5 ? 2 : 1, us = []; for (let u = -Math.floor(lo / ts) * ts; u <= hi; u += ts) us.push(u);
+      us.forEach(u => PG.text(ctx, (ext() ? F(u * EXT.prep.M, 2) : String(u)).replace('-', '−'), b.l - 6, Y(u), { C, size: 11, align: 'right', color: C.ink2 }));
       // selected time
       const a = insp.active();
       if (a && a.kind === 't') { ctx.save(); ctx.strokeStyle = C.purple; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(X(a.t), b.t); ctx.lineTo(X(a.t), b.b); ctx.stroke(); ctx.restore(); }
-      const M = 240;
-      const line = (f, color, wd, dash) => {
+      const line = (v, color, wd, dash) => {   // v: the values at the M + 1 times
         ctx.save(); ctx.beginPath(); ctx.rect(b.l, b.t - 2, b.r - b.l, b.b - b.t + 4); ctx.clip();
         ctx.strokeStyle = color; ctx.lineWidth = wd; ctx.setLineDash(dash || []); ctx.beginPath();
-        for (let i = 0; i <= M; i++) { const t = i / M, y = Y(f(t)); i ? ctx.lineTo(X(t), y) : ctx.moveTo(X(t), y); }
+        for (let i = 0; i <= M; i++) { const t = i / M, y = Y(v[i]); i ? ctx.lineTo(X(t), y) : ctx.moveTo(X(t), y); }
         ctx.stroke(); ctx.restore();
       };
-      if (st.show.exact && !ext()) line(A.truth, C.ink2, 1.6, [6, 4]);
+      if (st.show.exact && !ext()) line(Array.from({ length: M + 1 }, (_, i) => A.truth(i / M)), C.ink2, 1.6, [6, 4]);
       if (st.show.colloc && R.lam > 0) { ctx.fillStyle = C.blue; R.colloc.forEach(t => { const x = X(t); ctx.beginPath(); ctx.moveTo(x, b.b - 7); ctx.lineTo(x - 4, b.b); ctx.lineTo(x + 4, b.b); ctx.closePath(); ctx.fill(); }); }
-      const netU = net => t => P.evalNet(net, t)[0];
-      if (inv()) line(netU(R.nets[0]), C.blue, 2.6);
-      else { line(netU(R.nets[0]), C.orange, 2.4); if (R.lam > 0) line(netU(R.nets[1]), C.blue, 2.6, [9, 3]); }
+      if (inv()) line(cu[0], C.blue, 2.6);
+      else { line(cu[0], C.orange, 2.4); if (R.lam > 0) line(cu[1], C.blue, 2.6, [9, 3]); }
       // measurements
       for (let i = 0; i < R.data.t.length; i++) {
         const on = a && a.kind === 'm' && a.i === i;
@@ -299,7 +301,7 @@
         if (R.lam > 0) { ctx.fillStyle = C.blue; R.colloc.forEach(t => { const x = X(t); ctx.beginPath(); ctx.moveTo(x, b.b - 5); ctx.lineTo(x - 3, b.b); ctx.lineTo(x + 3, b.b); ctx.closePath(); ctx.fill(); }); }
         const a = insp.active(); if (a && a.kind === 't') { ctx.save(); ctx.strokeStyle = C.purple; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(X(a.t), b.t); ctx.lineTo(X(a.t), b.b); ctx.stroke(); ctx.restore(); }
         PG.text(ctx, '+' + F(top, 2), b.l - 5, b.t + 4, { C, size: 10, align: 'right', color: C.ink2 }); PG.text(ctx, '0', b.l - 5, Y(0), { C, size: 10, align: 'right', color: C.ink2 }); PG.text(ctx, '−' + F(top, 2), b.l - 5, b.b - 4, { C, size: 10, align: 'right', color: C.ink2 });
-        PG.text(ctx, w < 560 ? 'residual r(t): 0 where it obeys the equation' : 'equation residual r(t) = (u″ + c u′ + k u) / k: zero where the network obeys the physics', b.l + 6, b.t + 4, { C, size: 11, color: C.ink2, halo: true });
+        PG.text(ctx, w < 560 ? 'residual r(t): 0 where it obeys the equation' : 'equation residual r(t) = (u″ + c u′ + k u) / k: zero where the network obeys the physics', b.l + 6, 12, { C, size: 11, color: C.ink2, halo: true });
         PG.text(ctx, 'time →', b.r, b.b + 12, { C, size: 10, align: 'right', color: C.ink2 });
         cvL.map.X = X; cvL.el.setAttribute('aria-label', 'Lower panel: the equation residual of each network across time; zero means the network obeys the equation there.');
       } else if (lo === 'loss') {
@@ -313,7 +315,7 @@
         for (let e = lo10; e <= hi10; e++) { ctx.strokeStyle = PG.rgba(C.line, 0.6); ctx.beginPath(); ctx.moveTo(b.l, Y(10 ** e)); ctx.lineTo(b.r, Y(10 ** e)); ctx.stroke(); if ((hi10 - lo10) < 7 || e % 2 === 0) PG.text(ctx, '10' + String(e).replace('-', '⁻').replace(/\d/g, d => '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]), b.l - 5, Y(10 ** e), { C, size: 10, align: 'right', color: C.ink2 }); }
         ser.forEach(s => { if (!inv() && s[1] === 1 && R.lam === 0) return; ctx.save(); ctx.strokeStyle = s[2]; ctx.lineWidth = 2; ctx.setLineDash(s[3]); ctx.beginPath(); hist.forEach((hh, i) => { const x = X(hh.it), y = Y(val(hh, s)); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.stroke(); ctx.restore(); });
         let lx = b.l + 6;
-        ser.forEach(s => { if (!inv() && s[1] === 1 && R.lam === 0) return; ctx.save(); ctx.strokeStyle = s[2]; ctx.lineWidth = 2; ctx.setLineDash(s[3]); ctx.beginPath(); ctx.moveTo(lx, b.t + 4); ctx.lineTo(lx + 16, b.t + 4); ctx.stroke(); ctx.restore(); PG.text(ctx, s[4], lx + 20, b.t + 4, { C, size: 10.5, halo: true }); ctx.font = `600 10.5px ${C.font}`; lx += 30 + ctx.measureText(s[4]).width; });
+        ser.forEach(s => { if (!inv() && s[1] === 1 && R.lam === 0) return; ctx.save(); ctx.strokeStyle = s[2]; ctx.lineWidth = 2; ctx.setLineDash(s[3]); ctx.beginPath(); ctx.moveTo(lx, 12); ctx.lineTo(lx + 16, 12); ctx.stroke(); ctx.restore(); PG.text(ctx, s[4], lx + 20, 12, { C, size: 10.5, halo: true }); ctx.font = `600 10.5px ${C.font}`; lx += 30 + ctx.measureText(s[4]).width; });
         PG.text(ctx, 'training steps →', b.r, b.b + 12, { C, size: 10, align: 'right', color: C.ink2 });
         cvL.el.setAttribute('aria-label', 'Lower panel: the loss of each network against training steps, on a log scale.');
       } else {
@@ -324,7 +326,7 @@
         if (ct) { ctx.save(); ctx.setLineDash([6, 4]); ctx.strokeStyle = C.ink2; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(b.l, Y(ct)); ctx.lineTo(b.r, Y(ct)); ctx.stroke(); ctx.restore(); PG.text(ctx, 'true c = 3', b.r - 4, Y(ct) - 9, { C, size: 11, align: 'right', color: C.ink2, halo: true }); }
         ctx.strokeStyle = C.blue; ctx.lineWidth = 2.4; ctx.beginPath(); hist.forEach((hh, i) => { const x = X(hh.it), y = Y(cs[i]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.stroke();
         [lo, hi].concat(ct ? [ct] : []).forEach(v => PG.text(ctx, F(v, 2), b.l - 5, Y(v), { C, size: 10, align: 'right', color: C.ink2 }));
-        PG.text(ctx, 'damping estimate c' + (ext() ? ' (per time unit)' : ''), b.l + 6, b.t + 4, { C, size: 11, color: C.ink2, halo: true });
+        PG.text(ctx, 'damping estimate c' + (ext() ? ' (per time unit)' : ''), b.l + 6, 12, { C, size: 11, color: C.ink2, halo: true });
         PG.text(ctx, 'training steps →', b.r, b.b + 12, { C, size: 10, align: 'right', color: C.ink2 });
         cvL.el.setAttribute('aria-label', 'Lower panel: the damping estimate against training steps' + (ct ? ', with the true value 3 dashed.' : '.'));
       }
@@ -459,7 +461,7 @@
         data: { kicker: 'Loss part 1', title: 'Data term', color: C0('gold'), body: 'The mean squared error on the measurements: the only thing an ordinary network is trained on.', tex: `L_{\\text{data}} = \\frac1N\\sum_{i=1}^{N} (u_\\theta(t_i) - u_i)^2 = ${T(tm.Ld, 5)}` },
         res: { kicker: 'Loss part 2', title: 'Equation term', color: C0('blue'), body: 'The mean squared residual at the collocation points. It is zero only for curves that obey the equation, so it fills the gaps between measurements with physics. The residual is divided by k to put it on the scale of u.', tex: `L_{\\text{eq}} = \\frac1M\\sum_{m=1}^{M} \\Big(\\frac{u'' + c\\,u' + k\\,u}{k}\\Big)^2_{t=\\tau_m} = ${T(tm.Lr, 5)}` },
         ic: { kicker: 'Loss part 3', title: 'Start term', color: C0('teal'), body: 'The equation alone has a whole family of solutions; the start conditions pick one: released from u = 1 at rest.', tex: `L_{\\text{start}} = (u_\\theta(0) - 1)^2 + u_\\theta'(0)^2 = ${T(tm.Lic, 5)}` },
-        sum: { kicker: 'Total', title: 'One number to minimize', color: C0('rose'), body: `λ sets how much the physics counts against the data. With λ = 0 the network is an ordinary one; with a large λ it obeys the equation but may ignore the measurements.`, tex: `L = L_{\\text{data}} + \\lambda\\,(L_{\\text{eq}}${R.ic ? ' + L_{\\text{start}}' : ''}) = ${T(tm.Ld, 4)} + ${R.lam}\\cdot(${T(tm.Lr, 4)}${R.ic ? ' + ' + T(tm.Lic, 4) : ''}) = ${T(tm.L, 4)}` },
+        sum: { kicker: 'Total', title: 'One number to minimize', color: C0('rose'), body: `λ sets how much the physics counts against the data. With λ = 0 the network is an ordinary one; with a large λ it obeys the equation but may ignore the measurements.`, tex: `L = L_{\\text{data}} + \\lambda\\,(L_{\\text{eq}}${R.ic ? ' + L_{\\text{start}}' : ''}) = ${T(tm.Ld, 4)} + ${R.lam}\\cdot(${T(tm.Lr, 4)}${R.ic ? ' + ' + T(tm.Lic, 4) : ''}) ${PG.eq(PG.rnd(tm.Ld, 4) + R.lam * (PG.rnd(tm.Lr, 4) + (R.ic ? PG.rnd(tm.Lic, 4) : 0)), tm.L, 4, true)} ${T(tm.L, 4)}` },
         adam: { kicker: 'Training', title: 'Adam, 30,000 steps', color: C0('orange'), body: 'Each step computes the gradient of L with respect to every weight (and c), then moves them with Adam. The learning rate decays from 0.01 to 0.0005.', tex: `\\theta \\leftarrow \\theta - \\eta_t\\,\\frac{\\hat m_t}{\\sqrt{\\hat v_t} + \\epsilon}`, rows: [['steps done', R.nets[0].it.toLocaleString('en-US')], ['learning rate now', F(P.lr(Math.max(1, R.nets[0].it)), 5)]] }
       };
       return cards[id] || idle();

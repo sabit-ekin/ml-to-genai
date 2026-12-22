@@ -43,7 +43,9 @@ animation frame, observer and listener on `window`/`document`.
   `{ kicker, title, color, body (HTML, may hold \( \)), tex (display formula or list), steps ([HTML]), rows ([[name,
   value]]), mini(ctx, w, h) (a small drawing), foot }`. `idle()` explains the current method when nothing is selected.
   Draw the selected thing highlighted (ring, path, receptive field…) using `insp.active()`.
-- Numbers: `PG.fmt(x, d)` for text, `PG.tex.n / vec / row / mat` for MathJax.
+- Numbers: `PG.fmt(x, d)` for text, `PG.tex.n / vec / row / mat` for MathJax. When a formula shows rounded parts and a rounded result,
+  put `PG.eq(calc, value, d, tex)` between them, with `calc` worked out from `PG.rnd(x, d)` of the parts: it gives "=" when the shown
+  numbers add up and "≈" when rounding moves the last digit.
 
 ## The tutorial under a lab (`tutorial.js`, `window.PG.tutorial`; content in `<slug>-tutorial.js`)
 Every lab is self-contained: under it a guided tutorial teaches the ideas from zero. `cluster-tutorial.js` is the model.

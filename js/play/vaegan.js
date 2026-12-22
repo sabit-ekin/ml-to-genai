@@ -459,7 +459,7 @@
         const m = model(), e = m.ev;
         return { kicker: 'Part A · the latent space', title: 'Every digit becomes a small cloud on a map', color: C0('gold'),
           body: `The <b>encoder</b> turns a digit into a Gaussian: a mean μ and a spread σ for two numbers. A random draw z from that cloud goes to the <b>decoder</b>, which rebuilds 64 pixels. Training balances two costs: the rebuild error, and the Kullback–Leibler divergence (KL), the price of a cloud that differs from the prior N(0, I). ${ELBO}.`,
-          tex: ['\\text{loss} = \\underbrace{-\\sum_{j=1}^{64}\\bigl[x_j\\log\\hat x_j + (1-x_j)\\log(1-\\hat x_j)\\bigr]}_{\\text{rebuild error}} + \\beta\\,\\mathrm{KL}', `${T(e.rec, 2)} + ${m.beta}\\cdot ${T(e.kl, 2)} = ${T(e.rec + m.beta * e.kl, 2)}`],
+          tex: ['\\text{loss} = \\underbrace{-\\sum_{j=1}^{64}\\bigl[x_j\\log\\hat x_j + (1-x_j)\\log(1-\\hat x_j)\\bigr]}_{\\text{rebuild error}} + \\beta\\,\\mathrm{KL}', `${T(e.rec, 2)} + ${m.beta}\\cdot ${T(e.kl, 2)} ${PG.eq(PG.rnd(e.rec, 2) + m.beta * PG.rnd(e.kl, 2), e.rec + m.beta * e.kl, 2, true)} ${T(e.rec + m.beta * e.kl, 2)}`],
           rows: [['error if copied exactly', F(A.REC_FLOOR, 1)], ['error of one average image', F(A.REC_MEAN, 1)], ['KL of code number 1 / 2', `${fx(e.klDims[0])} / ${fx(e.klDims[1])}`]],
           foot: 'Hover or click a digit, any place on the map, a picture of the walk, or a point of the trade-off. Esc clears a pinned card.' };
       }
@@ -503,7 +503,7 @@
         const q = models.get(s.b); if (!q) return idle(); const e = q.ev, one = models.get(1);
         return { kicker: 'The trade-off', title: `β = ${s.b}: error ${F(e.rec, 1)}, KL ${F(e.kl, 2)}`, color: C0('gold'),
           body: `β is an exchange rate: one more nat of KL is worth paying only if it lowers the error by more than β nats. ${e.kl < 0.05 ? 'At this rate nothing was worth paying. The codes carry no information, and the error equals that of one average image.' : 'The dotted line joins all places with the same loss at this β.'} ${s.b === 64 ? 'Averaging the 64 pixels instead of summing them, with β = 1, trains exactly this model.' : ''}`,
-          tex: `\\text{loss} = ${T(e.rec, 2)} + ${s.b}\\cdot ${T(e.kl, 2)} = ${T(e.rec + s.b * e.kl, 2)}`,
+          tex: `\\text{loss} = ${T(e.rec, 2)} + ${s.b}\\cdot ${T(e.kl, 2)} ${PG.eq(PG.rnd(e.rec, 2) + s.b * PG.rnd(e.kl, 2), e.rec + s.b * e.kl, 2, true)} ${T(e.rec + s.b * e.kl, 2)}`,
           rows: [['epochs trained', q.v.ep], ['negative ELBO (error + 1·KL)', F(e.nelbo, 2)], ['the same for β = 1', one ? F(one.ev.nelbo, 2) : 'not trained'], ['spread of the codes', F(A.spread(e.codes), 2)]], foot: `${ELBO}; for other β the sum in the first row is a fair comparison.` };
       }
       return null;
@@ -562,7 +562,7 @@
         s += D.node('z', 278, 64, 112, 48, 'gold', 'z = μ + σε', vec(p.z));
         s += `<g${dk('xh')}>${pix(p.img, 566, 53, 70)}</g>` + D.node('xh', 420, 64, 134, 48, 'teal', 'rebuilt x̂', 'decoder + sigmoid');
         s += D.node('kl', 122, 144, 128, 50, 'purple', 'KL to N(0, I)', `${F(p.kl, 2)} nats`) + D.node('rec', 462, 144, 134, 50, 'rose', 'rebuild error', `${F(p.rec, 2)} nats`);
-        s += D.node('loss', 270, 144, 176, 50, 'orange', 'error + β·KL', `${F(p.rec, 1)} + ${m.beta}·${F(p.kl, 2)} = ${F(p.loss, 1)}`) + D.node('back', 256, 208, 204, 36, 'green', `slope for μ: ${vec(p.dmu)}`);
+        s += D.node('loss', 270, 144, 176, 50, 'orange', 'error + β·KL', `${F(p.rec, 2)} + ${m.beta}·${F(p.kl, 2)} ${PG.eq(PG.rnd(p.rec, 2) + m.beta * PG.rnd(p.kl, 2), p.loss, 2)} ${F(p.loss, 2)}`) + D.node('back', 256, 208, 204, 36, 'green', `slope for μ: ${vec(p.dmu)}`);
         label = 'One digit through the variational autoencoder'; note = `One pass of the selected digit, ${an(A.yte[st.i])}, with one fixed draw ε. Click another digit on the map.`; H = 250;
       } else {
         const p = passB(), sl = p.q[p.c.loss].slope;
@@ -602,7 +602,7 @@
           xh: { kicker: 'Decoder', title: 'From 2 numbers back to 64', color: C0('teal'), body: 'Hidden layers of 24 and 48 units, then a sigmoid for each pixel, so every output lies between 0 and 1.', rows: [['ink in the picture', F(p.img.reduce((a, b) => a + b, 0), 1)], ['closest real digit', an(A.nearest(p.img).y)]] },
           rec: { kicker: 'Cost 1', title: `Rebuild error ${F(p.rec, 2)} nats`, color: C0('rose'), body: `The Bernoulli cross-entropy, <b>summed</b> over the 64 pixels. Gray pixels are treated as probabilities, a common shortcut, so even a perfect copy of this digit would cost ${F(A.crossEntropy(A.Xte[i], A.Xte[i]), 1)}.`, tex: '-\\sum_{j=1}^{64}\\bigl[x_j\\log\\hat x_j + (1-x_j)\\log(1-\\hat x_j)\\bigr]', rows: [['summed', F(p.rec, 2)], ['averaged over pixels', F(p.rec / 64, 3)]], foot: 'With the average, β = 1 would act like β = 64 here.' },
           kl: { kicker: 'Cost 2', title: `KL ${F(p.kl, 2)} nats`, color: C0('purple'), body: 'The price of a cloud that differs from the prior N(0, I). It is zero only when μ = 0 and σ = 1.', tex: [`\\tfrac12(\\mu_1^2 + \\sigma_1^2 - 1 - \\log\\sigma_1^2) = ${T(d[0], 3)}`, `\\tfrac12(\\mu_2^2 + \\sigma_2^2 - 1 - \\log\\sigma_2^2) = ${T(d[1], 3)}`] },
-          loss: { kicker: 'Loss', title: 'One number to lower', color: C0('orange'), body: `${ELBO}. A larger β asks for simpler clouds at the cost of the picture.`, tex: `${T(p.rec, 2)} + ${m.beta}\\cdot ${T(p.kl, 2)} = ${T(p.loss, 2)}` },
+          loss: { kicker: 'Loss', title: 'One number to lower', color: C0('orange'), body: `${ELBO}. A larger β asks for simpler clouds at the cost of the picture.`, tex: `${T(p.rec, 2)} + ${m.beta}\\cdot ${T(p.kl, 2)} ${PG.eq(PG.rnd(p.rec, 2) + m.beta * PG.rnd(p.kl, 2), p.loss, 2, true)} ${T(p.loss, 2)}` },
           back: { kicker: 'Backward', title: 'What the loss tells the encoder', color: C0('green'), body: 'The slope arrives at z from the decoder, and passes to μ unchanged and to log σ² through ½σε. The KL adds its own pull. Training steps against these slopes.', tex: [`\\frac{\\partial L}{\\partial \\mu_1} = \\frac{\\partial\\,\\text{error}}{\\partial z_1} + \\beta\\mu_1 = ${T(p.dz[0], 3)} + ${T(m.beta * p.mu[0], 3)} = ${T(p.dmu[0], 3)}`, `\\frac{\\partial L}{\\partial \\log\\sigma_1^2} = \\tfrac12\\sigma_1\\varepsilon_1\\frac{\\partial\\,\\text{error}}{\\partial z_1} + \\tfrac{\\beta}{2}(\\sigma_1^2 - 1) = ${T(p.dlv[0], 3)}`] }
         })[id] || idle();
       }
