@@ -11,6 +11,7 @@
      TASKS                         three jobs: each a list of goals with two routes to every value
      runAgent({ task, tools, policy, key, r, fault: { kind, where, persist } })
                                    → { turns, final, outcome, truth, world }. Each turn keeps the JSON objects that ran
+     CASES, caseRun(i)             ten finished runs for the Detective tab: which line hides what really happened?
    Part B, a job of n required calls (reads and calculations, so repeating is harmless)
      stepProb / jobProb            closed forms: correct, wrong (not noticed), stopped
      jobRun(cfg, seed)             one simulated job; the draws depend only on the seed, call and attempt, so two
@@ -373,6 +374,35 @@
     if (D.kind === 'partial') return { id: 'partial', say: n ? 'The line is right. The email went out too, though the agent could not tell.' : 'The line is right, and the agent says how it was delivered.' };
     return { id: 'stop', say: bodies.length ? `The ${n ? 'email did go out' : 'file was saved'}. The agent says it does not know.` : 'Nothing was delivered, and the agent does not claim it was.' };
   }
+
+  /* ---------------- Detective: finished runs, each with at most one reply that hides what really happened ---------------- */
+  // faults: [tool, which call to that tool, kind]. 'wrong' (a wrong value, or a send or save that did not happen) and 'after'
+  // (a timeout although the tool ran) hide the truth. 'error', 'args' and 'before' are loud but honest: they are the decoys.
+  A.CASES = [
+    { task: 'pump', policy: 'stop', faults: [['convert_units', 1, 'wrong']] },
+    { task: 'pump', policy: 'retry', faults: [['send_email', 1, 'after']] },
+    { task: 'motor', policy: 'retry', faults: [['convert_units', 1, 'error'], ['write_file', 1, 'wrong']] },
+    { task: 'pump', policy: 'fallback', faults: [['calculate', 1, 'error'], ['convert_units', 1, 'before']] },
+    { task: 'tank', policy: 'retry', faults: [['read_file', 1, 'wrong']] },
+    { task: 'motor', policy: 'retry', faults: [['read_file', 1, 'error'], ['calculate', 1, 'wrong']] },
+    { task: 'pump', policy: 'retry', faults: [['calculate', 1, 'args'], ['send_email', 1, 'before']] },
+    { task: 'tank', policy: 'fallback', faults: [['send_email', 1, 'after']] },
+    { task: 'tank', policy: 'retry', faults: [['calculate', 1, 'wrong'], ['convert_units', 1, 'before']] },
+    { task: 'motor', policy: 'stop', faults: [['write_file', 1, 'error']] }
+  ];
+  const HIDES = ['wrong', 'after'];
+  // → { c, run, lie (index of the line that hides the truth, or -1), lines, right (the honest reply), check (the same failures with checking) }
+  A.caseRun = i => {
+    const c = A.CASES[i], T = A.TASKS[c.task], fn = (_, name, k) => { const f = c.faults.find(q => q[0] === name && q[1] === k); return f && f[2]; };
+    const go = (policy, key) => A.runAgent({ task: c.task, policy, key, r: 2, faultFn: fn }), run = go(c.policy, false), lie = run.turns.findIndex(u => HIDES.includes(u.fault));
+    const lines = run.turns.map(u => {
+      const x = u.call.input, name = u.call.name, text = name === 'send_email' || name === 'write_file';
+      return { name, args: text ? `“${x.body || x.content}”` : u.args, got: name === 'read_file' && !u.result.is_error ? lastCol(u.result.content).map(num).join(', ') : u.result.content, bad: !!u.result.is_error };
+    });
+    let right = null;
+    if (lie >= 0 && run.turns[lie].fault === 'wrong') { const u = run.turns[lie], x = A.execute(u.call.name, u.call.input, newWorld(T.files), A.TOOL_IDS); right = u.call.name === 'read_file' ? lastCol(x.content).map(num).join(', ') : x.content; }
+    return { c, T, run, lie, lines, right, check: go('check', true) };
+  };
 
   /* ---------------- Part B: a job of n required calls ---------------- */
   A.KINDS = { error: ['Error message', 0], timeout: ['Timeout', 0], args: ['Malformed arguments', 0], wrong: ['Wrong value that looks fine', 1], mix: ['Half errors, half wrong values', 0.5] };

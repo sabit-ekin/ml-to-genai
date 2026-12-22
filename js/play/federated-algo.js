@@ -252,5 +252,22 @@
     }
     return { o, hist, target, good };
   };
+
+  /* ---------------- Showdown: every method on the same clients ---------------- */
+  A.ALL = ['avg', 'prox', 'scaf', 'mom'];                                     // Part A
+  A.THREE = ['avg', 'prox', 'scaf'];                                          // Part B
+  // final accuracy of the four methods on one draw of clients; every method starts from the same network and draws the same clients per round
+  A.drawAll = (D, o) => { const r = {}; A.ALL.forEach(k => { const s = A.runA(D, Object.assign({}, o, { alg: k })); r[k] = s.hist[s.hist.length - 1].acc; }); return r; };
+  // mean of the final accuracy, the lowest one, and on how many draws the method was best (ties count for everybody)
+  A.tally = function (list) {
+    const o = {}; A.ALL.forEach(k => { const v = list.map(r => r[k]); o[k] = { mean: v.length ? sum(v) / v.length : NaN, min: v.length ? Math.min(...v) : NaN, best: list.filter(r => r[k] >= Math.max(...A.ALL.map(q => r[q])) - 1e-12).length }; });
+    return o;
+  };
+  // loss above the best shared line where a method settles
+  A.settleGap = (P, o) => Math.max(0, A.quad(P.pool, A.fixedB(P, o)) - P.pool.min);
+  // the three rules of Part C (the mean through masked sums) with 0 to 3 cheaters: grid[rule][cheaters] = a finished run.
+  // Trimming 2 at each end of six numbers leaves the middle two, which is the median, so that rule is not listed twice.
+  A.RULE3 = ['mean', 'median', 'trim'];
+  A.rules = (clients, kind, seed) => { const o = {}; A.RULE3.forEach(rule => { o[rule] = [0, 1, 2, 3].map(bad => A.runC({ clients, bad, kind, rule, cut: 1, seed, secure: rule === 'mean' })); }); return o; };
   return A;
 });

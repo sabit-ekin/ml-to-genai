@@ -5,7 +5,8 @@
      and the point where each method settles for every number of local steps.
    Part C, Hide or check: six clients send updates. A: pairwise masks, the server sees only the sum. B: the server sees every
      update and takes a median or trimmed mean. Cheating clients and a client that goes silent.
-   Modes (link parameter mx): Classic; Inside the math (block diagram with Replay); Guess first.
+   Modes (link parameter mx): Classic; Inside the math (block diagram with Replay); Showdown (every method on the same clients
+     at once: four in Part A, three in Part B, three server rules in Part C); Guess first.
    Every part opens on a finished run. The math is federated-algo.js. */
 (function () {
   'use strict';
@@ -13,6 +14,7 @@
   const MIXES = [
     ['classic', 'Classic', ''],
     ['pipe', 'Inside the math', 'A block diagram of the computation with the current numbers. Replay builds it one box at a time; click a box for its math.'],
+    ['showdown', 'Showdown', 'Every method at once, on the same clients and from the same start. Classic compares only two at a time.'],
     ['guess', 'Guess first', 'Make a guess, then the lab runs and shows whether you were right.']
   ];
   const RA = A.ROUNDS, RB = 40, RC = A.C.rounds, STEPS_A = [1, 2, 5, 10, 20], MUS_A = [0.01, 0.1, 0.3, 1], MUS_B = [0.1, 0.3, 1, 3], BETA = 0.7;
@@ -34,7 +36,11 @@
       + '.fd-guess{min-height:19em}.fd-guess .pg-guess{padding:.4em}.fd-verdict{text-align:center;margin:.3em 0 0;min-height:4.4em}'
       + '.fd-guess .btn:disabled{opacity:.5;cursor:default}.fd-guess .btn[aria-pressed=true]{opacity:1;background:color-mix(in srgb,var(--c) 18%,var(--surface));font-weight:700}'
       + '.fd-verdict b.ok{color:var(--good)}.fd-verdict b.no{color:var(--warn)}'
-      + '@media (max-width:760px){.fd-bar>span{flex-basis:100%}.pg-stage.fd-stage,.pg-stage.fd-stage.fd-a,.pg-stage.fd-mix{grid-template-columns:minmax(0,1fr);grid-template-rows:auto}.pg-stage.fd-stage>.pg-cv,.pg-stage.fd-mix>.pg-cv{min-height:0;height:84vw}.pg-stage.fd-a.fd-a>.pg-cv:nth-child(-n+2){height:62vw}'
+      + '.pg-stage.fd-mix.fd-sd>.pg-cv:nth-child(-n+2){height:21em}.pg-stage.fd-mix.fd-sd.fd-one>.pg-cv{grid-column:1/-1}'
+      + '.fd-t{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.fd-t th,.fd-t td{padding:.34em .45em;text-align:right;border-bottom:1px solid var(--line);vertical-align:middle}.fd-t thead th{font-size:.86em;font-weight:600;color:var(--ink-2);line-height:1.25;vertical-align:bottom}.fd-t th:first-child{text-align:left}'
+      + '.fd-t td.best{font-weight:700;background:color-mix(in srgb,var(--good) 14%,transparent)}.fd-m{font:inherit;font-weight:700;color:var(--ink);background:none;border:0;padding:.15em .1em;cursor:pointer;display:inline-flex;align-items:center;gap:.45em;text-align:left}.fd-m svg{width:1em;height:1em;flex:none}.fd-m:hover,.fd-m[aria-pressed=true]{text-decoration:underline;text-underline-offset:.2em}'
+      + '.fd-say{min-height:4.3em;margin:.55em 0 0}.fd-say:has(.btn){min-height:4.9em}.fd-say .btn+.pg-note{margin-top:.45em}'
+      + '@media (max-width:760px){.fd-t th,.fd-t td{padding:.34em .25em}.fd-t .hs{display:none}.fd-say,.fd-say:has(.btn){min-height:8.4em}.pg-stage.fd-mix.fd-sd.fd-sd>.pg-cv:nth-child(-n+2){height:92vw}.fd-bar>span{flex-basis:100%}.pg-stage.fd-stage,.pg-stage.fd-stage.fd-a,.pg-stage.fd-mix{grid-template-columns:minmax(0,1fr);grid-template-rows:auto}.pg-stage.fd-stage>.pg-cv,.pg-stage.fd-mix>.pg-cv{min-height:0;height:84vw}.pg-stage.fd-a.fd-a>.pg-cv:nth-child(-n+2){height:62vw}'
       + '.pg-stage.fd-mix>.pg-dpanel{min-height:19.5em}.fd-guess{min-height:27em}.fd-verdict{min-height:9em}}';
     document.head.appendChild(s);
   }
@@ -51,6 +57,7 @@
       h: Math.round(num(Q.h, 0, 1, 1) * 10) / 10, lr: near(Q.lr, [0.1, 0.3], 0.3), bs: Q.bs === 'B' ? 'B' : 'A',
       b: { A: { alg: one(Q.ba, ['avg', 'prox', 'scaf'], 'avg'), steps: near(Q.sa, A.STEPS, 20), mu: near(Q.va, MUS_B, 1) }, B: { alg: one(Q.bb, ['avg', 'prox', 'scaf'], 'scaf'), steps: near(Q.sb, A.STEPS, 20), mu: near(Q.vb, MUS_B, 1) } },
       bad: whole(Q.bad, 0, 3, 1), kd: one(Q.kd, Object.keys(A.ATTACKS), 'push'), hc: near(Q.hc, A.HS, 0.1), dr: one(Q.dr, ['no', 'lost', 'rec'], 'no'), ru: one(Q.ru, ['median', 'trim', 'mean'], 'median'), cut: whole(Q.cut, 1, 2, 1), sc: whole(Q.sc, 1, 999, 1), cu: whole(Q.cu, 0, 5, 1),
+      s: { steps: near(Q.es, STEPS_A, 20), m: whole(Q.ms, 1, 8, 8), mu: near(Q.us, MUS_A, 0.1) }, sb: { steps: near(Q.ss, A.STEPS, 20), mu: near(Q.vs, MUS_B, 1) },   // Showdown: one setting for every method
       rev: -1, guess: null, gObj: null, scored: false, score: { A: [0, 0], B: [0, 0], C: [0, 0] }, gq: { A: 0, B: 0, C: 0 }
     };
     let dead = false, playT = 0, replayT = 0;
@@ -115,7 +122,7 @@
     const gBad = PG.ui.group(L.rail, 'The six clients');
     PG.ui.slider(gBad, { label: 'Clients that cheat', min: 0, max: 3, value: st.bad, onChange: v => { st.bad = v; changedC(); } });
     PG.ui.seg(gBad, { label: 'They send', value: st.kd, options: Object.entries(A.ATTACKS), onChange: v => { st.kd = v; changedC(); } });
-    sl(gBad, 'How different the honest clients are', A.HS, st.hc, v => { st.hc = v; changedC(); }, v => v.toFixed(1));
+    sl(gBad, 'How different honest clients are', A.HS, st.hc, v => { st.hc = v; changedC(); }, v => v.toFixed(1));
     PG.ui.buttons(gBad, [{ label: 'New clients', title: 'Draw other clients and other masks', onClick: () => { st.sc = st.sc % 999 + 1; changedC(); } }]);
     const gCA = PG.ui.group(L.rail, 'Secure sum', { ab: 'A', color: 'blue' });
     PG.ui.seg(gCA, { label: 'Client 1', value: st.dr, options: [['no', 'answers'], ['lost', 'goes silent', 'It drops out after the masks were agreed'], ['rec', 'silent, repaired', 'The others help to remove its masks']], onChange: v => { st.dr = v; changedC(); } });
@@ -125,7 +132,14 @@
     const cutS = PG.ui.slider(gCB, { label: 'Cut on each side', min: 1, max: 2, value: st.cut, onChange: v => { st.cut = v; changedC(); } }), syncCut = () => { cutS.el.style.visibility = st.ru === 'trim' ? '' : 'hidden'; }; syncCut();
     const noteCB = PG.ui.note(gCB, '', 'fd-n4');
 
-    const groups = { A: [gRunA, gSplit, gAA, gAB, gShA], B: [gRunB, gH, gBA, gBB, gShB], C: [gRunC, gBad, gCA, gCB] }, runs = { A: runA, B: runB, C: runC };
+    /* Showdown: the settings that every method shares */
+    const gSA = PG.ui.group(L.rail, 'The same for every method'); sl(gSA, 'Local steps per round', STEPS_A, st.s.steps, v => { st.s.steps = v; changedA(); });
+    PG.ui.slider(gSA, { label: 'Clients in each round', min: 1, max: 8, value: st.s.m, fmt: v => v + ' of 8', onChange: v => { st.s.m = v; changedA(); } }); sl(gSA, 'FedProx pull μ', MUS_A, st.s.mu, v => { st.s.mu = v; changedA(); });
+    const gSB = PG.ui.group(L.rail, 'The same for every method'); sl(gSB, 'Local steps per round', A.STEPS, st.sb.steps, v => { st.sb.steps = v; changedB(); }); sl(gSB, 'FedProx pull μ', MUS_B, st.sb.mu, v => { st.sb.mu = v; changedB(); });
+
+    const groups = { A: [gRunA, gSplit, gAA, gAB, gShA, gSA], B: [gRunB, gH, gBA, gBB, gShB, gSB], C: [gRunC, gBad, gCA, gCB] }, runs = { A: runA, B: runB, C: runC };
+    const ONLY_SD = [gSA, gSB], NOT_SD = [gAA, gAB, gShA, gBA, gBB, gShB, gCA, gCB], sdOn = () => st.mx === 'showdown';
+    let sdReady = false;                                                // the Showdown's functions are defined after the Inspector is made
 
     /* ---------- the numbers ---------- */
     const dataKey = () => [st.task, st.al, st.sz, st.sd].join();
@@ -145,10 +159,10 @@
     const ruleName = () => (st.ru === 'median' ? 'median' : st.ru === 'mean' ? 'mean' : 'trimmed mean');
 
     /* ---------- refresh ---------- */
-    function changedA() { runA.stop(); buildA(); guessReset(); save(); refreshA(); }
+    function changedA() { runA.stop(); stopReps(); buildA(); guessReset(); save(); refreshA(); }
     function changedB() { runB.stop(); buildB(); guessReset(); save(); refreshB(); }
     function changedC() { runC.stop(); buildC(); guessReset(); save(); refreshC(); }
-    const paintAll = p => { if (st.part !== p) return; drawAll(); insp.refresh(); if (st.mx === 'pipe') paintDiag(); };
+    const paintAll = p => { if (st.part !== p) return; drawAll(); insp.refresh(); if (st.mx === 'pipe' || sdOn()) paintDiag(); };
     function refreshA() {
       if (st.part !== 'A' || !run) return;
       const h = { A: run.A.hist[rA], B: run.B.hist[rA] }, al = ref.alone.hist[RA];
@@ -181,9 +195,9 @@
 
     /* ---------- part and mode ---------- */
     const NOTES = { A: 'Eight clients keep their points. Only the weights of the network travel.', B: 'The smallest case: a line with two weights, so you can see every step.', C: 'Hide each update, or look at each update to catch cheaters. Not both.' };
-    function syncPart() { segPart.set(st.part, true); Object.keys(groups).forEach(p => groups[p].forEach(g => (g.hidden = p !== st.part))); partNote.textContent = NOTES[st.part]; }
+    function syncPart() { segPart.set(st.part, true); Object.keys(groups).forEach(p => groups[p].forEach(g => (g.hidden = p !== st.part || (sdOn() ? NOT_SD : ONLY_SD).includes(g)))); [metA, metB, metC].forEach(m => (m.el.hidden = sdOn())); partNote.textContent = NOTES[st.part]; }
     function stopReplay() { clearInterval(replayT); replayT = 0; }
-    function stopAll() { runA.stop(); runB.stop(); runC.stop(); clearTimeout(playT); stopReplay(); }
+    function stopAll() { runA.stop(); runB.stop(); runC.stop(); clearTimeout(playT); stopReplay(); stopReps(); }
     function setPart(v) { if (v === st.part) return; stopAll(); st.part = v; enter(); }
     function setMix(v) { stopAll(); st.mx = v; modeBar.set(v); grow.stick(v === 'classic'); enter(); }
     function enter() { st.rev = -1; st.guess = null; ensure(); setR(st.mx !== 'guess'); syncPart(); buildStage(); insp.pin(null); save(); refresh(); paintDiag(); }
@@ -195,12 +209,18 @@
       B: [['The plane of the two weights', drawPlane], ['The clients’ data and the lines', drawLines], ['Loss above the best shared line', drawGap], ['Where each method settles', drawSettle]],
       C: [['What the server receives in run A', drawSent], ['The masks of one client', drawMasks], ['The updates the server sees in run B', drawUpdates], ['Distance to the best line', drawDist]]
     };
+    const SDEFS = {
+      A: [['The shared models of the four methods', sdMaps], ['Accuracy of the four methods over the rounds', sdCurve]],
+      B: [['The paths of the three methods in the plane', sdPlane], ['Where each of the three methods settles', sdSettle]],
+      C: [['Distance to the best line for the three rules', sdDist]]
+    };
+    const defs = () => (sdOn() ? SDEFS : DEFS)[st.part];
     function buildStage() {
       offs.forEach(f => f()); offs = [];
       [...L.stage.children].forEach(c => c.remove());
-      L.stage.className = 'pg-stage ' + (st.mx === 'classic' ? 'fd-stage' : 'fd-mix') + (st.part === 'A' ? ' fd-a' : '');
-      cv = DEFS[st.part].map(d => PG.canvas(L.stage, { label: d[0] }));
-      if (st.part === 'A') PG.ui.seg(cv[2].wrap, { label: '', value: st.x, options: [['rd', 'Rounds'], ['kb', 'Traffic']], onChange: v => { st.x = v; save(); insp.pin(null); drawAll(); } }).el.classList.add('fd-sw');
+      L.stage.className = 'pg-stage ' + (st.mx === 'classic' ? 'fd-stage' : 'fd-mix') + (sdOn() ? ' fd-sd' + (st.part === 'C' ? ' fd-one' : '') : st.part === 'A' ? ' fd-a' : '');
+      cv = defs().map(d => PG.canvas(L.stage, { label: d[0] }));
+      if (st.part === 'A') PG.ui.seg(cv[sdOn() ? 1 : 2].wrap, { label: '', value: st.x, options: [['rd', 'Rounds'], ['kb', 'Traffic']], onChange: v => { st.x = v; save(); insp.pin(null); drawAll(); } }).el.classList.add('fd-sw');
       diag = null;
       if (st.mx !== 'classic') {
         diag = PG.dpanel(L.stage, { onBox: id => onBox(id), onHover: id => { if (st.mx === 'pipe') insp.hover(id && id.startsWith('fd') ? { kind: 'box', id: id.slice(2) } : null); } });
@@ -212,7 +232,7 @@
       });
     }
     function choose(s) { if (!s) return; if (s.kind === 'c6') { st.cu = s.i; save(); } if (s.kind === 'cl8') { st.cl = s.i; save(); } }
-    function drawAll() { if (cv.length && cv[0].visible()) DEFS[st.part].forEach((d, j) => d[1](j)); }
+    function drawAll() { if (cv.length && cv[0].visible()) defs().forEach((d, j) => d[1](j)); }
 
     /* ---------- drawing helpers ---------- */
     const line = (ctx, pts, color, w, dash) => { ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = w; ctx.setLineDash(dash || []); ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); ctx.restore(); };
@@ -413,6 +433,7 @@
     }
     function onKey(j, e) {
       const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (d == null && e.key !== 'Enter') return;
+      if (sdOn()) { e.preventDefault(); sdKey(j, d || 0, e.key); return; }
       e.preventDefault(); const a = insp.pinned, dd = d || 0, cyc = (at, n) => ((at + dd) % n + n) % n, lim = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), go = s => { choose(s); insp.pin(s); };
       const rounds = (kind, now) => { const r = a && a.kind === kind ? lim(a.r + dd, 0, now) : now; go({ kind, id: kind + r, r }); };
       if (st.part === 'A') {
@@ -433,6 +454,7 @@
     ensure();
     const insp = PG.inspector(L.insp, { explain, idle, onPin: () => drawAll() });
     function idle() {
+      if (sdOn()) return sdReady ? sdIdle() : null;
       if (st.part === 'A') return { kicker: 'Part A · train together', title: 'One model, and nobody shares data', color: C0('blue'),
         body: 'In every <b>round</b> the server sends the shared weights out. Each <b>client</b> takes a few gradient steps on its own points and sends its weights back; the server averages them. That is <b>federated averaging (FedAvg)</b>. When clients hold different classes, their local models pull apart. <b>FedProx</b> adds a pull back to the shared model, <b>SCAFFOLD</b> (stochastic controlled averaging) corrects every local step, and <b>FedAvgM</b> gives the server momentum.',
         tex: 'w_{\\text{new}} = \\sum_{k \\in S} \\frac{n_k}{\\sum_{j \\in S} n_j}\\; w_k', rows: [['weights and biases', A.P], ['sent per client and round', `${T(A.P * 4 * 2 / 1000, 3)} kB (SCAFFOLD: ${T(A.P * 4 * 4 / 1000, 3)})`], ['each client alone', F(ref.alone.hist[RA].acc, 3) + ' on average']], foot: 'S: the clients that take part in this round. Hover or click a client, a place on the map, a class or a round. Esc clears a pinned card.' };
@@ -443,7 +465,7 @@
         body: 'An update can give data away, so run A hides each one: every pair of clients shares a random number that one adds and the other subtracts. The server sees only noise, yet the sum is right (<b>secure aggregation</b>). Run B wants to catch cheaters, so it looks at every update and takes the median or a trimmed mean. That needs the very numbers run A hides.',
         tex: '\\sum_u \\Bigl(x_u + \\sum_{v \\ne u} m_{uv}\\Bigr) = \\sum_u x_u, \\qquad m_{uv} = -m_{vu}', rows: [['distance A / B', `${F(cun.A.hist[rC].d, 3)} / ${F(cun.B.hist[rC].d, 3)}`], ['cheating clients', st.bad ? `${st.bad} of 6` : 'none']], foot: 'Hover or click a client, a mask, an update, or a round.' };
     }
-    function explain(s) { if (s.kind === 'box') return boxCard(s.id); return ({ A: explainA, B: explainB, C: explainC }[st.part])(s) || idle(); }
+    function explain(s) { if (sdOn()) return sdExplain(s) || idle(); if (s.kind === 'box') return boxCard(s.id); return ({ A: explainA, B: explainB, C: explainC }[st.part])(s) || idle(); }
     function explainA(s) {
       if (s.kind === 'cl8') {
         const q = D.clients[s.i], H = run[st.sh].hist[rA], i = H.S.indexOf(s.i), o = st.a[st.sh], base = { kicker: `Client ${s.i + 1}${rA ? ` · run ${st.sh}, round ${rA}` : ''}`, title: `${pl(q.n, 'point')}: ${q.count.map((n, c) => `${n} of class ${c + 1}`).join(', ')}`, color: C0(CLS[q.count.indexOf(Math.max(...q.count))]) };
@@ -494,7 +516,7 @@
     const ORD = { A: ['global', 'pick', 'data', 'local', 'model', 'avg', 'new', 'acc', 'cost'], B: ['start', 'grad', 'corr', 'step', 'end', 'avg', 'gap'], C: ['upd', 'code', 'mask', 'sent', 'sum', 'mean', 'all', 'sort', 'rule', 'dist'] };
     const firstIn = () => { const H = run[st.sh].hist[Math.max(1, rA)]; return H.S.includes(st.cl) ? st.cl : H.S[0]; };
     function paintDiag() {
-      if (!diag) return; if (st.mx === 'guess') { paintGuess(); return; }
+      if (!diag) return; if (st.mx === 'guess') { paintGuess(); return; } if (sdOn()) { sdTable(); return; }
       const ord = ORD[st.part], sel = insp.pinned && insp.pinned.kind === 'box' ? 'fd' + insp.pinned.id : null, dim = new Set(st.rev >= 0 ? ord.slice(st.rev + 1) : []), G = PG.dg({ sel, dim, prefix: 'fd' }); let s = '', label = '', foot = '';
       const N = G.node, E = (a, b, c, d) => G.edge(a, b, c, d, true), p2 = v => `(${v.map(x => F(x, 2)).join(', ')})`;
       if (st.part === 'A') {
@@ -519,6 +541,7 @@
     }
     function onPanelBtn(e) {
       const btn = e.target.closest('[data-act]'); if (!btn) return; const n = ORD[st.part].length, act = btn.dataset.act;
+      if (sdOn()) { if (act === 'reps') startReps(); else if (act === 'mth') { const k = btn.dataset.k; insp.toggle({ kind: 'mth', id: 'mth' + k, k }); drawAll(); paintDiag(); } return; }
       if (act === 'cl') { stopReplay(); st.bi = ((st.bi || 0) + 1) % 4; insp.refresh(); paintDiag(); return; }
       if (act === 'replay') {
         if (replayT) { stopReplay(); paintDiag(); return; }
@@ -582,10 +605,134 @@
     function reveal() { if (st.mx !== 'guess' || st.guess == null || !finished()) return; if (!st.scored) { st.scored = true; const s = st.score[st.part]; s[1]++; if (answer(st.gObj)[0] === st.guess) s[0]++; st.gq[st.part]++; } paintGuess(); }
     function guessReset() { if (st.mx !== 'guess') return; clearTimeout(playT); st.guess = null; setR(false); paintGuess(); }
 
+    /* ---------- Showdown: every method on the same clients ---------- */
+    const MS = { avg: ['blue', 0, []], prox: ['rose', 1, [7, 4]], scaf: ['purple', 2, [2, 4]], mom: ['green', 3, [11, 3, 2, 3]], mean: ['blue', 0, []], median: ['purple', 2, [2, 4]], trim: ['orange', 1, [7, 4]] };
+    const RNAME = { mean: 'Secure sum', median: 'Median', trim: 'Trimmed mean' }, SHAPE = ['<circle cx="8" cy="8" r="6.5"/>', '<rect x="2" y="2" width="12" height="12"/>', '<path d="M8 1 L15 14 H1Z"/>', '<path d="M8 0 L16 8 L8 16 L0 8Z"/>'];
+    const mName = k => (st.part === 'C' ? RNAME[k] : ALG[k]), mBtn = k => `<button type="button" class="fd-m" data-act="mth" data-k="${k}" aria-pressed="${!!(insp.pinned && insp.pinned.kind === 'mth' && insp.pinned.k === k)}"><svg viewBox="0 0 16 16" aria-hidden="true" style="fill:${C0(MS[k][0])}">${SHAPE[MS[k][1]]}</svg>${mName(k)}</button>`;
+    const sdOf = k => oneA({ alg: k, steps: st.s.steps, m: st.s.m, mu: st.s.mu }), sbO = k => ({ alg: k, steps: st.sb.steps, mu: st.sb.mu, lr: st.lr, rounds: RB }), gapS = (k, r) => Math.max(0, sbRun(k).hist[r].gap);
+    let sbC = null, scC = null, repC = null, repT = 0;
+    const sbKey = () => [st.h, st.lr, st.sb.steps, st.sb.mu].join(), sbAll = () => (sbC && sbC.key === sbKey() ? sbC : (sbC = { key: sbKey(), r: {}, c: {} }));
+    const sbRun = k => { const q = sbAll(); return q.r[k] || (q.r[k] = A.runB(P, sbO(k))); }, sbCurve = k => { const q = sbAll(); return q.c[k] || (q.c[k] = Array.from({ length: 50 }, (_, i) => [i + 1, A.settleGap(P, Object.assign(sbO(k), { steps: i + 1 }))])); };
+    const scAll = () => { const key = [st.sc, st.hc, st.kd].join(); return (scC && scC.key === key ? scC : (scC = { key, g: A.rules(cl, st.kd, st.sc) })).g; };
+    // the same comparison on ten draws of clients (this one first), one method at a time so that the page stays usable
+    const NREP = 10, repKey = () => [dataKey(), st.s.steps, st.s.m, st.s.mu].join(), reps = () => (repC && repC.key === repKey() ? repC : (repC = { key: repKey(), list: [(o => { A.ALL.forEach(k => (o[k] = sdOf(k).hist[RA].acc)); return o; })({})], cur: null }));
+    function stopReps() { clearTimeout(repT); repT = 0; }
+    function startReps() {
+      if (repT) { stopReps(); paintDiag(); return; } const R = reps(); if (R.list.length >= NREP) return;
+      const go = () => {
+        if (dead || !sdOn() || st.part !== 'A' || repC !== R) { repT = 0; return; }
+        if (!R.cur) R.cur = { D: A.makeA({ task: st.task, alpha: st.al, sizes: st.sz, seed: (st.sd - 1 + R.list.length) % 999 + 1 }), o: {} };
+        const k = A.ALL.find(q => R.cur.o[q] == null), h = A.runA(R.cur.D, { alg: k, steps: st.s.steps, m: st.s.m, mu: st.s.mu, beta: BETA, rounds: RA }).hist; R.cur.o[k] = h[h.length - 1].acc;
+        if (A.ALL.every(q => R.cur.o[q] != null)) { R.list.push(R.cur.o); R.cur = null; }
+        repT = R.list.length < NREP ? setTimeout(go, 16) : 0; if (!R.cur) { insp.refresh(); paintDiag(); }
+      };
+      repT = setTimeout(go, 16); paintDiag();
+    }
+    const reach = (H, r) => { const i = H.findIndex((h, j) => j && j <= r && h.acc >= 0.9); return i < 0 ? null : i; };
+    const best = (ks, f, lo) => { const v = ks.map(f), b = lo ? Math.min(...v.filter(isFinite)) : Math.max(...v.filter(isFinite)); return k => { const x = f(k); return isFinite(x) && Math.abs(x - b) <= 1e-9 + (lo && b < 1e-5 ? 1e-5 : 0); }; };
+    const td = (s, on, c) => `<td class="${[on && 'best', c].filter(Boolean).join(' ')}">${s}</td>`, tHead = (first, cols) => `<thead><tr><th scope="col">${first}</th>${cols.map(([t, c]) => `<th scope="col"${c ? ` class="${c}"` : ''}>${t}</th>`).join('')}</tr></thead>`, tRow = (k, cells) => `<tr><th scope="row">${mBtn(k)}</th>${cells.join('')}</tr>`;
+    const rank = (ks, f, lo) => ks.slice().sort((a, b) => (lo ? f(a) - f(b) : f(b) - f(a)));
+    function sdTable() {
+      const keep = document.activeElement && diag.contains(document.activeElement) ? document.activeElement.dataset : null, kk = keep && (keep.k || keep.act); let html = '';
+      if (st.part === 'A') {
+        const H = k => sdOf(k).hist, acc = k => H(k)[rA].acc, weak = k => Math.min(...perClass(H(k)[rA])), re = k => { const r = reach(H(k), rA); return r == null ? NaN : r; }, kb = k => (isFinite(re(k)) ? H(k)[re(k)].kb : NaN), R = reps(), T10 = A.tally(R.list), full = R.list.length >= NREP, mean = k => T10[k].mean;
+        const bA = best(A.ALL, acc), bW = best(A.ALL, weak), bR = best(A.ALL, re, 1), bK = best(A.ALL, kb, 1), bM = best(A.ALL, mean), o = rank(A.ALL, mean);
+        html = `<table class="fd-t">${tHead(`After round ${rA}`, [['Accuracy'], ['Weakest class', 'hs'], ['Round at 90%'], ['kB sent by then'], [`Mean of ${NREP} draws`]])}<tbody>${A.ALL.map(k => tRow(k, [td(F(acc(k), 3), rA && bA(k)), td(pct(weak(k)), rA && bW(k), 'hs'), td(isFinite(re(k)) ? re(k) : 'not yet', bR(k)), td(isFinite(kb(k)) ? int(kb(k)) : '–', bK(k)), td(full ? F(mean(k), 3) : R.list.length > 1 ? '…' : '–', full && bM(k))])).join('')}</tbody></table>`
+          + `<div class="fd-say"><button type="button" class="btn" data-act="reps"${full ? ' disabled' : ''}>${full ? `${NREP} draws done` : repT ? `Stop (${R.list.length} of ${NREP})` : 'Repeat on 10 draws of clients'}</button><p class="pg-note">${full ? `Over ${NREP} draws of clients, ${ALG[o[0]]} is highest with ${F(mean(o[0]), 3)} and ${ALG[o[3]]} lowest with ${F(mean(o[3]), 3)}. ${mean(o[0]) - mean(o[3]) < 0.02 ? 'That is less than 2 points: with these settings the method hardly matters.' : `Lowest single result of ${ALG[o[0]]}: ${F(T10[o[0]].min, 3)}, of ${ALG[o[3]]}: ${F(T10[o[3]].min, 3)}.`}` : 'One draw of clients can flatter a method. Repeat before you pick a winner. Green: the best of the four.'}</p></div>`;
+      } else if (st.part === 'B') {
+        const E = [1, 5, 20, 50], g = (k, e) => sbCurve(k)[e - 1][1], now = k => gapS(k, rB), b0 = best(A.THREE, now, 1), bE = E.map(e => best(A.THREE, k => g(k, e), 1)), s = st.sb.steps, pg = g('prox', s), ag = g('avg', s);
+        html = `<table class="fd-t">${tHead('Loss above the best', [[`Now: round ${rB}, ${pl(s, 'step')}`]].concat(E.map(e => [`Settles, ${pl(e, 'step')}`, e === 5 ? 'hs' : ''])))}<tbody>${A.THREE.map(k => tRow(k, [td(small(now(k)).replace('under ', '&lt; '), rB && b0(k))].concat(E.map((e, i) => td(g(k, e) < 5e-4 ? '0' : F(g(k, e), 3), bE[i](k), e === 5 ? 'hs' : ''))))).join('')}</tbody></table>`
+          + `<div class="fd-say"><p class="pg-note">Settles: the place after very many rounds, worked out exactly. ${ag < 5e-4 ? `With ${pl(s, 'local step')} at h = ${st.h.toFixed(1)}, all three end at the best line.` : `With ${pl(s, 'local step')}, FedAvg stops ${F(ag, 3)} above the best loss. The pull of FedProx (μ = ${st.sb.mu}) ${pg < 0.9 * ag ? `cuts that to ${F(pg, 3)}` : `leaves ${F(pg, 3)}`}, and SCAFFOLD ends at 0. FedProx walks less far, so it can also need more rounds.`} Green: the best of the three.</p></div>`;
+      } else {
+        const G = scAll(), d = (k, b) => G[k][b].hist[rC].d, bE = [0, 1, 2, 3].map(b => best(A.RULE3, k => d(k, b), 1)), cell = (k, b) => (ran(G[k][b].hist[rC]) ? 'ran away' : F(d(k, b), 2)), holds = k => { let n = 0; while (n < 4 && G[k][n].hist[RC].d <= 0.5) n++; return n - 1; }, hs = k => (holds(k) < 0 ? 'not even without cheaters' : holds(k) === 0 ? 'only while nobody cheats' : `for ${pl(holds(k), 'cheater')}`);
+        html = `<table class="fd-t">${tHead(`Distance, round ${rC}`, [['Sees each update?', 'hs']].concat([0, 1, 2, 3].map(b => [b ? pl(b, 'cheater') : 'Nobody cheats'])))}<tbody>${A.RULE3.map(k => tRow(k, [td(k === 'mean' ? 'no' : 'yes', false, 'hs')].concat([0, 1, 2, 3].map(b => td(cell(k, b), rC && d(k, b) <= 0.5 && bE[b](k)))))).join('')}</tbody></table>`
+          + `<div class="fd-say"><p class="pg-note">The cheaters send: ${A.ATTACKS[st.kd].toLowerCase()}. If a final distance of 0.5 is still fine, the secure sum holds ${hs('mean')}, the trimmed mean (one cut at each end) ${hs('trim')} and the median ${hs('median')}. Only the secure sum keeps each update hidden. All clients answer here. Green: the closest, if within 0.5.</p></div>`;
+      }
+      if (diag._h !== html) { diag._h = html; diag.innerHTML = html; if (kk) { const b = diag.querySelector(`[data-k="${kk}"],[data-act="${kk}"]`); if (b) b.focus({ preventScroll: true }); } }
+    }
+    const sdLegend = (g, y, ks) => { const w = ks.map(k => tw(g.ctx, g.C, mName(k), 11) + 22), gap = Math.max(4, Math.min(16, (g.w - 14 - w.reduce((a, b) => a + b, 0)) / Math.max(1, ks.length - 1))); let x = 9; ks.forEach((k, i) => { mark(g.ctx, x + 6, y, 4.8, MS[k][1], g.C[MS[k][0]]); PG.text(g.ctx, mName(k), x + 15, y, { C: g.C, size: 11 }); x += w[i] + gap; }); };
+    const sdLines = (g, ks, pts) => { const s = insp.active(), on = s && s.kind === 'mth' ? s.k : null; ks.slice().reverse().forEach(k => { const p = pts(k), col = g.C[MS[k][0]], e = p[p.length - 1]; g.ctx.globalAlpha = on && on !== k ? 0.3 : 1; line(g.ctx, p, col, on === k ? 3.4 : 2.3, MS[k][2]); mark(g.ctx, e[0], e[1], 5, MS[k][1], col, g.C.surface, 1.4); g.ctx.globalAlpha = 1; }); };
+    function sdMaps(j) {
+      const { c, ctx, w, h, C } = start(j), sel = insp.active(), cw = w / 2, ch = (h - 40) / 2, s = Math.min(cw - 14, ch - 20), maps = [], rects = []; title(ctx, C, 'The shared model of each method');
+      A.ALL.forEach((k, i) => {
+        const H = sdOf(k).hist[rA], x = (i % 2) * cw + (cw - s) / 2, y = 26 + Math.floor(i / 2) * ch + 16, v = inBox(x, y, s), me = sel && sel.kind === 'mth' && sel.k === k;
+        mark(ctx, x + 5, y - 8, 4.6, MS[k][1], C[MS[k][0]]); PG.text(ctx, ALG[k], x + 14, y - 8, { C, size: 11.5, bold: true }); PG.text(ctx, F(H.acc, 3), x + s, y - 8, { C, size: 11.5, mono: true, align: 'right' });
+        ctx.save(); ctx.beginPath(); ctx.rect(x, y, s, s); ctx.clip(); ctx.imageSmoothingEnabled = true; ctx.drawImage(regions(H.w, 90, C), x, y, s, s);
+        D.test.X.forEach((p, n) => { if (n % 5) return;   // the classes take turns, so the step must not be a multiple of 3
+          const ok = A.netClass(H.w, p) === D.test.y[n]; PG.marker(ctx, v.X(p[0]), v.Y(p[1]), 2.2, D.test.y[n], C[CLS[D.test.y[n]]], ok ? C.surface : C.ink, ok ? 0.6 : 1.4); });
+        if (sel && sel.kind === 'pt') { ctx.beginPath(); ctx.arc(v.X(sel.x), v.Y(sel.y), 6, 0, 7); ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.stroke(); }
+        ctx.restore(); ctx.strokeStyle = C[MS[k][0]]; ctx.lineWidth = me ? 3.4 : 1.6; ctx.strokeRect(x, y, s, s); maps.push([x, y, s, k]); rects.push([x, y - 16, s, 16, k]);
+      });
+      PG.text(ctx, 'New points; strong outline: wrong', w / 2, h - 6, { C, size: 11, align: 'center', color: C.ink2 }); c.map = { maps };
+      c.el.setAttribute('aria-label', `The regions of the three classes in the shared models of the four methods at round ${rA}. ` + A.ALL.map(k => `${ALG[k]}: right on ${pct(sdOf(k).hist[rA].acc, 1)} of new points`).join('. ') + '. Click a place for the probabilities. Arrow keys move the place.');
+    }
+    function sdCurve(j) {
+      const kb = st.x === 'kb', H = k => sdOf(k).hist, x1 = kb ? Math.max(...A.ALL.map(k => H(k)[RA].kb)) : RA;
+      const g = chart(j, { x0: 0, x1, y0: 0.2, y1: 1, yt: [0.2, 0.4, 0.6, 0.8, 1].map(v => [v, v.toFixed(1)]), xt: [0, x1 / 2, x1], xname: kb ? 'kB sent' : 'rounds', title: 'Accuracy on new points', kind: kb ? 'kb' : 'rd' }), { c, ctx, C, X, Y, b } = g;
+      sdLegend(g, 34, A.ALL); line(ctx, [[b.l, Y(ref.pool.acc)], [b.r, Y(ref.pool.acc)]], C.gold, 3, [2, 5]); PG.text(ctx, g.w > 300 ? 'all data in one place' : 'pooled', b.l + 4, Y(ref.pool.acc) + 11, { C, size: 11, color: C.ink2, halo: true });
+      sdLines(g, A.ALL, k => H(k).slice(0, rA + 1).map((q, i) => [X(kb ? q.kb : i), Y(q.acc)])); cursor(g, 'rd', s => s.r); cursor(g, 'kb', s => s.kb);
+      c.el.setAttribute('aria-label', `Accuracy on new points against ${kb ? 'the traffic in kilobytes' : 'the rounds'} for the four methods. After round ${rA}: ${A.ALL.map(k => `${ALG[k]} ${F(H(k)[rA].acc, 3)}`).join(', ')}. Pooled data ${F(ref.pool.acc, 3)}. Arrow keys move along the axis.`);
+    }
+    function sdPlane(j) {
+      const { c, ctx, w, h, C } = start(j), sel = insp.active(), on = sel && sel.kind === 'mth' ? sel.k : null, R = A.THREE.map(sbRun), all = [P.opt].concat(P.clients.map(q => q.opt), ...R.map(r => r.hist.map(q => q.w))), xs = all.map(p => p[0]), ys = all.map(p => p[1]), hit = [];
+      const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), v0 = PG.view({ x0: x0 - 0.18, x1: x1 + 0.22, y0: y0 - 0.22, y1: y1 + 0.22 }, w - 8, h - 74, { equal: false }), v = { X: x => v0.X(x) + 4, Y: y => v0.Y(y) + 50, ix: q => v0.ix(q - 4), iy: q => v0.iy(q - 50), w, h }, step = 9;
+      const g = []; for (let b = 0; b < Math.ceil(h / step) + 1; b++) for (let a = 0; a < Math.ceil(w / step) + 1; a++) g.push(A.quad(P.pool, [v.ix(a * step), v.iy(b * step)]) - P.pool.min);
+      ctx.lineWidth = 1; [0.02, 0.1, 0.3, 0.7, 1.3, 2.2, 3.5].forEach((lv, i) => { let n = 0; ctx.strokeStyle = PG.rgba(C.slate, 0.62 - 0.06 * i); PG.contour(ctx, v, () => g[n++], lv, { step }); }); ctx.fillStyle = PG.rgba(C.surface, 0.92); ctx.fillRect(0, 0, w, 44); ctx.fillRect(0, h - 20, w, 20);
+      P.clients.forEach((q, i) => { mark(ctx, v.X(q.opt[0]), v.Y(q.opt[1]), 5.5, 0, C.surface, C.slate, 2); PG.text(ctx, String(i + 1), v.X(q.opt[0]) + 10, v.Y(q.opt[1]), { C, size: 11, color: C.ink2, halo: true }); });
+      star(ctx, v.X(P.opt[0]), v.Y(P.opt[1]), 10, C.gold, C.ink);
+      ['avg', 'prox', 'scaf'].forEach(k => { const H = sbRun(k).hist.slice(0, rB + 1), col = C[MS[k][0]], e = H[H.length - 1].w; ctx.globalAlpha = on && on !== k ? 0.3 : 1; line(ctx, H.map(q => [v.X(q.w[0]), v.Y(q.w[1])]), col, 2.2, MS[k][2]); H.forEach((q, r) => { mark(ctx, v.X(q.w[0]), v.Y(q.w[1]), 2.4, MS[k][1], col); hit.push([v.X(q.w[0]), v.Y(q.w[1]), { kind: 'rb', id: 'rb' + r, r }]); }); mark(ctx, v.X(e[0]), v.Y(e[1]), 5.8, MS[k][1], col, C.ink, 1.5); ctx.globalAlpha = 1; });
+      title(ctx, C, 'Every line is one point here'); sdLegend({ ctx, C, w }, 32, A.THREE); PG.text(ctx, w > 330 ? 'slope →   star: best shared line   ○ best for one client' : 'star: best   ○ one client', 9, h - 9, { C, size: 11, color: C.ink2 }); if (w > 420) PG.text(ctx, 'intercept ↑', w - 8, h - 9, { C, size: 11, align: 'right', color: C.ink2 });
+      c.map = { hit }; c.el.setAttribute('aria-label', `Plane of slope and intercept with the paths of the three methods up to round ${rB}. ` + A.THREE.map(k => `${ALG[k]} is at ${sbRun(k).hist[rB].w.map(q => F(q, 2)).join(', ')}`).join('. ') + `. The best shared line is at ${P.opt.map(q => F(q, 2)).join(', ')}. Arrow keys step through the rounds.`);
+    }
+    function sdSettle(j) {
+      const top = Math.max(0.01, ...A.THREE.map(k => Math.max(...sbCurve(k).map(q => q[1])))) * 1.08, p10 = Math.pow(10, Math.floor(Math.log10(top))), stp = [0.2, 0.5, 1, 2, 5].map(m => m * p10).find(s => top / s <= 5), yt = []; for (let v = 0; v <= top; v += stp) yt.push([v, v ? F(v, stp < 0.01 ? 3 : 2) : '0']);
+      const g = chart(j, { x0: 1, x1: 50, y0: 0, y1: top, yt, xt: [1, 10, 20, 50], xname: 'local steps', title: 'Loss above the best, after many rounds', kind: 'sl' }), { c, ctx, C, X, Y, b } = g; sdLegend(g, 34, A.THREE);
+      line(ctx, [[X(st.sb.steps), b.t], [X(st.sb.steps), b.b]], C.line, 1.4, [3, 3]); const s = insp.active(), on = s && s.kind === 'mth' ? s.k : null;
+      ['scaf', 'prox', 'avg'].forEach(k => { const col = C[MS[k][0]]; ctx.globalAlpha = on && on !== k ? 0.3 : 1; line(ctx, sbCurve(k).map(([e, v]) => [X(e), Y(v)]), col, on === k ? 3.4 : 2.3, MS[k][2]); mark(ctx, X(st.sb.steps), Y(sbCurve(k)[st.sb.steps - 1][1]), 5.4, MS[k][1], col, C.ink, 1.5); ctx.globalAlpha = 1; });
+      cursor(g, 'sl', q => q.e); c.el.setAttribute('aria-label', `Loss above the best shared line after very many rounds, for 1 to 50 local steps. With ${st.sb.steps}: ${A.THREE.map(k => `${ALG[k]} ${small(sbCurve(k)[st.sb.steps - 1][1])}`).join(', ')}. Arrow keys change the number of steps.`);
+    }
+    function sdDist(j) {
+      const G = scAll(), l3 = v => Math.log10(Math.max(1e-3, Math.min(100, v))), g = chart(j, { x1: RC, y0: -3, y1: 2, yt: [[2, '100'], [1, '10'], [0, '1'], [-1, '0.1'], [-2, '0.01'], [-3, '0.001']], xt: [0, RC / 2, RC], xname: 'rounds', title: `Distance to the best line with ${st.bad ? pl(st.bad, 'cheater') : 'no cheater'}`, kind: 'rc' }), { c, X, Y } = g;
+      sdLegend(g, 34, A.RULE3); sdLines(g, A.RULE3, k => G[k][st.bad].hist.slice(0, rC + 1).map((q, r) => [X(r), Y(l3(q.d))])); cursor(g, 'rc', s => s.r);
+      c.el.setAttribute('aria-label', `Distance to the best line for the honest clients against the rounds, with ${st.bad} of 6 clients cheating, on a scale of factors of ten. After round ${rC}: ${A.RULE3.map(k => `${RNAME[k]} ${F(G[k][st.bad].hist[rC].d, 3)}`).join(', ')}. Arrow keys move along the rounds.`);
+    }
+    function sdKey(j, d, key) {
+      const a = insp.pinned, lim = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), rounds = (kind, now) => { const r = a && a.kind === kind ? lim(a.r + d, 0, now) : now; insp.pin({ kind, id: kind + r, r }); };
+      if (st.part === 'A' && j === 0) { const q = a && a.kind === 'pt' ? a : { x: 0, y: 0 }, mv = (v, s) => lim(Math.round(20 * v + 4 * s) / 20, -2.7, 2.7), x = mv(q.x, key === 'ArrowRight' ? 1 : key === 'ArrowLeft' ? -1 : 0), y = mv(q.y, key === 'ArrowUp' ? 1 : key === 'ArrowDown' ? -1 : 0); insp.pin({ kind: 'pt', id: x + '_' + y, x, y }); }
+      else if (st.part === 'A' && st.x === 'kb') { const x1 = cv[1].map.x1, kb = Math.round(a && a.kind === 'kb' ? lim(a.kb + d * x1 / 60, 0, x1) : x1 / 2); insp.pin({ kind: 'kb', id: 'kb' + kb, kb }); }
+      else if (st.part === 'A') rounds('rd', rA); else if (st.part === 'C') rounds('rc', rC);
+      else if (j === 1) { const e = a && a.kind === 'sl' ? lim(a.e + d, 1, 50) : st.sb.steps; insp.pin({ kind: 'sl', id: 'sl' + e, e }); } else rounds('rb', rB);
+      drawAll();
+    }
+    const SDW = { A: ['Part A · four methods', 'Same clients, same start, same rounds'], B: ['Part B · three methods', 'Who ends at the best line?'], C: ['Part C · three rules', 'Which rule survives how many cheaters?'] };
+    function sdIdle() {
+      const p = st.part, [kicker, t] = SDW[p];
+      return { kicker, title: t, color: C0({ A: 'blue', B: 'teal', C: 'purple' }[p]), body: { A: 'Everything is equal except the method: the points, the starting network, the clients drawn for each round and the local steps. <b>FedAvg</b> only averages. <b>FedProx</b> pulls every client back to the shared model. <b>SCAFFOLD</b> (stochastic controlled averaging) takes out what is special about each client. <b>FedAvgM</b> gives the server momentum.', B: 'The model is one line, so where a method ends can be worked out exactly. Server momentum is left out: it changes how fast FedAvg gets there, not where it ends.', C: 'The secure sum hides every update, so it can only take the mean. The median and the trimmed mean read every update and drop the extreme ones.' }[p],
+        rows: { A: () => A.ALL.map(k => [ALG[k], F(sdOf(k).hist[rA].acc, 3)]).concat([['all data in one place', F(ref.pool.acc, 3)]]), B: () => A.THREE.map(k => [`${ALG[k]} settles above the best by`, small(sbCurve(k)[st.sb.steps - 1][1])]), C: () => A.RULE3.map(k => [`${RNAME[k]}, ${pl(st.bad, 'cheater')}`, F(scAll()[k][st.bad].hist[rC].d, 3)]) }[p](), foot: 'Click a method in the table, a place on a picture or a round.' };
+    }
+    const WHY = { avg: 'Each client walks towards its own best model. The server averages where they end up. When clients differ, that average can miss the best shared model.', prox: 'A pull back to the shared model keeps clients from walking far. It limits the drift, and it also limits the progress of each round.', scaf: 'Each client knows how its gradient usually differs from the average one and takes that out of every step. This costs twice the traffic: the corrections travel too.', mom: `The server keeps ${BETA} of its last move and adds the new one. Pulls that change direction from round to round partly cancel; steady progress adds up.` };
+    function sdExplain(s) {
+      if (s.kind === 'mth') {
+        const k = s.k, col = C0(MS[k][0]);
+        if (st.part === 'A') { if (!A.ALL.includes(k)) return null; const R = sdOf(k), h = R.hist[rA], r = reach(R.hist, rA), a = sdOf('avg').hist[rA].acc, L = reps().list, t = A.tally(L)[k]; return { kicker: 'Part A · method', title: NAME[k], color: col, body: WHY[k], tex: k === 'mom' ? [STEP.avg, STEP.mom] : STEP[k], rows: [['accuracy now', F(h.acc, 3)]].concat(k === 'avg' ? [] : [['compared with FedAvg', `${h.acc - a < 0 ? '−' : '+'}${F(100 * Math.abs(h.acc - a), 1)} points`]], rA ? [['drift in this round', F(h.drift, 2)]] : [], [['first right on 90%', r == null ? 'not yet' : `round ${r}`], ['kB per round', F(A.bytes(k, st.s.m), 1)]], L.length > 1 ? [[`best on (of ${L.length} draws)`, t.best], ['lowest of these draws', F(t.min, 3)]] : []), foot: 'Drift: the average distance between the local models and the new shared model.' }; }
+        if (st.part === 'B') { if (!A.THREE.includes(k)) return null; const h = sbRun(k).hist[rB]; return { kicker: 'Part B · method', title: NAME[k], color: col, body: WHY[k], tex: STEP[k], rows: [['line now', `(${h.w.map(v => F(v, 3)).join(', ')})`], ['loss above the best', small(Math.max(0, h.gap))]].concat(rB ? [['client drift', F(h.drift, 3)]] : [], [['settles above the best by', small(sbCurve(k)[st.sb.steps - 1][1])]]) }; }
+        if (!A.RULE3.includes(k)) return null; const G = scAll()[k]; return { kicker: 'Part C · rule', title: RNAME[k], color: col, body: { mean: 'The masks cancel in the sum, so the server learns the mean and nothing else. One client can move the mean as far as it likes, and nobody can see who.', median: 'For each weight, sort the six numbers and take the mean of the two in the middle. Two cheaters can only shift which honest numbers those are. Three can take the middle over.', trim: 'For each weight, sort the six numbers, drop the largest and the smallest, and average the other four. A second cheater on the same side is not dropped.' }[k], rows: [0, 1, 2, 3].map(b => [b ? pl(b, 'cheater') : 'nobody cheats', ran(G[b].hist[rC]) ? 'ran away' : F(G[b].hist[rC].d, 3)]), foot: `Distance to the best line for the honest clients after round ${rC}. The cheaters send: ${A.ATTACKS[st.kd].toLowerCase()}.` };
+      }
+      if (s.kind === 'pt') { const p = A.ALL.map(k => A.netProbs(sdOf(k).hist[rA].w, [s.x, s.y])), top = q => q.indexOf(Math.max(...q)), t = p.map(top); return { kicker: 'One place on the maps', title: `At (${F(s.x, 2)}, ${F(s.y, 2)})`, color: C0(CLS[t[2]]), body: t.every(v => v === t[0]) ? `All four methods say class ${t[0] + 1} here.` : 'The methods disagree here.', rows: A.ALL.map((k, i) => [ALG[k], `class ${t[i] + 1}, ${pct(p[i][t[i]], 1)} sure`]) }; }
+      if (s.kind === 'rd') { const r = Math.min(s.r, rA); return { kicker: 'All four methods', title: r ? `After round ${r}` : 'Before the first round', color: C0('blue'), body: r ? 'The same clients took part in this round for every method.' : 'All four start from the same random network.', rows: A.ALL.map(k => [`${ALG[k]}: accuracy`, F(sdOf(k).hist[r].acc, 3)]).concat(r ? A.ALL.map(k => [`${ALG[k]}: drift`, F(sdOf(k).hist[r].drift, 2)]) : []) }; }
+      if (s.kind === 'kb') return { kicker: 'The same traffic', title: `${int(s.kb)} kB sent`, color: C0('gold'), body: 'SCAFFOLD sends a second list of numbers in both directions, so it gets half as many rounds for the same traffic.', rows: A.ALL.map(k => { const H = sdOf(k).hist, r = Math.min(RA, Math.floor(s.kb / H[1].kb + 1e-6)); return [`${ALG[k]}, round ${r}`, F(H[Math.min(r, rA)].acc, 3)]; }) };
+      if (s.kind === 'rb') { const r = Math.min(s.r, rB); return { kicker: 'All three methods', title: r ? `After round ${r}` : 'Before the first round', color: C0('blue'), body: 'A path that stops away from the star has settled in the wrong place.', rows: A.THREE.map(k => [`${ALG[k]}: loss above the best`, small(gapS(k, r))]).concat(A.THREE.map(k => [`${ALG[k]}: line`, `(${sbRun(k).hist[r].w.map(v => F(v, 3)).join(', ')})`])) }; }
+      if (s.kind === 'sl') return { kicker: 'After very many rounds', title: `${pl(s.e, 'local step')} per round`, color: C0('teal'), body: 'Each method is followed to the point that a round no longer moves. It is worked out from an equation, not by training.', tex: 'w = Tw + t \\;\\Rightarrow\\; w = (I - T)^{-1} t', rows: A.THREE.map(k => [`${ALG[k]} settles above the best by`, small(sbCurve(k)[s.e - 1][1])]) };
+      if (s.kind === 'rc') { const r = Math.min(s.r, rC), G = scAll(); return { kicker: 'All three rules', title: r ? `After round ${r}` : 'Before the first round', color: C0('blue'), body: 'A model that has run away is stopped once one of its numbers passes 20.', rows: A.RULE3.map(k => [`${RNAME[k]}: distance`, F(G[k][st.bad].hist[r].d, 3)]) }; }
+      return null;
+    }
+
+    sdReady = true;
+
     /* ---------- link ---------- */
     function save() {
       const df = (v, d) => (v === d ? null : v), a = st.a, b = st.b;
-      api.save({ p: df(st.part, 'A'), mx: df(st.mx, 'classic'), t: df(st.task, 'rings'), al: df(st.al, 0.1), sz: df(st.sz, 'equal'), sd: df(st.sd, 1), x: df(st.x, 'rd'), sh: df(st.sh, 'B'), cl: df(st.cl, 0),
+      api.save({ es: df(st.s.steps, 20), ms: df(st.s.m, 8), us: df(st.s.mu, 0.1), ss: df(st.sb.steps, 20), vs: df(st.sb.mu, 1), p: df(st.part, 'A'), mx: df(st.mx, 'classic'), t: df(st.task, 'rings'), al: df(st.al, 0.1), sz: df(st.sz, 'equal'), sd: df(st.sd, 1), x: df(st.x, 'rd'), sh: df(st.sh, 'B'), cl: df(st.cl, 0),
         aa: df(a.A.alg, 'avg'), ea: df(a.A.steps, 20), ma: df(a.A.m, 8), ua: df(a.A.mu, 0.1), ab: df(a.B.alg, 'scaf'), eb: df(a.B.steps, 20), mb: df(a.B.m, 8), ub: df(a.B.mu, 0.1),
         h: df(st.h, 1), lr: df(st.lr, 0.3), bs: df(st.bs, 'A'), ba: df(b.A.alg, 'avg'), sa: df(b.A.steps, 20), va: df(b.A.mu, 1), bb: df(b.B.alg, 'scaf'), sb: df(b.B.steps, 20), vb: df(b.B.mu, 1),
         bad: df(st.bad, 1), kd: df(st.kd, 'push'), hc: df(st.hc, 0.1), dr: df(st.dr, 'no'), ru: df(st.ru, 'median'), cut: df(st.cut, 1), sc: df(st.sc, 1), cu: df(st.cu, 1) });
@@ -598,9 +745,11 @@
     api.about(`<h2>How to use this lab</h2>
 <ul><li><b>Part A, train together.</b> Eight clients hold points of three classes and train one small network. Choose how different the clients are (α), then a method, the local steps and the clients per round for runs A and B, and press <i>Train</i>. The maps show the shared models and each client’s local model.</li>
 <li><b>Part B, client drift.</b> Four clients fit one line. A line has two weights, so you can watch every local step in the plane, and read off where each method settles.</li>
-<li><b>Part C, hide or check.</b> Six clients send updates. Run A hides them with masks that cancel in the sum. Run B reads them all and takes a median or a trimmed mean, which keeps cheaters out.</li></ul>
+<li><b>Part C, hide or check.</b> Six clients send updates. Run A hides them with masks that cancel in the sum. Run B reads them all and takes a median or a trimmed mean, which keeps cheaters out.</li>
+<li><b>Showdown</b> (tab above the lab). Every method at once, on the same clients and from the same start: four methods in Part A, three in Part B, three server rules in Part C.</li></ul>
 <h2>Things to try</h2>
-<ul><li>Part A, as it opens: FedAvg ends at 0.905 and SCAFFOLD at 0.975, close to the 0.982 of pooled data. Clients that train alone get less than half of the new points right.</li>
+<ul><li>Showdown, Part A: repeat with 10 draws of clients. SCAFFOLD averages 0.975 and is the best method on 9 of the 10; FedAvg averages 0.872. One draw is not enough to rank methods.</li>
+<li>Part A, as it opens: FedAvg ends at 0.905 and SCAFFOLD at 0.975, close to the 0.982 of pooled data. Clients that train alone get less than half of the new points right.</li>
 <li>Part A: set α to 100, so that all clients have the same mix. FedAvg now reaches 0.980.</li>
 <li>Part A: give run A 1 local step instead of 20. After 60 rounds it is only at 0.570: more local work saves rounds.</li>
 <li>Part A: press <i>Traffic</i>. SCAFFOLD sends twice as much in every round. Is it still ahead?</li>

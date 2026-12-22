@@ -12,6 +12,7 @@
      ganRun(o)              the run plus a snapshot of both networks every EVERY generator steps, so any step can be shown again
      lossesAt(a)            both generator losses and their slopes dL/da for a discriminator logit a
      cover(samples)         which clusters are covered (rule: COVER_SD, COVER_SHARE)
+   Showdown: ringVae(o)     a VAE on the ring of Part B, with the same noise vectors, the same steps and the same snapshots
      dStar(p, q), pData(x), kde(samples, h, x)  the best discriminator p_data / (p_data + p_g) */
 (function (root, factory) {
   const node = typeof module === 'object' && module.exports;
@@ -210,8 +211,44 @@
     };
     return run;
   }
+  /* ================= Showdown: a VAE on the ring that the GANs learn ================= */
+  // encoder 2-24-24-(mu, log sigma^2), decoder 2-24-24-2 whose output is the mean of a Gaussian with standard deviation s
+  // in both directions. Loss of one point = |x - mean|^2 / (2 s^2) + KL, the negative ELBO without its constant 2 log(s) + log(2 pi).
+  // A sample = decoder(z) + s * noise with z ~ N(0, I). It uses the 1,000 noise vectors of the GANs, and a snapshot every EVERY steps.
+  const RV = { hidden: [24, 24], lr: 0.01, batch: 32, s: 0.08, list: [0.05, 0.08, 0.15, 0.3] }, XNOISE = G.noiseBank(1000, 78).map(q => q.z);
+  function ringVae(o) {
+    o = o || {};
+    const seed = o.seed || 1, s = o.s || RV.s, E = dense([2].concat(RV.hidden, [4]), seed * 13 + 1), Dn = dense([2].concat(RV.hidden, [2]), seed * 13 + 2);
+    const optE = G.adam(E, { lr: o.lr || RV.lr }), optD = G.adam(Dn, { lr: o.lr || RV.lr }), r = rng(seed * 13 + 3), clip = q => Math.max(LV_MIN, Math.min(LV_MAX, q));
+    const run = { s, it: 0, snaps: [], E, Dn };
+    let acc = null;
+    run.lossAt = (x, eps, grads) => {
+      const e = E.forward(x), raw = [e[2], e[3]], mu = [e[0], e[1]], lv = raw.map(clip), sd = lv.map(q => Math.exp(0.5 * q)), z = [mu[0] + sd[0] * eps[0], mu[1] + sd[1] * eps[1]], m = Array.from(Dn.forward(z));
+      const rec = ((x[0] - m[0]) ** 2 + (x[1] - m[1]) ** 2) / (2 * s * s), K = kl(mu, lv);
+      if (grads) { const dz = Array.from(Dn.backward([(m[0] - x[0]) / (s * s), (m[1] - x[1]) / (s * s)])); E.backward([dz[0] + mu[0], dz[1] + mu[1]].concat([0, 1].map(j => (raw[j] === lv[j] ? dz[j] * 0.5 * sd[j] * eps[j] + 0.5 * (Math.exp(lv[j]) - 1) : 0))), true); }
+      return { mu, lv, sd, z, mean: m, rec, kl: K, loss: rec + K };
+    };
+    run.gen = (z, e) => { const m = Dn.forward(z); return [m[0] + s * e[0], m[1] + s * e[1]]; };
+    function snap() {
+      const S = ZBANK.map((z, i) => run.gen(z, XNOISE[i])), c = cover(S), n = acc ? acc.n : 0;
+      run.snaps.push({ it: run.it, xy: Float64Array.from(S.flatMap(x => x)), cover: c, covered: c.covered, near: c.near, rec: n ? acc.rec / n : NaN, kl: n ? acc.kl / n : NaN }); acc = null;
+    }
+    snap();
+    run.advance = n => {
+      for (let i = 0; i < n && run.it < CAP; i++) {
+        if (!acc) acc = { n: 0, rec: 0, kl: 0 };
+        for (let q = 0; q < RV.batch; q++) { const h = run.lossAt(RING[r.int(RING.length)], [r.normal(), r.normal()], true); acc.n++; acc.rec += h.rec; acc.kl += h.kl; }
+        optE.step(RV.batch); optD.step(RV.batch); run.it++;
+        if (run.it % EVERY === 0) snap();
+      }
+      return run.it < CAP;
+    };
+    run.samples = k => { const s0 = run.snaps[Math.max(0, Math.min(run.snaps.length - 1, k))]; return ZBANK.map((z, i) => [s0.xy[2 * i], s0.xy[2 * i + 1]]); };
+    return run;
+  }
+
   const modeWord = c => (c <= 3 ? 'few' : c <= 6 ? 'some' : 'most');
 
   return { D, Xtr, ytr, Xte, yte, NP, kl, klDims, recon, dense, VAE, vae, epsBank, spread, spreadWord, MEAN, REC_MEAN, REC_FLOOR, crossEntropy, lerp, nearest, BETAS,
-    EVERY, STEPS, CAP, COVER_SD, COVER_SHARE, RING, CENTERS, SD, ZBANK, PRESETS, cover, lossesAt, logit, dStar, pData, kde, ganRun, modeWord, sigmoid, softplus };
+    EVERY, STEPS, CAP, COVER_SD, COVER_SHARE, RING, CENTERS, SD, ZBANK, PRESETS, cover, lossesAt, logit, dStar, pData, kde, ganRun, RV, XNOISE, ringVae, modeWord, sigmoid, softplus };
 });
