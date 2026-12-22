@@ -81,6 +81,7 @@
   color-scheme: dark }
 
 * { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }   /* iPhone Safari would enlarge some text when the phone is held sideways */
 body { background: var(--bg); color: var(--ink); font: 400 15px/1.5 var(--ui); }
 body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--maroon); }
 a { color: var(--maroon-ink); }
@@ -226,10 +227,12 @@ html.slides .sn-tab { display: none; }
 /* short on room: the chapter chip keeps only its badge (full name in its tooltip), so the section name gets the space */
 @container (max-width: 680px) { .crumb .cr-ch span { display: none; } .crumb .cr-ch { flex: none; min-width: 0; padding-right: 4px; } }
 @media (max-width: 640px) { .lecbar .crumb { flex-basis: 100%; } }
+@media (max-width: 960px) { html.slides .lecbar .crumb { flex-basis: 100%; } }   /* tablets held upright: the slides' bar has more buttons, so the breadcrumb takes its own row */
 .lecbar .btn.lb { padding: .55em .8em; gap: .45em; }
 .btn.lb svg.car { width: 13px; height: 13px; margin: 0 -.2em 0 -.15em; stroke: currentColor; opacity: .7; }
 .lb-sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; flex: none; }
 @media (max-width: 1240px) { .lecbar .btn.lb .bl { display: none; } .lecbar .btn.lb { padding: .55em .62em; } }
+@media (max-width: 1330px) { html.slides .lecbar .btn.lb .bl { display: none; } html.slides .lecbar .btn.lb { padding: .55em .62em; } }   /* the slides' bar has four more buttons */
 @media (max-width: 760px) { html:not(.slides) .lecbar { position: relative; top: 0; } html:not(.slides) .story .fig { top: calc(env(safe-area-inset-top, 0px) + 60px) !important; } }
 
 /* chapter typography (em-based so slides can scale it) */
@@ -334,7 +337,6 @@ svg.secmap .secno { color: var(--maroon-ink); font-weight: 700; margin-right: .3
 .ccard > b[data-logo] { display: flex; align-items: center; gap: .5em; }
 .ccard > b[data-logo] > .lt { width: 2.1em; height: 2.1em; flex: none; border-radius: 7px; }
 .ccard .ic * { stroke: var(--pc); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.home-map .bench { margin: 1.9em 0 6px; }
 details.home-more { margin: -.3em 0 .4em; font-size: 14px; color: var(--ink-2); }
 details.home-more summary { cursor: pointer; font: 700 13px var(--ui); color: var(--maroon-ink); }
 details.home-more p { margin: .6em 0 0; max-width: 62em; }
@@ -648,6 +650,9 @@ html.slides #bFit { max-height: 7.5em; object-fit: contain; }
 html.slides .panel { gap: .45em; }
 html.slides .ed { max-height: 21em; }
 html.slides .console { max-height: 8em; }
+/* a slide is the same picture at every size: the output stays beside the code on phones too, where below it nobody would see it */
+html.slides .cell-body:not(.one) { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+html.slides .cell-body:not(.one) .ed { border-right: 1px solid var(--line); border-bottom: 0; }
 html.slides .title-unit { align-content: center; }
 html.slides .title-unit h1 { font-size: 4.4em; }
 html.slides .slidefoot { position: absolute; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: baseline; gap: 1em; padding: calc(var(--sw) * .006) calc(var(--sw) * .018) calc(var(--sw) * .008); border-top: 1px solid var(--line); font: 600 calc(var(--sw) * .0112)/1.3 var(--ui); color: var(--ink-2); pointer-events: none; z-index: 1; }
@@ -778,7 +783,7 @@ html.slides .otp-m { display: none !important; }
 .sched tbody tr:not(.part):not(.now) { background: color-mix(in srgb, var(--pc, transparent) 5%, var(--surface)); }
 .card.inst .links { list-style: none; margin: 0; padding: 10px 0 0; border-top: 1px solid var(--line); display: grid; gap: 6px; font-size: 13.5px; }
 .card.inst .links a { text-decoration: none; font-weight: 600; }
-.card.inst .links a::after { content: " ↗"; font-size: .85em; opacity: .7; }
+.card.inst .links a::after { content: " \2197\FE0E"; font-size: .85em; opacity: .7; }
 .sitefoot { border-top: 1px solid var(--line); margin-top: 24px; }
 .sitefoot > div { max-width: 1400px; margin: 0 auto; padding-block: 14px 22px; display: flex; justify-content: space-between; gap: 8px 20px; flex-wrap: wrap; font: 500 13px var(--ui); color: var(--ink-2); }
 html.slides .sitefoot { display: none; }
@@ -796,7 +801,7 @@ html.is-dark .dock { --pill-bg: rgba(32,28,30,.5); --pill-fg: #f4f1f1; --pill-ed
 html.is-dark .spill { --pill-bg: rgba(32,28,30,.5); --pill-menu: rgba(32,28,30,.8); --pill-fg: #f4f1f1; --pill-edge: rgba(255,255,255,.14); --pill-shine: rgba(255,255,255,.1); --pill-hover: rgba(255,255,255,.13); --pill-on-bg: #f4f1f1; --pill-on-fg: #1c191a; --pill-sep: rgba(255,255,255,.3); }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .spill { --pill-bg: rgba(255,255,255,.94); } html.is-dark .spill { --pill-bg: rgba(32,28,30,.94); } }
 html.inking { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-html.slides .lecbar { position: fixed; top: 0; left: 0; right: 0; z-index: 30; padding-inline: 16px; transform: translateY(-100%); transition: transform .2s ease; box-shadow: 0 6px 20px -12px rgba(0,0,0,.4); }
+html.slides .lecbar { position: fixed; top: 0; left: 0; right: 0; z-index: 30; padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px)); transform: translateY(-100%); transition: transform .2s ease; box-shadow: 0 6px 20px -12px rgba(0,0,0,.4); }
 html.slides .lecbar.peek, html.slides .lecbar:focus-within, html.slides .lecbar:has([aria-expanded="true"]) { transform: none; }   /* the bar stays while one of its lists or menus is open */
 /* real full screen on a Mac: the system title bar drops over the top ~36px when the mouse reaches the top edge, so the top bar starts below it */
 html.slides.fs-mac .lecbar { padding-top: calc(9px + 36px); }
@@ -886,8 +891,8 @@ html.slides .unit.chopen.cur, html.printing.print-slides .unit.chopen { display:
 .unit.chopen .co-secs > * { font: 600 1.1cqw var(--ui); padding: .28cqw .85cqw; border-radius: 99cqw; background: var(--ps); color: var(--pc); border: 1px solid color-mix(in srgb, var(--pc) 40%, transparent); text-decoration: none; }
 .unit.chopen .co-secs a:hover { border-color: var(--pc); text-decoration: underline; }
 .unit.chopen .co-secs .off { opacity: .55; }
-/* phones: the bottom or top pill wraps onto two rows so every control stays on screen */
-@media (max-width: 640px) { html.slides .spill.dock-b, html.slides .spill.dock-t { flex-wrap: wrap; justify-content: center; row-gap: 2px; border-radius: 20px; width: max-content; } html.slides .spill.dock-b .psep, html.slides .spill.dock-t .psep { display: none; } }
+/* phones and tablets held upright: the bottom or top pill wraps onto two rows so every control stays on screen */
+@media (max-width: 960px) { html.slides .spill.dock-b, html.slides .spill.dock-t { flex-wrap: wrap; justify-content: center; row-gap: 2px; border-radius: 20px; width: max-content; } html.slides .spill.dock-b .psep, html.slides .spill.dock-t .psep { display: none; } }
 @media (max-height: 860px) { .spill.dock-l .pinks [data-c="--ink-red"], .spill.dock-r .pinks [data-c="--ink-red"], .spill.dock-l .pinks [data-c="--ink-green"], .spill.dock-r .pinks [data-c="--ink-green"], .spill.dock-l .pinks [data-c="--ink-purple"], .spill.dock-r .pinks [data-c="--ink-purple"] { display: none; } }
 @media (max-height: 620px) { .spill.dock-l .pinks [data-c], .spill.dock-r .pinks [data-c], .spill.dock-l [data-p="hl"], .spill.dock-r [data-p="hl"], .spill.dock-l [data-p="clr"], .spill.dock-r [data-p="clr"] { display: none; } }
 @media (max-width: 640px) { html.slides .spill .pinks [data-c="--ink-red"], html.slides .spill .pinks [data-c="--ink-green"], html.slides .spill .pinks [data-c="--ink-purple"], html.slides .spill .pinks [data-p="hl"], html.slides .spill .pinks [data-p="er"], html.slides .spill .pinks [data-p="clr"] { display: none; } .spill button { width: 30px; height: 30px; } }
@@ -938,6 +943,27 @@ html.slides.fs .chap { border-radius: 0; box-shadow: none; }
 html.slides.fs .dock { z-index: 40; }
 
 @media (max-width: 560px) { html.slides .sarrow { width: 30px; height: 56px; } }
+/* phones and small tablets held upright: the slide is as wide as the screen, so the contents tab moves above it and the arrows below it, off the text */
+@media (max-width: 820px) and (orientation: portrait) {
+  html.slides .otab { top: calc(50% - var(--sw) * 9 / 32 - 72px); }
+  html.slides .sarrow { top: calc(50% + var(--sw) * 9 / 32 + 10px); transform: none; }
+}
+/* phones held sideways: the toolbar becomes a small block to the left of the slide (it holds Previous and Contents too), the Next arrow stays on the right */
+@media (max-height: 480px) and (orientation: landscape) and (hover: none) {
+  html.slides { --inl: env(safe-area-inset-left, 0px); --inr: env(safe-area-inset-right, 0px); }
+  html.slides .stagewrap { padding-left: calc(var(--inl) + 120px); padding-right: calc(var(--inr) + 40px); }
+  html.slides .otab, html.slides .sarrow.prev { display: none; }
+  html.slides .sarrow.next { right: calc(var(--inr) + 5px); width: 30px; height: 64px; }
+  html.slides .spill[class*="dock-"] { display: grid; grid-template-columns: repeat(3, 32px); gap: 1px; left: calc(var(--inl) + 6px); right: auto; top: 50%; bottom: auto; transform: translateY(-50%); width: auto; max-width: none; max-height: none; padding: 5px 6px; border-radius: 16px; }
+  html.slides .spill[class*="dock-"] .pinks { display: contents; }
+  html.slides .spill[class*="dock-"] .pgrip, html.slides .spill[class*="dock-"] .psep, html.slides .spill .pdock { display: none; }
+  html.slides .spill[class*="dock-"] button:not(.pmenu button) { width: 32px; height: 28px; }
+  html.slides .spill .pinks [data-c="--ink-red"], html.slides .spill .pinks [data-c="--ink-green"], html.slides .spill .pinks [data-c="--ink-purple"], html.slides .spill .pinks [data-p="hl"], html.slides .spill .pinks [data-p="clr"] { display: none; }
+  html.slides .spill[class*="dock-"] .pn { min-width: 0; padding: 0; font-size: 10.5px; line-height: 1.2; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  html.slides .spill .pn .sl { display: none; }
+  html.slides .spill .pn input { width: 30px; }
+  html.slides .spill[class*="dock-"] .pmenu { left: calc(100% + 8px); right: auto; top: auto; bottom: 0; max-height: calc(100dvh - 24px); overflow: auto; }
+}
 
 /* ---------- ink ---------- */
 .unit > .ink-layer { grid-column: auto; grid-row: auto; }
@@ -967,7 +993,8 @@ html.is-dark .dock .dtheme .i-sun { display: block; }
 /* skip link: off screen until it has keyboard focus */
 .skip { position: absolute; left: -999em; top: 0; z-index: 1000; padding: .6em 1em; background: var(--maroon); color: var(--on-maroon); font: 600 14px var(--ui); border-radius: 0 0 8px 0; }
 .skip:focus { left: 0; }
-main.view:focus { outline: none; }
+main:focus { outline: none; }
+main.stagewrap { scroll-margin-top: 120px; }   /* "Skip to content" stops below the header and the section bar */
 [hidden] { display: none !important; }
 </style>
 <style>
@@ -1694,7 +1721,7 @@ a.pg-card:hover { transform: translateY(-2px); border-color: var(--p-blue); }
 </style>
 
 <a class="skip" href="#" id="skipLink">Skip to content</a>
-<script>document.getElementById('skipLink').addEventListener('click', function (e) { e.preventDefault(); var m = document.querySelector('main.view:not([hidden])'); if (m) { m.setAttribute('tabindex', '-1'); m.focus({ preventScroll: true }); m.scrollIntoView(); } });</script>
+<script>document.getElementById('skipLink').addEventListener('click', function (e) { e.preventDefault(); var m = document.querySelector('main.view:not([hidden]), #v-lecture:not([hidden]) main'); if (m) { m.setAttribute('tabindex', '-1'); m.focus({ preventScroll: true }); m.scrollIntoView(); } });</script>
 <header class="appbar gut">
   <div class="appbar-in">
     <a class="brand" href="#home"><span class="mk"><svg class="" viewBox="0 0 64 64" width="30" height="30" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="14" fill="#ffffff"/><g stroke="#500000" stroke-width="1.6" opacity=".75"><line x1="15" y1="16" x2="32" y2="22"/><line x1="15" y1="16" x2="32" y2="42"/><line x1="15" y1="32" x2="32" y2="22"/><line x1="15" y1="32" x2="32" y2="42"/><line x1="15" y1="48" x2="32" y2="22"/><line x1="15" y1="48" x2="32" y2="42"/><line x1="32" y1="22" x2="49" y2="32"/><line x1="32" y1="42" x2="49" y2="32"/></g><g fill="#500000"><circle cx="15" cy="16" r="4.4"/><circle cx="15" cy="32" r="4.4"/><circle cx="15" cy="48" r="4.4"/><circle cx="32" cy="22" r="4.4"/><circle cx="32" cy="42" r="4.4"/></g><circle cx="49" cy="32" r="5.6" fill="#c98a00"/></svg></span><b>ML to Gen AI</b></a>
@@ -1724,8 +1751,8 @@ a.pg-card:hover { transform: translateY(-2px); border-color: var(--p-blue); }
       <div class="home-brand"><svg class="hb-ico" viewBox="0 0 64 64" width="72" height="72" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="14" style="fill:var(--maroon)"/><g stroke="#ffffff" stroke-width="1.6" opacity=".75"><line x1="15" y1="16" x2="32" y2="22"/><line x1="15" y1="16" x2="32" y2="42"/><line x1="15" y1="32" x2="32" y2="22"/><line x1="15" y1="32" x2="32" y2="42"/><line x1="15" y1="48" x2="32" y2="22"/><line x1="15" y1="48" x2="32" y2="42"/><line x1="32" y1="22" x2="49" y2="32"/><line x1="32" y1="42" x2="49" y2="32"/></g><g fill="#ffffff"><circle cx="15" cy="16" r="4.4"/><circle cx="15" cy="32" r="4.4"/><circle cx="15" cy="48" r="4.4"/><circle cx="32" cy="22" r="4.4"/><circle cx="32" cy="42" r="4.4"/></g><circle cx="49" cy="32" r="5.6" fill="#c98a00"/></svg><div><h1>From Classical Machine Learning to Modern (Generative) AI</h1><p class="hb-tag">Fundamentals, Tools, and Applications</p></div></div>
       <h2 class="sec" id="insideH">What is inside the course</h2>
       <div id="homeInside" aria-labelledby="insideH"></div>
-      <h2 class="sec" id="mapH">The AI landscape on one map</h2>
-      <div id="homeMap" class="home-map"><div class="bench" data-widget="c1atlas" data-title="Explainer · The AI landscape"></div></div>
+      <h2 class="sec" id="schedH">Chapters</h2>
+      <div class="tblw"><table class="sched" aria-labelledby="schedH"><thead><tr><th scope="col">Topic</th><th scope="col">Materials</th></tr></thead><tbody id="schedBody"></tbody></table></div>
       <h2 class="sec" id="howH">How this site works</h2>
       <div class="ccards home-how" role="list" aria-labelledby="howH">
         <div class="ccard p-blue" role="listitem"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="8" height="12" rx="1"/><path d="M5 8h4M5 11h4"/><rect x="13" y="5" width="8" height="7" rx="1"/><path d="M17 12v4M15 18h4"/></svg><b>Notes and Slides</b>Every section is both. Switch at the top of the page.</div>
@@ -1739,8 +1766,6 @@ a.pg-card:hover { transform: translateY(-2px); border-color: var(--p-blue); }
         <p>Hover a symbol in an equation, or a term with a dotted underline, to see what it means. The Glossary, References and Interactives pages collect these for the whole course. Press the slash key to search all sections. The Print / Save menu makes a PDF handout and can download a section's code as a Jupyter notebook or a Python file, together with <code>course.py</code>, the small helper module the cells import.</p>
         <p>Your progress, your edits to cells and your pen marks are stored in your own browser, so they stay on that device. The switch on the Your progress card turns progress on or off for this browser; while it is off nothing is recorded or shown. Depending on how the site is hosted, a question you attach to a section is either shared with the instructor or kept only in your browser; the page says which. Class polls count clicks on the presenter's screen and votes from voting windows opened on the same computer.</p>
       </details>
-      <h2 class="sec" id="schedH">Chapters</h2>
-      <div class="tblw"><table class="sched" aria-labelledby="schedH"><thead><tr><th scope="col">Topic</th><th scope="col">Materials</th></tr></thead><tbody id="schedBody"></tbody></table></div>
     </div>
     <aside class="rail">
       <div class="card inst"><h2>Created and taught by</h2>
@@ -1819,7 +1844,7 @@ a.pg-card:hover { transform: translateY(-2px); border-color: var(--p-blue); }
         <nav class="crm" id="crMenu" aria-label="Chapters" hidden></nav>
       </div>
       <details class="otp-m" id="otpM" hidden></details>
-      <div class="stagewrap"><article class="chap" id="chap"></article></div>
+      <main class="stagewrap"><article class="chap" id="chap"></article></main>
     </div>
   </div>
 </div>
@@ -2047,7 +2072,7 @@ ready: [ ..., '4.11' ]</pre>
   <button id="dTop" aria-label="Back to the top" title="Back to the top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V6M6 11l6-6 6 6"/><path d="M5 3h14"/></svg></button>
 </div>
 
-<script>window.SITE_VERSION = "202612211744";</script>
+<script>window.SITE_VERSION = "202612212327";</script>
 <script>
 /* New-version check. GitHub Pages lets browsers keep this page for 10 minutes, so right after a publish a visit
    can still load the old version. publish-site.sh writes version.json; it is fetched past every cache. If it is
@@ -2089,17 +2114,17 @@ ready: [ ..., '4.11' ]</pre>
   });
 })();
 </script>
-<script src="js/gd-lib.js?v=202612211744"></script>
-<script src="js/ink.js?v=202612211744"></script>
-<script src="js/icons-data.js?v=202612211744"></script>
-<script src="js/code.js?v=202612211744"></script>
-<script src="js/widgets-gd.js?v=202612211744"></script>
-<script src="js/practice.js?v=202612211744"></script>
-<script src="js/sims.js?v=202612211744"></script>
-<script src="js/logo-data.js?v=202612211744"></script>
-<script src="js/logos.js?v=202612211744"></script>
-<script src="js/feedback.js?v=202612211744"></script>
-<script src="js/course-plan.js?v=202612211744"></script>
-<script src="js/app.js?v=202612211744"></script>
-<script src="js/home-inside.js?v=202612211744"></script>
+<script src="js/gd-lib.js?v=202612212327"></script>
+<script src="js/ink.js?v=202612212327"></script>
+<script src="js/icons-data.js?v=202612212327"></script>
+<script src="js/code.js?v=202612212327"></script>
+<script src="js/widgets-gd.js?v=202612212327"></script>
+<script src="js/practice.js?v=202612212327"></script>
+<script src="js/sims.js?v=202612212327"></script>
+<script src="js/logo-data.js?v=202612212327"></script>
+<script src="js/logos.js?v=202612212327"></script>
+<script src="js/feedback.js?v=202612212327"></script>
+<script src="js/course-plan.js?v=202612212327"></script>
+<script src="js/app.js?v=202612212327"></script>
+<script src="js/home-inside.js?v=202612212327"></script>
 </body></html>

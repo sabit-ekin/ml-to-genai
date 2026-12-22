@@ -266,13 +266,14 @@
       for (let i = 0; i < done; i++) counts[finalBin[i]]++;
       $('.m0').textContent = done; $('.m1').textContent = counts[5]; $('.m2').textContent = (N * M.binom(ROWS, 5, 0.5)).toFixed(0);
       if (!cv.offsetParent) return;
-      const F = G.fit(cv, 1.25), ctx = F.ctx, w = F.w, h = F.h, fs = Math.max(10, Math.min(13, w / 40));
+      const maxH = parseFloat(getComputedStyle(cv).maxHeight) || 1e4;   // .c2b-run caps the height: draw to the capped shape, or the picture is squashed
+      const F = G.fit(cv, Math.max(1.25, cv.clientWidth / maxH)), ctx = F.ctx, w = F.w, h = F.h, fs = Math.max(10, Math.min(13, w / 40));
       const font = G.css('--ui') || 'sans-serif', ink2 = G.css('--ink-2'), peg = G.css('--gray'), ball = G.css('--p-blue'), bar = G.css('--p-teal'), curve = G.css('--p-orange');
       ctx.clearRect(0, 0, w, h);
       const top = fs * 1.2, pegH = h * 0.48, dx = w / (BINS + 1), dy = pegH / ROWS, cx = w / 2;
       const px = (row, rights) => cx + (rights - row / 2) * dx, py = row => top + row * dy;
       ctx.fillStyle = peg; for (let r = 0; r < ROWS; r++) for (let k = 0; k <= r; k++) { ctx.beginPath(); ctx.arc(px(r, k), py(r), Math.max(1.6, dx * 0.07), 0, 7); ctx.fill(); }
-      const binTop = top + pegH + fs * 0.6, base = h - fs * 1.6, room = base - binTop, peak = expect[5] * 1.18;
+      const binTop = top + pegH + fs * 0.6, base = h - fs * 2.8, room = base - binTop, peak = expect[5] * 1.18;
       ctx.strokeStyle = G.css('--line'); ctx.lineWidth = 1;
       for (let k = 0; k <= BINS; k++) { const x = cx + (k - BINS / 2) * dx; ctx.beginPath(); ctx.moveTo(x, binTop); ctx.lineTo(x, base); ctx.stroke(); }
       for (let k = 0; k < BINS; k++) { const x = cx + (k - BINS / 2) * dx, bh = room * counts[k] / peak; ctx.fillStyle = bar; ctx.globalAlpha = 0.85; ctx.fillRect(x + 2, base - bh, dx - 4, bh); ctx.globalAlpha = 1; }

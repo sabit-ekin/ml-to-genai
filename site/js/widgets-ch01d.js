@@ -251,7 +251,8 @@
   if (typeof document === 'undefined') return;
 
   const G = () => root.GD;
-  const reduced = () => (G() && G().reducedMotion) ? G().reducedMotion() : false;
+  const reduced = () => (G() && G().reducedMotion) ? G().reducedMotion() : matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const BASE = document.getElementById('chap') ? '' : 'index.html';   // the map is also a tab of the AI Atlas (atlas.html): section links go back to the course
   function whenSeen(el, cb) {
     if (!('IntersectionObserver' in root)) { cb(); return { disconnect() {} }; }
     const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); cb(); } }, { threshold: 0.3 });
@@ -463,7 +464,7 @@ html.slides .c1d-bar .btns .btn { font-size: .78em; }
     function secLinks(slugs) {
       const out = slugs.map(s => secInfo(root.COURSE_PLAN, s)).filter(Boolean);
       if (!out.length) return '';
-      return '<span class="secs">In the course: ' + out.map(s => s.ready ? `<a href="${s.href}">${s.num} ${esc(s.title)}</a>` : `<span class="soon">${s.num} ${esc(s.title)} (coming soon)</span>`).join(' · ') + '</span>';
+      return '<span class="secs">In the course: ' + out.map(s => s.ready ? `<a href="${BASE}${s.href}">${s.num} ${esc(s.title)}</a>` : `<span class="soon">${s.num} ${esc(s.title)} (coming soon)</span>`).join(' · ') + '</span>';
     }
     function showStep(s) {
       const T = TOURS[tour];

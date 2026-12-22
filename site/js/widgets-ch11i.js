@@ -428,7 +428,7 @@
           `<text class="ink" x="${x + 26}" y="232" text-anchor="middle">${w}</text><text class="sm" x="${x + 26}" y="250" text-anchor="middle">z = ${z[i].toFixed(1)}</text>`);
       });
       o.push(`<text class="sm" x="40" y="18">probability (solid)${cnt ? ', share of the samples (dashed)' : ''}</text>`);
-      svg.innerHTML = o.join('');
+      svg.innerHTML = (svg.querySelector('desc') || { outerHTML: '' }).outerHTML + o.join('');   // keep the description screen readers use
       $('.m-t').textContent = f3(Math.max.apply(null, p)); $('.m-h').textContent = H.toFixed(2); $('.m-n').textContent = tot;
       say.innerHTML = T <= 0.2 ? `<b>T = ${T}:</b> almost all the probability on the top word: close to greedy decoding (entropy ${H.toFixed(2)} bits).`
         : T >= 5 ? `<b>T = ${T}:</b> nearly uniform; the maximum entropy for five words is log₂ 5 = 2.32 bits. Unlikely words get picked often.`
@@ -495,7 +495,7 @@
       }
       if (mp) o.push(`<g style="${pal('purple')}"><line class="ps" x1="40" x2="556" y1="${Y(mp * p[ord[0]])}" y2="${Y(mp * p[ord[0]])}" style="stroke-dasharray:3 3;stroke-width:1.4"/><text class="pt" x="552" y="${Y(mp * p[ord[0]]) - 5}" text-anchor="end">min-p × p_max = ${f3(mp * p[ord[0]])}</text></g>`);
       o.push(`<text class="sm" x="44" y="16">probability at T = ${T} (solid); kept words renormalized (dashed outline)</text>`);
-      svg.innerHTML = o.join('');
+      svg.innerHTML = (svg.querySelector('desc') || { outerHTML: '' }).outerHTML + o.join('');   // keep the description screen readers use
       $('.m-k').textContent = kept + ' of ' + p.length; $('.m-m').textContent = f3(mass); $('.m-t').textContent = f3(Math.max.apply(null, q));
       say.innerHTML = `<b>After "${ctx}":</b> the likeliest word has ${f3(p[ord[0]])}. The filters keep ${kept} word${kept > 1 ? 's' : ''} holding ${(100 * mass).toFixed(1)} % of the probability; sampling uses only those, rescaled to sum to 1.` +
         (ctx === 'the' && k && k < 5 ? ' A small k cuts good words here.' : ctx === 'on' && k && k > 3 ? ' A large k lets nonsense in here.' : '');
@@ -556,7 +556,7 @@
           (ch ? `<rect x="${X(j) + 2}" y="108" width="76" height="20" rx="5" style="fill:none;stroke:var(--p-gold);stroke-width:2.2"/>` : '') +
           `<text class="${on ? 'ink' : 'sm'}" x="${X(j) + 40}" y="122" text-anchor="middle">${esc(L9.V[i])}</text>`);
       });
-      svg.innerHTML = o.join('');
+      svg.innerHTML = (svg.querySelector('desc') || { outerHTML: '' }).outerHTML + o.join('');   // keep the description screen readers use
       const s = L9.textStats(w);
       $('.m-r').textContent = s.rep; $('.m-u').textContent = s.unseen; $('.m-s').textContent = mode === 'greedy' ? '–' : seed;
       const a = AS[+aS.value];

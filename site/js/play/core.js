@@ -389,7 +389,7 @@
     if (o.speeds) sp = ui.seg(box, { label: '', options: o.speeds.map((s, i) => [String(i), s[0], 'Speed']), value: String(o.speed || 0), onChange: () => {} });
     let playing = false, raf = 0, last = 0, acc = 0;
     const per = () => (o.speeds ? o.speeds[+sp.get()][1] : (o.perFrame || 1));
-    const paint = () => { bPlay.innerHTML = playing ? '<span aria-hidden="true">❚❚</span> Pause' : '<span aria-hidden="true">▶</span> ' + (o.playLabel || 'Play'); bPlay.setAttribute('aria-pressed', playing); };
+    const paint = () => { bPlay.innerHTML = playing ? '<span aria-hidden="true">❚❚</span> Pause' : '<span aria-hidden="true">▶&#xFE0E;</span> ' + (o.playLabel || 'Play'); bPlay.setAttribute('aria-pressed', playing); };
     const stop = () => { playing = false; cancelAnimationFrame(raf); raf = 0; paint(); };
     const frame = ts => {
       raf = 0;

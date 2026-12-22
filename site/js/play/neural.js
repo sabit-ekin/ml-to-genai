@@ -173,7 +173,7 @@
 
     // backprop step-through
     const gBp = PG.ui.group(L.rail, 'Backpropagation, one example');
-    const bpBtns = PG.ui.buttons(gBp, [{ label: 'Step through', primary: true, onClick: () => (st.bp == null ? enterBp() : leaveBp()) }, { label: '◀ Back', onClick: () => bpGo(-1) }, { label: 'Next ▶', onClick: () => bpGo(1) }]);
+    const bpBtns = PG.ui.buttons(gBp, [{ label: 'Step through', primary: true, onClick: () => (st.bp == null ? enterBp() : leaveBp()) }, { label: '◀\uFE0E Back', onClick: () => bpGo(-1) }, { label: 'Next ▶\uFE0E', onClick: () => bpGo(1) }]);
     PG.ui.note(gBp, 'Uses the point pinned on the map: forward layer by layer, then the error signals δ backward.');
 
     // show
@@ -574,7 +574,8 @@
     function layout(w, h) {
       const sizes = TR.net.sizes, nc = sizes.length, top = 84, bot = 20, rows = Math.max(...sizes);
       const s = Math.max(14, Math.min(56, (h - top - bot) / (rows * 1.32), (w - 90) / (nc * 2.1)));
-      const gapY = s * 0.32, x0 = 50, x1 = w - 40 - s;
+      const gapY = Math.max(s * 0.32, Math.min(17, (h - top - bot - rows * s) / Math.max(1, rows - 1)));   // room for the number under a tile, where the panel has it
+      const x0 = 50, x1 = w - 40 - s;
       const cols = sizes.map((n, l) => {
         const x = x0 + (x1 - x0) * l / (nc - 1), H = n * s + (n - 1) * gapY, y0 = top + Math.max(0, (h - top - bot - H) / 2);
         return { l, n, x, ys: Array.from({ length: n }, (_, j) => y0 + j * (s + gapY)) };
@@ -626,7 +627,7 @@
         if (s >= 20) { ctx.beginPath(); ctx.arc(x + px, y + py, 2.6, 0, 7); ctx.strokeStyle = C.ink; ctx.lineWidth = 1.2; ctx.stroke(); }
         if (col.l === 0) PG.text(ctx, uname(0, j), x - 6, y + s / 2, { C, size: 11, align: 'right', color: C.ink2 });
         // the number under the tile: activation at the pinned point, or δ in the backward phases
-        if (st.show.nums && g.gapY >= 11) {
+        if (st.show.nums && g.gapY >= 14 && s >= 24) {
           let txt = F(c0.a[col.l][j], 2), color = C.ink2;
           if (ex) {
             const t = bp.ph.type, fwdDone = t === 'input' ? 0 : t === 'fwd' ? bp.ph.l : Lx;
@@ -1026,7 +1027,7 @@
       }
       if (story) body = body.replace('The values appear under the neurons.', 'The values appear in the boxes of the diagram.');
       return { kicker: `Backpropagation · step ${id + 1} of ${names.length}`, color: ph.type === 'bwd' || ph.type === 'loss' ? C.rose : C.purple, title, body, tex, steps,
-        foot: story ? 'Play, ‹ Step and Step › in the panel walk the steps. Click the plane to start again from another training point.' : 'Next ▶ and ◀ Back walk the steps. Click another training point on the map to start again from it.' };
+        foot: story ? 'Play, ‹ Step and Step › in the panel walk the steps. Click the plane to start again from another training point.' : 'Next ▶\uFE0E and ◀\uFE0E Back walk the steps. Click another training point on the map to start again from it.' };
     }
     // Storyteller's last step: one plain gradient step on ◆ alone, on a copy of the network
     function explainUpdate(steps, n) {
@@ -1162,7 +1163,7 @@
 <ul><li><b>Train.</b> Press Play to train the network live, several minibatch steps per frame; Step takes one step; Reset starts again from the same random weights. The map shows the output over the plane: filled points are for training, hollow points are held out to test it.</li>
 <li><b>Build.</b> Click − and + above a hidden layer to change its width, "+ layer" and "− layer" to change the depth (0 to 6 hidden layers). Switch input features, the activation (ReLU, short for rectified linear unit; leaky ReLU; tanh; sigmoid; linear), the initialization and the optimizer (SGD, short for stochastic gradient descent; SGD with momentum; Adam, short for adaptive moment estimation) in the panel on the left. Changes to the network re-initialize it; changes to the optimizer settings take effect on the next step.</li>
 <li><b>Look inside.</b> Every neuron is a small heat map of its activation over the plane (orange positive, blue negative). Click a neuron for its weighted sum with numbers, a connection for its gradient and the optimizer's update, a point on the map for its forward pass. The clicked point stays pinned: every number in the diagram is for it.</li>
-<li><b>Backpropagation.</b> "Step through" walks one example forward layer by layer, then sends the error δ backward, with every formula filled in. Next ▶ and ◀ Back move through the steps.</li>
+<li><b>Backpropagation.</b> "Step through" walks one example forward layer by layer, then sends the error δ backward, with every formula filled in. Next ▶&#xFE0E; and ◀&#xFE0E; Back move through the steps.</li>
 <li><b>Gradient health.</b> The bars at the bottom right show how big the gradients are in each layer, on a log scale, so vanishing and exploding gradients are visible at a glance. With reduced motion, Play trains 500 steps at once.</li>
 <li><b>Modes.</b> The tabs above the lab pick a mode; "Classic" is the lab described above. The other modes show the plane with a place ◆ (click or drag to move it) and a panel beside it. <i>Detective</i> draws the forward pass at ◆ as a block diagram with every number (each line is weight × activation, what that connection adds to the next sum) and splits the output sum into the parts that add up to it. <i>Storyteller</i> replays backpropagation at a training point: forward layer by layer, the loss, the error δ backward, the gradients, and one gradient step whose effect you see on the plane. <i>Guess first</i> hides the output map: train or not, move ◆, guess the network's answer there, then see why. Click any box or bar for its math in the Inspector; the Train group works in every mode.</li>
 <li><b>Your data.</b> For classification, “Your data…” opens a table: choose a .csv file, drop it on the plane, paste it, or start from a real dataset (breast cancer, iris, wine). Pick the class column (two classes, since the network has one sigmoid output) and two number columns, or let principal component analysis (PCA) squeeze many columns into two. The table is read in your browser and never uploaded; “Download CSV” saves the points.</li></ul>

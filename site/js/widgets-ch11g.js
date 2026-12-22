@@ -199,7 +199,7 @@
       });
       if (!(L[pos].p > 0)) p.push(`<text x="${bx}" y="${30 + Math.min(d.length, 8) * rh + 16}" style="font-weight:700;fill:var(--warn)">“${esc(words[pos])}” is not on the list: p = 0, loss = ∞</text>`);
       p.push(`<text class="ink" x="712" y="18" text-anchor="end" style="font-weight:700">loss: sum ${f2(tot)} · per token ${f2(mean)} · perplexity ${tot === Infinity ? '∞' : Math.exp(mean).toFixed(2)}</text>`);
-      svg.innerHTML = p.join('');
+      svg.innerHTML = (svg.querySelector('desc') || { outerHTML: '' }).outerHTML + p.join('');   // keep the description screen readers use
       const lp = L[pos];
       say.innerHTML = lp.p === 1 ? `<b>${esc(words[pos])}: loss 0.</b> Only one word can come here, so the model is certain and not surprised at all.`
         : lp.p > 0 ? `<b>${esc(words[pos])}: p = ${lp.p.toFixed(3)}, loss −ln ${lp.p.toFixed(3)} = ${lp.loss.toFixed(2)}.</b> ${d.length} words were possible. ${model === 'bigram' && words[pos - 1] === 'the' ? 'Seeing only “the”, the model cannot tell an animal slot from a place slot, so it spreads its bet over 8 words.' : 'The less likely the word, the larger the loss.'}`
@@ -254,7 +254,7 @@
       p.push(`<g style="${pal('blue')}"><path class="ps" d="${path(1)}" style="stroke-width:2.6"/></g>`);
       p.push(`<g style="${pal('purple')}"><path class="ps" d="${path(0)}" style="stroke-width:1.6;stroke-dasharray:2 3"/></g>`);
       p.push(`<g style="${pal('blue')}"><text class="pt" x="60" y="${Y(0.18)}">— whole language</text></g><g style="${pal('purple')}"><text class="pt" x="200" y="${Y(0.18)}">··· 300 training sentences</text></g>`);
-      svg.innerHTML = p.join('');
+      svg.innerHTML = (svg.querySelector('desc') || { outerHTML: '' }).outerHTML + p.join('');   // keep the description screen readers use
       const h = hist[hist.length - 1];
       $('.m-s').textContent = M.steps; $('.m-l').textContent = h[1].toFixed(3); $('.m-p').textContent = Math.exp(h[1]).toFixed(2);
       const smp = M.generate((M.steps * 7919 + 13) >>> 0, 3);
@@ -317,7 +317,7 @@
       const near = Math.abs(+cS.value - 23.7694) < 0.15;
       if (near) PTS.forEach(([nm, N, D, c]) => { const L = lossND(N, D), x = X(Math.log10(N)), y = Y(L); p.push(`<g style="${pal(c)}"><rect class="pd" x="${x - 4.5}" y="${y - 4.5}" width="9" height="9"/><line class="ps" x1="${x}" y1="${y + 5}" x2="${x + (nm === 'Gopher' ? 30 : -30)}" y2="${y + 34}" style="stroke-width:1.2"/><text class="pt" x="${x + (nm === 'Gopher' ? 33 : -33)}" y="${y + 46}" text-anchor="${nm === 'Gopher' ? 'start' : 'end'}" style="font-weight:700">${nm} ${L.toFixed(3)}</text></g>`); });
       p.push(`<text class="ink" x="505" y="14" text-anchor="end">C = ${sci(C)} FLOPs</text>`);
-      svg.innerHTML = p.join('');
+      svg.innerHTML = (svg.querySelector('desc') || { outerHTML: '' }).outerHTML + p.join('');   // keep the description screen readers use
       $(`#c11sc-co${n}`).innerHTML = sci(C).replace(/<tspan dy="-5" style="font-size:.75em">(\d+)<\/tspan><tspan dy="5"><\/tspan>/, '<sup>$1</sup>');
       $(`#c11sc-no${n}`).textContent = big(Nm);
       $('.m-n').textContent = big(o.N); $('.m-d').textContent = big(o.D); $('.m-r').textContent = (o.D / o.N).toFixed(1);
