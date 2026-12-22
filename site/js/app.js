@@ -827,7 +827,7 @@
   // Autofit, like PowerPoint: shrink a slide's text (down to 64%) when its content is taller than the slide.
   // On a slide with room to spare, card grids, reference lists, tables, chats and prompt boxes grow (up to 160%,
   // through --gb) and a card grid that ends the slide stretches down to the footer. Titles and paragraphs keep their size.
-  const over = u => u.scrollHeight > u.clientHeight + 4;
+  const over = u => u.scrollHeight > u.clientHeight + (u.classList.contains('section-head') ? 0 : 4);   // a section head ends in a framed box: keep it off the footer
   const GROW = ':scope > .ccards, :scope ol.refs, :scope > .tw, :scope .chat, :scope .prompt-anat';
   // A slide that is still too tall (an exercise, a long reference list, a simulation on a phone) scrolls. It then ends
   // above the footer (.scrolls), and a button over its lower edge says that there is more and scrolls to it.
@@ -2103,7 +2103,14 @@
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && appbar.classList.contains('nav-open')) { setNav(false); navBtn.focus(); } });
   sysDark.addEventListener ? sysDark.addEventListener('change', syncTheme) : sysDark.addListener(syncTheme);
   syncTheme();
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (slides) sizeStage(); redrawIn(document.body); });
+  // A canvas does not repaint itself when its font arrives, so load the usual weights now and redraw after every font that comes in.
+  if (document.fonts && document.fonts.ready) {
+    let fT = 0;
+    const fontsIn = () => { clearTimeout(fT); fT = setTimeout(() => { if (slides) sizeStage(); redrawIn(document.body); }, 30); };
+    document.fonts.ready.then(fontsIn);
+    if (document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', fontsIn);
+    ['400', '600', '700', '800', 'italic 400'].forEach(w => document.fonts.load(`${w} 16px "Noto UI"`).catch(() => { /* offline: the next font in the list is used */ }));
+  }
 
   // Hooks for the automated audit (tools/audit.js): no effect on normal use.
   window.CourseDebug = { plan: PLAN, ready: READY, units: () => units, show, slidesOn: () => slides, instances };

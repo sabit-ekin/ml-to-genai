@@ -8,7 +8,8 @@
 <script>try { const t = localStorage.getItem('entc689-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) { /* storage unavailable */ }</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:ital,wght@0,400;0,600;0,700;0,800;1,400&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:ital,wght@0,400;0,600;0,700;0,800;1,400&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;1,8..60,400&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="fonts.css?v=202612221358">
 <script>
   window.MathJax = { loader: { load: ['[tex]/html', '[tex]/boldsymbol'] }, tex: { packages: { '[+]': ['html', 'boldsymbol'] }, inlineMath: [['\\(', '\\)']] }, svg: { fontCache: 'global' }, options: { enableMenu: false } };
 </script>
@@ -51,8 +52,9 @@
   --tok-kw: #a626a4; --tok-str: #3c7a2a; --tok-num: #b4570c; --tok-com: #8a8f98; --tok-fn: #2b62c4;
   --py-blue: #3776ab; --py-soft: #eaf1f8;
   --head: "Oswald", "Arial Narrow", "Roboto Condensed", sans-serif;
-  --ui: "Open Sans", "Segoe UI", Arial, sans-serif;
-  --read: "Source Serif 4", Georgia, serif;
+  --ui: "Noto UI", "Open Sans", "Segoe UI", Arial, sans-serif;   /* Noto Sans, sized in fonts.css (tools/make_fonts.py); Open Sans supplies arrows and symbols */
+  --read: "Noto Read", "Open Sans", "Segoe UI", Arial, sans-serif;
+  --serif: "Source Serif 4", Georgia, serif;   /* only for math letters drawn in figures, to match the equations */
   --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
@@ -285,7 +287,7 @@ svg.fig .curve { stroke: var(--ink); stroke-width: 2.6; fill: none; }
 svg.fig .tan { stroke: var(--ink-blue); stroke-width: 2.2; fill: none; stroke-dasharray: 7 5; }
 svg.fig .step { stroke: var(--maroon-ink); stroke-width: 2.8; fill: none; }
 svg.fig text { fill: var(--ink-2); font: 600 13px var(--ui); }
-svg.fig .lbl { fill: var(--ink); font: italic 16px var(--read); }
+svg.fig .lbl { fill: var(--ink); font: italic 16px var(--serif); }
 svg.fig.big { max-height: 30em; }
 /* a figure in columns: heading, typeset formula, small drawing, typeset value (math stays real MathJax) */
 .figcols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.2em; text-align: center; }
@@ -1707,6 +1709,9 @@ html.printing .pg-read li { break-inside: avoid; }
   .pg-lab.pg-grow { grid-template-rows: minmax(var(--pg-h), auto) 24em auto; }
   .pg-lab.pg-grow .pg-insp, .pg-lab.pg-grow.pg-stick .pg-stage { position: relative; top: auto; }   /* the Inspector sits below here: a sticky stage would slide down behind it as the page scrolls */
 }
+@media (max-height: 600px) {   /* a phone held sideways: keep the pictures at full height and let them scroll, not squeezed into the short window */
+  .pg-lab.pg-grow.pg-stick .pg-stage { position: relative; top: auto; height: var(--pg-h); }
+}
 @media (max-width: 760px) {
   .pg-lab.pg-grow .pg-insp, .pg-lab.pg-grow.pg-stick .pg-stage { position: static; height: auto; top: auto; }   /* top: some labs set position: relative inline on the stage, which would keep the sticky offset and cover the rail */
   .pg-lab.pg-grow .pg-insp { align-self: stretch; max-height: none; }
@@ -1942,7 +1947,7 @@ html.printing .pg-read li { break-inside: avoid; }
     <p>The Texas A&amp;M University name and logo, and the product names and logos of the tools shown in the notes, belong to their owners. They are used only to identify the university and the tools; their use does not mean endorsement, and they are not covered by the licenses above.</p>
 
     <h2>Software</h2>
-    <p>The site runs on open-source software, each under its own license: <a href="https://pyodide.org/">Pyodide</a> (MPL 2.0) with <a href="https://numpy.org/">NumPy</a>, <a href="https://scipy.org/">SciPy</a> and <a href="https://scikit-learn.org/">scikit-learn</a> (BSD 3-Clause), <a href="https://matplotlib.org/">Matplotlib</a> (Matplotlib License) and their dependencies; <a href="https://www.mathjax.org/">MathJax</a> (Apache 2.0); <a href="https://highlightjs.org/">highlight.js</a> (BSD 3-Clause); logo shapes from <a href="https://simpleicons.org/">Simple Icons</a> (CC0). The fonts Oswald, Open Sans, Source Serif 4 and JetBrains Mono come from <a href="https://fonts.google.com/">Google Fonts</a> (SIL Open Font License).</p>
+    <p>The site runs on open-source software, each under its own license: <a href="https://pyodide.org/">Pyodide</a> (MPL 2.0) with <a href="https://numpy.org/">NumPy</a>, <a href="https://scipy.org/">SciPy</a> and <a href="https://scikit-learn.org/">scikit-learn</a> (BSD 3-Clause), <a href="https://matplotlib.org/">Matplotlib</a> (Matplotlib License) and their dependencies; <a href="https://www.mathjax.org/">MathJax</a> (Apache 2.0); <a href="https://highlightjs.org/">highlight.js</a> (BSD 3-Clause); logo shapes from <a href="https://simpleicons.org/">Simple Icons</a> (CC0). The fonts Noto Sans, Oswald, Open Sans, Source Serif 4 and JetBrains Mono come from <a href="https://fonts.google.com/">Google Fonts</a> (SIL Open Font License).</p>
 
     <h2>Image credits</h2>
     <div id="creditList"><p class="sub">Loading…</p></div>
@@ -2100,7 +2105,7 @@ ready: [ ..., '4.11' ]</pre>
     d.id = 'newVer'; d.setAttribute('role', 'status');
     d.style.cssText = 'position:fixed;left:50%;bottom:4.2em;transform:translateX(-50%);z-index:9999;display:flex;gap:.7em;align-items:center;width:max-content;max-width:calc(100vw - 1.5em);box-sizing:border-box;' +
       'padding:.5em .6em .5em 1em;border-radius:2em;background:var(--surface);color:var(--ink);border:1px solid var(--line);' +
-      'box-shadow:0 4px 18px rgba(0,0,0,.18);font:500 .9rem "Open Sans",system-ui,sans-serif';
+      'box-shadow:0 4px 18px rgba(0,0,0,.18);font:500 .9rem var(--ui)';
     d.innerHTML = '<span>A newer version of the notes is ready.</span>' +
       '<button type="button" class="btn primary" style="padding:.25em .9em">Reload</button>' +
       '<button type="button" aria-label="Dismiss" style="border:0;background:none;color:var(--ink-2);font-size:1.2em;cursor:pointer;padding:0 .3em">&times;</button>';

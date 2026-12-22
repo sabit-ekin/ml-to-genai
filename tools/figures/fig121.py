@@ -204,7 +204,7 @@ g.append(arrow(280, y - 15, 306, y - 4) + arrow(280, y + 15, 306, y + 4))
 g.append(box(308, y, 72, 24, 'z = μ + σε', 'pf') + arrow(382, y, 396, y))
 g.append(tri(398, y, 34, 52, False, 'pf') + text(415, y + 4.5, 'g', 'sm', 'middle') + arrow(434, y, 448, y))
 g.append(thumb(452, y - 17, xh, cls=c) + text(469, y + 32, 'x̂', 'sm', 'middle'))
-g.append('</g>' + text(500, y - 8, 'loss: rebuild x,', 'sm') + text(500, y + 9, 'keep z near N(0, I)', 'sm'))
+g.append('</g>' + text(490, y - 8, 'loss: rebuild x,', 'sm') + text(490, y + 9, 'keep z near N(0, I)', 'sm'))
 # GAN row
 y = 158; c = 'p-orange'
 zf = rng6.standard_normal(2); fake = decode('vae', zf)
@@ -221,7 +221,7 @@ g.append(arrow(312, y - 25, 340, y - 6) + arrow(312, y + 25, 340, y + 6))
 g.append(tri(342, y, 34, 52, True, 'pf') + text(359, y + 4.5, 'D', 'sm', 'middle') + arrow(378, y, 392, y))
 g.append(f'<path class="pf" d="M432,{y-22} L470,{y} L432,{y+22} L394,{y} z"/>' + text(432, y - 1, 'real or', 'sm', 'middle') + text(432, y + 11, 'fake?', 'sm', 'middle'))
 g.append(f'<path class="ps" d="M432,{y+22} L432,{y+40} L191,{y+40} L191,{y+15}" style="fill:none;stroke-dasharray:4 3"/>')
-g.append('</g>' + text(500, y - 8, 'D learns to tell them apart,', 'sm') + text(500, y + 9, 'G learns to fool D', 'sm'))
+g.append('</g>' + text(490, y - 8, 'D learns to tell them apart,', 'sm') + text(490, y + 9, 'G learns to fool D', 'sm'))
 # diffusion row
 y = 264; c = 'p-teal'
 eps = rng6.standard_normal((8, 8)); x0s = x0 * 2 - 1
@@ -236,7 +236,7 @@ for i, ab in enumerate(abar):
     if i < 3:
         g.append(arrow(xx + 40, y - 9, xx + 78, y - 9) + arrow(xx + 78, y + 9, xx + 40, y + 9, 'ps', None, 9).replace('class="ps"', 'class="ps" style="stroke-dasharray:4 3"'))
 g.append(text(276, y - 30, 'add noise (fixed) →', 'sm', 'middle') + text(276, y + 44, '← remove noise (learned)', 'sm', 'middle'))
-g.append('</g>' + text(500, y - 8, 'generate: start from noise,', 'sm') + text(500, y + 9, 'denoise step by step', 'sm'))
+g.append('</g>' + text(490, y - 8, 'generate: start from noise,', 'sm') + text(490, y + 9, 'denoise step by step', 'sm'))
 g.append('</svg>'); out['threefam'] = ''.join(g)
 
 # ---------------- 7. the deck's pictures, redrawn: a latent space, and decoding a grid of it ----------------
