@@ -62,7 +62,9 @@
   PG.onTheme = cb => {
     const mq = matchMedia('(prefers-color-scheme: dark)'), mo = new MutationObserver(cb);
     mq.addEventListener('change', cb); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-    return () => { mq.removeEventListener('change', cb); mo.disconnect(); };
+    const fs = document.fonts && document.fonts.addEventListener ? document.fonts : null;   // a canvas has to be painted again when its font arrives
+    if (fs) fs.addEventListener('loadingdone', cb);
+    return () => { if (fs) fs.removeEventListener('loadingdone', cb); mq.removeEventListener('change', cb); mo.disconnect(); };
   };
 
   /* ---------- numbers ---------- */

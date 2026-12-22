@@ -22,7 +22,7 @@
   const f1 = n => +n.toFixed(1);
   const dot = (x, y, r, c, i) => `<circle class="pop" style="--i:${i}" cx="${f1(x)}" cy="${f1(y)}" r="${r}" fill="${v(c)}" stroke="${HALO}" stroke-width="1.2"/>`;
   const box = (x, y, r, c, i) => `<rect class="pop" style="--i:${i}" x="${f1(x - r)}" y="${f1(y - r)}" width="${2 * r}" height="${2 * r}" rx="1" fill="${v(c)}" stroke="${HALO}" stroke-width="1.2"/>`;
-  const tx = (x, y, t, size, fill, extra) => `<text x="${f1(x)}" y="${f1(y)}" font-size="${size}" fill="${fill}" font-family="Open Sans, Arial, sans-serif"${extra ? ' ' + extra : ''}>${t}</text>`;
+  const tx = (x, y, t, size, fill, extra) => `<text x="${f1(x)}" y="${f1(y)}" font-size="${size}" fill="${fill}" font-family="Noto UI, Open Sans, Arial, sans-serif"${extra ? ' ' + extra : ''}>${t}</text>`;
   const pd = p => 'M' + p.map(q => f1(q[0]) + ' ' + f1(q[1])).join('L');
   const draw = (d, c, w, extra) => `<path class="an" pathLength="1" d="${d}" fill="none" stroke="${v(c)}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"${extra ? ' ' + extra : ''}/>`;
   const gauss = (mu, sg, amp, base) => { const p = []; for (let x = 6; x <= 154; x += 2) p.push([x, base - amp * Math.exp(-0.5 * ((x - mu) / sg) ** 2)]); return p; };

@@ -230,7 +230,7 @@ html.slides .c9dep-msg { height: 4.7em; font-size: .8em; }
           out += `<circle cx="${sx(R.What[j][i]).toFixed(1)}" cy="${y}" r="2.6" style="fill:${dead ? 'var(--p-rose)' : 'var(--p-blue)'}"/>`;
         });
       });
-      out += `<text class="sm" x="${X0}" y="297">hollow: float weight · filled: quantized · ticks: the levels this channel can use</text>`;
+      out += `<text class="sm" x="${X0}" y="297">hollow: float weight · filled: quantized · ticks: its levels</text>`;
       svg.innerHTML = out;
       $('[data-o=f]').textContent = pct(floatAcc); $('[data-o=q]').textContent = pct(R.acc);
       $('[data-o=z]').textContent = R.zeros + ' / ' + R.total;
