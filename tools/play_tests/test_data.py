@@ -124,6 +124,24 @@ out = {{X: b.X, y: b.y, G, knn: G.concat(b.X.slice(0, 5)).map(x => k.proba(x)), 
     assert np.allclose(r["qda"], QuadraticDiscriminantAnalysis(reg_param=0).fit(X, y).predict_proba(G), atol=1e-6)
 
 
+def test_row_order_and_groups(js):
+    """A series read top to bottom (x = 'row') keeps its order and never a random sample; a group column comes back by row."""
+    rows = [f"2024-01-{i + 1:02d},{(i * 7) % 11 + 0.5}" for i in range(20)]
+    text = "day,load\n" + "\n".join(rows[:5] + ["2024-02-01,NA"] + rows[5:])
+    r = js(f"out = A.build(A.parse({json.dumps(text)}), {{kind: 'target', label: 1, x: 'row', maxRows: 12}})")
+    assert "error" not in r, r
+    assert r["raw"]["t"] == [(i * 7) % 11 + 0.5 for i in range(12)], r["raw"]["t"]
+    assert r["raw"]["x"] == [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13] and r["axes"][0]["name"] == "row number", r["raw"]["x"]
+    assert any("skipped" in n for n in r["notes"]) and any("in order" in n for n in r["notes"]), r["notes"]
+    text = "grp,score,y\n" + "\n".join(["a,0.1,0", "b,0.9,1", "a,0.7,1", "b,0.2,0", ",0.5,1", "a,0.4,0"])
+    r = js(f"out = A.build(A.parse({json.dumps(text)}), {{kind: 'target', label: 2, x: 1, group: 0}})")
+    assert r["group"]["levels"] == ["a", "b"] and r["group"]["g"] == [0, 1, 0, 1, 0] and r["group"]["counts"] == [3, 2], r.get("group")
+    assert r["raw"]["x"] == [0.1, 0.9, 0.7, 0.2, 0.4] and r["raw"]["t"] == [0, 1, 1, 0, 0], r["raw"]
+    for spec, word in [("group: 1", "already used"), ("group: 2", "already used")]:
+        e = js(f"out = A.build(A.parse({json.dumps(text)}), {{kind: 'target', label: 2, x: 1, {spec}}})")
+        assert word in e.get("error", ""), (spec, e)
+
+
 def test_points_and_target_kinds(js):
     """No-label points (clustering, dimensionality reduction) and a numeric target (regression), with the
     standardized full table that labs working in more than two dimensions use."""

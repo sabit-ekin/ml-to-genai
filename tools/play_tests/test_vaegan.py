@@ -1,0 +1,227 @@
+"""VAE and GAN lab (site/js/play/vaegan-algo.js, on top of generative-algo.js): the KL term against numerical integration,
+the reconstruction and the whole forward pass against NumPy, every VAE gradient block against central differences of a
+NumPy loss, the generator's gradient against central differences with the discriminator frozen, the coverage rule, the best
+discriminator against a numerical maximizer and the Jensen-Shannon identity, and the claims the lab's text makes."""
+import json
+import numpy as np
+from scipy.integrate import quad
+from scipy.optimize import minimize_scalar
+from scipy.special import expit, softmax, xlogy   # noqa: F401
+from scipy.stats import norm, multivariate_normal
+from sklearn.datasets import load_digits
+from sklearn.neighbors import NearestNeighbors
+
+SETUP = "const bank = A.epsBank(200, 5); const lean = q => { const o = Object.assign({}, q); delete o.codes; return o; };"
+
+
+def np_forward(P, x):
+    """a dense network with SiLU hidden layers and a linear output, from the lab's weights"""
+    h = np.asarray(x, float)
+    for i, (w, b) in enumerate(P):
+        h = w @ h + b
+        if i < len(P) - 1:
+            h = h * expit(h)
+    return h
+
+
+def np_loss(E, D, x, eps, beta):
+    e = np_forward(E, x)
+    mu, lv = e[:2], e[2:]
+    p = expit(np_forward(D, mu + np.exp(lv / 2) * eps))
+    return -np.sum(xlogy(x, p) + xlogy(1 - x, 1 - p)) + beta * 0.5 * np.sum(mu ** 2 + np.exp(lv) - 1 - lv)
+
+
+def nets(r, key):
+    return [(np.array(w).reshape(len(b), -1), np.array(b)) for w, b in zip(r[key]["W"], r[key]["b"])]
+
+
+def test_kl_closed_form_and_integration(js):
+    assert abs(js("out = A.kl([1], [2 * Math.log(2)])") - 1.306853) < 1e-6
+    for mu, sd in ((1, 2), (-0.7, 0.3), (2.5, 1), (0, 0.05)):
+        q, p = norm(mu, sd), norm(0, 1)
+        ref = quad(lambda t: q.pdf(t) * (q.logpdf(t) - p.logpdf(t)), mu - 12 * sd, mu + 12 * sd, epsabs=1e-12, limit=200)[0]
+        assert abs(js(f"out = A.kl([{mu}], [{2 * np.log(sd)!r}])") - ref) < 1e-8, (mu, sd, ref)
+    r = js("out = [A.kl([0, 0], [0, 0]), A.klDims([1, -2], [0.5, -1]), A.kl([1, -2], [0.5, -1])]")
+    assert r[0] == 0 and abs(sum(r[1]) - r[2]) < 1e-12
+
+
+def test_reconstruction_and_data(js):
+    d = load_digits()
+    r = js("out = { x: A.Xte.map(x => [...x]), y: A.yte, tr: A.Xtr.map(x => [...x]), ty: A.ytr, mean: [...A.MEAN], recMean: A.REC_MEAN, floor: A.REC_FLOOR }")
+    X, tr = np.array(r["x"]), np.array(r["tr"])
+    pool = {(tuple(np.round(im * 16).astype(int)), int(t)) for im, t in zip(d.data / 16, d.target)}
+    assert len(X) == 200 and len(tr) == 1000 and all((tuple(np.round(im * 16).astype(int)), t) in pool for im, t in zip(np.vstack([X, tr]), r["y"] + r["ty"]))
+    m = tr.mean(0)
+    q = np.clip(m, 1e-9, 1 - 1e-9)
+    assert np.allclose(m, r["mean"]) and abs(-np.mean(np.sum(xlogy(X, q) + xlogy(1 - X, 1 - q), 1)) - r["recMean"]) < 1e-9
+    assert abs(-np.mean(np.sum(xlogy(X, X) + xlogy(1 - X, 1 - X), 1)) - r["floor"]) < 1e-6   # the lab clips p to [1e-9, 1 - 1e-9]
+    a = np.random.default_rng(1).normal(0, 4, 64)
+    p = expit(a)
+    ref = -np.sum(xlogy(X[3], p) + xlogy(1 - X[3], 1 - p))
+    assert abs(js(f"out = A.recon(A.Xte[3], {json.dumps(a.tolist())})") - ref) < 1e-9
+    # nearest training digit against scikit-learn
+    img = 0.5 * (X[10] + X[150])
+    dist, idx = NearestNeighbors(n_neighbors=1).fit(tr).kneighbors([img])
+    n = js("out = A.nearest(A.lerp(A.Xte[10], A.Xte[150], 0.5))")
+    assert abs(n["d"] - dist[0, 0]) < 1e-9 and n["y"] == r["ty"][idx[0, 0]]
+
+
+def test_vae_gradients_every_block(js):
+    rng = np.random.default_rng(3)
+    for beta, hidden in ((1, "[48, 24]"), (0, "[9]"), (64, "[12, 7]")):
+        r = js(f"""const v = A.vae({{ seed: 4, beta: {beta}, hidden: {hidden} }}); for (let i = 0; i < 30; i++) v.step();
+          const x = A.Xte[42], eps = [0.7, -1.3], L = v.lossAt(x, eps, true), P = n => ({{ W: n.W.map(w => [...w]), b: n.b.map(w => [...w]), gW: n.gW.map(w => [...w]), gb: n.gb.map(w => [...w]) }});
+          out = {{ E: P(v.E), D: P(v.Dn), x: [...x], loss: L.loss, z: L.z, mu: L.mu, sd: L.sd }};""")
+        E, D, x, eps = nets(r, "E"), nets(r, "D"), np.array(r["x"]), np.array([0.7, -1.3])
+        assert abs(np_loss(E, D, x, eps, beta) - r["loss"]) < 1e-9 * max(1, abs(r["loss"]))
+        assert np.allclose(r["z"], np.array(r["mu"]) + np.array(r["sd"]) * eps)
+        for net, P in (("E", E), ("D", D)):
+            for l, (w, b) in enumerate(P):
+                for arr, g in ((w, np.array(r[net]["gW"][l]).reshape(w.shape)), (b, np.array(r[net]["gb"][l]))):
+                    big = np.argsort(-np.abs(g).ravel())[:3]                     # the three largest entries and five random ones
+                    for k in np.concatenate([big, rng.integers(0, arr.size, 5)]):
+                        i, h = np.unravel_index(k, arr.shape), 1e-5
+                        old = arr[i]
+                        arr[i] = old + h; up = np_loss(E, D, x, eps, beta)
+                        arr[i] = old - h; dn = np_loss(E, D, x, eps, beta)
+                        arr[i] = old
+                        assert abs((up - dn) / (2 * h) - g[i]) < 1e-5 * max(1, abs(g[i])), (beta, net, l, i, (up - dn) / (2 * h), g[i])
+
+
+def test_mean_over_pixels_is_beta_64(js):
+    # averaging the 64 pixels with beta = 1 gives 1/64 of the loss, and so of every gradient, at beta = 64
+    r = js("const f = b => { const v = A.vae({ seed: 2, beta: b }); const L = v.lossAt(A.Xte[7], [0.4, 0.9], false); return L; }; const L = f(64); out = [L.loss, L.rec, L.kl];")
+    assert abs((r[1] / 64 + r[2]) - r[0] / 64) < 1e-12
+
+
+def test_training_and_beta_claims(js):
+    r = js(SETUP + """out = {};
+      for (const b of [0, 0.1, 0.5, 1, 2, 3, 4, 64]) out[b] = (b === 1 || b === 0 || b === 4 ? [1, 2, 3, 4, 5] : [1]).map(s => {
+        const v = A.vae({ seed: s, beta: b }), e0 = lean(v.evaluate(A.Xte, bank)); while (v.ep < A.VAE.open) v.epoch();
+        const q = v.evaluate(A.Xte, bank); return { l0: e0.loss, sp: A.spread(q.codes), rec: q.rec, kl: q.kl, loss: q.loss, ne: q.nelbo }; });
+      out.mean = A.REC_MEAN;""")
+    for b, runs in r.items():
+        if b == "mean":
+            continue
+        assert all(q["loss"] < q["l0"] for q in runs), (b, runs)                      # training lowers the held-out objective
+    one = {float(b): runs[0] for b, runs in r.items() if b != "mean"}
+    bs = sorted(one)
+    assert all(one[a]["kl"] > one[b]["kl"] - 0.01 for a, b in zip(bs, bs[1:])) and all(one[a]["rec"] < one[b]["rec"] + 0.05 for a, b in zip(bs, bs[1:])), one
+    assert min(one, key=lambda b: one[b]["ne"]) == 1, one                             # the lab's own run: beta = 1 has the best bound
+    for q in r["4"] + r["3"] + r["64"]:                                               # collapse: no information, one average image
+        assert q["kl"] < 0.05 and abs(q["rec"] - r["mean"]) < 0.1 and q["sp"] < 0.1, q
+    for q0, q1, q4 in zip(r["0"], r["1"], r["4"]):                                    # the guessing game's answers, 5 seeds
+        assert q0["sp"] / q1["sp"] > 1.5 and q4["sp"] / q1["sp"] < 0.5
+    assert 0.5 < one[0.5]["sp"] / one[1]["sp"] < 1.5
+    assert js("out = [A.spreadWord(0.1), A.spreadWord(1), A.spreadWord(3)]") == ["collapse", "same", "spread"]
+
+
+def test_slices_do_not_change_the_result(js):
+    r = js(SETUP + "const a = A.vae({ seed: 1 }), b = A.vae({ seed: 1 }); a.epoch(); a.epoch(); for (let i = 0; i < 100; i++) b.step(); out = [a.ep, b.ep, a.evaluate(A.Xte, bank).loss, b.evaluate(A.Xte, bank).loss];")
+    assert r[0] == r[1] == 2 and r[2] == r[3], r
+
+
+def test_generator_losses(js):
+    r = js("out = A.lossesAt(A.logit(0.01))")
+    assert abs(r["ns"]["slope"] + 0.99) < 1e-12 and abs(r["mm"]["slope"] + 0.01) < 1e-12 and abs(r["ratio"] - 99) < 1e-9, r
+    for a in (-6, -0.4, 0, 3):
+        r, h = js(f"out = [A.lossesAt({a}), A.lossesAt({a} + 1e-5), A.lossesAt({a} - 1e-5)]"), 1e-5
+        D = expit(a)
+        assert abs(r[0]["ns"]["loss"] + np.log(D)) < 1e-9 and abs(r[0]["mm"]["loss"] - np.log1p(-D)) < 1e-9 and abs(r[0]["lossD"] + np.log1p(-D)) < 1e-9
+        for k in ("ns", "mm"):
+            assert abs((r[1][k]["loss"] - r[2][k]["loss"]) / (2 * h) - r[0][k]["slope"]) < 1e-6
+
+
+def test_generator_step_freezes_the_discriminator(js):
+    # dLoss_G/dw by central differences through G and the frozen D, for every block of G and both losses
+    r = js("""out = {};
+      for (const loss of ['ns', 'mm']) {
+        const run = A.ganRun({ loss, lrG: 1e-3, lrD: 3e-3, kD: 1, seed: 3 }); run.advance(60); const g = run.g, z = [0.6, -0.8];
+        const L = () => { const q = A.lossesAt(g.D.forward(g.G.forward(z))[0]); return q[loss].loss; };
+        g.G.zero(); g.D.zero(); const x = g.gen(z), e = g.genGrad(x); g.G.forward(z); g.G.backward(e.grad);
+        const errs = g.G.params().map(([w, d]) => { let m = 0; for (let i = 0; i < w.length; i += Math.max(1, w.length >> 4)) { const o = w[i]; w[i] = o + 1e-5; const u = L(); w[i] = o - 1e-5; const l = L(); w[i] = o; m = Math.max(m, Math.abs((u - l) / 2e-5 - d[i])); } return m; });
+        const before = JSON.stringify(g.D.W.concat(g.D.b).map(w => [...w])), dg = g.D.gW.flatMap(w => [...w]).every(v => v === 0); g.G.zero(); g.gStep();
+        out[loss] = { errs, same: before === JSON.stringify(g.D.W.concat(g.D.b).map(w => [...w])), dg };
+      }""")
+    for k in ("ns", "mm"):
+        assert max(r[k]["errs"]) < 1e-5 and r[k]["same"] and r[k]["dg"], r
+
+
+def test_coverage_rule(js):
+    r = js("""const C = A.CENTERS, all = C.flatMap(c => Array(10).fill(c)), one = Array(80).fill(C[2]);
+      const at = n => Array(n).fill(C[0]).concat(Array(100 - n).fill([0, 0])), off = d => [[1.5 + d, 0]];
+      out = { all: A.cover(all), one: A.cover(one), two: A.cover(at(2)), low: A.cover(at(1)), in: A.cover(off(0.2399)).covered, out: A.cover(off(0.2401)).covered, mid: A.cover([[0, 0]]) };""")
+    assert r["all"]["covered"] == 8 and r["all"]["near"] == 1 and r["one"]["covered"] == 1 and r["one"]["on"].index(True) == 2
+    assert r["two"]["covered"] == 1 and r["low"]["covered"] == 0 and r["in"] == 1 and r["out"] == 0 and r["mid"]["near"] == 0
+
+
+def test_best_discriminator(js):
+    P, Q = norm(-1, 0.6), norm(1.8, 1)
+    for x in (-3, -1, 0.16, 1, 2.5):
+        p, q = P.pdf(x), Q.pdf(x)
+        best = minimize_scalar(lambda d: -(p * np.log(d) + q * np.log1p(-d)), bounds=(1e-9, 1 - 1e-9), method="bounded", options={"xatol": 1e-12}).x
+        assert abs(js(f"out = A.dStar({p!r}, {q!r})") - best) < 1e-4, x
+    assert abs(js("out = A.dStar(0.3, 0.1)") - 0.75) < 1e-15
+    # p_g = p_data: D = 1/2 everywhere, the value is -log 4, so the lab's discriminator loss is log 4
+    r = js("const q = A.lossesAt(0); out = [A.dStar(0.2, 0.2), q.lossD + A.softplus(0)]")
+    assert r[0] == 0.5 and abs(r[1] - np.log(4)) < 1e-12
+    v = quad(lambda x: P.pdf(x) * np.log(P.pdf(x) / (P.pdf(x) + Q.pdf(x))) + Q.pdf(x) * np.log(Q.pdf(x) / (P.pdf(x) + Q.pdf(x))), -5, 6.5, limit=200)[0]
+    m = lambda x: (P.pdf(x) + Q.pdf(x)) / 2
+    js_div = quad(lambda x: 0.5 * P.pdf(x) * np.log(P.pdf(x) / m(x)) + 0.5 * Q.pdf(x) * np.log(Q.pdf(x) / m(x)), -5, 6.5, limit=200)[0]
+    assert abs(v - (-np.log(4) + 2 * js_div)) < 1e-6
+
+
+def test_densities(js):
+    C = np.array(js("out = A.CENTERS"))
+    for x in ([1.5, 0], [1.1, 1.0], [0.2, -1.4]):
+        ref = np.mean([multivariate_normal(c, 0.08 ** 2 * np.eye(2)).pdf(x) for c in C])
+        assert abs(js(f"out = A.pData({x})") - ref) < 1e-9 * max(1, ref)
+        ref = np.mean([multivariate_normal(c, 0.15 ** 2 * np.eye(2)).pdf(x) for c in C])
+        assert abs(js(f"out = A.kde(A.CENTERS, 0.15, {x})") - ref) < 1e-9 * max(1, ref)
+
+
+def test_snapshots_replay_the_run(js):
+    r = js("""const run = A.ganRun({ loss: 'ns', lrG: 1e-3, lrD: 3e-3, kD: 1, seed: 5 }); run.advance(130); const z = [0.3, 1.1];
+      const live = run.g.gen(z), n = run.snaps.length; run.advance(20); const s = run.show(n); const cont = run.see.gen(z), now = run.g.gen(z);
+      const two = A.ganRun({ loss: 'ns', lrG: 1e-3, lrD: 3e-3, kD: 1, seed: 5 }); two.advance(150);
+      out = { n, last: run.snaps.length, it: s.it, cont, now, two: two.g.gen(z), live };""")
+    assert r["n"] == 6 and r["last"] == 7 and r["it"] == 150 and r["cont"] == r["now"] == r["two"] and r["live"] != r["now"], r
+
+
+def test_preset_claims(js):
+    # ten seeds, 3,000 generator steps each: exactly what the presets' notes and the text say
+    out = {k: js(f"out = []; for (let s = 1; s <= 10; s++) {{ const r = A.ganRun(Object.assign({{ seed: s }}, A.PRESETS.{k})); r.advance(3000); out.push([40, 120].map(i => [r.snaps[i].covered, r.snaps[i].near])); }}") for k in ("even", "strong", "stall", "chase")}
+    end = {k: [q[1] for q in v] for k, v in out.items()}
+    start = {k: [q[0] for q in v] for k, v in out.items()}
+    assert sum(c == 8 for c, _ in end["even"]) == 9 and min(c for c, _ in end["even"]) == 7 and end["even"][0][0] == 8, end["even"]
+    few = [(c, n) for c, n in end["strong"] if c <= 4]
+    assert len(few) == 8 and min(c for c, _ in few) == 2 and min(n for _, n in few) >= 0.74 and end["strong"][0][0] == 3, end["strong"]
+    # same strong discriminator: after 1,000 steps the minimax generator has at most 16% of its samples near a cluster, the other at least 51%
+    assert max(n for _, n in start["stall"]) < 0.165 and min(n for _, n in start["strong"]) > 0.505, (start["stall"], start["strong"])
+    assert sum(c <= 2 for c, _ in end["chase"]) == 9 and max(n for _, n in end["chase"]) < 0.35, end["chase"]
+    assert js("out = [3, 4, 6, 7].map(A.modeWord)") == ["few", "some", "some", "most"]
+
+
+def test_things_to_try_claims(js):
+    # the lab as it opens (start 1, digits P = 30 and Q = 3): what "Things to try" says the reader will see
+    r = js(SETUP + """const at = b => { const v = A.vae({ seed: 1, beta: b }); while (v.ep < A.VAE.open) v.step(); const e = v.evaluate(A.Xte, bank); return { v, e }; };
+      const one = at(1), zero = at(0), four = at(4), mid = A.lerp(one.e.codes[30].mu, one.e.codes[3].mu, 0.5), far = (a, b) => Math.max(...a.map((q, i) => Math.abs(q - b[i])));
+      out = { rec: [one, zero, four].map(q => q.e.rec), kl: [one, zero, four].map(q => q.e.kl), sp: [one, zero, four].map(q => A.spread(q.e.codes)), y: [A.yte[30], A.yte[3]],
+        d: [A.nearest(one.v.decode(mid)).d, A.nearest(A.lerp(A.Xte[30], A.Xte[3], 0.5)).d], same: far([...four.v.decode([-2, 0])], [...four.v.decode([2, 0])]), mean: A.REC_MEAN,
+        run: ['even', 'strong', 'chase', 'stall'].map(k => { const r = A.ganRun(Object.assign({ seed: 1 }, A.PRESETS[k])); r.advance(3000); return [40, 120].map(i => [r.snaps[i].covered, r.snaps[i].near, r.snaps[i].lossD]); }) };""")
+    assert r["y"] == [7, 4] and 0 < r["rec"][0] - r["rec"][1] < 2 and r["kl"][1] > 6 * r["kl"][0] and r["sp"][1] > 2 * r["sp"][0], r
+    assert abs(r["rec"][2] - r["mean"]) < 0.1 and abs(r["mean"] - 27.2) < 0.05 and r["kl"][2] < 0.005 and r["same"] < 0.1, r
+    assert [round(q, 2) for q in r["d"]] == [1.21, 1.66], r["d"]
+    even, strong, chase, stall = r["run"]
+    assert even[1][0] == 8 and strong[1][0] == 3 and strong[1][1] > even[1][1], r["run"]
+    assert chase[1][0] == 0 and abs(chase[1][2] - np.log(4)) < 0.03, chase
+    assert stall[0][1] < 0.2 and stall[1][0] > strong[1][0], stall
+
+
+def test_no_nan_at_the_ends(js):
+    r = js(SETUP + """const bad = [], ok = (n, o) => { for (const k in o) if (typeof o[k] === 'number' && !isFinite(o[k])) bad.push(n + ' ' + k); };
+      for (const b of [0, 64]) { const v = A.vae({ seed: 1, beta: b }); while (v.ep < A.VAE.cap) v.epoch(); const q = v.evaluate(A.Xte, bank); ok('beta ' + b, lean(q)); if (!q.codes.every(c => c.mu.concat(c.sd, [c.rec, c.kl]).every(isFinite))) bad.push('codes ' + b); if (![...v.decode([40, -40])].every(isFinite)) bad.push('decode'); }
+      for (const loss of ['ns', 'mm']) for (const lrG of [1e-4, 2e-2]) for (const lrD of [1e-4, 2e-2]) for (const kD of [1, 5]) { const n = [loss, lrG, lrD, kD].join(' '), r = A.ganRun({ loss, lrG, lrD, kD, seed: 1 }); r.advance(800); r.snaps.forEach(s => ok(n, { a: s.lossD, b: s.lossG, c: s.dReal, d: s.dFake, e: s.near })); r.show(32); if (!r.samples.every(x => x.every(isFinite))) bad.push(n); }
+      for (const a of [-800, 0, 800]) { const q = A.lossesAt(a); ok('a ' + a, { d: q.D, l: q.lossD, n: q.ns.loss, m: q.mm.loss }); }
+      out = { bad, zero: String(A.dStar(0, 0)), empty: A.cover([[9, 9]]).covered };""")
+    assert r["bad"] == [] and r["zero"] == "NaN" and r["empty"] == 0, r

@@ -7,7 +7,7 @@ way, with the formula and the current numbers. `classify.js` is the reference la
 ## Files of one lab
 | file | what it holds |
 |---|---|
-| `js/play/catalog.js` | the gallery card (title, blurb, methods, notes sections, thumbnail). `ready: true` shows it. |
+| `js/play/catalog.js` | the gallery card (title, blurb, methods, notes sections, thumbnail). `ready: true` shows it. Optional loads before the lab's own files: `uses` (kit parts), `scripts` (a section's widget file whose math the lab reuses) and `algos` (another lab's `-algo.js`). |
 | `js/play/<slug>-algo.js` | the algorithms, **pure** (no DOM, no `window`), UMD like `classify-algo.js`: in node `module.exports`, in the browser `window.PGA.<slug>`. Builds on `pgmath.js` (`window.PGM`). |
 | `js/play/<slug>.js` | the page: `PG.register('<slug>', (body, api) => { …; return { destroy() {} }; })` |
 | `tools/play_tests/test_<slug>.py` | checks of the algorithms against closed forms, NumPy, SciPy or scikit-learn; run with `uv run tools/check_playgrounds.py <slug>` |

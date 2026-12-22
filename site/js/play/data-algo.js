@@ -9,7 +9,9 @@
                                 spec.kind: 'class' (default: a label with 2 to maxClasses classes),
                                 'points' (no answer: spec.label = -1 for none, or a column only to color groups),
                                 'target' (regression: spec.label = the number to predict, drawn as the vertical
-                                axis, against spec.x or its first principal component 'pca')
+                                axis, against spec.x or its first principal component 'pca'; spec.x = 'row' uses the
+                                row number, for a series in order; spec.group = a column of 2 to 8 groups).
+                                'target' also returns raw { x, t } (own units) and group { name, levels, counts, g }
                                 full = { Z, names }: every number column of the rows used, standardized (mean 0,
                                 variance 1), for labs that work in more than two dimensions
      toCSV(header, rows)      → text
@@ -239,9 +241,13 @@
     const tg = cols[spec.label];
     if (!tg) return { error: 'Choose the column that holds the number to predict.' };
     if (!tg.numeric) return { error: `“${tg.name}” holds text, not numbers, so it cannot be predicted by regression.` };
-    const usePca = spec.x === 'pca';
-    const feats = usePca ? cols.filter(c => c.numeric && c.i !== tg.i).map(c => c.i) : [spec.x];
-    if (!usePca) {
+    const usePca = spec.x === 'pca', useRow = spec.x === 'row';   // 'row': the row number, for a series read top to bottom
+    const feats = usePca ? cols.filter(c => c.numeric && c.i !== tg.i).map(c => c.i) : useRow ? [] : [spec.x];
+    const grp = spec.group != null && spec.group >= 0 ? cols[spec.group] : null;
+    if (grp && (grp.i === tg.i || grp.i === spec.x)) return { error: `“${grp.name}” is already used; choose another column for the group.` };
+    if (grp && grp.unique < 2) return { error: `“${grp.name}” has only one value; a comparison needs at least two groups.` };
+    if (useRow) { /* nothing to check: the row number always works */ }
+    else if (!usePca) {
       const c = cols[spec.x];
       if (!c) return { error: 'Choose the column for the horizontal axis.' };
       if (!c.numeric) return { error: `“${c.name}” holds text, not numbers, so it cannot be an axis.` };
@@ -250,13 +256,16 @@
     let bad = 0; const R = [], T = [], S = [];
     t.rows.forEach((r, ri) => {
       const v = r[tg.i], z = feats.map(j => (isNum(r[j]) ? +r[j] : NaN));
-      if (!isNum(v) || z.some(Number.isNaN)) { bad++; return; }
-      R.push(z); T.push(+v); S.push(ri);
+      if (!isNum(v) || z.some(Number.isNaN) || (grp && isMissing(r[grp.i]))) { bad++; return; }
+      R.push(useRow ? [ri + 1] : z); T.push(+v); S.push(ri);
     });
     if (bad) notes.push(`${bad} row${bad === 1 ? '' : 's'} with a missing or non-numeric value ${bad === 1 ? 'was' : 'were'} skipped.`);
     if (R.length < 3) return { error: 'Fewer than 3 usable rows: regression needs more points.' };
     let idx = R.map((_, i) => i); const from = idx.length;
-    if (from > maxRows) {
+    if (from > maxRows && useRow) {
+      idx = idx.slice(0, maxRows);   // a series keeps its order and has no gaps: the first rows, not a random sample
+      notes.push(`The table has ${from} usable rows; the first ${maxRows} are used, in order.`);
+    } else if (from > maxRows) {
       const rnd = M.rng(spec.seed || 1);
       for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
       idx = idx.slice(0, maxRows).sort((a, b) => a - b);
@@ -270,7 +279,7 @@
       if (live.length < 2) return { error: 'A principal component needs at least two number columns that vary.' };
       pca = pca2(Z.map(r => live.map(j => r[j])), live.map(j => cols[feats[j]].name));
       xs = pca.scores.map(r => r[0]); xname = `PC1 of the other columns (${(100 * pca.explained[0]).toFixed(0)}% of their variance)`;
-    } else { xs = idx.map(i => R[i][0]); xname = cols[spec.x].name; }
+    } else { xs = idx.map(i => R[i][0]); xname = useRow ? 'row number' : cols[spec.x].name; }
     const ts = idx.map(i => T[i]);
     const axis = (v, name) => { const lo = Math.min(...v), hi = Math.max(...v); if (!(hi - lo > 1e-12)) return null; const a = 1.8 / (hi - lo); return { name, a, b: -a * (lo + hi) / 2, lo, hi }; };
     const ax = axis(xs, xname), at = axis(ts, tg.name);
@@ -278,7 +287,16 @@
     if (!at) return { error: `“${tg.name}” has the same value in every row: there is nothing to predict.` };
     const X = xs.map((v, i) => [ax.a * v + ax.b, at.a * ts[i] + at.b]);
     const rowsUsed = idx.map(i => S[i]);
-    return { X, y: X.map(() => 0), rows: rowsUsed, classes: [], counts: [], target: true, axes: [ax, at], scale: 'each', pca, full: fullOf(t, cols, rowsUsed, [tg.i]), report: { rows: t.rows.length, usable: from, used: X.length }, notes };
+    // raw: the numbers in their own units, row by row; group: { name, levels, counts, g } (g = index of each row's level)
+    let group = null;
+    if (grp) {
+      const levels = [...new Set(rowsUsed.map(r => t.rows[r][grp.i]))];
+      if (levels.length < 2) return { error: `The usable rows hold only one value of “${grp.name}”; a comparison needs at least two groups.` };
+      if (levels.length > 8) return { error: `“${grp.name}” has ${levels.length} different values. Choose a column with at most 8 groups.` };
+      const g = rowsUsed.map(r => levels.indexOf(t.rows[r][grp.i]));
+      group = { name: grp.name, levels, counts: levels.map((_, k) => g.filter(v => v === k).length), g };
+    }
+    return { X, y: group ? group.g.slice() : X.map(() => 0), rows: rowsUsed, raw: { x: xs, t: ts }, group, classes: [], counts: [], target: true, axes: [ax, at], scale: 'each', pca, full: fullOf(t, cols, rowsUsed, [tg.i]), report: { rows: t.rows.length, usable: from, used: X.length }, notes };
   }
   // from the box back to the column's own units
   const unscale = (ax, s) => (s - ax.b) / ax.a;
