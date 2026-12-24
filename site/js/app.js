@@ -159,10 +159,20 @@
   /* ===== router ===== */
   const VIEWS = ['home', 'lecture', 'playgrounds', 'play', 'lab', 'glossary', 'references', 'resources', 'review', 'icons', 'license', 'guide', 'vote', 'feedback'];
   async function route() {
-    const h = location.hash || '#home';
+    // "#/lecture-…" is the same address as "#lecture-…": giscus keeps the part after # in a discussion's link only when it starts with "/"
+    const h = (location.hash || '#home').replace(/^#\//, '#');
     let m;
     closeMenus();
-    if ((m = h.match(/^#lecture-(\d+)(?:-(\d+))?(-slides)?$/))) { await showSection(+m[1], m[2] ? +m[2] : 0, !!m[3]); return; }
+    // an optional "/unit-id" opens one subsection, or one slide: the links in comments (js/feedback.js) use it
+    if ((m = h.match(/^#lecture-(\d+)(?:-(\d+))?(-slides)?(?:\/([\w.-]+))?$/))) {
+      if (m[4] || h !== location.hash) history.replaceState(null, '', h.split('/')[0]);   // the address then names the section, as everywhere else
+      // in the notes, 'jump' keeps showSection from going back to the slide you came from (see takeJump)
+      if (m[4] && !m[3]) try { sessionStorage.setItem('jump', m[4]); } catch (e) { /* ignore */ }
+      await showSection(+m[1], m[2] ? +m[2] : 0, !!m[3]);
+      if (m[4]) { takeJump(); openUnit(m[4]); }
+      return;
+    }
+    if (h !== (location.hash || '#home')) history.replaceState(null, '', h);
     if ((m = h.match(/^#vote-([\w-]+)$/))) { setView('vote'); startVote(m[1]); return; }
     if ((m = h.match(/^#review-(\d+)$/))) { setView('review'); renderReview(+m[1]); return; }
     if ((m = h.match(/^#play-([\w-]+)(?:\?(.*))?$/))) { setView('play'); renderPlay(m[1], m[2] || ''); return; }
@@ -215,6 +225,28 @@
     let id = null;
     try { id = sessionStorage.getItem('jump'); sessionStorage.removeItem('jump'); } catch (e) { /* ignore */ }
     return (id && units.find(u => u.dataset.id === id)) || null;
+  }
+  // Open one unit of the section on screen: its slide, or its place in the notes (again once the math is typeset, which
+  // moves the page, unless the reader has scrolled meanwhile). An id that is not in this section leaves its start open.
+  function openUnit(id) {
+    const k = units.findIndex(u => u.dataset.id === id), u = units[k];
+    if (view !== 'lecture' || !u) return;
+    if (slides) { show(k, 'all'); return; }
+    let y = null;
+    const go = () => { if (slides || !u.isConnected || (y !== null && Math.abs(scrollY - y) > 4)) return; setTopBars(); u.scrollIntoView(); y = scrollY; };
+    const pid = lecN; let n = 0;
+    setTimeout(function wait() {
+      if (lecN !== pid || slides) return;
+      if (!n) go();
+      if ($('chap').dataset.typeset === pid) requestAnimationFrame(go); else if (++n < 100) setTimeout(wait, 100);
+    }, 120);
+  }
+  // Where a unit is, for a comment on it (js/feedback.js): its names, notes or slides, and the address that opens it.
+  function unitPlace(u) {
+    const secName = sec ? `${sec.pid} ${sec.title}` : '', d = u.dataset;
+    const name = !d.no || d.level === '1' ? '' : `${d.no} ${u.classList.contains('py') ? 'Python (self-study): ' : ''}${d.title || ''}`;
+    const k = units.filter(x => !x.classList.contains('wb')).indexOf(u) + 1;   // pages added in class are not in anyone else's deck
+    return { place: [secName, name].filter(Boolean).join(' › ') || d.title || '', view: slides ? `slides, slide ${k}` : 'notes', hash: (sec ? secHash(sec, slides).slice(1) : 'home') + '/' + d.id };
   }
   async function showSection(n, m, asSlides) {
     const c = chByN(n);
@@ -593,7 +625,7 @@
     initWidgets(chap);
     mathReady().then(mj => mj.typesetPromise([chap])).then(() => { markLongMath(chap); chap.dataset.typeset = lecN; Ink.redrawAll(); redrawIn(chap); }).catch(() => {});
     Ink.attach(units);
-    Feedback.attach(units.filter(u => !u.classList.contains('wb') && !u.classList.contains('chopen')), c ? { n: c.n, title: c.title } : { n: 0, title: '' });
+    Feedback.attach(units.filter(u => !u.classList.contains('wb') && !u.classList.contains('chopen')), c ? { n: c.n, title: c.title } : { n: 0, title: '' }, unitPlace);
     const last = units[units.length - 1];
     if (last && s && s.ready) {
       const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting && !slides) { Progress.mark('read', s.pid); io.disconnect(); } }), { threshold: 0.3 });

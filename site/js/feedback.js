@@ -23,7 +23,9 @@
     docs: {},           // uid -> items[]
     answers: {},        // key -> {text, resolved, ts}
     names: {},
-    listeners: [], panelUnit: null, lecture: null, loaded: false
+    listeners: [], panelUnit: null, lecture: null, loaded: false,
+    placeOf: null,      // unit element -> { place, view, hash }, from app.js
+    sel: null           // the text last selected on the page: { text, unit }
   };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const when = ts => { const d = new Date(ts); return isNaN(d) ? '' : d.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
@@ -109,6 +111,11 @@
       <div class="fb-head"><div><div class="fb-k">Questions &amp; comments</div><div class="fb-t"></div></div><button class="btn" data-close aria-label="Close">✕</button></div>
       <div class="fb-scope"><label><input type="radio" name="fbscope" value="unit" checked> This section</label><label><input type="radio" name="fbscope" value="lec"> Whole lecture</label></div>
       <div class="fb-note"></div>
+      <div class="fb-loc" hidden>
+        <div class="fb-lt"><b>You are at</b> <span class="fb-lp"></span><div class="fb-lq" hidden></div></div>
+        <button class="btn" type="button" data-loc>Copy my location</button>
+        <div class="fb-ls" role="status"></div>
+      </div>
       <div class="fb-list" aria-live="polite"></div>
       <div class="fb-gisc giscus" hidden></div>
       <form class="fb-form">
@@ -122,6 +129,7 @@
       </form>`;
     document.body.appendChild(panel);
     panel.querySelector('[data-close]').onclick = close;
+    panel.querySelector('[data-loc]').onclick = copyPlace;
     panel.querySelectorAll('[name=fbscope]').forEach(r => (r.onchange = renderPanel));
     panel.querySelector('form').addEventListener('submit', async e => {
       e.preventDefault();
@@ -141,7 +149,7 @@
   }
   // A lecture unit, or a page of the site (Resources, a playground lab, a mixed review…): ctx = { id, title, lec, page }
   function open(unitEl) {
-    openCtx({ id: unitEl.dataset.id, title: unitEl.dataset.title || '', lec: S.lecture ? S.lecture.n : 0, page: false });
+    openCtx({ id: unitEl.dataset.id, title: unitEl.dataset.title || '', lec: S.lecture ? S.lecture.n : 0, page: false, el: unitEl });
   }
   function openCtx(ctx) {
     ensurePanel();
@@ -154,14 +162,79 @@
     if (!useGiscus()) setTimeout(() => panel.querySelector('#fbText').focus(), 50);
   }
 
+  /* ---------- where a comment is made (instructor, Dec 2026) ----------
+     A new discussion opens with the readable place, notes or slides, and a link to that spot. giscus writes that text
+     once, with the first comment, so "Copy my location" gives a line that any later comment can carry too. */
+  function placeNow(ctx) {
+    if (ctx.where) return Object.assign({ view: '' }, ctx.where());
+    if (ctx.el && S.placeOf) return ctx.el.isConnected || !ctx.last ? (ctx.last = S.placeOf(ctx.el)) : ctx.last;   // the panel can stay open after its section is left
+    const h = ctx.id.replace(/^page:/, '').replace(/^pg:/, 'play-'), now = location.hash.slice(1);
+    return { place: ctx.title, view: '', hash: now.split('?')[0] === h ? now : h };   // a lab's address also holds its settings
+  }
+  // always the public address, also when the site is previewed on this computer
+  const siteURL = () => (location.origin + location.pathname).replace(/^http:\/\/(localhost|127\.0\.0\.1):\d+\//, 'https://sabit-ekin.github.io/ml-to-genai/').replace(/index\.html$/, '');
+  const md = t => t.replace(/[\\`*_<>[\]#|~$]/g, '\\$&').replace(/@/g, '@\u200b');   // plain text in Markdown; no @mentions
+  function giscusPlace(ctx) {
+    const p = placeNow(ctx), hash = p.hash.split('?')[0];
+    return {
+      description: '**Where:** ' + md(p.place) + (p.view ? ' (opened from the ' + p.view + ')' : ''),
+      backLink: siteURL() + (hash ? '#/' + hash.replace(/^\//, '') : '')   // "#/": giscus drops any other # part (see route() in app.js)
+    };
+  }
+  const selFor = ctx => (S.sel && (ctx.page || S.sel.unit === ctx.id) ? S.sel.text : '');
+  function renderPlace() {
+    const box = panel && panel.querySelector('.fb-loc');
+    if (!box || panel.hidden || !S.panelUnit) return;
+    const p = placeNow(S.panelUnit), q = selFor(S.panelUnit), qe = box.querySelector('.fb-lq');
+    box.querySelector('.fb-lp').textContent = p.place + (p.view ? ' (' + p.view + ')' : '');
+    qe.textContent = q; qe.hidden = !q;
+    box.querySelector('.fb-ls').textContent = 'Paste it into your comment to show exactly where you are. ' + (q ? 'It includes the text you selected.' : 'Select a sentence on the page first to include it.');
+  }
+  function copyPlace() {
+    const p = placeNow(S.panelUnit), q = selFor(S.panelUnit), st = panel.querySelector('.fb-ls');
+    const text = '**Where:** [' + md(p.place) + '](' + siteURL() + (p.hash ? '#' + p.hash : '') + ')' + (p.view ? ' (' + p.view + ')' : '') + '\n\n' + (q ? '> ' + md(q) + '\n\n' : '');
+    const ok = () => { st.textContent = 'Copied. Now paste it into your comment.'; };
+    const no = () => {   // no clipboard access: show the line to copy by hand
+      st.textContent = 'Copy this line into your comment:';
+      const ta = document.createElement('textarea');
+      ta.readOnly = true; ta.rows = 3; ta.value = text; ta.setAttribute('aria-label', 'My location');
+      st.appendChild(ta); ta.select();
+    };
+    try { navigator.clipboard.writeText(text).then(ok, no); } catch (e) { no(); }
+  }
+  // Remember the selected text: a tap on the button or in the panel can clear the selection itself.
+  const IN_PANEL = '.fb-panel, .fb-btn, [data-p="ask"]';
+  document.addEventListener('selectionchange', () => {
+    const s = getSelection(), n = s && s.anchorNode, el = n && (n.nodeType === 1 ? n : n.parentElement);
+    if (!el || s.isCollapsed || el.closest(IN_PANEL)) return;
+    const t = s.toString().replace(/\s+/g, ' ').trim(), u = el.closest('.unit');
+    if (!t) return;
+    S.sel = { text: t.length > 300 ? t.slice(0, 299) + '…' : t, unit: u ? u.dataset.id : '' };
+    renderPlace();
+  });
+  document.addEventListener('pointerdown', e => {
+    if (S.sel && !(e.target.closest && e.target.closest(IN_PANEL))) { S.sel = null; renderPlace(); }
+  }, true);
+
+  window.addEventListener('hashchange', () => { S.sel = null; setTimeout(renderPlace, 50); });   // another page: that text is no longer on screen
+
   /* ---------- giscus (GitHub Discussions) ---------- */
   // the course page and the atlas page share one rule: data-theme when the student picked a theme, else the system setting
   const sysDark = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : { matches: false };
   const gTheme = () => (document.documentElement.dataset.theme || (sysDark.matches ? 'dark' : 'light')) === 'dark' ? 'dark' : 'light';
-  function loadGiscus(term) {
-    const box = panel.querySelector('.fb-gisc');
-    if (S.gTerm === term && box.querySelector('iframe')) return;
+  function loadGiscus(ctx) {
+    const box = panel.querySelector('.fb-gisc'), term = ctx.id, at = giscusPlace(ctx), f = box.querySelector('iframe');
+    // the same thread again, perhaps from the slides instead of the notes: update the place, keep a comment being typed
+    if (S.gTerm === term && f) { f.contentWindow.postMessage({ giscus: { setConfig: at } }, 'https://giscus.app'); return; }
     S.gTerm = term; box.innerHTML = '';
+    // client.js reads the place from these two tags when it runs, and takes the first match in the page
+    document.querySelectorAll('meta[data-fb]').forEach(m => m.remove());
+    [['og:description', 'property', at.description], ['giscus:backlink', 'name', at.backLink]].forEach(([k, attr, v]) => {
+      const m = document.createElement('meta'); m.setAttribute(attr, k); m.content = v; m.dataset.fb = ''; document.head.prepend(m);
+    });
+    // Signing in on GitHub returns to the page address + "#" + this id: the same spot, not the home page
+    const hash = placeNow(ctx).hash, addr = location.hash;
+    if (hash) box.id = hash; else box.removeAttribute('id');
     const s = document.createElement('script');
     s.src = 'https://giscus.app/client.js'; s.async = true; s.crossOrigin = 'anonymous';
     Object.entries({
@@ -169,6 +242,11 @@
       mapping: 'specific', term, strict: '1', 'reactions-enabled': '1', 'emit-metadata': '0',
       'input-position': 'top', theme: gTheme(), lang: 'en'
     }).forEach(([k, v]) => s.setAttribute('data-' + k, v));
+    s.onload = () => {
+      if (location.hash !== addr && !location.hash) history.replaceState(null, '', addr);   // after a sign-in, client.js cleans the address and drops the # part
+      if (S.gTerm !== term) return;
+      box.removeAttribute('id'); document.querySelectorAll('meta[data-fb]').forEach(m => m.remove());
+    };
     box.appendChild(s);
   }
   // keep the thread in the site's light or dark theme
@@ -183,7 +261,8 @@
     panel.querySelector('.fb-gisc').hidden = false;
     panel.querySelector('.fb-note').innerHTML = 'Questions and answers are public, in the course\'s <a href="' + DISCUSSIONS + '" target="_blank" rel="noopener">GitHub Discussions</a>. Sign in with GitHub to post; anyone can read.'
       + (GISCUS.privateUrl ? ' <a href="' + esc(GISCUS.privateUrl) + '" target="_blank" rel="noopener">Prefer to ask privately?</a>' : '');
-    loadGiscus(S.panelUnit.id);
+    panel.querySelector('.fb-loc').hidden = false; renderPlace();
+    loadGiscus(S.panelUnit);
   }
   function close() { if (panel) panel.hidden = true; }
 
@@ -227,8 +306,8 @@
   }
 
   /* ---------- section buttons ---------- */
-  function attach(units, lecture) {
-    S.lecture = lecture;
+  function attach(units, lecture, placeOf) {
+    S.lecture = lecture; S.placeOf = placeOf || null;
     units.forEach(u => {
       if (u.querySelector('.fb-btn')) return;
       const b = document.createElement('button');
@@ -276,7 +355,7 @@
     const f = host.querySelector('.fb-filters');
     if (useGiscus()) {
       f.innerHTML = ''; host.querySelector('.fb-all').innerHTML = '';
-      host.querySelector('.fb-sum').innerHTML = 'Students\' questions and comments are in the course\'s <a href="' + DISCUSSIONS + '" target="_blank" rel="noopener">GitHub Discussions</a>, one discussion per section or page, titled with its id (for example c04-s02-… or page:resources). GitHub notifies you of new comments; answer, mark answers and moderate there.';
+      host.querySelector('.fb-sum').innerHTML = 'Students\' questions and comments are in the course\'s <a href="' + DISCUSSIONS + '" target="_blank" rel="noopener">GitHub Discussions</a>, one discussion per section or page, titled with its id (for example c04-s02-… or page:resources). The first lines of a discussion say where it was opened: the section and subsection, notes or slides, and a link to that spot. GitHub notifies you of new comments; answer, mark answers and moderate there.';
       return;
     }
     if (!f.dataset.built) {
