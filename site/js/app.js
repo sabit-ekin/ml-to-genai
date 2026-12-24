@@ -1144,6 +1144,10 @@
   document.addEventListener('click', closeMenus);
 
   /* ===== print & save ===== */
+  // made at the start, so that both pictures are loaded by the time the browser's own Print command needs them
+  const slideLogos = document.createElement('div');
+  slideLogos.className = 'slidelogos';
+  slideLogos.innerHTML = '<img src="img/tamu-box.png" alt="Texas A&amp;M University" width="31" height="28"><img src="img/logo-icon.svg" alt="" width="28" height="28">';
   // Set the page up for printing (synchronously, so it also works from the browser's own Print command)
   // and return a function that puts it back.
   function preparePrint(kind) {
@@ -1203,6 +1207,9 @@
       im.style.cssText = `position:absolute;left:${c.style.left || 0};top:${c.style.top || 0};margin:0!important;grid-area:auto!important;max-width:none;width:${c.style.width};height:${c.style.height};pointer-events:none;z-index:5`;
       c.after(im); c.classList.add('print-hide'); inkPics.push([c, im]);
     });
+    // the two corner logos, on every printed slide (on screen they are one background on the slide area); put in before
+    // slides are copied below, so that the copies carry them too
+    const logos = kind === 'slides' ? units.map(u => { const d = slideLogos.cloneNode(true); u.appendChild(d); return d; }) : [];
     // On screen a Practice slide shows one card at a time. Printed as slides, the whole question list would be
     // cut off at the bottom of one 16:9 page, so each question gets a page of its own (copies of the slide,
     // removed again afterward). A page grows instead of clipping when a question and its solution are long.
@@ -1246,6 +1253,7 @@
       pw.forEach(i => { try { i.afterPrint && i.afterPrint(); } catch (e) { /* ignore */ } });
       pzClones.forEach(c => c.remove());
       pzOrig.forEach(([u, lis, foot, txt]) => { u.classList.remove('pz-pslide'); lis.forEach(li => li.classList.remove('pz-phide')); if (foot) foot.textContent = txt; });
+      logos.forEach(d => d.remove());
       inkPics.forEach(([c, im]) => { im.remove(); c.classList.remove('print-hide'); });
       inked.forEach(u => u.classList.remove('print-asis'));
       root.classList.remove('printing', 'print-margins', 'print-side', 'print-slides', 'print-flow', 'print-blocks', 'print-no-ink', 'print-no-code', 'print-solutions');
