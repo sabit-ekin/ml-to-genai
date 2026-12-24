@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:ital,wght@0,400;0,600;0,700;0,800;1,400&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;1,8..60,400&family=JetBrains+Mono:wght@400;600&display=swap">
-<link rel="stylesheet" href="fonts.css?v=202612232230">
+<link rel="stylesheet" href="fonts.css?v=202612232234">
 <script>
   window.MathJax = { loader: { load: ['[tex]/html', '[tex]/boldsymbol'] }, tex: { packages: { '[+]': ['html', 'boldsymbol'] }, inlineMath: [['\\(', '\\)']] }, svg: { fontCache: 'global' }, options: { enableMenu: false } };
 </script>
@@ -881,6 +881,9 @@ html:not(.slides) .spill.fold.tools:is(.dock-l, .dock-r) .psep { display: none; 
 .spill .pstyle [data-w] i { width: 24px; border-radius: 99px; display: block; background: var(--c); }
 .spill .pmenu.pstyle [data-l] { width: 70px; }
 .spill .pstyle [data-l] svg { width: 48px; height: 10px; stroke: var(--c); stroke-width: 3; }
+.spill .pmenu.pstyle [data-e] { width: auto; padding: 0 12px; font: 600 13px var(--ui); white-space: nowrap; }
+.spill .pstyle.er [data-w] i { border-radius: 50%; background: none; border: 1.6px solid currentColor; }
+.spill .pmenu.pstyle.er [data-w] { width: 56px; height: 56px; }
 .spill .pstyle.hl [data-w] i { border-radius: 3px; opacity: .7; }
 .spill .pdock { white-space: nowrap; display: flex; align-items: center; gap: 2px; margin-top: 4px; padding: 6px 4px 2px; border-top: 1px solid var(--pill-sep); font: 600 12px var(--ui); }
 .spill .pdock > span { opacity: .7; margin: 0 6px 0 4px; }
@@ -1001,7 +1004,8 @@ html.slides.fs .chap { border-radius: 0; box-shadow: none; }
 html.slides .ink-layer { max-width: 100%; max-height: 100%; }
 .ink-layer { position: absolute; left: 0; top: 0; pointer-events: none;   /* in the notes it reaches over the margins (sizeLayer in ink.js) */ z-index: 5; touch-action: auto; }
 html.inking .ink-layer { pointer-events: auto; touch-action: none; cursor: crosshair; }
-html[data-ink-tool="eraser"] .ink-layer { cursor: cell; }
+html[data-ink-tool="eraser"] .ink-layer { cursor: var(--er-pointer, cell); }   /* a ring as large as the eraser (ink.js) */
+.er-ring { position: fixed; z-index: 28; pointer-events: none; box-sizing: border-box; border: 1.3px solid #222; border-radius: 50%; box-shadow: 0 0 0 1px #fff, inset 0 0 0 1px #fff; }
 html[data-ink-tool="laser"] .ink-layer { cursor: none; }
 .laser-layer { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; pointer-events: none; z-index: 28; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }
@@ -2115,7 +2119,7 @@ ready: [ ..., '4.11' ]</pre>
 <div class="spot" id="spot" hidden></div>
 <div class="timer" id="timer" hidden title="Click to stop"></div>
 
-<script>window.SITE_VERSION = "202612232230";</script>
+<script>window.SITE_VERSION = "202612232234";</script>
 <script>
 /* New-version check. GitHub Pages lets browsers keep this page for 10 minutes, so right after a publish a visit
    can still load the old version. publish-site.sh writes version.json; it is fetched past every cache. If it is
@@ -2157,18 +2161,18 @@ ready: [ ..., '4.11' ]</pre>
   });
 })();
 </script>
-<script src="js/gd-lib.js?v=202612232230"></script>
-<script src="js/ink-shapes.js?v=202612232230"></script>
-<script src="js/ink.js?v=202612232230"></script>
-<script src="js/icons-data.js?v=202612232230"></script>
-<script src="js/code.js?v=202612232230"></script>
-<script src="js/widgets-gd.js?v=202612232230"></script>
-<script src="js/practice.js?v=202612232230"></script>
-<script src="js/sims.js?v=202612232230"></script>
-<script src="js/logo-data.js?v=202612232230"></script>
-<script src="js/logos.js?v=202612232230"></script>
-<script src="js/feedback.js?v=202612232230"></script>
-<script src="js/course-plan.js?v=202612232230"></script>
-<script src="js/app.js?v=202612232230"></script>
-<script src="js/home-inside.js?v=202612232230"></script>
+<script src="js/gd-lib.js?v=202612232234"></script>
+<script src="js/ink-shapes.js?v=202612232234"></script>
+<script src="js/ink.js?v=202612232234"></script>
+<script src="js/icons-data.js?v=202612232234"></script>
+<script src="js/code.js?v=202612232234"></script>
+<script src="js/widgets-gd.js?v=202612232234"></script>
+<script src="js/practice.js?v=202612232234"></script>
+<script src="js/sims.js?v=202612232234"></script>
+<script src="js/logo-data.js?v=202612232234"></script>
+<script src="js/logos.js?v=202612232234"></script>
+<script src="js/feedback.js?v=202612232234"></script>
+<script src="js/course-plan.js?v=202612232234"></script>
+<script src="js/app.js?v=202612232234"></script>
+<script src="js/home-inside.js?v=202612232234"></script>
 </body></html>
