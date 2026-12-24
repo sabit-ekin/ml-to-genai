@@ -1253,6 +1253,8 @@
     // (the section title starts page 1 and has a rule under it: leave it alone)
     const HEAD = 'h3.sub, .pyhead', shown = e => e.getClientRects().length && !e.matches('.ink-layer, .ink-print, .slidefoot, .speaker') && getComputedStyle(e).position !== 'absolute';
     const todo = [], moved = [];
+    // annotated notes are laid out wider than the paper and shrunk to fit it, so a page then holds more
+    const half = 500 * (root.classList.contains('print-margins') ? Math.max(1, (parseFloat(root.style.getPropertyValue('--print-all')) || 0) / 720) : 1);
     document.querySelectorAll('#chap .unit:not(.print-asis)').forEach(u => {
       const kids = [...u.children].filter(shown);
       // the screen's spacing: in a grid neighbors' margins add up, in plain blocks they would overlap and pen ink would drift
@@ -1266,7 +1268,7 @@
         const need = Math.round(r.top + (text ? Math.min(r.height, 80) : r.height) - h.getBoundingClientRect().bottom);
         // more than half a page, or a widget taller than a page right after a line or two of text: start a new page
         const big = kids.slice(i + 1).some(k => k.matches('.print-long') && k.getBoundingClientRect().top - r.top < 200);
-        if (need > 500 || big) { todo.push([h, 0]); return; }
+        if (need > half || big) { todo.push([h, 0]); return; }
         const gap = kids[i + 1].getBoundingClientRect().top - h.getBoundingClientRect().bottom;
         if (need > 0) todo.push([h, need, gap - parseFloat(getComputedStyle(kids[i + 1]).marginTop), parseFloat(getComputedStyle(h).paddingBottom)]);
       });
