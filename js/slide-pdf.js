@@ -28,14 +28,19 @@
     return css.join('\n');
   }
   // The page's own rules; those for print count here, on the screen, too.
-  const styles = () => [...document.querySelectorAll('style')].map(s => s.textContent).join('\n').replace(/@media print\b/g, '@media all').replace(/@page[^{]*\{[^}]*\}/g, '');
+  // live = as on the screen (js/snip.js): the print rules stay off, and nothing is caught halfway through an animation.
+  const styles = live => { const s = [...document.querySelectorAll('style')].map(x => x.textContent).join('\n'); return live ? s + '\n*,*::before,*::after{animation:none!important;transition:none!important}*{scrollbar-width:none!important}*::-webkit-scrollbar{display:none!important}' : s.replace(/@media print\b/g, '@media all').replace(/@page[^{]*\{[^}]*\}/g, ''); };
 
   // A copy of one slide inside copies of the elements around it, so that every rule still applies.
-  async function copy(u) {
-    const c = u.cloneNode(true), from = [...u.querySelectorAll('*')], to = [...c.querySelectorAll('*')], wait = [], drop = [];
+  // live = as it stands on the screen: every element around it keeps its own width and font size, and edge px are left free at the top and left.
+  // shell = the element without its contents.
+  async function copy(u, live, edge = 0, shell = false) {
+    const c = u.cloneNode(!shell), from = shell ? [] : [...u.querySelectorAll('*')], to = [...c.querySelectorAll('*')], wait = [], drop = [];
     from.forEach((e, i) => {
       const t = to[i], tag = e.localName;
       if (tag === 'script' || tag === 'iframe' || e.matches('.ink-layer, .ink-print')) { drop.push(t); return; }   // the pen ink is drawn in picture()
+      if (live && (e.scrollLeft || e.scrollTop) && tag !== 'textarea' && tag !== 'input') [...t.children].forEach(k => { k.style.position = 'relative'; k.style.left = -e.scrollLeft + 'px'; k.style.top = -e.scrollTop + 'px'; });
+      if (live && tag === 'a') { const s = getComputedStyle(e); t.style.color = s.color; t.style.textDecorationLine = s.textDecorationLine; }   // inside a picture nothing counts as a link
       if (tag === 'canvas') {
         const s = getComputedStyle(e);
         let d = ''; try { d = e.width && e.height ? e.toDataURL('image/png') : ''; } catch (err) { /* a canvas with foreign pixels */ }
@@ -49,8 +54,8 @@
         if (src && !src.startsWith('data:')) wait.push(embed(new URL(src, document.baseURI).href).then(d => { t.removeAttribute('xlink:href'); t.setAttribute('href', d); }).catch(() => {}));
       } else if (tag === 'input' && e.type === 'range') {   // Safari draws its own slider knob wrongly in a picture
         const s = getComputedStyle(e), w = e.offsetWidth, lo = +(e.min || 0), hi = +(e.max || 100), at = Math.round(7 + (hi > lo ? (e.value - lo) / (hi - lo) : 0) * (w - 14));
-        const col = s.accentColor && s.accentColor !== 'auto' ? s.accentColor : '#500000', k = document.createElement('span');
-        k.style.cssText = `display:${s.display === 'none' ? 'none' : 'inline-block'};flex:none;width:${w}px;height:${e.offsetHeight}px;margin:${s.margin};vertical-align:middle;grid-area:${s.gridArea};background:radial-gradient(circle at ${at}px 50%,${col} 6.5px,transparent 7px),linear-gradient(${col},${col}) 0 50%/${at}px 5px no-repeat,linear-gradient(#dcdcdc,#dcdcdc) 0 50%/100% 5px no-repeat`;
+        const col = s.accentColor && s.accentColor !== 'auto' ? s.accentColor : '#500000', k = document.createElement('span'), rail = live ? 'var(--line)' : '#dcdcdc';
+        k.style.cssText = `display:${s.display === 'none' ? 'none' : 'inline-block'};flex:none;width:${w}px;height:${e.offsetHeight}px;margin:${s.margin};vertical-align:middle;grid-area:${s.gridArea};background:radial-gradient(circle at ${at}px 50%,${col} 6.5px,transparent 7px),linear-gradient(${col},${col}) 0 50%/${at}px 5px no-repeat,linear-gradient(${rail},${rail}) 0 50%/100% 5px no-repeat`;
         t.replaceWith(k);
       } else if (tag === 'input') { t.setAttribute('value', e.value); if (e.checked) t.setAttribute('checked', ''); else t.removeAttribute('checked'); }
       else if (tag === 'textarea') t.textContent = e.value;
@@ -70,9 +75,15 @@
     });
     need(c);
     let top = c;
+    if (live) c.style.cssText += `;position:relative!important;inset:auto!important;margin:0!important;justify-self:start!important;transform:none!important;box-sizing:border-box!important;width:${u.offsetWidth}px!important;height:${u.offsetHeight}px!important;max-width:none!important;max-height:none!important`;
     for (let p = u.parentElement; p; p = p.parentElement) {
       const k = p.cloneNode(false);
-      if (p !== document.documentElement) k.style.cssText += ';display:block!important;position:static!important;margin:0!important;padding:0!important;border:0!important;transform:none!important;min-height:0!important;background:#fff!important;width:' + W + 'px!important;max-width:none!important';
+      if (live) {
+        const s = getComputedStyle(p), wide = p.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight), e = p === document.body ? edge : 0;
+        k.removeAttribute('hidden');
+        k.style.cssText += `;display:block!important;position:static!important;margin:0!important;justify-items:start!important;justify-self:start!important;align-content:normal!important;padding:${e}px 0 0 ${e}px!important;border:0!important;box-sizing:content-box!important;transform:none!important;overflow:visible!important;box-shadow:none!important;filter:none!important;min-height:0!important;height:auto!important;max-height:none!important;background:none!important;width:${wide}px!important;max-width:none!important;font-size:${s.fontSize}!important`;
+        k.setAttribute('data-around', '');
+      } else if (p !== document.documentElement) k.style.cssText += ';display:block!important;position:static!important;margin:0!important;padding:0!important;border:0!important;transform:none!important;min-height:0!important;background:#fff!important;width:' + W + 'px!important;max-width:none!important';
       else k.style.cssText += ';margin:0!important;padding:0!important;background:#fff!important;width:' + W + 'px!important';
       if (p === document.body) k.appendChild(defs);
       k.appendChild(top); top = k;
@@ -162,6 +173,7 @@
   }
 
   window.SlidePdf = {
+    parts: { styles, fonts, copy, plain, embed, XHTML, SVG },   // for js/snip.js
     async make(units, { scale = 2.5, title = 'Slides', progress = () => {}, stopped = () => false } = {}) {
       progress(0, units.length);
       const css = styles() + '\n' + (await fonts()), pages = [];

@@ -2149,9 +2149,10 @@
     er: {   // opened by the eraser's own button while the eraser is in use: the pill has no room for one more
       name: 'Eraser', erases: [['part', 'Part of a stroke'], ['whole', 'Whole strokes']],
       widths: [[10, 'Small'], [24, 'Medium'], [48, 'Large']]
-    }
+    },
+    laser: { name: 'Laser', colors: [['--laser-red', 'Red'], ['--laser-green', 'Green']] }   // opened by holding the laser's button, or with a right click
   };
-  const toolOf = k => (k === 'er' ? 'eraser' : k), styleBtn = k => q2(k === 'er' ? 'er' : k === 'hl' ? 'hlst' : 'penst');   // the pen and the pencil share one color button
+  const toolOf = k => (k === 'er' ? 'eraser' : k), styleBtn = k => q2(k === 'er' || k === 'laser' ? k : k === 'hl' ? 'hlst' : 'penst');   // the pen and the pencil share one color button
   /* ===== pen tools (their buttons are in the pill below, the same in the notes and the slides) ===== */
   Ink.init([], { mode: () => (slides ? 'slides' : 'notes'), onChange: syncDock, onSelect: (info, at) => selBar(info, at), onFlip: t => toast(t === 'eraser' ? 'Eraser. Double-tap again to go back' : INKS[t].name, 1600) });
   function syncDock() {
@@ -2268,17 +2269,17 @@
   function openStyle(k) {   // null = close it
     if (k && !pstyle.hidden && pstyle.dataset.for === k) k = null;
     pstyle.hidden = !k;
-    for (const x of ['pen', 'hl', 'er']) styleBtn(x).setAttribute('aria-expanded', String(!!k && styleBtn(x) === styleBtn(k)));
+    for (const x of ['pen', 'hl', 'er', 'laser']) styleBtn(x).setAttribute('aria-expanded', String(!!k && styleBtn(x) === styleBtn(k)));
     if (!k) return;
     pmenu.hidden = true; pstyle.dataset.for = k; pstyle.classList.toggle('hl', k === 'hl'); pstyle.classList.toggle('er', k === 'er');
     const use = () => { if (Ink.tool !== toolOf(k)) Ink.setTool(toolOf(k)); };
     use();
     const o = INKS[k];
-    pstyle.setAttribute('aria-label', o.erases ? 'What the eraser removes, and its size' : `${o.name} color and thickness`);
+    pstyle.setAttribute('aria-label', o.erases ? 'What the eraser removes, and its size' : `${o.name} color${o.widths ? ' and thickness' : ''}`);
     if (o.erases) pstyle.innerHTML = `<span>Eraser removes</span><div>${o.erases.map(([m, n]) => `<button data-e="${m}">${n}</button>`).join('')}</div>`
       + `<span>Size</span><div>${o.widths.map(([w, n]) => `<button data-w="${w}" aria-label="${n}" title="${n}"><i style="width:${w}px;height:${w}px"></i></button>`).join('')}</div>`;
     else pstyle.innerHTML = `<span>${o.name} color</span><div>${o.colors.map(([c, n]) => `<button data-k="${c}" aria-label="${n}" title="${n}" style="--c:var(${c})"><i></i></button>`).join('')}</div>`
-      + `<span>Thickness</span><div>${o.widths.map(([w, n]) => `<button data-w="${w}" aria-label="${n}" title="${n}"><i style="height:${k === 'hl' ? Math.round(w * 0.55) : w}px"></i></button>`).join('')}</div>`
+      + (o.widths ? `<span>Thickness</span><div>${o.widths.map(([w, n]) => `<button data-w="${w}" aria-label="${n}" title="${n}"><i style="height:${k === 'hl' ? Math.round(w * 0.55) : w}px"></i></button>`).join('')}</div>` : '')
       + (o.dashes ? `<span>Line</span><div>${o.dashes.map(([d, n, a]) => `<button data-l="${d}" aria-label="${n}" title="${n}"><svg viewBox="0 0 48 10" aria-hidden="true"><path d="M4 5H44" stroke-dasharray="${a}"/></svg></button>`).join('')}</div>` : '')
       + (o.note ? `<span>${o.note}</span>` : '');
     pstyle.querySelectorAll('button').forEach(b => (b.onclick = e => {
@@ -2316,6 +2317,7 @@
       name(b, `${o.name} color and thickness` + (c && w ? `: ${c[1].toLowerCase()}, ${w[1].toLowerCase()}` : ''));
     }
     q('pen').setAttribute('aria-pressed', String(t === 'pen')); q('pencil').setAttribute('aria-pressed', String(t === 'pencil')); pill.classList.toggle('w-pencil', Ink.writer === 'pencil'); q('hl').setAttribute('aria-pressed', String(t === 'hl')); q('er').setAttribute('aria-pressed', String(t === 'eraser')); q('laser').setAttribute('aria-pressed', String(t === 'laser')); q('sel').setAttribute('aria-pressed', String(t === 'select'));
+    q('laser').style.setProperty('--c', `var(${Ink.style('laser').color})`);
     name(q('er'), 'Eraser', t === 'eraser' ? 'Click again for the eraser’s size, or to erase whole strokes' : 'Eraser (E)');
     q('undo').disabled = !Ink.canUndo(); q('redo').disabled = !Ink.canRedo();
     if (q('bar')) q('bar').setAttribute('aria-pressed', String(document.querySelector('.lecbar').classList.contains('peek')));
@@ -2345,7 +2347,7 @@
     const pill = $('sPill'), room = innerHeight - (parseFloat(root.style.getPropertyValue('--topbars')) || 120);
     const want = pill.dataset.dock || 'b', at = 'lr'.includes(want) && (slides ? innerHeight < 674 : room < 528) ? 'b' : want;   // no room for a column
     DOCKS.forEach(x => pill.classList.toggle('dock-' + x, x === at));
-    pill.classList.toggle('fold', !slides && ('lr'.includes(at) ? room < 744 : innerWidth - (navDocked() ? 310 : 0) < 812));
+    pill.classList.toggle('fold', !slides && ('lr'.includes(at) ? room < 780 : innerWidth - (navDocked() ? 310 : 0) < 848));
     pill.classList.toggle('tools', !!Ink.tool);
   }
   function setDock(d) {
@@ -2387,7 +2389,7 @@
     wb: () => addWhiteboard(), wbdel: () => confirmClick(q2('wbdel'), Ink.count([units[cur]]) > 0, '', removeWhiteboard), hl: () => toggleTool('hl'), er: () => {   // first click: the eraser; second: its options; third: put away
       const open = !pstyle.hidden && pstyle.dataset.for === 'er';
       if (Ink.tool !== 'eraser') { openStyle(null); Ink.setTool('eraser'); } else if (open) { openStyle(null); Ink.setTool(null); } else openStyle('er');
-    }, sel: () => toggleTool('select'), laser: () => toggleTool('laser'), undo: () => Ink.undo(), redo: () => Ink.redo(), clr: clearInk, full: () => $('sFull').click(), theme: () => toggleTheme(), slidesview: () => $('mSlides').click(), notesview: () => { location.hash = $('mNotes').getAttribute('href'); },
+    }, sel: () => toggleTool('select'), snip: () => snip(), laser: () => toggleTool('laser'), undo: () => Ink.undo(), redo: () => Ink.redo(), clr: clearInk, full: () => $('sFull').click(), theme: () => toggleTheme(), slidesview: () => $('mSlides').click(), notesview: () => { location.hash = $('mNotes').getAttribute('href'); },
     more: () => { pmenu.hidden = !pmenu.hidden; pill.querySelector('[data-p="more"]').setAttribute('aria-expanded', String(!pmenu.hidden)); },
     // the slide's own question thread (the same one as its "Ask or comment" button in the notes); an added blank page uses the slide before it
     bar: () => { const b = document.querySelector('.lecbar'); const on = !b.classList.contains('peek'); b.classList.toggle('peek', on); b.classList.toggle('pin', on); if (!on) closeMenus(); },
@@ -2400,6 +2402,24 @@
   const q2 = k => pill.querySelector(`[data-p="${k}"]`);
   if (!root.requestFullscreen) q2('full').classList.add('sonly');   // iPhone: only the slides have a full-window view
   pill.querySelectorAll('[data-p]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); hidePillTip(); if (!b.matches('.pst, [data-p="er"]')) openStyle(null); pact[b.dataset.p](); syncPill(); }));
+  // Holding the laser button (or a right click on it) opens its colors; the click that ends the hold is swallowed.
+  (function holdLaser() {
+    const b = q2('laser'); let t = 0, held = false;
+    const open = () => { hidePillTip(); if (pstyle.hidden || pstyle.dataset.for !== 'laser') openStyle('laser'); };
+    b.addEventListener('pointerdown', e => { held = false; if (e.button === 0) { clearTimeout(t); t = setTimeout(() => { held = true; open(); }, 420); } });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(k => b.addEventListener(k, () => clearTimeout(t)));
+    b.addEventListener('click', e => { if (held) { held = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+    b.addEventListener('contextmenu', e => { e.preventDefault(); clearTimeout(t); open(); });
+  })();
+  // Copy part of the page as a picture (js/snip.js, with the picture maker of js/slide-pdf.js; both loaded on first use)
+  async function snip() {
+    openStyle(null); pmenu.hidden = true;
+    if (window.Snip) { if (Snip.on) { Snip.stop(); return; } }
+    else if (!await loadScript('js/slide-pdf.js') || !await loadScript('js/snip.js')) { toast('The copy tool could not be loaded. Check your connection.', 4000); return; }
+    const u = slides && units[cur], b = q2('snip'), place = sec && view === 'lecture' ? sec.pid + ' ' + sec.title + (u ? ' slide ' + (cur + 1) : '') : 'ML to Gen AI';
+    b.setAttribute('aria-pressed', 'true');
+    Snip.start({ whole: u && u.closest('.chap'), wholeName: u ? 'Whole slide' : 'Everything on screen', name: place.replace(/[^\w. -]+/g, ''), onEnd: () => b.setAttribute('aria-pressed', 'false') });
+  }
   // Hover (or keyboard focus) on a pill control shows its name in a label beside the pill, instead of the browser's slow tooltip.
   // The title moves to data-t while the label shows, and comes back after (the theme button rewrites its title, so read it fresh each time).
   const ptip = document.createElement('span'); ptip.className = 'ptip'; ptip.hidden = true; ptip.setAttribute('aria-hidden', 'true'); pill.appendChild(ptip);
@@ -2462,7 +2482,7 @@
   });
   const tool = n => { const b = document.querySelector(`#toolsMenu [data-tool="${n}"]`); if (b) b.click(); };
   const mact = { blank: () => tool('blank'), white: () => tool('white'), spot: () => tool('spot'), timer: () => tool('t2'),
-    print: () => { if (slides) document.querySelector('.lecbar').classList.add('peek'); $('psBtn').click(); }, top: () => hopTo(null), share: () => shareLink(), cite: () => copyCite(sec, 'text'), tour: () => Tour.start() };
+    print: () => { if (slides) document.querySelector('.lecbar').classList.add('peek'); $('psBtn').click(); }, top: () => hopTo(null), snip: () => snip(), share: () => shareLink(), cite: () => copyCite(sec, 'text'), tour: () => Tour.start() };
   const mconfirm = {
     wbdel: b => confirmClick(b, Ink.count([units[cur]]) > 0, 'Click again: delete page and drawing', removeWhiteboard),
     wbdelall: b => { const w = units.filter(u => u.classList.contains('wb')); return confirmClick(b, true, `Click again: delete ${w.length === 1 ? 'it' : 'all ' + w.length}${Ink.count(w) ? ' and the drawings' : ''}`, removeAllWhiteboards); }
@@ -2481,6 +2501,7 @@
     if (e.altKey) return;
     const k = e.key;
     if (k === '/' && !e.metaKey && !e.ctrlKey) { e.preventDefault(); openSearch(); return; }
+    if ((k === 'r' || k === 'R') && !e.metaKey && !e.ctrlKey && $('search').hidden) { e.preventDefault(); snip(); return; }   // on every page
     if (view !== 'lecture') return;
     if ((e.metaKey || e.ctrlKey) && /^[zy]$/i.test(k)) { e.preventDefault(); if (e.shiftKey || /y/i.test(k)) Ink.redo(); else Ink.undo(); return; }
     // the marks picked with the select tool; the browser keeps these keys when none are, or when text is selected
