@@ -120,7 +120,7 @@ html.slides .chap::after { content: ""; position: absolute; top: .8em; right: 1e
 .appbar .tamu img { height: 30px; width: auto; display: block; }
 .appbar .tamu .tb { display: none; }
 @media (max-width: 760px) { .appbar .tamu .tw { display: none; } .appbar .tamu .tb { display: block; } .appbar .tamu { padding-left: 10px; } }
-.appbar nav { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.appbar nav { display: flex; gap: 2px; }
 .appbar nav a { color: var(--on-maroon); opacity: .82; text-decoration: none; font: 600 14px var(--ui); padding: 8px 12px; border-radius: 4px; white-space: nowrap; }
 .appbar nav a:hover { opacity: 1; background: rgba(255,255,255,.08); }
 .appbar nav a[aria-current="page"] { opacity: 1; box-shadow: inset 0 -3px 0 var(--on-maroon); border-radius: 0; }
@@ -1077,19 +1077,37 @@ main.stagewrap { scroll-margin-top: 120px; }   /* "Skip to content" stops below 
 .appbar .theme-btn .i-sun, html.is-dark .appbar .theme-btn .i-moon, .spill .ptheme .i-sun, html.is-dark .spill .ptheme .i-moon { display: none; }
 html.is-dark .appbar .theme-btn .i-sun, html.is-dark .spill .ptheme .i-sun { display: block; }
 .appbar a:focus-visible, .appbar button:focus-visible { outline: 2px solid var(--on-maroon); outline-offset: 2px; }
-/* "New here?" starts the site tour (js/tour.js) from any page; only a "?" where the words do not fit: phones, and wide windows whose header holds the full row of links */
+/* "New here?" starts the site tour (js/tour.js) from any page; only a "?" where the words do not fit: phones, and windows just wide enough for the row of links */
 .appbar .help-btn { flex: none; height: 32px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 11px 0 8px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.3); color: var(--on-maroon); border-radius: 6px; font: 600 13px var(--ui); text-decoration: none; white-space: nowrap; }
 .appbar .help-btn:hover { background: rgba(255,255,255,.22); }
-@media (max-width: 760px), (min-width: 1320px) { .appbar .help-btn { width: 34px; padding: 0; } .appbar .help-btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+@media (max-width: 760px), (min-width: 1000px) and (max-width: 1139px) { .appbar .help-btn { width: 34px; padding: 0; } .appbar .help-btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 .appbar .nav-btn { display: none; flex: none; width: 34px; height: 32px; place-items: center; padding: 0; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.3); color: var(--on-maroon); border-radius: 6px; cursor: pointer; }
-/* ten nav links: tighter spacing from 1320px up (they fill the capped bar); below 1320px they no longer fit in one row, so they fold into the menu button
-   (instructor, Dec 2026: every link stays reachable instead of scrolling out of sight) */
-@media (min-width: 1320px) { .appbar-in { gap: 12px; } }
-@media (min-width: 1320px) and (max-width: 1399px) { .appbar nav a { padding: 8px 6px; } }   /* from 1400px the items keep 8px 12px, the same spacing as the AI Atlas page */
-@media (max-width: 1319px) {
-  .appbar-in { gap: 12px; }
+/* four links and "Library", which holds the pages that collect things from the whole course (instructor, Dec 2026: fewer tabs). From 1000px up they stand in one
+   row and Library opens a list; below that everything folds into the menu button, with the Library pages listed under their name. The AI Atlas page has the same rules. */
+.appbar .lib-btn { display: flex; align-items: center; gap: 4px; color: var(--on-maroon); opacity: .82; background: none; border: 0; border-radius: 4px; padding: 8px 12px; font: 600 14px var(--ui); white-space: nowrap; cursor: pointer; }
+.appbar .lib-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.appbar .lib-btn:hover, .appbar .lib.open .lib-btn { opacity: 1; background: rgba(255,255,255,.08); }
+.appbar .lib.open .lib-btn svg { transform: rotate(180deg); }
+.appbar .lib-h { display: none; }
+@media (min-width: 1000px) {
+  .appbar .lib { position: relative; }
+  .appbar .lib:has([aria-current="page"]) .lib-btn { opacity: 1; box-shadow: inset 0 -3px 0 var(--on-maroon); border-radius: 0; }
+  .appbar .lib-menu { display: none; position: absolute; top: calc(100% + 6px); left: 0; min-width: 190px; padding: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 30px rgba(0,0,0,.28); }
+  .appbar .lib.open .lib-menu { display: grid; }
+  .appbar .lib-menu a { color: var(--ink); opacity: 1; padding: 9px 12px; border-radius: 6px; }
+  .appbar .lib-menu a:hover { background: var(--sunk); }
+  .appbar .lib-menu a[aria-current="page"] { color: var(--maroon-ink); background: var(--maroon-soft); box-shadow: none; border-radius: 6px; }
+  .appbar .lib-menu a:focus-visible { outline-color: var(--p-blue); outline-offset: -2px; }
+  .appbar .lib-menu a:last-child { position: relative; margin-top: 9px; }
+  .appbar .lib-menu a:last-child::before { content: ""; position: absolute; left: 6px; right: 6px; top: -5px; border-top: 1px solid var(--line); }
+}
+@media (max-width: 1199px) { .appbar-in { gap: 12px; } }
+@media (max-width: 999px) {
   .appbar .nav-btn { display: grid; }
-  .appbar nav { display: none; position: absolute; top: 100%; left: 0; right: 0; flex-direction: column; gap: 0; padding: 6px max(16px, env(safe-area-inset-left, 0px)) 12px; background: var(--maroon); box-shadow: 0 10px 24px rgba(0,0,0,.25); }
+  .appbar .lib-btn { display: none; }
+  .appbar .lib-h { display: block; margin: 8px 8px 2px; font: 600 13px var(--head); letter-spacing: .1em; text-transform: uppercase; opacity: .75; }
+  .appbar .lib-menu { display: flex; flex-direction: column; margin-left: 10px; border-left: 1px solid rgba(255,255,255,.3); padding-left: 6px; }
+  .appbar nav { display: none; position: absolute; top: 100%; left: 0; right: 0; flex-direction: column; gap: 0; max-height: calc(100vh - 54px); max-height: calc(100dvh - 54px); overflow-y: auto; box-sizing: border-box; padding: 6px max(16px, env(safe-area-inset-left, 0px)) 12px; background: var(--maroon); box-shadow: 0 10px 24px rgba(0,0,0,.25); }
   .appbar.nav-open nav { display: flex; }
   .appbar nav a { padding: 11px 8px; border-radius: 4px; }
   .appbar nav a[aria-current="page"] { box-shadow: inset 3px 0 0 var(--on-maroon); }
@@ -1104,6 +1122,10 @@ html.is-dark .appbar .theme-btn .i-sun, html.is-dark .spill .ptheme .i-sun { dis
 .gloss div { padding: 12px 16px; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr) auto; gap: 14px; }
 .gloss div:last-child { border-bottom: 0; }
 .gloss b { color: var(--maroon-ink); }
+.gl-find { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 54px); z-index: 5; margin: 0; padding: 10px 0; background: var(--bg); }   /* the search stays in reach down the long list */
+.gl-find input { font-size: 16px; min-width: 0; } .gl-find span { flex: none; }   /* smaller text makes iPhones zoom in when the box is tapped */
+.gloss mark { background: color-mix(in srgb, var(--ink-hl) 55%, transparent); color: inherit; }
+.gloss p { margin: 0; padding: 16px; color: var(--ink-2); }
 .gloss b, .gloss span { overflow-wrap: anywhere; }   /* long addresses such as raw.githubusercontent.com/… break instead of widening the page on phones */
 .gloss a { font: 600 12px var(--mono); white-space: nowrap; }
 @media (max-width: 640px) { .gloss div { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
@@ -1858,12 +1880,15 @@ html.printing .pg-read li { break-inside: avoid; }
       <a href="#lecture-1" data-nav="lecture">Chapters</a>
       <a href="#playgrounds" data-nav="playgrounds">Playgrounds</a>
       <a href="atlas.html">AI Atlas</a>
-      <a href="#lab" data-nav="lab">Interactives</a>
-      <a href="#glossary" data-nav="glossary">Glossary</a>
-      <a href="#references" data-nav="references">References</a>
-      <a href="#resources" data-nav="resources">Resources</a>
-      <a href="#icons" data-nav="icons">Icons</a>
-      <a href="#feedback" data-nav="feedback" id="navFeedback">Feedback</a>
+      <div class="lib" id="navLib"><button type="button" class="lib-btn" aria-expanded="false" aria-controls="libMenu">Library<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><b class="lib-h">Library</b>
+        <div class="lib-menu" id="libMenu">
+          <a href="#lab" data-nav="lab">Interactives</a>
+          <a href="#glossary" data-nav="glossary">Glossary</a>
+          <a href="#references" data-nav="references">References</a>
+          <a href="#resources" data-nav="resources">Resources</a>
+          <a href="#icons" data-nav="icons">Icons</a>
+          <a href="#feedback" data-nav="feedback" id="navFeedback">Feedback</a>
+        </div></div>
     </nav>
     <button class="search-btn" id="searchBtn" aria-label="Search all lectures">Search <kbd>/</kbd></button>
     <a class="help-btn" href="#tour" title="New here? Take the 1-minute tour"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8.2 9a3.8 3.8 0 1 1 5.6 3.4c-1.2.7-1.8 1.4-1.8 2.8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="19.2" r="1.5" fill="currentColor"/></svg><span>New here?</span></a>
@@ -1891,7 +1916,7 @@ html.printing .pg-read li { break-inside: avoid; }
       </div>
       <details class="home-more"><summary>More about using the site</summary>
         <p>The Python is real Python with NumPy, matplotlib, SciPy and scikit-learn, running inside your browser. Nothing is installed, and your code is not sent to a server. The first time you press Run, the browser downloads Python once (about 25 MB); scikit-learn cells add a larger one-time download. Change any cell freely: Reset to default brings the original back, and Ctrl or Cmd with Enter runs the cell you are in. PyTorch and Hugging Face code appears as read-only listings with a Copy button, for a cloud notebook or your own computer.</p>
-        <p>Hover a symbol in an equation, or a term with a dotted underline, to see what it means. The Glossary, References and Interactives pages collect these for the whole course. Press the slash key to search all sections. The Print / Save menu makes a PDF handout and can download a section's code as a Jupyter notebook or a Python file, together with <code>course.py</code>, the small helper module the cells import.</p>
+        <p>Hover a symbol in an equation, or a term with a dotted underline, to see what it means. The Glossary, References and Interactives pages, under Library at the top, collect these for the whole course. Press the slash key to search all sections. The Print / Save menu makes a PDF handout and can download a section's code as a Jupyter notebook or a Python file, together with <code>course.py</code>, the small helper module the cells import.</p>
         <p>Your progress, your edits to cells and your pen marks are stored in your own browser, so they stay on that device. The switch on the Your progress card turns progress on or off for this browser; while it is off nothing is recorded or shown. Depending on how the site is hosted, a question you attach to a section is either shared with the instructor or kept only in your browser; the page says which. Class polls count clicks on the presenter's screen and votes from voting windows opened on the same computer.</p>
       </details>
     </div>
@@ -2084,6 +2109,7 @@ html.printing .pg-read li { break-inside: avoid; }
   <div class="page">
     <h1>Glossary</h1>
     <p class="sub">Every term defined in the lecture notes. Hover a dotted term in any lecture to see its definition in place.</p>
+    <div class="icl-find gl-find"><input id="glossFind" type="search" placeholder="Find a term, e.g. gradient" aria-label="Find a term in the glossary" autocomplete="off"><span id="glossCount" aria-live="polite"></span></div>
     <div class="gloss" id="glossList"></div>
   </div>
 </main>

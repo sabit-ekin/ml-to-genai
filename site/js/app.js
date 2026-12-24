@@ -1701,7 +1701,7 @@
   function go(r) {
     if (!r) return;
     closeSearch();
-    if (r.k === -1) { location.hash = '#glossary'; return; }
+    if (r.k === -1) { $('glossFind').value = r.title.replace(/ \(glossary\)$/, ''); if (view === 'glossary') renderGlossary(); else location.hash = '#glossary'; return; }   // opens on that term
     jumpTo(r.sec, r.id);
   }
   function openSearch() { $('search').hidden = false; $('searchIn').value = ''; runSearch(''); $('searchIn').focus(); buildIndex(); }   // focus at once: iPhones open the keyboard only during the tap itself
@@ -1750,7 +1750,24 @@
   async function renderGlossary() {
     const idx = await buildIndex();
     const rows = idx.glossary.slice().sort((a, b) => a.t.localeCompare(b.t));
-    $('glossList').innerHTML = rows.map(r => `<div><b>${esc(r.t)}</b><span>${esc(r.d)}</span><a href="${secHash(r.sec)}">${esc(r.sec.pid)}</a></div>`).join('') || '<div>No terms yet.</div>';
+    // The search looks at terms and definitions; terms that match come first, those that start with the words before the rest.
+    // Hyphens and spaces count the same, and one or two letters match only the start of a word ("ai" is not in "chain").
+    const flat = t => t.toLowerCase().replace(/[-‐‑–]/g, ' ');
+    const box = $('glossFind');
+    const draw = () => {
+      const words = flat(box.value).split(/\s+/).filter(Boolean), q = words.join(' ');
+      const res = words.map(w => (w.length < 3 && /^\w/.test(w) ? '\\b' : '') + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+      const tests = res.map(r => new RegExp(r, 'u')), any = words.length ? new RegExp('(' + res.slice().sort((a, b) => b.length - a.length).join('|') + ')', 'giu') : null;
+      const mark = t => (any ? t.split(any).map((p, i) => (i % 2 ? `<mark>${esc(p)}</mark>` : esc(p))).join('') : esc(t));
+      const rank = r => { const t = flat(r.t); return t === q ? 0 : t.startsWith(q) ? 1 : tests.every(x => x.test(t)) ? 2 : tests.every(x => x.test(t + ' ' + flat(r.d))) ? 3 : 9; };
+      const shown = words.length ? rows.map(r => [rank(r), r]).filter(x => x[0] < 9).sort((a, b) => a[0] - b[0]).map(x => x[1]) : rows;
+      $('glossList').innerHTML = shown.map(r => `<div><b>${mark(r.t)}</b><span>${mark(r.d)}</span><a href="${secHash(r.sec)}">${esc(r.sec.pid)}</a></div>`).join('')
+        || `<p>${rows.length ? 'No term matches. Try a shorter word, or press Search at the top to look through the notes.' : 'No terms yet.'}</p>`;
+      const n = x => x.toLocaleString('en-US');
+      $('glossCount').textContent = words.length ? `${n(shown.length)} of ${n(rows.length)} terms` : `${n(rows.length)} terms`;
+    };
+    box.oninput = () => { draw(); if ($('glossList').getBoundingClientRect().top < 0) window.scrollTo(0, 0); };
+    draw();
   }
   const byChapter = (items, row) => CHAPTERS.filter(c => c.n).map(c => {
     const mine = items.filter(x => x.sec.ch === c);
@@ -2514,7 +2531,15 @@
     syncTheme();
   }
   $('themeBtn').addEventListener('click', toggleTheme);
-  // menu button: below 1200 px (where the eight course links no longer fit in one row) they fold into a Menu button
+  // "Library" in the header: opens on a click, closes on a choice, a click elsewhere or Esc
+  const lib = $('navLib'), libBtn = lib.querySelector('.lib-btn');
+  const setLib = open => { lib.classList.toggle('open', open); libBtn.setAttribute('aria-expanded', String(open)); };
+  libBtn.addEventListener('click', () => setLib(!lib.classList.contains('open')));
+  lib.addEventListener('click', e => { if (e.target.closest('a')) setLib(false); });
+  document.addEventListener('pointerdown', e => { if (!lib.contains(e.target)) setLib(false); });
+  lib.addEventListener('focusout', e => { if (e.relatedTarget && !lib.contains(e.relatedTarget)) setLib(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && lib.classList.contains('open')) { setLib(false); libBtn.focus(); } });
+  // menu button: below 1000 px (where the links no longer fit in one row) they fold into a Menu button
   const appbar = document.querySelector('.appbar'), navBtn = $('navBtn');
   const setNav = open => { appbar.classList.toggle('nav-open', open); navBtn.setAttribute('aria-expanded', String(open)); };
   navBtn.addEventListener('click', e => { e.stopPropagation(); setNav(!appbar.classList.contains('nav-open')); });
