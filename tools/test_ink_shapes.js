@@ -21,6 +21,9 @@ function hand(v, k, o = {}) {
   return out;
 }
 const ring = (a, b, from, turn) => Array.from({ length: 40 }, (_, i) => { const t = from + turn * Math.PI * 2 * i / 39; return [a * Math.cos(t), b * Math.sin(t)]; });
+// An arc over a chord of length d with height s * d on one side, and a head drawn there and back at its end.
+const arcPts = (d, s, side) => { const S = s * d, r = (d * d / 4 + S * S) / (2 * S), f = 2 * Math.atan(2 * s); return Array.from({ length: 30 }, (_, i) => { const t = -f + 2 * f * i / 29; return [d / 2 + r * Math.sin(t), side * (S - r + r * Math.cos(t))]; }); };
+const withHead = (p, h) => { const b = p[p.length - 1], c = p[p.length - 4], t = Math.atan2(c[1] - b[1], c[0] - b[0]), q = o => [b[0] + h * Math.cos(t + o), b[1] + h * Math.sin(t + o)]; return p.concat([q(0.55), b, q(-0.55)]); };
 const cases = {
   line: [() => [[0, 0], [100, 20]], 'line'],
   'steep line': [() => [[0, 0], [30, -90]], 'line'],
@@ -44,6 +47,16 @@ const cases = {
   'rectangle, started mid-side': [() => [[70, 0], [150, 0], [150, 80], [0, 80], [0, 0], [72, 1]], 'rect'],
   'triangle, started mid-side': [() => [[50, 90], [100, 90], [50, 0], [0, 90], [52, 90]], 'poly3'],
   'circle, 1.3 turns': [() => ring(50, 50, rnd() * 6, 1.3), 'ellipse'],
+  arc: [() => arcPts(160, 0.25, 1), 'arc'],
+  'shallow arc': [() => arcPts(200, 0.14, -1), 'arc'],
+  'half circle': [() => arcPts(120, 0.5, 1), 'arc'],
+  'arc, two thirds of a circle': [() => ring(50, 50, rnd() * 6, 0.68), 'arc'],
+  'curved arrow': [() => withHead(arcPts(180, 0.28, 1), 26), 'arc>'],
+  'curved arrow, other side': [() => withHead(arcPts(180, 0.28, -1), 26), 'arc>'],
+  'curved arrow, half circle': [() => withHead(arcPts(120, 0.5, 1), 24), 'arc>'],
+  'curved arrow, shallow': [() => withHead(arcPts(220, 0.16, -1), 28), 'arc>'],
+  'curved arrow, most of a circle': [() => withHead(ring(60, 60, 1, 0.7), 24), 'arc>'],
+  'curved arrow, head first': [() => withHead(arcPts(180, 0.28, 1), 26).reverse(), 'arc>'],
   // left alone
   'check mark': [() => [[0, 60], [30, 95], [95, 0]], null],
   'digit 1 with a flag': [() => [[0, 28], [28, 0], [28, 110]], null],
@@ -51,7 +64,15 @@ const cases = {
   'digit 2': [() => [[4, 22], [14, 5], [34, 0], [54, 10], [55, 32], [38, 60], [0, 100], [62, 100]], null],
   'letter Z': [() => [[0, 0], [70, 0], [0, 95], [72, 95]], null],
   'letter U': [() => [[0, 0], [0, 60], [12, 88], [35, 95], [58, 88], [70, 60], [70, 0]], null],
-  'letter C': [() => ring(45, 50, -0.9, -0.72), null],
+  'letter h': [() => [[0, 0], [0, 100], [0, 62], [18, 45], [38, 52], [42, 70], [42, 100]], null],
+  'letter n': [() => [[0, 40], [0, 100], [0, 62], [18, 42], [40, 48], [46, 66], [46, 100]], null],
+  'letter e': [() => [[4, 66], [48, 62], [44, 42], [24, 36], [6, 48], [2, 72], [14, 94], [36, 98], [52, 86]], null],
+  'letter a': [() => [[46, 48], [24, 40], [4, 54], [2, 80], [18, 98], [40, 90], [46, 50], [48, 84], [58, 98]], null],
+  'letter y': [() => [[0, 40], [22, 90], [46, 40], [22, 92], [4, 130]], null],
+  'letter J': [() => [[50, 0], [50, 74], [40, 94], [20, 98], [4, 82]], null],
+  'digit 3': [() => [[2, 8], [26, 0], [48, 14], [40, 38], [20, 46], [48, 56], [54, 80], [32, 100], [2, 92]], null],
+  'digit 5': [() => [[50, 0], [8, 0], [4, 42], [30, 36], [52, 54], [50, 84], [26, 100], [0, 90]], null],
+  'letter k': [() => [[0, 0], [0, 100], [0, 66], [40, 36], [6, 64], [44, 100]], null],
   'letter V': [() => [[0, 0], [35, 95], [70, 0]], null],
   'letter b': [() => [[0, 0], [0, 100], [0, 55], [22, 42], [45, 55], [46, 82], [25, 100], [2, 94]], null],
   'digit 6': [() => [[45, 0], [15, 30], [2, 65], [10, 95], [32, 100], [50, 84], [44, 60], [22, 55], [5, 72]], null],
@@ -67,7 +88,7 @@ const cases = {
 };
 let bad = 0;
 const check = (ok, what) => { if (!ok) { bad++; console.log('  FAIL ' + what); } };
-const kind = s => (!s ? null : s.k === 'poly' ? 'poly' + s.p.length : s.k);
+const kind = s => (!s ? null : s.k === 'poly' ? 'poly' + s.p.length : s.k === 'arc' && s.h ? 'arc>' : s.k);
 const N = 200;
 for (const [name, [make, want]] of Object.entries(cases)) {
   const got = {};
@@ -109,6 +130,21 @@ q = S.drag(T, 0, [-100, -100], 8); check(near(q.p[0][0], 0) && near(q.p[0][1], -
 const tl = Object.assign({}, R, { t: 0.5 }), h0 = S.handles(tl, 20), t2 = S.drag(tl, 2, [h0[2].x + 20, h0[2].y + 30], 8), h1 = S.handles(t2, 20);
 check(Math.hypot(h1[0].x - h0[0].x, h1[0].y - h0[0].y) < 1e-6 && Math.hypot(h1[2].x - h0[2].x - 20, h1[2].y - h0[2].y - 30) < 1e-6, 'tilted corner drag');
 q = S.drag({ k: 'arrow', a: [0, 0], b: [100, 0], h: 20 }, 'b', [80, 60], 8); check(q.b[0] === 80 && q.b[1] === 60 && q.a[0] === 0, 'arrow end drag');
+// Arcs: drawn through its ends and its height; bending a line and an arrow; a head added in a second stroke, at either end.
+const A = { k: 'arc', a: [0, 0], b: [100, 0], s: 0.3 };
+let o = S.path(A), ys = o.map(v => v[1]);
+check(near(Math.max(...ys), 30) && o[0][0] === 0 && o[o.length - 1][0] === 100, 'arc height and ends');
+check(S.handles(A, 26).some(h => h.id === 'bend' && near(h.x, 50) && near(h.y, 30)), 'bend handle on the arc');
+q = S.drag({ k: 'arrow', a: [0, 0], b: [100, 0], h: 20 }, 'bend', [60, -40], 8); check(q.k === 'arc' && near(q.s, -0.4) && q.h === 20, 'bend an arrow');
+q = S.drag(q, 'bend', [50, 2], 8); check(q.k === 'arrow' && !q.s && q.h === 20, 'straighten it again');
+q = S.drag(A, 'b', [0, 200], 8); check(near(Math.min(...S.path(q).map(v => v[0])), -60), 'an arc keeps its form when an end is dragged');
+let both = 0;
+for (let i = 0; i < N; i++) {
+  const pts = arcPts(180, 0.28, i % 2 ? 1 : -1), st = S.stem(hand(pts, 1)), full = withHead(i % 4 < 2 ? pts : pts.slice().reverse(), 26), v = full.slice(-3);
+  const w = st && S.recognize(hand(v, 1, { wob: 0.01 }), { before: st });
+  if (w && w.k === 'arc' && w.h && w.joined && Math.hypot(w.b[0] - 300 - v[1][0], w.b[1] - 300 - v[1][1]) < 12 && Math.sign(w.s) === Math.sign(st.s) * (i % 4 < 2 ? 1 : -1)) both++;
+}
+console.log(`${(both / N * 100).toFixed(0).padStart(4)}%  curved arrow in two strokes`); check(both / N >= 0.95, 'curved arrow in two strokes');
 check(S.scale(S.shift(R, 5, 6), 2).c[1] === 212, 'shift and scale');
 const t0 = Date.now(); const sq = hand(cases.square[0](), 3); for (let i = 0; i < 50; i++) S.recognize(sq); const ms = (Date.now() - t0) / 50;
 console.log(`one recognition: ${ms.toFixed(1)} ms`); check(ms < 25, 'speed');

@@ -1,9 +1,11 @@
-/* Shapes for the pen (js/ink.js): recognize a hand-drawn line, arrow, square, rectangle, triangle, four-sided figure,
+/* Shapes for the pen (js/ink.js): recognize a hand-drawn line, arc, straight or curved arrow, square, rectangle, triangle, four-sided figure,
    circle or ellipse, and resize or move the clean version. Pure geometry: no page, no drawing.
    Tested by `node tools/test_ink_shapes.js`.
    A shape is one of
      { k: 'line',  a, b }            two end points
      { k: 'arrow', a, b, h }         the head is at b; h = length of its two short lines
+     { k: 'arc',   a, b, s, h? }     part of a circle from a to b; s = its height over the chord a-b, divided by the chord
+                                     (the sign is the side); with h a curved arrow
      { k: 'rect' | 'ellipse', c, r: [half width, half height], t: angle }
      { k: 'poly',  p: [points] }     3 or 4 corners
    in any unit of length: scale() changes the unit. */
@@ -44,6 +46,85 @@
     const a = p[0], b = p[p.length - 1], d = dist(a, b);
     return d > 0 && pathLen(p) < 1.15 * d && bend(p, a, b) < 0.075 ? { k: 'line', a, b: level(a, b, 5) } : null;
   }
+  // The arc from a to b as n points; s as above (0 = straight).
+  function curve(a, b, s, n) {
+    const d = dist(a, b) || 1e-9, u = [(b[0] - a[0]) / d, (b[1] - a[1]) / d], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    if (abs(s) < 1e-4) return [a, b];
+    const S = abs(s) * d, r = (d * d / 4 + S * S) / (2 * S), phi = 2 * Math.atan(2 * abs(s)), side = Math.sign(s);
+    return Array.from({ length: n }, (_, i) => {
+      if (!i) return a;
+      if (i === n - 1) return b;
+      const t = -phi + 2 * phi * i / (n - 1), x = r * sin(t), y = side * (S - r + r * cos(t));
+      return [m[0] + u[0] * x - u[1] * y, m[1] + u[1] * x + u[0] * y];
+    });
+  }
+  const toPath = (q, o) => { let v = Infinity; for (let i = 1; i < o.length; i++) v = min(v, segDist(q, o[i - 1], o[i])); return v; };
+  function asArc(p) {
+    p = resample(p, 48);
+    const a = p[0], b = p[47], d = dist(a, b), len = pathLen(p);
+    if (d < 0.12 * len) return null;
+    const u = [(b[0] - a[0]) / d, (b[1] - a[1]) / d];
+    let s0 = 0;
+    for (const q of p) { const v = ((q[1] - a[1]) * u[0] - (q[0] - a[0]) * u[1]) / d; if (abs(v) > abs(s0)) s0 = v; }
+    if (abs(s0) < 0.06) return null;
+    let best = null;
+    for (let f = 0.76; f <= 1.13; f += 0.04) {
+      const o = curve(a, b, s0 * f, 25), e = p.map(q => toPath(q, o)), err = mean(e);
+      if (!best || err < best.err) best = { err, far: max(...e), s: s0 * f, len: pathLen(o) };
+    }
+    const [x0, y0, x1, y1] = bounds(p), size = hypot(x1 - x0, y1 - y0);
+    if (best.err > 0.035 * size || best.far > 0.1 * size || len > 1.15 * best.len) return null;
+    return { k: 'arc', a, b: level(a, b, 5), s: best.s };
+  }
+  // What an arrow head can be added to: a line or an arc drawn by hand.
+  const stem = p => (p.length < 3 ? null : asLine(resample(p, 72)) || asArc(p));
+  // Unit direction in which the shape arrives at b.
+  function arrive(s, back) {
+    const o = s.s ? curve(s.a, s.b, s.s, 49) : [s.a, s.b];
+    let i = o.length - 2; while (i > 0 && dist(o[i], s.b) < back) i--;
+    const d = dist(o[i], s.b) || 1;
+    return [(s.b[0] - o[i][0]) / d, (s.b[1] - o[i][1]) / d];
+  }
+  const flip = s => Object.assign({}, s, { a: s.b, b: s.a }, s.s ? { s: -s.s } : {});
+  // One stroke: an arc, a sharp turn, then the head drawn around its end.
+  function asCurvedArrow(p) {
+    const n = 120, k = 3;
+    p = resample(p, n);
+    for (let i = Math.round(n * 0.45); i < n - k; i++) {
+      const v = [p[i][0] - p[i - k][0], p[i][1] - p[i - k][1]], w = [p[i + k][0] - p[i][0], p[i + k][1] - p[i][1]];
+      if (v[0] * w[0] + v[1] * w[1] > -0.1 * hypot(...v) * hypot(...w)) continue;
+      // the sharpest point of this turn
+      let t = i, c = 2;
+      for (let j = i; j < min(i + 2 * k, n - k); j++) {
+        const x = [p[j][0] - p[j - k][0], p[j][1] - p[j - k][1]], y = [p[j + k][0] - p[j][0], p[j + k][1] - p[j][1]];
+        const q = (x[0] * y[0] + x[1] * y[1]) / (hypot(...x) * hypot(...y) || 1);
+        if (q < c) { c = q; t = j; }
+      }
+      // a shaky hand rounds the tip: look for it a little before and after too
+      for (const j of [t, t - 1, t + 1, t - 2, t + 2, t - 4, t + 4, t - 7, t - 10]) {
+        const arc = j < n - k && asArc(p.slice(0, j + 1));
+        if (!arc) continue;
+        const L = pathLen(p.slice(0, j + 1)), h = headAt(p.slice(j + 1), p[j], arrive(arc, 0.12 * L), L, 0.12);
+        if (h) return Object.assign(arc, { h });
+      }
+      return null;
+    }
+    return null;
+  }
+  // The length of the head's short lines when q (points) is a head at tip for a shaft of length L arriving along u, or 0.
+  function headAt(pts, tip, u, L, even = 0.25) {
+    let left = 0, right = 0, back = 0, reach = 0;
+    for (const q of pts) {
+      const v = [q[0] - tip[0], q[1] - tip[1]], along = v[0] * u[0] + v[1] * u[1], side = v[0] * u[1] - v[1] * u[0];
+      if (along > 0.14 * L || hypot(...v) > 0.62 * L) return 0;
+      left = max(left, side); right = max(right, -side); back = max(back, -along); reach = max(reach, hypot(...v));
+    }
+    const big = max(left, right), small = min(left, right);
+    // a short line on both sides of the shaft (one side only is a "1" or a tick)
+    if (big < 0.03 * L || back < 0.03 * L || big < 3 || small < even * big) return 0;
+    if (small < 0.25 * big && reach > 0.35 * L) return 0;   // uneven and long: the tail of a "y"
+    return min(reach, 0.4 * L);
+  }
   // One stroke: a straight shaft, then the head drawn around its end.
   function asArrow(p) {
     const a = p[0], d = p.map(q => dist(a, q)), far = max(...d), n = p.length;
@@ -51,33 +132,24 @@
     if (i < n * 0.3 || i > n - 4) return null;
     const tip = p[i], L = d[i];
     if (bend(p.slice(0, i + 1), a, tip) > 0.08) return null;
-    const u = [(tip[0] - a[0]) / L, (tip[1] - a[1]) / L];
-    let left = 0, right = 0, back = 0, reach = 0;
-    for (const q of p.slice(i + 1)) {
-      const v = [q[0] - tip[0], q[1] - tip[1]], along = v[0] * u[0] + v[1] * u[1], side = v[0] * u[1] - v[1] * u[0];
-      if (along > 0.14 * L || hypot(...v) > 0.62 * L) return null;
-      left = max(left, side); right = max(right, -side); back = max(back, -along); reach = max(reach, hypot(...v));
-    }
-    const big = max(left, right), small = min(left, right);
-    // a short line on both sides of the shaft (one side only is a "1" or a tick)
-    if (big < 0.03 * L || back < 0.03 * L || big < 3 || small < 0.25 * big) return null;
-    return { k: 'arrow', a, b: level(a, tip, 5), h: min(reach, 0.4 * L) };
+    const h = headAt(p.slice(i + 1), tip, [(tip[0] - a[0]) / L, (tip[1] - a[1]) / L], L);
+    return h ? { k: 'arrow', a, b: level(a, tip, 5), h } : null;
   }
-  // Two strokes: a "v" whose point sits on the end of a line drawn just before.
+  // Two strokes: a "v" whose point sits on the end of a line or an arc drawn just before.
   function arrowHead(p, line) {
     if (p.length < 3 || !line) return null;
     p = resample(p, 32);
-    const L = dist(line.a, line.b), chord = [p[0], p[31]];
+    const L = pathLen(line.s ? curve(line.a, line.b, line.s, 25) : [line.a, line.b]), chord = [p[0], p[31]];
     let i = 0, best = 0;
     p.forEach((q, j) => { const v = segDist(q, ...chord); if (v > best) { best = v; i = j; } });
     if (i < 6 || i > 25 || pathLen(p) > 1.5 * L || bend(p.slice(0, i + 1), p[0], p[i]) > 0.2 || bend(p.slice(i), p[i], p[31]) > 0.2) return null;
     const h = (dist(p[0], p[i]) + dist(p[31], p[i])) / 2, near = max(0.6 * h, 0.12 * L);
-    const [a, b] = dist(p[i], line.b) <= dist(p[i], line.a) ? [line.a, line.b] : [line.b, line.a];
-    if (dist(p[i], b) > near) return null;
+    const s = dist(p[i], line.b) <= dist(p[i], line.a) ? line : flip(line);
+    if (dist(p[i], s.b) > near) return null;
     // both short lines point back along the shaft
-    const u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
+    const u = arrive(s, h);
     if (chord.some(q => (q[0] - p[i][0]) * u[0] + (q[1] - p[i][1]) * u[1] > -0.2 * h)) return null;
-    return { k: 'arrow', a, b, h: min(h, 0.4 * L) };
+    return Object.assign({}, s, { k: s.s ? 'arc' : 'arrow', h: min(h, 0.4 * L) });
   }
 
   /* ---------- closed shapes ---------- */
@@ -186,17 +258,19 @@
     if (size < 24) return null;
     const p = resample(pts, 72), line = asLine(p);
     if (line || o.lineOnly) return line;
-    return asClosed(p, size) || asArrow(p) || asArrow(p.slice().reverse());
+    const back = pts.slice().reverse();
+    return asClosed(p, size) || asArrow(p) || asArrow(p.slice().reverse()) || asArc(pts) || asCurvedArrow(pts) || asCurvedArrow(back);
   }
 
   /* ---------- a shape as points, and its handles ---------- */
   const corner = (s, sx, sy) => { const v = rot([sx * s.r[0], sy * s.r[1]], s.t); return [s.c[0] + v[0], s.c[1] + v[1]]; };
   function path(s) {
-    if (s.k === 'line') return [s.a, s.b];
-    if (s.k === 'arrow') {
-      const t = atan2(s.a[1] - s.b[1], s.a[0] - s.b[0]), h = min(s.h, 0.45 * dist(s.a, s.b));
+    if (s.a) {
+      const o = s.s ? curve(s.a, s.b, s.s, 49) : [s.a, s.b];
+      if (!s.h) return o;
+      const h = min(s.h, 0.45 * pathLen(o)), u = arrive(s, 0.7 * h), t = atan2(-u[1], -u[0]);
       const barb = d => [s.b[0] + h * cos(t + d), s.b[1] + h * sin(t + d)];
-      return [s.a, s.b, barb(deg(28)), s.b, barb(deg(-28))];
+      return o.concat([barb(deg(28)), s.b, barb(deg(-28))]);
     }
     if (s.k === 'poly') return s.p.concat([s.p[0]]);
     if (s.k === 'rect') return [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]].map(q => corner(s, ...q));
@@ -208,14 +282,18 @@
     const [x0, y0, x1, y1] = bounds(s.p);
     return { c: [(x0 + x1) / 2, (y0 + y1) / 2], r: [(x1 - x0) / 2, (y1 - y0) / 2], t: 0 };
   }
-  // Handles as { id, x, y }: the ends or the four corners resize, 'move' (off px away from the shape) moves it.
+  // Handles as { id, x, y }: the ends or the four corners resize, 'bend' curves a line or arrow, 'move' (off px away from
+  // the shape) moves it.
   function handles(s, off) {
     const at = (id, q) => ({ id, x: q[0], y: q[1] });
-    if (s.k === 'line' || s.k === 'arrow') {
-      const d = dist(s.a, s.b) || 1;
-      let nx = (s.b[1] - s.a[1]) / d, ny = -(s.b[0] - s.a[0]) / d;
-      if (ny > 0) { nx = -nx; ny = -ny; }   // above the line
-      return [at('a', s.a), at('b', s.b), at('move', [(s.a[0] + s.b[0]) / 2 + nx * off, (s.a[1] + s.b[1]) / 2 + ny * off])];
+    if (s.a) {
+      const d = dist(s.a, s.b) || 1, N = [-(s.b[1] - s.a[1]) / d, (s.b[0] - s.a[0]) / d], h = (s.s || 0) * d;
+      const top = [(s.a[0] + s.b[0]) / 2 + N[0] * h, (s.a[1] + s.b[1]) / 2 + N[1] * h];
+      let side = s.s ? Math.sign(s.s) : N[1] > 0 ? -1 : 1;   // outside the curve; above a straight line
+      if (top[1] + N[1] * side * off < 10) side = -side;
+      const out = [at('a', s.a), at('b', s.b), at('move', [top[0] + N[0] * side * off, top[1] + N[1] * side * off])];
+      if (max(d, abs(h)) >= 44) out.push(at('bend', top));
+      return out;
     }
     const f = frame(s), up = rot([0, -f.r[1] - off], f.t);
     let m = [f.c[0] + up[0], f.c[1] + up[1]];
@@ -235,6 +313,14 @@
   function drag(s, id, q, least) {
     if (id === 'a') return Object.assign({}, s, { a: level(s.b, q, 2.5) });
     if (id === 'b') return Object.assign({}, s, { b: level(s.a, q, 2.5) });
+    if (id === 'bend') {   // straight again when it is nearly straight
+      const d = dist(s.a, s.b) || 1, m = [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2];
+      const v = max(-3, min(3, ((q[1] - m[1]) * (s.b[0] - s.a[0]) - (q[0] - m[0]) * (s.b[1] - s.a[1])) / (d * d)));
+      const o = { k: abs(v) < 0.04 ? (s.h ? 'arrow' : 'line') : 'arc', a: s.a, b: s.b };
+      if (s.h) o.h = s.h;
+      if (o.k === 'arc') o.s = v;
+      return o;
+    }
     const f = frame(s), sx = id === 0 || id === 3 ? -1 : 1, sy = id < 2 ? -1 : 1, O = corner(f, -sx, -sy);
     const v = rot([q[0] - O[0], q[1] - O[1]], -f.t);
     let w = max(least, v[0] * sx), h = max(least, v[1] * sy);
@@ -248,6 +334,6 @@
     return Object.assign({}, s, { p: s.p.map(p => [O[0] + (p[0] - O[0]) * gx, O[1] + (p[1] - O[1]) * gy]) });
   }
 
-  root.InkShapes = { recognize, asLine, path, frame, handles, drag, shift, scale, center, level, resample };
+  root.InkShapes = { recognize, stem, path, frame, handles, drag, shift, scale, center, level, resample };
   if (typeof module !== 'undefined') module.exports = root.InkShapes;
 })(typeof window !== 'undefined' ? window : globalThis);

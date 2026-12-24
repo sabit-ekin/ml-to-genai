@@ -3,22 +3,28 @@
    mode ("notes" / "slides") and per unit, in coordinates normalized by the unit's
    width, so they stay attached to the content when the window resizes.
    Colors are stored as CSS token names, so ink follows light/dark theme.
-   Shapes (instructor, Dec 2026): holding the pen still at the end of a stroke turns a drawn line, arrow, square,
+   Shapes (instructor, Dec 2026): holding the pen still at the end of a stroke turns a drawn line, arc, arrow, square,
    triangle, circle… into a clean one (js/ink-shapes.js). Moving on before lifting resizes it; afterwards it has
    handles. A shape is a stroke that also has `sh`, its geometry; `pts` then holds its outline. */
 (function () {
   'use strict';
   const KEY = 'lecture-ink-v1';
   const state = {
-    tool: null,          // null | 'pen' | 'hl' | 'eraser'
-    color: '--ink-maroon',
-    width: 2.5,          // CSS px at the current unit width
+    tool: null,          // null | 'pen' | 'hl' | 'eraser' | 'laser'
+    // the last color and thickness of each, kept in this browser; width = CSS px at the current unit width
+    style: { pen: { color: '--ink-maroon', width: 2.5 }, hl: { color: '--ink-hl', width: 18 } },
     store: {},           // "mode:unitId" -> [stroke]
     undo: [],
     layers: [],          // { unit, canvas, ctx }
     mode: () => 'notes',
-    onChange: () => {}
+    onChange: () => {},
+    onFlip: () => {}     // a double-tap with a stylus switched to the eraser or back
   };
+  const STYLE_KEY = 'lecture-ink-style-v1';
+  try {
+    const v = JSON.parse(localStorage.getItem(STYLE_KEY) || '{}') || {};
+    for (const t of ['pen', 'hl']) if (v[t] && /^--ink-[a-z-]+$/.test(v[t].color) && v[t].width > 0 && v[t].width < 100) state.style[t] = { color: v[t].color, width: v[t].width, dash: t === 'pen' && /^(dash|dot)$/.test(v[t].dash) ? v[t].dash : '' };
+  } catch (e) { /* storage unavailable */ }
 
   try { state.store = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { state.store = {}; }
   const saveNow = () => { clearTimeout(saveT); saveT = 0; try { localStorage.setItem(KEY, JSON.stringify(state.store)); } catch (e) { /* storage unavailable */ } };
@@ -136,6 +142,13 @@
     }
     if (open) ctx.stroke();
   }
+  // Drawn as one path of one width: a highlighter, whose overlapping pieces would darken, and a dashed or dotted line, whose
+  // pattern would start again at each piece. The pattern grows with the line; round ends fill part of each gap.
+  const onePath = s => s.tool === 'hl' || !!s.dash;
+  function setDash(ctx, s, W) {
+    const w = s.w * W, k = 0.005 * W;
+    ctx.setLineDash(s.dash === 'dash' ? [1.6 * w + k, 2.4 * w + k] : s.dash === 'dot' ? [0.01, 1.6 * w + 0.7 * k] : []);
+  }
   const pieceCount = p => (p.length < 2 ? 0 : p.length === 2 ? 1 : p.length);
   function drawStroke(ctx, s, W) {
     const p = s.pts;
@@ -146,12 +159,14 @@
     if (s.tool === 'hl') ctx.globalAlpha = 0.35;
     if (s.sh) {   // straight sides and sharp corners, one width
       ctx.lineWidth = s.w * W;
-      ctx.beginPath(); p.forEach((q, i) => (i ? ctx.lineTo(q[0] * W, q[1] * W) : ctx.moveTo(q[0] * W, q[1] * W))); ctx.stroke();
+      const line = q => { ctx.beginPath(); q.forEach((v, i) => (i ? ctx.lineTo(v[0] * W, v[1] * W) : ctx.moveTo(v[0] * W, v[1] * W))); ctx.stroke(); };
+      if (s.dash && s.sh.h) { line(p.slice(-3)); setDash(ctx, s, W); line(p.slice(0, -3)); }   // the head of an arrow stays solid
+      else { setDash(ctx, s, W); line(p); }
     } else if (p.length === 1) {
       ctx.lineWidth = s.w * W * widthAt(p[0][2]);
       ctx.beginPath(); ctx.moveTo(p[0][0] * W, p[0][1] * W); ctx.lineTo(p[0][0] * W + 0.1, p[0][1] * W); ctx.stroke();
-    } else if (s.tool === 'hl') {   // see-through: one path, so overlapping pieces do not darken
-      ctx.lineWidth = s.w * W;
+    } else if (onePath(s)) {
+      ctx.lineWidth = s.w * W; setDash(ctx, s, W);
       ctx.beginPath(); ctx.moveTo(p[0][0] * W, p[0][1] * W);
       for (let i = 0; i < pieceCount(p); i++) { const [, c, b] = piece(p, i); if (c) ctx.quadraticCurveTo(c[0] * W, c[1] * W, b[0] * W, b[1] * W); else ctx.lineTo(b[0] * W, b[1] * W); }
       ctx.stroke();
@@ -201,11 +216,14 @@
     const pt = e => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.width]; };
     const mine = e => active && active.L === L && active.id === e.pointerId;
     canvas.addEventListener('pointerdown', e => {
-      if (!state.tool || e.button > 0) return;
       const pen = e.pointerType === 'pen';
+      // the eraser end or the side button of a pen that reports them (an Apple Pencil's double-tap and squeeze never reach a web page)
+      const rub = pen && (e.button === 5 || e.button === 2 || !!(e.buttons & 34));
+      if (!state.tool || (e.button > 0 && !rub)) return;
       if (pen && !penSeen) { penSeen = true; try { sessionStorage.setItem(PEN_KEY, '1'); } catch (er) { /* private mode */ } }
       // Palm rejection: once a stylus has been used, fingers and palms never draw.
       if (e.pointerType === 'touch' && (penSeen || (e.width || 0) > 40)) { e.preventDefault(); return; }
+      if (state.tool === 'laser' && !rub) { e.preventDefault(); return; }   // drawn by the laser below, never on the page
       if (active) {
         // a stylus that lands while a finger/palm stroke is under way replaces it; anything else is ignored
         if (pen && active.type !== 'pen') dropActive(); else { e.preventDefault(); return; }
@@ -214,8 +232,8 @@
       try { canvas.setPointerCapture(e.pointerId); } catch (er) { /* pointer already gone */ }
       sizeLayer(L);
       const [x, y] = pt(e);
-      active = { L, id: e.pointerId, type: e.pointerType, cur: null };
-      if (state.tool === 'eraser') { active.cur = { erasing: true }; eraseAt(L, x, y); return; }
+      active = { L, id: e.pointerId, type: e.pointerType, cur: null, at: [x, y], t: e.timeStamp, far: 0, mark: state.undo.length };
+      if (rub || state.tool === 'eraser') { active.cur = { erasing: true }; eraseAt(L, x, y); return; }
       const h = handleAt(L, x * L.w, y * L.w, e.pointerType === 'mouse' ? 11 : 16);
       if (h) {
         const s = selOn(L);
@@ -223,8 +241,9 @@
         return;
       }
       if (sel) { select(L, null); redraw(L); }
-      const hl = state.tool === 'hl';
-      active.cur = { tool: state.tool, color: hl ? '--ink-hl' : state.color, w: (hl ? 18 : state.width) / L.w, pts: [] };
+      const { color, width, dash } = state.style[state.tool];
+      active.cur = { tool: state.tool, color, w: width / L.w, pts: [] };
+      if (dash) active.cur.dash = dash;
       drawn = 0; sm = null; lastRaw = null; downT = e.timeStamp;
       addPoint(e);
       rest([x, y], true);
@@ -234,6 +253,7 @@
     // the pointer events for them, so fast Pencil strokes went missing. Claiming the touch stops that.
     const claim = e => { if (state.tool && e.cancelable) e.preventDefault(); };
     ['touchstart', 'touchmove', 'touchend'].forEach(t => canvas.addEventListener(t, claim, { passive: false }));
+    canvas.addEventListener('contextmenu', e => { if (state.tool && (active || e.pointerType === 'pen')) e.preventDefault(); });   // the side button erases
     canvas.addEventListener('pointermove', e => {
       if (!mine(e)) {
         if (!active && selOn(L) && e.pointerType === 'mouse') {
@@ -242,7 +262,8 @@
         }
         return;
       }
-      const cur = active.cur;
+      const cur = active.cur, now = pt(e);
+      active.far = Math.max(active.far, Math.hypot(now[0] - active.at[0], now[1] - active.at[1]) * L.w);
       if (cur.edit || cur.sh) {   // dragging a handle, or resizing a new shape before the pen lifts
         const q = pt(e);
         if (cur.edit) editTo(cur, q); else pullTo(cur, q);
@@ -268,7 +289,7 @@
       const W = L.w, px = s => s.map(p => [p[0] * W, p[1] * W]), list = strokes(unit), prev = list[list.length - 1];
       // an arrow drawn in two strokes: the line before this one, clean or freehand
       let before = null;
-      if (prev && prev.tool === 'pen' && cur.tool === 'pen') before = prev.sh ? (prev.sh.k === 'line' ? SH.scale(prev.sh, W) : null) : prev.pts.length > 2 ? SH.asLine(SH.resample(px(prev.pts), 72)) : null;
+      if (prev && prev.tool === 'pen' && cur.tool === 'pen') before = prev.sh ? (prev.sh.a && !prev.sh.h ? SH.scale(prev.sh, W) : null) : SH.stem(px(prev.pts));
       const sh = SH.recognize(px(cur.pts.concat([lastRaw])), { lineOnly: cur.tool === 'hl', before });
       if (!sh) return;
       cur.raw = cur.pts;
@@ -277,7 +298,7 @@
       cur.pull = { from: lastRaw, sh: cur.sh };
       if (!frame) frame = requestAnimationFrame(paintLive);
     }
-    // Still holding after the snap: an end of a line follows the pen, anything else grows or shrinks around its middle.
+    // Still holding after the snap: an end of a line, arc or arrow follows the pen, anything else grows or shrinks around its middle.
     function pullTo(cur, q) {
       const { from, sh } = cur.pull, d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
       if (!cur.pull.on && d(q, from) * L.w < 6) return;   // lifting the pen shakes it a little
@@ -320,7 +341,7 @@
       if (!cur || cur.erasing) return;
       if (cur.edit) { redraw(L); return; }
       const W = L.w, p = cur.pts, c = L.ctx;
-      if (cur.tool === 'hl' || cur.sh) {
+      if (onePath(cur) || cur.sh) {
         c.clearRect(0, 0, L.w, L.h);
         strokes(unit).forEach(s => drawStroke(c, s, W));
         drawStroke(c, cur, W);
@@ -339,9 +360,10 @@
     }
     const end = e => {
       if (!mine(e)) return;
-      const cur = active.cur;
+      const cur = active.cur, was = active;
       active = null; clearTimeout(holdT);
       if (frame) { cancelAnimationFrame(frame); frame = 0; }
+      if (e.type === 'pointerup' && flips(L, was, e)) return;
       if (cur.edit) {
         if (cur.on) { state.undo.push({ type: 'edit', key: keyOf(unit), stroke: cur.s, before: cur.before }); save(); state.onChange(); }
         redraw(L);
@@ -378,7 +400,79 @@
     redraw(L);
   }
 
+  // Two quick taps of a stylus on the same spot switch to the eraser, and back to the tool before it. The two dots do not
+  // stay. The spot is small and the time short, so that the dots of a colon or an "ï" are not taken for it; a tap that
+  // erased something is not one either.
+  let tap = null, before = 'pen';
+  function flips(L, a, e) {
+    const erased = a.cur.erasing && state.undo.length > a.mark;
+    const quick = a.type === 'pen' && !a.cur.edit && !a.cur.sh && !erased && e.timeStamp - a.t < 220 && a.far < 5;
+    const p = tap; tap = null;
+    if (!quick) return false;
+    if (!p || p.L !== L || a.t - p.t > 300 || Math.hypot(a.at[0] - p.at[0], a.at[1] - p.at[1]) * L.w > 8) { tap = { L, at: a.at, t: e.timeStamp, mark: a.mark }; return false; }
+    while (state.undo.length > p.mark) undo();
+    setTool(state.tool === 'eraser' ? before : 'eraser');
+    redraw(L); state.onFlip(state.tool);
+    return true;
+  }
+
+  /* Laser pointer (instructor, Dec 2026): a glowing dot under the mouse or stylus. Pressing draws a trail that stays until
+     the button or pen lifts and then fades. It lives on its own canvas over the window and is never saved. */
+  const laser = { cv: null, dot: null, tail: [], trails: [], cur: null, raf: 0 }, FADE = 900, TAIL = 140;
+  const laserOn = e => state.tool === 'laser' && !(e.pointerType === 'touch' && penSeen);
+  function laserPaint() {
+    laser.raf = 0;
+    const now = performance.now(), cv = laser.cv, dpr = window.devicePixelRatio || 1, W = innerWidth, H = innerHeight, c = cv.getContext('2d');
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+    laser.tail = laser.tail.filter(p => now - p[2] < TAIL);
+    laser.trails = laser.trails.filter(s => !s.end || now - s.end < FADE);
+    c.lineCap = c.lineJoin = 'round';
+    const line = (p, a) => {
+      if (p.length < 2) return;
+      const path = () => { c.beginPath(); c.moveTo(p[0][0], p[0][1]); for (let i = 1; i < p.length - 1; i++) c.quadraticCurveTo(p[i][0], p[i][1], (p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2); c.lineTo(p[p.length - 1][0], p[p.length - 1][1]); c.stroke(); };
+      c.globalAlpha = a * 0.28; c.strokeStyle = '#ff2020'; c.lineWidth = 13; path();
+      c.globalAlpha = a; c.lineWidth = 5; path();
+      c.globalAlpha = a * 0.9; c.strokeStyle = '#ffd9d9'; c.lineWidth = 1.6; path();
+    };
+    for (const s of laser.trails) line(s.p, s.end ? 1 - (now - s.end) / FADE : 1);
+    if (!laser.cur) line(laser.tail, 0.45);
+    if (laser.dot) {
+      const [x, y] = laser.dot, g = c.createRadialGradient(x, y, 1, x, y, 16);
+      g.addColorStop(0, 'rgba(255,32,32,.75)'); g.addColorStop(0.45, 'rgba(255,32,32,.3)'); g.addColorStop(1, 'rgba(255,32,32,0)');
+      const disc = (r, f) => { c.fillStyle = f; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); };
+      c.globalAlpha = 1; disc(16, g); disc(5, '#ff2020'); disc(2, '#ffe3e3');
+    }
+    if (laser.tail.length || laser.trails.some(s => s.end)) laserSoon();
+  }
+  function laserSoon() {
+    if (!laser.cv) { laser.cv = document.createElement('canvas'); laser.cv.className = 'laser-layer'; laser.cv.setAttribute('aria-hidden', 'true'); document.body.appendChild(laser.cv); }
+    if (!laser.raf) laser.raf = requestAnimationFrame(laserPaint);
+  }
+  function laserLift() { if (laser.cur) { laser.cur.end = performance.now(); laser.cur = null; } }
+  function laserOff() { laserLift(); laser.dot = null; laser.tail = []; if (laser.cv) laserSoon(); }
+  window.addEventListener('pointerdown', e => {
+    if (!laserOn(e) || e.button > 0 || laser.cur || (e.target.closest && e.target.closest('button, a, input, select, .spill'))) return;
+    laser.dot = [e.clientX, e.clientY]; laser.cur = { id: e.pointerId, p: [[e.clientX, e.clientY]], end: 0 }; laser.trails.push(laser.cur); laserSoon();
+  }, true);
+  window.addEventListener('pointermove', e => {
+    if (!laserOn(e) || (laser.cur && laser.cur.id !== e.pointerId)) return;
+    if (!laser.cur && e.target.closest && e.target.closest('.spill')) { if (laser.dot) laserOff(); return; }   // the usual arrow over the pill
+    laser.dot = [e.clientX, e.clientY];
+    const evs = laser.cur && e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+    (evs.length ? evs : [e]).forEach(v => { if (laser.cur) laser.cur.p.push([v.clientX, v.clientY]); else laser.tail.push([v.clientX, v.clientY, performance.now()]); });
+    laserSoon();
+  }, true);
+  ['pointerup', 'pointercancel'].forEach(t => window.addEventListener(t, e => {
+    if (!laser.cur || laser.cur.id !== e.pointerId) return;
+    laserLift(); if (e.pointerType === 'touch' || e.pointerType === 'pen') laser.dot = null;
+    laserSoon();
+  }, true));
+  document.documentElement.addEventListener('pointerleave', () => { if (laser.dot || laser.cur) laserOff(); });
+
   function setTool(t) {
+    if (state.tool === 'laser' && t !== 'laser') laserOff();
+    if (t === 'pen' || t === 'hl') before = t;
     if (sel && t !== state.tool) { const L = sel.L; select(L, null); redraw(L); }
     state.tool = t;
     document.documentElement.classList.toggle('inking', !!t);
@@ -432,10 +526,13 @@
     // Put the handles away (Escape); false when no shape has them.
     deselect() { if (!sel) return false; const L = sel.L; select(L, null); redraw(L); return true; },
     get tool() { return state.tool; },
-    setColor(c) { state.color = c; state.onChange(); },
-    get color() { return state.color; },
-    setWidth(w) { state.width = w; state.onChange(); },
-    get width() { return state.width; },
+    // { color, width } of the pen ('pen') or the highlighter ('hl'); the pen also has dash: '' | 'dash' | 'dot'.
+    style: t => state.style[t],
+    setStyle(t, v) {
+      state.style[t] = Object.assign({}, state.style[t], v);
+      try { localStorage.setItem(STYLE_KEY, JSON.stringify(state.style)); } catch (e) { /* storage unavailable */ }
+      state.onChange();
+    },
     canUndo: () => state.undo.length > 0
   };
 })();

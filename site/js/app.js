@@ -184,7 +184,7 @@
     if (v !== 'lecture') { slides = false; root.classList.remove('slides'); }
     VIEWS.forEach(x => { const el = $('v-' + x); if (el) el.hidden = x !== v; });
     document.querySelectorAll('[data-nav]').forEach(a => { a.toggleAttribute('aria-current', a.dataset.nav === v); if (a.dataset.nav === v) a.setAttribute('aria-current', 'page'); });
-    $('dock').hidden = v !== 'lecture';
+    $('sPill').hidden = v !== 'lecture';
     $('spk').hidden = !(slides && spkOn);
     if (v === 'home') renderHome();
     if (v !== 'play') closePlay();
@@ -464,7 +464,7 @@
     wbSave(list);
     footNums(); Ink.attach([u]);
     show(cur + 1, 0);
-    if (!Ink.tool) $('tPen').click();
+    if (!Ink.tool) Ink.setTool('pen');
   }
   function removeWhiteboard() {
     const u = units[cur];
@@ -688,7 +688,7 @@
       const k = subs.findIndex(u => u.dataset.id === id);
       links.forEach(a => { const j = subs.findIndex(u => u.dataset.id === a.dataset.u); a.classList.toggle('on', j === k); a.classList.toggle('done', k >= 0 && j < k); });
       const u = subs[k]; menu.querySelector('.otp-cur').textContent = u ? u.dataset.no + ' ' + u.dataset.title : '';
-      otpCur = u || null; syncOtpBtn(); markSideNav();
+      otpCur = u || null; syncOtpBtn(); markSideNav(); if (!slides) syncPill();
     };
     renderOtpProg(); syncOtpBtn();
     otpIO = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting && !slides) mark(e.target.dataset.level === '2' ? e.target.dataset.id : e.target.classList.contains('py') ? (units.find(x => x.classList.contains('py') && x.dataset.level === '2') || {}).dataset?.id : null); }), { rootMargin: '-15% 0px -75% 0px' });
@@ -779,7 +779,7 @@
     const u = at && at !== $('chap') && $('chap').contains(at) ? at : units[unitInView()], y = u ? u.getBoundingClientRect().top : 0;
     navState.pinned = on;
     try { localStorage.setItem(NPINKEY, on ? '1' : '0'); } catch (e) { /* storage unavailable */ }
-    syncNavPin(); openSideNav(keepOpen);
+    syncNavPin(); openSideNav(keepOpen); syncPill();
     if (u) scrollBy({ top: u.getBoundingClientRect().top - y, behavior: 'instant' });
     requestAnimationFrame(() => { redrawIn($('chap')); Ink.redrawAll(); });
   }
@@ -1899,70 +1899,147 @@
     }).join('');
     box.innerHTML = `<p class="pc-sum">${nRead} of ${READY.length} sections read · ${nEx} exercise${nEx === 1 ? '' : 's'} passed</p><div class="prog" role="progressbar" aria-label="Sections read" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div><div class="pc-list">${rows}</div><p class="pc-note">Saved in this browser.</p>`;
   }
-  /* ===== pen dock ===== */
-  Ink.init([], { mode: () => (slides ? 'slides' : 'notes'), onChange: syncDock });
-  const dock = $('dock'), WIDTHS = [2.5, 5, 9];
+  const INKS = {
+    pen: {
+      name: 'Pen',
+      colors: [['--ink-maroon', 'Maroon'], ['--ink-black', 'Black'], ['--ink-red', 'Red'], ['--ink-blue', 'Blue'], ['--ink-green', 'Green'], ['--ink-purple', 'Purple']],
+      widths: [[1.5, 'Extra fine'], [2.5, 'Fine'], [4, 'Medium'], [6, 'Thick'], [9, 'Extra thick']],
+      dashes: [['', 'Solid', ''], ['dash', 'Dashed', '7 6'], ['dot', 'Dotted', '.01 5.6']]
+    },
+    hl: {
+      name: 'Highlighter',
+      colors: [['--ink-hl', 'Yellow'], ['--ink-hl-green', 'Green'], ['--ink-hl-blue', 'Blue'], ['--ink-hl-pink', 'Pink'], ['--ink-hl-orange', 'Orange'], ['--ink-hl-purple', 'Purple']],
+      widths: [[8, 'Extra fine'], [12, 'Fine'], [18, 'Medium'], [28, 'Thick'], [40, 'Extra thick']]
+    }
+  };
+  /* ===== pen tools (their buttons are in the pill below, the same in the notes and the slides) ===== */
+  Ink.init([], { mode: () => (slides ? 'slides' : 'notes'), onChange: syncDock, onFlip: t => toast(t === 'eraser' ? 'Eraser. Double-tap again to go back' : t === 'hl' ? 'Highlighter' : 'Pen', 1600) });
   function syncDock() {
-    const t = Ink.tool;
-    $('tPen').setAttribute('aria-pressed', String(t === 'pen'));
-    $('tHl').setAttribute('aria-pressed', String(t === 'hl'));
-    $('tEr').setAttribute('aria-pressed', String(t === 'eraser'));
-    dock.querySelectorAll('.sw').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.color === Ink.color)));
-    $('inkW').querySelector('b').style.height = Math.round(Ink.width * 0.9 + 1) + 'px';
-    $('inkW').setAttribute('aria-label', 'Pen width: ' + ['thin', 'medium', 'thick'][WIDTHS.indexOf(Ink.width)]);
-    $('tUndo').disabled = !Ink.canUndo();
-    $('tClear').setAttribute('aria-label', slides ? 'Clear ink on this slide' : 'Clear ink on this page');
-    if (typeof syncPill === 'function') syncPill();
-    if (t === 'pen') penTip();
+    syncPill();
+    if (Ink.tool === 'pen') penTip();
   }
   // Said once per browser: nothing on the screen shows that holding still makes a clean shape (js/ink.js).
   function penTip() {
     try { if (localStorage.getItem('entc689-pen-tip')) return; localStorage.setItem('entc689-pen-tip', '1'); } catch (e) { return; }
-    toast('Draw a line, arrow or shape and hold still before lifting: it straightens itself', 6000);
+    toast('Draw a line, arc, arrow or shape and hold still before lifting: it cleans itself up. With a stylus, double-tap the page for the eraser.', 8000);
   }
-  const toggleTool = t => { Ink.setTool(Ink.tool === t ? null : t); if (Ink.tool) dock.classList.remove('closed'); };
-  $('tPen').onclick = () => { if (Ink.tool) { Ink.setTool(null); dock.classList.add('closed'); } else { Ink.setTool('pen'); dock.classList.remove('closed'); } };
-  $('tHl').onclick = () => toggleTool('hl');
-  $('tEr').onclick = () => toggleTool('eraser');
-  $('tUndo').onclick = () => Ink.undo();
-  $('tClear').onclick = () => Ink.clear(slides ? [units[cur]] : null);
-  $('inkW').onclick = () => Ink.setWidth(WIDTHS[(WIDTHS.indexOf(Ink.width) + 1) % WIDTHS.length]);
-  dock.querySelectorAll('.sw').forEach(b => (b.onclick = () => { Ink.setColor(b.dataset.color); Ink.setTool('pen'); dock.classList.remove('closed'); }));
-  // the notes pill's own buttons after the pen tools
-  $('dTheme').onclick = () => toggleTheme();
-  $('dSlides').onclick = () => $('mSlides').click();
-  $('dTop').onclick = () => {
-    const y0 = scrollY;
-    window.scrollTo({ top: 0, behavior: GD.reducedMotion() ? 'auto' : 'smooth' });
-    setTimeout(() => { if (scrollY && scrollY >= y0 - 2) window.scrollTo(0, 0); }, 500);   // where smooth scrolling does not run
-  };
+  const toggleTool = t => Ink.setTool(Ink.tool === t ? null : t);
+  // On a slide: that slide. In the notes it clears the whole section, so it takes a second click.
+  function clearInk() {
+    if (slides) return Ink.clear([units[cur]]);
+    const b = $('sPill').querySelector('[data-p="clr"]');
+    if (!confirmClick(b, Ink.count() > 0, '', () => Ink.clear(null))) toast('Click again to clear all ink in this section', 3000);
+  }
 
-  /* ===== slide control pill (K2) ===== */
-  const pill = $('sPill'), pmenu = $('pMenu');
+  /* ===== moving through the notes with the pill (instructor's pick E, Dec 2026): by subsection, then on to the next section ===== */
+  const noteSubs = () => units.filter(u => u.dataset.level === '2');
+  let hop = null;   // the last jump: { u (null = the start of the section), sec, until, y }; it holds until the page is scrolled,
+                    // because a short last subsection cannot reach the top of the window, where the reading position is taken
+  function noteAt() {
+    if (hop && hop.sec === sec && (performance.now() < hop.until || Math.abs(scrollY - hop.y) < 3)) return hop.u;
+    hop = null;
+    return otpCur;
+  }
+  function hopTo(u) {
+    const h = hop = { u, sec, until: performance.now() + 1200, y: -1 }, y0 = scrollY;
+    const go = behavior => { if (u) u.scrollIntoView({ behavior }); else window.scrollTo({ top: 0, behavior }); };
+    setTopBars(); go(motion() ? 'smooth' : 'instant'); syncPill();
+    setTimeout(() => { if (hop === h && scrollY === y0) go('instant'); }, 500);   // where smooth scrolling does not run
+    setTimeout(() => { if (hop !== h || h.sec !== sec || slides) return; h.y = scrollY; if (otpMark) otpMark(u ? u.dataset.id : null); }, 1100);
+  }
+  function noteStep(d) {
+    const subs = noteSubs(), at = noteAt(), k = (at ? subs.indexOf(at) : -1) + d;
+    if (k >= -1 && k < subs.length) return hopTo(subs[k] || null);
+    const s = nextSec(d);
+    if (s) location.hash = secHash(s);
+  }
+
+  /* ===== the pill: page and pen controls, one for the notes and the slides ===== */
+  const pill = $('sPill'), pmenu = $('pMenu'), pstyle = $('pStyle');
+  // The panel of colors and thicknesses, for the pen or the highlighter; picking one also takes up that tool.
+  function openStyle(k) {   // null = close it
+    if (k && !pstyle.hidden && pstyle.dataset.for === k) k = null;
+    pstyle.hidden = !k;
+    for (const x of ['pen', 'hl']) q2(x + 'st').setAttribute('aria-expanded', String(x === k));
+    if (!k) return;
+    pmenu.hidden = true; pstyle.dataset.for = k; pstyle.classList.toggle('hl', k === 'hl');
+    if (Ink.tool !== k) Ink.setTool(k);
+    const o = INKS[k];
+    pstyle.setAttribute('aria-label', `${o.name} color and thickness`);
+    pstyle.innerHTML = `<span>${o.name} color</span><div>${o.colors.map(([c, n]) => `<button data-k="${c}" aria-label="${n}" title="${n}" style="--c:var(${c})"><i></i></button>`).join('')}</div>`
+      + `<span>Thickness</span><div>${o.widths.map(([w, n]) => `<button data-w="${w}" aria-label="${n}" title="${n}"><i style="height:${k === 'hl' ? Math.round(w * 0.55) : w}px"></i></button>`).join('')}</div>`
+      + (o.dashes ? `<span>Line</span><div>${o.dashes.map(([d, n, a]) => `<button data-l="${d}" aria-label="${n}" title="${n}"><svg viewBox="0 0 48 10" aria-hidden="true"><path d="M4 5H44" stroke-dasharray="${a}"/></svg></button>`).join('')}</div>` : '');
+    pstyle.querySelectorAll('button').forEach(b => (b.onclick = e => {
+      e.stopPropagation();
+      if (Ink.tool !== k) Ink.setTool(k);
+      Ink.setStyle(k, b.dataset.k ? { color: b.dataset.k } : b.dataset.w ? { width: +b.dataset.w } : { dash: b.dataset.l }); markStyle();
+    }));
+    markStyle(); syncPill();
+    const pr = pill.getBoundingClientRect(), r = q2(k + 'st').getBoundingClientRect(), w = pstyle.offsetWidth, h = pstyle.offsetHeight, s = pstyle.style;
+    s.left = s.top = s.bottom = '';
+    if (pill.classList.contains('dock-l') || pill.classList.contains('dock-r')) {
+      s.bottom = 'auto'; s.top = Math.max(8, Math.min(innerHeight - h - 8, r.top + r.height / 2 - h / 2)) - pr.top + 'px';
+      s.left = (pill.classList.contains('dock-l') ? pr.width + 8 : -w - 8) + 'px';
+    } else s.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) - pr.left + 'px';
+  }
+  function markStyle() {
+    const v = Ink.style(pstyle.dataset.for);
+    pstyle.style.setProperty('--c', `var(${v.color})`);
+    pstyle.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k ? b.dataset.k === v.color : b.dataset.w ? +b.dataset.w === v.width : b.dataset.l === (v.dash || ''))));
+  }
   function syncPill() {
     const pill = $('sPill'), pmenu = $('pMenu');
     if (!pill || !pmenu) return;
     const t = Ink.tool, q = k => pill.querySelector(`[data-p="${k}"]`);
-    q('pen').setAttribute('aria-pressed', String(t === 'pen')); q('hl').setAttribute('aria-pressed', String(t === 'hl')); q('er').setAttribute('aria-pressed', String(t === 'eraser'));
-    pill.querySelectorAll('[data-c]').forEach(b => b.setAttribute('aria-pressed', String(t === 'pen' && b.dataset.c === Ink.color)));
+    const name = (b, label, title) => { b.setAttribute('aria-label', label); if (b.title) b.title = title || label; else b.dataset.t = title || label; };
+    layoutPill();
+    name(q('prev'), slides ? 'Previous slide' : 'Previous subsection', slides ? 'Previous (←)' : '');
+    name(q('next'), slides ? 'Next slide' : 'Next subsection', slides ? 'Next (→)' : '');
+    name($('pNum'), $('pNum').getAttribute('aria-label') || '', slides ? 'Type a slide number to jump to it' : 'Type a subsection number to jump to it');
+    name(q('ask'), slides ? 'Ask or comment on this slide' : 'Ask or comment on this part');
+    if (!q('clr').classList.contains('armed')) name(q('clr'), slides ? 'Clear ink on this slide' : 'Clear ink in this section', 'Clear ink (C)');
+    for (const [k, b] of [['pen', q('penst')], ['hl', q('hlst')]]) {
+      const v = Ink.style(k), o = INKS[k], c = o.colors.find(x => x[0] === v.color), w = o.widths.find(x => x[0] === v.width);
+      b.style.setProperty('--c', `var(${v.color})`);
+      name(b, `${o.name} color and thickness` + (c && w ? `: ${c[1].toLowerCase()}, ${w[1].toLowerCase()}` : ''));
+    }
+    q('pen').setAttribute('aria-pressed', String(t === 'pen')); q('hl').setAttribute('aria-pressed', String(t === 'hl')); q('er').setAttribute('aria-pressed', String(t === 'eraser')); q('laser').setAttribute('aria-pressed', String(t === 'laser'));
     q('undo').disabled = !Ink.canUndo();
     if (q('bar')) q('bar').setAttribute('aria-pressed', String(document.querySelector('.lecbar').classList.contains('peek')));
     const st = pmenu.querySelector('[data-m="steps"]');
     if (st) { st.setAttribute('aria-pressed', String(stepReveal)); st.textContent = 'Reveal step by step: ' + (stepReveal ? 'on' : 'off'); }
     q('notes').setAttribute('aria-pressed', $('sNotes').getAttribute('aria-pressed'));
-    q('prev').disabled = cur === 0 && !nextSec(-1); q('next').disabled = cur >= units.length - 1 && !frags(units[cur] || document.body).some(f => !f.classList.contains('shown')) && !nextSec(1);
+    if (!slides) {
+      const subs = noteSubs(), at = noteAt(), no = at ? at.dataset.no : sec ? sec.pid : '', n = $('pNum'), dot = no.lastIndexOf('.');
+      q('prev').disabled = !at && !nextSec(-1); q('next').disabled = (subs.length ? at === subs[subs.length - 1] : true) && !nextSec(1);
+      if (!n.querySelector('input')) {
+        n.innerHTML = at ? `<b>${esc(no.slice(0, dot))}</b><span class="sl">.</span><i>${esc(no.slice(dot + 1))}</i>` : `<b>${esc(no)}</b>`;
+        n.setAttribute('aria-label', (at ? `Subsection ${no}` : `Section ${no}`) + (subs.length ? '. Activate to type a subsection number' : ''));
+      }
+    } else q('prev').disabled = cur === 0 && !nextSec(-1);
+    if (slides) q('next').disabled = cur >= units.length - 1 && !frags(units[cur] || document.body).some(f => !f.classList.contains('shown')) && !nextSec(1);
     pill.classList.toggle('pinned', !!t || !pmenu.hidden || pill.classList.contains('dragging'));
-    const onWb = !!(units[cur] && units[cur].classList.contains('wb')), nWb = units.filter(u => u.classList.contains('wb')).length;
+    const onWb = slides && !!(units[cur] && units[cur].classList.contains('wb')), nWb = units.filter(u => u.classList.contains('wb')).length;
     pmenu.querySelector('[data-m="wbdel"]').hidden = !onWb; q('wbdel').hidden = !onWb;
     const all = pmenu.querySelector('[data-m="wbdelall"]'); all.hidden = !nWb;
     if (!all.classList.contains('armed')) all.textContent = nWb > 1 ? `Delete all ${nWb} added blank pages` : 'Delete the added blank page';
     q('full').setAttribute('aria-label', root.classList.contains('fs') ? 'Leave full screen' : 'Full screen');
   }
   // The pill sits at the bottom by default; drag it by its grip (or pick in the ⋯ menu) to dock it at the top, left or right.
+  // One place for the notes and the slides.
   const DOCKS = ['b', 't', 'l', 'r'];
+  // In the notes: .fold when all the buttons do not fit in one row (or column); then the writing tools show only while in use (.tools).
+  function layoutPill() {
+    const pill = $('sPill'), room = innerHeight - (parseFloat(root.style.getPropertyValue('--topbars')) || 120);
+    const want = pill.dataset.dock || 'b', at = 'lr'.includes(want) && (slides ? innerHeight < 600 : room < 460) ? 'b' : want;   // no room for a column
+    DOCKS.forEach(x => pill.classList.toggle('dock-' + x, x === at));
+    pill.classList.toggle('fold', !slides && ('lr'.includes(at) ? room < 660 : innerWidth - (navDocked() ? 310 : 0) < 710));
+    pill.classList.toggle('tools', !!Ink.tool);
+  }
   function setDock(d) {
     if (!DOCKS.includes(d)) d = 'b';
-    DOCKS.forEach(x => pill.classList.toggle('dock-' + x, x === d));
+    pill.dataset.dock = d;
+    layoutPill();
     pmenu.querySelectorAll('[data-d]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.d === d)));
     try { localStorage.setItem('entc689-pill-dock', d); } catch (e) { /* ignore */ }
   }
@@ -1980,7 +2057,7 @@
     pill.addEventListener('pointermove', e => {
       if (!drag || e.pointerId !== drag.id) return;
       if (!drag.moved && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 4) return;
-      if (!drag.moved) { drag.moved = true; pmenu.hidden = true; pill.classList.add('dragging'); syncPill(); }
+      if (!drag.moved) { drag.moved = true; pmenu.hidden = true; openStyle(null); pill.classList.add('dragging'); syncPill(); }
       pill.style.left = e.clientX + 'px'; pill.style.top = e.clientY + 'px';
     });
     const end = e => {
@@ -1992,14 +2069,21 @@
     };
     pill.addEventListener('pointerup', end); pill.addEventListener('pointercancel', end);
   })();
-  const pact = { prev: () => prev(), next: () => next(), toc: () => openOutline(), over: () => overview(), notes: () => $('sNotes').click(), pen: () => $('tPen').click(),
-    wb: () => addWhiteboard(), wbdel: () => confirmClick(q2('wbdel'), Ink.count([units[cur]]) > 0, '', removeWhiteboard), hl: () => $('tHl').click(), er: () => $('tEr').click(), undo: () => Ink.undo(), clr: () => $('tClear').click(), full: () => $('sFull').click(), theme: () => toggleTheme(), notesview: () => { location.hash = $('mNotes').getAttribute('href'); },
+  const pact = { prev: () => (slides ? prev() : noteStep(-1)), next: () => (slides ? next() : noteStep(1)), over: () => overview(), notes: () => $('sNotes').click(), pen: () => toggleTool('pen'), penst: () => openStyle('pen'), hlst: () => openStyle('hl'),
+    toc: () => { if (slides) openOutline(); else if (navIsOpen()) closeSideNav(false); else openSideNav(true, true); },
+    wb: () => addWhiteboard(), wbdel: () => confirmClick(q2('wbdel'), Ink.count([units[cur]]) > 0, '', removeWhiteboard), hl: () => toggleTool('hl'), er: () => toggleTool('eraser'), laser: () => toggleTool('laser'), undo: () => Ink.undo(), clr: clearInk, full: () => $('sFull').click(), theme: () => toggleTheme(), slidesview: () => $('mSlides').click(), notesview: () => { location.hash = $('mNotes').getAttribute('href'); },
     more: () => { pmenu.hidden = !pmenu.hidden; pill.querySelector('[data-p="more"]').setAttribute('aria-expanded', String(!pmenu.hidden)); },
     // the slide's own question thread (the same one as its "Ask or comment" button in the notes); an added blank page uses the slide before it
     bar: () => { const b = document.querySelector('.lecbar'); const on = !b.classList.contains('peek'); b.classList.toggle('peek', on); b.classList.toggle('pin', on); if (!on) closeMenus(); },
-    ask: () => { let i = cur; while (i > 0 && units[i].classList.contains('wb')) i--; Feedback.open(units[i]); } };
+    ask: () => {
+      let i = slides ? cur : units.indexOf(hop && noteAt() ? noteAt() : units[unitInView()]);
+      while (i > 0 && units[i].classList.contains('wb')) i--;
+      if (!slides && units[i] && units[i].classList.contains('chopen')) i++;   // the chapter opener has no thread of its own
+      if (units[i]) Feedback.open(units[i]);
+    } };
   const q2 = k => pill.querySelector(`[data-p="${k}"]`);
-  pill.querySelectorAll('[data-p]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); hidePillTip(); pact[b.dataset.p](); syncPill(); }));
+  if (!root.requestFullscreen) q2('full').classList.add('sonly');   // iPhone: only the slides have a full-window view
+  pill.querySelectorAll('[data-p]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); hidePillTip(); if (!b.classList.contains('pst')) openStyle(null); pact[b.dataset.p](); syncPill(); }));
   // Hover (or keyboard focus) on a pill control shows its name in a label beside the pill, instead of the browser's slow tooltip.
   // The title moves to data-t while the label shows, and comes back after (the theme button rewrites its title, so read it fresh each time).
   const ptip = document.createElement('span'); ptip.className = 'ptip'; ptip.hidden = true; ptip.setAttribute('aria-hidden', 'true'); pill.appendChild(ptip);
@@ -2008,7 +2092,7 @@
   function showPillTip(el) {
     if (tipEl === el) return;
     hidePillTip();
-    const t = el.title || el.getAttribute('aria-label'); if (!t || pill.classList.contains('dragging') || !pmenu.hidden) return;
+    const t = el.title || el.getAttribute('aria-label'); if (!t || pill.classList.contains('dragging') || !pmenu.hidden || !pstyle.hidden) return;
     tipEl = el; if (el.title) { el.dataset.t = el.title; el.title = ''; }
     ptip.textContent = t; ptip.hidden = false;
     const pr = pill.getBoundingClientRect(), r = el.getBoundingClientRect(), w = ptip.offsetWidth, h = ptip.offsetHeight, gap = 10;
@@ -2030,19 +2114,24 @@
   pill.addEventListener('focusout', hidePillTip);
   pill.addEventListener('pointerdown', hidePillTip);
   // Click (or Enter on) a slide counter (the pill's or the top bar's) to type a slide number; Enter jumps there,
-  // Esc or clicking away cancels.
+  // Esc or clicking away cancels. In the notes: the last part of the subsection number.
   function editNum(pn) {
     pn = pn || $('pNum');
-    if (!slides || pn.querySelector('input')) return;
+    if (pn.querySelector('input')) return;
+    const notes = !slides, subs = notes ? noteSubs() : null, max = notes ? subs.length : units.length;
+    if (!max) return;
     const inp = document.createElement('input');
-    inp.type = 'number'; inp.min = 1; inp.max = units.length; inp.value = cur + 1; inp.inputMode = 'numeric';
-    inp.setAttribute('aria-label', `Go to slide (1 to ${units.length})`);
-    pn.textContent = ''; pn.appendChild(inp); pn.insertAdjacentHTML('beforeend', `<span class="sl"> / </span><i>${units.length}</i>`);
-    pill.classList.add('pinned'); inp.focus(); inp.select();
+    inp.type = 'number'; inp.min = 1; inp.max = max; inp.value = notes ? subs.indexOf(noteAt()) + 1 || 1 : cur + 1; inp.inputMode = 'numeric';
+    inp.setAttribute('aria-label', notes ? `Go to subsection ${sec.pid}. (1 to ${max})` : `Go to slide (1 to ${max})`);
+    pn.textContent = ''; pn.appendChild(inp);
+    if (notes) pn.insertAdjacentHTML('afterbegin', `<b>${esc(sec.pid)}</b><span class="sl">.</span>`);
+    else pn.insertAdjacentHTML('beforeend', `<span class="sl"> / </span><i>${units.length}</i>`);
+    pill.classList.add('pinned'); inp.focus({ preventScroll: true }); inp.select();
     let done = false;
     const finish = go => {
       if (done) return; done = true;
-      const v = Math.max(1, Math.min(units.length, parseInt(inp.value, 10)));
+      const v = Math.max(1, Math.min(max, parseInt(inp.value, 10)));
+      if (notes) { inp.remove(); if (go && v && !slides) hopTo(subs[v - 1]); else syncPill(); return; }
       if (go && v && v - 1 !== cur) show(v - 1, 'all');
       else show(cur, 'keep');
     };
@@ -2055,10 +2144,9 @@
     n.addEventListener('click', e => { e.stopPropagation(); editNum(n); });
     n.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === n) { e.preventDefault(); editNum(n); } });
   });
-  pill.querySelectorAll('[data-c]').forEach(b => b.addEventListener('click', () => { Ink.setColor(b.dataset.c); Ink.setTool('pen'); syncPill(); }));
   const tool = n => { const b = document.querySelector(`#toolsMenu [data-tool="${n}"]`); if (b) b.click(); };
   const mact = { blank: () => tool('blank'), white: () => tool('white'), spot: () => tool('spot'), timer: () => tool('t2'),
-    print: () => { document.querySelector('.lecbar').classList.add('peek'); $('psBtn').click(); }, share: () => shareLink(), steps: () => setStepReveal(!stepReveal) };
+    print: () => { if (slides) document.querySelector('.lecbar').classList.add('peek'); $('psBtn').click(); }, top: () => hopTo(null), share: () => shareLink(), steps: () => setStepReveal(!stepReveal) };
   const mconfirm = {
     wbdel: b => confirmClick(b, Ink.count([units[cur]]) > 0, 'Click again: delete page and drawing', removeWhiteboard),
     wbdelall: b => { const w = units.filter(u => u.classList.contains('wb')); return confirmClick(b, true, `Click again: delete ${w.length === 1 ? 'it' : 'all ' + w.length}${Ink.count(w) ? ' and the drawings' : ''}`, removeAllWhiteboards); }
@@ -2068,7 +2156,7 @@
     if (mconfirm[b.dataset.m]) { if (mconfirm[b.dataset.m](b)) pmenu.hidden = true; syncPill(); return; }
     pmenu.hidden = true; mact[b.dataset.m](); syncPill();
   }));
-  document.addEventListener('pointerdown', e => { if (!pmenu.hidden && !pill.contains(e.target)) { pmenu.hidden = true; syncPill(); } }, true);
+  document.addEventListener('pointerdown', e => { if (!pstyle.hidden && !pill.contains(e.target)) openStyle(null); if (!pmenu.hidden && !pill.contains(e.target)) { pmenu.hidden = true; syncPill(); } }, true);
 
   /* ===== keyboard ===== */
   document.addEventListener('keydown', e => {
@@ -2080,8 +2168,9 @@
     if (view !== 'lecture') return;
     if ((e.metaKey || e.ctrlKey) && (k === 'z' || k === 'Z')) { e.preventDefault(); Ink.undo(); return; }
     if (e.metaKey || e.ctrlKey) return;
+    if (k === 'Escape' && (!pstyle.hidden || !pmenu.hidden)) { openStyle(null); pmenu.hidden = true; syncPill(); return; }
     if (k === 'Escape' && (!$('over').hidden || $('oDrawer').classList.contains('open'))) { overview(false); openOutline(false); return; }
-    if (k === 'Escape' && slides && root.classList.contains('fs') && !document.fullscreenElement) { setFs(false); return; }
+    if (k === 'Escape' && root.classList.contains('fs') && !document.fullscreenElement) { setFs(false); return; }
     if (slides) {
       if (k === 'm' || k === 'M') return openOutline();
       if (k === 'ArrowRight' || k === 'PageDown' || k === ' ') { e.preventDefault(); next(); return; }
@@ -2089,22 +2178,23 @@
       if (k === 'n' || k === 'N') return $('sNotes').click();
       if (k === 'a' || k === 'A') return addWhiteboard();
       if (k === 'o' || k === 'O') return overview();
-      if (k === 'f' || k === 'F') return $('sFull').click();
       if (k === 'b' || k === 'B' || k === '.') return toggleBlank(false);
       if (k === 'w' || k === 'W') return toggleBlank(true);
       if (k === 'l' || k === 'L') return toggleSpot();
       if (k === 't' || k === 'T') return startTimer(timerEl.hidden ? 2 : 0);
-      if (k === 'd' || k === 'D') return toggleTheme();
     } else {   // the Contents panel of the notes
       if (k === 'm' || k === 'M') return navIsOpen() ? closeSideNav(true) : openSideNav(true, true);
       if (k === 'Escape' && navIsOpen() && !navDocked()) return closeSideNav(true);
     }
-    if (k === 'p' || k === 'P') $('tPen').click();
-    else if (k === 'h' || k === 'H') $('tHl').click();
-    else if (k === 'e' || k === 'E') $('tEr').click();
+    if (k === 'p' || k === 'P') toggleTool('pen');
+    else if (k === 'f' || k === 'F') $('sFull').click();
+    else if (k === 'd' || k === 'D') toggleTheme();
+    else if (k === 'h' || k === 'H') toggleTool('hl');
+    else if (k === 'e' || k === 'E') toggleTool('eraser');
+    else if (k === 'x' || k === 'X') toggleTool('laser');
     else if (k === 'z' || k === 'Z') Ink.undo();
-    else if (k === 'c' || k === 'C') $('tClear').click();
-    else if (k === 'Escape') { if (!blank.hidden) blank.hidden = true; else if (!spot.hidden) spot.hidden = true; else if (Ink.deselect()) return; else if (Ink.tool) { Ink.setTool(null); dock.classList.add('closed'); } }
+    else if (k === 'c' || k === 'C') clearInk();
+    else if (k === 'Escape') { if (!blank.hidden) blank.hidden = true; else if (!spot.hidden) spot.hidden = true; else if (Ink.deselect()) return; else if (Ink.tool) Ink.setTool(null); }
   });
 
   /* ===== feedback ===== */
@@ -2113,7 +2203,7 @@
 
   /* ===== redraw plumbing ===== */
   let rT = 0;
-  window.addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(() => { setTopBars(); if (slides) { sizeStage(); fitSlide(units[cur]); } if (view === 'lecture') redrawIn($('chap')); Ink.redrawAll(); }, 60); });
+  window.addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(() => { setTopBars(); syncPill(); if (slides) { sizeStage(); fitSlide(units[cur]); } if (view === 'lecture') redrawIn($('chap')); Ink.redrawAll(); }, 60); });
   G.onTheme(() => setTimeout(() => { redrawIn(document.body); Ink.redrawAll(); }, 40));
 
   /* ===== light / dark switch: the choice is kept in this browser; landing back on the system's theme clears it, so the page follows the system again ===== */
