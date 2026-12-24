@@ -162,7 +162,7 @@
      the line a little), as graphite does. A spot of the grain is either painted or not, never half, and a harder press keeps
      every spot of a lighter one: so the pieces of a stroke, which overlap, do not get darker where they meet, and the line
      looks the same while it is drawn and afterwards. The grain belongs to the page, so erasing part of a stroke does not move it. */
-  const FILL = [0.52, 0.61, 0.7, 0.78, 0.87, 0.95], TILE = 96;   // share of the paper covered at each level; size of the grain's tile in px
+  const FILL = [0.6, 0.67, 0.74, 0.81, 0.88, 0.95], TILE = 96;   // share of the paper covered at each level; size of the grain's tile in px
   const leadLevel = q => (q == null ? 3 : Math.min(5, Math.max(0, Math.round(q * 7.5 - 0.5))));
   const leadWidth = q => (q == null ? 1 : Math.min(1.4, 0.75 + 0.6 * q));
   const noise = {}, grains = new Map();
@@ -208,16 +208,35 @@
     if (i >= n - 1) return [mid(p[n - 2], p[n - 1]), null, p[n - 1], p[n - 1][2]];
     return [mid(p[i - 1], p[i]), p[i], mid(p[i], p[i + 1]), p[i][2]];
   }
-  // Pieces from..to-1, batched into one path while the width (and a pencil's darkness) stays the same.
+  // A pencil's pieces, sorted into one path for each width and darkness (`run`). Safari needs about ten times as long to paint
+  // a line through a grain as a plain one, however short it is, so a page of pencil writing is painted as a few long paths.
+  function sortPieces(run, s, W, from, to) {
+    const base = s.w * W;
+    let last = null;
+    for (let i = from; i < to; i++) {
+      const [a, c, b, q] = piece(s.pts, i), lw = Math.round(base * leadWidth(q) * 4) / 4, g = leadLevel(q), key = lw + '|' + g;
+      let r = run.get(key);
+      if (!r) run.set(key, r = { path: new Path2D(), lw, g });
+      if (r !== last) r.path.moveTo(a[0] * W, a[1] * W);
+      last = r;
+      if (c) r.path.quadraticCurveTo(c[0] * W, c[1] * W, b[0] * W, b[1] * W);
+      else r.path.lineTo(b[0] * W, b[1] * W);
+    }
+  }
+  function paintRun(ctx, run, color) {
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    run.forEach(r => { ctx.lineWidth = r.lw; ctx.strokeStyle = grain(ctx, color, r.g); ctx.stroke(r.path); });
+  }
+  // Pieces from..to-1, batched into one path while the width stays the same.
   function drawPieces(ctx, s, W, from, to) {
-    const p = s.pts, base = s.w * W, lead = s.tool === 'pencil';
-    let curW = -1, curG = -1, open = false;
+    if (s.tool === 'pencil') { const run = new Map(); sortPieces(run, s, W, from, to); paintRun(ctx, run, s.color); return; }
+    const p = s.pts, base = s.w * W;
+    let curW = -1, open = false;
     for (let i = from; i < to; i++) {
       const [a, c, b, q] = piece(p, i);
-      const lw = Math.round(base * factor(s, q) * 4) / 4, g = lead ? leadLevel(q) : -1;
-      if (lw !== curW || g !== curG) {
+      const lw = Math.round(base * widthAt(q) * 4) / 4;
+      if (lw !== curW) {
         if (open) ctx.stroke();
-        if (g !== curG) { ctx.strokeStyle = grain(ctx, s.color, g); curG = g; }
         ctx.lineWidth = curW = lw;
         ctx.beginPath(); ctx.moveTo(a[0] * W, a[1] * W); open = true;
       }
@@ -258,11 +277,24 @@
     } else drawPieces(ctx, s, W, 0, pieceCount(p));
     ctx.restore();
   }
+  // All the strokes of a layer, in the order they were drawn; freehand pencil strokes of one color that follow each other go together.
+  function drawAll(ctx, list, W) {
+    let run = null, color = '';
+    const flush = () => { if (run) { ctx.save(); paintRun(ctx, run, color); ctx.restore(); } run = null; };
+    list.forEach(s => {
+      const free = s.tool === 'pencil' && !s.sh && !s.poly && !s.dash && s.pts.length > 1;
+      if (run && (!free || s.color !== color)) flush();
+      if (!free) { drawStroke(ctx, s, W); return; }
+      run = run || new Map(); color = s.color;
+      sortPieces(run, s, W, 0, pieceCount(s.pts));
+    });
+    flush();
+  }
 
   function redraw(L) {
     if (!sizeLayer(L)) return;
     wipe(L);
-    strokes(L.unit).forEach(s => drawStroke(L.ctx, s, L.w));
+    drawAll(L.ctx, strokes(L.unit), L.w);
     const s = selOn(L);
     if (s) drawHandles(L, s);
   }
@@ -516,7 +548,7 @@
       if ((y0 < 10 - L.t || y0 > L.h + L.b - 10) && !document.documentElement.classList.contains('slides')) { redraw(L); drawn = 0; }   // the stroke leaves the unit: a taller layer
       if (onePath(cur) || cur.sh) {
         wipe(L);
-        strokes(unit).forEach(s => drawStroke(c, s, W));
+        drawAll(c, strokes(unit), W);
         drawStroke(c, cur, W);
         return;
       }
