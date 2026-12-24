@@ -365,6 +365,27 @@
     return Object.assign({}, s, { p: s.p.map(p => { const u = rot([p[0] - O[0], p[1] - O[1]], -f.t), v = rot([u[0] * gx, u[1] * gy], f.t); return [O[0] + v[0], O[1] + v[1]]; }) });
   }
 
-  root.InkShapes = { recognize, stem, path, frame, handles, drag, shift, scale, center, angle, rotate, turn, pull, level, resample };
+  /* ---------- a shape dragged out from a to b with the shapes tool ---------- */
+  // o: { h: length of an arrow's short lines, least: smallest side, even: Shift is down (equal sides, or a line at a multiple of 45 degrees) }
+  function make(kind, a, b, o) {
+    const { h = 0, least = 1, even } = o || {}, dx = b[0] - a[0], dy = b[1] - a[1];
+    if (kind === 'line' || kind === 'arrow' || kind === 'curve') {
+      const t = Math.round(atan2(dy, dx) / (PI / 4)) * PI / 4, d = dx * cos(t) + dy * sin(t);
+      const s = { k: kind === 'curve' ? 'arc' : kind, a, b: even ? [a[0] + d * cos(t), a[1] + d * sin(t)] : kind === 'curve' ? b : level(a, b, 2.5) };
+      if (kind === 'curve') s.s = -0.25;   // over the top from left to right, underneath on the way back
+      if (kind !== 'line') s.h = h;
+      return s;
+    }
+    let w = max(least, abs(dx)), v = max(least, abs(dy));
+    if (even || kind === 'square' || kind === 'circle') w = v = max(w, v);
+    else if ((kind === 'rect' || kind === 'ellipse') && abs(w / v - 1) < 0.07) w = v = (w + v) / 2;
+    const x = a[0] + (dx < 0 ? -w : w), y0 = dy < 0 ? a[1] - v : a[1], y1 = y0 + v, X = (a[0] + x) / 2, Y = (y0 + y1) / 2;
+    if (kind === 'triangle') return { k: 'poly', p: [[X, y0], [x, y1], [a[0], y1]] };
+    if (kind === 'right') return { k: 'poly', p: [[a[0], y0], [x, y1], [a[0], y1]] };   // the right angle on the side where the drag began
+    if (kind === 'diamond') return { k: 'poly', p: [[X, y0], [x, Y], [X, y1], [a[0], Y]] };
+    return { k: kind === 'ellipse' || kind === 'circle' ? 'ellipse' : 'rect', c: [X, Y], r: [w / 2, v / 2], t: 0 };
+  }
+
+  root.InkShapes = { recognize, make, stem, path, frame, handles, drag, shift, scale, center, angle, rotate, turn, pull, level, resample };
   if (typeof module !== 'undefined') module.exports = root.InkShapes;
 })(typeof window !== 'undefined' ? window : globalThis);

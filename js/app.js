@@ -2165,13 +2165,22 @@
       colors: [['--ink-hl', 'Yellow'], ['--ink-hl-green', 'Green'], ['--ink-hl-blue', 'Blue'], ['--ink-hl-pink', 'Pink'], ['--ink-hl-orange', 'Orange'], ['--ink-hl-purple', 'Purple']],
       widths: [[8, 'Extra fine'], [12, 'Fine'], [18, 'Medium'], [28, 'Thick'], [40, 'Extra thick']]
     },
+    shape: {   // one button for all the shapes (instructor, Dec 2026); InkShapes.make knows the kinds
+      name: 'Shape', note: 'Drag on the page to draw it',
+      kinds: [['line', 'Line', 'M4 19L20 5'], ['arrow', 'Arrow', 'M4 19L20 5M12.500 5H20V12.500'], ['curve', 'Curved arrow', 'M4 18C5 8 12 5 19 9M12.500 11.500L19.500 9.300 16.300 3'], ['triangle', 'Triangle', 'M12 4.500L21 19.500H3z'], ['right', 'Right triangle', 'M4.500 4.500V19.500H20z'],
+        ['rect', 'Rectangle', 'M2.500 6.500H21.500V17.500H2.500z'], ['square', 'Square', 'M5 5H19V19H5z'], ['ellipse', 'Ellipse', 'M2.500 12a9.500 6 0 1019 0a9.500 6 0 10-19 0z'], ['circle', 'Circle', 'M4 12a8 8 0 1016 0a8 8 0 10-16 0z'], ['diamond', 'Diamond', 'M12 3L21 12 12 21 3 12z']],
+      colors: [['--ink-maroon', 'Maroon'], ['--ink-black', 'Black'], ['--ink-red', 'Red'], ['--ink-blue', 'Blue'], ['--ink-green', 'Green'], ['--ink-purple', 'Purple']],
+      widths: [[1.5, 'Extra fine'], [2.5, 'Fine'], [4, 'Medium'], [6, 'Thick'], [9, 'Extra thick']],
+      dashes: [['', 'Solid', ''], ['dash', 'Dashed', '7 6'], ['dot', 'Dotted', '.01 5.6']]
+    },
     er: {   // opened by the eraser's own button while the eraser is in use: the pill has no room for one more
       name: 'Eraser', erases: [['part', 'Part of a stroke'], ['whole', 'Whole strokes']],
       widths: [[10, 'Small'], [24, 'Medium'], [48, 'Large']]
     },
     laser: { name: 'Laser', colors: [['--laser-red', 'Red'], ['--laser-green', 'Green']] }   // opened by holding the laser's button, or with a right click
   };
-  const toolOf = k => (k === 'er' ? 'eraser' : k), styleBtn = k => q2(k === 'er' || k === 'laser' ? k : k === 'hl' ? 'hlst' : 'penst');   // the pen and the pencil share one color button
+  const SHAPES_ICON = 'M3 3H13V13H3zM16.500 9.600A6 6 0 119.600 16.500';   // a square with a circle behind it, as in index.html
+  const toolOf = k => (k === 'er' ? 'eraser' : k), styleBtn = k => q2(k === 'er' || k === 'laser' || k === 'shape' ? k : k === 'hl' ? 'hlst' : 'penst');   // the pen and the pencil share one color button
   /* ===== pen tools (their buttons are in the pill below, the same in the notes and the slides) ===== */
   Ink.init([], { mode: () => (slides ? 'slides' : 'notes'), onChange: syncDock, onSelect: (info, at) => selBar(info, at), onFlip: t => toast(t === 'eraser' ? 'Eraser. Double-tap again to go back' : INKS[t].name, 1600) });
   function syncDock() {
@@ -2288,23 +2297,24 @@
   function openStyle(k) {   // null = close it
     if (k && !pstyle.hidden && pstyle.dataset.for === k) k = null;
     pstyle.hidden = !k;
-    for (const x of ['pen', 'hl', 'er', 'laser']) styleBtn(x).setAttribute('aria-expanded', String(!!k && styleBtn(x) === styleBtn(k)));
+    for (const x of ['pen', 'hl', 'er', 'laser', 'shape']) styleBtn(x).setAttribute('aria-expanded', String(!!k && styleBtn(x) === styleBtn(k)));
     if (!k) return;
     pmenu.hidden = true; pstyle.dataset.for = k; pstyle.classList.toggle('hl', k === 'hl'); pstyle.classList.toggle('er', k === 'er');
     const use = () => { if (Ink.tool !== toolOf(k)) Ink.setTool(toolOf(k)); };
     use();
     const o = INKS[k];
-    pstyle.setAttribute('aria-label', o.erases ? 'What the eraser removes, and its size' : `${o.name} color${o.widths ? ' and thickness' : ''}`);
+    pstyle.setAttribute('aria-label', o.erases ? 'What the eraser removes, and its size' : o.kinds ? 'Shapes, their color and thickness' : `${o.name} color${o.widths ? ' and thickness' : ''}`);
     if (o.erases) pstyle.innerHTML = `<span>Eraser removes</span><div>${o.erases.map(([m, n]) => `<button data-e="${m}">${n}</button>`).join('')}</div>`
       + `<span>Size</span><div>${o.widths.map(([w, n]) => `<button data-w="${w}" aria-label="${n}" title="${n}"><i style="width:${w}px;height:${w}px"></i></button>`).join('')}</div>`;
-    else pstyle.innerHTML = `<span>${o.name} color</span><div>${o.colors.map(([c, n]) => `<button data-k="${c}" aria-label="${n}" title="${n}" style="--c:var(${c})"><i></i></button>`).join('')}</div>`
+    else pstyle.innerHTML = (o.kinds ? `<span>Shape</span><div class="kinds">${o.kinds.map(([s, n, d]) => `<button data-s="${s}" aria-label="${n}" title="${n}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg></button>`).join('')}</div>` : '')
+      + `<span>${o.kinds ? 'Color' : o.name + ' color'}</span><div>${o.colors.map(([c, n]) => `<button data-k="${c}" aria-label="${n}" title="${n}" style="--c:var(${c})"><i></i></button>`).join('')}</div>`
       + (o.widths ? `<span>Thickness</span><div>${o.widths.map(([w, n]) => `<button data-w="${w}" aria-label="${n}" title="${n}"><i style="height:${k === 'hl' ? Math.round(w * 0.55) : w}px"></i></button>`).join('')}</div>` : '')
       + (o.dashes ? `<span>Line</span><div>${o.dashes.map(([d, n, a]) => `<button data-l="${d}" aria-label="${n}" title="${n}"><svg viewBox="0 0 48 10" aria-hidden="true"><path d="M4 5H44" stroke-dasharray="${a}"/></svg></button>`).join('')}</div>` : '')
       + (o.note ? `<span>${o.note}</span>` : '');
     pstyle.querySelectorAll('button').forEach(b => (b.onclick = e => {
       e.stopPropagation();
       use();
-      Ink.setStyle(k, b.dataset.k ? { color: b.dataset.k } : b.dataset.w ? { width: +b.dataset.w } : b.dataset.e ? { mode: b.dataset.e } : { dash: b.dataset.l }); markStyle();
+      Ink.setStyle(k, b.dataset.s ? { kind: b.dataset.s } : b.dataset.k ? { color: b.dataset.k } : b.dataset.w ? { width: +b.dataset.w } : b.dataset.e ? { mode: b.dataset.e } : { dash: b.dataset.l }); markStyle();
     }));
     markStyle(); syncPill();
     const pr = pill.getBoundingClientRect(), r = styleBtn(k).getBoundingClientRect(), w = pstyle.offsetWidth, h = pstyle.offsetHeight, s = pstyle.style;
@@ -2317,7 +2327,7 @@
   function markStyle() {
     const v = Ink.style(pstyle.dataset.for);
     if (v.color) pstyle.style.setProperty('--c', `var(${v.color})`);
-    pstyle.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k ? b.dataset.k === v.color : b.dataset.w ? +b.dataset.w === v.width : b.dataset.e ? b.dataset.e === v.mode : b.dataset.l === (v.dash || ''))));
+    pstyle.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.s ? b.dataset.s === v.kind : b.dataset.k ? b.dataset.k === v.color : b.dataset.w ? +b.dataset.w === v.width : b.dataset.e ? b.dataset.e === v.mode : b.dataset.l === (v.dash || ''))));
   }
   function syncPill() {
     const pill = $('sPill'), pmenu = $('pMenu');
@@ -2337,6 +2347,9 @@
     }
     q('pen').setAttribute('aria-pressed', String(t === 'pen')); q('pencil').setAttribute('aria-pressed', String(t === 'pencil')); pill.classList.toggle('w-pencil', Ink.writer === 'pencil'); q('hl').setAttribute('aria-pressed', String(t === 'hl')); q('er').setAttribute('aria-pressed', String(t === 'eraser')); q('laser').setAttribute('aria-pressed', String(t === 'laser')); q('sel').setAttribute('aria-pressed', String(t === 'select'));
     q('laser').style.setProperty('--c', `var(${Ink.style('laser').color})`);
+    const sh = q('shape'), kind = t === 'shape' && INKS.shape.kinds.find(x => x[0] === Ink.style('shape').kind);   // in use, the button shows the shape it draws
+    sh.setAttribute('aria-pressed', String(t === 'shape')); sh.querySelector('path').setAttribute('d', kind ? kind[2] : SHAPES_ICON);
+    name(sh, kind ? `Shapes: ${kind[1].toLowerCase()}` : 'Shapes', kind ? `${kind[1]}. Click again for other shapes and colors` : 'Shapes: arrow, rectangle, circle, triangle… (U)');
     name(q('er'), 'Eraser', t === 'eraser' ? 'Click again for the eraser’s size, or to erase whole strokes' : 'Eraser (E)');
     q('undo').disabled = !Ink.canUndo(); q('redo').disabled = !Ink.canRedo();
     if (q('bar')) q('bar').setAttribute('aria-pressed', String(document.querySelector('.lecbar').classList.contains('peek')));
@@ -2366,7 +2379,7 @@
     const pill = $('sPill'), room = innerHeight - (parseFloat(root.style.getPropertyValue('--topbars')) || 120);
     const want = pill.dataset.dock || 'b', at = 'lr'.includes(want) && (slides ? innerHeight < 674 : room < 528) ? 'b' : want;   // no room for a column
     DOCKS.forEach(x => pill.classList.toggle('dock-' + x, x === at));
-    pill.classList.toggle('fold', !slides && ('lr'.includes(at) ? room < 780 : innerWidth - (navDocked() ? 310 : 0) < 848));
+    pill.classList.toggle('fold', !slides && ('lr'.includes(at) ? room < 814 : innerWidth - (navDocked() ? 310 : 0) < 882));
     pill.classList.toggle('tools', !!Ink.tool);
   }
   function setDock(d) {
@@ -2408,6 +2421,8 @@
     wb: () => addWhiteboard(), wbdel: () => confirmClick(q2('wbdel'), Ink.count([units[cur]]) > 0, '', removeWhiteboard), hl: () => toggleTool('hl'), er: () => {   // first click: the eraser; second: its options; third: put away
       const open = !pstyle.hidden && pstyle.dataset.for === 'er';
       if (Ink.tool !== 'eraser') { openStyle(null); Ink.setTool('eraser'); } else if (open) { openStyle(null); Ink.setTool(null); } else openStyle('er');
+    }, shape: () => {   // the shapes open at once; a click while they show puts the tool away
+      if (Ink.tool === 'shape' && !pstyle.hidden && pstyle.dataset.for === 'shape') { openStyle(null); Ink.setTool(null); } else openStyle('shape');
     }, sel: () => toggleTool('select'), snip: () => snip(), laser: () => toggleTool('laser'), undo: () => Ink.undo(), redo: () => Ink.redo(), clr: clearInk, full: () => $('sFull').click(), theme: () => toggleTheme(), slidesview: () => $('mSlides').click(), notesview: () => { location.hash = $('mNotes').getAttribute('href'); },
     more: () => { pmenu.hidden = !pmenu.hidden; pill.querySelector('[data-p="more"]').setAttribute('aria-expanded', String(!pmenu.hidden)); },
     // the slide's own question thread (the same one as its "Ask or comment" button in the notes); an added blank page uses the slide before it
@@ -2420,7 +2435,7 @@
     } };
   const q2 = k => pill.querySelector(`[data-p="${k}"]`);
   if (!root.requestFullscreen) q2('full').classList.add('sonly');   // iPhone: only the slides have a full-window view
-  pill.querySelectorAll('[data-p]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); hidePillTip(); if (!b.matches('.pst, [data-p="er"]')) openStyle(null); pact[b.dataset.p](); syncPill(); }));
+  pill.querySelectorAll('[data-p]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); hidePillTip(); if (!b.matches('.pst, [data-p="er"], [data-p="shape"]')) openStyle(null); pact[b.dataset.p](); syncPill(); }));
   // Holding the laser button (or a right click on it) opens its colors; the click that ends the hold is swallowed.
   (function holdLaser() {
     const b = q2('laser'); let t = 0, held = false;
@@ -2532,7 +2547,7 @@
   });
   const tool = n => { const b = document.querySelector(`#toolsMenu [data-tool="${n}"]`); if (b) b.click(); };
   const mact = { blank: () => tool('blank'), white: () => tool('white'), spot: () => tool('spot'), timer: () => tool('t2'),
-    print: () => { if (slides) document.querySelector('.lecbar').classList.add('peek'); $('psBtn').click(); }, top: () => hopTo(null), snip: () => snip(), paste: () => pasteAny(), share: () => shareLink(), cite: () => copyCite(sec, 'text'), tour: () => Tour.start() };
+    print: () => { if (slides) document.querySelector('.lecbar').classList.add('peek'); $('psBtn').click(); }, top: () => hopTo(null), shape: () => openStyle('shape'), snip: () => snip(), paste: () => pasteAny(), share: () => shareLink(), cite: () => copyCite(sec, 'text'), tour: () => Tour.start() };
   const mconfirm = {
     wbdel: b => confirmClick(b, Ink.count([units[cur]]) > 0, 'Click again: delete page and drawing', removeWhiteboard),
     wbdelall: b => { const w = units.filter(u => u.classList.contains('wb')); return confirmClick(b, true, `Click again: delete ${w.length === 1 ? 'it' : 'all ' + w.length}${Ink.count(w) ? ' and the drawings' : ''}`, removeAllWhiteboards); }
@@ -2590,6 +2605,7 @@
     else if (k === 'h' || k === 'H') toggleTool('hl');
     else if (k === 'e' || k === 'E') toggleTool('eraser');
     else if (k === 's' || k === 'S') toggleTool('select');
+    else if (k === 'u' || k === 'U') { pact.shape(); syncPill(); }
     else if (k === 'x' || k === 'X') toggleTool('laser');
     else if (k === 'y' || k === 'Y') Ink.redo();
     else if (k === 'z' || k === 'Z') Ink.undo();
