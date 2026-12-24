@@ -1918,8 +1918,13 @@
       name: 'Highlighter',
       colors: [['--ink-hl', 'Yellow'], ['--ink-hl-green', 'Green'], ['--ink-hl-blue', 'Blue'], ['--ink-hl-pink', 'Pink'], ['--ink-hl-orange', 'Orange'], ['--ink-hl-purple', 'Purple']],
       widths: [[8, 'Extra fine'], [12, 'Fine'], [18, 'Medium'], [28, 'Thick'], [40, 'Extra thick']]
+    },
+    er: {   // opened by the eraser's own button while the eraser is in use: the pill has no room for one more
+      name: 'Eraser', erases: [['part', 'Part of a stroke'], ['whole', 'Whole strokes']],
+      widths: [[10, 'Small'], [24, 'Medium'], [48, 'Large']]
     }
   };
+  const toolOf = k => (k === 'er' ? 'eraser' : k), styleBtn = k => q2(k === 'er' ? 'er' : k + 'st');
   /* ===== pen tools (their buttons are in the pill below, the same in the notes and the slides) ===== */
   Ink.init([], { mode: () => (slides ? 'slides' : 'notes'), onChange: syncDock, onFlip: t => toast(t === 'eraser' ? 'Eraser. Double-tap again to go back' : t === 'hl' ? 'Highlighter' : 'Pen', 1600) });
   function syncDock() {
@@ -1968,32 +1973,35 @@
   function openStyle(k) {   // null = close it
     if (k && !pstyle.hidden && pstyle.dataset.for === k) k = null;
     pstyle.hidden = !k;
-    for (const x of ['pen', 'hl']) q2(x + 'st').setAttribute('aria-expanded', String(x === k));
+    for (const x of ['pen', 'hl', 'er']) styleBtn(x).setAttribute('aria-expanded', String(x === k));
     if (!k) return;
-    pmenu.hidden = true; pstyle.dataset.for = k; pstyle.classList.toggle('hl', k === 'hl');
-    if (Ink.tool !== k) Ink.setTool(k);
+    pmenu.hidden = true; pstyle.dataset.for = k; pstyle.classList.toggle('hl', k === 'hl'); pstyle.classList.toggle('er', k === 'er');
+    const use = () => { if (Ink.tool !== toolOf(k)) Ink.setTool(toolOf(k)); };
+    use();
     const o = INKS[k];
-    pstyle.setAttribute('aria-label', `${o.name} color and thickness`);
-    pstyle.innerHTML = `<span>${o.name} color</span><div>${o.colors.map(([c, n]) => `<button data-k="${c}" aria-label="${n}" title="${n}" style="--c:var(${c})"><i></i></button>`).join('')}</div>`
+    pstyle.setAttribute('aria-label', o.erases ? 'What the eraser removes, and its size' : `${o.name} color and thickness`);
+    if (o.erases) pstyle.innerHTML = `<span>Eraser removes</span><div>${o.erases.map(([m, n]) => `<button data-e="${m}">${n}</button>`).join('')}</div>`
+      + `<span>Size</span><div>${o.widths.map(([w, n]) => `<button data-w="${w}" aria-label="${n}" title="${n}"><i style="width:${w}px;height:${w}px"></i></button>`).join('')}</div>`;
+    else pstyle.innerHTML = `<span>${o.name} color</span><div>${o.colors.map(([c, n]) => `<button data-k="${c}" aria-label="${n}" title="${n}" style="--c:var(${c})"><i></i></button>`).join('')}</div>`
       + `<span>Thickness</span><div>${o.widths.map(([w, n]) => `<button data-w="${w}" aria-label="${n}" title="${n}"><i style="height:${k === 'hl' ? Math.round(w * 0.55) : w}px"></i></button>`).join('')}</div>`
       + (o.dashes ? `<span>Line</span><div>${o.dashes.map(([d, n, a]) => `<button data-l="${d}" aria-label="${n}" title="${n}"><svg viewBox="0 0 48 10" aria-hidden="true"><path d="M4 5H44" stroke-dasharray="${a}"/></svg></button>`).join('')}</div>` : '');
     pstyle.querySelectorAll('button').forEach(b => (b.onclick = e => {
       e.stopPropagation();
-      if (Ink.tool !== k) Ink.setTool(k);
-      Ink.setStyle(k, b.dataset.k ? { color: b.dataset.k } : b.dataset.w ? { width: +b.dataset.w } : { dash: b.dataset.l }); markStyle();
+      use();
+      Ink.setStyle(k, b.dataset.k ? { color: b.dataset.k } : b.dataset.w ? { width: +b.dataset.w } : b.dataset.e ? { mode: b.dataset.e } : { dash: b.dataset.l }); markStyle();
     }));
     markStyle(); syncPill();
-    const pr = pill.getBoundingClientRect(), r = q2(k + 'st').getBoundingClientRect(), w = pstyle.offsetWidth, h = pstyle.offsetHeight, s = pstyle.style;
+    const pr = pill.getBoundingClientRect(), r = styleBtn(k).getBoundingClientRect(), w = pstyle.offsetWidth, h = pstyle.offsetHeight, s = pstyle.style;
     s.left = s.top = s.bottom = '';
     if (pill.classList.contains('dock-l') || pill.classList.contains('dock-r')) {
       s.bottom = 'auto'; s.top = Math.max(8, Math.min(innerHeight - h - 8, r.top + r.height / 2 - h / 2)) - pr.top + 'px';
-      s.left = (pill.classList.contains('dock-l') ? pr.width + 8 : -w - 8) + 'px';
+      s.left = (pill.classList.contains('dock-l') ? Math.min(pr.width + 8, innerWidth - w - 4 - pr.left) : Math.max(-w - 8, 4 - pr.left)) + 'px';
     } else s.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) - pr.left + 'px';
   }
   function markStyle() {
     const v = Ink.style(pstyle.dataset.for);
-    pstyle.style.setProperty('--c', `var(${v.color})`);
-    pstyle.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k ? b.dataset.k === v.color : b.dataset.w ? +b.dataset.w === v.width : b.dataset.l === (v.dash || ''))));
+    if (v.color) pstyle.style.setProperty('--c', `var(${v.color})`);
+    pstyle.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k ? b.dataset.k === v.color : b.dataset.w ? +b.dataset.w === v.width : b.dataset.e ? b.dataset.e === v.mode : b.dataset.l === (v.dash || ''))));
   }
   function syncPill() {
     const pill = $('sPill'), pmenu = $('pMenu');
@@ -2012,6 +2020,7 @@
       name(b, `${o.name} color and thickness` + (c && w ? `: ${c[1].toLowerCase()}, ${w[1].toLowerCase()}` : ''));
     }
     q('pen').setAttribute('aria-pressed', String(t === 'pen')); q('hl').setAttribute('aria-pressed', String(t === 'hl')); q('er').setAttribute('aria-pressed', String(t === 'eraser')); q('laser').setAttribute('aria-pressed', String(t === 'laser'));
+    name(q('er'), 'Eraser', t === 'eraser' ? 'Click again for the eraser’s size, or to erase whole strokes' : 'Eraser (E)');
     q('undo').disabled = !Ink.canUndo();
     if (q('bar')) q('bar').setAttribute('aria-pressed', String(document.querySelector('.lecbar').classList.contains('peek')));
     q('steps').setAttribute('aria-pressed', String(stepReveal)); name(q('steps'), 'Reveal step by step', 'Reveal step by step: ' + (stepReveal ? 'on' : 'off'));
@@ -2046,6 +2055,7 @@
   function setDock(d) {
     if (!DOCKS.includes(d)) d = 'b';
     pill.dataset.dock = d;
+    if (!pstyle.hidden) openStyle(null);   // it was placed for the old spot
     layoutPill();
     pmenu.querySelectorAll('[data-d]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.d === d)));
     try { localStorage.setItem('entc689-pill-dock', d); } catch (e) { /* ignore */ }
@@ -2078,7 +2088,10 @@
   })();
   const pact = { prev: () => (slides ? prev() : noteStep(-1)), next: () => (slides ? next() : noteStep(1)), over: () => overview(), notes: () => $('sNotes').click(), steps: () => setStepReveal(!stepReveal), pen: () => toggleTool('pen'), penst: () => openStyle('pen'), hlst: () => openStyle('hl'),
     toc: () => { if (slides) openOutline(); else if (navIsOpen()) closeSideNav(false); else openSideNav(true, true); },
-    wb: () => addWhiteboard(), wbdel: () => confirmClick(q2('wbdel'), Ink.count([units[cur]]) > 0, '', removeWhiteboard), hl: () => toggleTool('hl'), er: () => toggleTool('eraser'), laser: () => toggleTool('laser'), undo: () => Ink.undo(), clr: clearInk, full: () => $('sFull').click(), theme: () => toggleTheme(), slidesview: () => $('mSlides').click(), notesview: () => { location.hash = $('mNotes').getAttribute('href'); },
+    wb: () => addWhiteboard(), wbdel: () => confirmClick(q2('wbdel'), Ink.count([units[cur]]) > 0, '', removeWhiteboard), hl: () => toggleTool('hl'), er: () => {   // first click: the eraser; second: its options; third: put away
+      const open = !pstyle.hidden && pstyle.dataset.for === 'er';
+      if (Ink.tool !== 'eraser') { openStyle(null); Ink.setTool('eraser'); } else if (open) { openStyle(null); Ink.setTool(null); } else openStyle('er');
+    }, laser: () => toggleTool('laser'), undo: () => Ink.undo(), clr: clearInk, full: () => $('sFull').click(), theme: () => toggleTheme(), slidesview: () => $('mSlides').click(), notesview: () => { location.hash = $('mNotes').getAttribute('href'); },
     more: () => { pmenu.hidden = !pmenu.hidden; pill.querySelector('[data-p="more"]').setAttribute('aria-expanded', String(!pmenu.hidden)); },
     // the slide's own question thread (the same one as its "Ask or comment" button in the notes); an added blank page uses the slide before it
     bar: () => { const b = document.querySelector('.lecbar'); const on = !b.classList.contains('peek'); b.classList.toggle('peek', on); b.classList.toggle('pin', on); if (!on) closeMenus(); },
@@ -2090,7 +2103,7 @@
     } };
   const q2 = k => pill.querySelector(`[data-p="${k}"]`);
   if (!root.requestFullscreen) q2('full').classList.add('sonly');   // iPhone: only the slides have a full-window view
-  pill.querySelectorAll('[data-p]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); hidePillTip(); if (!b.classList.contains('pst')) openStyle(null); pact[b.dataset.p](); syncPill(); }));
+  pill.querySelectorAll('[data-p]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); hidePillTip(); if (!b.matches('.pst, [data-p="er"]')) openStyle(null); pact[b.dataset.p](); syncPill(); }));
   // Hover (or keyboard focus) on a pill control shows its name in a label beside the pill, instead of the browser's slow tooltip.
   // The title moves to data-t while the label shows, and comes back after (the theme button rewrites its title, so read it fresh each time).
   const ptip = document.createElement('span'); ptip.className = 'ptip'; ptip.hidden = true; ptip.setAttribute('aria-hidden', 'true'); pill.appendChild(ptip);
@@ -2210,7 +2223,7 @@
 
   /* ===== redraw plumbing ===== */
   let rT = 0;
-  window.addEventListener('resize', () => { clearTimeout(rT); rT = setTimeout(() => { setTopBars(); syncPill(); if (slides) { sizeStage(); fitSlide(units[cur]); } if (view === 'lecture') redrawIn($('chap')); Ink.redrawAll(); }, 60); });
+  window.addEventListener('resize', () => { if (!pstyle.hidden) openStyle(null); clearTimeout(rT); rT = setTimeout(() => { setTopBars(); syncPill(); if (slides) { sizeStage(); fitSlide(units[cur]); } if (view === 'lecture') redrawIn($('chap')); Ink.redrawAll(); }, 60); });
   G.onTheme(() => setTimeout(() => { redrawIn(document.body); Ink.redrawAll(); }, 40));
 
   /* ===== light / dark switch: the choice is kept in this browser; landing back on the system's theme clears it, so the page follows the system again ===== */
