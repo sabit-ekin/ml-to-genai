@@ -1668,10 +1668,27 @@
       }));
       const ord = (a, b) => a.sec.ch.n - b.sec.ch.n || a.sec.m - b.sec.m;
       out.units.sort((a, b) => ord(a, b) || a.k - b.k); out.sims.sort(ord); out.refs.sort(ord);
+      out.glossary = mergeTerms(out.glossary.sort(ord));
       return out;
     })();
     return siteIndex;
   }
+  // Each term once, however many sections define it: { t, defs: [{ d, secs }] } in section order. Sections with the same wording share
+  // one definition. Capitals, hyphens and a plural s do not make a new term ("logits" joins "logit").
+  const flatTerm = t => t.toLowerCase().replace(/[-‐‑–\s]+/g, ' ').trim();
+  function mergeTerms(list) {
+    const keys = new Set(list.map(g => flatTerm(g.t))), terms = new Map();
+    list.forEach(g => {
+      let key = flatTerm(g.t); const own = key;
+      if (key.endsWith('s') && keys.has(key.slice(0, -1))) key = key.slice(0, -1);
+      if (!terms.has(key)) terms.set(key, { t: g.t, own: own === key, defs: [] });
+      const x = terms.get(key), same = x.defs.find(d => d.d === g.d);
+      if (!x.own && own === key) { x.t = g.t; x.own = true; }   // the singular names the term
+      if (same) same.secs.push(g.sec); else x.defs.push({ d: g.d, secs: [g.sec] });
+    });
+    return [...terms.values()];
+  }
+  const termSecs = g => g.defs.flatMap(d => d.secs), termText = g => g.defs.map(d => d.d).join(' ');
   function jumpTo(s, unitId) {
     try { if (unitId) sessionStorage.setItem('jump', unitId); } catch (e) { /* ignore */ }
     if (lecN === s.pid && !slides) { const u = units.find(x => x.dataset.id === unitId); if (u) { setTopBars(); u.scrollIntoView(); } try { sessionStorage.removeItem('jump'); } catch (e) { /* ignore */ } }
@@ -1684,7 +1701,7 @@
     const box = $('searchRes'); q = q.trim().toLowerCase();
     if (!q) { box.innerHTML = '<div class="search-empty">Type to search the notes, code and glossary terms.</div>'; results = []; return; }
     const idx = await buildIndex(), words = q.split(/\s+/);
-    const pool = idx.units.concat(idx.glossary.map(g => ({ sec: g.sec, k: -1, title: g.t + ' (glossary)', text: g.d })));
+    const pool = idx.units.concat(idx.glossary.map(g => ({ sec: g.defs[0].secs[0], k: -1, title: g.t + ' (glossary)', text: termText(g), where: termSecs(g).length > 1 ? 'Sections ' + termSecs(g).map(s => s.pid).join(', ') : '' })));
     results = pool.map(r => {
       const t = (r.title + ' ' + r.text).toLowerCase();
       if (!words.every(w => t.includes(w))) return null;
@@ -1694,7 +1711,7 @@
     box.innerHTML = results.length ? results.map((r, i) => {
       const t = r.text, p = Math.max(0, t.toLowerCase().indexOf(words[0])), snip = (p > 40 ? '…' : '') + t.slice(Math.max(0, p - 40), p + 110) + '…';
       const mark = x => words.reduce((h, w) => h.replace(new RegExp('(' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig'), '<mark>$1</mark>'), esc(x));
-      return `<a href="${secHash(r.sec)}" data-i="${i}" class="${i === 0 ? 'sel' : ''}"><b>${mark(r.title)}</b><small>${esc(r.sec.pid)} ${esc(r.sec.title)} · ${mark(snip)}</small></a>`;
+      return `<a href="${secHash(r.sec)}" data-i="${i}" class="${i === 0 ? 'sel' : ''}"><b>${mark(r.title)}</b><small>${esc(r.where || r.sec.pid + ' ' + r.sec.title)} · ${mark(snip)}</small></a>`;
     }).join('') : '<div class="search-empty">No matches.</div>';
     box.querySelectorAll('a').forEach(a => (a.onclick = e => { e.preventDefault(); go(results[+a.dataset.i]); }));
   }
@@ -1759,9 +1776,10 @@
       const res = words.map(w => (w.length < 3 && /^\w/.test(w) ? '\\b' : '') + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
       const tests = res.map(r => new RegExp(r, 'u')), any = words.length ? new RegExp('(' + res.slice().sort((a, b) => b.length - a.length).join('|') + ')', 'giu') : null;
       const mark = t => (any ? t.split(any).map((p, i) => (i % 2 ? `<mark>${esc(p)}</mark>` : esc(p))).join('') : esc(t));
-      const rank = r => { const t = flat(r.t); return t === q ? 0 : t.startsWith(q) ? 1 : tests.every(x => x.test(t)) ? 2 : tests.every(x => x.test(t + ' ' + flat(r.d))) ? 3 : 9; };
+      const rank = r => { const t = flat(r.t); return t === q ? 0 : t.startsWith(q) ? 1 : tests.every(x => x.test(t)) ? 2 : tests.every(x => x.test(t + ' ' + flat(termText(r)))) ? 3 : 9; };
+      const link = s => `<a href="${secHash(s)}" title="${esc(s.pid + ' ' + s.title)}">${esc(s.pid)}</a>`;
       const shown = words.length ? rows.map(r => [rank(r), r]).filter(x => x[0] < 9).sort((a, b) => a[0] - b[0]).map(x => x[1]) : rows;
-      $('glossList').innerHTML = shown.map(r => `<div><b>${mark(r.t)}</b><span>${mark(r.d)}</span><a href="${secHash(r.sec)}">${esc(r.sec.pid)}</a></div>`).join('')
+      $('glossList').innerHTML = shown.map(r => `<div><b>${mark(r.t)}</b><ul>${r.defs.map(d => `<li><span>${mark(d.d)}</span><i>${d.secs.map(link).join(' ')}</i></li>`).join('')}</ul></div>`).join('')
         || `<p>${rows.length ? 'No term matches. Try a shorter word, or press Search at the top to look through the notes.' : 'No terms yet.'}</p>`;
       const n = x => x.toLocaleString('en-US');
       $('glossCount').textContent = words.length ? `${n(shown.length)} of ${n(rows.length)} terms` : `${n(rows.length)} terms`;
