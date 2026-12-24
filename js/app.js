@@ -1458,12 +1458,55 @@
     // on a computer print() waits for the dialog, so the page can be put back soon after
     setTimeout(() => { if (printRestore && root.classList.contains('printing')) { printRestore(); printRestore = null; } }, 1500);
   }
+  // iPad and iPhone: the slides as a PDF file, one slide filling each landscape page as on a computer (js/slide-pdf.js).
+  // Making it takes some seconds; Safari opens its share sheet only right after a tap, hence the second button.
+  async function slidesPdf() {
+    closeMenus();
+    const box = document.createElement('div'), title = `${sec.pid} ${sec.title} · Slides`;
+    box.className = 'pdfbox'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Slides PDF');
+    box.innerHTML = '<div class="pdfcard"><b>Making the slides PDF</b><p role="status">Getting the slides ready…</p><progress max="1" value="0"></progress><div class="btns2"><button type="button" class="btn primary" hidden>Save or share</button><button type="button" class="btn">Cancel</button></div></div>';
+    document.body.appendChild(box);
+    const [save, close] = box.querySelectorAll('button'), say = (h, p) => { if (h) box.querySelector('b').textContent = h; box.querySelector('p').textContent = p; };
+    let stop = false, restore = null;
+    close.onclick = () => { stop = true; box.remove(); };
+    close.focus();
+    const theme = root.dataset.theme, y = scrollY;
+    let blob = null;
+    try {
+      if (!await loadScript('js/slide-pdf.js')) throw new Error('slide-pdf.js did not load');
+      await new Promise(r => setTimeout(r, 60));
+      root.dataset.theme = 'light';   // paper is white
+      restore = preparePrint('slides');
+      await new Promise(r => setTimeout(r, 200));
+      printFitAll(); redrawIn($('chap')); Ink.redrawAll();
+      await new Promise(r => setTimeout(r, 120));
+      const list = [...document.querySelectorAll('#chap .unit')].filter(u => u.offsetHeight);
+      blob = await window.SlidePdf.make(list, { title, stopped: () => stop, progress: (i, n) => { box.querySelector('progress').value = i / n; say('', `Slide ${i} of ${n}`); } });
+    } catch (e) { console.warn('Slides PDF:', e); }
+    if (restore) restore();
+    if (theme) root.dataset.theme = theme; else delete root.dataset.theme;
+    window.scrollTo(0, y);
+    if (stop) return;
+    box.querySelector('progress').hidden = true; close.textContent = 'Close';
+    if (!blob) { say('The PDF could not be made', 'Please try again, or use Print in the Safari share menu.'); return; }
+    const file = new File([blob], title.replace(/[\/\\:*?"<>|]+/g, ' ').replace(' · ', ' - ') + '.pdf', { type: 'application/pdf' });
+    say('Your slides PDF is ready', `${(blob.size / 1e6).toFixed(1)} MB. Tap Save or share, then Save to Files, Print, Mail or another app.`);
+    save.hidden = false; save.focus();
+    save.onclick = async () => {
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file] }); } catch (e) { /* closed without choosing */ }
+        return;
+      }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    };
+  }
   // The browser's own Print (Cmd/Ctrl+P, File > Print): print what is on screen, the slides one per landscape page
   // or the notes as a handout, with the same settings as the Print / Save menu.
   window.addEventListener('beforeprint', () => { if (!printRestore && view === 'lecture' && units.length) printRestore = preparePrint(iosKind || (slides ? 'slides' : 'notes')); });
   window.addEventListener('afterprint', () => { if (printRestore) { const r = printRestore; printRestore = null; r(); } });
   $('pNotes').onclick = () => doPrint('notes');
-  if (IOS && $('psIos')) { $('psIos').hidden = false; $('psPdf').hidden = true; $('pSlides').textContent = 'Slides'; }
+  if (IOS && $('psIos')) { $('psIos').hidden = false; $('psPdf').hidden = true; $('pSlides').textContent = 'Slides PDF, one per page'; }
   // Share: the system share sheet (Messages, Mail, AirDrop, other apps) with a link to this section; where there is
   // none (most desktop browsers), the link is copied.
   function toast(msg, ms) {
@@ -1479,7 +1522,7 @@
     try { await navigator.clipboard.writeText(url); toast('Link copied'); } catch (e) { toast('Copy failed: ' + url); }
   }
   $('shareBtn') && ($('shareBtn').onclick = shareLink);
-  $('pSlides').onclick = () => doPrint('slides');
+  $('pSlides').onclick = () => (IOS ? slidesPdf() : doPrint('slides'));
 
   // Build a Jupyter notebook from the section source.
   const fileStem = s => `ch${pad(s.ch.n)}-${pad(s.m)}-${s.slug}`;
