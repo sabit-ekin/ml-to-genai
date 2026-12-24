@@ -45,7 +45,8 @@
   let progOn = true;
   try { progOn = localStorage.getItem(PONKEY) !== '0'; } catch (e) { /* ignore */ }
   window.Progress = {
-    mark(kind, id) { if (!progOn) return; prog[kind] = prog[kind] || {}; if (prog[kind][id]) return; prog[kind][id] = Date.now(); try { localStorage.setItem(PKEY, JSON.stringify(prog)); } catch (e) { /* ignore */ } renderHome(); renderOtpProg(); },
+    mark(kind, id) { if (!progOn || (window.Tour && Tour.on)) return;   // the site tour (js/tour.js) passes through a section without reading it
+ prog[kind] = prog[kind] || {}; if (prog[kind][id]) return; prog[kind][id] = Date.now(); try { localStorage.setItem(PKEY, JSON.stringify(prog)); } catch (e) { /* ignore */ } renderHome(); renderOtpProg(); },
     has(kind, id) { return progOn && !!(prog[kind] && prog[kind][id]); },
     count(kind) { return progOn ? Object.keys(prog[kind] || {}).length : 0; },
     on() { return progOn; },
@@ -259,7 +260,7 @@
     const fromUnit = switchTo === 'slides' ? unitInView() : (switchTo === 'notes' ? cur : null);
     setView('lecture');
     slides = asSlides; root.classList.toggle('slides', slides);
-    if (s && s.ready) { try { localStorage.setItem(LKEY, JSON.stringify({ pid: s.pid, slides })); } catch (e) { /* storage unavailable */ } }
+    if (s && s.ready && !(window.Tour && Tour.on)) { try { localStorage.setItem(LKEY, JSON.stringify({ pid: s.pid, slides })); } catch (e) { /* storage unavailable */ } }
     const base = s ? secHash(s) : '#lecture-' + n;
     $('mNotes').href = base; $('mSlides').href = base + '-slides';
     $('mNotes').toggleAttribute('aria-current', !slides); $('mSlides').toggleAttribute('aria-current', slides);
