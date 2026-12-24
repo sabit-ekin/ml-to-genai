@@ -101,18 +101,53 @@
     return strokes(L.unit).slice().reverse().find(s => s.sh && s.pts.some((p, k) => k && segDist(x, y, s.pts[k - 1], p) < 8 / L.w + s.w / 2)) || null;
   }
 
+  // How far strokes reach, in unit widths: [left, top, right, bottom]; at least the unit's own width.
+  function reach(list) {
+    const b = [0, 0, 1, 0];
+    list.forEach(s => s.pts.forEach(p => {
+      b[0] = Math.min(b[0], p[0] - s.w); b[1] = Math.min(b[1], p[1] - s.w); b[2] = Math.max(b[2], p[0] + s.w); b[3] = Math.max(b[3], p[1] + s.w);
+    }));
+    return b;
+  }
+  const underWay = L => (active && active.L === L && active.cur && active.cur.pts ? active.cur : null);
+  // In the notes a layer reaches past its unit (L.l, L.t, L.r, L.b px): to both edges of the page, so the margins can be written
+  // on, and up or down as far as its strokes go, so one that crosses into the next subsection is not cut. Coordinates stay
+  // relative to the unit, so they may be below 0 or above 1. On a slide the layer is the slide.
+  function edges(L, list) {
+    const root = document.documentElement;
+    L.l = L.t = L.r = L.b = 0;
+    if (root.classList.contains('slides')) return;
+    const [x0, y0, x1, y1] = reach(list), u = L.unit.getBoundingClientRect(), slack = underWay(L) ? 300 : 40;
+    if (root.classList.contains('printing')) { L.l = Math.ceil(-x0 * L.w); L.r = Math.ceil((x1 - 1) * L.w); }
+    else { L.l = Math.max(0, Math.floor(u.left)); L.r = Math.max(0, Math.floor(root.clientWidth - u.right)); }
+    // no further than the page itself, which must not get longer
+    if (y0 < 0) L.t = Math.max(0, Math.min(Math.ceil(-y0 * L.w) + slack, Math.floor(u.top + scrollY)));
+    if (y1 * L.w > L.h) L.b = Math.max(0, Math.min(Math.ceil(y1 * L.w - L.h) + slack, Math.floor(root.scrollHeight - u.bottom - scrollY)));
+  }
   function sizeLayer(L) {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const w = L.unit.offsetWidth, h = L.unit.offsetHeight;
+    const w = L.unit.offsetWidth, h = L.unit.offsetHeight, list = strokes(L.unit), cv = L.canvas;
     if (!w || !h) return false;
-    L.canvas.style.width = w + 'px'; L.canvas.style.height = h + 'px';
-    if (L.canvas.width !== Math.round(w * dpr) || L.canvas.height !== Math.round(h * dpr)) {
-      L.canvas.width = Math.round(w * dpr); L.canvas.height = Math.round(h * dpr);
-    }
-    L.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     L.w = w; L.h = h;
+    const live = underWay(L);
+    edges(L, live ? list.concat([live]) : list);
+    const W = L.l + w + L.r, H = L.t + h + L.b;
+    cv.style.left = -L.l + 'px'; cv.style.top = -L.t + 'px'; cv.style.width = W + 'px'; cv.style.height = H + 'px';
+    // An iPad has little memory for canvases, and one over 16.7 million pixels stays blank there: a layer without ink holds
+    // no picture, and a very large one is a little less sharp.
+    const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(16e6 / (W * H))), empty = !list.length && !(active && active.L === L);
+    const pw = empty ? 0 : Math.floor(W * dpr), ph = empty ? 0 : Math.floor(H * dpr);
+    if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
+    L.ctx.setTransform(dpr, 0, 0, dpr, L.l * dpr, L.t * dpr);
     return true;
   }
+  const wipe = L => L.ctx.clearRect(-L.l, -L.t, L.l + L.w + L.r, L.t + L.h + L.b);
+  // Where an event is on a layer, in unit widths.
+  function at(L, e) {
+    const r = L.canvas.getBoundingClientRect(), k = (L.l + L.w + L.r) / r.width;
+    return [((e.clientX - r.left) * k - L.l) / L.w, ((e.clientY - r.top) * k - L.t) / L.w];
+  }
+  // The other layers on show in the notes, whose strokes may reach into this one.
+  const others = L => (document.documentElement.classList.contains('slides') ? [] : state.layers.filter(M => M !== L && M.w && M.unit.offsetWidth && strokes(M.unit).length));
 
   // A stroke is a list of points [x, y] or, from a stylus, [x, y, pressure]. It is drawn as a chain of
   // pieces: a straight start, quadratic curves through each point (from midpoint to midpoint), a straight
@@ -176,7 +211,7 @@
 
   function redraw(L) {
     if (!sizeLayer(L)) return;
-    L.ctx.clearRect(0, 0, L.w, L.h);
+    wipe(L);
     strokes(L.unit).forEach(s => drawStroke(L.ctx, s, L.w));
     const s = selOn(L);
     if (s) drawHandles(L, s);
@@ -211,11 +246,12 @@
     canvas.className = 'ink-layer';
     canvas.setAttribute('aria-hidden', 'true');
     unit.appendChild(canvas);
-    const L = { unit, canvas, ctx: canvas.getContext('2d'), w: 0, h: 0 };
+    const L = { unit, canvas, ctx: canvas.getContext('2d'), w: 0, h: 0, l: 0, t: 0, r: 0, b: 0 };
     state.layers.push(L);
-    const pt = e => { const r = canvas.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.width]; };
+    const pt = e => at(L, e);
+    const rub1 = e => [L].concat(others(L)).forEach(M => { const [x, y] = at(M, e); eraseAt(M, x, y); });
     const mine = e => active && active.L === L && active.id === e.pointerId;
-    canvas.addEventListener('pointerdown', e => {
+    L.down = e => {
       const pen = e.pointerType === 'pen';
       // the eraser end or the side button of a pen that reports them (an Apple Pencil's double-tap and squeeze never reach a web page)
       const rub = pen && (e.button === 5 || e.button === 2 || !!(e.buttons & 34));
@@ -229,12 +265,17 @@
         if (pen && active.type !== 'pen') dropActive(); else { e.preventDefault(); return; }
       }
       e.preventDefault();
+      const near = e.pointerType === 'mouse' ? 11 : 16;
+      if (sel && sel.L !== L && !rub && state.tool !== 'eraser') {   // a handle of a shape that reaches over from another unit
+        const M = sel.L, [a, b] = at(M, e);
+        if (handleAt(M, a * M.w, b * M.w, near)) { M.down(e); return; }
+      }
       try { canvas.setPointerCapture(e.pointerId); } catch (er) { /* pointer already gone */ }
-      sizeLayer(L);
       const [x, y] = pt(e);
       active = { L, id: e.pointerId, type: e.pointerType, cur: null, at: [x, y], t: e.timeStamp, far: 0, mark: state.undo.length };
-      if (rub || state.tool === 'eraser') { active.cur = { erasing: true }; eraseAt(L, x, y); return; }
-      const h = handleAt(L, x * L.w, y * L.w, e.pointerType === 'mouse' ? 11 : 16);
+      redraw(L);   // sizing a layer wipes it
+      if (rub || state.tool === 'eraser') { active.cur = { erasing: true }; rub1(e); return; }
+      const h = handleAt(L, x * L.w, y * L.w, near);
       if (h) {
         const s = selOn(L);
         active.cur = { edit: true, id: h.id, s, before: { pts: s.pts, sh: s.sh }, from: [x, y], off: [x - h.x / L.w, y - h.y / L.w] };
@@ -248,7 +289,8 @@
       addPoint(e);
       rest([x, y], true);
       if (!frame) frame = requestAnimationFrame(paintLive);
-    });
+    };
+    canvas.addEventListener('pointerdown', L.down);
     // iPad Safari reads quick touches as taps, double-taps or a text selection and then never sends
     // the pointer events for them, so fast Pencil strokes went missing. Claiming the touch stops that.
     const claim = e => { if (state.tool && e.cancelable) e.preventDefault(); };
@@ -272,7 +314,7 @@
       }
       let evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
       if (!evs.length) evs = [e];
-      if (cur.erasing) { evs.forEach(ev => { const [x, y] = pt(ev); eraseAt(L, x, y); }); return; }
+      if (cur.erasing) { evs.forEach(rub1); return; }
       evs.forEach(addPoint);
       rest(lastRaw);
       if (!frame) frame = requestAnimationFrame(paintLive);
@@ -340,9 +382,10 @@
       const cur = active && active.L === L && active.cur;
       if (!cur || cur.erasing) return;
       if (cur.edit) { redraw(L); return; }
-      const W = L.w, p = cur.pts, c = L.ctx;
+      const W = L.w, p = cur.pts, c = L.ctx, y0 = lastRaw[1] * W;
+      if ((y0 < 10 - L.t || y0 > L.h + L.b - 10) && !document.documentElement.classList.contains('slides')) { redraw(L); drawn = 0; }   // the stroke leaves the unit: a taller layer
       if (onePath(cur) || cur.sh) {
-        c.clearRect(0, 0, L.w, L.h);
+        wipe(L);
         strokes(unit).forEach(s => drawStroke(c, s, W));
         drawStroke(c, cur, W);
         return;
@@ -379,8 +422,10 @@
       }
       // a quick tap on the outline of a shape brings its handles back
       if (!cur.erasing && cur.pts.length && e.timeStamp - downT < 350 && cur.pts.every(p => Math.hypot(p[0] - cur.pts[0][0], p[1] - cur.pts[0][1]) * L.w < 4)) {
-        const s = shapeAt(L, cur.pts[0][0], cur.pts[0][1]);
-        if (s) { select(L, s); redraw(L); return; }
+        for (const M of [L].concat(others(L))) {
+          const [x, y] = M === L ? cur.pts[0] : at(M, e), s = shapeAt(M, x, y);
+          if (s) { select(M, s); redraw(M); if (M !== L) redraw(L); return; }
+        }
       }
       if (!cur.erasing && lastRaw && cur.pts.length) {
         const q = cur.pts[cur.pts.length - 1];
@@ -474,6 +519,7 @@
     if (state.tool === 'laser' && t !== 'laser') laserOff();
     if (t === 'pen' || t === 'hl') before = t;
     if (sel && t !== state.tool) { const L = sel.L; select(L, null); redraw(L); }
+    if (t && !state.tool) redrawAll();   // the margins may have changed since (the Contents panel, a rotated tablet)
     state.tool = t;
     document.documentElement.classList.toggle('inking', !!t);
     document.documentElement.dataset.inkTool = t || '';
@@ -523,6 +569,8 @@
     },
     configure(opts) { Object.assign(state, opts || {}); },
     redrawAll, setTool, undo, clear, count,
+    // How far the ink of these units reaches sideways, in unit widths: [0, 1] when none is in the margins.
+    span(units) { const b = reach([].concat(...units.map(strokes))); return [b[0], b[2]]; },
     // Put the handles away (Escape); false when no shape has them.
     deselect() { if (!sel) return false; const L = sel.L; select(L, null); redraw(L); return true; },
     get tool() { return state.tool; },

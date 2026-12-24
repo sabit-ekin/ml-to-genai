@@ -998,7 +998,7 @@ html.slides.fs .chap { border-radius: 0; box-shadow: none; }
 /* ---------- ink ---------- */
 .unit > .ink-layer { grid-column: auto; grid-row: auto; }
 html.slides .ink-layer { max-width: 100%; max-height: 100%; }
-.ink-layer { position: absolute; left: 0; top: 0; max-width: 100%; pointer-events: none; z-index: 5; touch-action: auto; }
+.ink-layer { position: absolute; left: 0; top: 0; pointer-events: none;   /* in the notes it reaches over the margins (sizeLayer in ink.js) */ z-index: 5; touch-action: auto; }
 html.inking .ink-layer { pointer-events: auto; touch-action: none; cursor: crosshair; }
 html[data-ink-tool="eraser"] .ink-layer { cursor: cell; }
 html[data-ink-tool="laser"] .ink-layer { cursor: none; }
@@ -1478,6 +1478,7 @@ html.slides .exercise .solution pre { max-height: 8em; overflow: auto; }
    exactly as they will print and can shrink each one to fit its page (printFit). Printed slides fill a 16:9 page
    (254 x 142.875 mm = 960 x 540 CSS px, no margin, set by preparePrint), one slide per page. */
 html.printing .chap { width: 680px !important; max-width: 680px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }   /* card fills print even with the dialog's Background graphics off */
+html.printing.print-margins .chap { width: var(--print-w) !important; margin-left: var(--print-l) !important; margin-right: 0 !important; }   /* notes with ink in the margins: a narrower column, so the ink fits the paper */
 html.printing.print-slides .chap { width: 960px !important; max-width: 960px; font-size: 16.5px; height: auto !important; overflow: visible !important; border-top: 0 !important; border-radius: 0 !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; }
 html.printing.print-slides .unit { display: grid !important; position: relative !important; inset: auto !important; box-sizing: border-box; width: 960px; height: 540px; margin: 0 !important; overflow: hidden; padding: 1.8em 2.6em 2.2em; break-after: page; break-inside: avoid; border-top: .45em solid var(--maroon); grid-template-columns: minmax(0, 1fr); align-content: start; }
 /* rows take their content's height, so a block that would scroll on screen (a code cell) counts as overflow and is fitted */

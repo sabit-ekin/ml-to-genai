@@ -1161,6 +1161,11 @@
     pw.forEach(i => { try { i.beforePrint(); } catch (e) { /* ignore */ } });
     // pen layers with no ink are left out of the print (some PDF printers paint an empty canvas white over the slide)
     units.forEach(u => { const c = u.querySelector(':scope > .ink-layer'); if (c) c.classList.toggle('print-empty', !Ink.count([u])); });
+    const span = kind !== 'slides' && $('pInk').checked ? Ink.span(units) : [0, 1];
+    if (span[0] < 0 || span[1] > 1) {
+      const w = Math.floor(680 / Math.min(2, span[1] - span[0]));
+      root.style.setProperty('--print-w', w + 'px'); root.style.setProperty('--print-l', Math.ceil(-span[0] * w) + 'px'); root.classList.add('print-margins');
+    }
     redrawIn($('chap')); Ink.redrawAll();
     // the ink itself prints as a transparent PNG picture of the canvas, so it never hides the slide under it
     const inkPics = [];
@@ -1168,7 +1173,7 @@
       const c = u.querySelector(':scope > .ink-layer');
       if (!c || c.classList.contains('print-empty') || !c.width) return;
       const im = new Image(); im.className = 'ink-print'; im.alt = ''; im.src = c.toDataURL('image/png');
-      im.style.cssText = `position:absolute;left:0;top:0;width:${c.style.width};height:${c.style.height};pointer-events:none;z-index:5`;
+      im.style.cssText = `position:absolute;left:${c.style.left || 0};top:${c.style.top || 0};max-width:none;width:${c.style.width};height:${c.style.height};pointer-events:none;z-index:5`;
       c.after(im); c.classList.add('print-hide'); inkPics.push([c, im]);
     });
     // On screen a Practice slide shows one card at a time. Printed as slides, the whole question list would be
@@ -1213,7 +1218,7 @@
       pzClones.forEach(c => c.remove());
       pzOrig.forEach(([u, lis, foot, txt]) => { u.classList.remove('pz-pslide'); lis.forEach(li => li.classList.remove('pz-phide')); if (foot) foot.textContent = txt; });
       inkPics.forEach(([c, im]) => { im.remove(); c.classList.remove('print-hide'); });
-      root.classList.remove('printing', 'print-slides', 'print-tall', 'print-no-ink', 'print-no-code', 'print-solutions');
+      root.classList.remove('printing', 'print-margins', 'print-slides', 'print-tall', 'print-no-ink', 'print-no-code', 'print-solutions');
       document.querySelectorAll('.reveal-target').forEach(t => { if (t.classList.contains('was-closed')) t.classList.remove('revealed'); t.classList.remove('was-open', 'was-closed'); });
       pageStyle.remove();
       slides = wasSlides; root.classList.toggle('slides', slides);
