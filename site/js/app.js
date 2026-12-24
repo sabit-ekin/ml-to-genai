@@ -2078,10 +2078,78 @@
   };
   const toolOf = k => (k === 'er' ? 'eraser' : k), styleBtn = k => q2(k === 'er' ? 'er' : k === 'hl' ? 'hlst' : 'penst');   // the pen and the pencil share one color button
   /* ===== pen tools (their buttons are in the pill below, the same in the notes and the slides) ===== */
-  Ink.init([], { mode: () => (slides ? 'slides' : 'notes'), onChange: syncDock, onFlip: t => toast(t === 'eraser' ? 'Eraser. Double-tap again to go back' : INKS[t].name, 1600) });
+  Ink.init([], { mode: () => (slides ? 'slides' : 'notes'), onChange: syncDock, onSelect: (info, at) => selBar(info, at), onFlip: t => toast(t === 'eraser' ? 'Eraser. Double-tap again to go back' : INKS[t].name, 1600) });
   function syncDock() {
     syncPill();
     if (Ink.tool === 'pen' || Ink.tool === 'pencil') penTip();
+    if (Ink.tool === 'select') tipOnce('entc689-sel-tip', 'Tap a mark, or drag around several. Then move, resize or turn them, or use the buttons.');
+  }
+  function tipOnce(key, text) {
+    try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); } catch (e) { return; }
+    toast(text, 6000);
+  }
+
+  /* ===== buttons for the marks picked with the select tool (instructor, Dec 2026: copy, duplicate, move, delete, cut, style) ===== */
+  let sbar = null, sbAt = null;   // the bar; { info, at } it was last placed for
+  const MARKS = Ink.marks, nMarks = n => (n === 1 ? '1 mark' : n + ' marks');
+  const SB = {
+    style: ['Style', '<path d="M12 3a9 9 0 100 18c1.7 0 2-1.2 1.4-2.2-.7-1.3.1-2.8 1.8-2.8H18a3 3 0 003-3c0-5.500-4-10-9-10z"/><path d="M7.500 12h.01M10 7.700h.01M15 7.700h.01" stroke-width="2.800"/>'],
+    duplicate: ['Duplicate', '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 15V6a2 2 0 012-2h9M14 11.500v5M11.500 14h5"/>'],
+    copy: ['Copy', '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 15V6a2 2 0 012-2h9"/>'],
+    cut: ['Cut', '<circle cx="6" cy="18" r="2.600"/><circle cx="18" cy="18" r="2.600"/><path d="M7.600 16L17 4M16.400 16L7 4"/>'],
+    remove: ['Delete', '<path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/>'],
+    paste: ['Paste', '<rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 5a3 3 0 016 0v1.500H9zM12 11v6M9.500 14.500L12 17l2.500-2.500"/>'],
+    all: ['Select all', '<rect x="4" y="4" width="16" height="16" rx="1" stroke-dasharray="3 3"/><path d="M8.500 12.500l2.500 2.500 4.500-5.500"/>']
+  };
+  const pasteTip = (n, did = 'copied') => toast(`${nMarks(n)} ${did}. Tap an empty spot to paste.`, 2600);
+  const sact = {
+    duplicate: () => MARKS.duplicate(), remove: () => MARKS.remove(), all: () => MARKS.all(),
+    copy: () => pasteTip(MARKS.copy()), cut: () => pasteTip(MARKS.cut(), 'cut'), paste: () => MARKS.paste(sbAt && sbAt.at)
+  };
+  // info = the marks picked (Ink.marks.info()); without it, at = an empty spot that was tapped: Paste and Select all.
+  function selBar(info, at) {
+    const items = info ? ['style', 'duplicate', 'copy', 'cut', 'remove'] : at ? [MARKS.held() && 'paste', Ink.count(slides ? [units[cur]] : null) && 'all'].filter(Boolean) : [];
+    if (!items.length) { if (sbar) sbar.hidden = true; sbAt = null; return; }
+    if (!sbar) {
+      sbar = document.createElement('div'); sbar.className = 'selbar'; sbar.setAttribute('role', 'toolbar');
+      sbar.innerHTML = '<div class="sb-row"></div><div class="sb-style" hidden></div>';
+      ['pointerdown', 'click'].forEach(t => sbar.addEventListener(t, e => e.stopPropagation()));
+      sbar.addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b) return;
+        if (b.dataset.a === 'style') { const p = sbar.querySelector('.sb-style'); p.hidden = !p.hidden; b.setAttribute('aria-expanded', String(!p.hidden)); placeBar(); return; }
+        if (b.dataset.a) { sact[b.dataset.a](); return; }
+        MARKS.style(b.dataset.f, b.dataset.k ? { color: b.dataset.k } : b.dataset.w ? { width: +b.dataset.w } : { dash: b.dataset.l });
+      });
+      document.body.appendChild(sbar);
+      window.addEventListener('scroll', () => { if (!sbar.hidden) { if (sbAt && sbAt.info) { sbAt.info = MARKS.info(); if (sbAt.info) placeBar(); } else selBar(null); } }, { passive: true });
+    }
+    const row = sbar.querySelector('.sb-row'), panel = sbar.querySelector('.sb-style'), key = items.join();
+    if (row.dataset.key !== key || sbar.hidden) panel.hidden = !info || panel.hidden || !sbAt;   // closed for a new pick, open while styling
+    if (row.dataset.key !== key) { row.dataset.key = key; row.innerHTML = items.map(k => `<button data-a="${k}"${k === 'style' ? ' aria-haspopup="true"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${SB[k][1]}</svg>${SB[k][0]}</button>`).join(''); }
+    const st = row.querySelector('[data-a="style"]'); if (st) st.setAttribute('aria-expanded', String(!panel.hidden));
+    sbar.setAttribute('aria-label', info ? nMarks(info.n) + ' selected' : 'Marks');
+    if (info) {
+      const now = [info.line, info.hl].filter(Boolean), html = now.map(v => {
+        const o = INKS[v.kind], f = v.kind === 'hl' ? 'hl' : 'line', on = x => ` aria-pressed="${x}"`, two = now.length > 1 ? (f === 'hl' ? 'Highlights: ' : 'Lines: ') : '';
+        return `<span>${two}Color</span><div>${o.colors.map(([c, n]) => `<button data-f="${f}" data-k="${c}" aria-label="${n}" title="${n}" style="--c:var(${c})"${on(c === v.color)}><i></i></button>`).join('')}</div>`
+          + `<span>${two}Thickness</span><div style="--c:var(${v.color || '--ink'})">${o.widths.map(([w, n]) => `<button data-f="${f}" data-w="${w}" aria-label="${n}" title="${n}"${on(Math.abs(w - v.width) < 0.6 && v.width !== '')}><i style="height:${f === 'hl' ? Math.round(w * 0.55) : w}px"></i></button>`).join('')}</div>`
+          + (o.dashes ? `<span>${two}Line</span><div style="--c:var(${v.color || '--ink'})">${o.dashes.map(([d, n, a]) => `<button data-f="${f}" data-l="${d}" aria-label="${n}" title="${n}"${on((d || 'solid') === v.dash)}><svg viewBox="0 0 48 10" aria-hidden="true"><path d="M4 5H44" stroke-dasharray="${a}"/></svg></button>`).join('')}</div>` : '');
+      }).join('');
+      if (panel.dataset.html !== html) {
+        const f = panel.contains(document.activeElement) && document.activeElement, again = f && ['k', 'w', 'l'].filter(x => f.dataset[x] != null).map(x => `[data-f="${f.dataset.f}"][data-${x}="${f.dataset[x]}"]`)[0];
+        panel.innerHTML = panel.dataset.html = html;
+        if (again && panel.querySelector(again)) panel.querySelector(again).focus({ preventScroll: true });
+      }
+    }
+    sbAt = { info, at }; sbar.hidden = false; placeBar();
+  }
+  // Above the marks when there is room, else below them, always inside the window and off the pill.
+  function placeBar() {
+    const { info, at } = sbAt, w = sbar.offsetWidth, h = sbar.offsetHeight, b = info ? info.box : [at[0], at[1], at[0], at[1]], gap = !info ? 14 : info.lone ? 40 : 34;
+    const p = pill.getBoundingClientRect(), top = 8 + (slides ? 0 : parseFloat(root.style.getPropertyValue('--topbars')) || 0), low = Math.min(innerHeight, p.height && p.width > p.height && p.top > innerHeight / 2 ? p.top : innerHeight) - h - 8;
+    const y = b[1] - gap - h >= top ? b[1] - gap - h : b[3] + gap <= low ? b[3] + gap : Math.max(top, Math.min(low, b[1] + 8));
+    sbar.style.top = Math.min(y, Math.max(top, low)) + 'px';
+    sbar.style.left = Math.max(8, Math.min(innerWidth - w - 8, (b[0] + b[2]) / 2 - w / 2)) + 'px';
   }
   // Said once per browser: nothing on the screen shows that holding still makes a clean shape (js/ink.js).
   function penTip() {
@@ -2172,7 +2240,7 @@
       b.style.setProperty('--c', `var(${v.color})`);
       name(b, `${o.name} color and thickness` + (c && w ? `: ${c[1].toLowerCase()}, ${w[1].toLowerCase()}` : ''));
     }
-    q('pen').setAttribute('aria-pressed', String(t === 'pen')); q('pencil').setAttribute('aria-pressed', String(t === 'pencil')); pill.classList.toggle('w-pencil', Ink.writer === 'pencil'); q('hl').setAttribute('aria-pressed', String(t === 'hl')); q('er').setAttribute('aria-pressed', String(t === 'eraser')); q('laser').setAttribute('aria-pressed', String(t === 'laser'));
+    q('pen').setAttribute('aria-pressed', String(t === 'pen')); q('pencil').setAttribute('aria-pressed', String(t === 'pencil')); pill.classList.toggle('w-pencil', Ink.writer === 'pencil'); q('hl').setAttribute('aria-pressed', String(t === 'hl')); q('er').setAttribute('aria-pressed', String(t === 'eraser')); q('laser').setAttribute('aria-pressed', String(t === 'laser')); q('sel').setAttribute('aria-pressed', String(t === 'select'));
     name(q('er'), 'Eraser', t === 'eraser' ? 'Click again for the eraser’s size, or to erase whole strokes' : 'Eraser (E)');
     q('undo').disabled = !Ink.canUndo();
     if (q('bar')) q('bar').setAttribute('aria-pressed', String(document.querySelector('.lecbar').classList.contains('peek')));
@@ -2200,9 +2268,9 @@
   // In the notes: .fold when all the buttons do not fit in one row (or column); then the writing tools show only while in use (.tools).
   function layoutPill() {
     const pill = $('sPill'), room = innerHeight - (parseFloat(root.style.getPropertyValue('--topbars')) || 120);
-    const want = pill.dataset.dock || 'b', at = 'lr'.includes(want) && (slides ? innerHeight < 674 : room < 460) ? 'b' : want;   // no room for a column
+    const want = pill.dataset.dock || 'b', at = 'lr'.includes(want) && (slides ? innerHeight < 674 : room < 494) ? 'b' : want;   // no room for a column
     DOCKS.forEach(x => pill.classList.toggle('dock-' + x, x === at));
-    pill.classList.toggle('fold', !slides && ('lr'.includes(at) ? room < 676 : innerWidth - (navDocked() ? 310 : 0) < 744));
+    pill.classList.toggle('fold', !slides && ('lr'.includes(at) ? room < 710 : innerWidth - (navDocked() ? 310 : 0) < 778));
     pill.classList.toggle('tools', !!Ink.tool);
   }
   function setDock(d) {
@@ -2244,7 +2312,7 @@
     wb: () => addWhiteboard(), wbdel: () => confirmClick(q2('wbdel'), Ink.count([units[cur]]) > 0, '', removeWhiteboard), hl: () => toggleTool('hl'), er: () => {   // first click: the eraser; second: its options; third: put away
       const open = !pstyle.hidden && pstyle.dataset.for === 'er';
       if (Ink.tool !== 'eraser') { openStyle(null); Ink.setTool('eraser'); } else if (open) { openStyle(null); Ink.setTool(null); } else openStyle('er');
-    }, laser: () => toggleTool('laser'), undo: () => Ink.undo(), clr: clearInk, full: () => $('sFull').click(), theme: () => toggleTheme(), slidesview: () => $('mSlides').click(), notesview: () => { location.hash = $('mNotes').getAttribute('href'); },
+    }, sel: () => toggleTool('select'), laser: () => toggleTool('laser'), undo: () => Ink.undo(), clr: clearInk, full: () => $('sFull').click(), theme: () => toggleTheme(), slidesview: () => $('mSlides').click(), notesview: () => { location.hash = $('mNotes').getAttribute('href'); },
     more: () => { pmenu.hidden = !pmenu.hidden; pill.querySelector('[data-p="more"]').setAttribute('aria-expanded', String(!pmenu.hidden)); },
     // the slide's own question thread (the same one as its "Ask or comment" button in the notes); an added blank page uses the slide before it
     bar: () => { const b = document.querySelector('.lecbar'); const on = !b.classList.contains('peek'); b.classList.toggle('peek', on); b.classList.toggle('pin', on); if (!on) closeMenus(); },
@@ -2340,7 +2408,15 @@
     if (k === '/' && !e.metaKey && !e.ctrlKey) { e.preventDefault(); openSearch(); return; }
     if (view !== 'lecture') return;
     if ((e.metaKey || e.ctrlKey) && (k === 'z' || k === 'Z')) { e.preventDefault(); Ink.undo(); return; }
+    // the marks picked with the select tool; the browser keeps these keys when none are, or when text is selected
+    const picked = Ink.tool === 'select' && MARKS.info(), low = k.toLowerCase();
+    if ((e.metaKey || e.ctrlKey) && !e.shiftKey && Ink.tool && String(getSelection()) === '') {
+      const go = picked && { c: 'copy', x: 'cut', d: 'duplicate' }[low] || (low === 'v' && MARKS.held() ? 'paste' : '') || (low === 'a' && Ink.tool === 'select' ? 'all' : '');
+      if (go) { e.preventDefault(); if (go === 'paste') { if (Ink.tool !== 'select') Ink.setTool('select'); MARKS.paste(sbAt && sbAt.at); } else sact[go](); return; }
+    }
     if (e.metaKey || e.ctrlKey) return;
+    if (picked && (k === 'Delete' || k === 'Backspace')) { e.preventDefault(); sact.remove(); return; }
+    if (k === 'Escape' && sbar && !sbar.hidden && !picked) { selBar(null); return; }
     if (k === 'Escape' && (!pstyle.hidden || !pmenu.hidden)) { openStyle(null); pmenu.hidden = true; syncPill(); return; }
     if (k === 'Escape' && (!$('over').hidden || $('oDrawer').classList.contains('open'))) { overview(false); openOutline(false); return; }
     if (k === 'Escape' && root.classList.contains('fs') && !document.fullscreenElement) { setFs(false); return; }
@@ -2365,6 +2441,7 @@
     else if (k === 'd' || k === 'D') toggleTheme();
     else if (k === 'h' || k === 'H') toggleTool('hl');
     else if (k === 'e' || k === 'E') toggleTool('eraser');
+    else if (k === 's' || k === 'S') toggleTool('select');
     else if (k === 'x' || k === 'X') toggleTool('laser');
     else if (k === 'z' || k === 'Z') Ink.undo();
     else if (k === 'c' || k === 'C') clearInk();
