@@ -1329,9 +1329,9 @@
       Object.assign(state, opts || {});
       units.forEach(attach);
     },
-    // Attach layers to newly loaded units, dropping layers whose units left the page.
+    // Attach layers to newly loaded units, dropping layers whose units left the page (not those set aside while Python is hidden).
     attach(units) {
-      state.layers = state.layers.filter(L => L.unit.isConnected);
+      state.layers = state.layers.filter(L => L.unit.isConnected || L.unit._away);
       units.forEach(attach);
       // their pictures, also those of the other view: printing changes to it and does not wait
       PICS.load([].concat(...units.map(u => ['notes:', 'slides:'].map(m => state.store[m + u.dataset.id] || [])).flat()).filter(s => s.img).map(s => s.img));
