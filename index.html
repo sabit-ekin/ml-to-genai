@@ -1518,7 +1518,7 @@ html.printing:not(.print-slides) .ccards, html.printing:not(.print-slides) svg.f
 /* Safari cannot start a new page inside a grid: it slices figures and lines of text at the page's edge. There the printed notes are plain blocks. */
 html.printing.print-blocks .unit:not(.chopen, .wb, .print-asis) { display: block; }
 html.printing.print-blocks.print-side .unit:not(.chopen, .wb, .print-asis) { padding-right: 15.4em; }   /* the side column, empty */
-html.printing.print-blocks .unit > :is(.box, figure, .bench, .exercise, .predict, .poll, .cell, .eq, .ccards, .logo-grid, .media, .example) { break-inside: avoid; }
+html.printing.print-blocks .unit > :is(.box, figure, .bench, .exercise, .predict, .poll, .cell, .eq, .ccards, .logo-grid, .media, .example, .mult) { break-inside: avoid; }
 html.printing.print-blocks .unit:not(.print-asis) :is(.bench-b, .cell-body) { display: block; }
 html.printing.print-blocks .unit > .bench.print-long { break-inside: auto; }
 html.printing.print-blocks .print-long .panel { display: block; }

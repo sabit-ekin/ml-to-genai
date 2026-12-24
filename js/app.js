@@ -1265,7 +1265,7 @@
         const next = kids.slice(i + 1).find(k => !k.matches(HEAD));
         if (!h.matches(HEAD) || !next) return;
         const r = next.getBoundingClientRect(), text = next.matches('p, ul, ol, details, div.practice');
-        const need = Math.round(r.top + (text ? Math.min(r.height, 80) : r.height) - h.getBoundingClientRect().bottom);
+        const need = Math.round(r.top + (text ? Math.min(r.height, 80) : r.height * 1.06) - h.getBoundingClientRect().bottom);   // a little to spare: on paper a figure can come out taller
         // more than half a page, or a widget taller than a page right after a line or two of text: start a new page
         const big = kids.slice(i + 1).some(k => k.matches('.print-long') && k.getBoundingClientRect().top - r.top < 200);
         if (need > half || big) { todo.push([h, 0]); return; }
@@ -1467,9 +1467,11 @@
     // would stay in its print layout behind that question. What was asked for (iosKind) is kept until the next touch on
     // the page, so that a later layout does not fall back to the view on screen.
     if (IOS) {
+      const was = document.title;
       iosKind = kind;
+      if (sec) document.title = `${sec.pid} ${sec.title} · ${kind === 'slides' ? 'Slides' : 'Notes'}`;   // Safari takes the file name when print() is called
       try { window.print(); } catch (e) { /* blocked */ }
-      setTimeout(() => document.addEventListener('pointerdown', () => { iosKind = ''; }, { once: true, capture: true }), 500);
+      setTimeout(() => document.addEventListener('pointerdown', () => { iosKind = ''; document.title = was; }, { once: true, capture: true }), 500);
       return;
     }
     await loadPhotos();
