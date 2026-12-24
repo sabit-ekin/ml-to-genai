@@ -5,7 +5,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="img/icon-192.png">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
-<script>try { const t = localStorage.getItem('entc689-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) { /* storage unavailable */ }</script>
+<script>try { const t = localStorage.getItem('entc689-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; if (localStorage.getItem('entc689-python') === '0') document.documentElement.classList.add('nopy'); if (localStorage.getItem('entc689-practice') === '0') document.documentElement.classList.add('nopractice'); } catch (e) { /* storage unavailable */ }</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:ital,wght@0,400;0,600;0,700;0,800;1,400&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;1,8..60,400&family=JetBrains+Mono:wght@400;600&display=swap">
@@ -249,11 +249,12 @@ html.slides .sn-tab { display: none; }
 
 /* chapter typography (em-based so slides can scale it) */
 .chap { font-size: 17px; container-type: inline-size; }
-.unit { position: relative; padding-top: 1.6em; display: grid; grid-template-columns: minmax(0, 1fr) 13em; column-gap: 2.4em; }
-.unit > * { grid-column: 1; min-width: 0; }
+.unit { position: relative; padding-top: 1.6em; }
+.unit, .hid-part { display: grid; grid-template-columns: minmax(0, 1fr) 13em; column-gap: 2.4em; }   /* .hid-part: stands in for a hidden part (setShown in app.js) */
+.unit > *, .hid-part > * { grid-column: 1; min-width: 0; }
 .unit > .slidefoot { grid-column: auto; grid-row: auto; }
 .unit > .aside { grid-column: 2; }
-@container (max-width: 860px) { .unit { grid-template-columns: minmax(0, 1fr); } .unit > .aside { grid-column: 1; } }
+@container (max-width: 860px) { .unit, .hid-part { grid-template-columns: minmax(0, 1fr); } .unit > .aside { grid-column: 1; } }
 .unit h3.sub { font: 700 1.24em/1.25 var(--ui); letter-spacing: -.005em; margin: .5em 0 .4em; text-wrap: balance; }
 .unit h3.sub .no, .unit h2 .no { color: var(--maroon-ink); margin-right: .35em; }
 /* Python after the take-aways: ONE subsection titled "Python (self-study)"; each unit's own title is a subtitle under it */
@@ -1209,6 +1210,20 @@ html.is-dark .appbar .theme-btn .i-sun, html.is-dark .spill .ptheme .i-sun { dis
 .pswitch[aria-checked="true"] i { left: 18px; }
 .pswitch:focus-visible { outline: 2px solid var(--maroon-ink); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .pswitch, .pswitch i { transition: none; } }
+/* Show practice, Show Python, Show references: the switches at the foot of the contents and on the home page, the Hide button beside each heading, and the line left in the notes while a part is hidden (setShown in app.js) */
+html.nopy .pyonly, html.nopractice .practonly, html:not(.nopractice) .practoff { display: none !important; }
+.show-rows { flex: none; border-top: 1px solid var(--line); padding: 4px 0; }
+.side-nav .show-rows { padding-bottom: calc(4px + env(safe-area-inset-bottom, 0px)); }
+.show-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 14px 6px 16px; font: 600 13.5px/1.3 var(--ui); color: var(--ink); cursor: pointer; }
+.card .show-row { padding: 5px 0; font-size: 14px; }
+@media (max-height: 520px) { .show-rows { padding: 2px 0; } .show-rows .show-row { padding-block: 1px; font-size: 12.5px; } }   /* a phone held sideways: the list keeps its room */
+.hid-btn, .hid-line button { font: 600 13px/1.5 var(--ui); font-variant: normal; letter-spacing: 0; color: var(--ink-2); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: .2em .9em; cursor: pointer; }
+.hid-btn { margin-left: .8em; vertical-align: .16em; }
+.hid-btn:hover, .hid-line button:hover { color: var(--maroon-ink); border-color: currentColor; }
+.hid-btn:focus-visible, .hid-line button:focus-visible { outline: 2px solid var(--maroon-ink); outline-offset: 2px; }
+.hid-part { margin: 1.6em 0; scroll-margin-top: var(--topbars, 66px); }
+.hid-line { display: flex; align-items: center; flex-wrap: wrap; gap: .5em .8em; padding: .6em .9em; border: 1px dashed var(--line); border-radius: 8px; font: 500 14px/1.4 var(--ui); color: var(--ink-2); }
+html.printing :is(.hid-line, .hid-btn) { display: none !important; }
 .prog-card .pc-sum { margin: 0; color: var(--ink-2); }
 .prog-card .pc-off { margin: 0; color: var(--ink-2); font-size: 14px; }
 .prog-card .pc-note { margin: 10px 0 0; font-size: 12px; color: var(--ink-2); }
@@ -1671,7 +1686,7 @@ html.print-no-code .cell, html.print-no-code .exercise .cell, html.print-no-code
 html.print-solutions .exercise .print-sol { display: block; }
 @media print {
   html, body { background: #fff !important; }
-  body::before, .appbar, .side-nav, .sn-tab, .otp, .otp-m, .crm, .sitefoot, .lecbar, .spk, .tip, .search, .overview, .sarrow, .otab, .odrawer, .sprog, .timer, .spot, .blank, .menu, .laser-layer, .spill, .toast { display: none !important; }
+  body::before, .appbar, .side-nav, .sn-tab, .otp, .otp-m, .crm, .sitefoot, .lecbar, .spk, .tip, .search, .overview, .sarrow, .otab, .odrawer, .sprog, .timer, .spot, .blank, .menu, .laser-layer, .spill, .toast, .hid-line, .hid-btn { display: none !important; }
   /* the full-window slide view is pinned to the screen and one slide tall: undo that so every slide prints on its own page */
   html.slides .stagewrap { position: static !important; height: auto !important; display: block !important; padding: 0 !important; background: none !important; }
   html.slides .chap { height: auto !important; overflow: visible !important; box-shadow: none !important; border-radius: 0 !important; }
@@ -1940,14 +1955,15 @@ html.printing .pg-read li { break-inside: avoid; }
       <h2 class="sec" id="howH">How this site works</h2>
       <div class="ccards home-how" role="list" aria-labelledby="howH">
         <div class="ccard p-blue" role="listitem"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="8" height="12" rx="1"/><path d="M5 8h4M5 11h4"/><rect x="13" y="5" width="8" height="7" rx="1"/><path d="M17 12v4M15 18h4"/></svg><b>Notes and Slides</b>Every section is both. Switch at the top of the page.</div>
-        <div class="ccard p-teal" role="listitem"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 9l5 3-5 3z"/></svg><b>Run the code</b>Edit any Python cell and press Run. It runs in your browser.</div>
-        <div class="ccard p-green" role="listitem"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 12l3 3 5-6"/></svg><b>Exercises</b>"Check my code" runs tests and tells you which one failed and why.</div>
+        <div class="ccard p-teal pyonly" role="listitem"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M10 9l5 3-5 3z"/></svg><b>Run the code</b>Edit any Python cell and press Run. It runs in your browser.</div>
+        <div class="ccard p-green pyonly" role="listitem"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 12l3 3 5-6"/></svg><b>Exercises</b>"Check my code" runs tests and tells you which one failed and why.</div>
         <div class="ccard p-orange" role="listitem"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="7" cy="17" r="2"/></svg><b>Interactives</b>Predict first, then move the controls and watch what changes.</div>
         <div class="ccard p-rose" role="listitem"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19z"/><path d="M14 6l4 4"/></svg><b>Pen, pencil and questions</b>Draw on any page; hold still after a stroke for a clean line, arrow or shape, or pick one with the Shapes button. Attach a question to the part you are stuck on.</div>
       </div>
       <details class="home-more"><summary>More about using the site</summary>
-        <p>The Python is real Python with NumPy, matplotlib, SciPy and scikit-learn, running inside your browser. Nothing is installed, and your code is not sent to a server. The first time you press Run, the browser downloads Python once (about 25 MB); scikit-learn cells add a larger one-time download. Change any cell freely: Reset to default brings the original back, and Ctrl or Cmd with Enter runs the cell you are in. PyTorch and Hugging Face code appears as read-only listings with a Copy button, for a cloud notebook or your own computer.</p>
-        <p>Hover a symbol in an equation, or a term with a dotted underline, to see what it means. The Glossary, References and Interactives pages, under Library at the top, collect these for the whole course. Press the slash key to search all sections. The Print / Save menu makes a PDF handout and can download a section's code as a Jupyter notebook or a Python file, together with <code>course.py</code>, the small helper module the cells import.</p>
+        <p>Prefer the notes without code? Turn off <b>Show Python</b>, on this page or at the foot of the Contents panel of any section, and the Python parts disappear from the notes, the slides, the search and the printouts in this browser. Turn it on again and they come back, with your changes. <b>Show practice</b> and <b>Show references</b> do the same for the practice questions and for the reference list at the end of each section; the References page keeps them all.</p>
+        <p class="pyonly">The Python is real Python with NumPy, matplotlib, SciPy and scikit-learn, running inside your browser. Nothing is installed, and your code is not sent to a server. The first time you press Run, the browser downloads Python once (about 25 MB); scikit-learn cells add a larger one-time download. Change any cell freely: Reset to default brings the original back, and Ctrl or Cmd with Enter runs the cell you are in. PyTorch and Hugging Face code appears as read-only listings with a Copy button, for a cloud notebook or your own computer.</p>
+        <p>Hover a symbol in an equation, or a term with a dotted underline, to see what it means. The Glossary, References and Interactives pages, under Library at the top, collect these for the whole course. Press the slash key to search all sections. The Print / Save menu makes a PDF handout<span class="pyonly"> and can download a section's code as a Jupyter notebook or a Python file, together with <code>course.py</code>, the small helper module the cells import</span>.</p>
         <p>Your progress, your edits to cells and your pen marks are stored in your own browser, so they stay on that device. The switch on the Your progress card turns progress on or off for this browser; while it is off nothing is recorded or shown. Depending on how the site is hosted, a question you attach to a section is either shared with the instructor or kept only in your browser; the page says which. Class polls count clicks on the presenter's screen and votes from voting windows opened on the same computer.</p>
       </details>
     </div>
@@ -1967,9 +1983,10 @@ html.printing .pg-read li { break-inside: avoid; }
         <p>These notes, slides, figures and labs are free to use, share and adapt, in class or anywhere else. Please give credit (<a href="https://creativecommons.org/licenses/by/4.0/" rel="license">CC BY 4.0</a>).</p>
         <div class="btns"><button class="btn primary" type="button" data-cite="text">Copy citation</button><a href="#license">How to cite</a></div>
       </div>
+      <div class="card prog-card"><h2>Show or hide</h2><div class="show-row"><span id="hmPrL">Show practice</span><button type="button" class="pswitch" data-show="practice" role="switch" aria-checked="true" aria-labelledby="hmPrL"><i aria-hidden="true"></i></button></div><div class="show-row"><span id="hmPyL">Show Python</span><button type="button" class="pswitch" data-show="py" role="switch" aria-checked="true" aria-labelledby="hmPyL"><i aria-hidden="true"></i></button></div><div class="show-row"><span id="hmRfL">Show references</span><button type="button" class="pswitch" data-show="refs" role="switch" aria-checked="true" aria-labelledby="hmRfL"><i aria-hidden="true"></i></button></div><p class="pc-note">Switched off, these parts disappear from the notes, the slides and printouts, in this browser only.</p></div>
       <div class="card prog-card" id="progCard"><div class="pc-h"><h2 id="progH">Your progress</h2><button type="button" class="pswitch" id="progSw" role="switch" aria-checked="true" aria-labelledby="progH" title="Turn progress tracking on or off in this browser"><i aria-hidden="true"></i></button></div><div id="progBox"></div></div>
       <div class="card"><h2>Before you start</h2>
-        <p style="margin:0;color:var(--ink-2);font-size:14px">Python programming, basic calculus, linear algebra and probability, and an introduction to machine learning. Every section has <b>Notes</b> and <b>Slides</b> views, runnable Python, and a <a href="#glossary">glossary</a>.</p>
+        <p style="margin:0;color:var(--ink-2);font-size:14px">Python programming, basic calculus, linear algebra and probability, and an introduction to machine learning. Every section has <b>Notes</b> and <b>Slides</b> views<span class="pyonly">, runnable Python,</span> and a <a href="#glossary">glossary</a>.</p>
       </div>
       <div class="card"><h2>Recommended books</h2>
         <ul class="res books">
@@ -1992,6 +2009,7 @@ html.printing .pg-read li { break-inside: avoid; }
       <div class="ods"><input id="snSearch" type="search" placeholder="Search sections and subsections" aria-label="Search the contents"></div>
       <div class="odl" id="snList"></div>
       <div class="odnone" id="snNone" hidden>No matching section</div>
+      <div class="show-rows"><div class="show-row"><span id="snPrL">Show practice</span><button type="button" class="pswitch" data-show="practice" role="switch" aria-checked="true" aria-labelledby="snPrL"><i aria-hidden="true"></i></button></div><div class="show-row"><span id="snPyL">Show Python</span><button type="button" class="pswitch" data-show="py" role="switch" aria-checked="true" aria-labelledby="snPyL"><i aria-hidden="true"></i></button></div><div class="show-row"><span id="snRfL">Show references</span><button type="button" class="pswitch" data-show="refs" role="switch" aria-checked="true" aria-labelledby="snRfL"><i aria-hidden="true"></i></button></div></div>
     </nav>
     <div style="min-width:0">
       <div class="lecbar">
@@ -2018,13 +2036,13 @@ html.printing .pg-read li { break-inside: avoid; }
             <h4>Print or save as PDF</h4>
             <div class="row"><button class="btn primary" id="pNotes">Notes handout</button><button class="btn" id="pSlides">Slides, one per page</button></div>
             <label><input type="checkbox" id="pInk" checked> Include my pen and pencil marks</label>
-            <label><input type="checkbox" id="pCode" checked> Include code cells</label>
-            <label><input type="checkbox" id="pSol"> Include exercise solutions</label>
+            <label class="pyonly"><input type="checkbox" id="pCode" checked> Include code cells</label>
+            <label class="pyonly"><input type="checkbox" id="pSol"> Include exercise solutions</label>
             <div class="note" id="psPdf">In the print dialog choose “Save as PDF” to get a PDF file.</div>
             <div class="note" id="psIos" hidden><b>Slides PDF</b> makes a file with one full slide on each landscape page, to save or share. <b>Notes handout</b> opens the print dialog: for a PDF, tap the share button at its top, then <b>Save to Files</b>. If Safari asks about printing, tap <b>Allow</b>.</div>
             <hr>
-            <h4>Download</h4>
-            <div class="row"><button class="btn" id="dNb">Jupyter notebook (.ipynb)</button><button class="btn" id="dPy">Python code (.py)</button><button class="btn" id="dCourse">course.py</button></div>
+            <h4 class="pyonly">Download</h4>
+            <div class="row pyonly"><button class="btn" id="dNb">Jupyter notebook (.ipynb)</button><button class="btn" id="dPy">Python code (.py)</button><button class="btn" id="dCourse">course.py</button></div>
             <div class="note" id="psNote">Printing and downloads work on the course website and the local copy. The Claude-hosted preview blocks them.</div>
           </div>
         </div>
@@ -2219,7 +2237,7 @@ ready: [ ..., '4.11' ]</pre>
 <button class="sarrow prev" id="aPrev" aria-label="Previous slide" title="Previous (←)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 L8 12 L15 19" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 <button class="sarrow next" id="aNext" aria-label="Next slide" title="Next (→)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5 L16 12 L9 19" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 <button class="otab" id="oTab" aria-label="Slide contents" title="Contents (M)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5 H13 M3 12 H13 M3 17.5 H13 M17 8 L21 12 L17 16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-<nav class="odrawer" id="oDrawer" aria-label="Slide contents"><div class="odh"><b>Contents</b><button class="odx" id="oClose" aria-label="Close contents" title="Close (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 L8 12 L15 19" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div><div class="ods"><input id="oSearch" type="search" placeholder="Search the course: sections or slides" aria-label="Search the course"></div><div class="odl" id="oList"></div><div class="odnone" id="oNone" hidden>No matching slide</div><div class="odf">M: contents · O: all slides · F: fullscreen</div></nav>
+<nav class="odrawer" id="oDrawer" aria-label="Slide contents"><div class="odh"><b>Contents</b><button class="odx" id="oClose" aria-label="Close contents" title="Close (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 L8 12 L15 19" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div><div class="ods"><input id="oSearch" type="search" placeholder="Search the course: sections or slides" aria-label="Search the course"></div><div class="odl" id="oList"></div><div class="odnone" id="oNone" hidden>No matching slide</div><div class="show-rows"><div class="show-row"><span id="oPrL">Show practice</span><button type="button" class="pswitch" data-show="practice" role="switch" aria-checked="true" aria-labelledby="oPrL"><i aria-hidden="true"></i></button></div><div class="show-row"><span id="oPyL">Show Python</span><button type="button" class="pswitch" data-show="py" role="switch" aria-checked="true" aria-labelledby="oPyL"><i aria-hidden="true"></i></button></div><div class="show-row"><span id="oRfL">Show references</span><button type="button" class="pswitch" data-show="refs" role="switch" aria-checked="true" aria-labelledby="oRfL"><i aria-hidden="true"></i></button></div></div><div class="odf">M: contents · O: all slides · F: fullscreen</div></nav>
 <div class="sprog" id="sProg" aria-hidden="true"><i></i></div>
 <div class="spill dock-b" id="sPill" role="toolbar" aria-label="Page and pen controls" hidden>
   <span class="pgrip" id="pGrip" title="Drag to move the toolbar to another edge" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="6" r="1.3"/><circle cx="15" cy="6" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="18" r="1.3"/><circle cx="15" cy="18" r="1.3"/></svg></span>  <button data-p="prev" aria-label="Previous slide" title="Previous (←)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span class="pn" id="pNum" role="button" tabindex="0" title="Type a slide number to jump to it">1 / 1</span><button data-p="next" aria-label="Next slide" title="Next (→)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>

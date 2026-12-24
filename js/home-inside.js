@@ -525,11 +525,14 @@
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
   /* ---------- mount ---------- */
+  let counts = null;
   const go = c0 => {
-    const c = Object.assign({}, DEFAULT, c0);
+    counts = c0;
+    const c = Object.assign({}, DEFAULT, c0), off = k => document.documentElement.classList.contains({ python: 'nopy', practice: 'nopractice' }[k] || '-');
     root.innerHTML = '<div class="hi-host"></div>';
     host = root.querySelector('.hi-host');
-    network(FEATS(c), YOU(c));
+    network(FEATS(c).filter(f => !off(f.k)), YOU(c));
   };
+  addEventListener('show-switch', () => { if (counts) go(counts); });   // Show Python or Show practice was switched on or off (setShown in app.js)
   fetch('data/inside.json', { cache: 'no-cache' }).then(r => (r.ok ? r.json() : {})).catch(() => ({})).then(go);
 })();

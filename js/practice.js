@@ -533,7 +533,7 @@
     // what the chatbot prompt needs, read now while the TeX is still plain text
     const txt = n => n.textContent.replace(/\s+/g, ' ').trim();
     const goals = chapEl ? [...chapEl.querySelectorAll('.unit.section-head .goals li')].map(txt).filter(Boolean) : [];
-    const subs = chapEl ? [...chapEl.querySelectorAll(':scope > .unit')].filter(u => !u.matches('.section-head, .practice, .py') && !/^(the section at a glance|check your understanding|take-?aways)/i.test((u.dataset.title || '').trim()))
+    const subs = chapEl ? [...chapEl.querySelectorAll(':scope > .unit')].filter(u => !u.matches('.section-head, .practice, .py, .refs-unit') && !/^(the section at a glance|check your understanding|take-?aways)/i.test((u.dataset.title || '').trim()))
       .map(u => { const h = u.querySelector('h3.sub'); return h ? txt(h).replace(/^[\d.]+\s*/, '').replace(/^(simulation|animation|playground|explainer)\s*:\s*/i, '') : ''; })
       .filter(t => t && !/^(predict\b|check your understanding|take-?aways|the section at a glance)/i.test(t)) : [];
     const plain = h => { const d = document.createElement('div'); d.innerHTML = h || ''; return txt(d); };
