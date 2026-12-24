@@ -142,6 +142,6 @@ The **Authoring guide** page in the site, and [`CLAUDE.md`](CLAUDE.md), explain 
 
 © Sabit Ekin. Text, slides and figures: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Code: MIT License. Reuse is welcome with credit:
 
-> Sabit Ekin, *From Classical Machine Learning to Modern (Generative) AI*, interactive course notes, Texas A&M University. https://sabit-ekin.github.io/ml-to-genai/ (CC BY 4.0).
+> Sabit Ekin, *From Classical Machine Learning to Modern (Generative) AI*, interactive course notes, Texas A&M University, 2026. https://sabit-ekin.github.io/ml-to-genai/ (CC BY 4.0).
 
 Third-party images, libraries and logos keep their own licenses: see [LICENSE](LICENSE) and [site/img/CREDITS.md](site/img/CREDITS.md).

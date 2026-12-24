@@ -133,6 +133,7 @@ html.slides .chap::after { content: ""; position: absolute; top: .8em; right: 1e
 .home .sub { color: var(--ink-2); margin: 0; font-size: 16px; }
 .home .hb-tag { margin: 6px 0 0; font: 600 clamp(17px, 2.2cqi, 22px)/1.3 var(--ui); color: var(--ink); }
 .hb-tour { display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; padding: 5px 12px 5px 8px; border: 1.5px solid var(--maroon-ink); border-radius: 99px; color: var(--maroon-ink); text-decoration: none; font: 600 14px/1.3 var(--ui); white-space: nowrap; vertical-align: middle; }
+.hb-tour:not(.hb-cite) { margin-right: 8px; } .hb-cite { margin-left: 0; margin-block: 4px; }
 .hb-tour:hover { background: var(--maroon-soft); }
 .hb-tour svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
 @media (max-width: 560px) { .hb-tour { display: flex; width: max-content; margin: 9px 0 0; } }
@@ -799,7 +800,18 @@ html.slides .otp-m { display: none !important; }
 html.slides .sitefoot { display: none; }
 .sitefoot .lic { flex-basis: 100%; font-weight: 400; }
 .cite-box { background: var(--sunk); border-left: 3px solid var(--maroon); border-radius: 8px; padding: 12px 14px; font: 400 16px/1.55 var(--read); max-width: 46rem; }
+.cite-box { overflow-wrap: anywhere; }
 .cite-box + .btns { margin: 8px 0 0; }
+.cite-sec { margin-top: 1.8em; padding: 14px 18px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.cite-sec h4 { margin: 0 0 4px; font: 700 17px/1.3 var(--ui); color: var(--maroon-ink); }
+.cite-sec p { margin: 0 0 10px; font: 400 15px/1.5 var(--ui); max-width: none; }
+.cite-sec .cite-box { font: 400 15.5px/1.55 var(--read); }
+html.printing .cite-btns { display: none; }
+.card.cite p { margin: 0 0 10px; color: var(--ink-2); font-size: 14px; }
+.card.cite .btns { gap: 8px; align-items: center; }
+.card.cite .btns a { font: 600 13.5px var(--ui); color: var(--maroon-ink); }
+.sitefoot .lic a.fcite { display: inline-block; margin-left: 4px; padding: 4px 11px; border: 1.5px solid var(--maroon-ink); border-radius: 99px; font-weight: 600; text-decoration: none; }
+.sitefoot .lic a.fcite:hover { background: var(--maroon-soft); }
 .guide .tw { overflow-x: auto; }
 .guide .credits td:nth-child(3) { word-break: break-word; }
 /* slides (instructor's pick K2): the slide fills the window, the top bar slides down from the top edge, and one floating pill holds the controls */
@@ -1864,7 +1876,7 @@ html.printing .pg-read li { break-inside: avoid; }
 <main id="v-home" class="gut view" hidden>
   <div class="home">
     <div>
-      <div class="home-brand"><svg class="hb-ico" viewBox="0 0 64 64" width="72" height="72" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="14" style="fill:var(--maroon)"/><g stroke="#ffffff" stroke-width="1.6" opacity=".75"><line x1="15" y1="16" x2="32" y2="22"/><line x1="15" y1="16" x2="32" y2="42"/><line x1="15" y1="32" x2="32" y2="22"/><line x1="15" y1="32" x2="32" y2="42"/><line x1="15" y1="48" x2="32" y2="22"/><line x1="15" y1="48" x2="32" y2="42"/><line x1="32" y1="22" x2="49" y2="32"/><line x1="32" y1="42" x2="49" y2="32"/></g><g fill="#ffffff"><circle cx="15" cy="16" r="4.4"/><circle cx="15" cy="32" r="4.4"/><circle cx="15" cy="48" r="4.4"/><circle cx="32" cy="22" r="4.4"/><circle cx="32" cy="42" r="4.4"/></g><circle cx="49" cy="32" r="5.6" fill="#c98a00"/></svg><div><h1>From Classical Machine Learning to Modern (Generative) AI</h1><p class="hb-tag">Fundamentals, Tools, and Applications <a class="hb-tour" href="#tour"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>New here? Take the tour</a></p></div></div>
+      <div class="home-brand"><svg class="hb-ico" viewBox="0 0 64 64" width="72" height="72" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="14" style="fill:var(--maroon)"/><g stroke="#ffffff" stroke-width="1.6" opacity=".75"><line x1="15" y1="16" x2="32" y2="22"/><line x1="15" y1="16" x2="32" y2="42"/><line x1="15" y1="32" x2="32" y2="22"/><line x1="15" y1="32" x2="32" y2="42"/><line x1="15" y1="48" x2="32" y2="22"/><line x1="15" y1="48" x2="32" y2="42"/><line x1="32" y1="22" x2="49" y2="32"/><line x1="32" y1="42" x2="49" y2="32"/></g><g fill="#ffffff"><circle cx="15" cy="16" r="4.4"/><circle cx="15" cy="32" r="4.4"/><circle cx="15" cy="48" r="4.4"/><circle cx="32" cy="22" r="4.4"/><circle cx="32" cy="42" r="4.4"/></g><circle cx="49" cy="32" r="5.6" fill="#c98a00"/></svg><div><h1>From Classical Machine Learning to Modern (Generative) AI</h1><p class="hb-tag">Fundamentals, Tools, and Applications <a class="hb-tour" href="#tour"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>New here? Take the tour</a><a class="hb-tour hb-cite" href="#license"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 7H5v6h5V7zM10 13c0 2.500-1.500 4-4 4.500M19 7h-5v6h5V7zM19 13c0 2.500-1.500 4-4 4.500"/></svg>Free to use: how to cite</a></p></div></div>
       <h2 class="sec" id="insideH">What is inside the course</h2>
       <div id="homeInside" aria-labelledby="insideH"></div>
       <h2 class="sec" id="schedH">Chapters</h2>
@@ -1894,6 +1906,10 @@ html.printing .pg-read li { break-inside: avoid; }
           <li><a href="https://www.tamu.edu/">Texas A&amp;M University</a></li>
           <li><a href="https://library.tamu.edu/">University Libraries</a></li>
         </ul>
+      </div>
+      <div class="card cite" id="citeCard"><h2>Use it and cite it</h2>
+        <p>These notes, slides, figures and labs are free to use, share and adapt, in class or anywhere else. Please give credit (<a href="https://creativecommons.org/licenses/by/4.0/" rel="license">CC BY 4.0</a>).</p>
+        <div class="btns"><button class="btn primary" type="button" data-cite="text">Copy citation</button><a href="#license">How to cite</a></div>
       </div>
       <div class="card prog-card" id="progCard"><div class="pc-h"><h2 id="progH">Your progress</h2><button type="button" class="pswitch" id="progSw" role="switch" aria-checked="true" aria-labelledby="progH" title="Turn progress tracking on or off in this browser"><i aria-hidden="true"></i></button></div><div id="progBox"></div></div>
       <div class="card"><h2>Before you start</h2>
@@ -2026,18 +2042,17 @@ html.printing .pg-read li { break-inside: avoid; }
 <!-- LICENSE, CITATION AND CREDITS -->
 <main id="v-license" class="gut view" hidden>
   <div class="page guide">
-    <h1>License and credits</h1>
+    <h1>How to cite, license and credits</h1>
     <p class="sub">You are welcome to use, share and adapt these notes, slides, figures, simulations and code, in your own teaching or anywhere else, as long as you give credit.</p>
+
+    <h2>How to cite</h2>
+    <p>When you use or adapt material from this course, credit it like this:</p>
+    <div id="citeHere"></div>
+    <p>For one section, use the citation at the end of its notes, or "Copy citation" in the ••• menu of the toolbar. If you changed the material, say so, for example "adapted from…".</p>
 
     <h2>License</h2>
     <p>© Sabit Ekin. The text, slides and figures are licensed under the <a href="https://creativecommons.org/licenses/by/4.0/" rel="license">Creative Commons Attribution 4.0 International License (CC BY 4.0)</a>. The code (the simulations, the Python examples and exercises, and the site itself) is licensed under the MIT License. Both allow any use, including adapting and redistributing, as long as you credit the author and link to the source.</p>
     <p>Images, libraries and logos from other sources keep their own licenses; they are listed under Credits below and are not covered by the licenses above.</p>
-
-    <h2>How to cite</h2>
-    <p>When you reuse or adapt material, credit it like this (add the section title when you use one section):</p>
-    <p class="cite-box" id="citeText">Sabit Ekin, <i>From Classical Machine Learning to Modern (Generative) AI</i>, interactive course notes, Texas A&amp;M University. https://sabit-ekin.github.io/ml-to-genai/ (CC BY 4.0).</p>
-    <div class="btns"><button class="btn" type="button" id="citeCopy">Copy citation</button></div>
-    <p>If you changed the material, say so, for example "adapted from…".</p>
 
     <h2 id="ai-use">How AI was used</h2>
     <p>The course, its outline, its learning outcomes and its choice of topics and examples are the author's, drawn from his own lecture decks and teaching. An AI coding assistant (Claude, made by Anthropic, used through Claude Code) helped turn that material into this site. It converted the decks into web pages and slides, built the interactive simulations and animations the author specified, redrew figures, and wrote out the notes, code examples and exercises from the author's decks and outlines.</p>
@@ -2141,7 +2156,7 @@ ready: [ ..., '4.11' ]</pre>
   <div class="vote" id="voteBox"><p>Connecting to the poll…</p></div>
 </main>
 
-<footer class="sitefoot gut"><div><span>From Classical Machine Learning to Modern (Generative) AI</span><span><a href="https://sabit-ekin.github.io/">Sabit Ekin</a> · <a href="https://engineering.tamu.edu/etid/index.html">Engineering Technology and Industrial Distribution</a> · <a href="https://www.tamu.edu/">Texas A&amp;M University</a></span><span class="lic">© Sabit Ekin. Text and figures under <a href="https://creativecommons.org/licenses/by/4.0/" rel="license">CC BY 4.0</a>, code under the MIT License, except where noted. You may reuse them with credit: <a href="#license">how to cite, credits and how AI was used</a>.</span></div></footer>
+<footer class="sitefoot gut"><div><span>From Classical Machine Learning to Modern (Generative) AI</span><span><a href="https://sabit-ekin.github.io/">Sabit Ekin</a> · <a href="https://engineering.tamu.edu/etid/index.html">Engineering Technology and Industrial Distribution</a> · <a href="https://www.tamu.edu/">Texas A&amp;M University</a></span><span class="lic">© Sabit Ekin. Text and figures under <a href="https://creativecommons.org/licenses/by/4.0/" rel="license">CC BY 4.0</a>, code under the MIT License, except where noted. Free to use with credit: <a class="fcite" href="#license">How to cite</a> <a href="#license">Credits and how AI was used</a></span></div></footer>
 <div class="spk" id="spk" hidden></div>
 <div class="overview" id="over" hidden><div class="ovh"><b>All slides</b><input id="ovSearch" type="search" placeholder="Filter: slide number or words" aria-label="Filter slides"><button class="btn" id="ovClose">Close (Esc)</button></div><div class="og" id="og"></div></div>
 <button class="sarrow prev" id="aPrev" aria-label="Previous slide" title="Previous (←)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 L8 12 L15 19" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
@@ -2158,7 +2173,7 @@ ready: [ ..., '4.11' ]</pre>
   <span class="psep"></span>
   <button data-p="bar" class="sonly" aria-label="Show the top bar" title="Show the top bar (section menu, Notes, Share, Print)" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/><path d="M9 14l3 2.5 3-2.5"/></svg></button><button data-p="ask" aria-label="Ask or comment on this slide" title="Ask or comment on this slide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z"/></svg></button><button data-p="theme" class="ptheme" aria-label="Switch to dark theme" title="Switch to dark theme (D)"><svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg></button><button data-p="slidesview" class="nonly" aria-label="Show as slides" title="Show as slides"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8 20h8"/></svg></button><button data-p="notesview" class="sonly" aria-label="Back to the notes" title="Back to the notes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5z"/><path d="M12 6.5v13"/></svg></button><button data-p="full" aria-label="Full screen" title="Full screen (F)"><svg class="fs-in" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><svg class="fs-out" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button><button data-p="more" aria-label="More" aria-expanded="false" title="More"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
   <div class="pmenu pstyle" id="pStyle" role="group" hidden></div>
-  <div class="pmenu" id="pMenu" hidden><button data-m="top" class="nonly">Back to the top</button><button data-m="wbdel" class="sonly" hidden>Delete this blank page</button><button data-m="wbdelall" class="sonly" hidden>Delete all added blank pages</button><button data-m="blank" class="sonly">Blank screen (B)</button><button data-m="white" class="sonly">White screen (W)</button><button data-m="spot" class="sonly">Spotlight (L)</button><button data-m="timer" class="sonly">2-minute timer (T)</button><button data-m="share">Share a link…</button><button data-m="print">Print or save…</button><button data-m="tour">New here? Take the tour</button><div class="pdock" role="group" aria-label="Toolbar position"><span>Toolbar</span><button data-d="b" aria-label="Toolbar at the bottom">Bottom</button><button data-d="t" aria-label="Toolbar at the top">Top</button><button data-d="l" aria-label="Toolbar on the left">Left</button><button data-d="r" aria-label="Toolbar on the right">Right</button></div></div>
+  <div class="pmenu" id="pMenu" hidden><button data-m="top" class="nonly">Back to the top</button><button data-m="wbdel" class="sonly" hidden>Delete this blank page</button><button data-m="wbdelall" class="sonly" hidden>Delete all added blank pages</button><button data-m="blank" class="sonly">Blank screen (B)</button><button data-m="white" class="sonly">White screen (W)</button><button data-m="spot" class="sonly">Spotlight (L)</button><button data-m="timer" class="sonly">2-minute timer (T)</button><button data-m="share">Share a link…</button><button data-m="print">Print or save…</button><button data-m="cite">Copy citation</button><button data-m="tour">New here? Take the tour</button><div class="pdock" role="group" aria-label="Toolbar position"><span>Toolbar</span><button data-d="b" aria-label="Toolbar at the bottom">Bottom</button><button data-d="t" aria-label="Toolbar at the top">Top</button><button data-d="l" aria-label="Toolbar on the left">Left</button><button data-d="r" aria-label="Toolbar on the right">Right</button></div></div>
 </div>
 
 <div class="search" id="search" hidden><div class="search-box" role="dialog" aria-label="Search"><input id="searchIn" type="search" placeholder="Search lectures, terms, code…" aria-label="Search"><div class="search-res" id="searchRes"></div></div></div>
