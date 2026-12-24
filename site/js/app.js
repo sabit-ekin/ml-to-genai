@@ -1190,7 +1190,7 @@
       const c = u.querySelector(':scope > .ink-layer');
       if (!c || c.classList.contains('print-empty') || !c.width) return;
       const im = new Image(); im.className = 'ink-print'; im.alt = ''; im.src = c.toDataURL('image/png');
-      im.style.cssText = `position:absolute;left:${c.style.left || 0};top:${c.style.top || 0};max-width:none;width:${c.style.width};height:${c.style.height};pointer-events:none;z-index:5`;
+      im.style.cssText = `position:absolute;left:${c.style.left || 0};top:${c.style.top || 0};margin:0!important;grid-area:auto!important;max-width:none;width:${c.style.width};height:${c.style.height};pointer-events:none;z-index:5`;
       c.after(im); c.classList.add('print-hide'); inkPics.push([c, im]);
     });
     // On screen a Practice slide shows one card at a time. Printed as slides, the whole question list would be
