@@ -30,6 +30,8 @@
   const G = window.GD, $ = id => document.getElementById(id), root = document.documentElement;
   // iPad (which reports itself as a Mac) and iPhone, in Safari, Chrome or any other browser there
   const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  // Safari's engine: Safari on a Mac, and every browser on iPad and iPhone
+  const SAFARI = IOS || (/Safari\//.test(navigator.userAgent) && !/Chrome|Chromium|Edg|Android/.test(navigator.userAgent));
   const motion = () => !G.reducedMotion();
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -1147,14 +1149,15 @@
     const pageStyle = document.createElement('style');
     // slides: a 16:9 page the size of one slide (960 x 540 CSS px) with no margin, so the slide fills it and the
     // browser prints no date or address lines over it
-    // (iPad/iPhone use the printer's paper whatever @page says: landscape there, with slides as tall as that page)
-    root.classList.toggle('print-tall', kind === 'slides' && IOS);
-    // 960 px wide slides on landscape paper with no margin: Letter 11 x 8.5 in -> 742 px tall, A4 297 x 210 mm -> 679 px.
-    // But the iPad also keeps its own page margins: at 730 px each slide spilled onto a second, nearly empty page.
-    // 640 px fits a landscape Letter or A4 page even with half-inch margins.
-    if (IOS) root.style.setProperty('--print-h', '640px');
-    pageStyle.textContent = kind === 'slides' ? (IOS ? '@page { size: letter landscape; margin: 0; }' : '@page { size: 254mm 142.875mm; margin: 0; }') : '@page { margin: 16mm; }';
+    // (iPad/iPhone use the printer's paper, upright unless the reader turns it, whatever @page says: there the slides
+    // follow each other without forced page breaks, two on an upright Letter or A4 page and one on a landscape page)
+    root.classList.toggle('print-flow', kind === 'slides' && IOS);
+    root.classList.toggle('print-blocks', kind !== 'slides' && SAFARI);
+    pageStyle.textContent = kind === 'slides' ? (IOS ? '@page { margin: 0; }' : '@page { size: 254mm 142.875mm; margin: 0; }') : '@page { margin: 16mm; }';
     document.head.appendChild(pageStyle);
+    // the PDF file is named after the page title
+    const wasTitle = document.title;
+    if (sec) document.title = `${sec.pid} ${sec.title} · ${kind === 'slides' ? 'Slides' : 'Notes'}`;
     units.forEach(u => { u.style.fontSize = ''; u.style.removeProperty('--fk'); u.style.removeProperty('--gb'); });
     // a code cell that was never run prints as code only
     const noOut = [...document.querySelectorAll('#chap .cell')].filter(c => { const r = c.querySelector('.result'); return r && ![...r.children].some(k => !k.hidden && !k.classList.contains('run-status')); });
@@ -1164,10 +1167,21 @@
     pw.forEach(i => { try { i.beforePrint(); } catch (e) { /* ignore */ } });
     // pen layers with no ink are left out of the print (some PDF printers paint an empty canvas white over the slide)
     units.forEach(u => { const c = u.querySelector(':scope > .ink-layer'); if (c) c.classList.toggle('print-empty', !Ink.count([u])); });
-    const span = kind !== 'slides' && $('pInk').checked ? Ink.span(units) : [0, 1];
-    if (span[0] < 0 || span[1] > 1) {
-      const w = Math.floor(680 / Math.min(2, span[1] - span[0]));
-      root.style.setProperty('--print-w', w + 'px'); root.style.setProperty('--print-l', Math.ceil(-span[0] * w) + 'px'); root.classList.add('print-margins');
+    // Notes with pen ink print in the layout they have on the screen (the same column width, the side column included), and the
+    // browser scales that to the paper: in any other width the lines break elsewhere and the ink would miss its words.
+    // Only a phone's narrow column is not kept.
+    const inked = kind !== 'slides' && $('pInk').checked ? units.filter(u => Ink.count([u])) : [];
+    if (inked.length) {
+      root.classList.remove('printing');
+      const sw = Math.max(...units.map(u => u.offsetWidth)), span = Ink.span(units), asIs = sw >= 600;
+      root.classList.add('printing');
+      if (asIs || span[0] < 0 || span[1] > 1) {
+        const w = asIs ? sw : Math.floor(680 / Math.min(2, span[1] - span[0])), l = Math.ceil(-span[0] * w);
+        root.style.setProperty('--print-w', w + 'px'); root.style.setProperty('--print-l', l + 'px');
+        root.style.setProperty('--print-all', l + Math.ceil(span[1] * w) + 'px'); root.classList.add('print-margins');
+        if (asIs) inked.forEach(u => u.classList.add('print-asis'));
+        root.classList.toggle('print-side', w > 860);
+      }
     }
     redrawIn($('chap')); Ink.redrawAll();
     // the ink itself prints as a transparent PNG picture of the canvas, so it never hides the slide under it
@@ -1176,7 +1190,7 @@
       const c = u.querySelector(':scope > .ink-layer');
       if (!c || c.classList.contains('print-empty') || !c.width) return;
       const im = new Image(); im.className = 'ink-print'; im.alt = ''; im.src = c.toDataURL('image/png');
-      im.style.cssText = `position:absolute;left:${c.style.left || 0};top:${c.style.top || 0};max-width:none;width:${c.style.width};height:${c.style.height};pointer-events:none;z-index:5`;
+      im.style.cssText = `position:absolute;left:${c.style.left || 0};top:${c.style.top || 0};margin:0!important;grid-area:auto!important;max-width:none;width:${c.style.width};height:${c.style.height};pointer-events:none;z-index:5`;
       c.after(im); c.classList.add('print-hide'); inkPics.push([c, im]);
     });
     // On screen a Practice slide shows one card at a time. Printed as slides, the whole question list would be
@@ -1213,7 +1227,9 @@
       if (!inn) return;
       inn.classList.add('pblk'); inn.style.zoom = Math.max(0.6, w.clientWidth / w.scrollWidth); wideCode.push(inn);
     });
+    const undoHeads = root.classList.contains('print-blocks') ? keepHeads() : null;
     return () => {
+      if (undoHeads) undoHeads();
       wideCode.forEach(e => { e.style.zoom = ''; e.classList.remove('pblk'); });
       printUnsplit(); document.querySelectorAll('#chap .unit').forEach(u => { printUnfit(u); printUncells(u); });
       noOut.forEach(c => c.classList.remove('print-noout'));
@@ -1221,12 +1237,47 @@
       pzClones.forEach(c => c.remove());
       pzOrig.forEach(([u, lis, foot, txt]) => { u.classList.remove('pz-pslide'); lis.forEach(li => li.classList.remove('pz-phide')); if (foot) foot.textContent = txt; });
       inkPics.forEach(([c, im]) => { im.remove(); c.classList.remove('print-hide'); });
-      root.classList.remove('printing', 'print-margins', 'print-slides', 'print-tall', 'print-no-ink', 'print-no-code', 'print-solutions');
+      inked.forEach(u => u.classList.remove('print-asis'));
+      root.classList.remove('printing', 'print-margins', 'print-side', 'print-slides', 'print-flow', 'print-blocks', 'print-no-ink', 'print-no-code', 'print-solutions');
       document.querySelectorAll('.reveal-target').forEach(t => { if (t.classList.contains('was-closed')) t.classList.remove('revealed'); t.classList.remove('was-open', 'was-closed'); });
-      pageStyle.remove();
+      pageStyle.remove(); document.title = wasTitle;
       slides = wasSlides; root.classList.toggle('slides', slides);
       if (slides) show(cur, 'keep'); else units.forEach(u => u.classList.remove('cur'));
       requestAnimationFrame(() => { redrawIn($('chap')); Ink.redrawAll(); });
+    };
+  }
+  // Printed notes in Safari, which ignores "no page break after a heading": each heading is made as tall as itself plus
+  // what follows it (a whole figure or block, or the first lines of a text) and that room is taken back with a negative
+  // margin. A heading that does not fit with what follows then moves to the next page, and nothing else moves.
+  function keepHeads() {
+    // (the section title starts page 1 and has a rule under it: leave it alone)
+    const HEAD = 'h3.sub, .pyhead', shown = e => e.getClientRects().length && !e.matches('.ink-layer, .ink-print, .slidefoot, .speaker') && getComputedStyle(e).position !== 'absolute';
+    const todo = [], moved = [];
+    // annotated notes are laid out wider than the paper and shrunk to fit it, so a page then holds more
+    const half = 500 * (root.classList.contains('print-margins') ? Math.max(1, (parseFloat(root.style.getPropertyValue('--print-all')) || 0) / 720) : 1);
+    document.querySelectorAll('#chap .unit:not(.print-asis)').forEach(u => {
+      const kids = [...u.children].filter(shown);
+      // the screen's spacing: in a grid neighbors' margins add up, in plain blocks they would overlap and pen ink would drift
+      const css = kids.map(k => getComputedStyle(k)), gaps = css.map((c, i) => (i && css[i - 1].float === 'none' ? parseFloat(css[i - 1].marginBottom) + parseFloat(c.marginTop) : null));
+      kids.forEach((k, i) => { if (gaps[i] !== null) { moved.push([k, k.style.marginTop]); k.style.marginTop = gaps[i] + 'px'; } });
+      kids.forEach(k => { if (k.matches('.bench')) k.classList.toggle('print-long', k.offsetHeight > 780); });   // may split between its parts
+      kids.forEach((h, i) => {
+        const next = kids.slice(i + 1).find(k => !k.matches(HEAD));
+        if (!h.matches(HEAD) || !next) return;
+        const r = next.getBoundingClientRect(), text = next.matches('p, ul, ol, details, div.practice');
+        const need = Math.round(r.top + (text ? Math.min(r.height, 80) : r.height * 1.06) - h.getBoundingClientRect().bottom);   // a little to spare: on paper a figure can come out taller
+        // more than half a page, or a widget taller than a page right after a line or two of text: start a new page
+        const big = kids.slice(i + 1).some(k => k.matches('.print-long') && k.getBoundingClientRect().top - r.top < 200);
+        if (need > half || big) { todo.push([h, 0]); return; }
+        const gap = kids[i + 1].getBoundingClientRect().top - h.getBoundingClientRect().bottom;
+        if (need > 0) todo.push([h, need, gap - parseFloat(getComputedStyle(kids[i + 1]).marginTop), parseFloat(getComputedStyle(h).paddingBottom)]);
+      });
+    });
+    todo.forEach(([h, need, mb, pb]) => { if (!need) { h.style.breakBefore = 'page'; return; } h.classList.add('pkeep'); h.style.paddingBottom = pb + need + 'px'; h.style.marginBottom = mb - need + 'px'; });
+    return () => {
+      todo.forEach(([h]) => { h.classList.remove('pkeep'); h.style.paddingBottom = h.style.marginBottom = h.style.breakBefore = ''; });
+      moved.forEach(([k, was]) => { k.style.marginTop = was; });
+      document.querySelectorAll('.print-long').forEach(b => b.classList.remove('print-long'));
     };
   }
   // Printed slides: each slide must fit its 16:9 page. First the text shrinks a little (as on screen, down to 84%);
@@ -1378,30 +1429,117 @@
     return true;
   }
   // (a second pass, after widgets have settled, leaves slides whose code was already split alone)
-  function printFitAll() { document.querySelectorAll('#chap .unit:not(.pcode-clone)').forEach(u => { if (!/^split/.test(u.dataset.pfit || '') && u.dataset.pcfoot === undefined) printFit(u); }); }
+  // The pictures of the pen ink are left out while measuring: they are a little taller than the inside of a slide, so
+  // an annotated slide would count as too tall and shrink away from its ink.
+  function printFitAll() {
+    root.classList.add('print-measure');
+    document.querySelectorAll('#chap .unit:not(.pcode-clone)').forEach(u => { if (!/^split/.test(u.dataset.pfit || '') && u.dataset.pcfoot === undefined) printFit(u); });
+    root.classList.remove('print-measure');
+  }
+  // Fit the slides, then draw the simulations at their new size. Some come out taller than they were measured, so a slide
+  // that is too tall again is measured once more with them drawn.
+  function printFitDrawn() {
+    printFitAll(); redrawIn($('chap'));
+    for (let n = 0; n < 2; n++) {
+      const tall = [...document.querySelectorAll('#chap .unit:not(.pcode-clone):not(.print-grow)')].filter(u => u.offsetHeight && !/^split/.test(u.dataset.pfit || '') && u.dataset.pcfoot === undefined && over(u));
+      if (!tall.length) break;
+      tall.forEach(u => { printUnfit(u); redrawIn(u); });
+      root.classList.add('print-measure'); tall.forEach(printFit); root.classList.remove('print-measure');
+      tall.forEach(redrawIn);
+    }
+    Ink.redrawAll();
+  }
   function printUnsplit() { codeClones.splice(0).forEach(c => c.remove()); }
-  let printRestore = null;
+  let printRestore = null, iosKind = '';
+  // Photos load as the reader gets near them (loading="lazy"); a slide must be measured with its photo in place. They
+  // start to load when the Print menu opens, and printing waits for them (not longer than 8 seconds).
+  function loadPhotos() {
+    const list = [...document.querySelectorAll('#chap img')];
+    list.forEach(i => { if (i.loading === 'lazy') i.loading = 'eager'; });
+    return Promise.race([new Promise(r => setTimeout(r, 8000)), Promise.all(list.filter(i => !i.complete).map(i => new Promise(r => { i.addEventListener('load', r, { once: true }); i.addEventListener('error', r, { once: true }); })))]);
+  }
+  $('psBtn').addEventListener('click', () => { loadPhotos(); });
   async function doPrint(kind) {
     closeMenus();
+    // iPad and iPhone: print() returns at once, and beforeprint/afterprint come in a pair each time the dialog lays the
+    // pages out (when it opens, and at every change of paper or orientation); they set the print layout up and put the
+    // page back. Nothing is set up here: from the second print on Safari first asks whether to allow it, and the page
+    // would stay in its print layout behind that question. What was asked for (iosKind) is kept until the next touch on
+    // the page, so that a later layout does not fall back to the view on screen.
+    if (IOS) {
+      const was = document.title;
+      iosKind = kind;
+      if (sec) document.title = `${sec.pid} ${sec.title} · ${kind === 'slides' ? 'Slides' : 'Notes'}`;   // Safari takes the file name when print() is called
+      try { window.print(); } catch (e) { /* blocked */ }
+      setTimeout(() => document.addEventListener('pointerdown', () => { iosKind = ''; document.title = was; }, { once: true, capture: true }), 500);
+      return;
+    }
+    await loadPhotos();
     printRestore = preparePrint(kind);
     await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
     redrawIn($('chap')); Ink.redrawAll();
     await new Promise(r => setTimeout(r, 120));
-    if (kind === 'slides') { printFitAll(); redrawIn($('chap')); Ink.redrawAll(); }
+    if (kind === 'slides') printFitDrawn();
     try { window.print(); } catch (e) { /* blocked */ }
-    // On a computer print() waits for the dialog, so the page can be put back soon after. On iPad and iPhone it returns
-    // at once and the dialog lays the pages out again when you change the paper or orientation: the print layout
-    // stays until the dialog closes (afterprint), or until the next touch on the page.
-    const restore = () => { if (printRestore && root.classList.contains('printing')) { printRestore(); printRestore = null; } };
-    if (!IOS) setTimeout(restore, 1500);
-    else setTimeout(() => document.addEventListener('pointerdown', restore, { once: true, capture: true }), 1000);
+    // on a computer print() waits for the dialog, so the page can be put back soon after
+    setTimeout(() => { if (printRestore && root.classList.contains('printing')) { printRestore(); printRestore = null; } }, 1500);
+  }
+  // iPad and iPhone: the slides as a PDF file, one slide filling each landscape page as on a computer (js/slide-pdf.js).
+  // Making it takes some seconds; Safari opens its share sheet only right after a tap, hence the second button.
+  async function slidesPdf() {
+    closeMenus();
+    const box = document.createElement('div'), title = `${sec.pid} ${sec.title} · Slides`;
+    box.className = 'pdfbox'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Slides PDF');
+    box.innerHTML = '<div class="pdfcard"><b>Making the slides PDF</b><p role="status">Getting the slides ready…</p><progress max="1" value="0"></progress><div class="btns2"><button type="button" class="btn primary" hidden>Save or share</button><button type="button" class="btn">Cancel</button></div></div>';
+    document.body.appendChild(box);
+    const [save, close] = box.querySelectorAll('button'), say = (h, p) => { if (h) box.querySelector('b').textContent = h; box.querySelector('p').textContent = p; };
+    let stop = false, restore = null;
+    close.onclick = () => { stop = true; box.remove(); };
+    close.focus();
+    const theme = root.dataset.theme, y = scrollY;
+    let blob = null;
+    try {
+      if (!await loadScript('js/slide-pdf.js')) throw new Error('slide-pdf.js did not load');
+      await new Promise(r => setTimeout(r, 60));
+      await Promise.all([loadPhotos(), Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 8000))])]);
+      if (stop) return;
+      root.dataset.theme = 'light';   // paper is white
+      restore = preparePrint('slides');
+      await new Promise(r => setTimeout(r, 200));
+      printFitDrawn();
+      await new Promise(r => setTimeout(r, 120));
+      const list = [...document.querySelectorAll('#chap .unit')].filter(u => u.offsetHeight);
+      blob = await window.SlidePdf.make(list, { title, stopped: () => stop, progress: (i, n) => { box.querySelector('progress').value = i / n; say('', `Slide ${i} of ${n}`); } });
+    } catch (e) { console.warn('Slides PDF:', e); }
+    if (restore) restore();
+    if (theme) root.dataset.theme = theme; else delete root.dataset.theme;
+    window.scrollTo(0, y);
+    if (stop) return;
+    box.querySelector('progress').hidden = true; close.textContent = 'Close';
+    if (!blob) {   // an older Safari, or no memory left: the print dialog, two slides to a page
+      say('The PDF could not be made', 'You can print the slides instead, or save them from the print dialog: tap its share button, then Save to Files. Pick Landscape there for one slide per page.');
+      save.textContent = 'Open the print dialog'; save.hidden = false; save.focus();
+      save.onclick = () => { box.remove(); doPrint('slides'); };
+      return;
+    }
+    const file = new File([blob], title.replace(/[\/\\:*?"<>|]+/g, ' ').replace(' · ', ' - ') + '.pdf', { type: 'application/pdf' });
+    say('Your slides PDF is ready', `${(blob.size / 1e6).toFixed(1)} MB. Tap Save or share, then Save to Files, Print, Mail or another app.`);
+    save.hidden = false; save.focus();
+    save.onclick = async () => {
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file] }); } catch (e) { /* closed without choosing */ }
+        return;
+      }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    };
   }
   // The browser's own Print (Cmd/Ctrl+P, File > Print): print what is on screen, the slides one per landscape page
   // or the notes as a handout, with the same settings as the Print / Save menu.
-  window.addEventListener('beforeprint', () => { if (!printRestore && view === 'lecture' && units.length) printRestore = preparePrint(slides ? 'slides' : 'notes'); });
+  window.addEventListener('beforeprint', () => { if (!printRestore && view === 'lecture' && units.length) printRestore = preparePrint(iosKind || (slides ? 'slides' : 'notes')); });
   window.addEventListener('afterprint', () => { if (printRestore) { const r = printRestore; printRestore = null; r(); } });
   $('pNotes').onclick = () => doPrint('notes');
-  if (IOS && $('psIos')) $('psIos').hidden = false;
+  if (IOS && $('psIos')) { $('psIos').hidden = false; $('psPdf').hidden = true; $('pSlides').textContent = 'Slides PDF, one per page'; }
   // Share: the system share sheet (Messages, Mail, AirDrop, other apps) with a link to this section; where there is
   // none (most desktop browsers), the link is copied.
   function toast(msg, ms) {
@@ -1417,7 +1555,7 @@
     try { await navigator.clipboard.writeText(url); toast('Link copied'); } catch (e) { toast('Copy failed: ' + url); }
   }
   $('shareBtn') && ($('shareBtn').onclick = shareLink);
-  $('pSlides').onclick = () => doPrint('slides');
+  $('pSlides').onclick = () => (IOS ? slidesPdf() : doPrint('slides'));
 
   // Build a Jupyter notebook from the section source.
   const fileStem = s => `ch${pad(s.ch.n)}-${pad(s.m)}-${s.slug}`;
