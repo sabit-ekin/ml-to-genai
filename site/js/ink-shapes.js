@@ -59,8 +59,8 @@
       left = max(left, side); right = max(right, -side); back = max(back, -along); reach = max(reach, hypot(...v));
     }
     const big = max(left, right), small = min(left, right);
-    // both sides of the head, or a clear single barb that points backward
-    if (big < 0.03 * L || back < 0.03 * L || big < 3 || (small < 0.25 * big && (back < 0.5 * big || reach > 0.45 * L))) return null;
+    // a short line on both sides of the shaft (one side only is a "1" or a tick)
+    if (big < 0.03 * L || back < 0.03 * L || big < 3 || small < 0.25 * big) return null;
     return { k: 'arrow', a, b: level(a, tip, 5), h: min(reach, 0.4 * L) };
   }
   // Two strokes: a "v" whose point sits on the end of a line drawn just before.
@@ -156,6 +156,7 @@
     let i0 = 0, j0 = n - 1, gap = Infinity;
     for (let i = 0; i < k; i++) for (let j = n - k; j < n; j++) { const d = dist(p[i], p[j]) + 0.002 * size * (i + n - 1 - j); if (d < gap) { gap = d; i0 = i; j0 = j; } }
     if (gap > 0.17 * pathLen(p)) return null;
+    const rest = p.slice(0, i0).concat(p.slice(j0 + 1));
     p = resample(p.slice(i0, j0 + 1), 48);
     const { tri, quad } = inscribed(p);
     const all = [bestBox(p, 'ellipse', size), bestBox(p, 'rect', size)];
@@ -164,6 +165,11 @@
     all.sort((a, b) => a.err - b.err);
     let best = all[0];
     if (best.err > 0.05 * size) return null;
+    // what was dropped has to retrace the outline or stay short: the stem of a b, d or P does not
+    const o = path(best);
+    if (rest.some(q => min(...o.slice(1).map((v, i) => segDist(q, o[i], v))) > 0.12 * size)) return null;
+    // and no part of the outline may be missing from the stroke: a "d" has no top left corner
+    if (resample(o, 40).some(q => min(...p.map((v, i) => segDist(q, v, p[(i + 1) % p.length]))) > 0.115 * size)) return null;
     if (best.k === 'rect' && abs(best.t) > deg(36) && quad) best = { k: 'poly', p: quad };
     if (best.k === 'poly') return { k: 'poly', p: best.p.length === 3 ? tidyTri(best.p) : tidyQuad(best.p) };
     return { k: best.k, c: best.c, r: best.r, t: best.t };
