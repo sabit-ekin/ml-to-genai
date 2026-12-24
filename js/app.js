@@ -1057,7 +1057,8 @@
   let liveT = null;
   document.addEventListener('mousemove', e => {
     if (!slides) return;
-    root.classList.add('mouse-live'); clearTimeout(liveT); liveT = setTimeout(() => root.classList.remove('mouse-live'), 2200);
+    if (!root.classList.contains('mouse-live')) root.classList.add('mouse-live');   // adding it again would count as a change of theme (GD.onTheme) and repaint everything
+    clearTimeout(liveT); liveT = setTimeout(() => root.classList.remove('mouse-live'), 2200);
     // (not while the pointer is in the bar or one of its menus, which reach below it)
     if (slides) { const bar = document.querySelector('.lecbar'); if (e.clientY < 30) bar.classList.add('peek'); else if (!bar.classList.contains('pin') && e.clientY > bar.offsetHeight + 30 && !(e.target.closest && e.target.closest('.lecbar'))) { bar.classList.remove('peek'); syncPill(); } }
   });

@@ -498,6 +498,7 @@
     drawAll(L.ctx, strokes(L.unit), L.w);
     const s = selOn(L);
     if (s) drawHandles(L, s);
+    if (active && active.L === L && active.cur && active.cur.pts) L.again();   // the line being drawn is not among the strokes yet
   }
   const redrawAll = () => {
     state.layers = state.layers.filter(L => L.unit.isConnected);
@@ -1026,6 +1027,8 @@
     // on every pen event could not keep up with fast writing. A see-through or dashed line cannot be added
     // to piece by piece: the spot around its newest points is wiped and painted again (paintTip).
     let frame = 0, drawn = 0, sm = null, lastRaw = null;
+    // The layer was wiped in the middle of a line (a new window size or theme): paint the line again from its start.
+    L.again = () => { drawn = 0; if (!frame) frame = requestAnimationFrame(paintLive); };
     // Each new point is eased a little toward the pen (removes the tremor of a 240 Hz stylus) and points
     // closer than half a pixel are skipped. Stylus pressure is eased too, so the width changes smoothly.
     function addPoint(ev) {
@@ -1059,7 +1062,7 @@
       if (cur.edit) { redraw(L); if (group) { state.onSelect(null); paintGroup(); } return; }
       if (cur.pick) { pickPaint(cur); return; }
       const W = L.w, p = cur.pts, c = L.ctx, y0 = lastRaw[1] * W;
-      if ((y0 < 10 - L.t || y0 > L.h + L.b - 10) && !document.documentElement.classList.contains('slides')) { redraw(L); drawn = 0; }   // the stroke leaves the unit: a taller layer
+      if ((y0 < 10 - L.t || y0 > L.h + L.b - 10) && !document.documentElement.classList.contains('slides')) { redraw(L); cancelAnimationFrame(frame); frame = 0; }   // the stroke leaves the unit: a taller layer, and the whole line below
       if (cur.sh) {
         wipe(L);
         drawAll(c, strokes(unit).concat([cur]), W);
