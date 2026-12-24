@@ -2101,10 +2101,10 @@
     paste: ['Paste', '<rect x="5" y="5" width="14" height="16" rx="2"/><path d="M9 5a3 3 0 016 0v1.500H9zM12 11v6M9.500 14.500L12 17l2.500-2.500"/>'],
     all: ['Select all', '<rect x="4" y="4" width="16" height="16" rx="1" stroke-dasharray="3 3"/><path d="M8.500 12.500l2.500 2.500 4.500-5.500"/>']
   };
-  const pasteTip = n => toast(`${nMarks(n)} copied. Tap an empty spot to paste.`, 2600);
+  const pasteTip = (n, did = 'copied') => toast(`${nMarks(n)} ${did}. Tap an empty spot to paste.`, 2600);
   const sact = {
     duplicate: () => MARKS.duplicate(), remove: () => MARKS.remove(), all: () => MARKS.all(),
-    copy: () => pasteTip(MARKS.copy()), cut: () => pasteTip(MARKS.cut()), paste: () => MARKS.paste(sbAt && sbAt.at)
+    copy: () => pasteTip(MARKS.copy()), cut: () => pasteTip(MARKS.cut(), 'cut'), paste: () => MARKS.paste(sbAt && sbAt.at)
   };
   // info = the marks picked (Ink.marks.info()); without it, at = an empty spot that was tapped: Paste and Select all.
   function selBar(info, at) {
