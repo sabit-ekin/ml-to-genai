@@ -313,6 +313,12 @@
     return o;
   }
   const center = s => (s.a ? [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2] : frame(s).c);
+  // Any shape turned by a around any point; turn() below is the one for the hand, around the middle and settling on 45 degrees.
+  function rotate(s, a, c) {
+    const o = each(s, q => { const v = rot([q[0] - c[0], q[1] - c[1]], a); return [c[0] + v[0], c[1] + v[1]]; });
+    if (!s.a && !round(s) && a) o.t = atan2(sin((s.t || 0) + a), cos((s.t || 0) + a));
+    return o;
+  }
   // The angle at c from p to q, between -180 and 180 degrees.
   function angle(c, p, q) {
     const a = atan2(q[1] - c[1], q[0] - c[0]) - atan2(p[1] - c[1], p[0] - c[0]);
@@ -359,6 +365,6 @@
     return Object.assign({}, s, { p: s.p.map(p => { const u = rot([p[0] - O[0], p[1] - O[1]], -f.t), v = rot([u[0] * gx, u[1] * gy], f.t); return [O[0] + v[0], O[1] + v[1]]; }) });
   }
 
-  root.InkShapes = { recognize, stem, path, frame, handles, drag, shift, scale, center, angle, turn, pull, level, resample };
+  root.InkShapes = { recognize, stem, path, frame, handles, drag, shift, scale, center, angle, rotate, turn, pull, level, resample };
   if (typeof module !== 'undefined') module.exports = root.InkShapes;
 })(typeof window !== 'undefined' ? window : globalThis);
