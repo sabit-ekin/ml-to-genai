@@ -632,7 +632,7 @@
     const C = Math.cos(a) * f, S = Math.sin(a) * f, o = Object.assign({}, s);
     const go = p => { const x = p[0] - c[0], y = p[1] - c[1]; return [r5(c[0] + x * C - y * S + d[0]), r5(c[1] + x * S + y * C + d[1])]; };
     if (s.sh) setShape(o, SH.shift(SH.rotate(SH.scale(s.sh, f, c), a, c), d[0], d[1]));
-    else o.pts = s.pts.map(p => (p.length > 2 ? go(p).concat(p[2]) : go(p)));
+    else o.pts = s.pts.map(p => go(p).concat(p.slice(2)));   // with the pressure and tilt it has
     if (s.off) o.off = r5(s.off * f);
     return o;
   }
@@ -641,8 +641,8 @@
     const b = [Infinity, Infinity, -Infinity, -Infinity], maps = new Map();
     list.forEach(g => {
       if (!maps.has(g.L)) maps.set(g.L, mapOf(g.L));
-      const m = maps.get(g.L), w = g.s.w * m.k / 2;
-      g.s.pts.forEach(p => { const [x, y] = toWin(m, p); b[0] = Math.min(b[0], x - w); b[1] = Math.min(b[1], y - w); b[2] = Math.max(b[2], x + w); b[3] = Math.max(b[3], y + w); });
+      const m = maps.get(g.L);
+      g.s.pts.forEach(p => { const [x, y] = toWin(m, p), w = halfAt(g.s, p) * m.k; b[0] = Math.min(b[0], x - w); b[1] = Math.min(b[1], y - w); b[2] = Math.max(b[2], x + w); b[3] = Math.max(b[3], y + w); });
     });
     return b;
   }
@@ -653,9 +653,9 @@
     for (const L of state.layers.filter(shown).reverse()) {
       const m = mapOf(L), x = (p[0] - m.x) / m.k, y = (p[1] - m.y) / m.k, list = strokes(L.unit);
       for (let i = list.length - 1; i >= 0; i--) {
-        const s = list[i], q = s.pts, r = slack / m.k + s.w / 2;
-        let hit = q.length === 1 && Math.hypot(x - q[0][0], y - q[0][1]) < r;
-        for (let k = 1; !hit && k < q.length; k++) hit = segDist(x, y, q[k - 1], q[k]) < r;
+        const s = list[i], q = s.pts, r = slack / m.k;
+        let hit = q.length === 1 && Math.hypot(x - q[0][0], y - q[0][1]) < r + halfAt(s, q[0]);
+        for (let k = 1; !hit && k < q.length; k++) hit = segDist(x, y, q[k - 1], q[k]) < r + Math.max(halfAt(s, q[k - 1]), halfAt(s, q[k]));
         if (!hit) continue;
         const g = { L, key: keyOf(L.unit), s };
         if (s.tool !== 'hl') return g;
