@@ -1588,6 +1588,9 @@ html.printing.print-slides .unit h3.sub { font-family: var(--head); font-weight:
 html.printing.print-slides .unit:not(.chopen) p, html.printing.print-slides .unit:not(.chopen) li { font-size: 1.22em; }
 /* the section's title slide keeps its place and sizes from the screen, so pen marks on it stay where they were drawn */
 html.printing.print-slides .unit.section-head { align-content: safe center; }
+/* the corner logos of a printed slide, where they are on the screen (top .8em, right 1em of 16.5px); px, as a slide's own font size may shrink to fit */
+.unit > .slidelogos { position: absolute; top: 13px; right: 16.5px; width: 62.7px; height: 28px; z-index: 3; display: flex; justify-content: space-between; pointer-events: none; }
+.unit > .slidelogos img { flex: none; width: auto; height: 28px; max-width: none; margin: 0; border: 0; border-radius: 0; box-shadow: none; }
 html.printing.print-slides .unit.section-head > h2 { font-size: 2.95em; }
 html.printing.print-slides .unit.section-head:not(.chopen) > p { font-size: 1.25em; }
 html.printing.print-slides .story .step { display: none; min-height: 0; }
