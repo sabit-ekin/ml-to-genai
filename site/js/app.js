@@ -1167,10 +1167,21 @@
     pw.forEach(i => { try { i.beforePrint(); } catch (e) { /* ignore */ } });
     // pen layers with no ink are left out of the print (some PDF printers paint an empty canvas white over the slide)
     units.forEach(u => { const c = u.querySelector(':scope > .ink-layer'); if (c) c.classList.toggle('print-empty', !Ink.count([u])); });
-    const span = kind !== 'slides' && $('pInk').checked ? Ink.span(units) : [0, 1];
-    if (span[0] < 0 || span[1] > 1) {
-      const w = Math.floor(680 / Math.min(2, span[1] - span[0]));
-      root.style.setProperty('--print-w', w + 'px'); root.style.setProperty('--print-l', Math.ceil(-span[0] * w) + 'px'); root.classList.add('print-margins');
+    // Notes with pen ink print in the layout they have on the screen (the same column width, the side column included), and the
+    // browser scales that to the paper: in any other width the lines break elsewhere and the ink would miss its words.
+    // Only a phone's narrow column is not kept.
+    const inked = kind !== 'slides' && $('pInk').checked ? units.filter(u => Ink.count([u])) : [];
+    if (inked.length) {
+      root.classList.remove('printing');
+      const sw = Math.max(...units.map(u => u.offsetWidth)), span = Ink.span(units), asIs = sw >= 600;
+      root.classList.add('printing');
+      if (asIs || span[0] < 0 || span[1] > 1) {
+        const w = asIs ? sw : Math.floor(680 / Math.min(2, span[1] - span[0])), l = Math.ceil(-span[0] * w);
+        root.style.setProperty('--print-w', w + 'px'); root.style.setProperty('--print-l', l + 'px');
+        root.style.setProperty('--print-all', l + Math.ceil(span[1] * w) + 'px'); root.classList.add('print-margins');
+        if (asIs) inked.forEach(u => u.classList.add('print-asis'));
+        root.classList.toggle('print-side', w > 860);
+      }
     }
     redrawIn($('chap')); Ink.redrawAll();
     // the ink itself prints as a transparent PNG picture of the canvas, so it never hides the slide under it
@@ -1226,7 +1237,8 @@
       pzClones.forEach(c => c.remove());
       pzOrig.forEach(([u, lis, foot, txt]) => { u.classList.remove('pz-pslide'); lis.forEach(li => li.classList.remove('pz-phide')); if (foot) foot.textContent = txt; });
       inkPics.forEach(([c, im]) => { im.remove(); c.classList.remove('print-hide'); });
-      root.classList.remove('printing', 'print-margins', 'print-slides', 'print-flow', 'print-blocks', 'print-no-ink', 'print-no-code', 'print-solutions');
+      inked.forEach(u => u.classList.remove('print-asis'));
+      root.classList.remove('printing', 'print-margins', 'print-side', 'print-slides', 'print-flow', 'print-blocks', 'print-no-ink', 'print-no-code', 'print-solutions');
       document.querySelectorAll('.reveal-target').forEach(t => { if (t.classList.contains('was-closed')) t.classList.remove('revealed'); t.classList.remove('was-open', 'was-closed'); });
       pageStyle.remove(); document.title = wasTitle;
       slides = wasSlides; root.classList.toggle('slides', slides);
@@ -1241,7 +1253,7 @@
     // (the section title starts page 1 and has a rule under it: leave it alone)
     const HEAD = 'h3.sub, .pyhead', shown = e => e.getClientRects().length && !e.matches('.ink-layer, .ink-print, .slidefoot, .speaker') && getComputedStyle(e).position !== 'absolute';
     const todo = [], moved = [];
-    document.querySelectorAll('#chap .unit').forEach(u => {
+    document.querySelectorAll('#chap .unit:not(.print-asis)').forEach(u => {
       const kids = [...u.children].filter(shown);
       // the screen's spacing: in a grid neighbors' margins add up, in plain blocks they would overlap and pen ink would drift
       const css = kids.map(k => getComputedStyle(k)), gaps = css.map((c, i) => (i && css[i - 1].float === 'none' ? parseFloat(css[i - 1].marginBottom) + parseFloat(c.marginTop) : null));
