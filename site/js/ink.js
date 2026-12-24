@@ -10,7 +10,7 @@
   'use strict';
   const KEY = 'lecture-ink-v1';
   const state = {
-    tool: null,          // null | 'pen' | 'pencil' | 'hl' | 'eraser' | 'laser'
+    tool: null,          // null | 'pen' | 'pencil' | 'hl' | 'eraser' | 'select' | 'laser'
     write: 'pen',        // the one used last of the two that write, the pen and the pencil (instructor, Dec 2026: pick either)
     // the last color and thickness of each, kept in this browser; width = CSS px at the current unit width
     // er: the eraser takes away the part of a stroke it passes over ('part') or the whole stroke ('whole'); width = its diameter
@@ -20,7 +20,8 @@
     layers: [],          // { unit, canvas, ctx }
     mode: () => 'notes',
     onChange: () => {},
-    onFlip: () => {}     // a double-tap with a stylus switched to the eraser or back
+    onFlip: () => {},    // a double-tap with a stylus switched to the eraser or back
+    onSelect: () => {}   // (info, point): marks were picked, moved or let go; point = where an empty spot was tapped
   };
   const STYLE_KEY = 'lecture-ink-style-v1';
   try {
@@ -54,6 +55,7 @@
     active = null; ring(null);
     if (c && c.joined) strokes(L.unit).splice(c.joined.i, 0, c.joined.s);
     if (c && c.edit) Object.assign(c.s, c.before);
+    if (c && c.pick) { if (c.job) undo(); setGroup(null); }
     if (L) redraw(L);
   }
 
@@ -135,7 +137,7 @@
     const root = document.documentElement;
     L.l = L.t = L.r = L.b = 0;
     if (root.classList.contains('slides')) return;
-    const [x0, y0, x1, y1] = reach(list), u = L.unit.getBoundingClientRect(), slack = underWay(L) ? 300 : 40;
+    const [x0, y0, x1, y1] = reach(list), u = L.unit.getBoundingClientRect(), slack = underWay(L) || (active && active.cur && active.cur.pick) ? 300 : 40;
     if (root.classList.contains('printing')) { L.l = Math.ceil(-x0 * L.w); L.r = Math.ceil((x1 - 1) * L.w); }
     else { L.l = Math.max(0, Math.floor(u.left)); L.r = Math.max(0, Math.floor(root.clientWidth - u.right)); }
     // no further than the page itself, which must not get longer
@@ -414,6 +416,7 @@
   }
 
   function redraw(L) {
+    groupSoon();
     if (!sizeLayer(L)) return;
     wipe(L);
     drawAll(L.ctx, strokes(L.unit), L.w);
@@ -526,6 +529,289 @@
   }
   eraserPointer();
 
+  /* ---------- selecting marks (instructor, Dec 2026: select, then copy, duplicate, move, delete, cut or style) ----------
+     The 'select' tool. A tap picks the mark under it. A drag picks every mark that lies mostly inside: a box with the mouse, a
+     loop with a pen or finger. What is picked can be dragged, resized and turned as one; app.js shows the buttons
+     (state.onSelect). In the notes a pick may cover several subsections, so it is worked out in window px. Each action works
+     on copies of the strokes and is one undo ('clear', which puts whole lists back). */
+  let group = null;   // { list: [{ L, key, s }] }
+  let clip = null;    // copied marks: { list, box, w, n }, in the unit widths of the layer they came from
+  const PAD = 7;
+  const isGrouped = s => !!group && group.list.some(g => g.s === s);
+  // Window px of a point in unit widths: x + k * p[0], y + k * p[1].
+  function mapOf(L) {
+    if (!L.w) sizeLayer(L);
+    const r = L.canvas.getBoundingClientRect(), s = r.width / (L.l + L.w + L.r);
+    return { x: r.left + L.l * s, y: r.top + L.t * s, k: L.w * s };
+  }
+  const toWin = (m, p) => [m.x + m.k * p[0], m.y + m.k * p[1]];
+  const shown = L => L.unit.isConnected && L.unit.offsetWidth > 0;
+  // A copy of stroke s, resized by f and turned by a around c, then moved by d: all in unit widths.
+  function moved(s, c, f, a, d) {
+    const C = Math.cos(a) * f, S = Math.sin(a) * f, o = Object.assign({}, s);
+    const go = p => { const x = p[0] - c[0], y = p[1] - c[1]; return [r5(c[0] + x * C - y * S + d[0]), r5(c[1] + x * S + y * C + d[1])]; };
+    if (s.sh) setShape(o, SH.shift(SH.rotate(SH.scale(s.sh, f, c), a, c), d[0], d[1]));
+    else o.pts = s.pts.map(p => (p.length > 2 ? go(p).concat(p[2]) : go(p)));
+    if (s.off) o.off = r5(s.off * f);
+    return o;
+  }
+  // The box around marks, in window px: [left, top, right, bottom].
+  function boundsOf(list) {
+    const b = [Infinity, Infinity, -Infinity, -Infinity], maps = new Map();
+    list.forEach(g => {
+      if (!maps.has(g.L)) maps.set(g.L, mapOf(g.L));
+      const m = maps.get(g.L), w = g.s.w * m.k / 2;
+      g.s.pts.forEach(p => { const [x, y] = toWin(m, p); b[0] = Math.min(b[0], x - w); b[1] = Math.min(b[1], y - w); b[2] = Math.max(b[2], x + w); b[3] = Math.max(b[3], y + w); });
+    });
+    return b;
+  }
+  const groupBox = () => { const b = boundsOf(group.list); return [b[0] - PAD, b[1] - PAD, b[2] + PAD, b[3] + PAD]; };
+  // The mark at a point of the window: the topmost, but a highlight only when no line is there.
+  function markAt(p, slack) {
+    let hl = null;
+    for (const L of state.layers.filter(shown).reverse()) {
+      const m = mapOf(L), x = (p[0] - m.x) / m.k, y = (p[1] - m.y) / m.k, list = strokes(L.unit);
+      for (let i = list.length - 1; i >= 0; i--) {
+        const s = list[i], q = s.pts, r = slack / m.k + s.w / 2;
+        let hit = q.length === 1 && Math.hypot(x - q[0][0], y - q[0][1]) < r;
+        for (let k = 1; !hit && k < q.length; k++) hit = segDist(x, y, q[k - 1], q[k]) < r;
+        if (!hit) continue;
+        const g = { L, key: keyOf(L.unit), s };
+        if (s.tool !== 'hl') return g;
+        hl = hl || g;
+      }
+    }
+    return hl;
+  }
+  // The marks of which at least half lies inside a loop, a list of points in window px.
+  function marksIn(loop) {
+    const inside = (x, y) => { let c = false; for (let i = 0, j = loop.length - 1; i < loop.length; j = i++) { const a = loop[i], b = loop[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+    const xs = loop.map(p => p[0]), ys = loop.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), out = [];
+    state.layers.filter(shown).forEach(L => {
+      const m = mapOf(L);
+      strokes(L.unit).forEach(s => {
+        const q = s.pts.map(p => toWin(m, p));
+        if (!q.some((p, i) => { const a = q[i - 1] || p; return Math.max(a[0], p[0]) >= x0 && Math.min(a[0], p[0]) <= x1 && Math.max(a[1], p[1]) >= y0 && Math.min(a[1], p[1]) <= y1; })) return;
+        let all = 0, inn = 0;
+        if (q.length === 1) { all = 1; inn = +inside(...q[0]); }
+        for (let i = 1; i < q.length; i++) {
+          const a = q[i - 1], b = q[i], len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(len / 6));
+          for (let j = 0; j < n; j++) { const t = (j + 0.5) / n; all += len / n; if (inside(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)) inn += len / n; }
+        }
+        if (inn > 0 && inn >= all / 2) out.push({ L, key: keyOf(L.unit), s });
+      });
+    });
+    return out;
+  }
+  // A single clean shape keeps its own handles (its ends, its bend, its sides); anything else gets the box of the group.
+  const lone = () => (group && group.list.length === 1 && group.list[0].s.sh ? group.list[0] : null);
+  function setGroup(list, at) {
+    group = list && list.length ? { list } : null;
+    const one = lone();
+    if (one) { select(one.L, one.s); redraw(one.L); }
+    else if (sel) { const L = sel.L; select(L, null); redraw(L); }
+    paintGroup();
+    state.onSelect(selInfo(), at);
+  }
+  // For the buttons: how many marks, where they are, and the style they share ('' = they differ), for lines and for highlights.
+  function selInfo() {
+    if (!group) return null;
+    const same = v => (v.every(x => x === v[0]) ? v[0] : ''), of = (n, l) => l.length && {
+      n: l.length, kind: n, color: same(l.map(g => g.s.color)), dash: same(l.map(g => g.s.dash || 'solid')), width: same(l.map(g => Math.round(g.s.w * g.L.w * 2) / 2))
+    };
+    const lines = group.list.filter(g => g.s.tool !== 'hl'), b = groupBox();
+    return { n: group.list.length, box: b, lone: !!lone(), line: of(lines.every(g => g.s.tool === 'pencil') ? 'pencil' : 'pen', lines), hl: of('hl', group.list.filter(g => g.s.tool === 'hl')) };
+  }
+  // Before a change: keep the lists as they are for undo, and put copies of the picked strokes in new lists.
+  function fork() {
+    const job = { type: 'clear', items: [] };
+    group.list.forEach(g => { if (!job.items.some(i => i[0] === g.key)) { job.items.push([g.key, state.store[g.key]]); state.store[g.key] = state.store[g.key].slice(); } });
+    group.list.forEach(g => { const l = state.store[g.key], i = l.indexOf(g.s); g.o = g.s; g.s = Object.assign({}, g.s); l[i] = g.s; if (sel && sel.s === g.o) sel.s = g.s; });
+    state.undo.push(job);
+    return job;
+  }
+  const layersOf = list => new Set(list.map(g => g.L));
+  const saved = () => { save(); state.onChange(); };
+  // In the notes a mark belongs to the subsection it was moved to, so that it stays with the text there.
+  function layerAt(y) { return state.layers.filter(shown).find(L => { const r = L.unit.getBoundingClientRect(); return y >= r.top && y < r.bottom; }) || null; }
+  function rehome(job) {
+    if (document.documentElement.classList.contains('slides')) return;
+    group.list.forEach(g => {
+      const b = boundsOf([g]), M = layerAt((b[1] + b[3]) / 2);
+      if (!M || M === g.L) return;
+      const m = mapOf(g.L), n = mapOf(M), f = m.k / n.k, key = keyOf(M.unit), old = state.store[g.key];
+      const s = moved(g.s, [0, 0], f, 0, [(m.x - n.x) / n.k, (m.y - n.y) / n.k]);
+      s.w = g.s.w * f;
+      if (!job.items.some(i => i[0] === key)) { job.items.push([key, strokes(M.unit)]); state.store[key] = strokes(M.unit).slice(); }
+      old.splice(old.indexOf(g.s), 1); state.store[key].push(s);
+      Object.assign(g, { L: M, key, s });
+    });
+  }
+  function removeGroup() {
+    if (!group) return 0;
+    const list = group.list, job = { type: 'clear', items: [] }, gone = new Set(list.map(g => g.s));
+    new Set(list.map(g => g.key)).forEach(k => { job.items.push([k, state.store[k]]); state.store[k] = state.store[k].filter(s => !gone.has(s)); });
+    state.undo.push(job);
+    setGroup(null); layersOf(list).forEach(redraw); saved();
+    return list.length;
+  }
+  function copyGroup() {
+    if (!group) return 0;
+    const L = group.list[0].L, n = mapOf(L), b = boundsOf(group.list);
+    clip = {
+      list: group.list.map(g => { const m = mapOf(g.L), f = m.k / n.k, s = moved(g.s, [0, 0], f, 0, [(m.x - n.x) / n.k, (m.y - n.y) / n.k]); s.w = g.s.w * f; return s; }),
+      box: [(b[0] - n.x) / n.k, (b[1] - n.y) / n.k, (b[2] - n.x) / n.k, (b[3] - n.y) / n.k], key: keyOf(L.unit), n: 0
+    };
+    return clip.list.length;
+  }
+  function addMarks(news) {   // [{ L, s }]: new marks, picked at once so that they can be moved
+    const job = { type: 'clear', items: [] };
+    news.forEach(g => {
+      g.key = keyOf(g.L.unit);
+      if (!job.items.some(i => i[0] === g.key)) { job.items.push([g.key, strokes(g.L.unit)]); state.store[g.key] = strokes(g.L.unit).slice(); }
+      state.store[g.key].push(g.s);
+    });
+    state.undo.push(job);
+    setGroup(news); layersOf(news).forEach(redraw); saved();
+  }
+  function duplicate() {
+    if (!group) return 0;
+    const n = group.list.length;
+    addMarks(group.list.map(g => ({ L: g.L, s: moved(g.s, [0, 0], 1, 0, [18 / g.L.w, 18 / g.L.w]) })));
+    return n;
+  }
+  // Paste around a point of the window; without one, on a slide where the marks were on theirs, in the notes in the middle of the window.
+  function paste(at) {
+    if (!clip) return 0;
+    const onSlide = document.documentElement.classList.contains('slides'), b = clip.box;
+    const L = onSlide ? state.layers.find(l => shown(l) && l.unit.classList.contains('cur')) || state.layers.find(shown) : layerAt(at ? at[1] : innerHeight / 2) || state.layers.find(shown);
+    if (!L) return 0;
+    const m = mapOf(L), step = 18 / L.w * (clip.key === keyOf(L.unit) ? clip.n + 1 : clip.n), H = L.h / L.w;
+    let d = [step, step];
+    if (at || !onSlide) { const q = at || [m.x + m.k / 2, innerHeight / 2]; d = [(q[0] - m.x) / m.k - (b[0] + b[2]) / 2, (q[1] - m.y) / m.k - (b[1] + b[3]) / 2]; if (!at) d = d.map(v => v + 18 / L.w * clip.n); }
+    if (onSlide) d = [Math.max(-b[0], Math.min(1 - b[2], d[0])), Math.max(-b[1], Math.min(H - b[3], d[1]))];   // whole on the slide
+    clip.n++;
+    addMarks(clip.list.map(s => ({ L, s: moved(s, [0, 0], 1, 0, d) })));
+    return clip.list.length;
+  }
+  function selectAll() {
+    const onSlide = document.documentElement.classList.contains('slides');
+    setGroup([].concat(...state.layers.filter(L => shown(L) && (!onSlide || L.unit.classList.contains('cur'))).map(L => strokes(L.unit).map(s => ({ L, key: keyOf(L.unit), s })))));
+  }
+  // Color, thickness (px) or line of the picked lines ('line': pen and pencil) or highlights ('hl').
+  function restyle(kind, v) {
+    if (!group) return;
+    fork();
+    group.list.forEach(g => {
+      if ((g.s.tool === 'hl') !== (kind === 'hl')) return;
+      if (v.color) g.s.color = v.color;
+      if (v.width) g.s.w = v.width / g.L.w;
+      if (v.dash != null) { if (v.dash) g.s.dash = v.dash; else delete g.s.dash; }
+    });
+    layersOf(group.list).forEach(redraw); saved(); paintGroup(); state.onSelect(selInfo());
+  }
+
+  // The marks picked, their box and the loop being drawn: an SVG over the page, which no layer cuts off.
+  let gsvg = null, gsoon = 0;
+  function gripsOf(b) {   // handles of the box: its corners and one to turn it, where a pen can reach it
+    const c = [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]], r = group.list[0].L.canvas.getBoundingClientRect(), e = 18;
+    const t = [[b[2] + e, b[1] - e], [b[0] - e, b[1] - e], [b[2] + e, b[3] + e], [b[0] - e, b[3] + e], [(b[0] + b[2]) / 2, b[1] + e]];
+    const top = document.documentElement.classList.contains('slides') ? r.top : 0, fits = t.find(q => q[0] > r.left + 10 && q[0] < r.right - 10 && q[1] > top + 10 && q[1] < (top ? r.bottom : innerHeight) - 10);
+    return c.map((q, id) => ({ id, x: q[0], y: q[1] })).concat({ id: 'turn', x: (fits || t[4])[0], y: (fits || t[4])[1] });
+  }
+  function paintGroup(T, loop) {
+    if (!group && !loop) { if (gsvg) { gsvg.remove(); gsvg = null; } return; }
+    if (!gsvg) { gsvg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); gsvg.setAttribute('class', 'sel-layer'); gsvg.setAttribute('aria-hidden', 'true'); document.body.appendChild(gsvg); }
+    const o = gsvg.getBoundingClientRect(), f1 = v => v.toFixed(1), P = p => f1(p[0] - o.left) + ' ' + f1(p[1] - o.top);
+    let h = '';
+    if (group) {
+      const maps = new Map();
+      group.list.forEach(g => {
+        if (!maps.has(g.L)) maps.set(g.L, mapOf(g.L));
+        const m = maps.get(g.L), q = g.s.pts.map(p => P(toWin(m, p)));
+        // a glow around a line; a thin line along a highlight, whose color would turn gray under a glow
+        h += `<path class="${g.s.tool === 'hl' ? 'core' : 'halo'}" d="M${q.join('L')}${q.length < 2 ? 'h.1' : ''}" stroke-width="${g.s.tool === 'hl' ? 1.5 : f1(g.s.w * m.k + 9)}"/>`;
+      });
+      if (!lone()) {
+        const b = T ? T.box : groupBox(), turn = p => (T ? T.go(p) : p), gs = gripsOf(b);
+        h += `<path class="box" d="M${gs.slice(0, 4).map(g => P(turn([g.x, g.y]))).join('L')}Z"/>`;
+        if (!T) h += gs.map(g => { const [x, y] = [g.x - o.left, g.y - o.top].map(f1); return g.id === 'turn' ? `<g transform="translate(${x} ${y})"><circle r="10"/><path class="ico" d="M3.1 -3.9A5 5 0 1 0 5 0M3.1 -7.6V-3.9H-.6"/></g>` : `<circle cx="${x}" cy="${y}" r="5.5"/>`; }).join('');
+      }
+    }
+    if (loop) h += `<path class="loop" d="M${loop.map(P).join('L')}Z"/>`;
+    gsvg.innerHTML = h;
+  }
+  // After a layer was painted again (a new window size, an undo, another slide): the pick follows, or ends when its marks are gone.
+  function groupSoon() {
+    if (!group || gsoon) return;
+    gsoon = requestAnimationFrame(() => {
+      gsoon = 0;
+      if (!group || (active && active.cur && active.cur.pick)) return;
+      if (state.tool !== 'select' || document.documentElement.classList.contains('printing') || !group.list.every(g => shown(g.L) && keyOf(g.L.unit) === g.key && (state.store[g.key] || []).includes(g.s))) { setGroup(null); return; }
+      paintGroup(); state.onSelect(selInfo());
+    });
+  }
+
+  // The pen or mouse goes down, moves and lifts with the select tool; positions in window px.
+  function gripAt(p, r) {
+    if (!group || lone()) return null;
+    return gripsOf(groupBox()).map(h => ({ h, d: Math.hypot(h.x - p[0], h.y - p[1]) })).filter(v => v.d <= r).sort((a, b) => a.d - b.d).map(v => v.h)[0] || null;
+  }
+  const inGroup = p => { if (!group) return false; const b = groupBox(); return p[0] > b[0] && p[0] < b[2] && p[1] > b[1] && p[1] < b[3]; };
+  function pickDown(e, near) {
+    const p = [e.clientX, e.clientY], cur = { pick: 'loop', from: p, now: p, path: [p], add: e.shiftKey, mouse: e.pointerType === 'mouse' }, h = gripAt(p, near);
+    if (h) { cur.pick = h.id === 'turn' ? 'turn' : 'size'; cur.h = h; }
+    else if (!cur.add && inGroup(p)) cur.pick = 'move';
+    else if (!cur.add && cur.mouse) { const g = markAt(p, 4); if (g && g.s.tool !== 'hl') { setGroup([g]); cur.pick = 'move'; } }
+    return cur;
+  }
+  const loopOf = cur => {
+    const a = cur.from, b = cur.now, box = [a, [b[0], a[1]], b, [a[0], b[1]]];
+    if (cur.mouse) return box;
+    // a pen drawn straight across encloses nothing: then the box between its ends
+    const s = cur.path.reduce((n, p, i) => { const q = cur.path[(i + 1) % cur.path.length]; return n + p[0] * q[1] - q[0] * p[1]; }, 0) / 2, d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    return Math.abs(s) < 0.08 * d * d ? box : cur.path;
+  };
+  function pickPaint(cur) {
+    if (!cur.on) { if (!cur.far) return; cur.on = true; state.onSelect(null); }
+    if (cur.pick === 'loop') { paintGroup(null, loopOf(cur)); return; }
+    if (!cur.job) { cur.box = groupBox(); cur.job = fork(); group.list.forEach(g => (g.m = mapOf(g.L))); }
+    const b = cur.box, q = cur.now, d = [q[0] - cur.from[0], q[1] - cur.from[1]];
+    let c = [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], f = 1, a = 0, by = [0, 0];
+    if (cur.pick === 'move') by = d;
+    else if (cur.pick === 'turn') { a = SH.angle(c, cur.from, q); const near = Math.round(a / (Math.PI / 4)) * Math.PI / 4; if (Math.abs(a - near) < 0.052) a = near; }
+    else {   // a corner: the same amount both ways, away from the opposite corner
+      const i = cur.h.id, x = i === 0 || i === 3 ? 0 : 2, y = i < 2 ? 1 : 3, v = [b[x] - b[2 - x], b[y] - b[4 - y]];
+      c = [b[2 - x], b[4 - y]]; f = Math.max(0.1, 1 + (d[0] * v[0] + d[1] * v[1]) / (v[0] * v[0] + v[1] * v[1]));
+    }
+    group.list.forEach(g => {
+      const m = g.m, n = moved(g.o, [(c[0] - m.x) / m.k, (c[1] - m.y) / m.k], f, a, [by[0] / m.k, by[1] / m.k]);
+      g.s.pts = n.pts; if (n.sh) g.s.sh = n.sh; if (n.off) g.s.off = n.off;
+    });
+    layersOf(group.list).forEach(redraw);
+    const C = Math.cos(a) * f, S = Math.sin(a) * f;
+    paintGroup({ box: b, go: p => { const x = p[0] - c[0], y = p[1] - c[1]; return [c[0] + x * C - y * S + by[0], c[1] + x * S + y * C + by[1]]; } });
+  }
+  function pickUp(cur, e) {
+    pickPaint(cur);   // the last bit of the way, or all of a quick flick
+    if (cur.job) {
+      const were = layersOf(group.list);
+      rehome(cur.job); layersOf(group.list).forEach(L => were.add(L));
+      setGroup(group.list); were.forEach(redraw); saved();
+      return;
+    }
+    if (cur.on) {
+      const got = marksIn(loopOf(cur));
+      setGroup(cur.add && group ? group.list.concat(got.filter(g => !isGrouped(g.s))) : got);
+      return;
+    }
+    if (e.type !== 'pointerup') return;
+    const g = markAt(cur.from, cur.mouse ? 6 : 11), had = !!group;   // a tap
+    if (g && cur.add) setGroup(isGrouped(g.s) ? group.list.filter(x => x.s !== g.s) : (group ? group.list : []).concat(g));
+    else if (g) setGroup([g]);
+    else setGroup(null, !had || (clip && !clip.n) ? cur.from : null);
+  }
+
   function attach(unit) {
     const canvas = document.createElement('canvas');
     canvas.className = 'ink-layer';
@@ -567,6 +853,7 @@
         active.cur = { edit: true, id: h.id, s, before: { pts: s.pts, sh: s.sh }, from: [x, y], off: [x - h.x / L.w, y - h.y / L.w] };
         return;
       }
+      if (state.tool === 'select') { active.cur = pickDown(e, near); return; }
       if (sel) { select(L, null); redraw(L); }
       const { color, width, dash } = state.style[state.tool];
       active.cur = { tool: state.tool, color, w: width / L.w, pts: [] };
@@ -586,11 +873,21 @@
       if (!mine(e)) {
         if (!active && selOn(L) && e.pointerType === 'mouse') {
           const [x, y] = pt(e);
-          canvas.style.cursor = cursorAt(L, handleAt(L, x * L.w, y * L.w, 11));
+          canvas.style.cursor = cursorAt(L, handleAt(L, x * L.w, y * L.w, 11)) || (inGroup([e.clientX, e.clientY]) ? 'move' : '');
+        } else if (!active && state.tool === 'select' && e.pointerType === 'mouse') {
+          const p = [e.clientX, e.clientY], h = gripAt(p, 11);
+          canvas.style.cursor = h ? (h.id === 'turn' ? 'grab' : h.id % 2 ? 'nesw-resize' : 'nwse-resize') : inGroup(p) ? 'move' : '';
         }
         return;
       }
       const cur = active.cur, now = pt(e);
+      if (cur.pick) {
+        cur.now = [e.clientX, e.clientY];
+        cur.far = cur.far || Math.hypot(cur.now[0] - cur.from[0], cur.now[1] - cur.from[1]) >= 4;   // no longer a tap, even if a loop ends where it began
+        if (!cur.mouse) cur.path.push(...(e.getCoalescedEvents ? e.getCoalescedEvents() : []).map(v => [v.clientX, v.clientY]), cur.now);
+        if (!frame) frame = requestAnimationFrame(paintLive);
+        return;
+      }
       active.far = Math.max(active.far, Math.hypot(now[0] - active.at[0], now[1] - active.at[1]) * L.w);
       if (cur.edit || cur.sh) {   // dragging a handle, or resizing a new shape before the pen lifts
         const q = pt(e);
@@ -674,7 +971,8 @@
       frame = 0;
       const cur = active && active.L === L && active.cur;
       if (!cur || cur.erasing) return;
-      if (cur.edit) { redraw(L); return; }
+      if (cur.edit) { redraw(L); if (group) { state.onSelect(null); paintGroup(); } return; }
+      if (cur.pick) { pickPaint(cur); return; }
       const W = L.w, p = cur.pts, c = L.ctx, y0 = lastRaw[1] * W;
       if ((y0 < 10 - L.t || y0 > L.h + L.b - 10) && !document.documentElement.classList.contains('slides')) { redraw(L); drawn = 0; }   // the stroke leaves the unit: a taller layer
       if (onePath(cur) || cur.sh) {
@@ -703,6 +1001,7 @@
       const cur = active.cur, was = active;
       active = null; clearTimeout(holdT); ring(null);
       if (frame) { cancelAnimationFrame(frame); frame = 0; }
+      if (cur.pick) { pickUp(cur, e); return; }
       if (e.type === 'pointerup' && flips(L, was, e)) return;
       if (cur.edit) {
         if (cur.on) { state.undo.push({ type: 'edit', key: keyOf(unit), stroke: cur.s, before: cur.before }); save(); state.onChange(); }
@@ -818,6 +1117,7 @@
     if (state.tool === 'laser' && t !== 'laser') laserOff();
     if (t === 'pen' || t === 'pencil' || t === 'hl') before = t;
     if ((t === 'pen' || t === 'pencil') && t !== state.write) { state.write = t; saveStyle(); }
+    if (t !== state.tool && (group || state.tool === 'select')) setGroup(null);
     if (sel && t !== state.tool) { const L = sel.L; select(L, null); redraw(L); }
     if (t && !state.tool) redrawAll();   // the margins may have changed since (the Contents panel, a rotated tablet)
     state.tool = t;
@@ -871,7 +1171,7 @@
     // How far the ink of these units reaches sideways, in unit widths: [0, 1] when none is in the margins.
     span(units) { const b = reach([].concat(...units.map(strokes))); return [b[0], b[2]]; },
     // Put the handles away (Escape); false when no shape has them.
-    deselect() { if (!sel) return false; const L = sel.L; select(L, null); redraw(L); return true; },
+    deselect() { if (group) { setGroup(null); return true; } if (!sel) return false; const L = sel.L; select(L, null); redraw(L); return true; },
     get tool() { return state.tool; },
     // 'pen' or 'pencil', whichever was used last
     get writer() { return state.write; },
@@ -883,6 +1183,8 @@
       saveStyle();
       state.onChange();
     },
-    canUndo: () => state.undo.length > 0
+    canUndo: () => state.undo.length > 0,
+    // The marks picked with the select tool. info() is what state.onSelect gets: null when none are. The rest return how many marks they acted on.
+    marks: { info: selInfo, copy: copyGroup, cut: () => (copyGroup(), removeGroup()), remove: removeGroup, duplicate, paste, all: selectAll, style: restyle, held: () => (clip ? clip.list.length : 0) }
   };
 })();
