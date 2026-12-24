@@ -4,7 +4,7 @@
    width, so they stay attached to the content when the window resizes.
    Colors are stored as CSS token names, so ink follows light/dark theme.
    Shapes (instructor, Dec 2026): holding the pen still at the end of a stroke turns a drawn line, arc, arrow, square,
-   triangle, circle… into a clean one (js/ink-shapes.js). Moving on before lifting resizes it; afterwards it has
+   triangle, circle… into a clean one (js/ink-shapes.js). Moving on before lifting resizes and turns it; afterwards it has
    handles. A shape is a stroke that also has `sh`, its geometry; `pts` then holds its outline. */
 (function () {
   'use strict';
@@ -71,7 +71,14 @@
     if (old) old.L.canvas.style.cursor = '';
     if (old && old.L !== L) redraw(old.L);
   }
-  const handlesOf = (L, s) => SH.handles(SH.scale(s.sh, L.w), 26);
+  const handlesOf = (L, s) => SH.handles(SH.scale(s.sh, L.w), 26, [-(L.l || 0), -(L.t || 0), L.w + (L.r || 0), L.h + (L.b || 0)]);
+  function cursorAt(L, h) {   // what the mouse shows over a handle; a corner's arrows follow how the shape is turned
+    if (!h) return '';
+    if (h.id === 'move') return 'move';
+    if (h.id === 'turn' || selOn(L).sh.a) return 'grab';
+    const hs = handlesOf(L, selOn(L)), o = hs[(h.id + 2) % 4], a = Math.atan2(h.y - o.y, h.x - o.x) * 180 / Math.PI;
+    return ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize'][Math.round((a + 360) / 45) % 4];
+  }
   function handleAt(L, x, y, r) {   // the nearest handle within r px of a point given in px
     const s = selOn(L); if (!s) return null;
     let best = null;
@@ -90,7 +97,13 @@
     c.lineWidth = 2;
     hs.forEach(h => {
       const move = h.id === 'move', x = h.x, y = h.y;
-      c.beginPath(); c.arc(x, y, move ? 10 : 5.5, 0, 7); c.fill(); c.stroke();
+      c.beginPath(); c.arc(x, y, move || h.id === 'turn' ? 10 : 5.5, 0, 7); c.fill(); c.stroke();
+      if (h.id === 'turn') {   // an arrow going round
+        c.lineWidth = 1.5; c.beginPath(); c.arc(x, y, 5, -0.9, 3.9);
+        const tx = x + 5 * Math.cos(-0.9), ty = y + 5 * Math.sin(-0.9);
+        c.moveTo(tx - 4, ty + 0.6); c.lineTo(tx, ty); c.lineTo(tx + 0.6, ty - 4);
+        c.stroke(); c.lineWidth = 2;
+      }
       if (!move) return;
       c.lineWidth = 1.5; c.beginPath();   // a cross of four small arrows
       [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([a, b]) => {
@@ -461,8 +474,8 @@
     canvas.addEventListener('pointermove', e => {
       if (!mine(e)) {
         if (!active && selOn(L) && e.pointerType === 'mouse') {
-          const [x, y] = pt(e), h = handleAt(L, x * L.w, y * L.w, 11);
-          canvas.style.cursor = !h ? '' : h.id === 'move' ? 'move' : selOn(L).sh.a ? 'grab' : h.id % 2 ? 'nesw-resize' : 'nwse-resize';
+          const [x, y] = pt(e);
+          canvas.style.cursor = cursorAt(L, handleAt(L, x * L.w, y * L.w, 11));
         }
         return;
       }
@@ -502,7 +515,8 @@
       cur.pull = { from: lastRaw, sh: cur.sh };
       if (!frame) frame = requestAnimationFrame(paintLive);
     }
-    // Still holding after the snap: an end of a line, arc or arrow follows the pen, anything else grows or shrinks around its middle.
+    // Still holding after the snap: an end of a line, arc or arrow follows the pen; anything else grows, shrinks and turns
+    // around its middle (instructor, Dec 2026: turning as well as resizing).
     function pullTo(cur, q) {
       const { from, sh } = cur.pull, d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
       if (!cur.pull.on && d(q, from) * L.w < 6) return;   // lifting the pen shakes it a little
@@ -510,16 +524,14 @@
       if (sh.a) {
         const id = d(from, sh.a) < d(from, sh.b) ? 'a' : 'b';
         setShape(cur, SH.drag(sh, id, [sh[id][0] + q[0] - from[0], sh[id][1] + q[1] - from[1]], 0));
-      } else {
-        const c = SH.center(sh);
-        setShape(cur, SH.scale(sh, Math.max(0.15, d(q, c) / Math.max(d(from, c), 8 / L.w)), c));
-      }
+      } else setShape(cur, SH.pull(sh, from, q, 8 / L.w));
     }
     function editTo(cur, q) {
       const { sh } = cur.before;
       if (!cur.on && Math.hypot(q[0] - cur.from[0], q[1] - cur.from[1]) * L.w < 2) return;
       cur.on = true;
-      setShape(cur.s, cur.id === 'move' ? SH.shift(sh, q[0] - cur.from[0], q[1] - cur.from[1]) : SH.drag(sh, cur.id, [q[0] - cur.off[0], q[1] - cur.off[1]], 10 / L.w));
+      setShape(cur.s, cur.id === 'move' ? SH.shift(sh, q[0] - cur.from[0], q[1] - cur.from[1])
+        : cur.id === 'turn' ? SH.turn(sh, SH.angle(SH.center(sh), cur.from, q)) : SH.drag(sh, cur.id, [q[0] - cur.off[0], q[1] - cur.off[1]], 10 / L.w));
     }
     // The stroke under way is painted once per frame, and only its new part: repainting every stroke
     // on every pen event could not keep up with fast writing. The highlighter is see-through, so its
