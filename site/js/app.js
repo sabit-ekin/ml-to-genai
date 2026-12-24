@@ -466,7 +466,7 @@
     wbSave(list);
     footNums(); Ink.attach([u]);
     show(cur + 1, 0);
-    if (!Ink.tool) Ink.setTool('pen');
+    if (!Ink.tool) Ink.setTool(Ink.writer);
   }
   function removeWhiteboard() {
     const u = units[cur];
@@ -2060,6 +2060,12 @@
       widths: [[1.5, 'Extra fine'], [2.5, 'Fine'], [4, 'Medium'], [6, 'Thick'], [9, 'Extra thick']],
       dashes: [['', 'Solid', ''], ['dash', 'Dashed', '7 6'], ['dot', 'Dotted', '.01 5.6']]
     },
+    pencil: {
+      name: 'Pencil',
+      colors: [['--ink-graphite', 'Graphite'], ['--ink-maroon', 'Maroon'], ['--ink-red', 'Red'], ['--ink-blue', 'Blue'], ['--ink-green', 'Green'], ['--ink-purple', 'Purple']],
+      widths: [[1.5, 'Extra fine'], [2.5, 'Fine'], [4, 'Medium'], [6, 'Thick'], [9, 'Extra thick']],
+      dashes: [['', 'Solid', ''], ['dash', 'Dashed', '7 6'], ['dot', 'Dotted', '.01 5.6']]
+    },
     hl: {
       name: 'Highlighter',
       colors: [['--ink-hl', 'Yellow'], ['--ink-hl-green', 'Green'], ['--ink-hl-blue', 'Blue'], ['--ink-hl-pink', 'Pink'], ['--ink-hl-orange', 'Orange'], ['--ink-hl-purple', 'Purple']],
@@ -2070,19 +2076,19 @@
       widths: [[10, 'Small'], [24, 'Medium'], [48, 'Large']]
     }
   };
-  const toolOf = k => (k === 'er' ? 'eraser' : k), styleBtn = k => q2(k === 'er' ? 'er' : k + 'st');
+  const toolOf = k => (k === 'er' ? 'eraser' : k), styleBtn = k => q2(k === 'er' ? 'er' : k === 'hl' ? 'hlst' : 'penst');   // the pen and the pencil share one color button
   /* ===== pen tools (their buttons are in the pill below, the same in the notes and the slides) ===== */
-  Ink.init([], { mode: () => (slides ? 'slides' : 'notes'), onChange: syncDock, onFlip: t => toast(t === 'eraser' ? 'Eraser. Double-tap again to go back' : t === 'hl' ? 'Highlighter' : 'Pen', 1600) });
+  Ink.init([], { mode: () => (slides ? 'slides' : 'notes'), onChange: syncDock, onFlip: t => toast(t === 'eraser' ? 'Eraser. Double-tap again to go back' : INKS[t].name, 1600) });
   function syncDock() {
     syncPill();
-    if (Ink.tool === 'pen') penTip();
+    if (Ink.tool === 'pen' || Ink.tool === 'pencil') penTip();
   }
   // Said once per browser: nothing on the screen shows that holding still makes a clean shape (js/ink.js).
   function penTip() {
     try { if (localStorage.getItem('entc689-pen-tip')) return; localStorage.setItem('entc689-pen-tip', '1'); } catch (e) { return; }
     toast('Draw a line, arc, arrow or shape and hold still before lifting: it cleans itself up. With a stylus, double-tap the page for the eraser.', 8000);
   }
-  const toggleTool = t => Ink.setTool(Ink.tool === t ? null : t);
+  const toggleTool = t => { if (!pstyle.hidden) openStyle(null); Ink.setTool(Ink.tool === t ? null : t); };   // an open panel belongs to the tool before
   // On a slide: that slide. In the notes it clears the whole section, so it takes a second click.
   function clearInk() {
     if (slides) return Ink.clear([units[cur]]);
@@ -2115,11 +2121,11 @@
 
   /* ===== the pill: page and pen controls, one for the notes and the slides ===== */
   const pill = $('sPill'), pmenu = $('pMenu'), pstyle = $('pStyle');
-  // The panel of colors and thicknesses, for the pen or the highlighter; picking one also takes up that tool.
+  // The panel of colors and thicknesses, for the pen, the pencil or the highlighter; picking one also takes up that tool.
   function openStyle(k) {   // null = close it
     if (k && !pstyle.hidden && pstyle.dataset.for === k) k = null;
     pstyle.hidden = !k;
-    for (const x of ['pen', 'hl', 'er']) styleBtn(x).setAttribute('aria-expanded', String(x === k));
+    for (const x of ['pen', 'hl', 'er']) styleBtn(x).setAttribute('aria-expanded', String(!!k && styleBtn(x) === styleBtn(k)));
     if (!k) return;
     pmenu.hidden = true; pstyle.dataset.for = k; pstyle.classList.toggle('hl', k === 'hl'); pstyle.classList.toggle('er', k === 'er');
     const use = () => { if (Ink.tool !== toolOf(k)) Ink.setTool(toolOf(k)); };
@@ -2160,12 +2166,12 @@
     name($('pNum'), $('pNum').getAttribute('aria-label') || '', slides ? 'Type a slide number to jump to it' : 'Type a subsection number to jump to it');
     name(q('ask'), slides ? 'Ask or comment on this slide' : 'Ask or comment on this part');
     if (!q('clr').classList.contains('armed')) name(q('clr'), slides ? 'Clear ink on this slide' : 'Clear ink in this section', 'Clear ink (C)');
-    for (const [k, b] of [['pen', q('penst')], ['hl', q('hlst')]]) {
+    for (const [k, b] of [[Ink.writer, q('penst')], ['hl', q('hlst')]]) {
       const v = Ink.style(k), o = INKS[k], c = o.colors.find(x => x[0] === v.color), w = o.widths.find(x => x[0] === v.width);
       b.style.setProperty('--c', `var(${v.color})`);
       name(b, `${o.name} color and thickness` + (c && w ? `: ${c[1].toLowerCase()}, ${w[1].toLowerCase()}` : ''));
     }
-    q('pen').setAttribute('aria-pressed', String(t === 'pen')); q('hl').setAttribute('aria-pressed', String(t === 'hl')); q('er').setAttribute('aria-pressed', String(t === 'eraser')); q('laser').setAttribute('aria-pressed', String(t === 'laser'));
+    q('pen').setAttribute('aria-pressed', String(t === 'pen')); q('pencil').setAttribute('aria-pressed', String(t === 'pencil')); pill.classList.toggle('w-pencil', Ink.writer === 'pencil'); q('hl').setAttribute('aria-pressed', String(t === 'hl')); q('er').setAttribute('aria-pressed', String(t === 'eraser')); q('laser').setAttribute('aria-pressed', String(t === 'laser'));
     name(q('er'), 'Eraser', t === 'eraser' ? 'Click again for the eraser’s size, or to erase whole strokes' : 'Eraser (E)');
     q('undo').disabled = !Ink.canUndo();
     if (q('bar')) q('bar').setAttribute('aria-pressed', String(document.querySelector('.lecbar').classList.contains('peek')));
@@ -2193,9 +2199,9 @@
   // In the notes: .fold when all the buttons do not fit in one row (or column); then the writing tools show only while in use (.tools).
   function layoutPill() {
     const pill = $('sPill'), room = innerHeight - (parseFloat(root.style.getPropertyValue('--topbars')) || 120);
-    const want = pill.dataset.dock || 'b', at = 'lr'.includes(want) && (slides ? innerHeight < 642 : room < 460) ? 'b' : want;   // no room for a column
+    const want = pill.dataset.dock || 'b', at = 'lr'.includes(want) && (slides ? innerHeight < 674 : room < 460) ? 'b' : want;   // no room for a column
     DOCKS.forEach(x => pill.classList.toggle('dock-' + x, x === at));
-    pill.classList.toggle('fold', !slides && ('lr'.includes(at) ? room < 660 : innerWidth - (navDocked() ? 310 : 0) < 710));
+    pill.classList.toggle('fold', !slides && ('lr'.includes(at) ? room < 676 : innerWidth - (navDocked() ? 310 : 0) < 744));
     pill.classList.toggle('tools', !!Ink.tool);
   }
   function setDock(d) {
@@ -2232,7 +2238,7 @@
     };
     pill.addEventListener('pointerup', end); pill.addEventListener('pointercancel', end);
   })();
-  const pact = { prev: () => (slides ? prev() : noteStep(-1)), next: () => (slides ? next() : noteStep(1)), over: () => overview(), notes: () => $('sNotes').click(), steps: () => setStepReveal(!stepReveal), pen: () => toggleTool('pen'), penst: () => openStyle('pen'), hlst: () => openStyle('hl'),
+  const pact = { prev: () => (slides ? prev() : noteStep(-1)), next: () => (slides ? next() : noteStep(1)), over: () => overview(), notes: () => $('sNotes').click(), steps: () => setStepReveal(!stepReveal), pen: () => toggleTool('pen'), pencil: () => toggleTool('pencil'), penst: () => openStyle(Ink.writer), hlst: () => openStyle('hl'),
     toc: () => { if (slides) openOutline(); else if (navIsOpen()) closeSideNav(false); else openSideNav(true, true); },
     wb: () => addWhiteboard(), wbdel: () => confirmClick(q2('wbdel'), Ink.count([units[cur]]) > 0, '', removeWhiteboard), hl: () => toggleTool('hl'), er: () => {   // first click: the eraser; second: its options; third: put away
       const open = !pstyle.hidden && pstyle.dataset.for === 'er';
@@ -2353,6 +2359,7 @@
       if (k === 'Escape' && navIsOpen() && !navDocked()) return closeSideNav(true);
     }
     if (k === 'p' || k === 'P') toggleTool('pen');
+    else if (k === 'g' || k === 'G') toggleTool('pencil');   // G for graphite
     else if (k === 'f' || k === 'F') $('sFull').click();
     else if (k === 'd' || k === 'D') toggleTheme();
     else if (k === 'h' || k === 'H') toggleTool('hl');
