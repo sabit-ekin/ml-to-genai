@@ -10,10 +10,11 @@
   'use strict';
   const KEY = 'lecture-ink-v1';
   const state = {
-    tool: null,          // null | 'pen' | 'hl' | 'eraser' | 'laser'
+    tool: null,          // null | 'pen' | 'pencil' | 'hl' | 'eraser' | 'laser'
+    write: 'pen',        // the one used last of the two that write, the pen and the pencil (instructor, Dec 2026: pick either)
     // the last color and thickness of each, kept in this browser; width = CSS px at the current unit width
     // er: the eraser takes away the part of a stroke it passes over ('part') or the whole stroke ('whole'); width = its diameter
-    style: { pen: { color: '--ink-maroon', width: 2.5 }, hl: { color: '--ink-hl', width: 18 }, er: { mode: 'part', width: 24 } },
+    style: { pen: { color: '--ink-maroon', width: 2.5 }, pencil: { color: '--ink-graphite', width: 2.5 }, hl: { color: '--ink-hl', width: 18 }, er: { mode: 'part', width: 24 } },
     store: {},           // "mode:unitId" -> [stroke]
     undo: [],
     layers: [],          // { unit, canvas, ctx }
@@ -24,9 +25,11 @@
   const STYLE_KEY = 'lecture-ink-style-v1';
   try {
     const v = JSON.parse(localStorage.getItem(STYLE_KEY) || '{}') || {};
-    for (const t of ['pen', 'hl']) if (v[t] && /^--ink-[a-z-]+$/.test(v[t].color) && v[t].width > 0 && v[t].width < 100) state.style[t] = { color: v[t].color, width: v[t].width, dash: t === 'pen' && /^(dash|dot)$/.test(v[t].dash) ? v[t].dash : '' };
+    for (const t of ['pen', 'pencil', 'hl']) if (v[t] && /^--ink-[a-z-]+$/.test(v[t].color) && v[t].width > 0 && v[t].width < 100) state.style[t] = { color: v[t].color, width: v[t].width, dash: t !== 'hl' && /^(dash|dot)$/.test(v[t].dash) ? v[t].dash : '' };
+    if (v.write === 'pencil') state.write = 'pencil';
     if (v.er && v.er.width >= 4 && v.er.width <= 100) state.style.er = { mode: v.er.mode === 'whole' ? 'whole' : 'part', width: v.er.width };
   } catch (e) { /* storage unavailable */ }
+  const saveStyle = () => { try { localStorage.setItem(STYLE_KEY, JSON.stringify(Object.assign({ write: state.write }, state.style))); } catch (e) { /* storage unavailable */ } };
 
   try { state.store = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { state.store = {}; }
   const saveNow = () => { clearTimeout(saveT); saveT = 0; try { localStorage.setItem(KEY, JSON.stringify(state.store)); } catch (e) { /* storage unavailable */ } };
@@ -155,22 +158,66 @@
   // pieces: a straight start, quadratic curves through each point (from midpoint to midpoint), a straight
   // end. With pressure each piece gets its own width, so Pencil writing thickens and thins like ink.
   const widthAt = q => (q == null ? 1 : Math.min(1.9, Math.max(0.6, 0.55 + 1.5 * q)));
-  const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-  function piece(p, i) {   // piece i of a stroke with n > 1 points: [from, control|null, to, width factor]
-    const n = p.length;
-    if (i === 0) return [p[0], null, n > 2 ? mid(p[0], p[1]) : p[1], widthAt(p[0][2])];
-    if (i >= n - 1) return [mid(p[n - 2], p[n - 1]), null, p[n - 1], widthAt(p[n - 1][2])];
-    return [mid(p[i - 1], p[i]), p[i], mid(p[i], p[i + 1]), widthAt(p[i][2])];
+  /* The pencil: its color comes through a paper grain, small holes in the line. Pressing harder fills more of them (and widens
+     the line a little), as graphite does. A spot of the grain is either painted or not, never half, and a harder press keeps
+     every spot of a lighter one: so the pieces of a stroke, which overlap, do not get darker where they meet, and the line
+     looks the same while it is drawn and afterwards. The grain belongs to the page, so erasing part of a stroke does not move it. */
+  const FILL = [0.52, 0.61, 0.7, 0.78, 0.87, 0.95], TILE = 96;   // share of the paper covered at each level; size of the grain's tile in px
+  const leadLevel = q => (q == null ? 3 : Math.min(5, Math.max(0, Math.round(q * 7.5 - 0.5))));
+  const leadWidth = q => (q == null ? 1 : Math.min(1.4, 0.75 + 0.6 * q));
+  const noise = {}, grains = new Map();
+  function noiseAt(k) {   // the paper's height at each device pixel of the tile (k px per CSS px), as ranks from 0 to 1
+    if (noise[k]) return noise[k];
+    const n = Math.round(TILE * k), v = new Float32Array(n * n);
+    let seed = 689;
+    const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    for (const [m, amp] of [[TILE * 2, 0.8], [TILE, 0.55], [TILE / 3, 0.16]]) {   // bumps of half a px, 1 px and, faintly, 3 px; all repeat with the tile
+      const g = Float32Array.from({ length: m * m }, rnd);
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+        const u = x * m / n, w = y * m / n, i = Math.floor(u), j = Math.floor(w), a = u - i, b = w - j, i1 = (i + 1) % m, j1 = (j + 1) % m;
+        v[y * n + x] += amp * ((g[j * m + i] * (1 - a) + g[j * m + i1] * a) * (1 - b) + (g[j1 * m + i] * (1 - a) + g[j1 * m + i1] * a) * b);
+      }
+    }
+    const order = Float32Array.from(v).sort();
+    return (noise[k] = { n, v, cutAt: FILL.map(f => order[Math.min(order.length - 1, Math.floor(f * order.length))]) });
   }
-  // Pieces from..to-1, batched into one path while the width stays the same.
+  function grain(ctx, color, level) {
+    const at = ctx.getTransform().a, k = at > 1.5 ? 2 : 1, rgb = css(color), key = `${rgb}|${at}|${level}`;
+    let pat = grains.get(key);
+    if (pat) return pat;
+    const { n, v, cutAt } = noiseAt(k), cv = document.createElement('canvas');   // a canvas of its own for each: Safari mixes up shared ones
+    cv.width = cv.height = n;
+    const c = cv.getContext('2d');
+    c.fillStyle = rgb; c.fillRect(0, 0, n, n);
+    const im = c.getImageData(0, 0, n, n);
+    for (let i = 0; i < v.length; i++) im.data[i * 4 + 3] = v[i] <= cutAt[level] ? 255 : 0;
+    c.putImageData(im, 0, 0);
+    pat = ctx.createPattern(cv, 'repeat');
+    if (!pat) return rgb;
+    pat.setTransform(new DOMMatrix([1 / at, 0, 0, 1 / at, 0, 0]));   // one pixel of the tile on one pixel of the screen
+    if (grains.size > 80) grains.clear();
+    grains.set(key, pat);
+    return pat;
+  }
+  const paintOf = (ctx, s, q) => (s.tool === 'pencil' ? grain(ctx, s.color, leadLevel(q)) : css(s.color));
+  const factor = (s, q) => (s.tool === 'pencil' ? leadWidth(q) : widthAt(q));
+  const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  function piece(p, i) {   // piece i of a stroke with n > 1 points: [from, control|null, to, pressure]
+    const n = p.length;
+    if (i === 0) return [p[0], null, n > 2 ? mid(p[0], p[1]) : p[1], p[0][2]];
+    if (i >= n - 1) return [mid(p[n - 2], p[n - 1]), null, p[n - 1], p[n - 1][2]];
+    return [mid(p[i - 1], p[i]), p[i], mid(p[i], p[i + 1]), p[i][2]];
+  }
+  // Pieces from..to-1, batched into one path while the width (and a pencil's darkness) stays the same.
   function drawPieces(ctx, s, W, from, to) {
-    const p = s.pts, base = s.w * W;
-    let curW = -1, open = false;
+    const p = s.pts, base = s.w * W, lead = s.tool === 'pencil';
+    let curW = -1, curG = -1, open = false;
     for (let i = from; i < to; i++) {
-      const [a, c, b, f] = piece(p, i);
-      const lw = Math.round(base * f * 4) / 4;
-      if (lw !== curW) {
+      const [a, c, b, q] = piece(p, i);
+      const lw = Math.round(base * factor(s, q) * 4) / 4, g = lead ? leadLevel(q) : -1;
+      if (lw !== curW || g !== curG) {
         if (open) ctx.stroke();
+        if (g !== curG) { ctx.strokeStyle = grain(ctx, s.color, g); curG = g; }
         ctx.lineWidth = curW = lw;
         ctx.beginPath(); ctx.moveTo(a[0] * W, a[1] * W); open = true;
       }
@@ -193,7 +240,7 @@
     if (!p.length) return;
     ctx.save();
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.strokeStyle = css(s.color);
+    ctx.strokeStyle = paintOf(ctx, s, p.length === 1 ? p[0][2] : null);
     if (s.tool === 'hl') ctx.globalAlpha = 0.35;
     if (s.sh || s.poly) {   // straight sides and sharp corners, one width
       ctx.lineWidth = s.w * W;
@@ -201,7 +248,7 @@
       if (s.dash && s.sh && s.sh.h) { line(p.slice(-3)); setDash(ctx, s, W); line(p.slice(0, -3)); }   // the head of an arrow stays solid
       else { setDash(ctx, s, W); line(p); }
     } else if (p.length === 1) {
-      ctx.lineWidth = s.w * W * widthAt(p[0][2]);
+      ctx.lineWidth = s.w * W * factor(s, p[0][2]);
       ctx.beginPath(); ctx.moveTo(p[0][0] * W, p[0][1] * W); ctx.lineTo(p[0][0] * W + 0.1, p[0][1] * W); ctx.stroke();
     } else if (onePath(s)) {
       ctx.lineWidth = s.w * W; setDash(ctx, s, W);
@@ -414,7 +461,7 @@
       const W = L.w, px = s => s.map(p => [p[0] * W, p[1] * W]), list = strokes(unit), prev = list[list.length - 1];
       // an arrow drawn in two strokes: the line before this one, clean or freehand
       let before = null;
-      if (prev && prev.tool === 'pen' && cur.tool === 'pen') before = prev.sh ? (prev.sh.a && !prev.sh.h ? SH.scale(prev.sh, W) : null) : SH.stem(px(prev.pts));
+      if (prev && prev.tool === cur.tool && cur.tool !== 'hl') before = prev.sh ? (prev.sh.a && !prev.sh.h ? SH.scale(prev.sh, W) : null) : SH.stem(px(prev.pts));
       const sh = SH.recognize(px(cur.pts.concat([lastRaw])), { lineOnly: cur.tool === 'hl', before });
       if (!sh) return;
       cur.raw = cur.pts;
@@ -479,7 +526,7 @@
       if (upto <= drawn) return;
       c.save();
       c.lineCap = 'round'; c.lineJoin = 'round';
-      c.strokeStyle = css(cur.color);
+      if (cur.tool !== 'pencil') c.strokeStyle = css(cur.color);   // drawPieces sets a pencil's own
       drawPieces(c, cur, W, drawn, upto);
       c.restore();
       drawn = upto;
@@ -600,7 +647,8 @@
 
   function setTool(t) {
     if (state.tool === 'laser' && t !== 'laser') laserOff();
-    if (t === 'pen' || t === 'hl') before = t;
+    if (t === 'pen' || t === 'pencil' || t === 'hl') before = t;
+    if ((t === 'pen' || t === 'pencil') && t !== state.write) { state.write = t; saveStyle(); }
     if (sel && t !== state.tool) { const L = sel.L; select(L, null); redraw(L); }
     if (t && !state.tool) redrawAll();   // the margins may have changed since (the Contents panel, a rotated tablet)
     state.tool = t;
@@ -656,12 +704,14 @@
     // Put the handles away (Escape); false when no shape has them.
     deselect() { if (!sel) return false; const L = sel.L; select(L, null); redraw(L); return true; },
     get tool() { return state.tool; },
-    // { color, width } of the pen ('pen') or the highlighter ('hl'); the pen also has dash: '' | 'dash' | 'dot'. The eraser ('er') has { mode: 'part' | 'whole', width }.
+    // 'pen' or 'pencil', whichever was used last
+    get writer() { return state.write; },
+    // { color, width } of the pen ('pen'), the pencil ('pencil') or the highlighter ('hl'); the first two also have dash: '' | 'dash' | 'dot'. The eraser ('er') has { mode: 'part' | 'whole', width }.
     style: t => state.style[t],
     setStyle(t, v) {
       state.style[t] = Object.assign({}, state.style[t], v);
       if (t === 'er') eraserPointer();
-      try { localStorage.setItem(STYLE_KEY, JSON.stringify(state.style)); } catch (e) { /* storage unavailable */ }
+      saveStyle();
       state.onChange();
     },
     canUndo: () => state.undo.length > 0
