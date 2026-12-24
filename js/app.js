@@ -545,7 +545,8 @@
       if (meta.references && meta.references.length) {
         const r = document.createElement('section');
         r.className = 'unit refs-unit'; r.dataset.id = `c${pad(c.n)}-s${pad(s.m)}-refs`; r.dataset.title = 'References';
-        r.innerHTML = '<h3 class="sub">References and further reading</h3>' + refsHTML(meta.references);
+        r.innerHTML = '<h3 class="sub">References and further reading</h3>' + refsHTML(meta.references)
+          + `<div class="cite-sec notes-only"><h4>Cite this section</h4><p>Free to use, share and adapt, as long as you give credit. Images credited to others keep their own licenses. <a href="#license">License and how to cite</a></p>${citeBox(s)}</div>`;
         chap.appendChild(r);
       }
       const i = c.sections.indexOf(s), pv = c.sections[i - 1], nx = c.sections[i + 1];
@@ -1856,14 +1857,34 @@
     box.dataset.built = '1';
     apply();
   }
+  /* ===== how to cite (instructor, Dec 2026: make it easy to find) =====
+     One wording for the whole course and for each section, as text and as BibTeX. The year is the one of the published
+     version. Any [data-cite="text|bib"] button copies it; data-pid names the section, none = the whole course. */
+  const CITE_URL = 'https://sabit-ekin.github.io/ml-to-genai/', CITE_COURSE = 'From Classical Machine Learning to Modern (Generative) AI';
+  const citeYear = (/^20\d\d/.exec(window.SITE_VERSION || '') || [new Date().getFullYear()])[0];
+  function cite(s) {
+    const url = CITE_URL + (s ? secHash(s) : ''), tail = `interactive course notes, Texas A&M University, ${citeYear}. ${url} (CC BY 4.0).`;
+    const tex = t => t.replace(/[&%$#_]/g, '\\$&').replace(/[A-Z][\w-]*[A-Z]\w*/g, '{$&}').replace(/\bAI\b(?!\})/g, '{AI}');
+    return {
+      text: `Sabit Ekin, ${s ? `“${s.title},” Section ${s.pid} in ` : ''}${CITE_COURSE}, ${tail}`,
+      html: `Sabit Ekin, ${s ? `“${esc(s.title)},” Section ${esc(s.pid)} in ` : ''}<i>${esc(CITE_COURSE)}</i>, ${esc(tail)}`,
+      bib: `@misc{ekin${citeYear}${s ? 'section' + s.pid.replace('.', '-') : 'mltogenai'},\n  author = {Ekin, Sabit},\n  title = {${tex(s ? s.title : CITE_COURSE)}},\n  howpublished = {${s ? `Section ${s.pid} in ${tex(CITE_COURSE)}, interactive` : 'Interactive'} course notes, Texas A\\&M University},\n  year = {${citeYear}},\n  url = {${url}},\n  note = {CC BY 4.0}\n}`
+    };
+  }
+  const citeBox = s => `<p class="cite-box">${cite(s).html}</p><div class="btns cite-btns"><button class="btn primary" type="button" data-cite="text"${s ? ` data-pid="${esc(s.pid)}"` : ''}>Copy citation</button><button class="btn" type="button" data-cite="bib"${s ? ` data-pid="${esc(s.pid)}"` : ''}>Copy BibTeX</button></div>`;
+  async function copyCite(s, kind) {
+    const c = cite(s);
+    try { await navigator.clipboard.writeText(c[kind]); toast(kind === 'bib' ? 'BibTeX copied' : 'Citation copied. Thank you for giving credit.', 2600); }
+    catch (e) { toast('Copying is blocked here. ' + c.text, 12000); }
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-cite]');
+    if (b) copyCite(READY.find(s => s.pid === b.dataset.pid) || null, b.dataset.cite);
+  });
+
   // License page: image credits come from img/CREDITS.md (one source), a markdown table rendered here.
   async function renderCredits() {
-    const btn = $('citeCopy');
-    if (btn && !btn.onclick) btn.onclick = () => {
-      const t = $('citeText').textContent.replace(/\s+/g, ' ').trim();
-      const done = () => { btn.textContent = 'Copied'; setTimeout(() => (btn.textContent = 'Copy citation'), 1600); };
-      (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(done, () => { getSelection().selectAllChildren($('citeText')); });
-    };
+    $('citeHere').innerHTML = citeBox(null);
     const box = $('creditList');
     if (box.dataset.done) return;
     try {
@@ -2406,7 +2427,7 @@
   });
   const tool = n => { const b = document.querySelector(`#toolsMenu [data-tool="${n}"]`); if (b) b.click(); };
   const mact = { blank: () => tool('blank'), white: () => tool('white'), spot: () => tool('spot'), timer: () => tool('t2'),
-    print: () => { if (slides) document.querySelector('.lecbar').classList.add('peek'); $('psBtn').click(); }, top: () => hopTo(null), share: () => shareLink(), tour: () => Tour.start() };
+    print: () => { if (slides) document.querySelector('.lecbar').classList.add('peek'); $('psBtn').click(); }, top: () => hopTo(null), share: () => shareLink(), cite: () => copyCite(sec, 'text'), tour: () => Tour.start() };
   const mconfirm = {
     wbdel: b => confirmClick(b, Ink.count([units[cur]]) > 0, 'Click again: delete page and drawing', removeWhiteboard),
     wbdelall: b => { const w = units.filter(u => u.classList.contains('wb')); return confirmClick(b, true, `Click again: delete ${w.length === 1 ? 'it' : 'all ' + w.length}${Ink.count(w) ? ' and the drawings' : ''}`, removeAllWhiteboards); }

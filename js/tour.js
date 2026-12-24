@@ -1,4 +1,4 @@
-/* The site tour (instructor, Dec 2026): eight short steps on the real pages for someone new here, about a minute.
+/* The site tour (instructor, Dec 2026): nine short steps on the real pages for someone new here, about a minute.
    It is offered once, in a small card that blocks nothing, and only to a browser with no trace of an earlier visit; anyone
    can take it again from "New here?" in the header, the slides' ••• menu and the home page, or the address …/#tour. While it runs nothing counts as read
    and "last opened" stays as it was (Tour.on, asked in app.js). At the end the visitor is back where they started.
@@ -28,7 +28,9 @@
     { hash: 'playgrounds', title: 'Playgrounds', at: () => [...document.querySelectorAll('#pgGrid > *, #pgGrid a')].filter(seen).slice(0, innerWidth < 700 ? 1 : 3),
       text: 'These are full-page labs. Choose the data and the methods, train a model, and click anything to see why it came out that way.' },
     { hash: 'playgrounds', title: 'Stuck? Ask', at: '#v-playgrounds .fb-btn',
-      text: 'This button is on every page and next to each part of the notes. Your question is attached to that exact place. That is the whole tour. To see it again, press <b>New here?</b> or the <b>?</b> at the top of any page.' }
+      text: 'This button is on every page and next to each part of the notes. Your question is attached to that exact place.' },
+    { hash: 'home', title: 'Use it and cite it', at: '#citeCard',
+      text: 'Everything here is free to use, share and adapt, <b>as long as you give credit</b>. Copy the citation here, or find one for each section at the end of its notes. That is the whole tour. To see it again, press <b>New here?</b> or the <b>?</b> at the top of any page.' }
   ];
 
   let ui = null, at = -1, from = null, going = '', els = [], settle = 0, raf = 0, lastFocus = null, moved = false;
