@@ -1555,6 +1555,15 @@
     let t = document.querySelector('.toast');
     if (!t) { t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
     t.textContent = msg; t.hidden = false;
+    // above the pen toolbar when that is at the bottom, however many rows it has; beside it when it is at a side and in the way
+    const p = $('sPill').getBoundingClientRect(), wide = p.width > p.height;
+    t.style.bottom = wide && p.top > innerHeight / 2 ? `max(${Math.ceil(innerHeight - p.top + 10)}px, 80px)` : '';
+    t.style.left = t.style.maxWidth = '';
+    const r = t.getBoundingClientRect();
+    if (!wide && r.left < p.right && r.right > p.left && r.top < p.bottom && r.bottom > p.top) {
+      const [a, b] = p.left < innerWidth / 2 ? [p.right + 10, innerWidth - 12] : [12, p.left - 10];
+      t.style.left = (a + b) / 2 + 'px'; t.style.maxWidth = b - a + 'px';
+    }
     clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), ms || 1800);
   }
   async function shareLink() {
