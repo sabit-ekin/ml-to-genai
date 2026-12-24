@@ -1146,6 +1146,11 @@ html.is-dark .appbar .theme-btn .i-sun, html.is-dark .spill .ptheme .i-sun { dis
 .menu .row { display: flex; gap: 6px; flex-wrap: wrap; }
 .menu label { display: flex; gap: 8px; align-items: center; }
 .menu .note { font-size: 12px; color: var(--ink-2); }
+/* making the slides PDF on an iPad: covers the page, which is in its print layout meanwhile */
+.pdfbox { position: fixed; inset: 0; z-index: 400; display: grid; place-items: center; padding: 16px; background: var(--bg); }
+.pdfcard { width: min(380px, 100%); box-sizing: border-box; padding: 22px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--ink); box-shadow: 0 18px 50px -28px rgba(0,0,0,.5); font: 400 15px/1.5 var(--ui); }
+.pdfcard b { font-size: 17px; } .pdfcard p { margin: 6px 0 14px; color: var(--ink-2); }
+.pdfcard progress { width: 100%; accent-color: var(--maroon); } .pdfcard .btns2 { display: flex; gap: 8px; margin-top: 14px; }
 .toast { position: fixed; left: 50%; bottom: calc(80px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 60; width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box; text-align: center; padding: 8px 14px; border-radius: 18px; background: var(--ink); color: var(--bg); font: 600 13px var(--ui); box-shadow: 0 10px 24px -12px rgba(0,0,0,.5); pointer-events: none; }
 .menu hr { border: 0; border-top: 1px solid var(--line); margin: 2px 0; width: 100%; }
 .chk { display: flex; gap: .5em; align-items: center; font: 600 .82em var(--ui); }
@@ -1892,7 +1897,7 @@ html.printing .pg-read li { break-inside: avoid; }
             <label><input type="checkbox" id="pCode" checked> Include code cells</label>
             <label><input type="checkbox" id="pSol"> Include exercise solutions</label>
             <div class="note" id="psPdf">In the print dialog choose “Save as PDF” to get a PDF file.</div>
-            <div class="note" id="psIos" hidden>To get a PDF file: in the print dialog tap the share button at the top, then <b>Save to Files</b>. Slides print two to a page; for one per page, pick <b>Landscape</b> in that dialog first. If Safari asks about printing, tap <b>Allow</b>.</div>
+            <div class="note" id="psIos" hidden><b>Slides PDF</b> makes a file with one full slide on each landscape page, to save or share. <b>Notes handout</b> opens the print dialog: for a PDF, tap the share button at its top, then <b>Save to Files</b>. If Safari asks about printing, tap <b>Allow</b>.</div>
             <hr>
             <h4>Download</h4>
             <div class="row"><button class="btn" id="dNb">Jupyter notebook (.ipynb)</button><button class="btn" id="dPy">Python code (.py)</button><button class="btn" id="dCourse">course.py</button></div>
