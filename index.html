@@ -1479,7 +1479,10 @@ html.slides .exercise .solution pre { max-height: 8em; overflow: auto; }
    exactly as they will print and can shrink each one to fit its page (printFit). Printed slides fill a 16:9 page
    (254 x 142.875 mm = 960 x 540 CSS px, no margin, set by preparePrint), one slide per page. */
 html.printing .chap { width: 680px !important; max-width: 680px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }   /* card fills print even with the dialog's Background graphics off */
-html.printing.print-margins .chap { width: var(--print-w) !important; margin-left: var(--print-l) !important; margin-right: 0 !important; }   /* notes with ink in the margins: a narrower column, so the ink fits the paper */
+/* notes with pen ink: the screen's column width plus any ink in the margins; the browser scales the whole to the paper */
+html.printing.print-margins { min-width: var(--print-all); }
+html.printing.print-margins .chap { width: var(--print-w) !important; max-width: none !important; margin-left: var(--print-l) !important; margin-right: 0 !important; }
+html.printing.print-margins .unit.print-asis { break-inside: avoid; }
 html.printing.print-slides .chap { width: 960px !important; max-width: 960px; font-size: 16.5px; height: auto !important; overflow: visible !important; border-top: 0 !important; border-radius: 0 !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; }
 html.printing.print-slides .unit { display: grid !important; position: relative !important; inset: auto !important; box-sizing: border-box; width: 960px; height: 540px; margin: 0 !important; overflow: hidden; padding: calc(1.8em * var(--fk, 1)) calc(2.6em * var(--fk, 1)) calc(2.2em * var(--fk, 1)); break-after: page; break-inside: avoid; border-top: .45em solid var(--maroon); grid-template-columns: minmax(0, 1fr); align-content: start; }
 /* rows take their content's height, so a block that would scroll on screen (a code cell) counts as overflow and is fitted */
@@ -1504,9 +1507,10 @@ html.printing.print-slides .unit.chopen .co-bg { bottom: 0; line-height: .8; }
 html.printing:not(.print-slides) .unit h2, html.printing:not(.print-slides) .unit h3.sub, html.printing:not(.print-slides) .unit > .pyhead { break-after: avoid; }
 html.printing:not(.print-slides) .ccards, html.printing:not(.print-slides) svg.fig, html.printing:not(.print-slides) .tw { break-inside: avoid; }   /* one part of a code cell split over several printed slides */
 /* Safari cannot start a new page inside a grid: it slices figures and lines of text at the page's edge. There the printed notes are plain blocks. */
-html.printing.print-blocks .unit:not(.chopen, .wb) { display: block; }
+html.printing.print-blocks .unit:not(.chopen, .wb, .print-asis) { display: block; }
+html.printing.print-blocks.print-side .unit:not(.chopen, .wb, .print-asis) { padding-right: 15.4em; }   /* the side column, empty */
 html.printing.print-blocks .unit > :is(.box, figure, .bench, .exercise, .predict, .poll, .cell, .eq, .ccards, .logo-grid, .media, .example) { break-inside: avoid; }
-html.printing.print-blocks :is(.bench-b, .cell-body) { display: block; }
+html.printing.print-blocks .unit:not(.print-asis) :is(.bench-b, .cell-body) { display: block; }
 html.printing.print-blocks .unit > .bench.print-long { break-inside: auto; }
 html.printing.print-blocks .print-long .panel { display: block; }
 html.printing.print-blocks .print-long .panel > * + * { margin-top: .7em; }
