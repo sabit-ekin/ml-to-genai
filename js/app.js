@@ -828,19 +828,22 @@
   const frags = u => [...u.querySelectorAll('.f')];
   const unitInsts = u => [...instances.entries()].filter(([el]) => u.contains(el)).map(([, i]) => i);
   const autoFirst = u => unitInsts(u).some(i => i.autoFirst);
-  // Step-by-step reveal (the parts marked .f appear one click at a time) can be switched off in the pill's More menu:
-  // then every slide opens with all of its content and Next goes straight to the next slide. Remembered per browser.
-  let stepReveal = true;
-  try { stepReveal = localStorage.getItem('slides-steps') !== 'off'; } catch (e) { /* storage unavailable */ }
+  // Step-by-step reveal (the parts marked .f appear one click at a time) is off by default (instructor, Dec 2026): every
+  // slide opens with all of its content and Next goes straight to the next slide. The stairs button on the pill turns it
+  // on; remembered per browser. A story slide (autoFirst: one scene at a time, as in 4.2) always steps through its scenes.
+  const STEPKEY = 'entc689-step-reveal';
+  let stepReveal = false;
+  try { stepReveal = localStorage.getItem(STEPKEY) === 'on'; } catch (e) { /* storage unavailable */ }
+  const stepsOn = u => stepReveal || autoFirst(u);
   function setStepReveal(on) {
     stepReveal = on;
-    try { localStorage.setItem('slides-steps', on ? 'on' : 'off'); } catch (e) { /* storage unavailable */ }
-    if (slides && units[cur]) { if (!on) show(cur, 'all'); else syncPill(); }
+    try { localStorage.setItem(STEPKEY, on ? 'on' : 'off'); } catch (e) { /* storage unavailable */ }
+    if (slides && units[cur] && !autoFirst(units[cur])) show(cur, on ? 0 : 'all'); else syncPill();   // on: this slide starts over, so the button does something you can see
   }
   function show(i, mode) {
     if (!units.length) return;
-    if (!stepReveal && mode !== 'keep') mode = 'all';
     cur = Math.max(0, Math.min(units.length - 1, i));
+    if (!stepsOn(units[cur])) mode = 'all';   // also for 'keep': a section opened straight in slides has shown nothing yet
     units.forEach((u, k) => u.classList.toggle('cur', k === cur));
     const u = units[cur], fs = frags(u);
     if (mode !== 'keep') fs.forEach((f, k) => f.classList.toggle('shown', mode === 'all' || k < (mode || 0)));
@@ -934,7 +937,7 @@
   }
   function prev() {
     if (!slides) return;
-    const shown = stepReveal ? frags(units[cur]).filter(f => f.classList.contains('shown')) : [];
+    const shown = stepsOn(units[cur]) ? frags(units[cur]).filter(f => f.classList.contains('shown')) : [];
     if (shown.length > (autoFirst(units[cur]) ? 1 : 0)) { shown[shown.length - 1].classList.remove('shown'); onSlide(units[cur]); }
     else if (cur > 0) show(cur - 1, 'all');
     else goSection(-1);
@@ -1164,6 +1167,11 @@
     pw.forEach(i => { try { i.beforePrint(); } catch (e) { /* ignore */ } });
     // pen layers with no ink are left out of the print (some PDF printers paint an empty canvas white over the slide)
     units.forEach(u => { const c = u.querySelector(':scope > .ink-layer'); if (c) c.classList.toggle('print-empty', !Ink.count([u])); });
+    const span = kind !== 'slides' && $('pInk').checked ? Ink.span(units) : [0, 1];
+    if (span[0] < 0 || span[1] > 1) {
+      const w = Math.floor(680 / Math.min(2, span[1] - span[0]));
+      root.style.setProperty('--print-w', w + 'px'); root.style.setProperty('--print-l', Math.ceil(-span[0] * w) + 'px'); root.classList.add('print-margins');
+    }
     redrawIn($('chap')); Ink.redrawAll();
     // the ink itself prints as a transparent PNG picture of the canvas, so it never hides the slide under it
     const inkPics = [];
@@ -1171,7 +1179,7 @@
       const c = u.querySelector(':scope > .ink-layer');
       if (!c || c.classList.contains('print-empty') || !c.width) return;
       const im = new Image(); im.className = 'ink-print'; im.alt = ''; im.src = c.toDataURL('image/png');
-      im.style.cssText = `position:absolute;left:0;top:0;width:${c.style.width};height:${c.style.height};pointer-events:none;z-index:5`;
+      im.style.cssText = `position:absolute;left:${c.style.left || 0};top:${c.style.top || 0};max-width:none;width:${c.style.width};height:${c.style.height};pointer-events:none;z-index:5`;
       c.after(im); c.classList.add('print-hide'); inkPics.push([c, im]);
     });
     // On screen a Practice slide shows one card at a time. Printed as slides, the whole question list would be
@@ -1208,10 +1216,9 @@
       if (!inn) return;
       inn.classList.add('pblk'); inn.style.zoom = Math.max(0.6, w.clientWidth / w.scrollWidth); wideCode.push(inn);
     });
-    const keptHeads = root.classList.contains('print-blocks') ? keepHeads() : [];
+    const undoHeads = root.classList.contains('print-blocks') ? keepHeads() : null;
     return () => {
-      keptHeads.forEach(h => { h.classList.remove('pkeep'); h.style.paddingBottom = h.style.marginBottom = h.style.breakBefore = ''; });
-      document.querySelectorAll('.print-long').forEach(b => b.classList.remove('print-long'));
+      if (undoHeads) undoHeads();
       wideCode.forEach(e => { e.style.zoom = ''; e.classList.remove('pblk'); });
       printUnsplit(); document.querySelectorAll('#chap .unit').forEach(u => { printUnfit(u); printUncells(u); });
       noOut.forEach(c => c.classList.remove('print-noout'));
@@ -1219,7 +1226,7 @@
       pzClones.forEach(c => c.remove());
       pzOrig.forEach(([u, lis, foot, txt]) => { u.classList.remove('pz-pslide'); lis.forEach(li => li.classList.remove('pz-phide')); if (foot) foot.textContent = txt; });
       inkPics.forEach(([c, im]) => { im.remove(); c.classList.remove('print-hide'); });
-      root.classList.remove('printing', 'print-slides', 'print-flow', 'print-blocks', 'print-no-ink', 'print-no-code', 'print-solutions');
+      root.classList.remove('printing', 'print-margins', 'print-slides', 'print-flow', 'print-blocks', 'print-no-ink', 'print-no-code', 'print-solutions');
       document.querySelectorAll('.reveal-target').forEach(t => { if (t.classList.contains('was-closed')) t.classList.remove('revealed'); t.classList.remove('was-open', 'was-closed'); });
       pageStyle.remove(); document.title = wasTitle;
       slides = wasSlides; root.classList.toggle('slides', slides);
@@ -1233,9 +1240,12 @@
   function keepHeads() {
     // (the section title starts page 1 and has a rule under it: leave it alone)
     const HEAD = 'h3.sub, .pyhead', shown = e => e.getClientRects().length && !e.matches('.ink-layer, .ink-print, .slidefoot, .speaker') && getComputedStyle(e).position !== 'absolute';
-    const todo = [];
+    const todo = [], moved = [];
     document.querySelectorAll('#chap .unit').forEach(u => {
       const kids = [...u.children].filter(shown);
+      // the screen's spacing: in a grid neighbors' margins add up, in plain blocks they would overlap and pen ink would drift
+      const css = kids.map(k => getComputedStyle(k)), gaps = css.map((c, i) => (i && css[i - 1].float === 'none' ? parseFloat(css[i - 1].marginBottom) + parseFloat(c.marginTop) : null));
+      kids.forEach((k, i) => { if (gaps[i] !== null) { moved.push([k, k.style.marginTop]); k.style.marginTop = gaps[i] + 'px'; } });
       kids.forEach(k => { if (k.matches('.bench')) k.classList.toggle('print-long', k.offsetHeight > 780); });   // may split between its parts
       kids.forEach((h, i) => {
         const next = kids.slice(i + 1).find(k => !k.matches(HEAD));
@@ -1250,7 +1260,11 @@
       });
     });
     todo.forEach(([h, need, mb, pb]) => { if (!need) { h.style.breakBefore = 'page'; return; } h.classList.add('pkeep'); h.style.paddingBottom = pb + need + 'px'; h.style.marginBottom = mb - need + 'px'; });
-    return todo.map(t => t[0]);
+    return () => {
+      todo.forEach(([h]) => { h.classList.remove('pkeep'); h.style.paddingBottom = h.style.marginBottom = h.style.breakBefore = ''; });
+      moved.forEach(([k, was]) => { k.style.marginTop = was; });
+      document.querySelectorAll('.print-long').forEach(b => b.classList.remove('print-long'));
+    };
   }
   // Printed slides: each slide must fit its 16:9 page. First the text shrinks a little (as on screen, down to 84%);
   // if the slide is still too tall (a big figure, a widget, a long code cell) its blocks are zoomed down together,
@@ -2050,8 +2064,7 @@
     q('pen').setAttribute('aria-pressed', String(t === 'pen')); q('hl').setAttribute('aria-pressed', String(t === 'hl')); q('er').setAttribute('aria-pressed', String(t === 'eraser')); q('laser').setAttribute('aria-pressed', String(t === 'laser'));
     q('undo').disabled = !Ink.canUndo();
     if (q('bar')) q('bar').setAttribute('aria-pressed', String(document.querySelector('.lecbar').classList.contains('peek')));
-    const st = pmenu.querySelector('[data-m="steps"]');
-    if (st) { st.setAttribute('aria-pressed', String(stepReveal)); st.textContent = 'Reveal step by step: ' + (stepReveal ? 'on' : 'off'); }
+    q('steps').setAttribute('aria-pressed', String(stepReveal)); name(q('steps'), 'Reveal step by step', 'Reveal step by step: ' + (stepReveal ? 'on' : 'off'));
     q('notes').setAttribute('aria-pressed', $('sNotes').getAttribute('aria-pressed'));
     if (!slides) {
       const subs = noteSubs(), at = noteAt(), no = at ? at.dataset.no : sec ? sec.pid : '', n = $('pNum'), dot = no.lastIndexOf('.');
@@ -2075,7 +2088,7 @@
   // In the notes: .fold when all the buttons do not fit in one row (or column); then the writing tools show only while in use (.tools).
   function layoutPill() {
     const pill = $('sPill'), room = innerHeight - (parseFloat(root.style.getPropertyValue('--topbars')) || 120);
-    const want = pill.dataset.dock || 'b', at = 'lr'.includes(want) && (slides ? innerHeight < 600 : room < 460) ? 'b' : want;   // no room for a column
+    const want = pill.dataset.dock || 'b', at = 'lr'.includes(want) && (slides ? innerHeight < 642 : room < 460) ? 'b' : want;   // no room for a column
     DOCKS.forEach(x => pill.classList.toggle('dock-' + x, x === at));
     pill.classList.toggle('fold', !slides && ('lr'.includes(at) ? room < 660 : innerWidth - (navDocked() ? 310 : 0) < 710));
     pill.classList.toggle('tools', !!Ink.tool);
@@ -2113,7 +2126,7 @@
     };
     pill.addEventListener('pointerup', end); pill.addEventListener('pointercancel', end);
   })();
-  const pact = { prev: () => (slides ? prev() : noteStep(-1)), next: () => (slides ? next() : noteStep(1)), over: () => overview(), notes: () => $('sNotes').click(), pen: () => toggleTool('pen'), penst: () => openStyle('pen'), hlst: () => openStyle('hl'),
+  const pact = { prev: () => (slides ? prev() : noteStep(-1)), next: () => (slides ? next() : noteStep(1)), over: () => overview(), notes: () => $('sNotes').click(), steps: () => setStepReveal(!stepReveal), pen: () => toggleTool('pen'), penst: () => openStyle('pen'), hlst: () => openStyle('hl'),
     toc: () => { if (slides) openOutline(); else if (navIsOpen()) closeSideNav(false); else openSideNav(true, true); },
     wb: () => addWhiteboard(), wbdel: () => confirmClick(q2('wbdel'), Ink.count([units[cur]]) > 0, '', removeWhiteboard), hl: () => toggleTool('hl'), er: () => toggleTool('eraser'), laser: () => toggleTool('laser'), undo: () => Ink.undo(), clr: clearInk, full: () => $('sFull').click(), theme: () => toggleTheme(), slidesview: () => $('mSlides').click(), notesview: () => { location.hash = $('mNotes').getAttribute('href'); },
     more: () => { pmenu.hidden = !pmenu.hidden; pill.querySelector('[data-p="more"]').setAttribute('aria-expanded', String(!pmenu.hidden)); },
@@ -2190,7 +2203,7 @@
   });
   const tool = n => { const b = document.querySelector(`#toolsMenu [data-tool="${n}"]`); if (b) b.click(); };
   const mact = { blank: () => tool('blank'), white: () => tool('white'), spot: () => tool('spot'), timer: () => tool('t2'),
-    print: () => { if (slides) document.querySelector('.lecbar').classList.add('peek'); $('psBtn').click(); }, top: () => hopTo(null), share: () => shareLink(), steps: () => setStepReveal(!stepReveal) };
+    print: () => { if (slides) document.querySelector('.lecbar').classList.add('peek'); $('psBtn').click(); }, top: () => hopTo(null), share: () => shareLink() };
   const mconfirm = {
     wbdel: b => confirmClick(b, Ink.count([units[cur]]) > 0, 'Click again: delete page and drawing', removeWhiteboard),
     wbdelall: b => { const w = units.filter(u => u.classList.contains('wb')); return confirmClick(b, true, `Click again: delete ${w.length === 1 ? 'it' : 'all ' + w.length}${Ink.count(w) ? ' and the drawings' : ''}`, removeAllWhiteboards); }

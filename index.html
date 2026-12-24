@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:ital,wght@0,400;0,600;0,700;0,800;1,400&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;1,8..60,400&family=JetBrains+Mono:wght@400;600&display=swap">
-<link rel="stylesheet" href="fonts.css?v=202612232213">
+<link rel="stylesheet" href="fonts.css?v=202612232230">
 <script>
   window.MathJax = { loader: { load: ['[tex]/html', '[tex]/boldsymbol'] }, tex: { packages: { '[+]': ['html', 'boldsymbol'] }, inlineMath: [['\\(', '\\)']] }, svg: { fontCache: 'global' }, options: { enableMenu: false } };
 </script>
@@ -688,7 +688,7 @@ html.printing .scroll-cue { display: none !important; }
 .overview .ot-l { font: 600 12.5px/1.35 var(--ui); }
 .overview .ot-l b { font: 700 12px var(--mono); color: var(--maroon-ink); margin-right: .35em; }
 
-/* worked examples (instructor's pick E2): problem first, numbered, solution behind a button; in slides the solution is the next click */
+/* worked examples (instructor's pick E2): problem first, numbered, solution behind a button; in slides the solution is the next click when step-by-step reveal is on */
 .example { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); margin: .6em 0 1em; overflow: hidden; }
 .example > .ex-h { display: flex; align-items: baseline; gap: .6em; flex-wrap: wrap; padding: .75em 1em .3em; }
 .ex-tag { font: 700 .7em var(--ui); letter-spacing: .1em; text-transform: uppercase; background: var(--p-slate); color: var(--surface); padding: .22em .6em; border-radius: 5px; white-space: nowrap; }
@@ -819,6 +819,7 @@ html.slides.mouse-live .spill, html.slides .spill:hover, html.slides .spill:focu
 .spill button { width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 999px; background: none; color: inherit; cursor: pointer; padding: 0; }
 .spill button:hover:not(:disabled) { background: var(--pill-hover); }
 .spill button[aria-pressed="true"] { background: var(--pill-on-bg); color: var(--pill-on-fg); }
+.spill [data-p][aria-pressed="true"]:hover:not(:disabled) { background: var(--pill-on-bg); }   /* stays readable while the mouse rests on it after the click */
 .spill button:disabled { opacity: .35; cursor: default; }
 .spill button.armed, .spill button.armed:hover:not(:disabled) { background: #b3261e; color: #fff; }   /* a delete that needs a second click */
 .spill svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -921,9 +922,9 @@ html.slides .unit.chopen.cur, html.printing.print-slides .unit.chopen { display:
 .unit.chopen .co-secs a:hover { border-color: var(--pc); text-decoration: underline; }
 .unit.chopen .co-secs .off { opacity: .55; }
 /* phones and tablets held upright: the bottom or top pill wraps onto two rows so every control stays on screen */
-@media (max-width: 830px) { html.slides .spill.dock-b, html.slides .spill.dock-t { flex-wrap: wrap; justify-content: center; row-gap: 2px; border-radius: 20px; width: max-content; } html.slides .spill.dock-b .psep, html.slides .spill.dock-t .psep { display: none; } }
-@media (max-height: 775px) { html.slides .spill:is(.dock-l, .dock-r) :is([data-p="hl"], [data-p="hlst"], [data-p="clr"]) { display: none; } }
-@media (max-height: 680px) { html.slides .spill:is(.dock-l, .dock-r) :is([data-p="er"], [data-p="laser"]) { display: none; } }
+@media (max-width: 900px) { html.slides .spill.dock-b, html.slides .spill.dock-t { flex-wrap: wrap; justify-content: center; row-gap: 2px; border-radius: 20px; width: max-content; } html.slides .spill.dock-b .psep, html.slides .spill.dock-t .psep { display: none; } }
+@media (max-height: 808px) { html.slides .spill:is(.dock-l, .dock-r) :is([data-p="hl"], [data-p="hlst"], [data-p="clr"]) { display: none; } }
+@media (max-height: 712px) { html.slides .spill:is(.dock-l, .dock-r) :is([data-p="er"], [data-p="laser"]) { display: none; } }
 @media (max-width: 640px) { html.slides .spill .pinks :is([data-p="hl"], [data-p="hlst"], [data-p="clr"]) { display: none; } .spill button { width: 30px; height: 30px; }
   html:not(.slides) .spill [data-p="full"] { display: none; } html:not(.slides) .spill:is(.dock-b, .dock-t) .pgrip { display: none; } }
 /* deck navigation: edge arrows, contents drawer, progress bar, immersive fullscreen */
@@ -998,7 +999,7 @@ html.slides.fs .chap { border-radius: 0; box-shadow: none; }
 /* ---------- ink ---------- */
 .unit > .ink-layer { grid-column: auto; grid-row: auto; }
 html.slides .ink-layer { max-width: 100%; max-height: 100%; }
-.ink-layer { position: absolute; left: 0; top: 0; max-width: 100%; pointer-events: none; z-index: 5; touch-action: auto; }
+.ink-layer { position: absolute; left: 0; top: 0; pointer-events: none;   /* in the notes it reaches over the margins (sizeLayer in ink.js) */ z-index: 5; touch-action: auto; }
 html.inking .ink-layer { pointer-events: auto; touch-action: none; cursor: crosshair; }
 html[data-ink-tool="eraser"] .ink-layer { cursor: cell; }
 html[data-ink-tool="laser"] .ink-layer { cursor: none; }
@@ -1478,6 +1479,7 @@ html.slides .exercise .solution pre { max-height: 8em; overflow: auto; }
    exactly as they will print and can shrink each one to fit its page (printFit). Printed slides fill a 16:9 page
    (254 x 142.875 mm = 960 x 540 CSS px, no margin, set by preparePrint), one slide per page. */
 html.printing .chap { width: 680px !important; max-width: 680px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }   /* card fills print even with the dialog's Background graphics off */
+html.printing.print-margins .chap { width: var(--print-w) !important; margin-left: var(--print-l) !important; margin-right: 0 !important; }   /* notes with ink in the margins: a narrower column, so the ink fits the paper */
 html.printing.print-slides .chap { width: 960px !important; max-width: 960px; font-size: 16.5px; height: auto !important; overflow: visible !important; border-top: 0 !important; border-radius: 0 !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; }
 html.printing.print-slides .unit { display: grid !important; position: relative !important; inset: auto !important; box-sizing: border-box; width: 960px; height: 540px; margin: 0 !important; overflow: hidden; padding: calc(1.8em * var(--fk, 1)) calc(2.6em * var(--fk, 1)) calc(2.2em * var(--fk, 1)); break-after: page; break-inside: avoid; border-top: .45em solid var(--maroon); grid-template-columns: minmax(0, 1fr); align-content: start; }
 /* rows take their content's height, so a block that would scroll on screen (a code cell) counts as overflow and is fitted */
@@ -2031,7 +2033,7 @@ ready: [ ..., '4.11' ]</pre>
 
 &lt;section class="unit" data-id="c04-s11-idea" data-title="Short slide title"&gt;
   &lt;h3 class="sub"&gt;Subsection heading&lt;/h3&gt;
-  &lt;p class="f"&gt;Shown in notes; revealed step by step in slides.&lt;/p&gt;
+  &lt;p class="f"&gt;Shown in notes; in slides revealed one at a time when step-by-step reveal is on.&lt;/p&gt;
   &lt;p class="notes-only"&gt;Only in the notes.&lt;/p&gt;
   &lt;aside class="aside"&gt;Margin note (notes only).&lt;/aside&gt;
   &lt;div class="speaker"&gt;Speaker notes for slide mode.&lt;/div&gt;
@@ -2089,13 +2091,13 @@ ready: [ ..., '4.11' ]</pre>
 <div class="spill dock-b" id="sPill" role="toolbar" aria-label="Page and pen controls" hidden>
   <span class="pgrip" id="pGrip" title="Drag to move the toolbar to another edge" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="6" r="1.3"/><circle cx="15" cy="6" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="18" r="1.3"/><circle cx="15" cy="18" r="1.3"/></svg></span>  <button data-p="prev" aria-label="Previous slide" title="Previous (←)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span class="pn" id="pNum" role="button" tabindex="0" title="Type a slide number to jump to it">1 / 1</span><button data-p="next" aria-label="Next slide" title="Next (→)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
   <span class="psep"></span>
-  <button data-p="toc" aria-label="Contents" title="Contents (M)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><button data-p="over" class="sonly" aria-label="All slides" title="All slides (O)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg></button><button data-p="notes" class="sonly" aria-label="Speaker notes" aria-pressed="false" title="Speaker notes (N)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg></button>
+  <button data-p="toc" aria-label="Contents" title="Contents (M)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><button data-p="over" class="sonly" aria-label="All slides" title="All slides (O)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg></button><button data-p="notes" class="sonly" aria-label="Speaker notes" aria-pressed="false" title="Speaker notes (N)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg></button><button data-p="steps" class="sonly" aria-label="Reveal step by step" aria-pressed="false" title="Reveal step by step: off"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19h5v-5h5V9h5V4h3"/></svg></button>
   <span class="psep"></span>
   <button data-p="wb" class="sonly" aria-label="Add a blank page to draw on" title="Add a blank page to draw on (A)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M12 10v6M9 13h6"/></svg></button><button data-p="wbdel" class="pwbdel sonly" aria-label="Delete this blank page" title="Delete this blank page" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M9 13h6"/></svg></button><button data-p="pen" aria-label="Pen" aria-pressed="false" title="Pen (P)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button><span class="pinks"><button data-p="penst" class="pst" aria-label="Pen color and thickness" aria-haspopup="true" aria-expanded="false" title="Pen color and thickness"><i></i></button><button data-p="hl" aria-label="Highlighter" aria-pressed="false" title="Highlighter (H)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l-6 6v3h3l6-6"/><path d="M22 6l-4-4-9 9 4 4z"/></svg></button><button data-p="hlst" class="pst" aria-label="Highlighter color and thickness" aria-haspopup="true" aria-expanded="false" title="Highlighter color and thickness"><i></i></button><button data-p="er" aria-label="Eraser" aria-pressed="false" title="Eraser (E)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 20H8l-5-5 10-10 8 8-5 5"/><path d="M6 12l6 6"/></svg></button><button data-p="laser" aria-label="Laser pointer" aria-pressed="false" title="Laser pointer (X)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 19.5l5-5" stroke-width="5.5"/><path d="M13.2 10.8l2.6-2.6"/><circle cx="19" cy="5" r="3" fill="#ff2020" stroke="none"/></svg></button><button data-p="undo" aria-label="Undo" title="Undo (Z)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/></svg></button><button data-p="clr" aria-label="Clear ink on this slide" title="Clear ink (C)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/></svg></button></span>
   <span class="psep"></span>
   <button data-p="bar" class="sonly" aria-label="Show the top bar" title="Show the top bar (section menu, Notes, Share, Print)" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/><path d="M9 14l3 2.5 3-2.5"/></svg></button><button data-p="ask" aria-label="Ask or comment on this slide" title="Ask or comment on this slide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z"/></svg></button><button data-p="theme" class="ptheme" aria-label="Switch to dark theme" title="Switch to dark theme (D)"><svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg></button><button data-p="slidesview" class="nonly" aria-label="Show as slides" title="Show as slides"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8 20h8"/></svg></button><button data-p="notesview" class="sonly" aria-label="Back to the notes" title="Back to the notes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5z"/><path d="M12 6.5v13"/></svg></button><button data-p="full" aria-label="Full screen" title="Full screen (F)"><svg class="fs-in" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><svg class="fs-out" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button><button data-p="more" aria-label="More" aria-expanded="false" title="More"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
   <div class="pmenu pstyle" id="pStyle" role="group" hidden></div>
-  <div class="pmenu" id="pMenu" hidden><button data-m="top" class="nonly">Back to the top</button><button data-m="wbdel" class="sonly" hidden>Delete this blank page</button><button data-m="wbdelall" class="sonly" hidden>Delete all added blank pages</button><button data-m="blank" class="sonly">Blank screen (B)</button><button data-m="white" class="sonly">White screen (W)</button><button data-m="spot" class="sonly">Spotlight (L)</button><button data-m="timer" class="sonly">2-minute timer (T)</button><button data-m="steps" class="sonly" aria-pressed="true">Reveal step by step: on</button><button data-m="share">Share a link…</button><button data-m="print">Print or save…</button><div class="pdock" role="group" aria-label="Toolbar position"><span>Toolbar</span><button data-d="b" aria-label="Toolbar at the bottom">Bottom</button><button data-d="t" aria-label="Toolbar at the top">Top</button><button data-d="l" aria-label="Toolbar on the left">Left</button><button data-d="r" aria-label="Toolbar on the right">Right</button></div></div>
+  <div class="pmenu" id="pMenu" hidden><button data-m="top" class="nonly">Back to the top</button><button data-m="wbdel" class="sonly" hidden>Delete this blank page</button><button data-m="wbdelall" class="sonly" hidden>Delete all added blank pages</button><button data-m="blank" class="sonly">Blank screen (B)</button><button data-m="white" class="sonly">White screen (W)</button><button data-m="spot" class="sonly">Spotlight (L)</button><button data-m="timer" class="sonly">2-minute timer (T)</button><button data-m="share">Share a link…</button><button data-m="print">Print or save…</button><div class="pdock" role="group" aria-label="Toolbar position"><span>Toolbar</span><button data-d="b" aria-label="Toolbar at the bottom">Bottom</button><button data-d="t" aria-label="Toolbar at the top">Top</button><button data-d="l" aria-label="Toolbar on the left">Left</button><button data-d="r" aria-label="Toolbar on the right">Right</button></div></div>
 </div>
 
 <div class="search" id="search" hidden><div class="search-box" role="dialog" aria-label="Search"><input id="searchIn" type="search" placeholder="Search lectures, terms, code…" aria-label="Search"><div class="search-res" id="searchRes"></div></div></div>
@@ -2104,7 +2106,7 @@ ready: [ ..., '4.11' ]</pre>
 <div class="spot" id="spot" hidden></div>
 <div class="timer" id="timer" hidden title="Click to stop"></div>
 
-<script>window.SITE_VERSION = "202612232213";</script>
+<script>window.SITE_VERSION = "202612232230";</script>
 <script>
 /* New-version check. GitHub Pages lets browsers keep this page for 10 minutes, so right after a publish a visit
    can still load the old version. publish-site.sh writes version.json; it is fetched past every cache. If it is
@@ -2146,18 +2148,18 @@ ready: [ ..., '4.11' ]</pre>
   });
 })();
 </script>
-<script src="js/gd-lib.js?v=202612232213"></script>
-<script src="js/ink-shapes.js?v=202612232213"></script>
-<script src="js/ink.js?v=202612232213"></script>
-<script src="js/icons-data.js?v=202612232213"></script>
-<script src="js/code.js?v=202612232213"></script>
-<script src="js/widgets-gd.js?v=202612232213"></script>
-<script src="js/practice.js?v=202612232213"></script>
-<script src="js/sims.js?v=202612232213"></script>
-<script src="js/logo-data.js?v=202612232213"></script>
-<script src="js/logos.js?v=202612232213"></script>
-<script src="js/feedback.js?v=202612232213"></script>
-<script src="js/course-plan.js?v=202612232213"></script>
-<script src="js/app.js?v=202612232213"></script>
-<script src="js/home-inside.js?v=202612232213"></script>
+<script src="js/gd-lib.js?v=202612232230"></script>
+<script src="js/ink-shapes.js?v=202612232230"></script>
+<script src="js/ink.js?v=202612232230"></script>
+<script src="js/icons-data.js?v=202612232230"></script>
+<script src="js/code.js?v=202612232230"></script>
+<script src="js/widgets-gd.js?v=202612232230"></script>
+<script src="js/practice.js?v=202612232230"></script>
+<script src="js/sims.js?v=202612232230"></script>
+<script src="js/logo-data.js?v=202612232230"></script>
+<script src="js/logos.js?v=202612232230"></script>
+<script src="js/feedback.js?v=202612232230"></script>
+<script src="js/course-plan.js?v=202612232230"></script>
+<script src="js/app.js?v=202612232230"></script>
+<script src="js/home-inside.js?v=202612232230"></script>
 </body></html>
