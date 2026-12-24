@@ -106,16 +106,17 @@
   }
   const put = blob => { if (!navigator.clipboard || !window.ClipboardItem) return Promise.reject(new Error('no clipboard')); return navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); };
   // Called while the box is let go: Safari allows the clipboard only during the action itself, so it is given the promise of a picture.
-  async function take(box, name) {
+  async function take(box, name, got, where) {
     closeCard();
     const work = picture(box), sent = put(work).then(() => true, () => false);
     showCard('<p>Copying…</p>');
     let blob; try { blob = await work; } catch (e) { console.warn('Copy part of the page:', e); showCard('<p>This part could not be copied.</p><button type="button" data-s="x">Close</button>', 6000); return; }
+    got(blob, box.w, box.h);
     let done = await sent;
     if (!done) done = await put(Promise.resolve(blob)).then(() => true, () => false);
     if (url) URL.revokeObjectURL(url); url = URL.createObjectURL(blob);
     const show = ok => {
-      showCard(`<img alt="The part you picked" src="${url}"><p><b>${ok ? 'Copied as a picture' : 'Your picture is ready'}</b>${ok ? 'Paste it into any document, slide or message.' : 'This browser asks for one more click.'}</p><div>${ok ? '' : '<button type="button" data-s="copy" class="on">Copy</button>'}<a download="${name}.png" href="${url}">Save picture</a><button type="button" data-s="x">Close</button></div>`, ok ? 7000 : 0);
+      showCard(`<img alt="The part you picked" src="${url}"><p><b>${ok ? 'Copied as a picture' : 'Your picture is ready'}</b>${ok ? 'Paste it into any document or message.' : 'To paste it into other programs, this browser asks for one more click.'}${where}</p><div>${ok ? '' : '<button type="button" data-s="copy" class="on">Copy</button>'}<a download="${name}.png" href="${url}">Save picture</a><button type="button" data-s="x">Close</button></div>`, ok ? 7000 : 0);
       const c = card.querySelector('[data-s="copy"]');
       if (c) c.onclick = () => put(Promise.resolve(blob)).then(() => show(true), () => { card.querySelector('p').innerHTML = '<b>Copying is blocked here</b>Save the picture instead.'; c.remove(); });
     };
@@ -124,7 +125,7 @@
 
   /* ---------- picking the part ---------- */
   let layer = null, stop = () => {};
-  function start({ whole, wholeName = 'Everything on screen', name = 'picture', onEnd = () => {} } = {}) {
+  function start({ whole, wholeName = 'Everything on screen', name = 'picture', onEnd = () => {}, onPicture = () => {}, where = '' } = {}) {   // onPicture(blob, w, h): it is ready; where = how to paste it on these pages
     if (layer) { stop(); return; }
     closeCard(); fonts();   // fetched while the box is being drawn
     layer = document.createElement('div'); layer.className = 'snip';
@@ -139,7 +140,7 @@
       else if (e.key !== 'Tab' && e.key !== 'Enter' && e.key !== ' ') e.stopPropagation();
     };
     stop = () => { if (!layer) return; layer.remove(); layer = null; window.removeEventListener('keydown', key, true); window.removeEventListener('resize', stop); onEnd(); };
-    const finish = b => { stop(); take(b, name); };
+    const finish = b => { stop(); take(b, name, onPicture, where); };
     const all = () => { const r = whole && whole.getBoundingClientRect(), x = r ? Math.max(0, r.left) : 0, y = r ? Math.max(0, r.top) : 0; finish({ x, y, w: (r ? Math.min(innerWidth, r.right) : innerWidth) - x, h: (r ? Math.min(innerHeight, r.bottom) : innerHeight) - y }); };
     window.addEventListener('keydown', key, true); window.addEventListener('resize', stop);
     hint.addEventListener('pointerdown', e => e.stopPropagation());

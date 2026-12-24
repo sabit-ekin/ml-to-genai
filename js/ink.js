@@ -236,7 +236,7 @@
     return pat;
   }
   // Strokes painted at their tip while they are drawn: see-through ones and dashed or dotted ones. (The solid pen just adds its new pieces.)
-  const byTip = s => !s.sh && !s.poly && (s.tool === 'pencil' || onePath(s));
+  const byTip = s => !s.sh && !s.poly && !s.img && (s.tool === 'pencil' || onePath(s));
   // What painting a stroke needs, in px of a unit W px wide: the box around it, the points along it (S), and a pencil's
   // outlines (coats) or the path of a line of one width. Kept until the stroke changes; one that got longer is only extended.
   const made = new WeakMap();
@@ -446,7 +446,24 @@
     ctx.lineDashOffset = (s.off || 0) * W;
   }
   const pieceCount = p => (p.length < 2 ? 0 : p.length === 2 ? 1 : p.length);
+  /* A pasted picture is a mark { tool: 'pic', img, w: 0, pts }: the points go around its corners, from the top left back to it, so it
+     moves, grows and turns like a line. The eraser and the styles leave it alone. The picture itself is kept by js/ink-pics.js. */
+  const PICS = window.InkPics;
+  function drawPic(ctx, s, W) {
+    const [a, b, c, d] = s.pts, im = PICS.get(s.img);
+    ctx.save();
+    if (im) {
+      const w = im.naturalWidth / W, h = im.naturalHeight / W;
+      ctx.transform((b[0] - a[0]) / w, (b[1] - a[1]) / w, (d[0] - a[0]) / h, (d[1] - a[1]) / h, a[0] * W, a[1] * W);
+      ctx.imageSmoothingQuality = 'high'; ctx.drawImage(im, 0, 0);
+    } else {   // still being read, or drawn in another browser
+      ctx.strokeStyle = css('--ink-2'); ctx.lineWidth = 1; ctx.setLineDash([5, 5]); ctx.beginPath();
+      [a, b, c, d].forEach(p => ctx.lineTo(p[0] * W, p[1] * W)); ctx.closePath(); ctx.stroke();
+    }
+    ctx.restore();
+  }
   function drawStroke(ctx, s, W, spot) {
+    if (s.img) { drawPic(ctx, s, W); return; }
     ctx.save();
     ctx.strokeStyle = css(s.color);
     if (s.tool === 'hl') ctx.globalAlpha = 0.35;
@@ -567,7 +584,8 @@
     const { mode, width } = state.style.er, list = strokes(L.unit), key = keyOf(L.unit), eps = 0.25 / L.w, next = [];
     let changed = false;
     list.forEach(s => {
-      const p = s.pts, r = width / 2 / L.w;   // plus half the line's width: the ends left over are round, so the ink itself stops at the eraser's edge
+      if (s.img) { next.push(s); return; }
+      const p = s.pts, r = width / 2 / L.w;  // plus half the line's width: the ends left over are round, so the ink itself stops at the eraser's edge
       let hit = p.length === 1 && Math.hypot(x - p[0][0], y - p[0][1]) < r + halfAt(s, p[0]) - eps;
       for (let k = 1; !hit && k < p.length; k++) hit = segDist(x, y, p[k - 1], p[k]) < r + Math.max(halfAt(s, p[k - 1]), halfAt(s, p[k])) - eps;
       if (!hit) { next.push(s); return; }
@@ -618,7 +636,7 @@
      (state.onSelect). In the notes a pick may cover several subsections, so it is worked out in window px. Each action works
      on copies of the strokes and is one undo ('clear', which puts whole lists back). */
   let group = null;   // { list: [{ L, key, s }] }
-  let clip = null;    // copied marks: { list, box, w, n }, in the unit widths of the layer they came from
+  let clip = null;    // copied marks: { list, box, w, n, t }, in the unit widths of the layer they came from; or a picture: { pic: { id, w, h, nw, nh }, n, t }
   const PAD = 7;
   const isGrouped = s => !!group && group.list.some(g => g.s === s);
   // Window px of a point in unit widths: x + k * p[0], y + k * p[1].
@@ -649,6 +667,7 @@
     return b;
   }
   const groupBox = () => { const b = boundsOf(group.list); return [b[0] - PAD, b[1] - PAD, b[2] + PAD, b[3] + PAD]; };
+  const inPoly = (loop, x, y) => { let c = false; for (let i = 0, j = loop.length - 1; i < loop.length; j = i++) { const a = loop[i], b = loop[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
   // The mark at a point of the window: the topmost, but a highlight only when no line is there.
   function markAt(p, slack) {
     let hl = null;
@@ -656,7 +675,7 @@
       const m = mapOf(L), x = (p[0] - m.x) / m.k, y = (p[1] - m.y) / m.k, list = strokes(L.unit);
       for (let i = list.length - 1; i >= 0; i--) {
         const s = list[i], q = s.pts, r = slack / m.k;
-        let hit = q.length === 1 && Math.hypot(x - q[0][0], y - q[0][1]) < r + halfAt(s, q[0]);
+        let hit = s.img ? inPoly(q, x, y) : q.length === 1 && Math.hypot(x - q[0][0], y - q[0][1]) < r + halfAt(s, q[0]);
         for (let k = 1; !hit && k < q.length; k++) hit = segDist(x, y, q[k - 1], q[k]) < r + Math.max(halfAt(s, q[k - 1]), halfAt(s, q[k]));
         if (!hit) continue;
         const g = { L, key: keyOf(L.unit), s };
@@ -668,7 +687,7 @@
   }
   // The marks of which at least half lies inside a loop, a list of points in window px.
   function marksIn(loop) {
-    const inside = (x, y) => { let c = false; for (let i = 0, j = loop.length - 1; i < loop.length; j = i++) { const a = loop[i], b = loop[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+    const inside = (x, y) => inPoly(loop, x, y);
     const xs = loop.map(p => p[0]), ys = loop.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), out = [];
     state.layers.filter(shown).forEach(L => {
       const m = mapOf(L);
@@ -702,7 +721,7 @@
     const same = v => (v.every(x => x === v[0]) ? v[0] : ''), of = (n, l) => l.length && {
       n: l.length, kind: n, color: same(l.map(g => g.s.color)), dash: same(l.map(g => g.s.dash || 'solid')), width: same(l.map(g => Math.round(g.s.w * g.L.w * 2) / 2))
     };
-    const lines = group.list.filter(g => g.s.tool !== 'hl'), b = groupBox();
+    const lines = group.list.filter(g => g.s.tool !== 'hl' && !g.s.img), b = groupBox();
     return { n: group.list.length, box: b, lone: !!lone(), line: of(lines.every(g => g.s.tool === 'pencil') ? 'pencil' : 'pen', lines), hl: of('hl', group.list.filter(g => g.s.tool === 'hl')) };
   }
   // Before a change: keep the lists as they are for undo, and put copies of the picked strokes in new lists.
@@ -743,7 +762,7 @@
     const L = group.list[0].L, n = mapOf(L), b = boundsOf(group.list);
     clip = {
       list: group.list.map(g => { const m = mapOf(g.L), f = m.k / n.k, s = moved(g.s, [0, 0], f, 0, [(m.x - n.x) / n.k, (m.y - n.y) / n.k]); s.w = g.s.w * f; return s; }),
-      box: [(b[0] - n.x) / n.k, (b[1] - n.y) / n.k, (b[2] - n.x) / n.k, (b[3] - n.y) / n.k], key: keyOf(L.unit), n: 0
+      box: [(b[0] - n.x) / n.k, (b[1] - n.y) / n.k, (b[2] - n.x) / n.k, (b[3] - n.y) / n.k], key: keyOf(L.unit), n: 0, t: Date.now()
     };
     return clip.list.length;
   }
@@ -763,19 +782,34 @@
     addMarks(group.list.map(g => ({ L: g.L, s: moved(g.s, [0, 0], 1, 0, [18 / g.L.w, 18 / g.L.w]) })));
     return n;
   }
-  // Paste around a point of the window; without one, on a slide where the marks were on theirs, in the notes in the middle of the window.
+  // A picture is copied, to be pasted w by h px large (without a size: as sharp as this screen is). -> is it kept when the page is closed?
+  async function hold(blob, w, h) {
+    const p = await PICS.add(blob), dpr = Math.max(1, window.devicePixelRatio || 1), was = clip && clip.pic;
+    // the same picture back from the clipboard: it has a size already
+    if (!w && was && was.nw === p.w && was.nh === p.h) { w = was.w; h = was.h; }
+    clip = { pic: { id: p.id, w: w || p.w / dpr, h: h || p.h / dpr, nw: p.w, nh: p.h }, n: 0, t: Date.now() };
+    return p.kept;
+  }
+  // Paste around a point of the window; without one, on a slide where the marks were on theirs, in the notes in the middle of the
+  // window. A picture goes in the middle of the slide or window, no larger than fits there.
   function paste(at) {
     if (!clip) return 0;
-    const onSlide = document.documentElement.classList.contains('slides'), b = clip.box;
+    const onSlide = document.documentElement.classList.contains('slides'), pic = clip.pic;
+    let b = clip.box, list = clip.list;
     const L = onSlide ? state.layers.find(l => shown(l) && l.unit.classList.contains('cur')) || state.layers.find(shown) : layerAt(at ? at[1] : innerHeight / 2) || state.layers.find(shown);
     if (!L) return 0;
     const m = mapOf(L), step = 18 / L.w * (clip.key === keyOf(L.unit) ? clip.n + 1 : clip.n), H = L.h / L.w;
     let d = [step, step];
-    if (at || !onSlide) { const q = at || [m.x + m.k / 2, innerHeight / 2]; d = [(q[0] - m.x) / m.k - (b[0] + b[2]) / 2, (q[1] - m.y) / m.k - (b[1] + b[3]) / 2]; if (!at) d = d.map(v => v + 18 / L.w * clip.n); }
+    if (pic) {
+      const f = Math.min(1, 0.9 * m.k / pic.w, (onSlide ? 0.8 * H * m.k : 0.7 * innerHeight) / pic.h) / m.k, w = r5(pic.w * f), h = r5(pic.h * f);
+      b = [0, 0, w, h]; list = [{ tool: 'pic', color: '', w: 0, img: pic.id, pts: [[0, 0], [w, 0], [w, h], [0, h], [0, 0]] }];
+    }
+    if (at || !onSlide || pic) { const q = at || [m.x + m.k / 2, onSlide ? m.y + H * m.k / 2 : innerHeight / 2]; d = [(q[0] - m.x) / m.k - (b[0] + b[2]) / 2, (q[1] - m.y) / m.k - (b[1] + b[3]) / 2]; if (!at) d = d.map(v => v + 18 / L.w * clip.n); }
     if (onSlide) d = [Math.max(-b[0], Math.min(1 - b[2], d[0])), Math.max(-b[1], Math.min(H - b[3], d[1]))];   // whole on the slide
+    else { const side = x => (x - m.x) / m.k; d[0] = Math.max(side(8) - b[0], Math.min(side(document.documentElement.clientWidth - 8) - b[2], d[0])); }   // and in the notes within the window
     clip.n++;
-    addMarks(clip.list.map(s => ({ L, s: moved(s, [0, 0], 1, 0, d) })));
-    return clip.list.length;
+    addMarks(list.map(s => ({ L, s: moved(s, [0, 0], 1, 0, d) })));
+    return list.length;
   }
   function selectAll() {
     const onSlide = document.documentElement.classList.contains('slides');
@@ -786,7 +820,7 @@
     if (!group) return;
     fork();
     group.list.forEach(g => {
-      if ((g.s.tool === 'hl') !== (kind === 'hl')) return;
+      if (g.s.img || (g.s.tool === 'hl') !== (kind === 'hl')) return;
       if (v.color) g.s.color = v.color;
       if (v.width) g.s.w = v.width / g.L.w;
       if (v.dash != null) { if (v.dash) g.s.dash = v.dash; else delete g.s.dash; }
@@ -1273,6 +1307,8 @@
     attach(units) {
       state.layers = state.layers.filter(L => L.unit.isConnected);
       units.forEach(attach);
+      // their pictures, also those of the other view: printing changes to it and does not wait
+      PICS.load([].concat(...units.map(u => ['notes:', 'slides:'].map(m => state.store[m + u.dataset.id] || [])).flat()).filter(s => s.img).map(s => s.img));
     },
     configure(opts) { Object.assign(state, opts || {}); },
     redrawAll, setTool, undo, redo, clear, count,
@@ -1294,6 +1330,9 @@
     canUndo: () => state.undo.length > 0,
     canRedo: () => state.redo.length > 0,
     // The marks picked with the select tool. info() is what state.onSelect gets: null when none are. The rest return how many marks they acted on.
-    marks: { info: selInfo, copy: copyGroup, cut: () => (copyGroup(), removeGroup()), remove: removeGroup, duplicate, paste, all: selectAll, style: restyle, held: () => (clip ? clip.list.length : 0) }
+    marks: { info: selInfo, copy: copyGroup, cut: () => (copyGroup(), removeGroup()), remove: removeGroup, duplicate, paste, all: selectAll, style: restyle, held: () => (!clip ? 0 : clip.pic ? 1 : clip.list.length),
+      heldAt: () => (clip ? clip.t : 0), hold }   // heldAt = when it was copied
   };
+  let soon = 0;
+  PICS.onReady = () => { if (!soon) soon = requestAnimationFrame(() => { soon = 0; redrawAll(); }); };
 })();
