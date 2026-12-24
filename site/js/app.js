@@ -1057,7 +1057,8 @@
   let liveT = null;
   document.addEventListener('mousemove', e => {
     if (!slides) return;
-    root.classList.add('mouse-live'); clearTimeout(liveT); liveT = setTimeout(() => root.classList.remove('mouse-live'), 2200);
+    if (!root.classList.contains('mouse-live')) root.classList.add('mouse-live');   // adding it again would count as a change of theme (GD.onTheme) and repaint everything
+    clearTimeout(liveT); liveT = setTimeout(() => root.classList.remove('mouse-live'), 2200);
     // (not while the pointer is in the bar or one of its menus, which reach below it)
     if (slides) { const bar = document.querySelector('.lecbar'); if (e.clientY < 30) bar.classList.add('peek'); else if (!bar.classList.contains('pin') && e.clientY > bar.offsetHeight + 30 && !(e.target.closest && e.target.closest('.lecbar'))) { bar.classList.remove('peek'); syncPill(); } }
   });
@@ -2242,7 +2243,7 @@
     }
     q('pen').setAttribute('aria-pressed', String(t === 'pen')); q('pencil').setAttribute('aria-pressed', String(t === 'pencil')); pill.classList.toggle('w-pencil', Ink.writer === 'pencil'); q('hl').setAttribute('aria-pressed', String(t === 'hl')); q('er').setAttribute('aria-pressed', String(t === 'eraser')); q('laser').setAttribute('aria-pressed', String(t === 'laser')); q('sel').setAttribute('aria-pressed', String(t === 'select'));
     name(q('er'), 'Eraser', t === 'eraser' ? 'Click again for the eraser’s size, or to erase whole strokes' : 'Eraser (E)');
-    q('undo').disabled = !Ink.canUndo();
+    q('undo').disabled = !Ink.canUndo(); q('redo').disabled = !Ink.canRedo();
     if (q('bar')) q('bar').setAttribute('aria-pressed', String(document.querySelector('.lecbar').classList.contains('peek')));
     q('steps').setAttribute('aria-pressed', String(stepReveal)); name(q('steps'), 'Reveal step by step', 'Reveal step by step: ' + (stepReveal ? 'on' : 'off'));
     q('notes').setAttribute('aria-pressed', $('sNotes').getAttribute('aria-pressed'));
@@ -2268,9 +2269,9 @@
   // In the notes: .fold when all the buttons do not fit in one row (or column); then the writing tools show only while in use (.tools).
   function layoutPill() {
     const pill = $('sPill'), room = innerHeight - (parseFloat(root.style.getPropertyValue('--topbars')) || 120);
-    const want = pill.dataset.dock || 'b', at = 'lr'.includes(want) && (slides ? innerHeight < 674 : room < 494) ? 'b' : want;   // no room for a column
+    const want = pill.dataset.dock || 'b', at = 'lr'.includes(want) && (slides ? innerHeight < 674 : room < 528) ? 'b' : want;   // no room for a column
     DOCKS.forEach(x => pill.classList.toggle('dock-' + x, x === at));
-    pill.classList.toggle('fold', !slides && ('lr'.includes(at) ? room < 710 : innerWidth - (navDocked() ? 310 : 0) < 778));
+    pill.classList.toggle('fold', !slides && ('lr'.includes(at) ? room < 744 : innerWidth - (navDocked() ? 310 : 0) < 812));
     pill.classList.toggle('tools', !!Ink.tool);
   }
   function setDock(d) {
@@ -2312,7 +2313,7 @@
     wb: () => addWhiteboard(), wbdel: () => confirmClick(q2('wbdel'), Ink.count([units[cur]]) > 0, '', removeWhiteboard), hl: () => toggleTool('hl'), er: () => {   // first click: the eraser; second: its options; third: put away
       const open = !pstyle.hidden && pstyle.dataset.for === 'er';
       if (Ink.tool !== 'eraser') { openStyle(null); Ink.setTool('eraser'); } else if (open) { openStyle(null); Ink.setTool(null); } else openStyle('er');
-    }, sel: () => toggleTool('select'), laser: () => toggleTool('laser'), undo: () => Ink.undo(), clr: clearInk, full: () => $('sFull').click(), theme: () => toggleTheme(), slidesview: () => $('mSlides').click(), notesview: () => { location.hash = $('mNotes').getAttribute('href'); },
+    }, sel: () => toggleTool('select'), laser: () => toggleTool('laser'), undo: () => Ink.undo(), redo: () => Ink.redo(), clr: clearInk, full: () => $('sFull').click(), theme: () => toggleTheme(), slidesview: () => $('mSlides').click(), notesview: () => { location.hash = $('mNotes').getAttribute('href'); },
     more: () => { pmenu.hidden = !pmenu.hidden; pill.querySelector('[data-p="more"]').setAttribute('aria-expanded', String(!pmenu.hidden)); },
     // the slide's own question thread (the same one as its "Ask or comment" button in the notes); an added blank page uses the slide before it
     bar: () => { const b = document.querySelector('.lecbar'); const on = !b.classList.contains('peek'); b.classList.toggle('peek', on); b.classList.toggle('pin', on); if (!on) closeMenus(); },
@@ -2407,7 +2408,7 @@
     const k = e.key;
     if (k === '/' && !e.metaKey && !e.ctrlKey) { e.preventDefault(); openSearch(); return; }
     if (view !== 'lecture') return;
-    if ((e.metaKey || e.ctrlKey) && (k === 'z' || k === 'Z')) { e.preventDefault(); Ink.undo(); return; }
+    if ((e.metaKey || e.ctrlKey) && /^[zy]$/i.test(k)) { e.preventDefault(); if (e.shiftKey || /y/i.test(k)) Ink.redo(); else Ink.undo(); return; }
     // the marks picked with the select tool; the browser keeps these keys when none are, or when text is selected
     const picked = Ink.tool === 'select' && MARKS.info(), low = k.toLowerCase();
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && Ink.tool && String(getSelection()) === '') {
@@ -2443,6 +2444,7 @@
     else if (k === 'e' || k === 'E') toggleTool('eraser');
     else if (k === 's' || k === 'S') toggleTool('select');
     else if (k === 'x' || k === 'X') toggleTool('laser');
+    else if (k === 'y' || k === 'Y') Ink.redo();
     else if (k === 'z' || k === 'Z') Ink.undo();
     else if (k === 'c' || k === 'C') clearInk();
     else if (k === 'Escape') { if (!blank.hidden) blank.hidden = true; else if (!spot.hidden) spot.hidden = true; else if (Ink.deselect()) return; else if (Ink.tool) Ink.setTool(null); }
