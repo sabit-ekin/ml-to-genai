@@ -1,6 +1,6 @@
 /* The site tour (instructor, Dec 2026): eight short steps on the real pages for someone new here, about a minute.
-   It is offered once, in a small card that blocks nothing, and only to a browser with no trace of an earlier visit; the
-   home page and the menu keep a link to it, and the address …/#tour starts it. While it runs nothing counts as read
+   It is offered once, in a small card that blocks nothing, and only to a browser with no trace of an earlier visit; anyone
+   can take it again from "New here?" in the header, the slides' ••• menu and the home page, or the address …/#tour. While it runs nothing counts as read
    and "last opened" stays as it was (Tour.on, asked in app.js). At the end the visitor is back where they started.
    Loaded before app.js, which records the visit as soon as it opens a section. */
 (function () {
@@ -28,7 +28,7 @@
     { hash: 'playgrounds', title: 'Playgrounds', at: () => [...document.querySelectorAll('#pgGrid > *, #pgGrid a')].filter(seen).slice(0, innerWidth < 700 ? 1 : 3),
       text: 'These are full-page labs. Choose the data and the methods, train a model, and click anything to see why it came out that way.' },
     { hash: 'playgrounds', title: 'Stuck? Ask', at: '#v-playgrounds .fb-btn',
-      text: 'This button is on every page and next to each part of the notes. Your question is attached to that exact place. That is the whole tour; you can take it again from the home page.' }
+      text: 'This button is on every page and next to each part of the notes. Your question is attached to that exact place. That is the whole tour. To see it again, press <b>New here?</b> or the <b>?</b> at the top of any page.' }
   ];
 
   let ui = null, at = -1, from = null, going = '', els = [], settle = 0, raf = 0, lastFocus = null, moved = false;
@@ -75,7 +75,7 @@ html.touring .tour-offer, html.slides .tour-offer, html.printing .tour-offer { d
     css();
     card = document.createElement('div');
     card.className = 'tour-offer' + (/lecture/.test(h) ? ' up' : ''); card.setAttribute('role', 'region'); card.setAttribute('aria-label', 'Site tour');
-    card.innerHTML = `<b class="t">New here?</b><p>See the notes, slides, drawing tools and labs in a one-minute tour.</p><div class="b"><button type="button" class="go">Show me around</button><button type="button" class="no">No thanks</button></div>`;
+    card.innerHTML = `<b class="t">New here?</b><p>See the notes, slides, drawing tools and labs in a one-minute tour. You can also take it later, from the top of any page.</p><div class="b"><button type="button" class="go">Show me around</button><button type="button" class="no">No thanks</button></div>`;
     $('.go', card).onclick = () => start();
     $('.no', card).onclick = closeOffer;
     document.body.appendChild(card);
