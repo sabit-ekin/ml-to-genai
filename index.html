@@ -881,6 +881,9 @@ html:not(.slides) .spill.fold.tools:is(.dock-l, .dock-r) .psep { display: none; 
 .spill .pstyle [data-w] i { width: 24px; border-radius: 99px; display: block; background: var(--c); }
 .spill .pmenu.pstyle [data-l] { width: 70px; }
 .spill .pstyle [data-l] svg { width: 48px; height: 10px; stroke: var(--c); stroke-width: 3; }
+.spill .pmenu.pstyle [data-e] { width: auto; padding: 0 12px; font: 600 13px var(--ui); white-space: nowrap; }
+.spill .pstyle.er [data-w] i { border-radius: 50%; background: none; border: 1.6px solid currentColor; }
+.spill .pmenu.pstyle.er [data-w] { width: 56px; height: 56px; }
 .spill .pstyle.hl [data-w] i { border-radius: 3px; opacity: .7; }
 .spill .pdock { white-space: nowrap; display: flex; align-items: center; gap: 2px; margin-top: 4px; padding: 6px 4px 2px; border-top: 1px solid var(--pill-sep); font: 600 12px var(--ui); }
 .spill .pdock > span { opacity: .7; margin: 0 6px 0 4px; }
@@ -1001,7 +1004,8 @@ html.slides.fs .chap { border-radius: 0; box-shadow: none; }
 html.slides .ink-layer { max-width: 100%; max-height: 100%; }
 .ink-layer { position: absolute; left: 0; top: 0; pointer-events: none;   /* in the notes it reaches over the margins (sizeLayer in ink.js) */ z-index: 5; touch-action: auto; }
 html.inking .ink-layer { pointer-events: auto; touch-action: none; cursor: crosshair; }
-html[data-ink-tool="eraser"] .ink-layer { cursor: cell; }
+html[data-ink-tool="eraser"] .ink-layer { cursor: var(--er-pointer, cell); }   /* a ring as large as the eraser (ink.js) */
+.er-ring { position: fixed; z-index: 28; pointer-events: none; box-sizing: border-box; border: 1.3px solid #222; border-radius: 50%; box-shadow: 0 0 0 1px #fff, inset 0 0 0 1px #fff; }
 html[data-ink-tool="laser"] .ink-layer { cursor: none; }
 .laser-layer { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; pointer-events: none; z-index: 28; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }

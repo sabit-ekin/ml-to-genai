@@ -12,7 +12,8 @@
   const state = {
     tool: null,          // null | 'pen' | 'hl' | 'eraser' | 'laser'
     // the last color and thickness of each, kept in this browser; width = CSS px at the current unit width
-    style: { pen: { color: '--ink-maroon', width: 2.5 }, hl: { color: '--ink-hl', width: 18 } },
+    // er: the eraser takes away the part of a stroke it passes over ('part') or the whole stroke ('whole'); width = its diameter
+    style: { pen: { color: '--ink-maroon', width: 2.5 }, hl: { color: '--ink-hl', width: 18 }, er: { mode: 'part', width: 24 } },
     store: {},           // "mode:unitId" -> [stroke]
     undo: [],
     layers: [],          // { unit, canvas, ctx }
@@ -24,6 +25,7 @@
   try {
     const v = JSON.parse(localStorage.getItem(STYLE_KEY) || '{}') || {};
     for (const t of ['pen', 'hl']) if (v[t] && /^--ink-[a-z-]+$/.test(v[t].color) && v[t].width > 0 && v[t].width < 100) state.style[t] = { color: v[t].color, width: v[t].width, dash: t === 'pen' && /^(dash|dot)$/.test(v[t].dash) ? v[t].dash : '' };
+    if (v.er && v.er.width >= 4 && v.er.width <= 100) state.style.er = { mode: v.er.mode === 'whole' ? 'whole' : 'part', width: v.er.width };
   } catch (e) { /* storage unavailable */ }
 
   try { state.store = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { state.store = {}; }
@@ -46,7 +48,7 @@
   let active = null;   // { L, id, type, cur }
   function dropActive() {   // discard the stroke under way without saving it
     const L = active && active.L, c = active && active.cur;
-    active = null;
+    active = null; ring(null);
     if (c && c.joined) strokes(L.unit).splice(c.joined.i, 0, c.joined.s);
     if (c && c.edit) Object.assign(c.s, c.before);
     if (L) redraw(L);
@@ -183,6 +185,7 @@
   function setDash(ctx, s, W) {
     const w = s.w * W, k = 0.005 * W;
     ctx.setLineDash(s.dash === 'dash' ? [1.6 * w + k, 2.4 * w + k] : s.dash === 'dot' ? [0.01, 1.6 * w + 0.7 * k] : []);
+    ctx.lineDashOffset = (s.off || 0) * W;
   }
   const pieceCount = p => (p.length < 2 ? 0 : p.length === 2 ? 1 : p.length);
   function drawStroke(ctx, s, W) {
@@ -192,10 +195,10 @@
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.strokeStyle = css(s.color);
     if (s.tool === 'hl') ctx.globalAlpha = 0.35;
-    if (s.sh) {   // straight sides and sharp corners, one width
+    if (s.sh || s.poly) {   // straight sides and sharp corners, one width
       ctx.lineWidth = s.w * W;
       const line = q => { ctx.beginPath(); q.forEach((v, i) => (i ? ctx.lineTo(v[0] * W, v[1] * W) : ctx.moveTo(v[0] * W, v[1] * W))); ctx.stroke(); };
-      if (s.dash && s.sh.h) { line(p.slice(-3)); setDash(ctx, s, W); line(p.slice(0, -3)); }   // the head of an arrow stays solid
+      if (s.dash && s.sh && s.sh.h) { line(p.slice(-3)); setDash(ctx, s, W); line(p.slice(0, -3)); }   // the head of an arrow stays solid
       else { setDash(ctx, s, W); line(p); }
     } else if (p.length === 1) {
       ctx.lineWidth = s.w * W * widthAt(p[0][2]);
@@ -230,16 +233,97 @@
     t = Math.max(0, Math.min(1, t));
     return Math.hypot(px - (a[0] + t * dx), py - (a[1] + t * dy));
   }
-  function eraseAt(L, x, y) {
-    const list = strokes(L.unit), r = 12 / L.w, removed = [];
-    for (let i = list.length - 1; i >= 0; i--) {
-      const s = list[i], p = s.pts, rr = r + s.w / 2;
-      let hit = p.length === 1 && Math.hypot(x - p[0][0], y - p[0][1]) < rr;
-      for (let k = 1; !hit && k < p.length; k++) hit = segDist(x, y, p[k - 1], p[k]) < rr;
-      if (hit) { removed.push({ s, i }); list.splice(i, 1); }
+  const lerp = (a, b, t) => {
+    const p = [r5(a[0] + (b[0] - a[0]) * t), r5(a[1] + (b[1] - a[1]) * t)];
+    if (a.length > 2 && b.length > 2) p.push(Math.round((a[2] + (b[2] - a[2]) * t) * 100) / 100);
+    return p;
+  };
+  // What is left of a stroke outside a circle: a list of strokes. A piece of a shape keeps its sharp corners (`poly`) but is
+  // no longer a shape with handles; a dashed piece keeps its dashes where they were (`off`: how far into the line it starts).
+  function cut(s, x, y, r, least) {
+    const p = s.pts, runs = [], solid = !!(s.dash && s.sh && s.sh.h), neck = p.length - 3;
+    let run = null, len = s.off || 0;
+    const start = (q, at) => { run = { pts: [q], off: at, head: solid && at >= headAt }; };
+    const stop = () => { if (run) runs.push(run); run = null; };
+    let headAt = Infinity;
+    if (solid) { headAt = len; for (let k = 1; k <= neck; k++) headAt += Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1]); }
+    if (Math.hypot(p[0][0] - x, p[0][1] - y) >= r) start(p[0], len);
+    for (let k = 1; k < p.length; k++) {
+      const a = p[k - 1], b = p[k], dx = b[0] - a[0], dy = b[1] - a[1], fx = a[0] - x, fy = a[1] - y, d = Math.hypot(dx, dy);
+      if (solid && k === neck) stop();   // the solid head of a dashed arrow becomes a piece of its own
+      const B = (fx * dx + fy * dy) / (d * d || 1), D = B * B - (fx * fx + fy * fy - r * r) / (d * d || 1), t0 = -B - Math.sqrt(D), t1 = -B + Math.sqrt(D);
+      if (solid && k === neck) { /* the line from the shaft to the barb is not drawn */ }
+      else if (!d || !(D > 0) || t0 >= 1 || t1 <= 0) { if (run) run.pts.push(b); }
+      else {
+        if (t0 > 0 && run) run.pts.push(lerp(a, b, t0));
+        stop();
+        if (t1 < 1) { start(lerp(a, b, t1), len + d * t1); run.pts.push(b); }
+      }
+      len += d;
+      if (solid && k === neck && Math.hypot(b[0] - x, b[1] - y) >= r) start(b, len);
     }
-    if (removed.length) { state.undo.push({ type: 'erase', key: keyOf(L.unit), removed }); redraw(L); save(); state.onChange(); }
+    stop();
+    // a closed shape starts and ends at the same corner: one piece runs through it
+    if (s.sh && !s.sh.a && !s.dash && runs.length > 1 && runs[0].pts[0] === p[0] && runs[runs.length - 1].pts.slice(-1)[0] === p[p.length - 1]) {
+      const z = runs.pop(); runs[0] = { pts: z.pts.concat(runs[0].pts.slice(1)), off: 0 };
+    }
+    const size = q => q.reduce((n, v, i) => n + (i ? Math.hypot(v[0] - q[i - 1][0], v[1] - q[i - 1][1]) : 0), 0);
+    return runs.filter(q => size(q.pts) > least).map(q => {
+      const o = { tool: s.tool, color: s.color, w: s.w, pts: q.pts };
+      if (s.sh || s.poly) o.poly = 1;
+      if (s.dash && !q.head) { o.dash = s.dash; o.off = r5(q.off); }
+      return o;
+    });
   }
+  // Erase at one spot, in unit widths. The first change of a drag keeps a copy of the unit's list, so one undo brings all of it back.
+  function eraseAt(L, x, y, job) {
+    const { mode, width } = state.style.er, list = strokes(L.unit), key = keyOf(L.unit), eps = 0.25 / L.w, next = [];
+    let changed = false;
+    list.forEach(s => {
+      const p = s.pts, r = width / 2 / L.w + s.w / 2;   // the ends left over are round, so the ink itself stops at the eraser's edge
+      let hit = p.length === 1 && Math.hypot(x - p[0][0], y - p[0][1]) < r - eps;
+      for (let k = 1; !hit && k < p.length; k++) hit = segDist(x, y, p[k - 1], p[k]) < r - eps;
+      if (!hit) { next.push(s); return; }
+      changed = true;
+      if (mode !== 'whole' && p.length > 1) next.push(...cut(s, x, y, r, Math.max(1.5 / L.w, s.w * 0.4)));
+    });
+    if (!changed) return false;
+    if (!job.undo) { job.undo = { type: 'clear', items: [] }; state.undo.push(job.undo); }
+    if (!job.undo.items.some(i => i[0] === key)) job.undo.items.push([key, list]);
+    state.store[key] = next;
+    if (sel && sel.L === L && !next.includes(sel.s)) select(L, null);
+    return true;
+  }
+  // The eraser moved to these events: every spot on the way, on every layer it may touch, then one repaint.
+  function erase(L, evs) {
+    const job = active.cur, was = !!job.undo, on = [L].concat(others(L)), dirty = new Set();
+    evs.forEach(e => {
+      const a = job.last || [e.clientX, e.clientY], n = Math.max(1, Math.ceil(Math.hypot(e.clientX - a[0], e.clientY - a[1]) / Math.max(3, state.style.er.width / 4)));
+      for (let i = 1; i <= n; i++) {
+        const q = { clientX: a[0] + (e.clientX - a[0]) * i / n, clientY: a[1] + (e.clientY - a[1]) * i / n };
+        on.forEach(M => { const [x, y] = at(M, q); if (eraseAt(M, x, y, job)) dirty.add(M); });
+      }
+      job.last = [e.clientX, e.clientY];
+    });
+    ring(evs[evs.length - 1]);
+    if (!dirty.size) return;
+    dirty.forEach(redraw); save();
+    if (!was) state.onChange();
+  }
+  // The eraser's outline: the mouse pointer itself, and a ring under a pen or finger, which have no pointer.
+  let ringEl = null;
+  function ring(e) {
+    if (!e || e.pointerType === 'mouse') { if (ringEl) ringEl.hidden = true; return; }
+    if (!ringEl) { ringEl = document.createElement('div'); ringEl.className = 'er-ring'; ringEl.setAttribute('aria-hidden', 'true'); document.body.appendChild(ringEl); }
+    const d = state.style.er.width;
+    ringEl.hidden = false; ringEl.style.cssText = `width:${d}px;height:${d}px;left:${e.clientX - d / 2}px;top:${e.clientY - d / 2}px`;
+  }
+  function eraserPointer() {
+    const d = state.style.er.width, c = d / 2 + 2, o = (w, col) => `<circle cx="${c}" cy="${c}" r="${d / 2}" fill="none" stroke="${col}" stroke-width="${w}"/>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${d + 4}" height="${d + 4}">${o(3, '#fff')}${o(1.3, '#222')}</svg>`;
+    document.documentElement.style.setProperty('--er-pointer', `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${c} ${c}, cell`);
+  }
+  eraserPointer();
 
   function attach(unit) {
     const canvas = document.createElement('canvas');
@@ -249,7 +333,6 @@
     const L = { unit, canvas, ctx: canvas.getContext('2d'), w: 0, h: 0, l: 0, t: 0, r: 0, b: 0 };
     state.layers.push(L);
     const pt = e => at(L, e);
-    const rub1 = e => [L].concat(others(L)).forEach(M => { const [x, y] = at(M, e); eraseAt(M, x, y); });
     const mine = e => active && active.L === L && active.id === e.pointerId;
     L.down = e => {
       const pen = e.pointerType === 'pen';
@@ -274,7 +357,7 @@
       const [x, y] = pt(e);
       active = { L, id: e.pointerId, type: e.pointerType, cur: null, at: [x, y], t: e.timeStamp, far: 0, mark: state.undo.length };
       redraw(L);   // sizing a layer wipes it
-      if (rub || state.tool === 'eraser') { active.cur = { erasing: true }; rub1(e); return; }
+      if (rub || state.tool === 'eraser') { active.cur = { erasing: true }; erase(L, [e]); return; }
       const h = handleAt(L, x * L.w, y * L.w, near);
       if (h) {
         const s = selOn(L);
@@ -314,7 +397,7 @@
       }
       let evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
       if (!evs.length) evs = [e];
-      if (cur.erasing) { evs.forEach(rub1); return; }
+      if (cur.erasing) { erase(L, evs); return; }
       evs.forEach(addPoint);
       rest(lastRaw);
       if (!frame) frame = requestAnimationFrame(paintLive);
@@ -404,7 +487,7 @@
     const end = e => {
       if (!mine(e)) return;
       const cur = active.cur, was = active;
-      active = null; clearTimeout(holdT);
+      active = null; clearTimeout(holdT); ring(null);
       if (frame) { cancelAnimationFrame(frame); frame = 0; }
       if (e.type === 'pointerup' && flips(L, was, e)) return;
       if (cur.edit) {
@@ -531,8 +614,7 @@
     if (!a) return;
     const list = (state.store[a.key] = state.store[a.key] || []);
     if (a.type === 'add') { const i = list.lastIndexOf(a.stroke); if (i >= 0) list.splice(i, 1); }
-    else if (a.type === 'erase') a.removed.slice().reverse().forEach(r => list.splice(Math.min(r.i, list.length), 0, r.s));
-    else if (a.type === 'clear') a.items.forEach(([k, v]) => (state.store[k] = v));
+    else if (a.type === 'clear') a.items.forEach(([k, v]) => (state.store[k] = v));   // also one drag of the eraser
     else if (a.type === 'edit') {
       a.stroke.pts = a.before.pts;
       if (a.before.sh) a.stroke.sh = a.before.sh; else delete a.stroke.sh;
@@ -574,10 +656,11 @@
     // Put the handles away (Escape); false when no shape has them.
     deselect() { if (!sel) return false; const L = sel.L; select(L, null); redraw(L); return true; },
     get tool() { return state.tool; },
-    // { color, width } of the pen ('pen') or the highlighter ('hl'); the pen also has dash: '' | 'dash' | 'dot'.
+    // { color, width } of the pen ('pen') or the highlighter ('hl'); the pen also has dash: '' | 'dash' | 'dot'. The eraser ('er') has { mode: 'part' | 'whole', width }.
     style: t => state.style[t],
     setStyle(t, v) {
       state.style[t] = Object.assign({}, state.style[t], v);
+      if (t === 'er') eraserPointer();
       try { localStorage.setItem(STYLE_KEY, JSON.stringify(state.style)); } catch (e) { /* storage unavailable */ }
       state.onChange();
     },
