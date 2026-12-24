@@ -1045,6 +1045,14 @@
   }, true);
   $('oClose').onclick = () => openOutline(false);
   $('aPrev').onclick = () => prev(); $('aNext').onclick = () => next();
+  // Fast taps with a finger: Safari merges two quick taps into one click (or a zoom), so each touch on a
+  // previous/next button counts by itself. click() keeps the usual path (disabled buttons, open menus).
+  document.querySelectorAll('#aPrev, #aNext, #sPill [data-p="prev"], #sPill [data-p="next"]').forEach(b => b.addEventListener('touchend', e => {
+    const t = e.changedTouches[0], r = b.getBoundingClientRect();
+    if (!e.cancelable) return;
+    e.preventDefault();
+    if (t.clientX >= r.left && t.clientX <= r.right && t.clientY >= r.top && t.clientY <= r.bottom) b.click();
+  }, { passive: false }));
   // Show the edge arrows while the mouse moves; in fullscreen the toolbar slides down when the mouse reaches the top
   let liveT = null;
   document.addEventListener('mousemove', e => {
@@ -1079,7 +1087,7 @@
     if (p && p.catch) p.catch(() => { /* not allowed here: keep the in-window version */ });
   };
   let tx = null;
-  $('chap').addEventListener('touchstart', e => { tx = (!slides || Ink.tool || e.target.closest('input, button, canvas, textarea, select, .ed, .console, a')) ? null : e.touches[0].clientX; }, { passive: true });
+  $('chap').addEventListener('touchstart', e => { tx = (!slides || e.touches.length > 1 || Ink.tool || e.target.closest('input, button, canvas, textarea, select, .ed, .console, a')) ? null : e.touches[0].clientX; }, { passive: true });
   $('chap').addEventListener('touchend', e => { if (tx == null) return; const dx = e.changedTouches[0].clientX - tx; if (Math.abs(dx) > 60) (dx < 0 ? next : prev)(); tx = null; });
 
 
