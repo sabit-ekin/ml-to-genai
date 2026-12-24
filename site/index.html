@@ -90,6 +90,8 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 a { color: var(--maroon-ink); }
 :focus-visible { outline: 2px solid var(--maroon-ink); outline-offset: 2px; }
 button { font: inherit; color: inherit; }
+/* fast taps on a control, or anywhere on a slide, must not count as Safari's double-tap zoom; pinch zoom still works */
+button, .btn, summary, html.slides { touch-action: manipulation; }
 .gut { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: .4em; font: 600 .9em/1 var(--ui); padding: .62em 1em; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; text-decoration: none; white-space: nowrap; }
 .btn:hover:not(:disabled) { border-color: var(--maroon-ink); }
