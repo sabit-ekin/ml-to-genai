@@ -1,0 +1,247 @@
+/* Shapes for the pen (js/ink.js): recognize a hand-drawn line, arrow, square, rectangle, triangle, four-sided figure,
+   circle or ellipse, and resize or move the clean version. Pure geometry: no page, no drawing.
+   Tested by `node tools/test_ink_shapes.js`.
+   A shape is one of
+     { k: 'line',  a, b }            two end points
+     { k: 'arrow', a, b, h }         the head is at b; h = length of its two short lines
+     { k: 'rect' | 'ellipse', c, r: [half width, half height], t: angle }
+     { k: 'poly',  p: [points] }     3 or 4 corners
+   in any unit of length: scale() changes the unit. */
+(function (root) {
+  'use strict';
+  const { abs, atan2, cos, hypot, max, min, PI, sin } = Math;
+  const dist = (a, b) => hypot(a[0] - b[0], a[1] - b[1]);
+  const mean = v => v.reduce((s, x) => s + x, 0) / v.length;
+  const deg = d => d * PI / 180;
+  const rot = (p, t) => [p[0] * cos(t) - p[1] * sin(t), p[0] * sin(t) + p[1] * cos(t)];
+  const bounds = p => { const x = p.map(q => q[0]), y = p.map(q => q[1]); return [min(...x), min(...y), max(...x), max(...y)]; };
+  function segDist(q, a, b) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy;
+    const t = l2 ? max(0, min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / l2)) : 0;
+    return hypot(q[0] - a[0] - t * dx, q[1] - a[1] - t * dy);
+  }
+  const pathLen = p => { let s = 0; for (let i = 1; i < p.length; i++) s += dist(p[i - 1], p[i]); return s; };
+  function resample(p, n) {   // n points at equal distances along the stroke
+    const step = pathLen(p) / (n - 1), out = [p[0]];
+    let need = step, a = p[0];
+    for (let i = 1; i < p.length;) {
+      const d = dist(a, p[i]);
+      if (d >= need && d > 0) { a = [a[0] + (p[i][0] - a[0]) * need / d, a[1] + (p[i][1] - a[1]) * need / d]; out.push(a); need = step; }
+      else { need -= d; a = p[i]; i++; }
+    }
+    while (out.length < n) out.push(p[p.length - 1]);
+    return out.slice(0, n);
+  }
+
+  /* ---------- lines and arrows ---------- */
+  // Level b with a when the line is within `tol` degrees of horizontal or vertical.
+  function level(a, b, tol) {
+    const dx = abs(b[0] - a[0]), dy = abs(b[1] - a[1]), t = Math.tan(deg(tol));
+    return dy < dx * t ? [b[0], a[1]] : dx < dy * t ? [a[0], b[1]] : b;
+  }
+  const bend = (p, a, b) => max(...p.map(q => segDist(q, a, b))) / (dist(a, b) || 1);
+  function asLine(p) {
+    const a = p[0], b = p[p.length - 1], d = dist(a, b);
+    return d > 0 && pathLen(p) < 1.15 * d && bend(p, a, b) < 0.075 ? { k: 'line', a, b: level(a, b, 5) } : null;
+  }
+  // One stroke: a straight shaft, then the head drawn around its end.
+  function asArrow(p) {
+    const a = p[0], d = p.map(q => dist(a, q)), far = max(...d), n = p.length;
+    let i = d.findIndex((v, j) => v > 0.88 * far && v >= max(...d.slice(j, j + 5)));
+    if (i < n * 0.3 || i > n - 4) return null;
+    const tip = p[i], L = d[i];
+    if (bend(p.slice(0, i + 1), a, tip) > 0.08) return null;
+    const u = [(tip[0] - a[0]) / L, (tip[1] - a[1]) / L];
+    let left = 0, right = 0, back = 0, reach = 0;
+    for (const q of p.slice(i + 1)) {
+      const v = [q[0] - tip[0], q[1] - tip[1]], along = v[0] * u[0] + v[1] * u[1], side = v[0] * u[1] - v[1] * u[0];
+      if (along > 0.14 * L || hypot(...v) > 0.62 * L) return null;
+      left = max(left, side); right = max(right, -side); back = max(back, -along); reach = max(reach, hypot(...v));
+    }
+    const big = max(left, right), small = min(left, right);
+    // both sides of the head, or a clear single barb that points backward
+    if (big < 0.03 * L || back < 0.03 * L || big < 3 || (small < 0.25 * big && (back < 0.5 * big || reach > 0.45 * L))) return null;
+    return { k: 'arrow', a, b: level(a, tip, 5), h: min(reach, 0.4 * L) };
+  }
+  // Two strokes: a "v" whose point sits on the end of a line drawn just before.
+  function arrowHead(p, line) {
+    if (p.length < 3 || !line) return null;
+    p = resample(p, 32);
+    const L = dist(line.a, line.b), chord = [p[0], p[31]];
+    let i = 0, best = 0;
+    p.forEach((q, j) => { const v = segDist(q, ...chord); if (v > best) { best = v; i = j; } });
+    if (i < 6 || i > 25 || pathLen(p) > 1.5 * L || bend(p.slice(0, i + 1), p[0], p[i]) > 0.2 || bend(p.slice(i), p[i], p[31]) > 0.2) return null;
+    const h = (dist(p[0], p[i]) + dist(p[31], p[i])) / 2, near = max(0.6 * h, 0.12 * L);
+    const [a, b] = dist(p[i], line.b) <= dist(p[i], line.a) ? [line.a, line.b] : [line.b, line.a];
+    if (dist(p[i], b) > near) return null;
+    // both short lines point back along the shaft
+    const u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
+    if (chord.some(q => (q[0] - p[i][0]) * u[0] + (q[1] - p[i][1]) * u[1] > -0.2 * h)) return null;
+    return { k: 'arrow', a, b, h: min(h, 0.4 * L) };
+  }
+
+  /* ---------- closed shapes ---------- */
+  const polyErr = (p, c) => mean(p.map(q => min(...c.map((v, i) => segDist(q, v, c[(i + 1) % c.length])))));
+  function boxFit(p, kind, t) {   // the box at angle t around the points, and how far the points are from its outline
+    const q = p.map(v => rot(v, -t)), [x0, y0, x1, y1] = bounds(q);
+    const r = [(x1 - x0) / 2, (y1 - y0) / 2], m = [(x0 + x1) / 2, (y0 + y1) / 2];
+    if (min(...r) <= 0) return { err: Infinity };
+    const err = kind === 'rect' ? polyErr(q, [[x0, y0], [x1, y0], [x1, y1], [x0, y1]])
+      : mean(q.map(v => { const X = v[0] - m[0], Y = v[1] - m[1], f = hypot(X / r[0], Y / r[1]) || 1e-9; return abs(1 - 1 / f) * hypot(X, Y); }));
+    return { err, k: kind, c: rot(m, t), r, t };
+  }
+  function bestBox(p, kind, size) {
+    const flat = boxFit(p, kind, 0);
+    let best = flat;
+    for (let d = -42; d <= 45; d += 3) { const f = boxFit(p, kind, deg(d)); if (f.err < best.err) best = f; }
+    // upright unless the tilt is clear
+    const f = abs(best.t) <= deg(9) || flat.err < best.err * 1.25 + 0.004 * size ? flat : best;
+    const [w, h] = f.r;
+    if (max(w, h) / min(w, h) < 1.17) { f.r = [(w + h) / 2, (w + h) / 2]; if (kind === 'ellipse') f.t = 0; }   // a square, a circle
+    return f;
+  }
+  const area = (a, b, c) => abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / 2;
+  // The largest triangle and the largest four-sided figure with corners on the stroke.
+  function inscribed(p) {
+    const n = p.length;
+    let tri = null, A3 = 0, quad = null, A4 = 0;
+    for (let i = 0; i < n; i++) for (let k = i + 1; k < n; k++) {
+      let one = 0, a1 = 0, two = 0, a2 = 0;
+      for (let j = i + 1; j < k; j++) { const s = area(p[i], p[j], p[k]); if (s > a1) { a1 = s; one = j; } }
+      for (let j = k + 1; j < n + i; j++) { const s = area(p[i], p[j % n], p[k]); if (s > a2) { a2 = s; two = j % n; } }
+      if (a1 > A3) { A3 = a1; tri = [p[i], p[one], p[k]]; }
+      if (a1 && a2 && a1 + a2 > A4) { A4 = a1 + a2; quad = [p[i], p[one], p[k], p[two]]; }
+    }
+    return { tri, quad };
+  }
+  function tidyTri(c) {   // a level base, then an upright side or a centered top
+    c = c.map(q => q.slice());
+    for (let i = 0; i < 3; i++) {
+      const a = c[i], b = c[(i + 1) % 3], t = c[(i + 2) % 3], w = abs(a[0] - b[0]);
+      if (abs(a[1] - b[1]) > w * Math.tan(deg(9))) continue;
+      a[1] = b[1] = (a[1] + b[1]) / 2;
+      const m = (a[0] + b[0]) / 2, H = abs(t[1] - a[1]);
+      if (abs(t[0] - m) < 0.12 * w) t[0] = m;
+      else [a, b].forEach(q => { if (abs(t[0] - q[0]) < H * Math.tan(deg(8))) t[0] = q[0]; });
+      return c;
+    }
+    for (let i = 0; i < 3; i++) {   // no level side: an upright one
+      const a = c[i], b = c[(i + 1) % 3], t = c[(i + 2) % 3], h = abs(a[1] - b[1]);
+      if (abs(a[0] - b[0]) > h * Math.tan(deg(9))) continue;
+      a[0] = b[0] = (a[0] + b[0]) / 2;
+      const m = (a[1] + b[1]) / 2;
+      if (abs(t[1] - m) < 0.12 * h) t[1] = m;
+      return c;
+    }
+    return c;
+  }
+  function tidyQuad(c) {
+    c = c.map(q => q.slice());
+    const flat = (a, b) => abs(a[1] - b[1]) < abs(a[0] - b[0]) * Math.tan(deg(11)), up = (a, b) => abs(a[0] - b[0]) < abs(a[1] - b[1]) * Math.tan(deg(11));
+    const [p, q, r, s] = c;
+    if ((flat(p, r) && up(q, s)) || (up(p, r) && flat(q, s))) {   // a diamond: its diagonals are level and upright
+      const [x0, y0, x1, y1] = bounds(c), X = (x0 + x1) / 2, Y = (y0 + y1) / 2;
+      return [[X, y0], [x1, Y], [X, y1], [x0, Y]];
+    }
+    for (let i = 0; i < 4; i++) {
+      const a = c[i], b = c[(i + 1) % 4];
+      if (abs(a[1] - b[1]) < abs(a[0] - b[0]) * Math.tan(deg(8))) a[1] = b[1] = (a[1] + b[1]) / 2;
+      else if (abs(a[0] - b[0]) < abs(a[1] - b[1]) * Math.tan(deg(8))) a[0] = b[0] = (a[0] + b[0]) / 2;
+    }
+    return c;
+  }
+  function asClosed(p, size) {
+    // where the end meets the start: drop what overshoots
+    const n = p.length, k = Math.round(n * 0.2);
+    let i0 = 0, j0 = n - 1, gap = Infinity;
+    for (let i = 0; i < k; i++) for (let j = n - k; j < n; j++) { const d = dist(p[i], p[j]) + 0.002 * size * (i + n - 1 - j); if (d < gap) { gap = d; i0 = i; j0 = j; } }
+    if (gap > 0.17 * pathLen(p)) return null;
+    p = resample(p.slice(i0, j0 + 1), 48);
+    const { tri, quad } = inscribed(p);
+    const all = [bestBox(p, 'ellipse', size), bestBox(p, 'rect', size)];
+    if (tri) all.push({ k: 'poly', p: tri, err: polyErr(p, tri) });
+    if (quad) all.push({ k: 'poly', p: quad, err: polyErr(p, quad) * 1.9 + 0.008 * size });   // the most flexible shape has to fit clearly better
+    all.sort((a, b) => a.err - b.err);
+    let best = all[0];
+    if (best.err > 0.05 * size) return null;
+    if (best.k === 'rect' && abs(best.t) > deg(36) && quad) best = { k: 'poly', p: quad };
+    if (best.k === 'poly') return { k: 'poly', p: best.p.length === 3 ? tidyTri(best.p) : tidyQuad(best.p) };
+    return { k: best.k, c: best.c, r: best.r, t: best.t };
+  }
+
+  // The shape a stroke was meant to be, or null. pts in px; before: the line drawn just before (for a separate arrow head).
+  function recognize(pts, opts) {
+    const o = opts || {};
+    pts = pts.map(q => [q[0], q[1]]);
+    if (pts.length < 3) return null;
+    const [x0, y0, x1, y1] = bounds(pts), size = hypot(x1 - x0, y1 - y0);
+    const head = !o.lineOnly && size >= 6 && arrowHead(pts, o.before);
+    if (head) return Object.assign(head, { joined: true });
+    if (size < 24) return null;
+    const p = resample(pts, 72), line = asLine(p);
+    if (line || o.lineOnly) return line;
+    return asClosed(p, size) || asArrow(p) || asArrow(p.slice().reverse());
+  }
+
+  /* ---------- a shape as points, and its handles ---------- */
+  const corner = (s, sx, sy) => { const v = rot([sx * s.r[0], sy * s.r[1]], s.t); return [s.c[0] + v[0], s.c[1] + v[1]]; };
+  function path(s) {
+    if (s.k === 'line') return [s.a, s.b];
+    if (s.k === 'arrow') {
+      const t = atan2(s.a[1] - s.b[1], s.a[0] - s.b[0]), h = min(s.h, 0.45 * dist(s.a, s.b));
+      const barb = d => [s.b[0] + h * cos(t + d), s.b[1] + h * sin(t + d)];
+      return [s.a, s.b, barb(deg(28)), s.b, barb(deg(-28))];
+    }
+    if (s.k === 'poly') return s.p.concat([s.p[0]]);
+    if (s.k === 'rect') return [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]].map(q => corner(s, ...q));
+    return Array.from({ length: 65 }, (_, i) => corner(s, cos(i * PI / 32), sin(i * PI / 32)));
+  }
+  // The box that the handles of a closed shape sit on.
+  function frame(s) {
+    if (s.k !== 'poly') return s;
+    const [x0, y0, x1, y1] = bounds(s.p);
+    return { c: [(x0 + x1) / 2, (y0 + y1) / 2], r: [(x1 - x0) / 2, (y1 - y0) / 2], t: 0 };
+  }
+  // Handles as { id, x, y }: the ends or the four corners resize, 'move' (off px away from the shape) moves it.
+  function handles(s, off) {
+    const at = (id, q) => ({ id, x: q[0], y: q[1] });
+    if (s.k === 'line' || s.k === 'arrow') {
+      const d = dist(s.a, s.b) || 1;
+      let nx = (s.b[1] - s.a[1]) / d, ny = -(s.b[0] - s.a[0]) / d;
+      if (ny > 0) { nx = -nx; ny = -ny; }   // above the line
+      return [at('a', s.a), at('b', s.b), at('move', [(s.a[0] + s.b[0]) / 2 + nx * off, (s.a[1] + s.b[1]) / 2 + ny * off])];
+    }
+    const f = frame(s), up = rot([0, -f.r[1] - off], f.t);
+    let m = [f.c[0] + up[0], f.c[1] + up[1]];
+    if (m[1] < 10) m = [f.c[0] - up[0], f.c[1] - up[1]];   // no room above: below
+    return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map((q, i) => at(i, corner(f, ...q))).concat([at('move', m)]);
+  }
+  const each = (s, fn) => Object.assign({}, s, s.a ? { a: fn(s.a), b: fn(s.b) } : s.p ? { p: s.p.map(fn) } : { c: fn(s.c) });
+  const shift = (s, dx, dy) => each(s, q => [q[0] + dx, q[1] + dy]);
+  function scale(s, f, about) {
+    const [x, y] = about || [0, 0], o = each(s, q => [x + (q[0] - x) * f, y + (q[1] - y) * f]);
+    if (s.r) o.r = [s.r[0] * f, s.r[1] * f];
+    if (s.h) o.h = s.h * f;
+    return o;
+  }
+  const center = s => (s.a ? [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2] : frame(s).c);
+  // The shape after its handle `id` was dragged to q. The opposite end or corner stays where it is; least = smallest side.
+  function drag(s, id, q, least) {
+    if (id === 'a') return Object.assign({}, s, { a: level(s.b, q, 2.5) });
+    if (id === 'b') return Object.assign({}, s, { b: level(s.a, q, 2.5) });
+    const f = frame(s), sx = id === 0 || id === 3 ? -1 : 1, sy = id < 2 ? -1 : 1, O = corner(f, -sx, -sy);
+    const v = rot([q[0] - O[0], q[1] - O[1]], -f.t);
+    let w = max(least, v[0] * sx), h = max(least, v[1] * sy);
+    const kx = w / (2 * f.r[0] || 1), ky = h / (2 * f.r[1] || 1);
+    if (s.k === 'poly' ? abs(kx / ky - 1) < 0.07 : abs(w / h - 1) < 0.07) {   // keep a square square, and a triangle's proportions
+      if (s.k === 'poly') { const g = (kx + ky) / 2; w = g * 2 * f.r[0]; h = g * 2 * f.r[1]; } else w = h = (w + h) / 2;
+    }
+    const mid = rot([sx * w / 2, sy * h / 2], f.t), c = [O[0] + mid[0], O[1] + mid[1]];
+    if (s.k !== 'poly') return Object.assign({}, s, { c, r: [w / 2, h / 2] });
+    const gx = w / (2 * f.r[0] || 1), gy = h / (2 * f.r[1] || 1);
+    return Object.assign({}, s, { p: s.p.map(p => [O[0] + (p[0] - O[0]) * gx, O[1] + (p[1] - O[1]) * gy]) });
+  }
+
+  root.InkShapes = { recognize, asLine, path, frame, handles, drag, shift, scale, center, level, resample };
+  if (typeof module !== 'undefined') module.exports = root.InkShapes;
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -2,7 +2,10 @@
    Each unit (section) gets its own transparent canvas. Strokes are stored per
    mode ("notes" / "slides") and per unit, in coordinates normalized by the unit's
    width, so they stay attached to the content when the window resizes.
-   Colors are stored as CSS token names, so ink follows light/dark theme. */
+   Colors are stored as CSS token names, so ink follows light/dark theme.
+   Shapes (instructor, Dec 2026): holding the pen still at the end of a stroke turns a drawn line, arrow, square,
+   triangle, circle… into a clean one (js/ink-shapes.js). Moving on before lifting resizes it; afterwards it has
+   handles. A shape is a stroke that also has `sh`, its geometry; `pts` then holds its outline. */
 (function () {
   'use strict';
   const KEY = 'lecture-ink-v1';
@@ -36,9 +39,60 @@
   try { penSeen = sessionStorage.getItem(PEN_KEY) === '1'; } catch (e) { /* storage unavailable */ }
   let active = null;   // { L, id, type, cur }
   function dropActive() {   // discard the stroke under way without saving it
-    const L = active && active.L;
+    const L = active && active.L, c = active && active.cur;
     active = null;
+    if (c && c.joined) strokes(L.unit).splice(c.joined.i, 0, c.joined.s);
+    if (c && c.edit) Object.assign(c.s, c.before);
     if (L) redraw(L);
+  }
+
+  /* ---------- shapes ---------- */
+  const SH = window.InkShapes;
+  const HOLD = 450, STILL = 4;   // ms the pen has to rest, and how far (px) it may tremble meanwhile
+  const r5 = v => Math.round(v * 1e5) / 1e5;
+  const outline = sh => SH.path(sh).map(p => [r5(p[0]), r5(p[1])]);
+  const setShape = (s, sh) => { s.sh = sh; s.pts = outline(sh); };
+  let sel = null;   // the shape with handles: { L, key, s }
+  const selOn = L => (sel && sel.L === L && sel.key === keyOf(L.unit) ? sel.s : null);
+  function select(L, s) {
+    const old = sel;
+    sel = s ? { L, key: keyOf(L.unit), s } : null;
+    if (old) old.L.canvas.style.cursor = '';
+    if (old && old.L !== L) redraw(old.L);
+  }
+  const handlesOf = (L, s) => SH.handles(SH.scale(s.sh, L.w), 26);
+  function handleAt(L, x, y, r) {   // the nearest handle within r px of a point given in px
+    const s = selOn(L); if (!s) return null;
+    let best = null;
+    handlesOf(L, s).forEach(h => { const d = Math.hypot(h.x - x, h.y - y); if (d <= r && (!best || d < best.d)) best = { d, h }; });
+    return best && best.h;
+  }
+  function drawHandles(L, s) {
+    const c = L.ctx, hs = handlesOf(L, s), blue = css('--p-blue'), paper = css('--surface');
+    c.save();
+    c.strokeStyle = blue; c.fillStyle = paper; c.lineWidth = 1; c.lineCap = 'round';
+    if (!s.sh.a) {
+      c.setLineDash([4, 4]); c.beginPath();
+      hs.slice(0, 4).forEach((h, i) => (i ? c.lineTo(h.x, h.y) : c.moveTo(h.x, h.y)));
+      c.closePath(); c.stroke(); c.setLineDash([]);
+    }
+    c.lineWidth = 2;
+    hs.forEach(h => {
+      const move = h.id === 'move', x = h.x, y = h.y;
+      c.beginPath(); c.arc(x, y, move ? 10 : 5.5, 0, 7); c.fill(); c.stroke();
+      if (!move) return;
+      c.lineWidth = 1.5; c.beginPath();   // a cross of four small arrows
+      [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([a, b]) => {
+        c.moveTo(x, y); c.lineTo(x + a * 6, y + b * 6);
+        c.moveTo(x + a * 4 + b * 2, y + b * 4 + a * 2); c.lineTo(x + a * 6, y + b * 6); c.lineTo(x + a * 4 - b * 2, y + b * 4 - a * 2);
+      });
+      c.stroke(); c.lineWidth = 2;
+    });
+    c.restore();
+  }
+  // The shape a tap at (x, y), in unit widths, touches: the topmost whose outline is within a few px.
+  function shapeAt(L, x, y) {
+    return strokes(L.unit).slice().reverse().find(s => s.sh && s.pts.some((p, k) => k && segDist(x, y, s.pts[k - 1], p) < 8 / L.w + s.w / 2)) || null;
   }
 
   function sizeLayer(L) {
@@ -90,7 +144,10 @@
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.strokeStyle = css(s.color);
     if (s.tool === 'hl') ctx.globalAlpha = 0.35;
-    if (p.length === 1) {
+    if (s.sh) {   // straight sides and sharp corners, one width
+      ctx.lineWidth = s.w * W;
+      ctx.beginPath(); p.forEach((q, i) => (i ? ctx.lineTo(q[0] * W, q[1] * W) : ctx.moveTo(q[0] * W, q[1] * W))); ctx.stroke();
+    } else if (p.length === 1) {
       ctx.lineWidth = s.w * W * widthAt(p[0][2]);
       ctx.beginPath(); ctx.moveTo(p[0][0] * W, p[0][1] * W); ctx.lineTo(p[0][0] * W + 0.1, p[0][1] * W); ctx.stroke();
     } else if (s.tool === 'hl') {   // see-through: one path, so overlapping pieces do not darken
@@ -106,8 +163,15 @@
     if (!sizeLayer(L)) return;
     L.ctx.clearRect(0, 0, L.w, L.h);
     strokes(L.unit).forEach(s => drawStroke(L.ctx, s, L.w));
+    const s = selOn(L);
+    if (s) drawHandles(L, s);
   }
-  const redrawAll = () => { state.layers = state.layers.filter(L => L.unit.isConnected); state.layers.forEach(redraw); };
+  const redrawAll = () => {
+    state.layers = state.layers.filter(L => L.unit.isConnected);
+    // no handles left behind on another slide, in the other view or on paper
+    if (sel && (!sel.L.unit.offsetWidth || !selOn(sel.L) || document.documentElement.classList.contains('printing'))) select(sel.L, null);
+    state.layers.forEach(redraw);
+  };
 
   // distance from point to segment, all normalized
   function segDist(px, py, a, b) {
@@ -152,10 +216,18 @@
       const [x, y] = pt(e);
       active = { L, id: e.pointerId, type: e.pointerType, cur: null };
       if (state.tool === 'eraser') { active.cur = { erasing: true }; eraseAt(L, x, y); return; }
+      const h = handleAt(L, x * L.w, y * L.w, e.pointerType === 'mouse' ? 11 : 16);
+      if (h) {
+        const s = selOn(L);
+        active.cur = { edit: true, id: h.id, s, before: { pts: s.pts, sh: s.sh }, from: [x, y], off: [x - h.x / L.w, y - h.y / L.w] };
+        return;
+      }
+      if (sel) { select(L, null); redraw(L); }
       const hl = state.tool === 'hl';
       active.cur = { tool: state.tool, color: hl ? '--ink-hl' : state.color, w: (hl ? 18 : state.width) / L.w, pts: [] };
-      drawn = 0; sm = null; lastRaw = null;
+      drawn = 0; sm = null; lastRaw = null; downT = e.timeStamp;
       addPoint(e);
+      rest([x, y], true);
       if (!frame) frame = requestAnimationFrame(paintLive);
     });
     // iPad Safari reads quick touches as taps, double-taps or a text selection and then never sends
@@ -163,21 +235,73 @@
     const claim = e => { if (state.tool && e.cancelable) e.preventDefault(); };
     ['touchstart', 'touchmove', 'touchend'].forEach(t => canvas.addEventListener(t, claim, { passive: false }));
     canvas.addEventListener('pointermove', e => {
-      if (!mine(e)) return;
+      if (!mine(e)) {
+        if (!active && selOn(L) && e.pointerType === 'mouse') {
+          const [x, y] = pt(e), h = handleAt(L, x * L.w, y * L.w, 11);
+          canvas.style.cursor = !h ? '' : h.id === 'move' ? 'move' : selOn(L).sh.a ? 'grab' : h.id % 2 ? 'nesw-resize' : 'nwse-resize';
+        }
+        return;
+      }
       const cur = active.cur;
+      if (cur.edit || cur.sh) {   // dragging a handle, or resizing a new shape before the pen lifts
+        const q = pt(e);
+        if (cur.edit) editTo(cur, q); else pullTo(cur, q);
+        if (!frame) frame = requestAnimationFrame(paintLive);
+        return;
+      }
       let evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
       if (!evs.length) evs = [e];
       if (cur.erasing) { evs.forEach(ev => { const [x, y] = pt(ev); eraseAt(L, x, y); }); return; }
       evs.forEach(addPoint);
+      rest(lastRaw);
       if (!frame) frame = requestAnimationFrame(paintLive);
     });
+    // Holding still: the clock starts again whenever the pen has moved more than a tremble.
+    let holdT = 0, holdAt = null, downT = 0;
+    function rest(q, first) {
+      if (!SH || (!first && Math.hypot(q[0] - holdAt[0], q[1] - holdAt[1]) * L.w <= STILL)) return;
+      holdAt = q; clearTimeout(holdT); holdT = setTimeout(snap, HOLD);
+    }
+    function snap() {
+      const cur = active && active.L === L && active.cur;
+      if (!cur || !cur.pts || cur.sh || !lastRaw) return;
+      const W = L.w, px = s => s.map(p => [p[0] * W, p[1] * W]), list = strokes(unit), prev = list[list.length - 1];
+      // an arrow drawn in two strokes: the line before this one, clean or freehand
+      let before = null;
+      if (prev && prev.tool === 'pen' && cur.tool === 'pen') before = prev.sh ? (prev.sh.k === 'line' ? SH.scale(prev.sh, W) : null) : prev.pts.length > 2 ? SH.asLine(SH.resample(px(prev.pts), 72)) : null;
+      const sh = SH.recognize(px(cur.pts.concat([lastRaw])), { lineOnly: cur.tool === 'hl', before });
+      if (!sh) return;
+      cur.raw = cur.pts;
+      if (sh.joined) { cur.joined = { s: prev, i: list.length - 1 }; list.pop(); delete sh.joined; }
+      setShape(cur, SH.scale(sh, 1 / W));
+      cur.pull = { from: lastRaw, sh: cur.sh };
+      if (!frame) frame = requestAnimationFrame(paintLive);
+    }
+    // Still holding after the snap: an end of a line follows the pen, anything else grows or shrinks around its middle.
+    function pullTo(cur, q) {
+      const { from, sh } = cur.pull, d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (!cur.pull.on && d(q, from) * L.w < 6) return;   // lifting the pen shakes it a little
+      cur.pull.on = true;
+      if (sh.a) {
+        const id = d(from, sh.a) < d(from, sh.b) ? 'a' : 'b';
+        setShape(cur, SH.drag(sh, id, [sh[id][0] + q[0] - from[0], sh[id][1] + q[1] - from[1]], 0));
+      } else {
+        const c = SH.center(sh);
+        setShape(cur, SH.scale(sh, Math.max(0.15, d(q, c) / Math.max(d(from, c), 8 / L.w)), c));
+      }
+    }
+    function editTo(cur, q) {
+      const { sh } = cur.before;
+      if (!cur.on && Math.hypot(q[0] - cur.from[0], q[1] - cur.from[1]) * L.w < 2) return;
+      cur.on = true;
+      setShape(cur.s, cur.id === 'move' ? SH.shift(sh, q[0] - cur.from[0], q[1] - cur.from[1]) : SH.drag(sh, cur.id, [q[0] - cur.off[0], q[1] - cur.off[1]], 10 / L.w));
+    }
     // The stroke under way is painted once per frame, and only its new part: repainting every stroke
     // on every pen event could not keep up with fast writing. The highlighter is see-through, so its
     // overlapping pieces would darken: it repaints the slide's ink once per frame instead.
     let frame = 0, drawn = 0, sm = null, lastRaw = null;
     // Each new point is eased a little toward the pen (removes the tremor of a 240 Hz stylus) and points
     // closer than half a pixel are skipped. Stylus pressure is eased too, so the width changes smoothly.
-    const r5 = v => Math.round(v * 1e5) / 1e5;
     function addPoint(ev) {
       const cur = active.cur, raw = pt(ev), pen = ev.pointerType === 'pen' && ev.pressure > 0;
       lastRaw = raw;
@@ -194,8 +318,9 @@
       frame = 0;
       const cur = active && active.L === L && active.cur;
       if (!cur || cur.erasing) return;
+      if (cur.edit) { redraw(L); return; }
       const W = L.w, p = cur.pts, c = L.ctx;
-      if (cur.tool === 'hl') {
+      if (cur.tool === 'hl' || cur.sh) {
         c.clearRect(0, 0, L.w, L.h);
         strokes(unit).forEach(s => drawStroke(c, s, W));
         drawStroke(c, cur, W);
@@ -215,8 +340,26 @@
     const end = e => {
       if (!mine(e)) return;
       const cur = active.cur;
-      active = null;
+      active = null; clearTimeout(holdT);
       if (frame) { cancelAnimationFrame(frame); frame = 0; }
+      if (cur.edit) {
+        if (cur.on) { state.undo.push({ type: 'edit', key: keyOf(unit), stroke: cur.s, before: cur.before }); save(); state.onChange(); }
+        redraw(L);
+        return;
+      }
+      if (cur.sh) {   // a new shape: undo first brings back what was drawn by hand, then removes it
+        const { raw, joined } = cur;
+        delete cur.raw; delete cur.joined; delete cur.pull;
+        strokes(unit).push(cur);
+        state.undo.push({ type: 'add', key: keyOf(unit), stroke: cur }, { type: 'edit', key: keyOf(unit), stroke: cur, before: { pts: raw, sh: null }, joined });
+        select(L, cur); save(); state.onChange(); redraw(L);
+        return;
+      }
+      // a quick tap on the outline of a shape brings its handles back
+      if (!cur.erasing && cur.pts.length && e.timeStamp - downT < 350 && cur.pts.every(p => Math.hypot(p[0] - cur.pts[0][0], p[1] - cur.pts[0][1]) * L.w < 4)) {
+        const s = shapeAt(L, cur.pts[0][0], cur.pts[0][1]);
+        if (s) { select(L, s); redraw(L); return; }
+      }
       if (!cur.erasing && lastRaw && cur.pts.length) {
         const q = cur.pts[cur.pts.length - 1];
         if (Math.hypot(lastRaw[0] - q[0], lastRaw[1] - q[1]) * L.w >= 0.5) cur.pts.push(q.length > 2 ? [r5(lastRaw[0]), r5(lastRaw[1]), q[2]] : [r5(lastRaw[0]), r5(lastRaw[1])]);
@@ -236,6 +379,7 @@
   }
 
   function setTool(t) {
+    if (sel && t !== state.tool) { const L = sel.L; select(L, null); redraw(L); }
     state.tool = t;
     document.documentElement.classList.toggle('inking', !!t);
     document.documentElement.dataset.inkTool = t || '';
@@ -249,6 +393,12 @@
     if (a.type === 'add') { const i = list.lastIndexOf(a.stroke); if (i >= 0) list.splice(i, 1); }
     else if (a.type === 'erase') a.removed.slice().reverse().forEach(r => list.splice(Math.min(r.i, list.length), 0, r.s));
     else if (a.type === 'clear') a.items.forEach(([k, v]) => (state.store[k] = v));
+    else if (a.type === 'edit') {
+      a.stroke.pts = a.before.pts;
+      if (a.before.sh) a.stroke.sh = a.before.sh; else delete a.stroke.sh;
+      if (a.joined) list.splice(Math.min(a.joined.i, list.length), 0, a.joined.s);
+    }
+    if (sel && !(sel.s.sh && (state.store[sel.key] || []).includes(sel.s))) select(sel.L, null);
     save(); redrawAll(); state.onChange();
   }
 
@@ -258,6 +408,7 @@
     const items = targets.map(u => [keyOf(u), strokes(u).slice()]).filter(([, v]) => v.length);
     if (!items.length) return;
     items.forEach(([k]) => (state.store[k] = []));
+    if (sel) select(sel.L, null);
     state.undo.push({ type: 'clear', items });
     save(); redrawAll(); state.onChange();
   }
@@ -278,6 +429,8 @@
     },
     configure(opts) { Object.assign(state, opts || {}); },
     redrawAll, setTool, undo, clear, count,
+    // Put the handles away (Escape); false when no shape has them.
+    deselect() { if (!sel) return false; const L = sel.L; select(L, null); redraw(L); return true; },
     get tool() { return state.tool; },
     setColor(c) { state.color = c; state.onChange(); },
     get color() { return state.color; },

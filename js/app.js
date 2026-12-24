@@ -1396,11 +1396,11 @@
   if (IOS && $('psIos')) $('psIos').hidden = false;
   // Share: the system share sheet (Messages, Mail, AirDrop, other apps) with a link to this section; where there is
   // none (most desktop browsers), the link is copied.
-  function toast(msg) {
+  function toast(msg, ms) {
     let t = document.querySelector('.toast');
     if (!t) { t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
     t.textContent = msg; t.hidden = false;
-    clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 1800);
+    clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), ms || 1800);
   }
   async function shareLink() {
     const url = location.href.replace(/^http:\/\/localhost:\d+\//, 'https://sabit-ekin.github.io/ml-to-genai/');
@@ -1913,6 +1913,12 @@
     $('tUndo').disabled = !Ink.canUndo();
     $('tClear').setAttribute('aria-label', slides ? 'Clear ink on this slide' : 'Clear ink on this page');
     if (typeof syncPill === 'function') syncPill();
+    if (t === 'pen') penTip();
+  }
+  // Said once per browser: nothing on the screen shows that holding still makes a clean shape (js/ink.js).
+  function penTip() {
+    try { if (localStorage.getItem('entc689-pen-tip')) return; localStorage.setItem('entc689-pen-tip', '1'); } catch (e) { return; }
+    toast('Draw a line, arrow or shape and hold still before lifting: it straightens itself', 6000);
   }
   const toggleTool = t => { Ink.setTool(Ink.tool === t ? null : t); if (Ink.tool) dock.classList.remove('closed'); };
   $('tPen').onclick = () => { if (Ink.tool) { Ink.setTool(null); dock.classList.add('closed'); } else { Ink.setTool('pen'); dock.classList.remove('closed'); } };
@@ -2098,7 +2104,7 @@
     else if (k === 'e' || k === 'E') $('tEr').click();
     else if (k === 'z' || k === 'Z') Ink.undo();
     else if (k === 'c' || k === 'C') $('tClear').click();
-    else if (k === 'Escape') { if (!blank.hidden) blank.hidden = true; else if (!spot.hidden) spot.hidden = true; else if (Ink.tool) { Ink.setTool(null); dock.classList.add('closed'); } }
+    else if (k === 'Escape') { if (!blank.hidden) blank.hidden = true; else if (!spot.hidden) spot.hidden = true; else if (Ink.deselect()) return; else if (Ink.tool) { Ink.setTool(null); dock.classList.add('closed'); } }
   });
 
   /* ===== feedback ===== */
