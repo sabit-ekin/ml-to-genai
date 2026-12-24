@@ -33,7 +33,7 @@ site/                      the website (deployed as-is)
   js/widgets-chNN[a|b].js  each chapter's own simulations (loaded only when that chapter opens)
   js/code.js               Python editor/runner, exercises, read-only listings
   js/resources-data.js     the Resources page (#resources): links by topic, rendered by app.js; checked by tools/check_links.py
-  js/ink.js
+  js/ink.js                the pen; js/ink-shapes.js recognizes and resizes shapes (hold still at the end of a stroke); test: `node tools/test_ink_shapes.js`
   js/feedback.js           "Ask or comment" (giscus): one discussion per unit/page, titled with its id; it opens with the place, notes or slides, and a link.
                            #lecture-N-M[-slides]/<unit id> opens one subsection or slide (also as #/lecture-…, the only form giscus keeps). atlas.html loads its own copy of the CSS and `feedback.js?v=N`: bump it by hand
   py/course.py             datasets + plotting helpers shared by browser, checks and students

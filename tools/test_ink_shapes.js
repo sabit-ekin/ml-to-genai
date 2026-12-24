@@ -1,0 +1,99 @@
+/* Tests for site/js/ink-shapes.js:  node tools/test_ink_shapes.js
+   Draws each shape many times with a shaky hand (seeded), uneven corners, gaps and overshoot, at three sizes, and checks
+   that it is recognized; checks that letters and scribbles are left alone; checks resizing and moving. */
+const S = require('../site/js/ink-shapes.js');
+let seed = 1;
+const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+const g = s => (rnd() + rnd() + rnd() - 1.5) * s;
+// A hand-drawn version of a polyline: wobbling (slow waves), jitter, corners a little off, optional closing gap or overshoot.
+function hand(v, k, o = {}) {
+  const wob = o.wob == null ? 0.022 : o.wob, size = k * 100, t = (o.turn || 0) * Math.PI / 180;
+  v = v.map(([x, y]) => [x * k * Math.cos(t) - y * k * Math.sin(t) + g(size * 0.035), x * k * Math.sin(t) + y * k * Math.cos(t) + g(size * 0.035)]);
+  const out = [], ph = [rnd() * 6, rnd() * 6], fr = 1.5 + rnd() * 2;
+  let s = 0;
+  for (let i = 1; i < v.length; i++) {
+    const d = Math.hypot(v[i][0] - v[i - 1][0], v[i][1] - v[i - 1][1]), n = Math.max(2, Math.round(d / 3));
+    for (let j = i === 1 ? 0 : 1; j <= n; j++) {
+      s += d / n / size;
+      out.push([300 + v[i - 1][0] + (v[i][0] - v[i - 1][0]) * j / n + Math.sin(s * fr * 3 + ph[0]) * size * wob + g(0.8), 300 + v[i - 1][1] + (v[i][1] - v[i - 1][1]) * j / n + Math.sin(s * fr * 2.6 + ph[1]) * size * wob + g(0.8)]);
+    }
+  }
+  return out;
+}
+const ring = (a, b, from, turn) => Array.from({ length: 40 }, (_, i) => { const t = from + turn * Math.PI * 2 * i / 39; return [a * Math.cos(t), b * Math.sin(t)]; });
+const cases = {
+  line: [() => [[0, 0], [100, 20]], 'line'],
+  'steep line': [() => [[0, 0], [30, -90]], 'line'],
+  square: [() => [[0, 0], [100, 0], [100, 100], [0, 100], [0, 0]], 'rect'],
+  'wide rectangle': [() => [[0, 0], [170, 0], [170, 80], [0, 80], [4, 5]], 'rect'],
+  'tall rectangle, from a corner below': [() => [[0, 150], [0, 0], [70, 0], [70, 150], [-6, 150]], 'rect'],
+  triangle: [() => [[50, 0], [100, 90], [0, 90], [50, 0]], 'poly3'],
+  'right triangle': [() => [[0, 0], [0, 100], [120, 100], [0, 0]], 'poly3'],
+  'triangle, point down': [() => [[0, 0], [100, 0], [50, 85], [3, 2]], 'poly3'],
+  diamond: [() => [[60, 0], [120, 70], [60, 140], [0, 70], [60, 0]], 'poly4'],
+  circle: [() => ring(50, 50, rnd() * 6, 1), 'ellipse'],
+  'circle, not quite closed': [() => ring(50, 50, rnd() * 6, 0.9), 'ellipse'],
+  'circle, overshoot': [() => ring(50, 50, rnd() * 6, 1.1), 'ellipse'],
+  ellipse: [() => ring(85, 45, rnd() * 6, 1.02), 'ellipse'],
+  'arrow, head there and back': [() => [[0, 0], [120, 10], [92, -14], [120, 10], [90, 30]], 'arrow'],
+  'arrow, upward': [() => [[0, 0], [10, -120], [-12, -92], [10, -120], [32, -94]], 'arrow'],
+  'arrow, closed head': [() => [[0, 0], [130, 0], [105, -18], [105, 18], [130, 0]], 'arrow'],
+  'long arrow, small head': [() => [[0, 0], [240, 60], [222, 40], [240, 60], [214, 68]], 'arrow'],
+  'arrow, head first': [() => [[92, -22], [120, 0], [92, 22], [120, 0], [0, 0]], 'arrow'],
+  // left alone
+  'letter S': [() => [[60, 10], [40, 0], [15, 8], [10, 28], [30, 45], [55, 58], [60, 80], [40, 97], [12, 90]], null],
+  'letter L': [() => [[0, 0], [0, 100], [60, 100]], null],
+  'letter W': [() => [[0, 0], [25, 90], [50, 20], [75, 90], [100, 0]], null],
+  'letter N': [() => [[0, 100], [0, 0], [70, 100], [70, 0]], null],
+  'wave': [() => Array.from({ length: 40 }, (_, i) => [i * 5, 25 * Math.sin(i / 3)]), null],
+  'figure eight': [() => Array.from({ length: 50 }, (_, i) => [40 * Math.sin(i / 49 * 4 * Math.PI), 70 * Math.sin(i / 49 * 2 * Math.PI)]), null]
+};
+let bad = 0;
+const check = (ok, what) => { if (!ok) { bad++; console.log('  FAIL ' + what); } };
+const kind = s => (!s ? null : s.k === 'poly' ? 'poly' + s.p.length : s.k);
+const N = 200;
+for (const [name, [make, want]] of Object.entries(cases)) {
+  const got = {};
+  for (let i = 0; i < N; i++) { const k = kind(S.recognize(hand(make(), [0.45, 1, 2.6][i % 3]))); got[k] = (got[k] || 0) + 1; }
+  const rate = (got[want] || 0) / N;
+  console.log(`${(rate * 100).toFixed(0).padStart(4)}%  ${name}${rate < 1 ? '   ' + JSON.stringify(got) : ''}`);
+  check(rate >= 0.95, `${name}: recognized ${rate}`);
+}
+// The fit: a shaky square comes out upright, equal-sided and in the right place.
+for (let i = 0; i < 50; i++) {
+  const q = S.recognize(hand(cases.square[0](), 1));
+  if (q && q.k === 'rect') check(q.t === 0 && q.r[0] === q.r[1] && Math.abs(q.c[0] - 350) < 8 && Math.abs(q.r[0] - 50) < 8, 'square fit ' + JSON.stringify(q));
+}
+// A tilted rectangle stays tilted.
+let tilt = 0;
+for (let i = 0; i < N; i++) { const q = S.recognize(hand([[0, 0], [170, 0], [170, 80], [0, 80], [0, 0]], 1, { turn: 25 })); if (q && q.k === 'rect' && Math.abs(q.t - 25 * Math.PI / 180) < 0.1) tilt++; }
+console.log(`${(tilt / N * 100).toFixed(0).padStart(4)}%  tilted rectangle keeps its tilt`); check(tilt / N >= 0.9, 'tilt');
+// A separate head on a line drawn before, and a "v" somewhere else.
+let two = 0, away = 0;
+for (let i = 0; i < N; i++) {
+  const line = { k: 'line', a: [300, 300], b: [420, 300] };
+  const a = S.recognize(hand([[95, -20], [121, 1], [94, 22]], 1, { wob: 0.01 }), { before: line });
+  if (a && a.k === 'arrow' && a.joined && a.b[0] === 420) two++;
+  const b = S.recognize(hand([[95, 80], [121, 101], [94, 122]], 1, { wob: 0.01 }), { before: line });
+  if (!b) away++;
+}
+console.log(`${(two / N * 100).toFixed(0).padStart(4)}%  arrow in two strokes\n${(away / N * 100).toFixed(0).padStart(4)}%  a "v" away from the line is left alone`);
+check(two / N >= 0.95, 'two strokes'); check(away / N >= 0.95, 'v away');
+check(S.recognize(hand([[0, 0], [5, 3], [2, 5], [0, 0]], 1, { wob: 0 })) === null, 'a tiny mark is left alone');
+check(kind(S.recognize(hand(cases.square[0](), 1), { lineOnly: true })) === null, 'highlighter: only lines');
+// Resizing: the opposite corner stays, the dragged corner follows, a square stays square on the diagonal.
+const R = { k: 'rect', c: [100, 100], r: [50, 30], t: 0 }, near = (a, b) => Math.abs(a - b) < 1e-9;
+let q = S.drag(R, 2, [250, 200], 8);
+check(near(q.c[0] - q.r[0], 50) && near(q.c[1] - q.r[1], 70) && near(q.c[0] + q.r[0], 250) && near(q.c[1] + q.r[1], 200), 'corner drag');
+q = S.drag({ k: 'ellipse', c: [0, 0], r: [10, 10], t: 0 }, 2, [30, 31], 8); check(near(q.r[0], q.r[1]), 'a circle stays a circle');
+q = S.drag(R, 0, [900, 900], 8); check(q.r[0] === 4 && q.r[1] === 4, 'never smaller than the least size, never flipped');
+const T = { k: 'poly', p: [[50, 0], [100, 100], [0, 100]] };
+q = S.drag(T, 0, [-100, -100], 8); check(near(q.p[0][0], 0) && near(q.p[0][1], -100) && near(q.p[1][0], 100) && near(q.p[2][0], -100), 'triangle keeps its proportions');
+const tl = Object.assign({}, R, { t: 0.5 }), h0 = S.handles(tl, 20), t2 = S.drag(tl, 2, [h0[2].x + 20, h0[2].y + 30], 8), h1 = S.handles(t2, 20);
+check(Math.hypot(h1[0].x - h0[0].x, h1[0].y - h0[0].y) < 1e-6 && Math.hypot(h1[2].x - h0[2].x - 20, h1[2].y - h0[2].y - 30) < 1e-6, 'tilted corner drag');
+q = S.drag({ k: 'arrow', a: [0, 0], b: [100, 0], h: 20 }, 'b', [80, 60], 8); check(q.b[0] === 80 && q.b[1] === 60 && q.a[0] === 0, 'arrow end drag');
+check(S.scale(S.shift(R, 5, 6), 2).c[1] === 212, 'shift and scale');
+const t0 = Date.now(); const sq = hand(cases.square[0](), 3); for (let i = 0; i < 50; i++) S.recognize(sq); const ms = (Date.now() - t0) / 50;
+console.log(`one recognition: ${ms.toFixed(1)} ms`); check(ms < 25, 'speed');
+console.log(bad ? `${bad} problem(s)` : 'All shape checks passed.');
+process.exit(bad ? 1 : 0);
