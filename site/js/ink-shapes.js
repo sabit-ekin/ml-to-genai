@@ -7,7 +7,7 @@
      { k: 'arc',   a, b, s, h? }     part of a circle from a to b; s = its height over the chord a-b, divided by the chord
                                      (the sign is the side); with h a curved arrow
      { k: 'rect' | 'ellipse', c, r: [half width, half height], t: angle }
-     { k: 'poly',  p: [points] }     3 or 4 corners
+     { k: 'poly',  p: [points], t? } 3 or 4 corners; t = how far it was turned since it was drawn
    in any unit of length: scale() changes the unit. */
 (function (root) {
   'use strict';
@@ -279,13 +279,16 @@
   // The box that the handles of a closed shape sit on.
   function frame(s) {
     if (s.k !== 'poly') return s;
-    const [x0, y0, x1, y1] = bounds(s.p);
-    return { c: [(x0 + x1) / 2, (y0 + y1) / 2], r: [(x1 - x0) / 2, (y1 - y0) / 2], t: 0 };
+    const t = s.t || 0, [x0, y0, x1, y1] = bounds(s.p.map(q => rot(q, -t)));
+    return { c: rot([(x0 + x1) / 2, (y0 + y1) / 2], t), r: [(x1 - x0) / 2, (y1 - y0) / 2], t };
   }
+  const round = s => s.k === 'ellipse' && abs(s.r[0] - s.r[1]) < 1e-3 * s.r[0];   // a circle looks the same however it is turned
   // Handles as { id, x, y }: the ends or the four corners resize, 'bend' curves a line or arrow, 'move' (off px away from
-  // the shape) moves it.
-  function handles(s, off) {
-    const at = (id, q) => ({ id, x: q[0], y: q[1] });
+  // the shape) moves it, 'turn' (off px from a corner) turns it; the ends of a line, arc or arrow turn it already.
+  // room = [left, top, right, bottom] of the page: 'move' and 'turn' go where they can be reached.
+  function handles(s, off, room) {
+    const at = (id, q) => ({ id, x: q[0], y: q[1] }), R = room || [-Infinity, 0, Infinity, Infinity];
+    const first = list => list.find(q => q[0] >= R[0] + 10 && q[1] >= R[1] + 10 && q[0] <= R[2] - 10 && q[1] <= R[3] - 10) || list[0];
     if (s.a) {
       const d = dist(s.a, s.b) || 1, N = [-(s.b[1] - s.a[1]) / d, (s.b[0] - s.a[0]) / d], h = (s.s || 0) * d;
       const top = [(s.a[0] + s.b[0]) / 2 + N[0] * h, (s.a[1] + s.b[1]) / 2 + N[1] * h];
@@ -295,10 +298,11 @@
       if (max(d, abs(h)) >= 44) out.push(at('bend', top));
       return out;
     }
-    const f = frame(s), up = rot([0, -f.r[1] - off], f.t);
-    let m = [f.c[0] + up[0], f.c[1] + up[1]];
-    if (m[1] < 10) m = [f.c[0] - up[0], f.c[1] - up[1]];   // no room above: below
-    return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map((q, i) => at(i, corner(f, ...q))).concat([at('move', m)]);
+    const f = frame(s), out = (x, y) => { const v = rot([x, y], f.t); return [f.c[0] + v[0], f.c[1] + v[1]]; }, [w, h] = f.r, e = off * Math.SQRT1_2;
+    const list = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map((q, i) => at(i, corner(f, ...q)));
+    list.push(at('move', first([out(0, -h - off), out(0, h + off), out(w + off, 0), out(-w - off, 0)])));
+    if (!round(s)) list.push(at('turn', first([[1, -1], [-1, -1], [1, 1], [-1, 1]].map(([x, y]) => out(x * (w + e), y * (h + e))))));
+    return list;
   }
   const each = (s, fn) => Object.assign({}, s, s.a ? { a: fn(s.a), b: fn(s.b) } : s.p ? { p: s.p.map(fn) } : { c: fn(s.c) });
   const shift = (s, dx, dy) => each(s, q => [q[0] + dx, q[1] + dy]);
@@ -309,6 +313,27 @@
     return o;
   }
   const center = s => (s.a ? [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2] : frame(s).c);
+  // The angle at c from p to q, between -180 and 180 degrees.
+  function angle(c, p, q) {
+    const a = atan2(q[1] - c[1], q[0] - c[0]) - atan2(p[1] - c[1], p[0] - c[0]);
+    return atan2(sin(a), cos(a));
+  }
+  // A closed shape turned by a around its middle. It settles on upright and on every 45 degrees.
+  function turn(s, a) {
+    if (s.a || round(s)) return s;
+    const c = center(s), t0 = s.t || 0, step = PI / 4, near = Math.round((t0 + a) / step) * step;
+    if (abs(t0 + a - near) < deg(3)) a = near - t0;
+    const o = Object.assign({}, s, { t: atan2(sin(t0 + a), cos(t0 + a)) });
+    if (s.p) o.p = s.p.map(q => { const v = rot([q[0] - c[0], q[1] - c[1]], a); return [c[0] + v[0], c[1] + v[1]]; });
+    return o;
+  }
+  // A closed shape while the pen that drew it is still down and moves from p to q: away from the middle or toward it
+  // resizes, around the middle turns. A little of either is taken for a slip of the hand. least = shortest lever.
+  function pull(s, p, q, least) {
+    const c = center(s), a = angle(c, p, q), f = max(0.15, dist(q, c) / max(dist(p, c), least));
+    const o = abs(f - 1) < 0.05 ? s : scale(s, f, c);
+    return abs(a) < deg(8) ? o : turn(o, a);
+  }
   // The shape after its handle `id` was dragged to q. The opposite end or corner stays where it is; least = smallest side.
   function drag(s, id, q, least) {
     if (id === 'a') return Object.assign({}, s, { a: level(s.b, q, 2.5) });
@@ -331,9 +356,9 @@
     const mid = rot([sx * w / 2, sy * h / 2], f.t), c = [O[0] + mid[0], O[1] + mid[1]];
     if (s.k !== 'poly') return Object.assign({}, s, { c, r: [w / 2, h / 2] });
     const gx = w / (2 * f.r[0] || 1), gy = h / (2 * f.r[1] || 1);
-    return Object.assign({}, s, { p: s.p.map(p => [O[0] + (p[0] - O[0]) * gx, O[1] + (p[1] - O[1]) * gy]) });
+    return Object.assign({}, s, { p: s.p.map(p => { const u = rot([p[0] - O[0], p[1] - O[1]], -f.t), v = rot([u[0] * gx, u[1] * gy], f.t); return [O[0] + v[0], O[1] + v[1]]; }) });
   }
 
-  root.InkShapes = { recognize, stem, path, frame, handles, drag, shift, scale, center, level, resample };
+  root.InkShapes = { recognize, stem, path, frame, handles, drag, shift, scale, center, angle, turn, pull, level, resample };
   if (typeof module !== 'undefined') module.exports = root.InkShapes;
 })(typeof window !== 'undefined' ? window : globalThis);

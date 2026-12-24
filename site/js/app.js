@@ -2086,7 +2086,7 @@
   // Said once per browser: nothing on the screen shows that holding still makes a clean shape (js/ink.js).
   function penTip() {
     try { if (localStorage.getItem('entc689-pen-tip')) return; localStorage.setItem('entc689-pen-tip', '1'); } catch (e) { return; }
-    toast('Draw a line, arc, arrow or shape and hold still before lifting: it cleans itself up. With a stylus, double-tap the page for the eraser.', 8000);
+    toast('Draw a line, arc, arrow or shape and hold still before lifting: it cleans itself up. Keep holding and move to resize or turn it. With a stylus, double-tap the page for the eraser.', 8000);
   }
   const toggleTool = t => { if (!pstyle.hidden) openStyle(null); Ink.setTool(Ink.tool === t ? null : t); };   // an open panel belongs to the tool before
   // On a slide: that slide. In the notes it clears the whole section, so it takes a second click.

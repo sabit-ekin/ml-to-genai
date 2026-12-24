@@ -130,6 +130,22 @@ q = S.drag(T, 0, [-100, -100], 8); check(near(q.p[0][0], 0) && near(q.p[0][1], -
 const tl = Object.assign({}, R, { t: 0.5 }), h0 = S.handles(tl, 20), t2 = S.drag(tl, 2, [h0[2].x + 20, h0[2].y + 30], 8), h1 = S.handles(t2, 20);
 check(Math.hypot(h1[0].x - h0[0].x, h1[0].y - h0[0].y) < 1e-6 && Math.hypot(h1[2].x - h0[2].x - 20, h1[2].y - h0[2].y - 30) < 1e-6, 'tilted corner drag');
 q = S.drag({ k: 'arrow', a: [0, 0], b: [100, 0], h: 20 }, 'b', [80, 60], 8); check(q.b[0] === 80 && q.b[1] === 60 && q.a[0] === 0, 'arrow end drag');
+// Turning: around the middle, keeping the size; it settles on every 45 degrees; the handles turn along; a circle has no turn handle.
+const close = (a, b) => Math.abs(a - b) < 1e-6, D = Math.PI / 180, side = v => v.p.map((p, i) => Math.hypot(p[0] - v.p[(i + 1) % 3][0], p[1] - v.p[(i + 1) % 3][1]));
+q = S.turn(R, 20 * D); check(close(q.t, 20 * D) && close(q.c[0], 100) && close(q.r[0], 50), 'turn a rectangle');
+check(close(S.turn(R, 43 * D).t, 45 * D) && close(S.turn(q, -19 * D).t, 0), 'settles on 45 degrees and upright');
+q = S.turn(T, 30 * D); check(side(q).every((v, i) => close(v, side(T)[i])) && close(S.center(q)[0], 50) && close(S.center(q)[1], 50), 'turn a triangle');
+let back = S.turn(q, -30 * D); check(back.p.every((p, i) => close(p[0], T.p[i][0]) && close(p[1], T.p[i][1])), 'and back');
+const g0 = S.handles(q, 20), wide = S.drag(q, 2, [g0[2].x + 30, g0[2].y + 5], 8), g1 = S.handles(wide, 20);
+check(close(g1[0].x, g0[0].x) && close(g1[0].y, g0[0].y) && close(wide.t, 30 * D), 'resize a turned triangle: the opposite corner stays');
+const turned = S.handles(R, 20).find(h => h.id === 'turn'); check(turned.x > 150 && turned.y < 70, 'turn handle off the upper right corner');
+check(S.handles(R, 20, [0, 0, 160, 400]).find(h => h.id === 'turn').x < 50, 'no room on the right: on the left');
+check(!S.handles({ k: 'ellipse', c: [0, 0], r: [10, 10], t: 0 }, 20).some(h => h.id === 'turn'), 'a circle needs no turning');
+// The pen still down after the snap: outward resizes, around turns, both at once do both.
+q = S.pull(R, [150, 100], [200, 103], 8); check(close(q.t, 0) && q.r[0] > 99, 'outward only resizes');
+q = S.pull(R, [150, 100], [100 + 51 * Math.cos(30 * D), 100 + 51 * Math.sin(30 * D)], 8); check(close(q.t, 30 * D) && close(q.r[0], 50), 'around only turns');
+q = S.pull(R, [150, 100], [100 + 100 * Math.cos(-70 * D), 100 + 100 * Math.sin(-70 * D)], 8); check(close(q.t, -70 * D) && close(q.r[0], 100), 'both at once');
+check(close(S.angle([0, 0], [-1, 0.1], [-1, -0.1]), 2 * Math.atan(0.1)), 'angle across 180 degrees');
 // Arcs: drawn through its ends and its height; bending a line and an arrow; a head added in a second stroke, at either end.
 const A = { k: 'arc', a: [0, 0], b: [100, 0], s: 0.3 };
 let o = S.path(A), ys = o.map(v => v[1]);
