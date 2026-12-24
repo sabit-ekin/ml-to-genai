@@ -35,7 +35,7 @@
     const c = u.cloneNode(true), from = [...u.querySelectorAll('*')], to = [...c.querySelectorAll('*')], wait = [], drop = [];
     from.forEach((e, i) => {
       const t = to[i], tag = e.localName;
-      if (tag === 'script' || tag === 'iframe' || (tag === 'canvas' && e.classList.contains('ink-layer'))) { drop.push(t); return; }
+      if (tag === 'script' || tag === 'iframe' || e.matches('.ink-layer, .ink-print')) { drop.push(t); return; }   // the pen ink is drawn in picture()
       if (tag === 'canvas') {
         const s = getComputedStyle(e);
         let d = ''; try { d = e.width && e.height ? e.toDataURL('image/png') : ''; } catch (err) { /* a canvas with foreign pixels */ }
@@ -91,7 +91,7 @@
   // The canvases and images on a slide that have something on them, as rectangles on the slide.
   function pictures(u, high) {
     const o = u.getBoundingClientRect();
-    return [...u.querySelectorAll('canvas:not(.ink-layer), img')].filter(e => (e.localName === 'canvas' ? e.width && e.height && !plain(e, 0, 0, e.width, e.height) : e.naturalWidth && !plain(e, 0, 0, e.naturalWidth, e.naturalHeight)))
+    return [...u.querySelectorAll('canvas:not(.ink-layer), img:not(.ink-print)')].filter(e => (e.localName === 'canvas' ? e.width && e.height && !plain(e, 0, 0, e.width, e.height) : e.naturalWidth && !plain(e, 0, 0, e.naturalWidth, e.naturalHeight)))
       .map(e => { const r = e.getBoundingClientRect(); return { x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height, seen: !!e.offsetParent && getComputedStyle(e).visibility !== 'hidden' }; })
       .filter(p => p.seen && p.w > 4 && p.h > 4 && p.x >= 0 && p.y >= 0 && p.x + p.w <= W + 1 && p.y + p.h <= high + 1);
   }
@@ -110,7 +110,13 @@
     await img.decode();
     const cv = document.createElement('canvas'); cv.width = W * scale; cv.height = Math.round(h * scale);
     const x = cv.getContext('2d');
-    const draw = () => { x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(img, 0, 0, vw * scale, h * scale); };
+    // the pen ink, straight onto the page: a thin line that came late would not be missed by the check below
+    const at = u.getBoundingClientRect(), ink = [...u.querySelectorAll(':scope > .ink-print')].filter(i => i.offsetWidth).map(i => [i, i.getBoundingClientRect()]);
+    await Promise.all(ink.map(([i]) => i.decode().catch(() => {})));
+    const draw = () => {
+      x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(img, 0, 0, vw * scale, h * scale);
+      ink.forEach(([i, r]) => x.drawImage(i, (r.left - at.left) * scale, (r.top - at.top) * scale, r.width * scale, r.height * scale));
+    };
     // Safari reports the image as ready before the fonts and pictures inside it are: draw until two drawings agree
     // and every picture that is not plain is there (at most some 3 seconds)
     const pics = pictures(u, cv.height / scale);

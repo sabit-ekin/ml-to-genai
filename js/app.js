@@ -1499,7 +1499,7 @@
     try {
       if (!await loadScript('js/slide-pdf.js')) throw new Error('slide-pdf.js did not load');
       await new Promise(r => setTimeout(r, 60));
-      await loadPhotos();
+      await Promise.all([loadPhotos(), Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 8000))])]);
       if (stop) return;
       root.dataset.theme = 'light';   // paper is white
       restore = preparePrint('slides');
@@ -1514,7 +1514,12 @@
     window.scrollTo(0, y);
     if (stop) return;
     box.querySelector('progress').hidden = true; close.textContent = 'Close';
-    if (!blob) { say('The PDF could not be made', 'Please try again, or use Print in the Safari share menu.'); return; }
+    if (!blob) {   // an older Safari, or no memory left: the print dialog, two slides to a page
+      say('The PDF could not be made', 'You can print the slides instead, or save them from the print dialog: tap its share button, then Save to Files. Pick Landscape there for one slide per page.');
+      save.textContent = 'Open the print dialog'; save.hidden = false; save.focus();
+      save.onclick = () => { box.remove(); doPrint('slides'); };
+      return;
+    }
     const file = new File([blob], title.replace(/[\/\\:*?"<>|]+/g, ' ').replace(' · ', ' - ') + '.pdf', { type: 'application/pdf' });
     say('Your slides PDF is ready', `${(blob.size / 1e6).toFixed(1)} MB. Tap Save or share, then Save to Files, Print, Mail or another app.`);
     save.hidden = false; save.focus();
