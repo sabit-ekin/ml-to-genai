@@ -2061,7 +2061,7 @@
       dashes: [['', 'Solid', ''], ['dash', 'Dashed', '7 6'], ['dot', 'Dotted', '.01 5.6']]
     },
     pencil: {
-      name: 'Pencil',
+      name: 'Pencil', note: 'Tilt an Apple Pencil to shade',
       colors: [['--ink-graphite', 'Graphite'], ['--ink-maroon', 'Maroon'], ['--ink-red', 'Red'], ['--ink-blue', 'Blue'], ['--ink-green', 'Green'], ['--ink-purple', 'Purple']],
       widths: [[1.5, 'Extra fine'], [2.5, 'Fine'], [4, 'Medium'], [6, 'Thick'], [9, 'Extra thick']],
       dashes: [['', 'Solid', ''], ['dash', 'Dashed', '7 6'], ['dot', 'Dotted', '.01 5.6']]
@@ -2136,7 +2136,8 @@
       + `<span>Size</span><div>${o.widths.map(([w, n]) => `<button data-w="${w}" aria-label="${n}" title="${n}"><i style="width:${w}px;height:${w}px"></i></button>`).join('')}</div>`;
     else pstyle.innerHTML = `<span>${o.name} color</span><div>${o.colors.map(([c, n]) => `<button data-k="${c}" aria-label="${n}" title="${n}" style="--c:var(${c})"><i></i></button>`).join('')}</div>`
       + `<span>Thickness</span><div>${o.widths.map(([w, n]) => `<button data-w="${w}" aria-label="${n}" title="${n}"><i style="height:${k === 'hl' ? Math.round(w * 0.55) : w}px"></i></button>`).join('')}</div>`
-      + (o.dashes ? `<span>Line</span><div>${o.dashes.map(([d, n, a]) => `<button data-l="${d}" aria-label="${n}" title="${n}"><svg viewBox="0 0 48 10" aria-hidden="true"><path d="M4 5H44" stroke-dasharray="${a}"/></svg></button>`).join('')}</div>` : '');
+      + (o.dashes ? `<span>Line</span><div>${o.dashes.map(([d, n, a]) => `<button data-l="${d}" aria-label="${n}" title="${n}"><svg viewBox="0 0 48 10" aria-hidden="true"><path d="M4 5H44" stroke-dasharray="${a}"/></svg></button>`).join('')}</div>` : '')
+      + (o.note ? `<span>${o.note}</span>` : '');
     pstyle.querySelectorAll('button').forEach(b => (b.onclick = e => {
       e.stopPropagation();
       use();

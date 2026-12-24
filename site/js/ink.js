@@ -123,7 +123,8 @@
   function reach(list) {
     const b = [0, 0, 1, 0];
     list.forEach(s => s.pts.forEach(p => {
-      b[0] = Math.min(b[0], p[0] - s.w); b[1] = Math.min(b[1], p[1] - s.w); b[2] = Math.max(b[2], p[0] + s.w); b[3] = Math.max(b[3], p[1] + s.w);
+      const w = p[3] ? halfAt(s, p) + s.w : s.w;
+      b[0] = Math.min(b[0], p[0] - w); b[1] = Math.min(b[1], p[1] - w); b[2] = Math.max(b[2], p[0] + w); b[3] = Math.max(b[3], p[1] + w);
     }));
     return b;
   }
@@ -167,6 +168,20 @@
   // The other layers on show in the notes, whose strokes may reach into this one.
   const others = L => (document.documentElement.classList.contains('slides') ? [] : state.layers.filter(M => M !== L && M.w && M.unit.offsetWidth && strokes(M.unit).length));
 
+  /* Shading (instructor, Dec 2026): a pencil held flat draws with the side of its lead, a wide, light band. A point of a tilted
+     pencil has a fourth number, from 0 (held as for writing) to 1 (flat). */
+  const UPRIGHT = 36, FLAT = 21;  // degrees between pencil and page: shading starts below the first and is full at the second
+  function tiltOf(e) {
+    let a = e.altitudeAngle;
+    if (a == null) { const t = d => Math.tan((d || 0) * Math.PI / 180); a = Math.PI / 2 - Math.atan(Math.hypot(t(e.tiltX), t(e.tiltY))); }
+    a *= 180 / Math.PI;
+    return a > 0 ? Math.min(1, Math.max(0, (UPRIGHT - a) / (UPRIGHT - FLAT))) : 0;   // exactly 0 = a pen that does not tell
+  }
+  const sideWidth = s => s.w * 5 + 0.012;   // how wide the side of the lead is, in unit widths
+  const shaded = s => s.pts.some(q => q[3] > 0.4);   // holding still after shading does not turn it into a clean shape
+  const ease = t => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+  const halfAt = (s, q) => (s.tool === 'pencil' && q[3] ? Math.max(s.w, s.w + (sideWidth(s) - s.w) * ease(q[3])) : s.w) / 2;   // half the width at a point
+
   // A stroke is a list of points [x, y] or, from a stylus, [x, y, pressure]. It is drawn as a chain of
   // pieces: a straight start, quadratic curves through each point (from midpoint to midpoint), a straight
   // end. With pressure each piece gets its own width, so Pencil writing thickens and thins like ink.
@@ -177,7 +192,12 @@
      outline, so the line does not darken where its own pieces meet, but crossing strokes do darken, as on paper. The grain
      belongs to the page: erasing part of a stroke does not move it. */
   // how dark; its share of the way from the full width to the core's; how much the grain takes away at most, and between which heights of the paper
-  const COATS = [{ at: 0.42, in: 0, grain: [0.7, 0, 1] }, { at: 0.48, in: 0.5, grain: [0.55, 0.1, 1] }, { at: 0.55, in: 1, grain: [0.4, 0.2, 1] }];
+  const COATS = [{ at: 0.42, in: 0, grain: [0.7, 0, 1] }, { at: 0.48, in: 0.5, grain: [0.55, 0.1, 1] }, { at: 0.55, in: 1, grain: [0.4, 0.2, 1] },
+    // the side of the lead: `side` = from which to which pressure (0 to 1) the coat grows to `to` of the band's width. Many faint coats,
+    // one after the other, so that a light touch shows no dark line in the middle
+    { at: 0.13, side: [-1, 0], to: 1, grain: [0.6, 0, 1] }, { at: 0.14, side: [-0.6, 0.15], to: 0.9, grain: [0.6, 0, 1] },
+    { at: 0.13, side: [0.05, 0.35], to: 0.94, grain: [0.55, 0.05, 1] }, { at: 0.15, side: [0.25, 0.65], to: 0.9, grain: [0.5, 0.1, 1] },
+    { at: 0.18, side: [0.5, 1], to: 0.86, grain: [0.45, 0.15, 1] }];
   const TILE = 144;   // size of the grain's tile in px
   const leadWidth = q => (q == null ? 1 : Math.min(1.4, 0.8 + 0.6 * q));
   const leadCore = q => (q == null ? 0.55 : Math.min(0.94, 0.2 + 0.95 * q));   // the core's share of the width
@@ -212,29 +232,80 @@
     if (pat) grains.set(key, pat);
     return pat;
   }
-  const freehand = s => !s.sh && !s.poly && !s.dash;
-  // The box around a stroke, and for a freehand pencil stroke the outlines of its coats, in px of a unit W px wide. Kept until the stroke changes.
+  // Strokes painted at their tip while they are drawn: see-through ones and dashed or dotted ones. (The solid pen just adds its new pieces.)
+  const byTip = s => !s.sh && !s.poly && (s.tool === 'pencil' || onePath(s));
+  // What painting a stroke needs, in px of a unit W px wide: the box around it, the points along it (S), and a pencil's
+  // outlines (coats) or the path of a line of one width. Kept until the stroke changes; one that got longer is only extended.
   const made = new WeakMap();
   function madeOf(s, W) {
     let m = made.get(s);
     if (m && m.W === W && m.p === s.pts && m.n === s.pts.length) return m;
-    m = { W, p: s.pts, n: s.pts.length, box: boxOf(s.pts, s.w * W, W) };
-    if (s.tool === 'pencil' && freehand(s)) { m.S = samples(s.pts, W); m.r = s.w * W / 2; m.coats = []; }
-    made.set(s, m);
+    if (!m || m.W !== W || m.p !== s.pts || m.n > s.pts.length) made.set(s, m = { W, p: s.pts });
+    m.n = s.pts.length; m.edge = edgeOf(s, s.pts, W); m.box = boxOf(s.pts, m.edge, W); m.path = null;
+    if (byTip(s) && m.n) {
+      samples(m); m.r = s.w * W / 2;
+      if (s.tool === 'pencil' && !s.dash) { m.coats = []; m.side = sideWidth(s) * W / 2; m.tilted = s.pts.some(q => q[3]); }
+    }
     return m;
   }
-  const newCoat = (m, n, S, P) => ribbon(S, q => m.r * leadWidth(q) * coatWidth(COATS[n], q), P);
+  const edgeOf = (s, pts, W) => W * pts.reduce((a, q) => (q[3] ? Math.max(a, halfAt(s, q)) : a), s.w);
+  // Half the width of coat n at a point of S. As the pencil tilts, the tip's coats thin out and the side's take over.
+  function coatHalf(m, n, q) {
+    const c = COATS[n], t = q[3] || 0;
+    if (!c.side) return t >= 0.7 ? 0 : m.r * leadWidth(q[2]) * coatWidth(c, q[2]) * (1 - ease(t / 0.7));
+    if (!t) return 0;
+    const p = q[2] == null ? 0.4 : Math.min(1, Math.max(0, (q[2] - 0.04) / 0.7));
+    return (m.r + (m.side - m.r) * ease(t)) * c.to * ease((p - c.side[0]) / (c.side[1] - c.side[0]));
+  }
+  const newCoat = (m, n, S, P) => ribbon(S, q => coatHalf(m, n, q), P);
+  // Runs of the points S that pass a test, with a few points more at each end.
+  function runs(S, ok, each) {
+    let from = -1;
+    for (let i = 0; i <= S.length; i++) {
+      const yes = i < S.length && ok(S[i]);
+      if (yes && from < 0) from = i;
+      if (!yes && from >= 0) { each(S.slice(Math.max(0, from - 2), i + 2)); from = -1; }
+    }
+  }
+  const nearTo = (spot, g) => s => s[0] > spot[0] - g && s[0] < spot[2] + g && s[1] > spot[1] - g && s[1] < spot[3] + g;
   // The outline of coat n; of a long line only the parts near `spot`, a box in px, so that the line being drawn costs the same
   // however long it gets.
   function coatOf(m, n, spot) {
-    if (m.coats[n] || !spot || m.S.length < 60) return (m.coats[n] = m.coats[n] || newCoat(m, n, m.S, new Path2D()));
-    const P = new Path2D(), g = 2 * m.r + 4, S = m.S;
-    let from = -1;
-    for (let i = 0; i <= S.length; i++) {
-      const s = S[i], near = s && s[0] > spot[0] - g && s[0] < spot[2] + g && s[1] > spot[1] - g && s[1] < spot[3] + g;
-      if (near && from < 0) from = i;
-      if (!near && from >= 0) { newCoat(m, n, S.slice(Math.max(0, from - 2), i + 2), P); from = -1; }
+    const part = spot && m.S.length >= 60;
+    if (m.coats[n]) return m.coats[n];
+    const P = new Path2D(), near = part ? nearTo(spot, m.edge + 4) : () => true;
+    if (!part && !m.tilted) newCoat(m, n, m.S, P);
+    else runs(m.S, s => near(s) && (!m.tilted || coatHalf(m, n, s) > 0.02), S => newCoat(m, n, S, P));
+    if (!part) m.coats[n] = P;
+    return P;
+  }
+  // The path of a freehand line of one width, to be stroked at once: a highlighter, or the dashes of a dashed or dotted line. The
+  // dashes are measured out here, not by the canvas, so that a part of the line can be painted without measuring it all.
+  function pathOf(m, s, spot) {
+    if (m.path) return m.path;
+    const part = spot && m.S.length >= 60, near = part ? nearTo(spot, m.edge + 4) : () => true, P = new Path2D(), S = m.S;
+    if (!s.dash) {
+      runs(S, near, R => R.forEach((q, i) => (i ? P.lineTo(q[0], q[1]) : P.moveTo(q[0], q[1]))));
+    } else {
+      const w = 2 * m.r, k = 0.005 * m.W, on = s.dash === 'dash' ? 1.6 * w + k : 0.1, all = s.dash === 'dash' ? 4 * w + 2 * k : 1.6 * w + 0.7 * k;
+      let at = ((s.off || 0) * m.W) % all, down = false;   // how far into a dash and its gap; whether the path is in this dash
+      for (let i = 1; i < S.length; i++) {
+        const a = S[i - 1], b = S[i], d = Math.hypot(b[0] - a[0], b[1] - a[1]), show = near(a) || near(b);
+        let x = 0;
+        while (x < d) {
+          const ink = at < on, step = Math.min(d - x, (ink ? on : all) - at), to = x + step;
+          if (ink && show) {
+            if (!down) P.moveTo(a[0] + (b[0] - a[0]) * x / d, a[1] + (b[1] - a[1]) * x / d);
+            P.lineTo(a[0] + (b[0] - a[0]) * to / d, a[1] + (b[1] - a[1]) * to / d); down = true;
+          } else down = false;
+          x = to; at += step;
+          if (at >= all - 1e-9) at = 0;
+          else if (ink && at >= on - 1e-9) { at = on; down = false; }
+          if (step < 1e-9 && x < d) x += 1e-6;
+        }
+      }
     }
+    if (!part) m.path = P;
     return P;
   }
   function boxOf(p, w, W) {
@@ -243,21 +314,25 @@
     return [x0 * W - w - 2, y0 * W - w - 2, x1 * W + w + 2, y1 * W + w + 2];
   }
   const meet = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
-  // Points along a freehand stroke, about 1.5 px apart, with the pressure at each: [x, y, pressure].
-  function samples(p, W) {
-    const out = [[p[0][0] * W, p[0][1] * W, p[0][2]]], n = pieceCount(p), half = (a, b) => (a == null || b == null ? null : (a + b) / 2);
-    for (let i = 0; i < n; i++) {
-      const [a, c, b] = piece(p, i), last = i === n - 1;
-      const q0 = out[out.length - 1][2], q1 = p[Math.min(i, p.length - 1)][2], q2 = last ? p[p.length - 1][2] : half(q1, p[i + 1][2]);
-      const m = Math.max(1, Math.min(200, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * W / 1.5)));
-      for (let j = 1; j <= m; j++) {
-        const t = j / m, u = 1 - t, xy = c ? [0, 1].map(d => u * u * a[d] + 2 * u * t * c[d] + t * t * b[d]) : [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-        out.push([xy[0] * W, xy[1] * W, q0 == null || q2 == null ? null : q0 + (q2 - q0) * t]);
+  // Points along a freehand stroke, about 1.5 px apart: [x, y, pressure, tilt], in m.S. Only the last piece of a stroke changes when
+  // it gets longer, so the points before it (m.keep of them, up to piece m.next) stay.
+  function samples(m) {
+    const p = m.p, W = m.W, n = pieceCount(p), half = (a, b) => (a == null || b == null ? null : (a + b) / 2);
+    if (!m.S) { m.S = [[p[0][0] * W, p[0][1] * W, p[0][2], p[0][3] || 0]]; m.keep = 1; m.next = 0; }
+    const out = m.S;
+    out.length = m.keep;
+    for (let i = m.next; i < n; i++) {
+      const [a, c, b] = piece(p, i), last = i === n - 1, end = p[p.length - 1], from = out[out.length - 1];
+      if (last) { m.next = i; m.keep = out.length; }
+      const q0 = from[2], q2 = last ? end[2] : half(p[i][2], p[i + 1][2]), t0 = from[3], t2 = last ? end[3] || 0 : ((p[i][3] || 0) + (p[i + 1][3] || 0)) / 2;
+      const steps = Math.max(1, Math.min(200, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * W / 1.5)));
+      for (let j = 1; j <= steps; j++) {
+        const t = j / steps, u = 1 - t, xy = c ? [0, 1].map(d => u * u * a[d] + 2 * u * t * c[d] + t * t * b[d]) : [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+        out.push([xy[0] * W, xy[1] * W, q0 == null || q2 == null ? null : q0 + (q2 - q0) * t, t0 + (t2 - t0) * t]);
       }
     }
-    return out;
   }
-  // The outline of a line through the points S that is 2 * rad(pressure) wide, added to the path P, to be filled. It is a band along the line; at a
+  // The outline of a line through the points S that is 2 * rad(point) wide, added to the path P, to be filled. It is a band along the line; at a
   // turn too tight for the band to follow, the band stops and a new one starts, with a disc between them. All parts run the
   // same way round, so where they overlap the fill stays whole.
   function ribbon(S, rad, P) {
@@ -269,10 +344,10 @@
       A = []; B = [];
     };
     const unit = (a, b) => { const x = b[0] - a[0], y = b[1] - a[1], d = Math.hypot(x, y); return d ? [x / d, y / d] : null; };
-    disc(S[0], rad(S[0][2]));
+    disc(S[0], rad(S[0]));
     let t = [1, 0];
     for (let i = 0; i < N; i++) {
-      const s = S[i], r = rad(s[2]);
+      const s = S[i], r = rad(s);
       t = unit(S[Math.max(0, i - 1)], S[Math.min(N - 1, i + 1)]) || t;
       const a = [s[0] - t[1] * r, s[1] + t[0] * r], b = [s[0] + t[1] * r, s[1] - t[0] * r];
       if (A.length) {
@@ -280,7 +355,7 @@
         if (!d) continue;
         const pa = A[A.length - 1], pb = B[B.length - 1];
         if ((a[0] - pa[0]) * d[0] + (a[1] - pa[1]) * d[1] < 0 || (b[0] - pb[0]) * d[0] + (b[1] - pb[1]) * d[1] < 0) {
-          const e = rad(o[2]);
+          const e = rad(o);
           stop(); disc(o, e); disc(s, r);
           A = [[o[0] - d[1] * e, o[1] + d[0] * e], [s[0] - d[1] * r, s[1] + d[0] * r]]; B = [[o[0] + d[1] * e, o[1] - d[0] * e], [s[0] + d[1] * r, s[1] - d[0] * r]];
           stop();
@@ -289,7 +364,7 @@
       A.push(a); B.push(b);
     }
     stop();
-    if (N > 1) disc(S[N - 1], rad(S[N - 1][2]));
+    if (N > 1) disc(S[N - 1], rad(S[N - 1]));
     return P;
   }
   // Paint pencil strokes that follow each other. A coat of all of them goes on a helper canvas, the grain is taken out of it
@@ -315,14 +390,17 @@
     for (let y = y0; y < y1; y += BAND) {
       const hh = Math.min(BAND, y1 - y), here = inks.filter((_, i) => meet(boxes[i], [x0, y, x1, y + hh]));
       if (!here.length) continue;
+      const side = here.some(([, m]) => m.tilted);
       COATS.forEach((coat, n) => {
+        if (coat.side && !side) return;
         const h = small ? helperOf(n + 1, SPOT, SPOT) : helperOf(0, w, Math.min(BAND, y1 - y0));
         h.setTransform(1, 0, 0, 1, 0, 0); h.globalCompositeOperation = 'source-over'; h.globalAlpha = 1;
         h.clearRect(0, 0, w, hh);
         h.setTransform(k, 0, 0, k, T.e - x0, T.f - y); h.globalAlpha = coat.at;
         here.forEach(([s, m, color]) => {
+          if (coat.side && !m.tilted) return;
           h.fillStyle = h.strokeStyle = color;
-          if (m.S) h.fill(coatOf(m, n, spot)); else trace(h, s, W, coatWidth(coat));
+          if (m.coats) h.fill(coatOf(m, n, spot)); else trace(h, s, W, coatWidth(coat), spot);
         });
         const ox = off(T.e, x0), oy = off(T.f, y);
         h.setTransform(1, 0, 0, 1, ox - tile, oy - tile); h.globalCompositeOperation = 'destination-out'; h.globalAlpha = 1;
@@ -365,14 +443,14 @@
     ctx.lineDashOffset = (s.off || 0) * W;
   }
   const pieceCount = p => (p.length < 2 ? 0 : p.length === 2 ? 1 : p.length);
-  function drawStroke(ctx, s, W) {
+  function drawStroke(ctx, s, W, spot) {
     ctx.save();
     ctx.strokeStyle = css(s.color);
     if (s.tool === 'hl') ctx.globalAlpha = 0.35;
-    trace(ctx, s, W, 1);
+    trace(ctx, s, W, 1, spot);
     ctx.restore();
   }
-  function trace(ctx, s, W, thin) {   // the line of a stroke in the color set, `thin` times its width
+  function trace(ctx, s, W, thin, spot) {   // the line of a stroke in the color set, `thin` times its width; with `spot` at least the part in that box
     const p = s.pts;
     if (!p.length) return;
     ctx.save();
@@ -386,10 +464,8 @@
       ctx.lineWidth = s.w * W * widthAt(p[0][2]) * thin;
       ctx.beginPath(); ctx.moveTo(p[0][0] * W, p[0][1] * W); ctx.lineTo(p[0][0] * W + 0.1, p[0][1] * W); ctx.stroke();
     } else if (onePath(s)) {
-      ctx.lineWidth = s.w * W * thin; setDash(ctx, s, W);
-      ctx.beginPath(); ctx.moveTo(p[0][0] * W, p[0][1] * W);
-      for (let i = 0; i < pieceCount(p); i++) { const [, c, b] = piece(p, i); if (c) ctx.quadraticCurveTo(c[0] * W, c[1] * W, b[0] * W, b[1] * W); else ctx.lineTo(b[0] * W, b[1] * W); }
-      ctx.stroke();
+      ctx.lineWidth = s.w * W * thin;
+      ctx.stroke(pathOf(madeOf(s, W), s, spot));
     } else drawPieces(ctx, s, W, 0, pieceCount(p));
     ctx.restore();
   }
@@ -398,7 +474,7 @@
   function drawAll(ctx, list, W, clip) {
     let run = [], over = [];
     const T = ctx.getTransform(), part = clip && [(clip[0] - T.e) / T.a, (clip[1] - T.f) / T.a, (clip[2] - T.e) / T.a, (clip[3] - T.f) / T.a];
-    const flush = () => { if (run.length) paintLead(ctx, run, W, clip); over.forEach(s => drawStroke(ctx, s, W)); run = []; over = []; };
+    const flush = () => { if (run.length) paintLead(ctx, run, W, clip); over.forEach(s => drawStroke(ctx, s, W, part)); run = []; over = []; };
     ctx.save();
     if (clip) { ctx.beginPath(); ctx.rect(part[0], part[1], part[2] - part[0], part[3] - part[1]); ctx.clip(); }
     list.forEach(s => {
@@ -407,7 +483,7 @@
       if (part && !meet(box, part)) return;
       if (s.tool === 'pencil') { if (over.some(o => meet(madeOf(o, W).box, box))) flush(); run.push(s); }
       else if (run.length) over.push(s);
-      else drawStroke(ctx, s, W);
+      else drawStroke(ctx, s, W, part);
     });
     flush();
     ctx.restore();
@@ -437,20 +513,25 @@
   const lerp = (a, b, t) => {
     const p = [r5(a[0] + (b[0] - a[0]) * t), r5(a[1] + (b[1] - a[1]) * t)];
     if (a.length > 2 && b.length > 2) p.push(Math.round((a[2] + (b[2] - a[2]) * t) * 100) / 100);
+    if (p.length > 2 && (a[3] || b[3])) p.push(Math.round(((a[3] || 0) + ((b[3] || 0) - (a[3] || 0)) * t) * 100) / 100);
     return p;
   };
   // What is left of a stroke outside a circle: a list of strokes. A piece of a shape keeps its sharp corners (`poly`) but is
   // no longer a shape with handles; a dashed piece keeps its dashes where they were (`off`: how far into the line it starts).
-  function cut(s, x, y, r, least) {
+  // rubber = the circle's own radius; the line's half width is added to it, for a shaded line at each place its own.
+  function cut(s, x, y, rubber, least) {
+    const tilted = s.pts.some(q => q[3]), near = (a, b) => rubber + (tilted ? Math.max(halfAt(s, a), halfAt(s, b)) : s.w / 2);
     const p = s.pts, runs = [], solid = !!(s.dash && s.sh && s.sh.h), neck = p.length - 3;
     let run = null, len = s.off || 0;
     const start = (q, at) => { run = { pts: [q], off: at, head: solid && at >= headAt }; };
     const stop = () => { if (run) runs.push(run); run = null; };
     let headAt = Infinity;
     if (solid) { headAt = len; for (let k = 1; k <= neck; k++) headAt += Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1]); }
-    if (Math.hypot(p[0][0] - x, p[0][1] - y) >= r) start(p[0], len);
+    if (Math.hypot(p[0][0] - x, p[0][1] - y) >= near(p[0], p[1])) start(p[0], len);
     for (let k = 1; k < p.length; k++) {
-      const a = p[k - 1], b = p[k], dx = b[0] - a[0], dy = b[1] - a[1], fx = a[0] - x, fy = a[1] - y, d = Math.hypot(dx, dy);
+      const a = p[k - 1], b = p[k], r = near(a, b);
+      if (tilted && !run && Math.hypot(a[0] - x, a[1] - y) >= r) start(a, len);   // inside for the wider piece before, outside for this one
+      const dx = b[0] - a[0], dy = b[1] - a[1], fx = a[0] - x, fy = a[1] - y, d = Math.hypot(dx, dy);
       if (solid && k === neck) stop();   // the solid head of a dashed arrow becomes a piece of its own
       const B = (fx * dx + fy * dy) / (d * d || 1), D = B * B - (fx * fx + fy * fy - r * r) / (d * d || 1), t0 = -B - Math.sqrt(D), t1 = -B + Math.sqrt(D);
       if (solid && k === neck) { /* the line from the shaft to the barb is not drawn */ }
@@ -461,7 +542,7 @@
         if (t1 < 1) { start(lerp(a, b, t1), len + d * t1); run.pts.push(b); }
       }
       len += d;
-      if (solid && k === neck && Math.hypot(b[0] - x, b[1] - y) >= r) start(b, len);
+      if (solid && k === neck && Math.hypot(b[0] - x, b[1] - y) >= r) start(b, len);   // (a shape is never shaded: r stays the same)
     }
     stop();
     // a closed shape starts and ends at the same corner: one piece runs through it
@@ -481,9 +562,9 @@
     const { mode, width } = state.style.er, list = strokes(L.unit), key = keyOf(L.unit), eps = 0.25 / L.w, next = [];
     let changed = false;
     list.forEach(s => {
-      const p = s.pts, r = width / 2 / L.w + s.w / 2;   // the ends left over are round, so the ink itself stops at the eraser's edge
-      let hit = p.length === 1 && Math.hypot(x - p[0][0], y - p[0][1]) < r - eps;
-      for (let k = 1; !hit && k < p.length; k++) hit = segDist(x, y, p[k - 1], p[k]) < r - eps;
+      const p = s.pts, r = width / 2 / L.w;   // plus half the line's width: the ends left over are round, so the ink itself stops at the eraser's edge
+      let hit = p.length === 1 && Math.hypot(x - p[0][0], y - p[0][1]) < r + halfAt(s, p[0]) - eps;
+      for (let k = 1; !hit && k < p.length; k++) hit = segDist(x, y, p[k - 1], p[k]) < r + Math.max(halfAt(s, p[k - 1]), halfAt(s, p[k])) - eps;
       if (!hit) { next.push(s); return; }
       changed = true;
       if (mode !== 'whole' && p.length > 1) next.push(...cut(s, x, y, r, Math.max(1.5 / L.w, s.w * 0.4)));
@@ -613,11 +694,11 @@
     }
     function snap() {
       const cur = active && active.L === L && active.cur;
-      if (!cur || !cur.pts || cur.sh || !lastRaw) return;
+      if (!cur || !cur.pts || cur.sh || !lastRaw || shaded(cur)) return;
       const W = L.w, px = s => s.map(p => [p[0] * W, p[1] * W]), list = strokes(unit), prev = list[list.length - 1];
       // an arrow drawn in two strokes: the line before this one, clean or freehand
       let before = null;
-      if (prev && prev.tool === cur.tool && cur.tool !== 'hl') before = prev.sh ? (prev.sh.a && !prev.sh.h ? SH.scale(prev.sh, W) : null) : SH.stem(px(prev.pts));
+      if (prev && prev.tool === cur.tool && cur.tool !== 'hl' && !shaded(prev)) before = prev.sh ? (prev.sh.a && !prev.sh.h ? SH.scale(prev.sh, W) : null) : SH.stem(px(prev.pts));
       const sh = SH.recognize(px(cur.pts.concat([lastRaw])), { lineOnly: cur.tool === 'hl', before });
       if (!sh) return;
       cur.raw = cur.pts;
@@ -645,25 +726,29 @@
         : cur.id === 'turn' ? SH.turn(sh, SH.angle(SH.center(sh), cur.from, q)) : SH.drag(sh, cur.id, [q[0] - cur.off[0], q[1] - cur.off[1]], 10 / L.w));
     }
     // The stroke under way is painted once per frame, and only its new part: repainting every stroke
-    // on every pen event could not keep up with fast writing. The highlighter is see-through, so its
-    // overlapping pieces would darken: it repaints the slide's ink once per frame instead.
+    // on every pen event could not keep up with fast writing. A see-through or dashed line cannot be added
+    // to piece by piece: the spot around its newest points is wiped and painted again (paintTip).
     let frame = 0, drawn = 0, sm = null, lastRaw = null;
     // Each new point is eased a little toward the pen (removes the tremor of a 240 Hz stylus) and points
     // closer than half a pixel are skipped. Stylus pressure is eased too, so the width changes smoothly.
     function addPoint(ev) {
       const cur = active.cur, raw = pt(ev), pen = ev.pointerType === 'pen' && ev.pressure > 0;
       lastRaw = raw;
-      if (!sm) sm = { x: raw[0], y: raw[1], q: pen ? ev.pressure : null };
+      const tilt = pen && cur.tool === 'pencil' && !cur.dash ? tiltOf(ev) : 0;
+      if (!sm) sm = { x: raw[0], y: raw[1], q: pen ? ev.pressure : null, t: tilt };
       else {
         sm.x += (raw[0] - sm.x) * 0.5; sm.y += (raw[1] - sm.y) * 0.5;
-        if (pen && sm.q != null) sm.q += (ev.pressure - sm.q) * 0.3;
+        if (pen && sm.q != null) { sm.q += (ev.pressure - sm.q) * 0.3; sm.t += (tilt - sm.t) * 0.2; }
       }
       const p = cur.pts, last = p[p.length - 1];
       if (last && Math.hypot(sm.x - last[0], sm.y - last[1]) * L.w < 0.5) return;
-      p.push(sm.q != null ? [r5(sm.x), r5(sm.y), Math.round(sm.q * 100) / 100] : [r5(sm.x), r5(sm.y)]);
+      const q = [r5(sm.x), r5(sm.y)], t = Math.round(sm.t * 100) / 100;
+      if (sm.q != null) { q.push(Math.round(sm.q * 100) / 100); if (t) q.push(t); }
+      p.push(q);
     }
+    // Repaint only the spot around the newest points of the stroke being drawn, with everything that is there.
     function paintTip(cur, list) {
-      const c = L.ctx, b = boxOf(cur.pts.slice(Math.max(0, drawn - 4)), cur.w * L.w, L.w), T = c.getTransform(), k = T.a;
+      const c = L.ctx, tip = cur.pts.slice(Math.max(0, drawn - 4)), b = boxOf(tip, edgeOf(cur, tip, L.w), L.w), T = c.getTransform(), k = T.a;
       const spot = [Math.max(0, Math.floor(b[0] * k + T.e)), Math.max(0, Math.floor(b[1] * k + T.f)), Math.min(canvas.width, Math.ceil(b[2] * k + T.e)), Math.min(canvas.height, Math.ceil(b[3] * k + T.f))];
       drawn = cur.pts.length;
       if (spot[2] <= spot[0] || spot[3] <= spot[1]) return;
@@ -677,13 +762,12 @@
       if (cur.edit) { redraw(L); return; }
       const W = L.w, p = cur.pts, c = L.ctx, y0 = lastRaw[1] * W;
       if ((y0 < 10 - L.t || y0 > L.h + L.b - 10) && !document.documentElement.classList.contains('slides')) { redraw(L); drawn = 0; }   // the stroke leaves the unit: a taller layer
-      if (onePath(cur) || cur.sh) {
+      if (cur.sh) {
         wipe(L);
         drawAll(c, strokes(unit).concat([cur]), W);
         return;
       }
-      // The pencil is see-through too: the spot around its newest points is wiped and painted again, with all that is there.
-      if (cur.tool === 'pencil') {
+      if (byTip(cur)) {
         if (p.length !== drawn) paintTip(cur, strokes(unit).concat([cur]));
         return;
       }
@@ -726,14 +810,14 @@
       }
       if (!cur.erasing && lastRaw && cur.pts.length) {
         const q = cur.pts[cur.pts.length - 1];
-        if (Math.hypot(lastRaw[0] - q[0], lastRaw[1] - q[1]) * L.w >= 0.5) cur.pts.push(q.length > 2 ? [r5(lastRaw[0]), r5(lastRaw[1]), q[2]] : [r5(lastRaw[0]), r5(lastRaw[1])]);
+        if (Math.hypot(lastRaw[0] - q[0], lastRaw[1] - q[1]) * L.w >= 0.5) cur.pts.push([r5(lastRaw[0]), r5(lastRaw[1])].concat(q.slice(2)));
       }
       if (!cur.erasing && cur.pts.length) {
         strokes(unit).push(cur);
         state.undo.push({ type: 'add', key: keyOf(unit), stroke: cur });
         save(); state.onChange();
-        // a pencil line is on the page already, but for its last piece
-        if (cur.tool === 'pencil' && freehand(cur) && !resized()) { paintTip(cur, strokes(unit)); return; }
+        // the line is on the page already, but for its last piece
+        if (byTip(cur) && !resized()) { paintTip(cur, strokes(unit)); return; }
       }
       redraw(L);
     };
