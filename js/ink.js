@@ -171,49 +171,167 @@
   // pieces: a straight start, quadratic curves through each point (from midpoint to midpoint), a straight
   // end. With pressure each piece gets its own width, so Pencil writing thickens and thins like ink.
   const widthAt = q => (q == null ? 1 : Math.min(1.9, Math.max(0.6, 0.55 + 1.5 * q)));
-  /* The pencil: its color comes through a paper grain, small holes in the line. Pressing harder fills more of them (and widens
-     the line a little), as graphite does. A spot of the grain is either painted or not, never half, and a harder press keeps
-     every spot of a lighter one: so the pieces of a stroke, which overlap, do not get darker where they meet, and the line
-     looks the same while it is drawn and afterwards. The grain belongs to the page, so erasing part of a stroke does not move it. */
-  const FILL = [0.6, 0.67, 0.74, 0.81, 0.88, 0.95], TILE = 96;   // share of the paper covered at each level; size of the grain's tile in px
-  const leadLevel = q => (q == null ? 3 : Math.min(5, Math.max(0, Math.round(q * 7.5 - 0.5))));
-  const leadWidth = q => (q == null ? 1 : Math.min(1.4, 0.75 + 0.6 * q));
+  /* The pencil. Graphite leaves a see-through line: its rim only touches the high spots of the paper, its middle covers nearly
+     everything. So a stroke is painted in three coats, from a wide one that takes on much of the paper's grain to a narrow core
+     that takes on little of it; pressing harder widens the inner ones, which makes the line darker. Each coat of a stroke is one filled
+     outline, so the line does not darken where its own pieces meet, but crossing strokes do darken, as on paper. The grain
+     belongs to the page: erasing part of a stroke does not move it. */
+  // how dark; its share of the way from the full width to the core's; how much the grain takes away at most, and between which heights of the paper
+  const COATS = [{ at: 0.42, in: 0, grain: [0.7, 0, 1] }, { at: 0.48, in: 0.5, grain: [0.55, 0.1, 1] }, { at: 0.55, in: 1, grain: [0.4, 0.2, 1] }];
+  const TILE = 144;   // size of the grain's tile in px
+  const leadWidth = q => (q == null ? 1 : Math.min(1.4, 0.8 + 0.6 * q));
+  const leadCore = q => (q == null ? 0.55 : Math.min(0.94, 0.2 + 0.95 * q));   // the core's share of the width
+  const coatWidth = (coat, q) => 1 - coat.in * (1 - leadCore(q));
   const noise = {}, grains = new Map();
   function noiseAt(k) {   // the paper's height at each device pixel of the tile (k px per CSS px), as ranks from 0 to 1
     if (noise[k]) return noise[k];
     const n = Math.round(TILE * k), v = new Float32Array(n * n);
     let seed = 689;
     const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-    for (const [m, amp] of [[TILE * 2, 0.8], [TILE, 0.55], [TILE / 3, 0.16]]) {   // bumps of half a px, 1 px and, faintly, 3 px; all repeat with the tile
+    for (const [m, amp] of [[TILE * 2, 0.4], [TILE, 0.6], [TILE / 2, 0.4]]) {   // bumps of half a px, 1 px and, faintly, 2 px; all repeat with the tile
       const g = Float32Array.from({ length: m * m }, rnd);
       for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
         const u = x * m / n, w = y * m / n, i = Math.floor(u), j = Math.floor(w), a = u - i, b = w - j, i1 = (i + 1) % m, j1 = (j + 1) % m;
         v[y * n + x] += amp * ((g[j * m + i] * (1 - a) + g[j * m + i1] * a) * (1 - b) + (g[j1 * m + i] * (1 - a) + g[j1 * m + i1] * a) * b);
       }
     }
-    const order = Float32Array.from(v).sort();
-    return (noise[k] = { n, v, cutAt: FILL.map(f => order[Math.min(order.length - 1, Math.floor(f * order.length))]) });
+    const rank = new Float32Array(n * n);
+    Uint32Array.from(v.keys()).sort((a, b) => v[a] - v[b]).forEach((i, r) => (rank[i] = r / (n * n)));
+    return (noise[k] = { n, rank });
   }
-  function grain(ctx, color, level) {
-    const at = ctx.getTransform().a, k = at > 1.5 ? 2 : 1, rgb = css(color), key = `${rgb}|${at}|${level}`;
+  function grain(ctx, k, coat) {   // what the paper takes away from a coat: a tile whose alpha is the share removed
+    const key = k + '|' + coat;
     let pat = grains.get(key);
     if (pat) return pat;
-    const { n, v, cutAt } = noiseAt(k), cv = document.createElement('canvas');   // a canvas of its own for each: Safari mixes up shared ones
+    const { n, rank } = noiseAt(k), [most, lo, hi] = COATS[coat].grain, cv = document.createElement('canvas');   // a canvas of its own for each: Safari mixes up shared ones
     cv.width = cv.height = n;
-    const c = cv.getContext('2d');
-    c.fillStyle = rgb; c.fillRect(0, 0, n, n);
-    const im = c.getImageData(0, 0, n, n);
-    for (let i = 0; i < v.length; i++) im.data[i * 4 + 3] = v[i] <= cutAt[level] ? 255 : 0;
+    const c = cv.getContext('2d'), im = c.createImageData(n, n);
+    for (let i = 0; i < rank.length; i++) { const t = Math.min(1, Math.max(0, (rank[i] - lo) / (hi - lo))); im.data[i * 4 + 3] = 255 * most * t * t * (3 - 2 * t); }
     c.putImageData(im, 0, 0);
     pat = ctx.createPattern(cv, 'repeat');
-    if (!pat) return rgb;
-    pat.setTransform(new DOMMatrix([1 / at, 0, 0, 1 / at, 0, 0]));   // one pixel of the tile on one pixel of the screen
-    if (grains.size > 80) grains.clear();
-    grains.set(key, pat);
+    if (pat) grains.set(key, pat);
     return pat;
   }
-  const paintOf = (ctx, s, q) => (s.tool === 'pencil' ? grain(ctx, s.color, leadLevel(q)) : css(s.color));
-  const factor = (s, q) => (s.tool === 'pencil' ? leadWidth(q) : widthAt(q));
+  const freehand = s => !s.sh && !s.poly && !s.dash;
+  // The box around a stroke, and for a freehand pencil stroke the outlines of its coats, in px of a unit W px wide. Kept until the stroke changes.
+  const made = new WeakMap();
+  function madeOf(s, W) {
+    let m = made.get(s);
+    if (m && m.W === W && m.p === s.pts && m.n === s.pts.length) return m;
+    m = { W, p: s.pts, n: s.pts.length, box: boxOf(s.pts, s.w * W, W) };
+    if (s.tool === 'pencil' && freehand(s)) { m.S = samples(s.pts, W); m.r = s.w * W / 2; m.coats = []; }
+    made.set(s, m);
+    return m;
+  }
+  const newCoat = (m, n, S, P) => ribbon(S, q => m.r * leadWidth(q) * coatWidth(COATS[n], q), P);
+  // The outline of coat n; of a long line only the parts near `spot`, a box in px, so that the line being drawn costs the same
+  // however long it gets.
+  function coatOf(m, n, spot) {
+    if (m.coats[n] || !spot || m.S.length < 60) return (m.coats[n] = m.coats[n] || newCoat(m, n, m.S, new Path2D()));
+    const P = new Path2D(), g = 2 * m.r + 4, S = m.S;
+    let from = -1;
+    for (let i = 0; i <= S.length; i++) {
+      const s = S[i], near = s && s[0] > spot[0] - g && s[0] < spot[2] + g && s[1] > spot[1] - g && s[1] < spot[3] + g;
+      if (near && from < 0) from = i;
+      if (!near && from >= 0) { newCoat(m, n, S.slice(Math.max(0, from - 2), i + 2), P); from = -1; }
+    }
+    return P;
+  }
+  function boxOf(p, w, W) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    p.forEach(q => { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); });
+    return [x0 * W - w - 2, y0 * W - w - 2, x1 * W + w + 2, y1 * W + w + 2];
+  }
+  const meet = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+  // Points along a freehand stroke, about 1.5 px apart, with the pressure at each: [x, y, pressure].
+  function samples(p, W) {
+    const out = [[p[0][0] * W, p[0][1] * W, p[0][2]]], n = pieceCount(p), half = (a, b) => (a == null || b == null ? null : (a + b) / 2);
+    for (let i = 0; i < n; i++) {
+      const [a, c, b] = piece(p, i), last = i === n - 1;
+      const q0 = out[out.length - 1][2], q1 = p[Math.min(i, p.length - 1)][2], q2 = last ? p[p.length - 1][2] : half(q1, p[i + 1][2]);
+      const m = Math.max(1, Math.min(200, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * W / 1.5)));
+      for (let j = 1; j <= m; j++) {
+        const t = j / m, u = 1 - t, xy = c ? [0, 1].map(d => u * u * a[d] + 2 * u * t * c[d] + t * t * b[d]) : [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+        out.push([xy[0] * W, xy[1] * W, q0 == null || q2 == null ? null : q0 + (q2 - q0) * t]);
+      }
+    }
+    return out;
+  }
+  // The outline of a line through the points S that is 2 * rad(pressure) wide, added to the path P, to be filled. It is a band along the line; at a
+  // turn too tight for the band to follow, the band stops and a new one starts, with a disc between them. All parts run the
+  // same way round, so where they overlap the fill stays whole.
+  function ribbon(S, rad, P) {
+    const N = S.length;
+    const disc = (s, r) => { P.moveTo(s[0] + r, s[1]); P.arc(s[0], s[1], r, 0, 2 * Math.PI, true); };
+    let A = [], B = [];
+    const stop = () => {
+      if (A.length > 1) { A.forEach((q, i) => (i ? P.lineTo(q[0], q[1]) : P.moveTo(q[0], q[1]))); for (let i = B.length - 1; i >= 0; i--) P.lineTo(B[i][0], B[i][1]); P.closePath(); }
+      A = []; B = [];
+    };
+    const unit = (a, b) => { const x = b[0] - a[0], y = b[1] - a[1], d = Math.hypot(x, y); return d ? [x / d, y / d] : null; };
+    disc(S[0], rad(S[0][2]));
+    let t = [1, 0];
+    for (let i = 0; i < N; i++) {
+      const s = S[i], r = rad(s[2]);
+      t = unit(S[Math.max(0, i - 1)], S[Math.min(N - 1, i + 1)]) || t;
+      const a = [s[0] - t[1] * r, s[1] + t[0] * r], b = [s[0] + t[1] * r, s[1] - t[0] * r];
+      if (A.length) {
+        const o = S[i - 1], d = unit(o, s);
+        if (!d) continue;
+        const pa = A[A.length - 1], pb = B[B.length - 1];
+        if ((a[0] - pa[0]) * d[0] + (a[1] - pa[1]) * d[1] < 0 || (b[0] - pb[0]) * d[0] + (b[1] - pb[1]) * d[1] < 0) {
+          const e = rad(o[2]);
+          stop(); disc(o, e); disc(s, r);
+          A = [[o[0] - d[1] * e, o[1] + d[0] * e], [s[0] - d[1] * r, s[1] + d[0] * r]]; B = [[o[0] + d[1] * e, o[1] - d[0] * e], [s[0] + d[1] * r, s[1] - d[0] * r]];
+          stop();
+        }
+      }
+      A.push(a); B.push(b);
+    }
+    stop();
+    if (N > 1) disc(S[N - 1], rad(S[N - 1][2]));
+    return P;
+  }
+  // Paint pencil strokes that follow each other. A coat of all of them goes on a helper canvas, the grain is taken out of it
+  // there once, and the result goes on the layer: in Safari, painting each line through a grain takes ten times as long.
+  // `clip` = the part of the layer to paint, in its pixels. Bands keep the helper canvas small on a long page.
+  // The spot under a moving pencil has small helpers of its own, one for each coat, because Safari copies a whole canvas to draw a part of it.
+  const helpers = [], BAND = 1024, SPOT = 320;
+  function helperOf(i, w, h) {
+    const c = helpers[i] || (helpers[i] = document.createElement('canvas').getContext('2d')), cv = c.canvas;
+    if (cv.width < w || cv.height < h) { cv.width = Math.max(cv.width, w); cv.height = Math.max(cv.height, h); }
+    return c;
+  }
+  function paintLead(ctx, list, W, clip) {
+    const T = ctx.getTransform(), k = T.a, cw = ctx.canvas.width, ch = ctx.canvas.height, inks = list.map(s => [s, madeOf(s, W), css(s.color)]);
+    const px = b => [b[0] * k + T.e, b[1] * k + T.f, b[2] * k + T.e, b[3] * k + T.f], boxes = inks.map(([, m]) => px(m.box));
+    const lim = clip || [0, 0, cw, ch], low = d => Math.min(...boxes.map(b => b[d])), high = d => Math.max(...boxes.map(b => b[d]));
+    const x0 = Math.max(0, lim[0], Math.floor(low(0))), x1 = Math.min(cw, lim[2], Math.ceil(high(2))), y0 = Math.max(0, lim[1], Math.floor(low(1))), y1 = Math.min(ch, lim[3], Math.ceil(high(3)));
+    if (x1 <= x0 || y1 <= y0) return;
+    const w = x1 - x0, small = w <= SPOT && y1 - y0 <= SPOT, dots = k > 1.5 ? 2 : 1;
+    const spot = clip && [(x0 - T.e) / k, (y0 - T.f) / k, (x1 - T.e) / k, (y1 - T.f) / k];
+    const tile = noiseAt(dots).n, off = (e, a) => (((Math.round(e) - a) % tile) + tile) % tile;
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
+    for (let y = y0; y < y1; y += BAND) {
+      const hh = Math.min(BAND, y1 - y), here = inks.filter((_, i) => meet(boxes[i], [x0, y, x1, y + hh]));
+      if (!here.length) continue;
+      COATS.forEach((coat, n) => {
+        const h = small ? helperOf(n + 1, SPOT, SPOT) : helperOf(0, w, Math.min(BAND, y1 - y0));
+        h.setTransform(1, 0, 0, 1, 0, 0); h.globalCompositeOperation = 'source-over'; h.globalAlpha = 1;
+        h.clearRect(0, 0, w, hh);
+        h.setTransform(k, 0, 0, k, T.e - x0, T.f - y); h.globalAlpha = coat.at;
+        here.forEach(([s, m, color]) => {
+          h.fillStyle = h.strokeStyle = color;
+          if (m.S) h.fill(coatOf(m, n, spot)); else trace(h, s, W, coatWidth(coat));
+        });
+        const ox = off(T.e, x0), oy = off(T.f, y);
+        h.setTransform(1, 0, 0, 1, ox - tile, oy - tile); h.globalCompositeOperation = 'destination-out'; h.globalAlpha = 1;
+        h.fillStyle = grain(h, dots, n); h.fillRect(0, 0, w + tile, hh + tile);
+        ctx.drawImage(h.canvas, 0, 0, w, hh, x0, y, w, hh);
+      });
+    }
+    ctx.restore();
+  }
   const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
   function piece(p, i) {   // piece i of a stroke with n > 1 points: [from, control|null, to, pressure]
     const n = p.length;
@@ -221,28 +339,8 @@
     if (i >= n - 1) return [mid(p[n - 2], p[n - 1]), null, p[n - 1], p[n - 1][2]];
     return [mid(p[i - 1], p[i]), p[i], mid(p[i], p[i + 1]), p[i][2]];
   }
-  // A pencil's pieces, sorted into one path for each width and darkness (`run`). Safari needs about ten times as long to paint
-  // a line through a grain as a plain one, however short it is, so a page of pencil writing is painted as a few long paths.
-  function sortPieces(run, s, W, from, to) {
-    const base = s.w * W;
-    let last = null;
-    for (let i = from; i < to; i++) {
-      const [a, c, b, q] = piece(s.pts, i), lw = Math.round(base * leadWidth(q) * 4) / 4, g = leadLevel(q), key = lw + '|' + g;
-      let r = run.get(key);
-      if (!r) run.set(key, r = { path: new Path2D(), lw, g });
-      if (r !== last) r.path.moveTo(a[0] * W, a[1] * W);
-      last = r;
-      if (c) r.path.quadraticCurveTo(c[0] * W, c[1] * W, b[0] * W, b[1] * W);
-      else r.path.lineTo(b[0] * W, b[1] * W);
-    }
-  }
-  function paintRun(ctx, run, color) {
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    run.forEach(r => { ctx.lineWidth = r.lw; ctx.strokeStyle = grain(ctx, color, r.g); ctx.stroke(r.path); });
-  }
-  // Pieces from..to-1, batched into one path while the width stays the same.
+  // Pieces from..to-1 of a pen stroke, batched into one path while the width stays the same.
   function drawPieces(ctx, s, W, from, to) {
-    if (s.tool === 'pencil') { const run = new Map(); sortPieces(run, s, W, from, to); paintRun(ctx, run, s.color); return; }
     const p = s.pts, base = s.w * W;
     let curW = -1, open = false;
     for (let i = from; i < to; i++) {
@@ -268,40 +366,51 @@
   }
   const pieceCount = p => (p.length < 2 ? 0 : p.length === 2 ? 1 : p.length);
   function drawStroke(ctx, s, W) {
+    ctx.save();
+    ctx.strokeStyle = css(s.color);
+    if (s.tool === 'hl') ctx.globalAlpha = 0.35;
+    trace(ctx, s, W, 1);
+    ctx.restore();
+  }
+  function trace(ctx, s, W, thin) {   // the line of a stroke in the color set, `thin` times its width
     const p = s.pts;
     if (!p.length) return;
     ctx.save();
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.strokeStyle = paintOf(ctx, s, p.length === 1 ? p[0][2] : null);
-    if (s.tool === 'hl') ctx.globalAlpha = 0.35;
     if (s.sh || s.poly) {   // straight sides and sharp corners, one width
-      ctx.lineWidth = s.w * W;
+      ctx.lineWidth = s.w * W * thin;
       const line = q => { ctx.beginPath(); q.forEach((v, i) => (i ? ctx.lineTo(v[0] * W, v[1] * W) : ctx.moveTo(v[0] * W, v[1] * W))); ctx.stroke(); };
       if (s.dash && s.sh && s.sh.h) { line(p.slice(-3)); setDash(ctx, s, W); line(p.slice(0, -3)); }   // the head of an arrow stays solid
       else { setDash(ctx, s, W); line(p); }
     } else if (p.length === 1) {
-      ctx.lineWidth = s.w * W * factor(s, p[0][2]);
+      ctx.lineWidth = s.w * W * widthAt(p[0][2]) * thin;
       ctx.beginPath(); ctx.moveTo(p[0][0] * W, p[0][1] * W); ctx.lineTo(p[0][0] * W + 0.1, p[0][1] * W); ctx.stroke();
     } else if (onePath(s)) {
-      ctx.lineWidth = s.w * W; setDash(ctx, s, W);
+      ctx.lineWidth = s.w * W * thin; setDash(ctx, s, W);
       ctx.beginPath(); ctx.moveTo(p[0][0] * W, p[0][1] * W);
       for (let i = 0; i < pieceCount(p); i++) { const [, c, b] = piece(p, i); if (c) ctx.quadraticCurveTo(c[0] * W, c[1] * W, b[0] * W, b[1] * W); else ctx.lineTo(b[0] * W, b[1] * W); }
       ctx.stroke();
     } else drawPieces(ctx, s, W, 0, pieceCount(p));
     ctx.restore();
   }
-  // All the strokes of a layer, in the order they were drawn; freehand pencil strokes of one color that follow each other go together.
-  function drawAll(ctx, list, W) {
-    let run = null, color = '';
-    const flush = () => { if (run) { ctx.save(); paintRun(ctx, run, color); ctx.restore(); } run = null; };
+  // All the strokes of a layer, in the order they were drawn. Pencil strokes are painted together (`run`); a stroke of another
+  // tool waits (`over`) until a later pencil stroke crosses it. With `clip`, only that part of the layer, in its pixels.
+  function drawAll(ctx, list, W, clip) {
+    let run = [], over = [];
+    const T = ctx.getTransform(), part = clip && [(clip[0] - T.e) / T.a, (clip[1] - T.f) / T.a, (clip[2] - T.e) / T.a, (clip[3] - T.f) / T.a];
+    const flush = () => { if (run.length) paintLead(ctx, run, W, clip); over.forEach(s => drawStroke(ctx, s, W)); run = []; over = []; };
+    ctx.save();
+    if (clip) { ctx.beginPath(); ctx.rect(part[0], part[1], part[2] - part[0], part[3] - part[1]); ctx.clip(); }
     list.forEach(s => {
-      const free = s.tool === 'pencil' && !s.sh && !s.poly && !s.dash && s.pts.length > 1;
-      if (run && (!free || s.color !== color)) flush();
-      if (!free) { drawStroke(ctx, s, W); return; }
-      run = run || new Map(); color = s.color;
-      sortPieces(run, s, W, 0, pieceCount(s.pts));
+      if (!s.pts.length) return;
+      const box = madeOf(s, W).box;
+      if (part && !meet(box, part)) return;
+      if (s.tool === 'pencil') { if (over.some(o => meet(madeOf(o, W).box, box))) flush(); run.push(s); }
+      else if (run.length) over.push(s);
+      else drawStroke(ctx, s, W);
     });
     flush();
+    ctx.restore();
   }
 
   function redraw(L) {
@@ -426,6 +535,8 @@
     state.layers.push(L);
     const pt = e => at(L, e);
     const mine = e => active && active.L === L && active.id === e.pointerId;
+    // Fit the layer to its unit and strokes; true when that changed it, which wipes it.
+    const resized = () => { const size = () => [canvas.width, canvas.height, L.w, L.h, L.l, L.t].join(), was = size(); return !sizeLayer(L) || size() !== was; };
     L.down = e => {
       const pen = e.pointerType === 'pen';
       // the eraser end or the side button of a pen that reports them (an Apple Pencil's double-tap and squeeze never reach a web page)
@@ -448,7 +559,7 @@
       try { canvas.setPointerCapture(e.pointerId); } catch (er) { /* pointer already gone */ }
       const [x, y] = pt(e);
       active = { L, id: e.pointerId, type: e.pointerType, cur: null, at: [x, y], t: e.timeStamp, far: 0, mark: state.undo.length };
-      redraw(L);   // sizing a layer wipes it
+      if (resized()) redraw(L);
       if (rub || state.tool === 'eraser') { active.cur = { erasing: true }; erase(L, [e]); return; }
       const h = handleAt(L, x * L.w, y * L.w, near);
       if (h) {
@@ -551,6 +662,14 @@
       if (last && Math.hypot(sm.x - last[0], sm.y - last[1]) * L.w < 0.5) return;
       p.push(sm.q != null ? [r5(sm.x), r5(sm.y), Math.round(sm.q * 100) / 100] : [r5(sm.x), r5(sm.y)]);
     }
+    function paintTip(cur, list) {
+      const c = L.ctx, b = boxOf(cur.pts.slice(Math.max(0, drawn - 4)), cur.w * L.w, L.w), T = c.getTransform(), k = T.a;
+      const spot = [Math.max(0, Math.floor(b[0] * k + T.e)), Math.max(0, Math.floor(b[1] * k + T.f)), Math.min(canvas.width, Math.ceil(b[2] * k + T.e)), Math.min(canvas.height, Math.ceil(b[3] * k + T.f))];
+      drawn = cur.pts.length;
+      if (spot[2] <= spot[0] || spot[3] <= spot[1]) return;
+      c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(spot[0], spot[1], spot[2] - spot[0], spot[3] - spot[1]); c.restore();
+      drawAll(c, list, L.w, spot);
+    }
     function paintLive() {
       frame = 0;
       const cur = active && active.L === L && active.cur;
@@ -560,8 +679,12 @@
       if ((y0 < 10 - L.t || y0 > L.h + L.b - 10) && !document.documentElement.classList.contains('slides')) { redraw(L); drawn = 0; }   // the stroke leaves the unit: a taller layer
       if (onePath(cur) || cur.sh) {
         wipe(L);
-        drawAll(c, strokes(unit), W);
-        drawStroke(c, cur, W);
+        drawAll(c, strokes(unit).concat([cur]), W);
+        return;
+      }
+      // The pencil is see-through too: the spot around its newest points is wiped and painted again, with all that is there.
+      if (cur.tool === 'pencil') {
+        if (p.length !== drawn) paintTip(cur, strokes(unit).concat([cur]));
         return;
       }
       // pieces 0..n-2 are final once point n-1 exists; the last piece is drawn when the pen lifts
@@ -570,7 +693,7 @@
       if (upto <= drawn) return;
       c.save();
       c.lineCap = 'round'; c.lineJoin = 'round';
-      if (cur.tool !== 'pencil') c.strokeStyle = css(cur.color);   // drawPieces sets a pencil's own
+      c.strokeStyle = css(cur.color);
       drawPieces(c, cur, W, drawn, upto);
       c.restore();
       drawn = upto;
@@ -609,6 +732,8 @@
         strokes(unit).push(cur);
         state.undo.push({ type: 'add', key: keyOf(unit), stroke: cur });
         save(); state.onChange();
+        // a pencil line is on the page already, but for its last piece
+        if (cur.tool === 'pencil' && freehand(cur) && !resized()) { paintTip(cur, strokes(unit)); return; }
       }
       redraw(L);
     };
