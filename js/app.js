@@ -1434,8 +1434,29 @@
     document.querySelectorAll('#chap .unit:not(.pcode-clone)').forEach(u => { if (!/^split/.test(u.dataset.pfit || '') && u.dataset.pcfoot === undefined) printFit(u); });
     root.classList.remove('print-measure');
   }
+  // Fit the slides, then draw the simulations at their new size. Some come out taller than they were measured, so a slide
+  // that is too tall again is measured once more with them drawn.
+  function printFitDrawn() {
+    printFitAll(); redrawIn($('chap'));
+    for (let n = 0; n < 2; n++) {
+      const tall = [...document.querySelectorAll('#chap .unit:not(.pcode-clone):not(.print-grow)')].filter(u => u.offsetHeight && !/^split/.test(u.dataset.pfit || '') && u.dataset.pcfoot === undefined && over(u));
+      if (!tall.length) break;
+      tall.forEach(u => { printUnfit(u); redrawIn(u); });
+      root.classList.add('print-measure'); tall.forEach(printFit); root.classList.remove('print-measure');
+      tall.forEach(redrawIn);
+    }
+    Ink.redrawAll();
+  }
   function printUnsplit() { codeClones.splice(0).forEach(c => c.remove()); }
   let printRestore = null, iosKind = '';
+  // Photos load as the reader gets near them (loading="lazy"); a slide must be measured with its photo in place. They
+  // start to load when the Print menu opens, and printing waits for them (not longer than 8 seconds).
+  function loadPhotos() {
+    const list = [...document.querySelectorAll('#chap img')];
+    list.forEach(i => { if (i.loading === 'lazy') i.loading = 'eager'; });
+    return Promise.race([new Promise(r => setTimeout(r, 8000)), Promise.all(list.filter(i => !i.complete).map(i => new Promise(r => { i.addEventListener('load', r, { once: true }); i.addEventListener('error', r, { once: true }); })))]);
+  }
+  $('psBtn').addEventListener('click', () => { loadPhotos(); });
   async function doPrint(kind) {
     closeMenus();
     // iPad and iPhone: print() returns at once, and beforeprint/afterprint come in a pair each time the dialog lays the
@@ -1449,11 +1470,12 @@
       setTimeout(() => document.addEventListener('pointerdown', () => { iosKind = ''; }, { once: true, capture: true }), 500);
       return;
     }
+    await loadPhotos();
     printRestore = preparePrint(kind);
     await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
     redrawIn($('chap')); Ink.redrawAll();
     await new Promise(r => setTimeout(r, 120));
-    if (kind === 'slides') { printFitAll(); redrawIn($('chap')); Ink.redrawAll(); }
+    if (kind === 'slides') printFitDrawn();
     try { window.print(); } catch (e) { /* blocked */ }
     // on a computer print() waits for the dialog, so the page can be put back soon after
     setTimeout(() => { if (printRestore && root.classList.contains('printing')) { printRestore(); printRestore = null; } }, 1500);
@@ -1475,10 +1497,12 @@
     try {
       if (!await loadScript('js/slide-pdf.js')) throw new Error('slide-pdf.js did not load');
       await new Promise(r => setTimeout(r, 60));
+      await loadPhotos();
+      if (stop) return;
       root.dataset.theme = 'light';   // paper is white
       restore = preparePrint('slides');
       await new Promise(r => setTimeout(r, 200));
-      printFitAll(); redrawIn($('chap')); Ink.redrawAll();
+      printFitDrawn();
       await new Promise(r => setTimeout(r, 120));
       const list = [...document.querySelectorAll('#chap .unit')].filter(u => u.offsetHeight);
       blob = await window.SlidePdf.make(list, { title, stopped: () => stop, progress: (i, n) => { box.querySelector('progress').value = i / n; say('', `Slide ${i} of ${n}`); } });
