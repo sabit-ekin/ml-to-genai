@@ -16,7 +16,7 @@
     // er: the eraser takes away the part of a stroke it passes over ('part') or the whole stroke ('whole'); width = its diameter
     style: { pen: { color: '--ink-maroon', width: 2.5 }, pencil: { color: '--ink-graphite', width: 2.5 }, hl: { color: '--ink-hl', width: 18 }, er: { mode: 'part', width: 24 } },
     store: {},           // "mode:unitId" -> [stroke]
-    undo: [],
+    undo: [], redo: [],
     layers: [],          // { unit, canvas, ctx }
     mode: () => 'notes',
     onChange: () => {},
@@ -51,11 +51,11 @@
   try { penSeen = sessionStorage.getItem(PEN_KEY) === '1'; } catch (e) { /* storage unavailable */ }
   let active = null;   // { L, id, type, cur }
   function dropActive() {   // discard the stroke under way without saving it
-    const L = active && active.L, c = active && active.cur;
+    const L = active && active.L, c = active && active.cur, later = active && active.redo;
     active = null; ring(null);
     if (c && c.joined) strokes(L.unit).splice(c.joined.i, 0, c.joined.s);
     if (c && c.edit) Object.assign(c.s, c.before);
-    if (c && c.pick) { if (c.job) undo(); setGroup(null); }
+    if (c && c.pick) { if (c.job) { step(state.undo); state.redo = later; state.onChange(); } setGroup(null); }
     if (L) redraw(L);
   }
 
@@ -573,7 +573,7 @@
       if (mode !== 'whole' && p.length > 1) next.push(...cut(s, x, y, r, Math.max(1.5 / L.w, s.w * 0.4)));
     });
     if (!changed) return false;
-    if (!job.undo) { job.undo = { type: 'clear', items: [] }; state.undo.push(job.undo); }
+    if (!job.undo) { job.undo = { type: 'clear', items: [] }; record(job.undo); }
     if (!job.undo.items.some(i => i[0] === key)) job.undo.items.push([key, list]);
     state.store[key] = next;
     if (sel && sel.L === L && !next.includes(sel.s)) select(L, null);
@@ -708,7 +708,7 @@
     const job = { type: 'clear', items: [] };
     group.list.forEach(g => { if (!job.items.some(i => i[0] === g.key)) { job.items.push([g.key, state.store[g.key]]); state.store[g.key] = state.store[g.key].slice(); } });
     group.list.forEach(g => { const l = state.store[g.key], i = l.indexOf(g.s); g.o = g.s; g.s = Object.assign({}, g.s); l[i] = g.s; if (sel && sel.s === g.o) sel.s = g.s; });
-    state.undo.push(job);
+    record(job);
     return job;
   }
   const layersOf = list => new Set(list.map(g => g.L));
@@ -732,7 +732,7 @@
     if (!group) return 0;
     const list = group.list, job = { type: 'clear', items: [] }, gone = new Set(list.map(g => g.s));
     new Set(list.map(g => g.key)).forEach(k => { job.items.push([k, state.store[k]]); state.store[k] = state.store[k].filter(s => !gone.has(s)); });
-    state.undo.push(job);
+    record(job);
     setGroup(null); layersOf(list).forEach(redraw); saved();
     return list.length;
   }
@@ -752,7 +752,7 @@
       if (!job.items.some(i => i[0] === g.key)) { job.items.push([g.key, strokes(g.L.unit)]); state.store[g.key] = strokes(g.L.unit).slice(); }
       state.store[g.key].push(g.s);
     });
-    state.undo.push(job);
+    record(job);
     setGroup(news); layersOf(news).forEach(redraw); saved();
   }
   function duplicate() {
@@ -925,7 +925,7 @@
       }
       try { canvas.setPointerCapture(e.pointerId); } catch (er) { /* pointer already gone */ }
       const [x, y] = pt(e);
-      active = { L, id: e.pointerId, type: e.pointerType, cur: null, at: [x, y], t: e.timeStamp, far: 0, mark: state.undo.length };
+      active = { L, id: e.pointerId, type: e.pointerType, cur: null, at: [x, y], t: e.timeStamp, far: 0, mark: state.undo.length, redo: state.redo };
       if (resized()) redraw(L);
       if (rub || state.tool === 'eraser') { active.cur = { erasing: true }; erase(L, [e]); return; }
       const h = handleAt(L, x * L.w, y * L.w, near);
@@ -1088,7 +1088,7 @@
       if (cur.pick) { pickUp(cur, e); return; }
       if (e.type === 'pointerup' && flips(L, was, e)) return;
       if (cur.edit) {
-        if (cur.on) { state.undo.push({ type: 'edit', key: keyOf(unit), stroke: cur.s, before: cur.before }); save(); state.onChange(); }
+        if (cur.on) { record({ type: 'edit', key: keyOf(unit), stroke: cur.s, before: cur.before }); save(); state.onChange(); }
         redraw(L);
         return;
       }
@@ -1096,7 +1096,7 @@
         const { raw, joined } = cur;
         delete cur.raw; delete cur.joined; delete cur.pull;
         strokes(unit).push(cur);
-        state.undo.push({ type: 'add', key: keyOf(unit), stroke: cur }, { type: 'edit', key: keyOf(unit), stroke: cur, before: { pts: raw, sh: null }, joined });
+        record({ type: 'add', key: keyOf(unit), stroke: cur }, { type: 'edit', key: keyOf(unit), stroke: cur, before: { pts: raw, sh: null }, joined });
         select(L, cur); save(); state.onChange(); redraw(L);
         return;
       }
@@ -1113,7 +1113,7 @@
       }
       if (!cur.erasing && cur.pts.length) {
         strokes(unit).push(cur);
-        state.undo.push({ type: 'add', key: keyOf(unit), stroke: cur });
+        record({ type: 'add', key: keyOf(unit), stroke: cur });
         save(); state.onChange();
         // the line is on the page already, but for its last piece
         if (byTip(cur) && !resized()) { paintTip(cur, strokes(unit)); return; }
@@ -1136,8 +1136,9 @@
     const quick = a.type === 'pen' && !a.cur.edit && !a.cur.sh && !erased && e.timeStamp - a.t < 220 && a.far < 5;
     const p = tap; tap = null;
     if (!quick) return false;
-    if (!p || p.L !== L || a.t - p.t > 300 || Math.hypot(a.at[0] - p.at[0], a.at[1] - p.at[1]) * L.w > 8) { tap = { L, at: a.at, t: e.timeStamp, mark: a.mark }; return false; }
-    while (state.undo.length > p.mark) undo();
+    if (!p || p.L !== L || a.t - p.t > 300 || Math.hypot(a.at[0] - p.at[0], a.at[1] - p.at[1]) * L.w > 8) { tap = { L, at: a.at, t: e.timeStamp, mark: a.mark, redo: a.redo }; return false; }
+    while (state.undo.length > p.mark) step(state.undo);
+    state.redo = p.redo;
     setTool(state.tool === 'eraser' ? before : 'eraser');
     redraw(L); state.onFlip(state.tool);
     return true;
@@ -1210,20 +1211,36 @@
     state.onChange();
   }
 
-  function undo() {
-    const a = state.undo.pop();
+  // A new change to the ink. What was undone before it can no longer be redone. (A new array, never emptied in place: a stroke
+  // that is taken back, such as the dots of a double-tap, puts the old one back.)
+  function record(...changes) { state.undo.push(...changes); state.redo = []; }
+  // Take the last change of one list back and put it on the other. Doing so turns the change into its own opposite, so undo
+  // and redo are the same step.
+  function step(from, to) {
+    const a = from.pop();
     if (!a) return;
-    const list = (state.store[a.key] = state.store[a.key] || []);
-    if (a.type === 'add') { const i = list.lastIndexOf(a.stroke); if (i >= 0) list.splice(i, 1); }
-    else if (a.type === 'clear') a.items.forEach(([k, v]) => (state.store[k] = v));   // also one drag of the eraser
-    else if (a.type === 'edit') {
-      a.stroke.pts = a.before.pts;
-      if (a.before.sh) a.stroke.sh = a.before.sh; else delete a.stroke.sh;
-      if (a.joined) list.splice(Math.min(a.joined.i, list.length), 0, a.joined.s);
+    if (to) to.push(a);
+    if (a.type === 'clear') a.items = a.items.map(([k, v]) => { const now = state.store[k] || []; state.store[k] = v; return [k, now]; });   // whole lists: also the eraser and the select tool
+    else {
+      const list = (state.store[a.key] = state.store[a.key] || []);
+      if (a.type === 'add') {
+        if (a.out) list.splice(a.i, 0, a.stroke);
+        else { a.i = list.lastIndexOf(a.stroke); if (a.i >= 0) list.splice(a.i, 1); }
+        a.out = !a.out && a.i >= 0;
+      } else {
+        const s = a.stroke, now = { pts: s.pts, sh: s.sh };
+        s.pts = a.before.pts;
+        if (a.before.sh) s.sh = a.before.sh; else delete s.sh;
+        a.before = now;
+        if (a.joined && a.back) list.splice(list.indexOf(a.joined.s), 1);
+        else if (a.joined) list.splice(Math.min(a.joined.i, list.length), 0, a.joined.s);
+        a.back = !a.back;
+      }
     }
     if (sel && !(sel.s.sh && (state.store[sel.key] || []).includes(sel.s))) select(sel.L, null);
     save(); redrawAll(); state.onChange();
   }
+  const undo = () => step(state.undo, state.redo), redo = () => step(state.redo, state.undo);
 
   // Clear the given units (current slide) or every unit in the current mode.
   function clear(units) {
@@ -1232,7 +1249,7 @@
     if (!items.length) return;
     items.forEach(([k]) => (state.store[k] = []));
     if (sel) select(sel.L, null);
-    state.undo.push({ type: 'clear', items });
+    record({ type: 'clear', items });
     save(); redrawAll(); state.onChange();
   }
 
@@ -1251,7 +1268,7 @@
       units.forEach(attach);
     },
     configure(opts) { Object.assign(state, opts || {}); },
-    redrawAll, setTool, undo, clear, count,
+    redrawAll, setTool, undo, redo, clear, count,
     // How far the ink of these units reaches sideways, in unit widths: [0, 1] when none is in the margins.
     span(units) { const b = reach([].concat(...units.map(strokes))); return [b[0], b[2]]; },
     // Put the handles away (Escape); false when no shape has them.
@@ -1268,6 +1285,7 @@
       state.onChange();
     },
     canUndo: () => state.undo.length > 0,
+    canRedo: () => state.redo.length > 0,
     // The marks picked with the select tool. info() is what state.onSelect gets: null when none are. The rest return how many marks they acted on.
     marks: { info: selInfo, copy: copyGroup, cut: () => (copyGroup(), removeGroup()), remove: removeGroup, duplicate, paste, all: selectAll, style: restyle, held: () => (clip ? clip.list.length : 0) }
   };
