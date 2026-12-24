@@ -162,6 +162,18 @@ for (let i = 0; i < N; i++) {
 }
 console.log(`${(both / N * 100).toFixed(0).padStart(4)}%  curved arrow in two strokes`); check(both / N >= 0.95, 'curved arrow in two strokes');
 check(S.scale(S.shift(R, 5, 6), 2).c[1] === 212, 'shift and scale');
+// Shapes dragged out with the shapes tool: they fill the box of the drag in all four directions, and can be resized afterward.
+const boxOf = s => { const p = S.path(s), X = p.map(v => v[0]), Y = p.map(v => v[1]); return [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)]; };
+for (const kind of ['rect', 'ellipse', 'triangle', 'right', 'diamond', 'square', 'circle']) for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+  const even = kind === 'square' || kind === 'circle', w = 120, h = even ? 120 : 70, s = S.make(kind, [200, 200], [200 + sx * 120, 200 + sy * 70], { least: 8 });
+  const want = [sx < 0 ? 200 - w : 200, sy < 0 ? 200 - h : 200], b = boxOf(s);
+  check(near(b[0], want[0]) && near(b[1], want[1]) && near(b[2], want[0] + w) && near(b[3], want[1] + h), `${kind} dragged ${sx},${sy}`);
+  const c = S.handles(s, 26), d = boxOf(S.drag(s, 2, [c[2].x + 40, c[2].y + 9], 8)); check(d.every(Number.isFinite) && near(d[2], b[2] + 40), `${kind} resized`);
+}
+check(boxOf(S.make('rect', [5, 5], [5, 60], { least: 8 })).every(Number.isFinite) && S.make('rect', [0, 0], [100, 96]).r[0] === S.make('rect', [0, 0], [100, 96]).r[1], 'a flat drag, and a nearly square one');
+q = S.make('line', [0, 0], [100, 80], { even: true }); check(close(q.b[0], q.b[1]) && q.b[0] > 80, 'Shift: a line at 45 degrees');
+q = S.make('arrow', [0, 0], [100, 40], { h: 16 }); check(q.k === 'arrow' && q.b[1] === 40 && S.path(q).length === 5, 'arrow');
+q = S.make('curve', [0, 0], [100, 0], { h: 16 }); check(near(boxOf(q)[1], -25) && S.handles(q, 26).some(h => h.id === 'bend'), 'curved arrow');
 const t0 = Date.now(); const sq = hand(cases.square[0](), 3); for (let i = 0; i < 50; i++) S.recognize(sq); const ms = (Date.now() - t0) / 50;
 console.log(`one recognition: ${ms.toFixed(1)} ms`); check(ms < 25, 'speed');
 console.log(bad ? `${bad} problem(s)` : 'All shape checks passed.');

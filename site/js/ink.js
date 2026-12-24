@@ -10,11 +10,12 @@
   'use strict';
   const KEY = 'lecture-ink-v1';
   const state = {
-    tool: null,          // null | 'pen' | 'pencil' | 'hl' | 'eraser' | 'select' | 'laser'
+    tool: null,          // null | 'pen' | 'pencil' | 'hl' | 'shape' | 'eraser' | 'select' | 'laser'
     write: 'pen',        // the one used last of the two that write, the pen and the pencil (instructor, Dec 2026: pick either)
     // the last color and thickness of each, kept in this browser; width = CSS px at the current unit width
     // er: the eraser takes away the part of a stroke it passes over ('part') or the whole stroke ('whole'); width = its diameter
-    style: { pen: { color: '--ink-maroon', width: 2.5 }, pencil: { color: '--ink-graphite', width: 2.5 }, hl: { color: '--ink-hl', width: 18 }, er: { mode: 'part', width: 24 }, laser: { color: '--laser-red' } },
+    style: { pen: { color: '--ink-maroon', width: 2.5 }, pencil: { color: '--ink-graphite', width: 2.5 }, hl: { color: '--ink-hl', width: 18 }, er: { mode: 'part', width: 24 }, laser: { color: '--laser-red' },
+      shape: { kind: 'arrow', color: '--ink-maroon', width: 2.5, dash: '' } },   // the shapes tool: the shape last picked
     store: {},           // "mode:unitId" -> [stroke]
     undo: [], redo: [],
     layers: [],          // { unit, canvas, ctx }
@@ -23,10 +24,13 @@
     onFlip: () => {},    // a double-tap with a stylus switched to the eraser or back
     onSelect: () => {}   // (info, point): marks were picked, moved or let go; point = where an empty spot was tapped
   };
+  const KINDS = ['line', 'arrow', 'curve', 'triangle', 'right', 'rect', 'square', 'ellipse', 'circle', 'diamond'];   // of the shapes tool; InkShapes.make draws them
   const STYLE_KEY = 'lecture-ink-style-v1';
   try {
     const v = JSON.parse(localStorage.getItem(STYLE_KEY) || '{}') || {};
-    for (const t of ['pen', 'pencil', 'hl']) if (v[t] && /^--ink-[a-z-]+$/.test(v[t].color) && v[t].width > 0 && v[t].width < 100) state.style[t] = { color: v[t].color, width: v[t].width, dash: t !== 'hl' && /^(dash|dot)$/.test(v[t].dash) ? v[t].dash : '' };
+    const kind = v.shape && KINDS.includes(v.shape.kind) ? v.shape.kind : 'arrow';
+    for (const t of ['pen', 'pencil', 'hl', 'shape']) if (v[t] && /^--ink-[a-z-]+$/.test(v[t].color) && v[t].width > 0 && v[t].width < 100) state.style[t] = { color: v[t].color, width: v[t].width, dash: t !== 'hl' && /^(dash|dot)$/.test(v[t].dash) ? v[t].dash : '' };
+    state.style.shape.kind = kind;
     if (v.laser && v.laser.color === '--laser-green') state.style.laser = { color: '--laser-green' };
     if (v.write === 'pencil') state.write = 'pencil';
     if (v.er && v.er.width >= 4 && v.er.width <= 100) state.style.er = { mode: v.er.mode === 'whole' ? 'whole' : 'part', width: v.er.width };
@@ -972,10 +976,11 @@
       }
       if (state.tool === 'select') { active.cur = pickDown(e, near); return; }
       if (sel) { select(L, null); redraw(L); }
-      const { color, width, dash } = state.style[state.tool];
-      active.cur = { tool: state.tool, color, w: width / L.w, pts: [] };
+      const { color, width, dash } = state.style[state.tool], shape = state.tool === 'shape';
+      active.cur = { tool: shape ? 'pen' : state.tool, color, w: width / L.w, pts: [] };   // a dragged-out shape is kept as a pen's clean shape
       if (dash) active.cur.dash = dash;
       drawn = 0; sm = null; lastRaw = null; downT = e.timeStamp;
+      if (shape) { active.cur.made = { kind: state.style.shape.kind, from: [x, y] }; return; }
       addPoint(e);
       rest([x, y], true);
       if (!frame) frame = requestAnimationFrame(paintLive);
@@ -1006,6 +1011,13 @@
         return;
       }
       active.far = Math.max(active.far, Math.hypot(now[0] - active.at[0], now[1] - active.at[1]) * L.w);
+      if (cur.made) {   // the shapes tool
+        if (!cur.sh && active.far < 6) return;
+        lastRaw = now;
+        setShape(cur, SH.make(cur.made.kind, cur.made.from, now, { h: (9 + 3 * cur.w * L.w) / L.w, least: 10 / L.w, even: e.shiftKey }));
+        if (!frame) frame = requestAnimationFrame(paintLive);
+        return;
+      }
       if (cur.edit || cur.sh) {   // dragging a handle, or resizing a new shape before the pen lifts
         const q = pt(e);
         if (cur.edit) editTo(cur, q); else pullTo(cur, q);
@@ -1118,6 +1130,13 @@
       c.restore();
       drawn = upto;
     }
+    function tapShape(e, p) {   // true when the tap brought the handles of a shape back, here or in a unit whose layer lies under this one
+      for (const M of [L].concat(others(L))) {
+        const [x, y] = M === L && p ? p : at(M, e), s = shapeAt(M, x, y);
+        if (s) { select(M, s); redraw(M); if (M !== L) redraw(L); return true; }
+      }
+      return false;
+    }
     const end = e => {
       if (!mine(e)) return;
       const cur = active.cur, was = active;
@@ -1130,6 +1149,13 @@
         redraw(L);
         return;
       }
+      if (cur.made) {   // dragged out with the shapes tool; a tap draws nothing
+        delete cur.made;
+        if (cur.sh) { strokes(unit).push(cur); record({ type: 'add', key: keyOf(unit), stroke: cur }); select(L, cur); save(); state.onChange(); }
+        else if (e.type === 'pointerup') tapShape(e);
+        redraw(L);
+        return;
+      }
       if (cur.sh) {   // a new shape: undo first brings back what was drawn by hand, then removes it
         const { raw, joined } = cur;
         delete cur.raw; delete cur.joined; delete cur.pull;
@@ -1139,12 +1165,7 @@
         return;
       }
       // a quick tap on the outline of a shape brings its handles back
-      if (!cur.erasing && cur.pts.length && e.timeStamp - downT < 350 && cur.pts.every(p => Math.hypot(p[0] - cur.pts[0][0], p[1] - cur.pts[0][1]) * L.w < 4)) {
-        for (const M of [L].concat(others(L))) {
-          const [x, y] = M === L ? cur.pts[0] : at(M, e), s = shapeAt(M, x, y);
-          if (s) { select(M, s); redraw(M); if (M !== L) redraw(L); return; }
-        }
-      }
+      if (!cur.erasing && cur.pts.length && e.timeStamp - downT < 350 && cur.pts.every(p => Math.hypot(p[0] - cur.pts[0][0], p[1] - cur.pts[0][1]) * L.w < 4) && tapShape(e, cur.pts[0])) return;
       if (!cur.erasing && lastRaw && cur.pts.length) {
         const q = cur.pts[cur.pts.length - 1];
         if (Math.hypot(lastRaw[0] - q[0], lastRaw[1] - q[1]) * L.w >= 0.5) cur.pts.push([r5(lastRaw[0]), r5(lastRaw[1])].concat(q.slice(2)));
@@ -1241,7 +1262,7 @@
 
   function setTool(t) {
     if (state.tool === 'laser' && t !== 'laser') laserOff();
-    if (t === 'pen' || t === 'pencil' || t === 'hl') before = t;
+    if (t === 'pen' || t === 'pencil' || t === 'hl' || t === 'shape') before = t;
     if ((t === 'pen' || t === 'pencil') && t !== state.write) { state.write = t; saveStyle(); }
     if (t !== state.tool && (group || state.tool === 'select')) setGroup(null);
     if (sel && t !== state.tool) { const L = sel.L; select(L, null); redraw(L); }
@@ -1281,6 +1302,16 @@
     if (sel && !(sel.s.sh && (state.store[sel.key] || []).includes(sel.s))) select(sel.L, null);
     save(); redrawAll(); state.onChange();
   }
+  // A new color, thickness or line picked in the shapes panel also goes to the shape that has the handles, the one just drawn.
+  function dressShape(v) {
+    const { L, key, s } = sel, list = state.store[key], o = Object.assign({}, s);
+    if (v.color) o.color = v.color;
+    if (v.width) o.w = v.width / L.w;
+    if (v.dash != null) { if (v.dash) o.dash = v.dash; else delete o.dash; }
+    record({ type: 'clear', items: [[key, list]] });
+    state.store[key] = list.map(x => (x === s ? o : x)); sel.s = o;
+    redraw(L); save();
+  }
   const undo = () => step(state.undo, state.redo), redo = () => step(state.redo, state.undo);
 
   // Clear the given units (current slide) or every unit in the current mode.
@@ -1319,11 +1350,12 @@
     get tool() { return state.tool; },
     // 'pen' or 'pencil', whichever was used last
     get writer() { return state.write; },
-    // { color, width } of the pen ('pen'), the pencil ('pencil') or the highlighter ('hl'); the first two also have dash: '' | 'dash' | 'dot'. The eraser ('er') has { mode: 'part' | 'whole', width }.
+    // { color, width } of the pen ('pen'), the pencil ('pencil') or the highlighter ('hl'); the first two also have dash: '' | 'dash' | 'dot', and the shapes tool ('shape') also a kind (KINDS). The eraser ('er') has { mode: 'part' | 'whole', width }.
     style: t => state.style[t],
     setStyle(t, v) {
       state.style[t] = Object.assign({}, state.style[t], v);
       if (t === 'er') eraserPointer();
+      if (t === 'shape' && state.tool === 'shape' && sel && !v.kind) dressShape(v);
       saveStyle();
       state.onChange();
     },
