@@ -60,23 +60,13 @@ button { font: inherit; color: inherit; }
 /* app bar (same look as the course site) */
 .bars { position: sticky; top: 0; z-index: 30; }
 .appbar { position: relative; z-index: 2; background: var(--maroon); color: var(--on-maroon); }
-.appbar-in { max-width: 1400px; margin: 0 auto; height: 54px; display: flex; align-items: center; gap: 18px; }
+.appbar-in { max-width: 1400px; margin: 0 auto; height: 54px; display: flex; align-items: center; gap: 22px; }
 .brand { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; white-space: nowrap; flex: none; }
 .brand b { font: 600 19px/1 var(--head); letter-spacing: .04em; text-transform: uppercase; }
-.appbar nav { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; min-width: 0; }
+.appbar nav { display: flex; gap: 2px; }
 .appbar #themeBtn { margin-left: auto; }
 .appbar .nav-btn { display: none; width: 34px; padding: 0; }
 .appbar a:focus-visible, .appbar button:focus-visible { outline: 2px solid var(--on-maroon); outline-offset: 2px; }
-/* ten course links: tighter from 1320px up; below 1320px they fold into the menu button, as on the course pages */
-@media (min-width: 1320px) { .appbar-in { gap: 12px; } .appbar nav a { padding: 8px 6px; } .subbar nav a { padding: 0 8px; } }
-@media (max-width: 1319px) {
-  .appbar-in { gap: 12px; }
-  .appbar .nav-btn { display: grid; }
-  .appbar nav { display: none; position: absolute; top: 100%; left: 0; right: 0; flex-direction: column; gap: 0; padding: 6px max(16px, env(safe-area-inset-left, 0px)) 12px; background: var(--maroon); box-shadow: 0 10px 24px rgba(0,0,0,.25); }
-  .appbar.nav-open nav { display: flex; }
-  .appbar nav a { padding: 11px 8px; border-radius: 4px; }
-  .appbar nav a[aria-current="page"] { box-shadow: inset 3px 0 0 var(--on-maroon); }
-}
 /* Atlas views: a subtab row under the course bar */
 .subbar { position: relative; z-index: 1; background: var(--surface); border-bottom: 1px solid var(--line); box-shadow: 0 1px 3px rgba(0,0,0,.05); }
 .subbar-in { position: relative; max-width: 1400px; margin: 0 auto; height: 46px; display: flex; align-items: center; gap: 16px; }
@@ -88,14 +78,40 @@ button { font: inherit; color: inherit; }
 .appbar nav a { color: var(--on-maroon); opacity: .82; text-decoration: none; font: 600 14px var(--ui); padding: 8px 12px; border-radius: 4px; white-space: nowrap; }
 .appbar nav a:hover { opacity: 1; background: rgba(255,255,255,.08); }
 .appbar nav a[aria-current="page"] { opacity: 1; box-shadow: inset 0 -3px 0 var(--on-maroon); border-radius: 0; }
-@media (min-width: 1320px) and (max-width: 1399px) { .appbar nav a { padding: 8px 6px; } }   /* same spacing as the course pages at every width */
+/* four links and "Library" (the pages that collect things from the whole course), with the same rules as in index.html: one row from 1000px up, folded into the menu button below */
+.appbar .lib-btn { display: flex; align-items: center; gap: 4px; color: var(--on-maroon); opacity: .82; background: none; border: 0; border-radius: 4px; padding: 8px 12px; font: 600 14px var(--ui); white-space: nowrap; cursor: pointer; }
+.appbar .lib-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.appbar .lib-btn:hover, .appbar .lib.open .lib-btn { opacity: 1; background: rgba(255,255,255,.08); }
+.appbar .lib.open .lib-btn svg { transform: rotate(180deg); }
+.appbar .lib-h { display: none; }
+@media (min-width: 1000px) {
+  .appbar .lib { position: relative; }
+  .appbar .lib-menu { display: none; position: absolute; top: calc(100% + 6px); left: 0; min-width: 190px; padding: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 30px rgba(0,0,0,.28); }
+  .appbar .lib.open .lib-menu { display: grid; }
+  .appbar .lib-menu a { color: var(--ink); opacity: 1; padding: 9px 12px; border-radius: 6px; }
+  .appbar .lib-menu a:hover { background: var(--sunk); }
+  .appbar .lib-menu a:focus-visible { outline-color: var(--p-blue); outline-offset: -2px; }
+  .appbar .lib-menu a:last-child { position: relative; margin-top: 9px; }
+  .appbar .lib-menu a:last-child::before { content: ""; position: absolute; left: 6px; right: 6px; top: -5px; border-top: 1px solid var(--line); }
+}
+@media (max-width: 1199px) { .appbar-in { gap: 12px; } }
+@media (max-width: 999px) {
+  .appbar .nav-btn { display: grid; }
+  .appbar .lib-btn { display: none; }
+  .appbar .lib-h { display: block; margin: 8px 8px 2px; font: 600 13px var(--head); letter-spacing: .1em; text-transform: uppercase; opacity: .75; }
+  .appbar .lib-menu { display: flex; flex-direction: column; margin-left: 10px; border-left: 1px solid rgba(255,255,255,.3); padding-left: 6px; }
+  .appbar nav { display: none; position: absolute; top: 100%; left: 0; right: 0; flex-direction: column; gap: 0; max-height: calc(100vh - 54px); max-height: calc(100dvh - 54px); overflow-y: auto; box-sizing: border-box; padding: 6px max(16px, env(safe-area-inset-left, 0px)) 12px; background: var(--maroon); box-shadow: 0 10px 24px rgba(0,0,0,.25); }
+  .appbar.nav-open nav { display: flex; }
+  .appbar nav a { padding: 11px 8px; border-radius: 4px; }
+  .appbar nav a[aria-current="page"] { box-shadow: inset 3px 0 0 var(--on-maroon); }
+}
 .ab-btn { flex: none; height: 32px; display: grid; place-items: center; padding: 0 10px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.3); color: var(--on-maroon); border-radius: 6px; cursor: pointer; }
 .ab-btn:hover { background: rgba(255,255,255,.22); }
 .ab-btn svg { width: 18px; height: 18px; }
 /* the site tour, as in the header of the course pages */
 .appbar .help-btn { box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 6px; margin-left: auto; padding: 0 11px 0 8px; font: 600 13px var(--ui); text-decoration: none; white-space: nowrap; }
 .appbar .help-btn + #themeBtn { margin-left: 0; }
-@media (max-width: 760px), (min-width: 1320px) { .appbar .help-btn { width: 34px; padding: 0; } .appbar .help-btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+@media (max-width: 760px), (min-width: 1000px) and (max-width: 1139px) { .appbar .help-btn { width: 34px; padding: 0; } .appbar .help-btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 #themeBtn .i-sun { display: none; }
 :root[data-theme="dark"] #themeBtn .i-sun { display: block; } :root[data-theme="dark"] #themeBtn .i-moon { display: none; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) #themeBtn .i-sun { display: block; } :root:not([data-theme="light"]) #themeBtn .i-moon { display: none; } }
@@ -459,12 +475,15 @@ button { font: inherit; color: inherit; }
       <a href="index.html#lecture-1">Chapters</a>
       <a href="index.html#playgrounds">Playgrounds</a>
       <a href="atlas.html" aria-current="page">AI Atlas</a>
-      <a href="index.html#lab">Interactives</a>
-      <a href="index.html#glossary">Glossary</a>
-      <a href="index.html#references">References</a>
-      <a href="index.html#resources">Resources</a>
-      <a href="index.html#icons">Icons</a>
-      <a href="index.html#feedback">Feedback</a>
+      <div class="lib" id="navLib"><button type="button" class="lib-btn" aria-expanded="false" aria-controls="libMenu">Library<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><b class="lib-h">Library</b>
+        <div class="lib-menu" id="libMenu">
+          <a href="index.html#lab">Interactives</a>
+          <a href="index.html#glossary">Glossary</a>
+          <a href="index.html#references">References</a>
+          <a href="index.html#resources">Resources</a>
+          <a href="index.html#icons">Icons</a>
+          <a href="index.html#feedback">Feedback</a>
+        </div></div>
     </nav>
     <a class="ab-btn help-btn" href="index.html#tour" title="New here? Take the 1-minute tour of the course site"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.2 9a3.8 3.8 0 1 1 5.6 3.4c-1.2.7-1.8 1.4-1.8 2.8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="19.2" r="1.5" fill="currentColor"/></svg><span>New here?</span></a>
     <button class="ab-btn" id="themeBtn" type="button" aria-label="Switch theme" title="Switch theme"><svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="currentColor"/></svg><svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></g></svg></button>
@@ -537,6 +556,13 @@ button { font: inherit; color: inherit; }
   btn.addEventListener('click', function (e) { e.stopPropagation(); setNav(!bar.classList.contains('nav-open')); });
   document.addEventListener('click', function (e) { if (bar.classList.contains('nav-open') && !e.target.closest('#courseNav')) setNav(false); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && bar.classList.contains('nav-open')) { setNav(false); btn.focus(); } });
+  // "Library": as in js/app.js
+  var lib = document.getElementById('navLib'), lb = lib.querySelector('.lib-btn');
+  function setLib(open) { lib.classList.toggle('open', open); lb.setAttribute('aria-expanded', String(open)); }
+  lb.addEventListener('click', function () { setLib(!lib.classList.contains('open')); });
+  document.addEventListener('pointerdown', function (e) { if (!lib.contains(e.target)) setLib(false); });
+  lib.addEventListener('focusout', function (e) { if (e.relatedTarget && !lib.contains(e.relatedTarget)) setLib(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && lib.classList.contains('open')) { setLib(false); lb.focus(); } });
 })();</script>
 </body>
 </html>
