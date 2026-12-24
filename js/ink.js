@@ -86,12 +86,16 @@
     const hs = handlesOf(L, selOn(L)), o = hs[(h.id + 2) % 4], a = Math.atan2(h.y - o.y, h.x - o.x) * 180 / Math.PI;
     return ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize'][Math.round((a + 360) / 45) % 4];
   }
-  function handleAt(L, x, y, r) {   // the nearest handle within r px of a point given in px
-    const s = selOn(L); if (!s) return null;
+  // The nearest handle within r px of (x, y), all in px. The two large round ones reach 5 px further: a click just past their
+  // edge must not draw a dot there.
+  function nearest(hs, x, y, r) {
     let best = null;
-    handlesOf(L, s).forEach(h => { const d = Math.hypot(h.x - x, h.y - y); if (d <= r && (!best || d < best.d)) best = { d, h }; });
+    hs.forEach(h => { const d = Math.hypot(h.x - x, h.y - y) - (h.id === 'turn' || h.id === 'move' ? 5 : 0); if (d <= r && (!best || d < best.d)) best = { d, h }; });
     return best && best.h;
   }
+  const handleAt = (L, x, y, r) => { const s = selOn(L); return s ? nearest(handlesOf(L, s), x, y, r) : null; };
+  // The arrow going round on the 'turn' handle, in a 24 x 24 box, at the size that fits the handle.
+  const TURN = 'M21 12a9 9 0 1 1-9-9c2.520 0 4.930 1 6.740 2.740L21 8M21 3v5h-5', TURN_K = 0.54;
   function drawHandles(L, s) {
     const c = L.ctx, hs = handlesOf(L, s), blue = css('--p-blue'), paper = css('--surface');
     c.save();
@@ -106,10 +110,8 @@
       const move = h.id === 'move', x = h.x, y = h.y;
       c.beginPath(); c.arc(x, y, move || h.id === 'turn' ? 10 : 5.5, 0, 7); c.fill(); c.stroke();
       if (h.id === 'turn') {   // an arrow going round
-        c.lineWidth = 1.5; c.beginPath(); c.arc(x, y, 5, -0.9, 3.9);
-        const tx = x + 5 * Math.cos(-0.9), ty = y + 5 * Math.sin(-0.9);
-        c.moveTo(tx - 4, ty + 0.6); c.lineTo(tx, ty); c.lineTo(tx + 0.6, ty - 4);
-        c.stroke(); c.lineWidth = 2;
+        c.save(); c.translate(x, y); c.scale(TURN_K, TURN_K); c.translate(-12, -12);
+        c.lineWidth = 1.6 / TURN_K; c.lineJoin = 'round'; c.stroke(new Path2D(TURN)); c.restore();
       }
       if (!move) return;
       c.lineWidth = 1.5; c.beginPath();   // a cross of four small arrows
@@ -711,6 +713,9 @@
   }
   // A single clean shape keeps its own handles (its ends, its bend, its sides); anything else gets the box of the group.
   const lone = () => (group && group.list.length === 1 && group.list[0].s.sh ? group.list[0] : null);
+  // It can also be picked while a pen or the shapes tool is in use: a shape just drawn, or tapped on its outline (instructor,
+  // Dec 2026: whenever something is selected, its buttons are there). Drawing on lets go of it.
+  const pickShape = (L, s) => setGroup([{ L, key: keyOf(L.unit), s }]);
   function setGroup(list, at) {
     group = list && list.length ? { list } : null;
     const one = lone();
@@ -856,7 +861,7 @@
       if (!lone()) {
         const b = T ? T.box : groupBox(), turn = p => (T ? T.go(p) : p), gs = gripsOf(b);
         h += `<path class="box" d="M${gs.slice(0, 4).map(g => P(turn([g.x, g.y]))).join('L')}Z"/>`;
-        if (!T) h += gs.map(g => { const [x, y] = [g.x - o.left, g.y - o.top].map(f1); return g.id === 'turn' ? `<g transform="translate(${x} ${y})"><circle r="10"/><path class="ico" d="M3.1 -3.9A5 5 0 1 0 5 0M3.1 -7.6V-3.9H-.6"/></g>` : `<circle cx="${x}" cy="${y}" r="5.5"/>`; }).join('');
+        if (!T) h += gs.map(g => { const [x, y] = [g.x - o.left, g.y - o.top].map(f1); return g.id === 'turn' ? `<g transform="translate(${x} ${y})"><circle r="10"/><path class="ico" d="${TURN}" transform="scale(${TURN_K}) translate(-12 -12)"/></g>` : `<circle cx="${x}" cy="${y}" r="5.5"/>`; }).join('');
       }
     }
     if (loop) h += `<path class="loop" d="M${loop.map(P).join('L')}Z"/>`;
@@ -867,16 +872,15 @@
     if (!group || gsoon) return;
     gsoon = requestAnimationFrame(() => {
       gsoon = 0;
-      if (!group || (active && active.cur && active.cur.pick)) return;
-      if (state.tool !== 'select' || document.documentElement.classList.contains('printing') || !group.list.every(g => shown(g.L) && keyOf(g.L.unit) === g.key && (state.store[g.key] || []).includes(g.s))) { setGroup(null); return; }
+      if (!group || (active && active.cur && (active.cur.pick || active.cur.edit))) return;
+      if ((lone() ? !sel : state.tool !== 'select') || document.documentElement.classList.contains('printing') || !group.list.every(g => shown(g.L) && keyOf(g.L.unit) === g.key && (state.store[g.key] || []).includes(g.s))) { setGroup(null); return; }
       paintGroup(); state.onSelect(selInfo());
     });
   }
 
   // The pen or mouse goes down, moves and lifts with the select tool; positions in window px.
   function gripAt(p, r) {
-    if (!group || lone()) return null;
-    return gripsOf(groupBox()).map(h => ({ h, d: Math.hypot(h.x - p[0], h.y - p[1]) })).filter(v => v.d <= r).sort((a, b) => a.d - b.d).map(v => v.h)[0] || null;
+    return !group || lone() ? null : nearest(gripsOf(groupBox()), p[0], p[1], r);
   }
   const inGroup = p => { if (!group) return false; const b = groupBox(); return p[0] > b[0] && p[0] < b[2] && p[1] > b[1] && p[1] < b[3]; };
   function pickDown(e, near) {
@@ -975,7 +979,7 @@
         return;
       }
       if (state.tool === 'select') { active.cur = pickDown(e, near); return; }
-      if (sel) { select(L, null); redraw(L); }
+      if (group) setGroup(null);
       const { color, width, dash } = state.style[state.tool], shape = state.tool === 'shape';
       active.cur = { tool: shape ? 'pen' : state.tool, color, w: width / L.w, pts: [] };   // a dragged-out shape is kept as a pen's clean shape
       if (dash) active.cur.dash = dash;
@@ -995,7 +999,7 @@
       if (!mine(e)) {
         if (!active && selOn(L) && e.pointerType === 'mouse') {
           const [x, y] = pt(e);
-          canvas.style.cursor = cursorAt(L, handleAt(L, x * L.w, y * L.w, 11)) || (inGroup([e.clientX, e.clientY]) ? 'move' : '');
+          canvas.style.cursor = cursorAt(L, handleAt(L, x * L.w, y * L.w, 11)) || (state.tool === 'select' && inGroup([e.clientX, e.clientY]) ? 'move' : '');
         } else if (!active && state.tool === 'select' && e.pointerType === 'mouse') {
           const p = [e.clientX, e.clientY], h = gripAt(p, 11);
           canvas.style.cursor = h ? (h.id === 'turn' ? 'grab' : h.id % 2 ? 'nesw-resize' : 'nwse-resize') : inGroup(p) ? 'move' : '';
@@ -1133,7 +1137,7 @@
     function tapShape(e, p) {   // true when the tap brought the handles of a shape back, here or in a unit whose layer lies under this one
       for (const M of [L].concat(others(L))) {
         const [x, y] = M === L && p ? p : at(M, e), s = shapeAt(M, x, y);
-        if (s) { select(M, s); redraw(M); if (M !== L) redraw(L); return true; }
+        if (s) { pickShape(M, s); if (M !== L) redraw(L); return true; }
       }
       return false;
     }
@@ -1151,7 +1155,7 @@
       }
       if (cur.made) {   // dragged out with the shapes tool; a tap draws nothing
         delete cur.made;
-        if (cur.sh) { strokes(unit).push(cur); record({ type: 'add', key: keyOf(unit), stroke: cur }); select(L, cur); save(); state.onChange(); }
+        if (cur.sh) { strokes(unit).push(cur); record({ type: 'add', key: keyOf(unit), stroke: cur }); pickShape(L, cur); save(); state.onChange(); }
         else if (e.type === 'pointerup') tapShape(e);
         redraw(L);
         return;
@@ -1161,7 +1165,7 @@
         delete cur.raw; delete cur.joined; delete cur.pull;
         strokes(unit).push(cur);
         record({ type: 'add', key: keyOf(unit), stroke: cur }, { type: 'edit', key: keyOf(unit), stroke: cur, before: { pts: raw, sh: null }, joined });
-        select(L, cur); save(); state.onChange(); redraw(L);
+        pickShape(L, cur); save(); state.onChange(); redraw(L);
         return;
       }
       // a quick tap on the outline of a shape brings its handles back
@@ -1264,8 +1268,7 @@
     if (state.tool === 'laser' && t !== 'laser') laserOff();
     if (t === 'pen' || t === 'pencil' || t === 'hl' || t === 'shape') before = t;
     if ((t === 'pen' || t === 'pencil') && t !== state.write) { state.write = t; saveStyle(); }
-    if (t !== state.tool && (group || state.tool === 'select')) setGroup(null);
-    if (sel && t !== state.tool) { const L = sel.L; select(L, null); redraw(L); }
+    if (t !== state.tool && (group || state.tool === 'select') && !(t === 'select' && lone())) setGroup(null);   // a picked shape stays picked for the select tool
     if (t && !state.tool) redrawAll();   // the margins may have changed since (the Contents panel, a rotated tablet)
     state.tool = t;
     document.documentElement.classList.toggle('inking', !!t);
@@ -1303,15 +1306,7 @@
     save(); redrawAll(); state.onChange();
   }
   // A new color, thickness or line picked in the shapes panel also goes to the shape that has the handles, the one just drawn.
-  function dressShape(v) {
-    const { L, key, s } = sel, list = state.store[key], o = Object.assign({}, s);
-    if (v.color) o.color = v.color;
-    if (v.width) o.w = v.width / L.w;
-    if (v.dash != null) { if (v.dash) o.dash = v.dash; else delete o.dash; }
-    record({ type: 'clear', items: [[key, list]] });
-    state.store[key] = list.map(x => (x === s ? o : x)); sel.s = o;
-    redraw(L); save();
-  }
+  const dressShape = v => restyle(sel.s.tool === 'hl' ? 'hl' : 'line', v);
   const undo = () => step(state.undo, state.redo), redo = () => step(state.redo, state.undo);
 
   // Clear the given units (current slide) or every unit in the current mode.
@@ -1361,7 +1356,7 @@
     },
     canUndo: () => state.undo.length > 0,
     canRedo: () => state.redo.length > 0,
-    // The marks picked with the select tool. info() is what state.onSelect gets: null when none are. The rest return how many marks they acted on.
+    // The marks picked with the select tool, or the shape that has the handles. info() is what state.onSelect gets: null when none are. The rest return how many marks they acted on.
     marks: { info: selInfo, copy: copyGroup, cut: () => (copyGroup(), removeGroup()), remove: removeGroup, duplicate, paste, all: selectAll, style: restyle, held: () => (!clip ? 0 : clip.pic ? 1 : clip.list.length),
       heldAt: () => (clip ? clip.t : 0), hold }   // heldAt = when it was copied
   };

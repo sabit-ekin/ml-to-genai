@@ -2206,9 +2206,11 @@
     all: ['Select all', '<rect x="4" y="4" width="16" height="16" rx="1" stroke-dasharray="3 3"/><path d="M8.500 12.500l2.500 2.500 4.500-5.500"/>']
   };
   const pasteTip = (n, did = 'copied') => toast(`${nMarks(n)} ${did}. Tap an empty spot to paste.`, 2600);
+  // A shape picked while drawing: copying it takes up the select tool, whose next tap on an empty spot pastes; a pen would draw there.
+  const toPaste = (n, did) => { if (Ink.tool !== 'select') Ink.setTool('select'); pasteTip(n, did); };
   const sact = {
     duplicate: () => MARKS.duplicate(), remove: () => MARKS.remove(), all: () => MARKS.all(),
-    copy: () => pasteTip(MARKS.copy()), cut: () => pasteTip(MARKS.cut(), 'cut'), paste: () => pasteAny()
+    copy: () => toPaste(MARKS.copy()), cut: () => toPaste(MARKS.cut(), 'cut'), paste: () => pasteAny()
   };
   // info = the marks picked (Ink.marks.info()); without it, at = an empty spot that was tapped: Paste and Select all.
   function selBar(info, at) {
@@ -2569,8 +2571,8 @@
     if ((k === 'r' || k === 'R') && !e.metaKey && !e.ctrlKey && $('search').hidden) { e.preventDefault(); snip(); return; }   // on every page
     if (view !== 'lecture') return;
     if ((e.metaKey || e.ctrlKey) && /^[zy]$/i.test(k)) { e.preventDefault(); if (e.shiftKey || /y/i.test(k)) Ink.redo(); else Ink.undo(); return; }
-    // the marks picked with the select tool; the browser keeps these keys when none are, or when text is selected
-    const picked = Ink.tool === 'select' && MARKS.info(), low = k.toLowerCase();
+    // the marks picked with the select tool, or the shape that has the handles; the browser keeps these keys when none are, or when text is selected
+    const picked = Ink.tool && MARKS.info(), low = k.toLowerCase();
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && Ink.tool && String(getSelection()) === '') {
       const go = picked && { c: 'copy', x: 'cut', d: 'duplicate' }[low] || (low === 'a' && Ink.tool === 'select' ? 'all' : '');
       if (go) { e.preventDefault(); sact[go](); return; }
