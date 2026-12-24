@@ -14,7 +14,7 @@
     write: 'pen',        // the one used last of the two that write, the pen and the pencil (instructor, Dec 2026: pick either)
     // the last color and thickness of each, kept in this browser; width = CSS px at the current unit width
     // er: the eraser takes away the part of a stroke it passes over ('part') or the whole stroke ('whole'); width = its diameter
-    style: { pen: { color: '--ink-maroon', width: 2.5 }, pencil: { color: '--ink-graphite', width: 2.5 }, hl: { color: '--ink-hl', width: 18 }, er: { mode: 'part', width: 24 } },
+    style: { pen: { color: '--ink-maroon', width: 2.5 }, pencil: { color: '--ink-graphite', width: 2.5 }, hl: { color: '--ink-hl', width: 18 }, er: { mode: 'part', width: 24 }, laser: { color: '--laser-red' } },
     store: {},           // "mode:unitId" -> [stroke]
     undo: [], redo: [],
     layers: [],          // { unit, canvas, ctx }
@@ -27,6 +27,7 @@
   try {
     const v = JSON.parse(localStorage.getItem(STYLE_KEY) || '{}') || {};
     for (const t of ['pen', 'pencil', 'hl']) if (v[t] && /^--ink-[a-z-]+$/.test(v[t].color) && v[t].width > 0 && v[t].width < 100) state.style[t] = { color: v[t].color, width: v[t].width, dash: t !== 'hl' && /^(dash|dot)$/.test(v[t].dash) ? v[t].dash : '' };
+    if (v.laser && v.laser.color === '--laser-green') state.style.laser = { color: '--laser-green' };
     if (v.write === 'pencil') state.write = 'pencil';
     if (v.er && v.er.width >= 4 && v.er.width <= 100) state.style.er = { mode: v.er.mode === 'whole' ? 'whole' : 'part', width: v.er.width };
   } catch (e) { /* storage unavailable */ }
@@ -1150,6 +1151,8 @@
   /* Laser pointer (instructor, Dec 2026): a glowing dot under the mouse or stylus. Pressing draws a trail that stays until
      the button or pen lifts and then fades. It lives on its own canvas over the window and is never saved. */
   const laser = { cv: null, dot: null, tail: [], trails: [], cur: null, raf: 0 }, FADE = 900, TAIL = 140;
+  // glow (as r, g, b) and the pale core; red or green (instructor, Dec 2026: hold the laser button to choose)
+  const BEAM = { '--laser-red': ['255,32,32', '#ffd9d9'], '--laser-green': ['22,210,60', '#deffe4'] };
   const laserOn = e => state.tool === 'laser' && !(e.pointerType === 'touch' && penSeen);
   function laserPaint() {
     laser.raf = 0;
@@ -1159,20 +1162,21 @@
     laser.tail = laser.tail.filter(p => now - p[2] < TAIL);
     laser.trails = laser.trails.filter(s => !s.end || now - s.end < FADE);
     c.lineCap = c.lineJoin = 'round';
+    const [glow, core] = BEAM[state.style.laser.color] || BEAM['--laser-red'];
     const line = (p, a) => {
       if (p.length < 2) return;
       const path = () => { c.beginPath(); c.moveTo(p[0][0], p[0][1]); for (let i = 1; i < p.length - 1; i++) c.quadraticCurveTo(p[i][0], p[i][1], (p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2); c.lineTo(p[p.length - 1][0], p[p.length - 1][1]); c.stroke(); };
-      c.globalAlpha = a * 0.28; c.strokeStyle = '#ff2020'; c.lineWidth = 13; path();
+      c.globalAlpha = a * 0.28; c.strokeStyle = `rgb(${glow})`; c.lineWidth = 13; path();
       c.globalAlpha = a; c.lineWidth = 5; path();
-      c.globalAlpha = a * 0.9; c.strokeStyle = '#ffd9d9'; c.lineWidth = 1.6; path();
+      c.globalAlpha = a * 0.9; c.strokeStyle = core; c.lineWidth = 1.6; path();
     };
     for (const s of laser.trails) line(s.p, s.end ? 1 - (now - s.end) / FADE : 1);
     if (!laser.cur) line(laser.tail, 0.45);
     if (laser.dot) {
       const [x, y] = laser.dot, g = c.createRadialGradient(x, y, 1, x, y, 16);
-      g.addColorStop(0, 'rgba(255,32,32,.75)'); g.addColorStop(0.45, 'rgba(255,32,32,.3)'); g.addColorStop(1, 'rgba(255,32,32,0)');
+      g.addColorStop(0, `rgba(${glow},.75)`); g.addColorStop(0.45, `rgba(${glow},.3)`); g.addColorStop(1, `rgba(${glow},0)`);
       const disc = (r, f) => { c.fillStyle = f; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); };
-      c.globalAlpha = 1; disc(16, g); disc(5, '#ff2020'); disc(2, '#ffe3e3');
+      c.globalAlpha = 1; disc(16, g); disc(5, `rgb(${glow})`); disc(2, core);
     }
     if (laser.tail.length || laser.trails.some(s => s.end)) laserSoon();
   }
