@@ -132,6 +132,11 @@ html.slides .chap::after { content: ""; position: absolute; top: .8em; right: 1e
 .home h1 { font: 600 clamp(30px, 4vw, 42px)/1.05 var(--head); letter-spacing: .01em; text-transform: uppercase; margin: 0 0 6px; color: var(--maroon-ink); }
 .home .sub { color: var(--ink-2); margin: 0; font-size: 16px; }
 .home .hb-tag { margin: 6px 0 0; font: 600 clamp(17px, 2.2cqi, 22px)/1.3 var(--ui); color: var(--ink); }
+.hb-tour { display: inline-flex; align-items: center; gap: 6px; margin-left: 8px; padding: 5px 12px 5px 8px; border: 1.5px solid var(--maroon-ink); border-radius: 99px; color: var(--maroon-ink); text-decoration: none; font: 600 14px/1.3 var(--ui); white-space: nowrap; vertical-align: middle; }
+.hb-tour:hover { background: var(--maroon-soft); }
+.hb-tour svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.appbar nav a.nav-tour { display: none; }   /* only in the menu of narrower windows: the full row of links has no room for one more */
+@media (max-width: 560px) { .hb-tour { display: flex; width: max-content; margin: 9px 0 0; } }
 .lbl { font: 600 12px var(--head); letter-spacing: .12em; text-transform: uppercase; color: var(--maroon-ink); }
 .chips { display: flex; gap: 8px; flex-wrap: wrap; }
 h3.sec, h2.sec { font: 600 15px var(--head); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2); margin: 30px 0 10px; }
@@ -1071,7 +1076,7 @@ html.is-dark .appbar .theme-btn .i-sun, html.is-dark .spill .ptheme .i-sun { dis
   .appbar .nav-btn { display: grid; }
   .appbar nav { display: none; position: absolute; top: 100%; left: 0; right: 0; flex-direction: column; gap: 0; padding: 6px max(16px, env(safe-area-inset-left, 0px)) 12px; background: var(--maroon); box-shadow: 0 10px 24px rgba(0,0,0,.25); }
   .appbar.nav-open nav { display: flex; }
-  .appbar nav a { padding: 11px 8px; border-radius: 4px; }
+  .appbar nav a, .appbar nav a.nav-tour { display: block; padding: 11px 8px; border-radius: 4px; }
   .appbar nav a[aria-current="page"] { box-shadow: inset 3px 0 0 var(--on-maroon); }
 }
 .page { max-width: 1100px; margin: 0 auto; padding-block: 28px 80px; }
@@ -1840,6 +1845,7 @@ html.printing .pg-read li { break-inside: avoid; }
       <a href="#resources" data-nav="resources">Resources</a>
       <a href="#icons" data-nav="icons">Icons</a>
       <a href="#feedback" data-nav="feedback" id="navFeedback">Feedback</a>
+      <a href="#tour" class="nav-tour">Site tour</a>
     </nav>
     <button class="search-btn" id="searchBtn" aria-label="Search all lectures">Search <kbd>/</kbd></button>
     <button class="theme-btn" id="themeBtn" type="button" aria-label="Switch to dark theme" title="Switch to dark theme"><svg class="i-moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" fill="currentColor"/></svg><svg class="i-sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.2" fill="currentColor"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></g></svg></button>
@@ -1851,7 +1857,7 @@ html.printing .pg-read li { break-inside: avoid; }
 <main id="v-home" class="gut view" hidden>
   <div class="home">
     <div>
-      <div class="home-brand"><svg class="hb-ico" viewBox="0 0 64 64" width="72" height="72" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="14" style="fill:var(--maroon)"/><g stroke="#ffffff" stroke-width="1.6" opacity=".75"><line x1="15" y1="16" x2="32" y2="22"/><line x1="15" y1="16" x2="32" y2="42"/><line x1="15" y1="32" x2="32" y2="22"/><line x1="15" y1="32" x2="32" y2="42"/><line x1="15" y1="48" x2="32" y2="22"/><line x1="15" y1="48" x2="32" y2="42"/><line x1="32" y1="22" x2="49" y2="32"/><line x1="32" y1="42" x2="49" y2="32"/></g><g fill="#ffffff"><circle cx="15" cy="16" r="4.4"/><circle cx="15" cy="32" r="4.4"/><circle cx="15" cy="48" r="4.4"/><circle cx="32" cy="22" r="4.4"/><circle cx="32" cy="42" r="4.4"/></g><circle cx="49" cy="32" r="5.6" fill="#c98a00"/></svg><div><h1>From Classical Machine Learning to Modern (Generative) AI</h1><p class="hb-tag">Fundamentals, Tools, and Applications</p></div></div>
+      <div class="home-brand"><svg class="hb-ico" viewBox="0 0 64 64" width="72" height="72" aria-hidden="true"><rect x="2" y="2" width="60" height="60" rx="14" style="fill:var(--maroon)"/><g stroke="#ffffff" stroke-width="1.6" opacity=".75"><line x1="15" y1="16" x2="32" y2="22"/><line x1="15" y1="16" x2="32" y2="42"/><line x1="15" y1="32" x2="32" y2="22"/><line x1="15" y1="32" x2="32" y2="42"/><line x1="15" y1="48" x2="32" y2="22"/><line x1="15" y1="48" x2="32" y2="42"/><line x1="32" y1="22" x2="49" y2="32"/><line x1="32" y1="42" x2="49" y2="32"/></g><g fill="#ffffff"><circle cx="15" cy="16" r="4.4"/><circle cx="15" cy="32" r="4.4"/><circle cx="15" cy="48" r="4.4"/><circle cx="32" cy="22" r="4.4"/><circle cx="32" cy="42" r="4.4"/></g><circle cx="49" cy="32" r="5.6" fill="#c98a00"/></svg><div><h1>From Classical Machine Learning to Modern (Generative) AI</h1><p class="hb-tag">Fundamentals, Tools, and Applications <a class="hb-tour" href="#tour"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>Take the 1-minute tour</a></p></div></div>
       <h2 class="sec" id="insideH">What is inside the course</h2>
       <div id="homeInside" aria-labelledby="insideH"></div>
       <h2 class="sec" id="schedH">Chapters</h2>
@@ -2208,6 +2214,7 @@ ready: [ ..., '4.11' ]</pre>
 <script src="js/logos.js?v=202612241158"></script>
 <script src="js/feedback.js?v=202612241158"></script>
 <script src="js/course-plan.js?v=202612241158"></script>
+<script src="js/tour.js?v=202612241158"></script>
 <script src="js/app.js?v=202612241158"></script>
 <script src="js/home-inside.js?v=202612241158"></script>
 </body></html>
