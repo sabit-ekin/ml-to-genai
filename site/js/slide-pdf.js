@@ -39,11 +39,19 @@
       if (tag === 'canvas') {
         const s = getComputedStyle(e);
         let d = ''; try { d = e.width && e.height ? e.toDataURL('image/png') : ''; } catch (err) { /* a canvas with foreign pixels */ }
-        t.style.cssText += `;display:${s.display === 'none' ? 'none' : s.display === 'inline' ? 'inline-block' : s.display};width:${e.offsetWidth}px;height:${e.offsetHeight}px;box-sizing:border-box;background:url("${d}") 0 0/100% 100% no-repeat content-box`;
+        t.style.cssText += `;display:${s.display === 'none' ? 'none' : s.display === 'inline' ? 'inline-block' : s.display};width:${e.offsetWidth}px;height:${e.offsetHeight}px;box-sizing:border-box;background:url("${d}") center/${/contain|cover/.test(s.objectFit) ? s.objectFit : '100% 100%'} no-repeat content-box`;
       } else if (tag === 'img') {
         t.removeAttribute('loading'); t.removeAttribute('srcset');
         const src = e.currentSrc || e.src;
         if (src && !src.startsWith('data:')) wait.push(embed(src).then(d => t.setAttribute('src', d)).catch(() => t.removeAttribute('src')));
+      } else if (tag === 'image') {   // a picture inside an SVG figure
+        const src = e.href.baseVal;
+        if (src && !src.startsWith('data:')) wait.push(embed(new URL(src, document.baseURI).href).then(d => { t.removeAttribute('xlink:href'); t.setAttribute('href', d); }).catch(() => {}));
+      } else if (tag === 'input' && e.type === 'range') {   // Safari draws its own slider knob wrongly in a picture
+        const s = getComputedStyle(e), w = e.offsetWidth, lo = +(e.min || 0), hi = +(e.max || 100), at = Math.round(7 + (hi > lo ? (e.value - lo) / (hi - lo) : 0) * (w - 14));
+        const col = s.accentColor && s.accentColor !== 'auto' ? s.accentColor : '#500000', k = document.createElement('span');
+        k.style.cssText = `display:${s.display === 'none' ? 'none' : 'inline-block'};flex:none;width:${w}px;height:${e.offsetHeight}px;margin:${s.margin};vertical-align:middle;grid-area:${s.gridArea};background:radial-gradient(circle at ${at}px 50%,${col} 6.5px,transparent 7px),linear-gradient(${col},${col}) 0 50%/${at}px 5px no-repeat,linear-gradient(#dcdcdc,#dcdcdc) 0 50%/100% 5px no-repeat`;
+        t.replaceWith(k);
       } else if (tag === 'input') { t.setAttribute('value', e.value); if (e.checked) t.setAttribute('checked', ''); else t.removeAttribute('checked'); }
       else if (tag === 'textarea') t.textContent = e.value;
       else if (tag === 'option') { if (e.selected) t.setAttribute('selected', ''); else t.removeAttribute('selected'); }
@@ -72,6 +80,22 @@
     return top;
   }
 
+  // Is this part of a picture one flat color? Looked at in 12 by 12 points.
+  const eye = document.createElement('canvas'); eye.width = eye.height = 12;
+  function plain(src, x, y, w, h) {
+    const c = eye.getContext('2d', { willReadFrequently: true });
+    c.fillStyle = '#fff'; c.fillRect(0, 0, 12, 12);
+    try { c.drawImage(src, x, y, w, h, 0, 0, 12, 12); const d = c.getImageData(0, 0, 12, 12).data; for (let i = 4; i < d.length; i++) if (Math.abs(d[i] - d[i % 4]) > 6) return false; } catch (e) { /* not readable */ }
+    return true;
+  }
+  // The canvases and images on a slide that have something on them, as rectangles on the slide.
+  function pictures(u, high) {
+    const o = u.getBoundingClientRect();
+    return [...u.querySelectorAll('canvas:not(.ink-layer), img')].filter(e => (e.localName === 'canvas' ? e.width && e.height && !plain(e, 0, 0, e.width, e.height) : e.naturalWidth && !plain(e, 0, 0, e.naturalWidth, e.naturalHeight)))
+      .map(e => { const r = e.getBoundingClientRect(); return { x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height, seen: !!e.offsetParent && getComputedStyle(e).visibility !== 'hidden' }; })
+      .filter(p => p.seen && p.w > 4 && p.h > 4 && p.x >= 0 && p.y >= 0 && p.x + p.w <= W + 1 && p.y + p.h <= high + 1);
+  }
+
   async function picture(u, css, scale) {
     const h = Math.max(1, Math.round(u.getBoundingClientRect().height)), page = await copy(u), html = document.documentElement;
     const head = document.createElementNS(XHTML, 'head'), st = document.createElementNS(XHTML, 'style');
@@ -88,11 +112,13 @@
     const x = cv.getContext('2d');
     const draw = () => { x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(img, 0, 0, vw * scale, h * scale); };
     // Safari reports the image as ready before the fonts and pictures inside it are: draw until two drawings agree
+    // and every picture that is not plain is there (at most some 3 seconds)
+    const pics = pictures(u, cv.height / scale);
     let was = '', now = '';
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 30; i++) {
       draw(); now = cv.toDataURL('image/jpeg', 0.92);
-      if (i && now === was) break;
-      was = now; await new Promise(r => setTimeout(r, i ? 80 : 40));
+      if (i && now === was && (i > 28 || pics.every(p => !plain(cv, p.x * scale, p.y * scale, p.w * scale, p.h * scale)))) break;
+      was = now; await new Promise(r => setTimeout(r, i ? 100 : 40));
     }
     const jpg = Uint8Array.from(atob(now.slice(now.indexOf(',') + 1)), ch => ch.charCodeAt(0));
     const o = u.getBoundingClientRect();
@@ -117,7 +143,7 @@
     obj(3, `<</Title${text(title)}>>`);
     pages.forEach((p, i) => {
       const id = kid(i), high = p.high * k, c = `q 720 0 0 ${f(high)} 0 0 cm /I Do Q`;
-      const notes = p.links.map(l => `<</Type/Annot/Subtype/Link/Border[0 0 0]/Rect[${f(l.x * k)} ${f(high - (l.y + l.h) * k)} ${f((l.x + l.w) * k)} ${f(high - l.y * k)}]/A<</S/URI/URI(${encodeURI(decodeURI(l.url)).replace(/[()\\]/g, '\\$&')})>>>>`).join('');
+      const notes = p.links.map(l => `<</Type/Annot/Subtype/Link/Border[0 0 0]/Rect[${f(l.x * k)} ${f(high - (l.y + l.h) * k)} ${f((l.x + l.w) * k)} ${f(high - l.y * k)}]/A<</S/URI/URI(${l.url.replace(/[()\\]/g, '\\$&')})>>>>`).join('');
       obj(id, `<</Type/Page/Parent 2 0 R/MediaBox[0 0 720 ${f(high)}]/Resources<</XObject<</I ${id + 2} 0 R>>>>/Contents ${id + 1} 0 R${notes ? '/Annots[' + notes + ']' : ''}>>`);
       obj(id + 1, `<</Length ${c.length}>>stream\n${c}\nendstream`);
       obj(id + 2, `<</Type/XObject/Subtype/Image/Width ${p.w}/Height ${p.h}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${p.jpg.length}>>stream\n`, p.jpg, '\nendstream');

@@ -244,7 +244,7 @@ picks = [5, 6, 7, 20]                                  # two held-out 9s and two
 nums['latent_picks'] = [[DD['testLabels'][k]] + VC[k][:2] for k in picks]
 cx, cy, R, sc = 236, 124, 100, 41                     # code (u, v) -> (cx + sc*u, cy - sc*v)
 GX, GY, GS, G = 384, 6, 236, 9                         # decoded grid: left, top, side, tiles per side
-g = ['<svg class="fig big xl" viewBox="0 0 640 262" role="img" aria-label="Left: four held-out digits, two 9s and two 6s, with dashed arrows to their codes in a round latent space filled with the faint codes of 400 held-out digits; the two 9s land next to each other, and so do the two 6s, far from the 9s. '
+g = ['<svg class="fig big xl" viewBox="0 0 640 266" role="img" aria-label="Left: four held-out digits, two 9s and two 6s, with dashed arrows to their codes in a round latent space filled with the faint codes of 400 held-out digits; the two 9s land next to each other, and so do the two 6s, far from the 9s. '
      'Right: a 9 by 9 grid of digits decoded from evenly spaced latent points between minus 2 and 2; neighboring tiles are similar and the digit changes gradually across the grid.">']
 g.append(f'<circle cx="{cx}" cy="{cy}" r="{R}" style="fill:var(--sunk);stroke:var(--line)"/>')
 g.append(text(cx, cy + R + 24, 'latent space: codes of 400 held-out digits', 'sm', 'middle'))
