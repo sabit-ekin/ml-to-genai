@@ -1077,7 +1077,26 @@
     const bar = document.querySelector('.lecbar');
     if (bar.classList.contains('peek')) { bar.classList.remove('peek', 'pin'); syncPill(); }
   }, true);
-  document.addEventListener('fullscreenchange', () => setFs(!!document.fullscreenElement));
+  document.addEventListener('fullscreenchange', () => { setFs(!!document.fullscreenElement); if (IOS) afterFs(); });
+  // iPad (instructor, Dec 2026: the toolbar was gone after full screen). Safari moves the page to another window and back. For a
+  // moment it still gives the full-screen height, and a see-through bar fixed to the window may not be painted again until the page
+  // scrolls, which slides never do. So the toolbar is taken out for one frame and put back, once the change is over and once more later.
+  // Safari also sends the notes to the top on the way in, and to the old place on the way out: they stay where they were being read.
+  let stillY = 0, stillT = 0;
+  if (IOS) {
+    root.classList.add('ios');
+    window.addEventListener('scroll', () => { clearTimeout(stillT); stillT = setTimeout(() => (stillY = scrollY), 250); }, { passive: true });
+  }
+  function afterFs() {
+    const y = stillY, h = location.hash, back = () => { if (!slides && location.hash === h && Math.abs(scrollY - y) > 2) window.scrollTo({ top: y, behavior: 'instant' }); };
+    clearTimeout(stillT); back();
+    [350, 1200].forEach((t, i) => setTimeout(() => {
+      if (!i) back();
+      if (pill.contains(document.activeElement) && document.activeElement.matches('input')) return;
+      pill.style.display = 'none'; requestAnimationFrame(() => requestAnimationFrame(() => { pill.style.display = ''; }));
+      if (slides) { sizeStage(); fitSlide(units[cur]); }
+    }, t));
+  }
   $('sOver').onclick = () => overview();
   // Full screen: the browser's real full screen when it allows it; otherwise (embedded viewers, some app panes)
   // the same edge-to-edge presentation inside the window. Esc or F leaves it.
@@ -2180,11 +2199,11 @@
   const pasteTip = (n, did = 'copied') => toast(`${nMarks(n)} ${did}. Tap an empty spot to paste.`, 2600);
   const sact = {
     duplicate: () => MARKS.duplicate(), remove: () => MARKS.remove(), all: () => MARKS.all(),
-    copy: () => pasteTip(MARKS.copy()), cut: () => pasteTip(MARKS.cut(), 'cut'), paste: () => MARKS.paste(sbAt && sbAt.at)
+    copy: () => pasteTip(MARKS.copy()), cut: () => pasteTip(MARKS.cut(), 'cut'), paste: () => pasteAny()
   };
   // info = the marks picked (Ink.marks.info()); without it, at = an empty spot that was tapped: Paste and Select all.
   function selBar(info, at) {
-    const items = info ? ['style', 'duplicate', 'copy', 'cut', 'remove'] : at ? [MARKS.held() && 'paste', Ink.count(slides ? [units[cur]] : null) && 'all'].filter(Boolean) : [];
+    const items = info ? [(info.line || info.hl) && 'style', 'duplicate', 'copy', 'cut', 'remove'].filter(Boolean) : at ? [MARKS.held() && 'paste', Ink.count(slides ? [units[cur]] : null) && 'all'].filter(Boolean) : [];
     if (!items.length) { if (sbar) sbar.hidden = true; sbAt = null; return; }
     if (!sbar) {
       sbar = document.createElement('div'); sbar.className = 'selbar'; sbar.setAttribute('role', 'toolbar');
@@ -2200,7 +2219,7 @@
       window.addEventListener('scroll', () => { if (!sbar.hidden) { if (sbAt && sbAt.info) { sbAt.info = MARKS.info(); if (sbAt.info) placeBar(); } else selBar(null); } }, { passive: true });
     }
     const row = sbar.querySelector('.sb-row'), panel = sbar.querySelector('.sb-style'), key = items.join();
-    if (row.dataset.key !== key || sbar.hidden) panel.hidden = !info || panel.hidden || !sbAt;   // closed for a new pick, open while styling
+    if (row.dataset.key !== key || sbar.hidden) panel.hidden = !info || panel.hidden || !sbAt || items[0] !== 'style';  // closed for a new pick, open while styling
     if (row.dataset.key !== key) { row.dataset.key = key; row.innerHTML = items.map(k => `<button data-a="${k}"${k === 'style' ? ' aria-haspopup="true"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true">${SB[k][1]}</svg>${SB[k][0]}</button>`).join(''); }
     const st = row.querySelector('[data-a="style"]'); if (st) st.setAttribute('aria-expanded', String(!panel.hidden));
     sbar.setAttribute('aria-label', info ? nMarks(info.n) + ' selected' : 'Marks');
@@ -2418,7 +2437,38 @@
     else if (!await loadScript('js/slide-pdf.js') || !await loadScript('js/snip.js')) { toast('The copy tool could not be loaded. Check your connection.', 4000); return; }
     const u = slides && units[cur], b = q2('snip'), place = sec && view === 'lecture' ? sec.pid + ' ' + sec.title + (u ? ' slide ' + (cur + 1) : '') : 'ML to Gen AI';
     b.setAttribute('aria-pressed', 'true');
-    Snip.start({ whole: u && u.closest('.chap'), wholeName: u ? 'Whole slide' : 'Everything on screen', name: place.replace(/[^\w. -]+/g, ''), onEnd: () => b.setAttribute('aria-pressed', 'false') });
+    Snip.start({ whole: u && u.closest('.chap'), wholeName: u ? 'Whole slide' : 'Everything on screen', name: place.replace(/[^\w. -]+/g, ''), onPicture: (blob, w, h) => holdPic(blob, w, h),
+      where: `<br>Or onto any notes page or slide here: ${matchMedia('(pointer: coarse)').matches ? '' : PASTE + ', or '}“Paste what you copied” in the toolbar’s ••• menu.`, onEnd: () => b.setAttribute('aria-pressed', 'false') });
+  }
+  /* ===== pasting onto the notes and slides (instructor, Dec 2026): marks, a part of a page copied with the tool above, or a
+     picture from anywhere else. What was copied here is kept here (Ink.marks), so it can be pasted without asking the browser
+     for the clipboard; once the window has been left, the clipboard may hold something newer and goes first. ===== */
+  const PASTE = /Mac|iP(hone|ad)/.test(navigator.platform) ? '⌘V' : 'Ctrl+V';
+  let leftAt = 0, pasteT = 0;
+  window.addEventListener('blur', () => (leftAt = Date.now()));
+  document.addEventListener('visibilitychange', () => { if (document.hidden) leftAt = Date.now(); });
+  const ownCopy = () => MARKS.held() > 0 && MARKS.heldAt() > leftAt;
+  const holdPic = (blob, w, h) => MARKS.hold(blob, w, h).then(kept => { if (!kept) toast('This browser cannot store pictures: one you paste here is gone when you close the page.', 5000); return true; }, () => false);
+  function pasteHeld() {
+    const at = sbAt && sbAt.at;   // the empty spot that was tapped, if any
+    if (Ink.tool !== 'select') Ink.setTool('select');
+    if (MARKS.paste(at)) tipOnce('entc689-paste-tip', 'Drag it where you want it. A corner resizes it, the round handle turns it. The Select marks tool picks it up again.');
+  }
+  const pastePic = blob => holdPic(blob).then(ok => (ok ? pasteHeld() : toast('This picture could not be read.', 3000)));
+  const PICTYPE = /^image\/(png|jpeg|webp|gif|bmp)$/, typing = t => t && t.closest && t.closest('input, textarea, select, [contenteditable]');
+  document.addEventListener('paste', e => {
+    clearTimeout(pasteT);
+    if (view !== 'lecture' || typing(e.target) || !$('search').hidden) return;
+    const f = [...((e.clipboardData && e.clipboardData.items) || [])].find(i => i.kind === 'file' && PICTYPE.test(i.type)), blob = f && !ownCopy() && f.getAsFile();
+    if (blob) { e.preventDefault(); pastePic(blob); } else if (ownCopy() || (Ink.tool && MARKS.held())) { e.preventDefault(); pasteHeld(); }
+  });
+  async function pasteAny() {   // from the menu: the browser may ask before it shows the clipboard
+    if (ownCopy()) { pasteHeld(); return; }
+    let items = null;
+    try { items = await navigator.clipboard.read(); } catch (e) { /* not allowed, or not there */ }
+    for (const i of items || []) { const t = i.types.find(x => PICTYPE.test(x)); if (t) { pastePic(await i.getType(t)); return; } }
+    if (MARKS.held()) pasteHeld();
+    else toast(items ? 'Nothing to paste yet. Copy a part of a page with the camera button, or a picture from anywhere.' : `This browser keeps the clipboard to itself. Press ${PASTE} instead.`, 4000);
   }
   // Hover (or keyboard focus) on a pill control shows its name in a label beside the pill, instead of the browser's slow tooltip.
   // The title moves to data-t while the label shows, and comes back after (the theme button rewrites its title, so read it fresh each time).
@@ -2482,7 +2532,7 @@
   });
   const tool = n => { const b = document.querySelector(`#toolsMenu [data-tool="${n}"]`); if (b) b.click(); };
   const mact = { blank: () => tool('blank'), white: () => tool('white'), spot: () => tool('spot'), timer: () => tool('t2'),
-    print: () => { if (slides) document.querySelector('.lecbar').classList.add('peek'); $('psBtn').click(); }, top: () => hopTo(null), snip: () => snip(), share: () => shareLink(), cite: () => copyCite(sec, 'text'), tour: () => Tour.start() };
+    print: () => { if (slides) document.querySelector('.lecbar').classList.add('peek'); $('psBtn').click(); }, top: () => hopTo(null), snip: () => snip(), paste: () => pasteAny(), share: () => shareLink(), cite: () => copyCite(sec, 'text'), tour: () => Tour.start() };
   const mconfirm = {
     wbdel: b => confirmClick(b, Ink.count([units[cur]]) > 0, 'Click again: delete page and drawing', removeWhiteboard),
     wbdelall: b => { const w = units.filter(u => u.classList.contains('wb')); return confirmClick(b, true, `Click again: delete ${w.length === 1 ? 'it' : 'all ' + w.length}${Ink.count(w) ? ' and the drawings' : ''}`, removeAllWhiteboards); }
@@ -2507,9 +2557,11 @@
     // the marks picked with the select tool; the browser keeps these keys when none are, or when text is selected
     const picked = Ink.tool === 'select' && MARKS.info(), low = k.toLowerCase();
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && Ink.tool && String(getSelection()) === '') {
-      const go = picked && { c: 'copy', x: 'cut', d: 'duplicate' }[low] || (low === 'v' && MARKS.held() ? 'paste' : '') || (low === 'a' && Ink.tool === 'select' ? 'all' : '');
-      if (go) { e.preventDefault(); if (go === 'paste') { if (Ink.tool !== 'select') Ink.setTool('select'); MARKS.paste(sbAt && sbAt.at); } else sact[go](); return; }
+      const go = picked && { c: 'copy', x: 'cut', d: 'duplicate' }[low] || (low === 'a' && Ink.tool === 'select' ? 'all' : '');
+      if (go) { e.preventDefault(); sact[go](); return; }
     }
+    // the browser's own paste event follows and has the clipboard; a browser that sends none here still pastes what was copied here
+    if ((e.metaKey || e.ctrlKey) && !e.shiftKey && low === 'v') { clearTimeout(pasteT); if (ownCopy() || (Ink.tool && MARKS.held())) pasteT = setTimeout(pasteHeld, 300); return; }
     if (e.metaKey || e.ctrlKey) return;
     if (picked && (k === 'Delete' || k === 'Backspace')) { e.preventDefault(); sact.remove(); return; }
     if (k === 'Escape' && sbar && !sbar.hidden && !picked) { selBar(null); return; }
