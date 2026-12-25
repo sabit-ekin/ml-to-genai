@@ -32,7 +32,7 @@
     { hash: 'home', title: 'Start with a chapter', at: () => { const r = [...document.querySelectorAll('#schedBody tr')].filter(seen); return r.slice(0, 3); },
       text: 'The course is a list of chapters, and each chapter is split into short sections. Click a chapter or its sections to open them. This tour now goes to one section, 4.2.' },
     { hash: SHOW, title: 'Find your way', at: '#crumb',
-      text: 'This line shows where you are: the chapter, the section<span class="tour-w">, and the part of the page you are reading</span>. Press the chapter<span class="tour-w">, the section or <b>On this page</b></span><span class="tour-n"> or the section</span> to open its list and jump somewhere else. The house goes to the home page. The contents button on the left lists the whole course, and Search looks through every section.' },
+      text: 'This line shows where you are: the chapter<span class="tour-w">, the section, and the part of the page you are reading</span><span class="tour-n"> and the section</span>. Press the chapter<span class="tour-w">, the section or <b>On this page</b></span><span class="tour-n"> or the section</span> to open its list and jump somewhere else. The house goes to the home page. The contents button on the left lists the whole course, and Search looks through every section.' },
     { hash: SHOW, title: 'Notes or slides', at: () => [$('#hView'), $('#sPill .pseg')].filter(seen).slice(0, 1),
       text: 'Every section comes in two forms. <b>Notes</b> read like a textbook, with the full explanation. <b>Slides</b> give the short version, one idea per screen. Switching keeps your place. In the slides, this switch is in the bar at the bottom.' },
     { hash: SHOW + '-slides', title: 'Write on the page', at: '#sPill',
