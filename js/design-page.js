@@ -1,0 +1,83 @@
+/* The Design page (#design, under Library): lets a reader pick the site's main colors and the paper behind the text.
+   The colors, papers and rules are in js/design.js; this file only draws the page. Loaded when the page is first opened. */
+(function () {
+  'use strict';
+  const D = window.Design;
+  const vars = (l, d) => `--l:${l};--d:${d}`;
+  const TICK = '<svg class="ds-tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  // one small drawing of a page with this design: banner, heading, text and a card
+  function mini(s, k) {
+    const a = D.INK[s.accent][k], p = D.paper(s, k), ink = k === 'l' ? a[0] : a[1], txt = k === 'l' ? '#8d8989' : '#8b8585';
+    return `<span class="ds-mini ds-${k}" aria-hidden="true" style="background-color:${D.PAGE[s.page][k][0]};${p ? `background-image:${p.image};background-size:${p.size}` : ''}"><i style="background:${D.INK[s.banner][k][0]}"></i>`
+      + `<b style="background:${ink}"></b><u style="background:${txt}"></u><u style="background:${txt};width:46%"></u><em style="background:${D.CARD[s.card][k]};border-color:${a[0]}"></em></span>`;
+  }
+  const both = s => mini(s, 'l') + mini(s, 'd');
+  const swatches = (set, of) => `<div class="ds-row" role="group" aria-labelledby="ds-${set}">` + Object.entries(of.list).map(([id, c]) => {
+    const [l, d] = of.color(c);
+    return `<button type="button" class="ds-sw" data-set="${set}" data-id="${id}"><span class="ds-dot" style="${vars(l, d)}">${TICK}</span>${c.name}</button>`;
+  }).join('') + '</div>';
+
+  function render(box) {
+    if (!box.dataset.ready) {
+      box.dataset.ready = '1';
+      box.innerHTML = `<div class="ds-grid"><div>
+        <h2>Ready-made designs</h2>
+        <div class="ds-ready" id="dsReady" role="group" aria-label="Ready-made designs"></div>
+        <h2>Colors</h2>
+        <h3 id="ds-banner">Banner</h3>${swatches('banner', { list: D.INK, color: c => [c.l[0], c.d[0]] })}
+        <h3 id="ds-accent">Headings, links and buttons</h3>${swatches('accent', { list: D.INK, color: c => [c.l[0], c.d[1]] })}
+        <h3 id="ds-page">Page background</h3>${swatches('page', { list: D.PAGE, color: c => [c.l[0], c.d[0]] })}
+        <h3 id="ds-card">Slides and cards</h3>${swatches('card', { list: D.CARD, color: c => [c.l, c.d] })}
+        <h2 id="ds-paper">Paper</h2>
+        <div class="ds-papers" id="dsPapers" role="group" aria-labelledby="ds-paper"></div>
+        <div class="ds-opts" id="dsOpts">
+          <label><input type="checkbox" data-opt="strong"> Darker lines</label>
+          <label><input type="checkbox" data-opt="slides"> Also on the slides</label>
+        </div>
+        <p class="ds-note">Only colors that keep the text easy to read are offered. Figures, simulations and Python cells keep their own colors, because the notes call them by name (“the blue line”). Printed pages and the slides PDF use the standard colors on white paper.</p>
+      </div>
+      <aside class="ds-side"><h2>Sample</h2>
+        <div class="ds-page"><div class="ds-ban"><b>Banner</b></div><div class="ds-body"><h3>A heading in the notes</h3><p>Text sits on the page background, with <a href="#lecture-4-2">a link</a> in the color you picked.</p>
+        <span class="btn primary">Button</span> <span class="chip m">Label</span></div></div>
+        <div class="ds-slide"><b>A slide</b><ul><li>Slides use the color for slides and cards.</li><li>Paper lines appear here if you turn them on.</li></ul></div>
+        <div class="ds-acts"><button type="button" class="btn" id="dsTheme"></button><button type="button" class="btn" id="dsReset">Back to standard</button></div>
+        <p class="ds-say" id="dsSay" role="status"></p>
+      </aside></div>`;
+      box.addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b) return;
+        if (b.dataset.set) D.set({ [b.dataset.set]: b.dataset.id });
+        else if (b.dataset.ready !== undefined) D.set(D.READY[+b.dataset.ready][1]);
+        else if (b.id === 'dsReset') D.set('');
+        else if (b.id === 'dsTheme') document.getElementById('themeBtn').click();
+        else return;
+        sync(box);
+      });
+      box.addEventListener('change', e => { const o = e.target.dataset.opt; if (o) { D.set({ [o]: e.target.checked }); sync(box); } });
+      addEventListener('designchange', () => sync(box));
+      new MutationObserver(() => sync(box)).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class'] });
+    }
+    sync(box);
+  }
+  function sync(box) {
+    const s = D.state, now = D.text(s), dark = document.documentElement.classList.contains('is-dark'), key = now + dark;
+    if (box.dataset.key === key) return;   // the page's own class changes end here
+    box.dataset.key = key;
+    // the tiles show the colors picked so far, so they are drawn again; the focus goes back to the tile it was on
+    const at = document.activeElement, was = box.contains(at) && (at.dataset.ready !== undefined ? `[data-ready="${at.dataset.ready}"]` : at.dataset.set === 'paper' ? `[data-set="paper"][data-id="${at.dataset.id}"]` : '');
+    const same = D.READY.findIndex(([, t]) => D.text(D.parse(t)) === D.text(Object.assign({}, s, { strong: false, slides: false })));
+    box.querySelector('#dsReady').innerHTML = D.READY.map(([name, t], i) => `<button type="button" class="ds-tile" data-ready="${i}" aria-pressed="${i === same}">${both(D.parse(t))}<span>${name}</span></button>`).join('');
+    box.querySelector('#dsPapers').innerHTML = Object.entries(D.PAPER).map(([id, p]) => `<button type="button" class="ds-tile" data-set="paper" data-id="${id}" aria-pressed="${s.paper === id}">${['l', 'd'].map(k => { const g = D.paper(Object.assign({}, s, { paper: id }), k); return `<span class="ds-pap ds-${k}" aria-hidden="true" style="background-color:${D.PAGE[s.page][k][0]};${g ? `background-image:${g.image};background-size:${g.size}` : ''}"></span>`; }).join('')}<span>${p.name}</span></button>`).join('');
+    if (was) { const b = box.querySelector(was); if (b) b.focus({ preventScroll: true }); }
+    box.querySelectorAll('.ds-sw').forEach(b => b.setAttribute('aria-pressed', String(s[b.dataset.set] === b.dataset.id)));
+    box.querySelectorAll('[data-opt]').forEach(c => { c.checked = s[c.dataset.opt]; c.disabled = s.paper === 'none'; });
+    box.querySelector('#dsOpts').classList.toggle('off', s.paper === 'none');
+    const g = s.slides ? D.paper(s, dark ? 'd' : 'l') : null, sl = box.querySelector('.ds-slide');
+    sl.style.backgroundImage = g ? g.image : ''; sl.style.backgroundSize = g ? g.size : '';
+    const pg = D.paper(s, dark ? 'd' : 'l'), body = box.querySelector('.ds-body');
+    body.style.backgroundImage = pg ? pg.image : ''; body.style.backgroundSize = pg ? pg.size : '';
+    box.querySelector('#dsTheme').textContent = dark ? 'See it in light' : 'See it in dark';
+    box.querySelector('#dsReset').disabled = !now;
+    box.querySelector('#dsSay').textContent = now ? 'Saved in this browser.' : 'This is the standard design.';
+  }
+  window.DesignPage = { render };
+})();

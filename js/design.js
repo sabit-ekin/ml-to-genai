@@ -1,0 +1,147 @@
+/* The reader's own look for the site (Design page, #design, under Library; instructor, Dec 2026).
+   Loaded in the head of index.html and atlas.html, so a page never flashes the standard colors first.
+   Only colors from the lists below can be picked: tools/check_design.js proves that text stays readable on every
+   combination, in the light and the dark look. Rules to keep:
+   - Figures, simulations and Python cells keep their own colors, because the notes call them by name ("the blue line",
+     "the maroon arrow"). So the standard maroon stays on :root, where the canvases read it; the picked color for headings,
+     links and buttons is set on <body>, and figures inside the body get the standard maroon back.
+   - Nothing chosen = no rule at all: the site is exactly the standard one.
+   - Printing and the slides PDF use the standard colors on white paper (html.printing).
+   The choice is kept in this browser only: localStorage "entc689-design", e.g. "banner-navy accent-navy page-blue card-white paper-grid strong slides". */
+(function (root, make) { const D = make(); if (typeof module === 'object' && module.exports) module.exports = D; else { root.Design = D; D.start(); } })(this, function () {
+  'use strict';
+  // light: [fill (white text on it), hover fill, soft fill]; the text color is the fill. dark: [fill, text, second text, soft fill]
+  const INK = {
+    maroon: { name: 'Maroon', l: ['#500000', '#732f2f', '#f4eaea'], d: ['#6b1414', '#e2a3a3', '#c98585', '#2c1a1b'] },
+    navy:   { name: 'Navy',   l: ['#122d62', '#2b4880', '#e8effb'], d: ['#223b6c', '#a0bef5', '#829fd4', '#171f2e'] },
+    blue:   { name: 'Blue',   l: ['#07519d', '#2d6fbe', '#e7effb'], d: ['#104c8f', '#99c1f4', '#7aa1d3', '#15202d'] },
+    teal:   { name: 'Teal',   l: ['#045353', '#207070', '#e1f3f2'], d: ['#044d4d', '#82cdcd', '#62adad', '#0c2424'] },
+    green:  { name: 'Green',  l: ['#194f29', '#376b43', '#e6f2e8'], d: ['#1a4827', '#96cea1', '#78ae82', '#152318'] },
+    olive:  { name: 'Olive',  l: ['#474c1c', '#626838', '#eef0e3'], d: ['#41461c', '#bcc490', '#9da471', '#1f2110'] },
+    brown:  { name: 'Brown',  l: ['#5d381e', '#7a5439', '#f9ece3'], d: ['#55341d', '#dfb396', '#bf9478', '#2a1b11'] },
+    plum:   { name: 'Plum',   l: ['#60204f', '#7f3c6b', '#f7eaf2'], d: ['#5d244d', '#e4a9cf', '#c38aaf', '#291a24'] },
+    purple: { name: 'Purple', l: ['#543282', '#6f4fa1', '#f0ecf9'], d: ['#4d3076', '#c6b2ed', '#a693cc', '#211c2b'] },
+    slate:  { name: 'Slate',  l: ['#343e4a', '#4f5966', '#e9edf3'], d: ['#353e49', '#b3bfce', '#94a0ae', '#17202b'] }
+  };
+  // page: [background, sunken background]; tone: the color of the paper's lines on this page, light and dark (none = the paper's own)
+  const PAGE = {
+    cream:    { name: 'Cream',    l: ['#f8f5ef', '#eee9e0'], d: ['#141213', '#242021'] },
+    white:    { name: 'White',    l: ['#ffffff', '#f3f3f3'], d: ['#141414', '#242424'] },
+    gray:     { name: 'Gray',     l: ['#f1f3f5', '#e5e7ea'], d: ['#131415', '#232526'] },
+    sand:     { name: 'Sand',     l: ['#fdf3e5', '#f4e7d6'], d: ['#19130a', '#2a231a'], tone: ['#a9793f', '#d3a973'] },
+    yellow:   { name: 'Yellow',   l: ['#faf6db', '#efeaca'], d: ['#161409', '#27251a'] },
+    green:    { name: 'Green',    l: ['#ecf9ed', '#deeee1'], d: ['#0e1610', '#1e2720'], tone: ['#2f9457', '#6fc48b'] },
+    blue:     { name: 'Blue',     l: ['#ecf6ff', '#dfebf5'], d: ['#0e151a', '#1f252b'], tone: ['#2f78c4', '#7db4ec'] },
+    lavender: { name: 'Lavender', l: ['#f6f2fe', '#eae6f4'], d: ['#151219', '#25232b'], tone: ['#7c5cc4', '#b7a0ea'] },
+    rose:     { name: 'Rose',     l: ['#fef1f0', '#f4e5e4'], d: ['#191211', '#2a2222'], tone: ['#c0606f', '#e39aa5'] }
+  };
+  const CARD = {
+    white: { name: 'White', l: '#ffffff', d: '#1c191a' },
+    ivory: { name: 'Ivory', l: '#fdfaf0', d: '#1f1b11' },
+    mist:  { name: 'Mist',  l: '#f7fbfe', d: '#171c21' },
+    mint:  { name: 'Mint',  l: '#f5fcf7', d: '#161e18' },
+    lilac: { name: 'Lilac', l: '#fbf9fe', d: '#1d1a22' }
+  };
+  const PAPER = {
+    none:  { name: 'Plain' },
+    ruled: { name: 'Ruled', tone: ['#3f78c4', '#7db4ec'] },
+    grid:  { name: 'Grid', tone: ['#55779f', '#8fabc9'] },
+    eng:   { name: 'Engineering grid', tone: ['#2f9457', '#6fc48b'] },
+    dots:  { name: 'Dots', tone: ['#55779f', '#8fabc9'] },
+    plaid: { name: 'Plaid' }   // in the color of the headings
+  };
+  const READY = [
+    ['Aggie maroon', ''],
+    ['Engineering pad', 'banner-green accent-green page-green paper-eng'],
+    ['Blueprint', 'banner-navy accent-blue page-blue card-mist paper-eng'],
+    ['Legal pad', 'banner-brown accent-navy page-yellow card-ivory paper-ruled'],
+    ['Graph paper', 'banner-slate accent-teal page-white paper-grid'],
+    ['Dot journal', 'banner-purple accent-purple page-lavender card-lilac paper-dots'],
+    ['Aggie plaid', 'page-cream paper-plaid'],
+    ['Plum plaid', 'banner-plum accent-plum page-rose paper-plaid']
+  ];
+  const SETS = { banner: INK, accent: INK, page: PAGE, card: CARD, paper: PAPER };
+  const STD = { banner: 'maroon', accent: 'maroon', page: 'cream', card: 'white', paper: 'none', strong: false, slides: false };
+
+  // text <-> choice; anything that is not in the lists falls back to the standard
+  function parse(txt) {
+    const s = Object.assign({}, STD);
+    String(txt || '').split(/\s+/).forEach(t => {
+      if (t === 'strong' || t === 'slides') { s[t] = true; return; }
+      const m = t.match(/^([a-z]+)-([a-z]+)$/);
+      if (m && Object.prototype.hasOwnProperty.call(SETS, m[1]) && Object.prototype.hasOwnProperty.call(SETS[m[1]], m[2])) s[m[1]] = m[2];
+    });
+    return s;
+  }
+  const text = s => Object.keys(SETS).filter(k => s[k] !== STD[k]).map(k => k + '-' + s[k]).concat(s.paper !== 'none' ? ['strong', 'slides'].filter(k => s[k]) : []).join(' ');
+
+  const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${+a.toFixed(3)})`; };
+  // how much of the line color is laid over the page: [thin line, heavy line or plaid band, plaid thread]
+  const DEPTH = { l: { light: [.13, .22, .2], strong: [.24, .4, .3] }, d: { light: [.09, .16, .14], strong: [.17, .28, .22] } };
+  // the paper as CSS backgrounds; k = 'l' or 'd'
+  function paper(s, k) {
+    const i = k === 'l' ? 0 : 1, a = DEPTH[k][s.strong ? 'strong' : 'light'];
+    if (s.paper === 'none') return null;
+    if (s.paper === 'plaid') {
+      const c = k === 'l' ? INK[s.accent].l[1] : INK[s.accent].d[2], b = rgba(c, a[0] * (s.strong ? .3 : .36)), t = rgba(c, a[2]), o = 'transparent';
+      const sett = `${b} 0 72px, ${o} 72px 107px, ${t} 107px 108px, ${o} 108px 144px`;
+      return { image: `linear-gradient(90deg, ${sett}), linear-gradient(0deg, ${sett})`, size: '144px 144px' };
+    }
+    const c = (PAGE[s.page].tone || PAPER[s.paper].tone)[i], thin = rgba(c, a[0]), bold = rgba(c, a[1]);
+    const line = (dir, col) => `linear-gradient(${dir}, ${col} 1px, transparent 1px)`;
+    if (s.paper === 'ruled') return { image: line('0deg', bold), size: '100% 32px' };
+    if (s.paper === 'grid') return { image: `${line('90deg', thin)}, ${line('180deg', thin)}`, size: '24px 24px' };
+    if (s.paper === 'eng') return { image: `${line('90deg', bold)}, ${line('180deg', bold)}, ${line('90deg', thin)}, ${line('180deg', thin)}`, size: '80px 80px, 80px 80px, 16px 16px, 16px 16px' };
+    return { image: `radial-gradient(circle at 50% 50%, ${bold} 1.1px, transparent 1.7px)`, size: '22px 22px' };
+  }
+  const FIG = ['maroon', 'maroon-ink', 'maroon-2', 'maroon-soft'];
+  function vars(s, k) {   // [on :root, on body]
+    const L = k === 'l', b = INK[s.banner][k], a = INK[s.accent][k], p = PAGE[s.page][k], r = [`--banner:${b[0]}`], y = [];
+    if (s.page !== STD.page || s.paper !== 'none' || s.card !== STD.card) r.push(L ? '--gray:#5a5d5d;--ink-2:#535050' : '--gray:#a09b9b;--ink-2:#bab3b3');   // a little stronger: small text now sits on a tint or on lines
+    if (s.page !== STD.page) r.push(`--bg:${p[0]};--sunk:${p[1]}`);
+    if (s.card !== STD.card) r.push(`--surface:${CARD[s.card][k]}`);
+    if (s.accent !== STD.accent) {
+      r.push(FIG.map(n => `--fig-${n}:var(--${n})`).join(';'));
+      y.push(`--maroon:${a[0]};--maroon-ink:${L ? a[0] : a[1]};--maroon-2:${L ? a[1] : a[2]};--maroon-soft:${L ? a[2] : a[3]}`);
+    }
+    return [r.join(';'), y.join(';')];
+  }
+  function css(s) {
+    if (!text(s)) return '';
+    const one = (sel, k) => {
+      const [r, y] = vars(s, k), p = paper(s, k), bg = p ? `background-image:${p.image};background-size:${p.size}` : '';
+      let o = `${sel}{${r}}`;
+      if (y) o += `${sel} body{${y}}${sel} body .pg-top{--tab:${INK[s.accent][k][0]}}`;
+      if (bg) o += `${sel} body{${bg}}`;
+      if (bg && s.slides) o += `${sel}.slides .chap,${sel}.slides .unit.wb{${bg}}`;
+      return o;
+    };
+    const base = ':root.designed:not(.printing)', dark = one(base + '[data-theme="dark"]', 'd');
+    return one(base, 'l') + dark + `@media (prefers-color-scheme: dark){${one(base + ':not([data-theme="light"])', 'd')}}`
+      + (s.accent !== STD.accent ? `${base} body :is(svg.fig:not(.secmap),.bench,.pg-lab svg,.pg-stage){${FIG.map(n => `--${n}:var(--fig-${n})`).join(';')}}` : '')
+      + '@media print{:root.designed body{background-image:none!important}}';
+  }
+
+  const KEY = 'entc689-design';
+  let state = parse('');
+  function apply() {
+    const r = document.documentElement, t = text(state);
+    let el = document.getElementById('designCss');
+    if (!el) { el = document.createElement('style'); el.id = 'designCss'; document.head.appendChild(el); }
+    el.textContent = css(state);
+    // the classes come last: a change of class is what tells the canvases to paint again (GD.onTheme)
+    r.classList.remove(...[...r.classList].filter(c => c === 'designed' || c.startsWith('d--')));
+    if (t) r.classList.add('designed', ...t.split(' ').map(x => 'd--' + x));
+  }
+  function set(patch) {
+    state = typeof patch === 'string' ? parse(patch) : parse(text(Object.assign({}, state, patch)));
+    try { const t = text(state); if (t) localStorage.setItem(KEY, t); else localStorage.removeItem(KEY); } catch (e) { /* storage unavailable: the look lasts until the page is closed */ }
+    apply();
+  }
+  function start() {
+    const read = () => { try { state = parse(localStorage.getItem(KEY)); } catch (e) { /* storage unavailable */ } };
+    read(); if (text(state)) apply();
+    addEventListener('storage', e => { if (e.key === KEY || e.key === null) { read(); apply(); dispatchEvent(new Event('designchange')); } });   // another tab of the site
+  }
+  return { INK, PAGE, CARD, PAPER, READY, STD, DEPTH, parse, text, paper, css, vars, set, start, get state() { return Object.assign({}, state); } };
+});

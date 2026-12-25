@@ -86,7 +86,7 @@
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }   /* iPhone Safari would enlarge some text when the phone is held sideways */
 body { background: var(--bg); color: var(--ink); font: 400 15px/1.5 var(--ui); }
-body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--maroon); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--banner, var(--maroon)); }
 a { color: var(--maroon-ink); }
 :focus-visible { outline: 2px solid var(--maroon-ink); outline-offset: 2px; }
 button { font: inherit; color: inherit; }
@@ -103,7 +103,7 @@ button, .btn, summary, html.slides { touch-action: manipulation; }
 .chip.due { background: var(--warn-soft); color: var(--warn); }
 
 /* ---------- app bar ---------- */
-.appbar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: var(--maroon); color: var(--on-maroon); }
+.appbar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: var(--banner, var(--maroon)); color: var(--on-maroon); }
 .appbar-in { max-width: 1400px; margin: 0 auto; height: 54px; display: flex; align-items: center; gap: 22px; }
 .brand { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; white-space: nowrap; }
 .brand .mk { width: 30px; height: 30px; display: grid; place-items: center; }
@@ -1137,7 +1137,7 @@ html.is-dark .appbar .theme-btn .i-sun, html.is-dark .spill .ptheme .i-sun { dis
   .appbar .lib-btn { display: none; }
   .appbar .lib-h { display: block; margin: 8px 8px 2px; font: 600 13px var(--head); letter-spacing: .1em; text-transform: uppercase; opacity: .75; }
   .appbar .lib-menu { display: flex; flex-direction: column; margin-left: 10px; border-left: 1px solid rgba(255,255,255,.3); padding-left: 6px; }
-  .appbar nav { display: none; position: absolute; top: 100%; left: 0; right: 0; flex-direction: column; gap: 0; max-height: calc(100vh - 54px); max-height: calc(100dvh - 54px); overflow-y: auto; box-sizing: border-box; padding: 6px max(16px, env(safe-area-inset-left, 0px)) 12px; background: var(--maroon); box-shadow: 0 10px 24px rgba(0,0,0,.25); }
+  .appbar nav { display: none; position: absolute; top: 100%; left: 0; right: 0; flex-direction: column; gap: 0; max-height: calc(100vh - 54px); max-height: calc(100dvh - 54px); overflow-y: auto; box-sizing: border-box; padding: 6px max(16px, env(safe-area-inset-left, 0px)) 12px; background: var(--banner, var(--maroon)); box-shadow: 0 10px 24px rgba(0,0,0,.25); }
   .appbar.nav-open nav { display: flex; }
   .appbar nav a { padding: 11px 8px; border-radius: 4px; }
   .appbar nav a[aria-current="page"] { box-shadow: inset 3px 0 0 var(--on-maroon); }
@@ -1163,6 +1163,47 @@ html.is-dark .appbar .theme-btn .i-sun, html.is-dark .spill .ptheme .i-sun { dis
 .gloss b, .gloss span { overflow-wrap: anywhere; }   /* long addresses such as raw.githubusercontent.com/… break instead of widening the page on phones */
 .gloss a { font: 600 12px var(--mono); white-space: nowrap; }
 @media (max-width: 640px) { .gloss div, .gloss li { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+/* Design page (#design): js/design-page.js; the colors themselves are in js/design.js */
+.ds-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 36px; align-items: start; }
+.ds-grid h2 { font: 600 20px var(--head); letter-spacing: .03em; text-transform: uppercase; margin: 30px 0 10px; }
+.ds-grid > * > h2:first-child { margin-top: 0; }
+.ds-grid h3 { font: 700 15px var(--ui); margin: 18px 0 8px; }
+.ds-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.ds-sw { display: grid; justify-items: center; align-content: start; gap: 6px; width: 70px; padding: 8px 0 7px; background: none; border: 0; border-radius: 10px; font: 600 12.5px/1.2 var(--ui); color: var(--ink); cursor: pointer; }
+.ds-sw:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.ds-dot { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--l); border: 1px solid color-mix(in srgb, var(--ink) 35%, transparent); }
+.is-dark .ds-dot { background: var(--d); }
+.ds-tick { width: 22px; height: 22px; fill: none; stroke: #fff; stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; visibility: hidden; }
+.ds-sw[data-set="page"] .ds-tick, .ds-sw[data-set="card"] .ds-tick { stroke: #1d1b1b; }
+.is-dark .ds-sw[data-set="page"] .ds-tick, .is-dark .ds-sw[data-set="card"] .ds-tick { stroke: #fff; }
+.is-dark .ds-sw[data-set="accent"] .ds-tick { stroke: #1d1b1b; }
+.ds-sw[aria-pressed="true"] .ds-tick { visibility: visible; }
+.ds-sw[aria-pressed="true"] .ds-dot { outline: 2.5px solid var(--ink); outline-offset: 2px; }
+.ds-ready, .ds-papers { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 12px; }
+.ds-tile { display: grid; gap: 7px; padding: 7px 7px 9px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; font: 600 13.5px/1.2 var(--ui); color: var(--ink); text-align: center; cursor: pointer; }
+.ds-tile:hover { border-color: var(--ink-2); }
+.ds-tile[aria-pressed="true"] { border-color: var(--ink); box-shadow: 0 0 0 1.5px var(--ink); }
+.ds-mini, .ds-pap { display: block; height: 84px; border-radius: 6px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent); }
+.ds-pap { height: 72px; }
+.ds-mini > * { display: block; margin-left: 10px; border-radius: 2px; }
+.ds-mini i { height: 14px; margin: 0 0 9px; border-radius: 0; }
+.ds-mini b { width: 52%; height: 7px; margin-bottom: 7px; }
+.ds-mini u { width: 72%; height: 3px; margin-bottom: 5px; }
+.ds-mini em { width: calc(100% - 20px); height: 40px; margin-top: 9px; border-radius: 4px; border-top: 3px solid; }
+.ds-d, .is-dark .ds-l { display: none; } .is-dark .ds-d { display: block; }
+.ds-opts { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 14px 0 0; font: 600 14.5px var(--ui); }
+.ds-opts label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; padding: 4px 0; } .ds-opts.off { opacity: .5; }
+.ds-opts input { width: 18px; height: 18px; accent-color: var(--maroon-ink); }
+.ds-note { margin: 22px 0 0; color: var(--ink-2); max-width: 44rem; }
+.ds-side { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 74px); }
+.ds-page, .ds-slide { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.ds-page { background: var(--bg); }
+.ds-ban { background: var(--banner, var(--maroon)); color: var(--on-maroon); padding: 9px 14px; } .ds-ban b { font: 600 15px var(--head); letter-spacing: .04em; text-transform: uppercase; }
+.ds-body { padding: 12px 14px 14px; } .ds-body h3 { margin: 0 0 6px; font-size: 17px; color: var(--maroon-ink); } .ds-body p { margin: 0 0 12px; }
+.ds-slide { margin-top: 14px; background-color: var(--surface); border-top: 5px solid var(--maroon); padding: 12px 14px 8px; min-height: 140px; }
+.ds-slide b { display: block; font: 600 18px var(--head); color: var(--maroon-ink); border-bottom: 1.5px solid var(--maroon-ink); padding-bottom: 5px; } .ds-slide ul { margin: 9px 0 0; padding-left: 18px; }
+.ds-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; } .ds-say { margin: 9px 0 0; color: var(--ink-2); }
+@media (max-width: 900px) { .ds-grid { grid-template-columns: minmax(0, 1fr); } .ds-side { position: static; } }
 .guide { font-size: 16px; }
 .guide h2 { font: 600 22px var(--head); text-transform: uppercase; margin: 32px 0 8px; }
 .guide p, .guide li { font: 400 16.5px/1.6 var(--read); max-width: 46rem; }
@@ -1916,6 +1957,7 @@ html.printing .pg-read li { break-inside: avoid; }
 }
 @media print { #v-play .pg-insp, #v-play .pg-rail { display: none !important; } }
 </style>
+<script src="js/design.js?v=202612251103"></script>
 
 <a class="skip" href="#" id="skipLink">Skip to content</a>
 <script>document.getElementById('skipLink').addEventListener('click', function (e) { e.preventDefault(); var m = document.querySelector('main.view:not([hidden]), #v-lecture:not([hidden]) main'); if (m) { m.setAttribute('tabindex', '-1'); m.focus({ preventScroll: true }); m.scrollIntoView(); } });</script>
@@ -1935,6 +1977,7 @@ html.printing .pg-read li { break-inside: avoid; }
           <a href="#references" data-nav="references">References</a>
           <a href="#resources" data-nav="resources">Resources</a>
           <a href="#icons" data-nav="icons">Icons</a>
+          <a href="#design" data-nav="design">Design</a>
           <a href="#feedback" data-nav="feedback" id="navFeedback">Feedback</a>
         </div></div>
     </nav>
@@ -1965,6 +2008,7 @@ html.printing .pg-read li { break-inside: avoid; }
       <details class="home-more"><summary>More about using the site</summary>
         <p>Prefer the notes without code? Turn off <b>Show Python</b>, on this page or at the foot of the Contents panel of any section, and the Python parts disappear from the notes, the slides, the search and the printouts in this browser. Turn it on again and they come back, with your changes. <b>Show practice</b> and <b>Show references</b> do the same for the practice questions and for the reference list at the end of each section; the References page keeps them all.</p>
         <p class="pyonly">The Python is real Python with NumPy, matplotlib, SciPy and scikit-learn, running inside your browser. Nothing is installed, and your code is not sent to a server. The first time you press Run, the browser downloads Python once (about 25 MB); scikit-learn cells add a larger one-time download. Change any cell freely: Reset to default brings the original back, and Ctrl or Cmd with Enter runs the cell you are in. PyTorch and Hugging Face code appears as read-only listings with a Copy button, for a cloud notebook or your own computer.</p>
+        <p>Would you like other colors, or ruled, grid or plaid paper behind the text? Pick them on the <a href="#design">Design</a> page, under Library. The choice is kept in this browser and changes only what you see.</p>
         <p>Hover a symbol in an equation, or a term with a dotted underline, to see what it means. The Glossary, References and Interactives pages, under Library at the top, collect these for the whole course. Press the slash key to search all sections. The Print / Save menu makes a PDF handout<span class="pyonly"> and can download a section's code as a Jupyter notebook or a Python file, together with <code>course.py</code>, the small helper module the cells import</span>.</p>
         <p>Your progress, your edits to cells and your pen marks are stored in your own browser, so they stay on that device. The switch on the Your progress card turns progress on or off for this browser; while it is off nothing is recorded or shown. Depending on how the site is hosted, a question you attach to a section is either shared with the instructor or kept only in your browser; the page says which. Class polls count clicks on the presenter's screen and votes from voting windows opened on the same computer.</p>
       </details>
@@ -2162,6 +2206,15 @@ html.printing .pg-read li { break-inside: avoid; }
     <p class="sub">Every term defined in the lecture notes, with links to the sections that define it. Hover a dotted term in any lecture to see its definition in place.</p>
     <div class="icl-find gl-find"><input id="glossFind" type="search" placeholder="Find a term, e.g. gradient" aria-label="Find a term in the glossary" autocomplete="off"><span id="glossCount" aria-live="polite"></span></div>
     <div class="gloss" id="glossList"></div>
+  </div>
+</main>
+
+<!-- DESIGN -->
+<main id="v-design" class="gut view" hidden>
+  <div class="page">
+    <h1>Design</h1>
+    <p class="sub">Pick the colors and the paper you like to read on. The whole site changes at once: notes, slides, Playgrounds and the AI Atlas. Your choice stays in this browser, and nobody else sees it.</p>
+    <div id="designBody"></div>
   </div>
 </main>
 
