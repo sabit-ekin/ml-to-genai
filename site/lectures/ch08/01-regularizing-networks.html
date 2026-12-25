@@ -54,11 +54,25 @@
   <p class="notes-only">Nothing about the penalty \(\lambda\Omega(\mathbf{w})\) depends on the model being linear. Added to any loss, it contributes \(\lambda\mathbf{w}\) to the gradient, and a gradient step becomes \(\mathbf{w} \leftarrow (1 - \eta\lambda)\mathbf{w} - \eta\nabla L\), which is why the method is called weight decay. What changes for networks is the scale of the problem. A small image classifier can have more weights than there are training images, and the penalty alone rarely keeps such a model in check. The three methods in this section express the preference for simple solutions in other ways: by limiting how far training moves the weights, by keeping units from relying on each other, and by showing the model variations of its data that should not change the answer.</p>
   <div class="speaker">One slide of recap: the penalty from 4.6 carries over unchanged, and AdamW is how it is applied with Adam. Then move on to the methods that are specific to training networks.</div>
 </section>
+<section class="unit" data-id="c08-s01-shrink" data-title="Worked example: a weight nobody needs">
+  <h3 class="sub">Worked example: a weight nobody needs</h3>
+  <div class="example" data-title="How fast does weight decay forget?">
+    <div class="ex-prob"><p>A weight starts at \(w = 2\). The data never ask for it: its loss gradient is 0 at every step. Training uses \(\eta = 0.1\) and \(\lambda = 0.01\). Where is the weight after 1,000 steps, and when has it halved?</p></div>
+    <div class="ex-sol"><ol class="ex-steps">
+      <li><span><b>One step:</b> \(w \leftarrow (1 - \eta\lambda)\,w - 0 = 0.999\,w\). The weight loses 0.1% per step.</span></li>
+      <li><span><b>1,000 steps:</b> \(2 \cdot 0.999^{1000} = 2 \cdot 0.368 = 0.735\).</span></li>
+      <li><span><b>Halved:</b> \(0.999^{t} = 0.5\) gives \(t = \ln 0.5 / \ln 0.999 \approx 693\) steps.</span></li>
+    </ol>
+    <p class="ex-ans">The weight is 0.735 after 1,000 steps and halves every 693. A weight that the data do need is pushed back up by its gradient at every step, so it survives.</p></div>
+  </div>
+  <div class="speaker">The point is the last sentence: weight decay removes what the data do not defend.</div>
+</section>
 <section class="unit" data-id="c08-s01-early" data-title="Early stopping as regularization">
   <h3 class="sub">Early stopping as regularization</h3>
   <p class="f">Training starts from small weights and moves them step by step. Stopping early limits how far they can travel.</p>
   <p class="f"><dfn>Early stopping</dfn> (7.3): watch the validation loss, stop when it has not improved for a set number of epochs, keep the weights from the best epoch.</p>
   <p class="f">The number of training steps acts like a regularization strength: few steps, simple model.</p>
+  <figure class="f"><div data-widget="c8fig" data-fig="path"></div><figcaption>A loss with two weights: steep along \(w_1\), flat along \(w_2\). Gradient descent from 0 settles \(w_1\) long before \(w_2\). The dashed line shows the solutions of an L2 penalty as \(\lambda\) goes to 0. The two paths are similar: stopping early and penalizing large weights both keep \(w_2\) small.</figcaption></figure>
   <p class="notes-only">Section 7.3 introduced early stopping as a way to read learning curves and gave the mechanics, including patience. Here is why it belongs in this section. The directions in which the loss is steep, the ones the data determine strongly, are learned in the first steps. The directions in which the loss is nearly flat, which mostly fit noise, are learned slowly. Stopping early keeps the first kind and leaves the second kind near their small initial values. For a linear model with squared error this can be made precise: stopping gradient descent after \(t\) steps with learning rate \(\eta\) behaves much like an L2 penalty of strength about \(1/(\eta t)\).</p>
   <p class="notes-only">Early stopping is popular because it is nearly free. It needs no extra training runs to tune, since a single run visits every "strength" along the way, and it saves computation instead of costing it. Its one requirement is a validation set that the model does not train on. It combines well with the other methods here.</p>
   <div class="speaker">Tie back to the learning-curve picture in 7.3: the validation minimum is the point where further training starts fitting noise. Stopping there is choosing a regularization strength with no grid search.</div>
@@ -72,6 +86,13 @@
   <p class="notes-only"><dfn>Dropout</dfn> draws a fresh mask \(\mathbf{m}\) for every training example in every step; \(\odot\) multiplies entry by entry. Dividing by \(1 - p\) is the "inverted" part of <dfn>inverted dropout</dfn>. A unit is present a fraction \(1 - p\) of the time, so without the correction the next layer would receive, on average, only \(1 - p\) times its usual input during training and the full input at test time. The division makes the average the same in both modes, \(\mathbb{E}[\tilde a_j] = a_j\), so the test-time code needs no change at all. Backpropagation uses the same mask: a dropped unit passes no gradient in that step.</p>
   <p class="notes-only">Two ways to see why it helps. First, co-adaptation: in an unregularized network, units can form fragile arrangements in which one corrects the mistakes of another on specific training examples. With dropout such arrangements break half the time, so each unit is pushed to be useful on its own. Second, averaging: every mask defines a thinned network that shares weights with all the others. Training samples a different one at each step, and using all units at test time approximates the average of their predictions. Averaging many models is a standard way to cut variance (4.9).</p>
   <div class="speaker">Do the arithmetic for p = 0.5 on the board: half the units are zero, the other half are doubled, the expected sum is unchanged. Then ask what happens at test time with inverted dropout: nothing. That is why it is the form every library uses.</div>
+</section>
+<section class="unit" data-id="c08-s01-masks" data-title="Playground: a new mask every step">
+  <h3 class="sub">A new mask every step</h3>
+  <div class="bench" data-widget="c8drop" data-title="Playground · Six units, one random mask per step"></div>
+  <p class="notes-only">Six hidden units send their activations to one neuron, which adds them up with the weights on the lines. Without dropout its input would be \(z = 2.2\) every time. Press <b>Next step</b> a few times: a different set of units is missing each time, and \(z\) jumps around. Now press <b>500 steps</b>. The average settles near 2.2, because every survivor was divided by \(1 - p\).</p>
+  <p class="notes-only">Raise the rate to 0.8 and the average is still about right, but the single values scatter much more. That is the price of a high rate: noisier training. Switch to <b>Test</b> and the randomness is gone. All six units are on, nothing is rescaled, and \(z\) is exactly 2.2.</p>
+  <div class="speaker">Click through five masks and ask what the average will be before you press 500 steps. Then switch to Test and ask why no scaling is needed there.</div>
 </section>
 <section class="unit" data-id="c08-s01-dropsim" data-title="Simulation: regularizing a network">
   <h3 class="sub">Regularizing a small network</h3>
@@ -102,6 +123,13 @@
   </table></div>
   <p class="notes-only">Batch normalization (7.5) has a mild regularizing side effect as well: each example's normalized activations depend on which other examples share its mini-batch, which acts as a small amount of noise. The methods are routinely combined. A common recipe for a neural network is a model large enough to fit the training set, weight decay, augmentation suited to the data, dropout where layers are wide, and early stopping on a validation set, with the strengths chosen by validation (4.5).</p>
   <div class="speaker">Ask for a transformation that would be wrong for a given task: horizontal flips for reading text, large rotations for digits, time reversal for speech. The label-preserving rule is the whole skill.</div>
+</section>
+<section class="unit" data-id="c08-s01-aug" data-title="Playground: does the label survive?">
+  <h3 class="sub">Does the label survive?</h3>
+  <div class="bench" data-widget="c8aug" data-title="Playground · Change a 6 without breaking its label"></div>
+  <p class="notes-only">Choose a change and move the slider. A small shift or a little noise leaves a 6 a 6. Turn it by 180° and it becomes a 9, so a training set that still calls it a 6 teaches the model something false. The sound on the right follows the same rule: it may start later or carry more noise, but played backward it is a different sound.</p>
+  <p class="notes-only">There is no list of changes that are always safe. It depends on the task. Left–right flips are standard for photos of animals and wrong for digits. Any rotation is fine for a satellite image and only a few degrees are fine for handwriting. Before you add a change to your pipeline, look at twenty changed examples and label them yourself.</p>
+  <div class="speaker">Let the class vote at each slider position: same label or not? Rotation is the best one, because the answer changes gradually and then flips to a 9.</div>
 </section>
 <section class="unit" data-id="c08-s01-check" data-title="Check your understanding">
   <h3 class="sub">Check your understanding</h3>

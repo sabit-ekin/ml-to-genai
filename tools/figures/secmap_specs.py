@@ -309,34 +309,34 @@ S('ch06/01-perceptron', [
     ('p-purple', 'History', 'timeline', 'context', [('history', 'A short history'), ('practice', 'Practice')]),
 ])
 S('ch06/02-mlp', [
-    ('p-blue', 'Layers', 'net', 'start here', [('layers', 'Neurons to layers'), ('xor', 'XOR solved'), ('xorsim', 'Two spaces'), ('features', 'Learned features')]),
+    ('p-blue', 'Layers', 'net', 'start here', [('layers', 'Neurons to layers'), ('xor', 'XOR solved'), ('xorsim', 'Two spaces'), ('features', 'Learned features'), ('fold', 'Bend the plane')]),
     ('p-teal', 'Bookkeeping', 'grid', 'count', [('notation', 'Notation'), ('shapes', 'Shapes'), ('params', 'Parameters'), ('cost', 'What it costs')]),
-    ('p-gold', 'Forward pass', 'arrows', 'compute', [('what', 'What it is'), ('hand', 'By hand'), ('sim', 'Step through'), ('batch', 'Many at once')]),
-    ('p-purple', 'Capacity', 'spark', 'how big', [('play', 'Playground'), ('depth', 'Width and depth'), ('uat', 'Approximation'), ('zoo', 'Network zoo'), ('practice', 'Practice')]),
+    ('p-gold', 'Forward pass', 'arrows', 'compute', [('what', 'What it is'), ('digit', 'Draw a digit'), ('hand', 'By hand'), ('sim', 'Step through'), ('batch', 'Many at once')]),
+    ('p-purple', 'Capacity', 'spark', 'how big', [('play', 'Playground'), ('depth', 'Width and depth'), ('tent', 'Fold on fold'), ('uat', 'Approximation'), ('zoo', 'Network zoo'), ('practice', 'Practice')]),
 ])
 S('ch06/03-activations', [
-    ('p-blue', 'Nonlinearity', 'curves3', 'start here', [('why', 'Why nonlinear?'), ('want', 'What we want')]),
+    ('p-blue', 'Nonlinearity', 'curves3', 'start here', [('why', 'Why nonlinear?'), ('stack', 'Stack layers'), ('want', 'What we want')]),
     ('p-teal', 'Smooth ones', 'sigmoid', 'squash', [('smooth', 'Sigmoid, tanh'), ('sim', 'Explorer')]),
     ('p-gold', 'ReLU', 'relu', 'cut at zero', [('relu', 'ReLU family'), ('saturation', 'Saturation')]),
-    ('p-purple', 'Outputs', 'bars', 'choose', [('softmax', 'Softmax'), ('choose', 'Which one?'), ('practice', 'Practice')]),
+    ('p-purple', 'Outputs', 'bars', 'choose', [('softmax', 'Softmax'), ('softsim', 'Move the scores'), ('softex', 'By hand'), ('choose', 'Which one?'), ('practice', 'Practice')]),
 ])
 S('ch06/04-losses', [
     ('p-blue', 'The role', 'descent', 'start here', [('what', 'What it does')]),
-    ('p-teal', 'Regression', 'scatter', 'numbers', [('sqabs', 'Squared, absolute'), ('huber', 'Huber'), ('simreg', 'One outlier')]),
-    ('p-gold', 'Classes', 'sigmoid', 'categories', [('bce', 'Two classes'), ('simclass', 'Confident, wrong'), ('cce', 'K classes')]),
-    ('p-purple', 'Matching', 'checklist', 'match', [('match', 'Output and loss'), ('mle', 'Where they come from'), ('practice', 'Practice')]),
+    ('p-teal', 'Regression', 'scatter', 'numbers', [('sqabs', 'Squared, absolute'), ('glitch', 'A sensor glitch'), ('huber', 'Huber'), ('simreg', 'One outlier')]),
+    ('p-gold', 'Classes', 'sigmoid', 'categories', [('bce', 'Two classes'), ('simclass', 'Confident, wrong'), ('cce', 'K classes'), ('same', 'Same formula')]),
+    ('p-purple', 'Matching', 'checklist', 'match', [('match', 'Output and loss'), ('mle', 'Where they come from'), ('noise', 'Noise and loss'), ('practice', 'Practice')]),
 ])
 
 # ------------------------------------------------------------------ Chapter 7
 S('ch07/01-backpropagation', [
-    ('p-blue', 'The question', 'qmark', 'start here', [('problem', 'Which weight?')]),
+    ('p-blue', 'The question', 'qmark', 'start here', [('problem', 'Which weight?'), ('nudge', 'Nudge a weight')]),
     ('p-teal', 'Graphs', 'graph', 'chain rule', [('graph', 'On a graph'), ('graphsim', 'Forward, back')]),
     ('p-gold', 'Equations', 'neuron', 'derive', [('neuron', 'One neuron'), ('four', 'Four equations'), ('hand', 'By hand'), ('bpsim', 'Backpropagation')]),
-    ('p-purple', 'At scale', 'layers', 'automate', [('batch', 'Any depth'), ('autodiff', 'Autodiff'), ('practice', 'Practice')]),
+    ('p-purple', 'At scale', 'layers', 'automate', [('batch', 'Any depth'), ('autodiff', 'Autodiff'), ('tape', 'The tape'), ('practice', 'Practice')]),
 ])
 S('ch07/02-minibatch-sgd', [
     ('p-blue', 'The problem', 'bars', 'start here', [('why', 'Why not all data?')]),
-    ('p-teal', 'Mini-batches', 'icon:batch', 'sample a few', [('mb', 'Mini-batch gradient')]),
+    ('p-teal', 'Mini-batches', 'icon:batch', 'sample a few', [('mb', 'Mini-batch gradient'), ('cloud', 'Gradient cloud'), ('budget', 'What a step buys')]),
     ('p-orange', 'Batch size', 'zigzag', 'choose it', [('predict', 'Predict first'), ('lab', 'Try batch sizes')]),
     ('p-purple', 'Schedules', 'decay', 'then slow down', [('sched', 'May not settle'), ('practice', 'Practice')]),
 ])
@@ -352,18 +352,18 @@ S('ch07/04-vanishing-gradients', [
     ('p-blue', 'The product', 'decay', 'start here', [('product', 'Many numbers'), ('chain', 'From the chain rule'), ('numbers', '0.25 or 1.5')]),
     ('p-teal', 'Layers', 'layers', 'go deep', [('matrix', 'Whole layers'), ('sim', 'Depth, gradients')]),
     ('p-rose', 'Symptoms', 'warning', 'spot it', [('symptoms', 'In training')]),
-    ('p-purple', 'Fixes', 'residual', 'fix it', [('fixes', 'What helps'), ('residual', 'Residuals'), ('clip', 'Clipping'), ('practice', 'Practice')]),
+    ('p-purple', 'Fixes', 'residual', 'fix it', [('fixes', 'What helps'), ('residual', 'Residuals'), ('clip', 'Clipping'), ('cliff', 'At a cliff'), ('practice', 'Practice')]),
 ])
 S('ch07/05-initialization', [
-    ('p-blue', 'Start values', 'dice', 'start here', [('zeros', 'Not all zeros'), ('scale', 'Small or large')]),
+    ('p-blue', 'Start values', 'dice', 'start here', [('zeros', 'Not all zeros'), ('twins', 'Twin neurons'), ('scale', 'Small or large')]),
     ('p-teal', 'Variance', 'bell', 'keep steady', [('variance', 'Keep it steady'), ('rules', 'Xavier and He'), ('sim', 'Try it')]),
     ('p-gold', 'Inputs', 'scatter', 'standardize', [('inputs', 'Standardize')]),
-    ('p-purple', 'Normalize', 'bars', 'each layer', [('bn', 'Batch norm'), ('bntest', 'At test time'), ('ln', 'Layer norm'), ('practice', 'Practice')]),
+    ('p-purple', 'Normalize', 'bars', 'each layer', [('bn', 'Batch norm'), ('bnsim', 'Step by step'), ('heex', 'Pick a scale'), ('bntest', 'At test time'), ('ln', 'Layer norm'), ('practice', 'Practice')]),
 ])
 S('ch07/06-optimizers', [
     ('p-blue', 'The problem', 'zigzag', 'start here', [('limits', 'Where SGD struggles')]),
-    ('p-teal', 'Momentum', 'arrows', 'build speed', [('momentum', 'Momentum'), ('nesterov', 'Nesterov')]),
-    ('p-gold', 'Per parameter', 'bars', 'adapt', [('adagrad', 'AdaGrad'), ('rmsprop', 'RMSProp'), ('adam', 'Adam')]),
+    ('p-teal', 'Momentum', 'arrows', 'build speed', [('momentum', 'Momentum'), ('mem', 'What it remembers'), ('nesterov', 'Nesterov')]),
+    ('p-gold', 'Per parameter', 'bars', 'adapt', [('adagrad', 'AdaGrad'), ('rmsprop', 'RMSProp'), ('adam', 'Adam'), ('adamex', 'First step')]),
     ('p-purple', 'In practice', 'checklist', 'choose', [('sim', 'Optimizer race'), ('adamw', 'AdamW'), ('practice', 'Choosing one'), ('selfcheck', 'Practice')]),
 ])
 S('ch07/07-lr-schedules', [
@@ -384,7 +384,7 @@ S('ch04/12-bias-variance', [
 S('ch08/02-double-descent', [
     ('p-blue', 'The puzzle', 'qmark', 'start here', [('puzzle', 'The puzzle')]),
     ('p-teal', 'The curve', 'double', 'see it', [('threshold', 'Interpolation'), ('curve', 'Double descent'), ('sim', 'Computed live')]),
-    ('p-gold', 'Explanations', 'ucurve', 'explain', [('peak', 'The peak'), ('minnorm', 'The second drop')]),
+    ('p-gold', 'Explanations', 'ucurve', 'explain', [('peak', 'The peak'), ('fits', 'Three fits'), ('minnorm', 'The second drop')]),
     ('p-purple', 'In practice', 'checklist', 'apply', [('honest', 'What is known'), ('advice', 'What changes'), ('practice', 'Practice')]),
 ])
 S('ch04/05-cross-validation', [
@@ -402,10 +402,10 @@ S('ch04/06-regularization', [
     ('p-orange', 'Tuning', 'ucurve', 'tune', [('choose', 'Cross-validation'), ('beyond', 'Beyond penalties'), ('practice', 'Practice')]),
 ])
 S('ch08/01-regularizing-networks', [
-    ('p-blue', 'Penalties', 'rings', 'start here', [('wd', 'Weight decay')]),
+    ('p-blue', 'Penalties', 'rings', 'start here', [('wd', 'Weight decay'), ('shrink', 'An example')]),
     ('p-teal', 'Stop early', 'clock', 'stop', [('early', 'Early stopping')]),
-    ('p-gold', 'Dropout', 'icon:drop', 'drop', [('dropout', 'Train and test'), ('dropsim', 'Regularize a net')]),
-    ('p-purple', 'More data', 'image', 'augment', [('more', 'Augmentation'), ('practice', 'Practice')]),
+    ('p-gold', 'Dropout', 'icon:drop', 'drop', [('dropout', 'Train and test'), ('masks', 'Random masks'), ('dropsim', 'Regularize a net')]),
+    ('p-purple', 'More data', 'image', 'augment', [('more', 'Augmentation'), ('aug', 'Keep the label'), ('practice', 'Practice')]),
 ])
 S('ch08/03-calibration', [('p-slate','Trust a number','qmark','start here',[('trust','What 80% should mean')]),('p-blue','Measure it','bars','measure',[('reliability','Reliability diagram'),('ece','Calibration error'),('scores','Brier and log loss')]),('p-teal','Fix it','sigmoid','recalibrate',[('overconf','Overconfident nets'),('temp','Temperature scaling'),('tsim','Slide T'),('platt','Platt and isotonic')]),('p-purple','Two kinds','fan','tell apart',[('kinds','Aleatoric, epistemic')]),('p-gold','Guarantees','shield','cover',[('conformal','Conformal prediction'),('confsim','Pick a miss rate'),('abstain',"Saying I don't know"),('practice','Practice')])])
 
@@ -413,20 +413,20 @@ S('ch08/03-calibration', [('p-slate','Trust a number','qmark','start here',[('tr
 S('ch09/01-cnn', [
     ('p-slate', 'Why convolution', 'qmark', 'start here', [('why', 'Not a dense layer')]),
     ('p-blue', 'Convolution', 'icon:cnn', 'slide a filter', [('conv', 'The operation'), ('sim', 'Convolve'), ('filters', 'Detectors')]),
-    ('p-teal', 'Settings', 'grid', 'configure', [('stride', 'Stride, padding'), ('channels', 'Channels'), ('pool', 'Pooling')]),
-    ('p-gold', 'Stacking', 'layers', 'stack', [('stack', 'Standard pattern'), ('rf', 'Receptive field'), ('equiv', 'Equivariance')]),
+    ('p-teal', 'Settings', 'grid', 'configure', [('stride', 'Stride, padding'), ('visits', 'Cells visited'), ('channels', 'Channels'), ('camera', 'Size a layer'), ('pool', 'Pooling')]),
+    ('p-gold', 'Stacking', 'layers', 'stack', [('stack', 'Standard pattern'), ('rf', 'Receptive field'), ('field', 'Build one'), ('equiv', 'Equivariance'), ('shift', 'Shift the input')]),
     ('p-purple', 'In practice', 'podium', 'reuse', [('nets', 'Landmark nets'), ('transfer', 'Transfer learning'), ('practice', 'Practice')]),
 ])
 S('ch09/02-rnn', [
     ('p-blue', 'Sequences', 'icon:rnn', 'start here', [('seq', 'Order matters'), ('rec', 'Recurrence'), ('unroll', 'Unrolling'), ('tasks', 'Task types')]),
-    ('p-teal', 'Training', 'arrows', 'go back', [('bptt', 'Through time'), ('memory', 'Memory length')]),
+    ('p-teal', 'Training', 'arrows', 'go back', [('bptt', 'Through time'), ('memory', 'Memory length'), ('sensor', 'A fast sensor')]),
     ('p-gold', 'Gates', 'gear', 'remember', [('lstm', 'The LSTM cell'), ('lstmsim', 'Inside a cell'), ('gru', 'The GRU')]),
     ('p-purple', 'Variants', 'layers', 'extend', [('deep', 'Stacked, two-way'), ('limits', 'Limits'), ('practice', 'Practice')]),
 ])
 S('ch09/03-gnn', [
     ('p-blue', 'Graphs', 'graph', 'start here', [('graphs', 'Graphs as data'), ('matrix', 'Two matrices'), ('why', 'Why not a CNN?')]),
     ('p-teal', 'Messages', 'arrows', 'pass them', [('mp', 'Message passing'), ('gcn', 'Graph convolution'), ('hand', 'By hand'), ('sim', 'Try it')]),
-    ('p-gold', 'Depth', 'layers', 'stack', [('depth', 'Over-smoothing')]),
+    ('p-gold', 'Depth', 'layers', 'stack', [('depth', 'Over-smoothing'), ('hops', 'Count the hops')]),
     ('p-purple', 'Uses', 'globe', 'apply', [('tasks', 'Node, edge, graph'), ('uses', 'Where used'), ('practice', 'Practice')]),
 ])
 S('ch09/04-pinns', [

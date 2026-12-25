@@ -63,6 +63,7 @@
   <p class="f">A loss \(\class{sym-ell}{\ell}(\class{sym-yhat}{\hat y}, \class{sym-y}{y})\) scores one prediction against one target: zero when they agree, larger the worse the prediction.</p>
   <p class="f">The <dfn>cost function</dfn> is the average loss over the \(n\) training examples. It depends on the parameters \(\class{sym-theta}{\theta}\) through the predictions:</p>
   <div class="eq f">$$ \class{sym-L}{L}(\theta) = \frac{1}{n}\sum_{i=1}^{n} \ell\bigl(\hat y_i(\theta),\, y_i\bigr). $$</div>
+  <figure class="f"><div data-widget="c6fig" data-fig="residuals"></div><figcaption>Left: six examples, a line and one squared error per example. Right: their average is one point of the cost curve. Another slope \(\theta\) gives another point.</figcaption></figure>
   <p class="f">Training means finding the \(\theta\) that makes \(L\) small, by gradient descent (4.2).</p>
   <p class="notes-only">The two words are often used loosely, and many texts say "loss" for both. The distinction is worth keeping in mind anyway. The loss is local: one example, one number. The cost is the surface that gradient descent walks on, and its gradient is the average of the per-example gradients. That is what makes mini-batch training possible (7.2).</p>
   <p class="notes-only">A loss is not the same thing as the metric you report. You may care about accuracy, but accuracy is a count of right and wrong answers: it does not change when a weight changes slightly, so it has no useful gradient. The loss is a smooth stand-in that gradient descent can follow. Choosing it means deciding what kind of mistake is expensive.</p>
@@ -78,11 +79,26 @@
     <tr><td>Squared, \(r^2\)</td><td>0.25</td><td>1</td><td>4</td><td>36</td></tr>
     <tr><td>Absolute, \(|r|\)</td><td>0.5</td><td>1</td><td>2</td><td>6</td></tr>
   </table>
+  <figure class="f"><div data-widget="c6fig" data-fig="squares"></div><figcaption>The same four errors as lengths (bars) and as areas (squares).</figcaption></figure>
   <p class="f">One error of 6 costs as much as 36 errors of 1 under MSE, and as much as 6 of them under MAE.</p>
   <p class="notes-only"><dfn>Mean squared error</dfn> is the default regression loss. It is smooth everywhere, and its gradient, \(2r\), shrinks as the prediction gets close, so gradient descent settles gently. The price is its sensitivity to large errors. Squaring makes one bad point count for more than many good ones, so a single <dfn>outlier</dfn>, such as a sensor glitch or a typo in the data, can drag the whole fit toward itself.</p>
   <p class="notes-only"><dfn>Mean absolute error</dfn> treats all errors in proportion to their size. Its gradient is \(+1\) or \(-1\) whatever the size of the error, so an outlier pulls no harder than any other point. The downside is the corner at \(r = 0\): the gradient does not shrink near the minimum, and gradient descent with a fixed step size keeps hopping across it.</p>
   <p class="notes-only">There is a compact way to remember the difference. If the model could only predict one constant for every example, MSE would be minimized by the <em>mean</em> of the targets and MAE by their <em>median</em>. The mean follows an outlier; the median barely notices it. The simulation two slides ahead lets you see this.</p>
   <div class="speaker">Ask: you are predicting delivery times and one record says 600 minutes instead of 60. Which loss lets that one record ruin the model?</div>
+</section>
+<section class="unit" data-id="c06-s04-glitch" data-title="Worked example: one sensor glitch">
+  <h3 class="sub">Worked example: one sensor glitch</h3>
+  <div class="example" data-title="Five temperature readings">
+    <div class="ex-prob"><p>A sensor reads \(20.1,\ 20.3,\ 19.9,\ 20.0\) and, after a glitch, \(85.0\) °C. A model may predict only one number \(c\) for all five. Which \(c\) minimizes the MSE, and which the MAE?</p></div>
+    <div class="ex-sol"><ol class="ex-steps">
+      <li><span><b>MSE</b> is smallest at the mean: \(c = (20.1 + 20.3 + 19.9 + 20.0 + 85.0)/5 = 33.06\) °C.</span></li>
+      <li><span><b>MAE</b> is smallest at the median, the middle of the sorted readings \(19.9,\ 20.0,\ 20.1,\ 20.3,\ 85.0\): \(c = 20.1\) °C.</span></li>
+      <li><span>Without the glitch the mean would be \(20.075\) °C and the median \(20.05\) °C.</span></li>
+    </ol>
+    <p class="ex-ans">One bad reading moves the MSE answer by 13 °C and the MAE answer by 0.05 °C.</p></div>
+  </div>
+  <p class="notes-only">No reading was anywhere near 33 °C. The squared loss picks it anyway, because an error of 65 would cost \(65^2 = 4225\), and it pays to be wrong by 13 on four readings to make that one smaller. This is a reason to look at the data before choosing the loss: if a glitch is an error of the sensor, remove it or use a robust loss; if 85 °C can really happen, the squared loss is telling you something you should hear.</p>
+  <div class="speaker">Let the class guess the MSE answer first. Most say "a bit above 20". Then compute 33.</div>
 </section>
 <section class="unit" data-id="c06-s04-huber" data-title="Huber loss">
   <h3 class="sub">Huber loss: the best of both</h3>
@@ -148,11 +164,26 @@
   <div class="box def f"><b>Definition · Categorical cross-entropy</b>
     <div class="eq">$$ \ell(\mathbf{p}, \mathbf{y}) = -\sum_{k=1}^{K} y_k \ln p_k = -\ln p_{\text{true class}} $$</div>
   </div>
+  <figure class="f"><div data-widget="c6fig" data-fig="ce"></div><figcaption>The same prediction scored against two labels. Only the bar of the correct class counts.</figcaption></figure>
   <p class="f">Example: \(\mathbf{p} = (0.7,\ 0.2,\ 0.1)\). If class 1 is correct the loss is \(-\ln 0.7 = 0.357\). If class 3 is correct it is \(-\ln 0.1 = 2.303\).</p>
   <p class="notes-only">Because the label has a single 1, the sum picks out one term: <dfn>categorical cross-entropy</dfn> only looks at the probability assigned to the correct class. The other probabilities matter indirectly, since all \(K\) must add to 1 and any probability spent on a wrong class is taken from the right one. With \(K = 2\) the formula is exactly the binary cross-entropy above. Both are simply called <dfn>cross-entropy</dfn>.</p>
   <p class="notes-only">In code, a predicted probability of exactly 0 for the true class would give \(\ln 0 = -\infty\). Implementations avoid this either by clipping probabilities to a tiny positive number before taking the logarithm, or better, by computing the loss directly from the logits, as PyTorch's <code>CrossEntropyLoss</code> does.</p>
   <p class="notes-only"><b>A loss without probabilities.</b> The <dfn>hinge loss</dfn>, \(\max(0,\ 1 - y z)\) with labels \(y = \pm 1\) and score \(z\), is zero once a point is on the correct side with a margin of at least 1, and grows linearly otherwise. It asks for separation with room to spare instead of calibrated probabilities. It is the loss behind support vector machines (4.10) and is rarely used to train neural networks.</p>
   <div class="speaker">Do the two example losses. Then ask what the loss is if the network is certain and right: minus log of 1, which is zero.</div>
+</section>
+<section class="unit" data-id="c06-s04-same" data-title="Worked example: same accuracy, different loss">
+  <h3 class="sub">Worked example: same accuracy, different loss</h3>
+  <div class="example" data-title="Two fault classifiers">
+    <div class="ex-prob"><p>Two networks diagnose four machines. The probability each gives to the <em>true</em> fault is \((0.9,\ 0.8,\ 0.7,\ 0.3)\) for network A and \((0.9,\ 0.8,\ 0.7,\ 0.01)\) for network B. Both get the last machine wrong, so both have accuracy 75%. Compare their average cross-entropy.</p></div>
+    <div class="ex-sol"><ol class="ex-steps">
+      <li><span>The first three machines cost the same in both: \(-\ln 0.9 = 0.105\), \(-\ln 0.8 = 0.223\), \(-\ln 0.7 = 0.357\), together \(0.685\).</span></li>
+      <li><span>Machine 4: A pays \(-\ln 0.3 = 1.204\). B pays \(-\ln 0.01 = 4.605\).</span></li>
+      <li><span>Averages: A \((0.685 + 1.204)/4 = 0.472\). B \((0.685 + 4.605)/4 = 1.323\).</span></li>
+    </ol>
+    <p class="ex-ans">Same accuracy, but B's loss is 2.8 times as large: it was almost certain of a wrong diagnosis.</p></div>
+  </div>
+  <p class="notes-only">Accuracy only asks whether the largest probability is on the right class. Cross-entropy also asks how sure the network was. That matters when somebody acts on the probability: a technician told "probably the bearing, maybe the belt" keeps looking, and one told "certainly the bearing" does not. It is also why, during training, the loss can rise while the accuracy stays the same: a few mistakes become more confident. Section 8.3 measures this kind of overconfidence.</p>
+  <div class="speaker">Ask which network they would rather have on the shop floor before showing the numbers.</div>
 </section>
 <section class="unit" data-id="c06-s04-match" data-title="Match the output to the loss">
   <h3 class="sub">Match the output activation to the loss</h3>
@@ -180,6 +211,13 @@
   <p class="notes-only">Section 2.5 introduced maximum likelihood: choose the parameters that make the observed data most probable. Take the negative logarithm of that probability, and maximizing likelihood becomes minimizing a sum of per-example terms. Those terms are the loss. If the target is the prediction plus bell-shaped noise, the term is the squared error. If the noise has heavier tails, so that large deviations are not so surprising, it is the absolute error, which is why MAE tolerates outliers. If the target is a class label and the network outputs class probabilities, it is the cross-entropy. So choosing a loss is the same as choosing a noise model, and asking "which loss?" is really asking "what kind of errors do I believe are in my data?"</p>
   <p class="notes-only"><b>Kullback–Leibler divergence.</b> Cross-entropy has a second reading. Section 2.5 defined the KL divergence \(D_{\mathrm{KL}}(q \,\|\, p) = \sum_k q_k \ln (q_k / p_k)\), a measure of how far a distribution \(p\) is from a reference distribution \(q\). It splits as \(\text{cross-entropy}(q, p) - \text{entropy}(q)\). In classification \(q\) is the label distribution and \(p\) the network's prediction. The entropy of the labels does not depend on the network, so minimizing cross-entropy is the same as minimizing the KL divergence between the label distribution and the predicted one. For one-hot labels the entropy is zero and the two are equal. KL divergence appears as a loss in its own right when the target is itself a distribution, as in the variational autoencoders of Chapter 12.</p>
   <div class="speaker">One idea: a loss encodes a belief about the noise. If your data has gross outliers, the Gaussian belief behind MSE is wrong, and that is why MSE behaves badly there.</div>
+</section>
+<section class="unit" data-id="c06-s04-noise" data-title="From noise to loss">
+  <h3 class="sub">From noise to loss</h3>
+  <div class="bench" data-widget="c6noise" data-title="Explainer · Take the logarithm of a belief"></div>
+  <p class="notes-only">The left curve says how probable each error \(r\) is if you believe in a certain kind of noise. The right curve is minus its natural logarithm, and it <em>is</em> the loss, up to a constant that no weight can change. The bell curve (Gaussian noise of standard deviation 1) turns into a parabola, the Laplace density (scale 1) into a V.</p>
+  <p class="notes-only">Move the error to 4 and switch between the two. Under the Gaussian belief an error of 4 has density 0.0001, practically impossible, so the loss is 8. Under the Laplace belief it is rare but not shocking, and the loss is 4. The outlier did not change; the belief about outliers did.</p>
+  <div class="speaker">Drag the error out to 4 and switch the noise model back and forth. The parabola punishes what the bell curve calls impossible.</div>
 </section>
 <section class="unit" data-id="c06-s04-check" data-title="Check your understanding">
   <h3 class="sub">Check your understanding</h3>

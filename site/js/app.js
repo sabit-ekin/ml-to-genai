@@ -966,9 +966,9 @@
     $('spk').innerHTML = '<b>Speaker notes · </b>' + ((u.querySelector('.speaker') || {}).innerHTML || '—');
     try { sessionStorage.setItem('slide-' + lecN, String(cur)); } catch (e) { /* ignore */ }
     if (cur === units.length - 1 && sec && sec.ready && notShown !== sec.pid) Progress.mark('read', sec.pid);
-    onSlide(u); fitSlide(u); if (u.dataset.fit !== '100') onSlide(u);
+    onSlide(u); fitSlide(u); if (u.dataset.fit !== '100') { onSlide(u); regrow(u); }
     u.querySelectorAll('img').forEach(im => { if (!im.complete) im.addEventListener('load', () => { if (units[cur] === u) { fitSlide(u); onSlide(u); } }, { once: true }); });
-    [160, 700].forEach(ms => setTimeout(() => { if (slides && units[cur] === u && (ms === 160 || over(u))) { const f = u.dataset.fit; fitSlide(u); if (u.dataset.fit !== f) onSlide(u); } }, ms));   // widgets that size themselves a moment later
+    [160, 700].forEach(ms => setTimeout(() => { if (slides && units[cur] === u && (over(u) || (ms === 160 && u.dataset.fit === '100'))) {   /* a slide already shrunk to fit is left alone: measured again before its canvas is redrawn, it would jump to full size and back */ const f = u.dataset.fit; fitSlide(u); if (u.dataset.fit !== f) { onSlide(u); regrow(u); } } }, ms));   // widgets that size themselves a moment later
     requestAnimationFrame(() => Ink.redrawAll());
   }
   // Autofit, like PowerPoint: shrink a slide's text (down to 64%) when its content is taller than the slide.
@@ -1036,6 +1036,15 @@
       const room = u.getBoundingClientRect().bottom - (parseFloat(getComputedStyle(u).paddingBottom) || 0) - last.getBoundingClientRect().bottom - (parseFloat(getComputedStyle(last).marginBottom) || 0);
       if (room > 8) { last.style.minHeight = (last.getBoundingClientRect().height + room) + 'px'; if (over(u)) last.style.minHeight = ''; }
     }
+  }
+  // A canvas takes its new, smaller height only when it is drawn again, so fitSlide measures it too tall and shrinks the
+  // slide further than needed. Now that everything is drawn: the largest size that fits, found in at most four tries.
+  function regrow(u) {
+    let lo = +u.dataset.fit, hi = 100;
+    if (!(lo < 100) || u.classList.contains('scrolls') || over(u) || !u.querySelector('canvas:not(.ink-layer)')) return;
+    const put = p => { u.style.fontSize = p === 100 ? '' : p + '%'; if (p === 100) u.style.removeProperty('--fk'); else u.style.setProperty('--fk', 100 / p); u.dataset.fit = String(p); onSlide(u); };
+    while (lo < hi) { const mid = lo + 4 * Math.ceil((hi - lo) / 8); put(mid); if (over(u)) hi = mid - 4; else lo = mid; }
+    if (+u.dataset.fit !== lo) put(lo);
   }
   function onSlide(u) { unitInsts(u).forEach(i => { try { (i.onSlide || i.redraw).call(i, u); } catch (e) { /* ignore */ } }); }
   function next() {

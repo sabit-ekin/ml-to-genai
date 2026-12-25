@@ -61,6 +61,26 @@
   <p class="notes-only">One <dfn>epoch</dfn> is a full pass over the data, which takes \(n/|B|\) steps. The simulation below counts both.</p>
   <div class="speaker">Key takeaway: same direction on average, noise shrinks like 1 over batch size.</div>
 </section>
+<section class="unit" data-id="l5-cloud" data-title="A cloud of gradients">
+  <h3 class="sub">A cloud of gradients</h3>
+  <div class="bench" data-widget="c7noise" data-title="Playground · How much does one batch know?"></div>
+  <p class="notes-only">Freeze the weights and ask 100 different mini-batches which way is uphill. Every blue dot is one answer; the orange arrow is the answer of the whole data set. With one example per batch the answers scatter widely, and some even point the wrong way. Their center is still the arrow: that is what <em>unbiased</em> means.</p>
+  <p class="notes-only">Now raise the batch size. The cloud contracts like \(1/\sqrt{|B|}\): going from 1 to 4 halves its width, going from 4 to 16 halves it again. The work grows like \(|B|\). So the first few examples in a batch are worth a lot, and later ones less and less, which is why batches of a few dozen to a few hundred are common rather than batches of a million.</p>
+  <div class="speaker">Ask what batch size is needed to halve the cloud. Many say two. Go from 1 to 2, then to 4, and compare.</div>
+</section>
+<section class="unit" data-id="l5-budget" data-title="Worked example: one pass over a million images">
+  <h3 class="sub">Worked example: one pass over a million images</h3>
+  <div class="example" data-title="Same budget, different number of steps">
+    <div class="ex-prob"><p>You have \(n = 1{,}000{,}000\) images and time for one epoch, so one million gradient evaluations. Compare full-batch gradient descent with mini-batches of \(|B| = 100\): how many updates does each make, and how noisy is one mini-batch gradient compared with the gradient of a single image?</p></div>
+    <div class="ex-sol"><ol class="ex-steps">
+      <li><span>Full batch: \(n / n = 1\) update for the whole budget.</span></li>
+      <li><span>Mini-batches: \(1{,}000{,}000 / 100 = 10{,}000\) updates for the same budget.</span></li>
+      <li><span>Noise: the variance is \(\sigma^2/100\), so the typical error is \(\sigma/\sqrt{100} = \sigma/10\).</span></li>
+    </ol>
+    <p class="ex-ans">10,000 steps with a tenth of the single-image noise, against one exact step.</p></div>
+  </div>
+  <div class="speaker">Ask which one they would rather have. Nobody chooses the single exact step.</div>
+</section>
 <section class="unit" data-id="l5-predict" data-title="Predict: batch size">
   <h3 class="sub">Predict: which batch size is noisiest?</h3>
   <div data-widget="predict" data-answer="0" data-why="With one example per step the gradient estimate is noisiest, so the path wanders most.">

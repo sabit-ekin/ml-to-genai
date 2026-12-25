@@ -67,6 +67,7 @@
 <section class="unit" data-id="c09-s03-graphs" data-title="Graphs as data">
   <h3 class="sub">Graphs as data</h3>
   <p class="f">A <dfn>graph</dfn> is a set of <dfn>nodes</dfn> and a set of <dfn>edges</dfn> that connect pairs of nodes. Nodes, and sometimes edges, carry features.</p>
+  <figure class="f"><div data-widget="c9fig" data-fig="graphs"></div><figcaption>One small example of each row of the table. The citations have a direction; the other edges here do not.</figcaption></figure>
   <div class="tw f"><table class="tbl">
     <tr><th>Graph</th><th>Nodes</th><th>Edges</th><th>A typical question</th></tr>
     <tr><td>Molecule</td><td>atoms (element, charge)</td><td>chemical bonds</td><td>Is this compound soluble?</td></tr>
@@ -99,6 +100,7 @@
     <li class="f"><b>No order.</b> A sequence has a first and a last item. The nodes of a graph can be numbered in any order, and the numbering means nothing.</li>
     <li class="f"><b>Requirement:</b> renumbering the nodes must not change the answer.</li>
   </ul>
+  <figure class="f"><div data-widget="c9fig" data-fig="renumber"></div><figcaption>The same graph numbered in two ways. The matrices differ, so a dense network that reads the matrix would see two different inputs.</figcaption></figure>
   <p class="notes-only">You could flatten the adjacency matrix and the features into one long vector and train a dense network. Besides the usual parameter explosion, this fails for a deeper reason. The same graph can be written with its nodes in \(n!\) different orders, each giving a different \(A\) and \(X\), and a dense network would treat them as \(n!\) different inputs. The four-node graph above has 24 equally valid descriptions. A model for graphs should give the same output for all of them. This property is called <dfn>permutation invariance</dfn>. For per-node outputs the matching requirement is equivariance: if the nodes are renumbered, the outputs are renumbered the same way and are otherwise unchanged. Compare with the translation equivariance of 9.1.</p>
   <p class="notes-only">A convolution gets its power from a fixed neighborhood: the kernel weight in the top-left corner always multiplies the top-left neighbor. On a graph there is no way to say which neighbor is which, and different nodes have different numbers of neighbors. A recurrent network would need an order in which to read the nodes, and any order is arbitrary. What does carry over from both is the central idea of this chapter: use the <b>same weights everywhere</b> and build each output from a <b>local neighborhood</b>. An image is in fact a special graph, a regular grid, and message passing carries the idea of a convolution over to irregular neighborhoods.</p>
   <div class="speaker">The key word is order. Kernels assign a weight to each position; graphs have no positions. So whatever we do to the neighbors must not depend on the order in which we list them: sum, mean, max.</div>
@@ -171,6 +173,13 @@
   <p class="notes-only">Stacking message-passing layers works like stacking convolutions. After the first layer, node \(i\) holds a summary of its neighbors. In the second layer it receives its neighbors' vectors again, but these now contain summaries of <i>their</i> neighbors, so information from two edges away arrives. In the four-node example, a signal on node 1 gives \(\hat{A}\mathbf{e}_1 = (0.333, 0.333, 0.289, 0)\) after one layer and \(\hat{A}^2\mathbf{e}_1 = (0.306, 0.306, 0.265, 0.102)\) after two: node 4 is reached at the second layer. A task that depends on structure \(k\) edges away needs at least \(k\) layers.</p>
   <p class="notes-only">Unlike convolutional networks, graph networks do not keep improving with depth. Aggregation is an averaging operation, and repeated averaging erases differences. With mean aggregation on a connected graph every node converges to the same value, as the simulation showed. With the symmetric normalization each node converges to a value that depends only on its degree, not on its features. In both cases the node vectors stop carrying the information needed to tell nodes apart. Add to this that the number of nodes within \(k\) hops grows very quickly with \(k\), so a deep network squeezes a huge neighborhood into one fixed-size vector.</p>
   <div class="speaker">Tie it to the simulation: two or three rounds were useful, sixty were destructive. Depth on a graph is a trade between reach and smoothing.</div>
+</section>
+<section class="unit" data-id="c09-s03-hops" data-title="Playground: how far does a message travel?">
+  <h3 class="sub">How far does a message travel?</h3>
+  <div class="bench" data-widget="c9hops" data-title="Playground · Count the hops"></div>
+  <p class="notes-only">Three graphs with 12 nodes each. With hubs, as in an airline network, three layers let every node hear from every other. The street grid needs five. The pipeline needs eleven, and by then eleven rounds of averaging have made the nodes hard to tell apart. The shape of your graph sets the depth you need.</p>
+  <p class="notes-only">Use this before you train anything. Ask how far apart the cause and the effect can be in your graph. If a pressure drop shows up eight pipe segments from the leak, a two-layer network cannot find the leak, however well you tune it. Add layers with skip connections, or add edges that act as shortcuts.</p>
+  <div class="speaker">Start on the street grid with one layer and click a corner, then a middle node. Then switch to the pipeline and ask how many layers it needs.</div>
 </section>
 <section class="unit" data-id="c09-s03-tasks" data-title="Node, edge and graph tasks">
   <h3 class="sub">Node-level, edge-level and graph-level tasks</h3>

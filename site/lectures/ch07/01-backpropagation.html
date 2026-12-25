@@ -73,6 +73,13 @@
   <p class="notes-only"><b>A note on symbols.</b> Chapter 6 wrote \(\ell\) for the loss on one example and \(L\) for its average. In this section \(\ell\) is needed as the layer index and \(L\) as the number of layers, exactly as in 6.2. So the quantity being differentiated gets its own letter, \(J\): the loss on the example at hand, or the average loss over a batch.</p>
   <div class="speaker">Do the count aloud: 109,386 weights means 109,386 extra forward passes per gradient with finite differences. Then promise: we will get all of them for about the cost of two or three.</div>
 </section>
+<section class="unit" data-id="c07-s01-nudge" data-title="Nudge a weight, watch the loss">
+  <h3 class="sub">Nudge a weight, watch the loss</h3>
+  <div class="bench" data-widget="c7blame" data-title="Playground · Which weight is to blame?"></div>
+  <p class="notes-only">This is the 2-3-1 network of Section 6.2 with 13 parameters. A derivative is nothing mysterious: nudge a parameter by \(\varepsilon\), run the network again, and divide the change of the loss by \(\varepsilon\). Click a connection to do it once, or press <b>Nudge all 13</b> and count the forward passes. Then press <b>One backward pass</b>: the same numbers appear at once. How that is possible is the subject of the next slides.</p>
+  <p class="notes-only">Two things to look for. The third hidden neuron is off for this input (its pre-activation is \(-1\)), so its weights have slope 0: they had no influence on this prediction and get none of the blame. And with \(\varepsilon = 1\) the measured slope is wrong for several weights, because the loss is curved. A small \(\varepsilon\) gives the slope at the current weights, which is what gradient descent needs.</p>
+  <div class="speaker">Pick one weight with the class, nudge it, and read the slope: positive means the loss rises, so gradient descent will lower that weight. Then let "Nudge all 13" run while you count aloud.</div>
+</section>
 <section class="unit" data-id="c07-s01-graph" data-title="The chain rule on a graph">
   <h3 class="sub">The chain rule on a graph</h3>
   <p class="f">Write the calculation as a graph of simple steps. Forward fills in every value, left to right. Backward gives every node its gradient, right to left.</p>
@@ -216,6 +223,13 @@
   <p class="notes-only">That is why you can write almost any forward computation in PyTorch, with loops, branches and your own layers, and still train it: as long as it is built from operations the library knows, the backward pass comes for free. Understanding the four equations still pays off. They tell you what must be stored (every intermediate value, so memory grows with depth and batch size), why you switch the recording off with <code>torch.no_grad()</code> when you only want predictions, and what to suspect when a gradient is zero or enormous (7.4).</p>
   <div class="box pit notes-only"><b>Common pitfall</b><p>In PyTorch, gradients add up across calls to <code>backward()</code>. If you do not reset them before the next step, with <code>optimizer.zero_grad()</code> or <code>p.grad.zero_()</code>, each update uses the sum of all gradients so far.</p></div>
   <div class="speaker">Same network, same numbers, no derivative written by hand. Ask where the graph is: nowhere in the code, the library builds it while the forward line runs.</div>
+</section>
+<section class="unit" data-id="c07-s01-tape" data-title="Reading the tape backward">
+  <h3 class="sub">Reading the tape backward</h3>
+  <div class="bench" data-widget="c7tape" data-title="Explainer · What the library records, and how it goes back"></div>
+  <p class="notes-only">The list of recorded operations is often called a tape. For the squared error of one neuron it has four rows. Going forward, each row stores its value and whatever its own derivative will need. Going backward, each row does one multiplication: the number that arrives from below times its own derivative. At the end the weight has \(4 \cdot 3 = 12\) and the bias has 4, the values you get from the formulas \(2(wx + b - y)\,x\) and \(2(wx + b - y)\).</p>
+  <p class="notes-only">Slide \(w\) to 1.5 and back up. The prediction is now almost right, the residual is small, and every gradient shrinks with it. No row needs to know what the other rows do, and that is why a library with a few hundred operations can differentiate any network you write.</p>
+  <div class="speaker">Go through it once without comment, then again asking the class for the next number before you press Next step.</div>
 </section>
 <section class="unit" data-id="c07-s01-check" data-title="Check your understanding">
   <h3 class="sub">Check your understanding</h3>
