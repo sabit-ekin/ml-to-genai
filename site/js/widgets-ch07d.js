@@ -293,7 +293,7 @@
     return `${ax(x0, y0, x0 + w, y1 - 6)}<g class="p-${c}">${txt(x0 + w / 2, y1 - 12, name, 'pt h')}${fns.map(([f, d]) => `<path d="${curve(f, 0, 299.9, X, Y, 300)}" class="ps thick${d ? ' dash' : ''}" style="fill:none"/>`).join('')}</g>`;
   }
   const FIGS = {
-    shuffle: { w: 720, h: 190, max: 10.5, label: 'Twelve samples in three batches. In file order each batch holds one class; after shuffling every batch is mixed.', draw() {
+    shuffle: { w: 742, h: 190, max: 10.5, label: 'Twelve samples in three batches. In file order each batch holds one class; after shuffling every batch is mixed.', draw() {
       const cls = ['blue', 'orange', 'green'], sorted = [0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2], sh = [1, 0, 2, 0, 2, 1, 0, 1, 0, 2, 1, 2];
       const row = (y, a, t, u) => txt(8, y + 26, t, 'h ink', 'start') + a.map((c, i) => `<g class="p-${cls[c]}"><rect x="${150 + i * 34 + Math.floor(i / 4) * 24}" y="${y}" width="30" height="38" rx="6" class="pf"/>${txt(165 + i * 34 + Math.floor(i / 4) * 24, y + 25, 'ABC'[c], 'pt h')}</g>`).join('') + [0, 1, 2].map(b => `<path d="M${148 + b * 160} ${y + 46}v5h138v-5" class="axis" style="fill:none"/>`).join('') + u.split('|').map((v, i) => txt(626, y + 16 + 18 * i, v, 'sm', 'start')).join('');
       return row(14, sorted, 'File order', 'each batch sees|one class only') + row(104, sh, 'Shuffled', 'each batch is a|small sample of all') + [0, 1, 2].map(b => txt(217 + b * 160, 180, `batch ${b + 1}`, 'sm')).join('');
