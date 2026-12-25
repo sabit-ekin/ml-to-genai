@@ -1,10 +1,9 @@
-<!doctype html><html lang="en"><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px/1.4 system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style></head><body><title>From Classical ML to Modern (Generative) AI · Course Notes</title>
+<!doctype html><html lang="en"><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;font:14px/1.4 system-ui,sans-serif}img{max-width:100%}[hidden]{display:none!important}</style><link rel="apple-touch-icon" href="img/apple-touch-icon.png"><!-- added to the iPad's Home Screen the site opens as an app: full screen, and no swipe down that leaves it (instructor, Dec 2026) --><link rel="manifest" href="app.webmanifest"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="ML to Gen AI"><meta name="apple-mobile-web-app-status-bar-style" content="default"></head><body><title>From Classical ML to Modern (Generative) AI · Course Notes</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" type="image/svg+xml" href="img/logo-icon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
 <link rel="icon" type="image/png" sizes="192x192" href="img/icon-192.png">
-<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <script>try { const t = localStorage.getItem('entc689-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; if (localStorage.getItem('entc689-python') === '0') document.documentElement.classList.add('nopy'); if (localStorage.getItem('entc689-practice') === '0') document.documentElement.classList.add('nopractice'); } catch (e) { /* storage unavailable */ }</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -836,6 +835,8 @@ html.slides .spk { z-index: 28; }
 html.slides .spill { z-index: 29; opacity: 0; transition: opacity .25s; }
 html.slides.mouse-live .spill, html.slides .spill:hover, html.slides .spill:focus-within, html.slides .spill.pinned, html.slides .spill:has(.pstyle:not([hidden])) { opacity: 1; }
 @media (hover: none) { html.slides .spill { opacity: 1; } }
+html.ios.fs:not(.slides) :is(.appbar, .lecbar) { display: none; }   /* notes in full screen on an iPad (iosFs in app.js) */
+html.ios.fs:not(.slides) .side-nav { top: env(safe-area-inset-top, 0px); }
 html.ios.slides .spill { opacity: 1; }   /* an iPad with a keyboard or trackpad too */
 .spill button { width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 999px; background: none; color: inherit; cursor: pointer; padding: 0; }
 .spill button:hover:not(:disabled) { background: var(--pill-hover); }

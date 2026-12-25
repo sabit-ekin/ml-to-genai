@@ -30,6 +30,7 @@
   const G = window.GD, $ = id => document.getElementById(id), root = document.documentElement;
   // iPad (which reports itself as a Mac) and iPhone, in Safari, Chrome or any other browser there
   const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const PHONE = IOS && /iPhone|iPod/.test(navigator.userAgent);
   // Safari's engine: Safari on a Mac, and every browser on iPad and iPhone
   const SAFARI = IOS || (/Safari\//.test(navigator.userAgent) && !/Chrome|Chromium|Edg|Android/.test(navigator.userAgent));
   const motion = () => !G.reducedMotion();
@@ -238,7 +239,7 @@
   function setTopBars() {
     let h = 0;
     document.querySelectorAll('.appbar, .lecbar').forEach(b => { if (b.offsetParent !== null && getComputedStyle(b).position === 'sticky') h += b.offsetHeight; });
-    root.style.setProperty('--topbars', (h || 54) + 12 + 'px');
+    root.style.setProperty('--topbars', (h || (IOS && !slides && root.classList.contains('fs') ? 0 : 54)) + 12 + 'px');   // full screen on the iPad has no bars
   }
   // the unit a search result asked for (set by jumpTo), read once and cleared, so it never fires on a later page
   function takeJump() {
@@ -347,7 +348,7 @@
     if (jumpU) requestAnimationFrame(() => { setTopBars(); jumpU.scrollIntoView(); });
     if (switchTo === 'slides') cur = Math.max(0, Math.min(units.length - 1, fromUnit));
     if (slides) { sizeStage(); show(cur, switchTo === 'slides' ? 'all' : 'keep'); }
-    else { units.forEach(u => { u.classList.remove('cur'); u.style.fontSize = ''; }); }
+    else { units.forEach(u => { u.classList.remove('cur'); fitSlide(u); }); }   // takes the slides' sizes off again
     if (switchTo === 'notes' && !jumpU && units[fromUnit]) {
       const u = units[fromUnit];
       requestAnimationFrame(() => { setTopBars(); u.scrollIntoView(); });
@@ -1202,44 +1203,30 @@
     const bar = document.querySelector('.lecbar');
     if (bar.classList.contains('peek')) { bar.classList.remove('peek', 'pin'); syncPill(); }
   }, true);
-  document.addEventListener('fullscreenchange', () => { setFs(!!document.fullscreenElement || (IOS && slides)); if (IOS) { iosFs(); afterFs(); } });
-  // iPad (instructor, Dec 2026: the toolbar was gone after full screen). Safari moves the page to another window and back. For a
-  // moment it still gives the full-screen height, and a see-through bar fixed to the window may not be painted again until the page
-  // scrolls, which slides never do. So the toolbar is taken out for one frame and put back, once the change is over and once more later.
-  // Safari also sends the notes to the top on the way in, and to the old place on the way out: they stay where they were being read.
-  let stillY = 0, stillT = 0;
-  if (IOS) {
-    root.classList.add('ios');
-    window.addEventListener('scroll', () => { clearTimeout(stillT); stillT = setTimeout(() => (stillY = scrollY), 250); }, { passive: true });
-  }
-  function afterFs() {
-    const y = stillY, h = location.hash, back = () => { if (!slides && location.hash === h && Math.abs(scrollY - y) > 2) window.scrollTo({ top: y, behavior: 'instant' }); };
-    clearTimeout(stillT); back();
-    [350, 1200].forEach((t, i) => setTimeout(() => {
-      if (!i) back();
-      if (pill.contains(document.activeElement) && document.activeElement.matches('input')) return;
-      pill.style.display = 'none'; requestAnimationFrame(() => requestAnimationFrame(() => { pill.style.display = ''; }));
-      if (slides) { sizeStage(); fitSlide(units[cur]); }
-    }, t));
-  }
+  document.addEventListener('fullscreenchange', () => setFs(!!document.fullscreenElement));
+  if (IOS) root.classList.add('ios');
   $('sOver').onclick = () => overview();
   // Full screen: the browser's real full screen when it allows it; otherwise (embedded viewers, some app panes)
   // the same edge-to-edge presentation inside the window. Esc or F leaves it.
-  const setFs = on => { root.classList.toggle('fs', on); root.classList.toggle('fs-mac', on && !!document.fullscreenElement && /Mac/i.test(navigator.platform || navigator.userAgent)); document.querySelector('.lecbar').classList.remove('peek', 'pin'); if (slides) { sizeStage(); fitSlide(units[cur]); onSlide(units[cur]); } syncPill(); };
+  const setFs = on => {
+    // the notes on the iPad lose or get back the bars above them: what is being read stays where it is
+    const u = IOS && !slides && scrollY > 0 ? units[unitInView()] : null, y = u ? u.getBoundingClientRect().top : 0;
+    root.classList.toggle('fs', on);
+    if (IOS && !slides) setTopBars();
+    if (u) window.scrollBy({ top: u.getBoundingClientRect().top - y, behavior: 'instant' });
+    root.classList.toggle('fs-mac', on && !!document.fullscreenElement && /Mac/i.test(navigator.platform || navigator.userAgent)); document.querySelector('.lecbar').classList.remove('peek', 'pin'); if (slides) { sizeStage(); fitSlide(units[cur]); onSlide(units[cur]); } syncPill(); };
   $('sFull').onclick = () => {
     if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; }
     if (root.classList.contains('fs')) { setFs(false); return; }
     setFs(true);
-    const p = root.requestFullscreen && !(IOS && slides) ? root.requestFullscreen() : null;
+    const p = root.requestFullscreen && !IOS ? root.requestFullscreen() : null;
     if (p && p.catch) p.catch(() => { /* not allowed here: keep the in-window version */ });
   };
-  // iPad (instructor, Dec 2026: writing or pointing on a slide left full screen). In Safari's own full screen a quick stroke
-  // downward leaves it, and a page cannot turn that off. So slides there always fill the window instead: opened from notes in
-  // full screen they step out of it and stay edge to edge; going back to the notes ends that, as notes have no such view.
+  // iPad (instructor, Dec 2026: writing or pointing left full screen, in slides and in notes). In Safari's own full screen a
+  // quick stroke downward leaves it, and a page cannot turn that off. So there both fill the window instead; the notes do it
+  // by hiding the bars above them. It ends when a section is left, and on an iPhone in the notes, which have no button for it.
   function iosFs() {
-    if (!IOS || !root.classList.contains('fs')) return;
-    if (!document.fullscreenElement) { if (!slides) root.classList.remove('fs'); }
-    else if (slides) document.exitFullscreen().catch(() => {});
+    if (IOS && !slides && (view !== 'lecture' || PHONE)) root.classList.remove('fs');
   }
   let tx = null;
   $('chap').addEventListener('touchstart', e => { tx = (!slides || e.touches.length > 1 || Ink.tool || e.target.closest('input, button, canvas, textarea, select, .ed, .console, a')) ? null : e.touches[0].clientX; }, { passive: true });
@@ -2585,7 +2572,7 @@
       if (units[i]) Feedback.open(units[i]);
     } };
   const q2 = k => pill.querySelector(`[data-p="${k}"]`);
-  if (!root.requestFullscreen) q2('full').classList.add('sonly');   // iPhone: only the slides have a full-window view
+  if (IOS ? PHONE : !root.requestFullscreen) q2('full').classList.add('sonly');   // iPhone: only the slides have a full-window view
   pill.querySelectorAll('[data-p]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); hidePillTip(); if (!b.matches('.pst, [data-p="er"], [data-p="shape"]')) openStyle(null); pact[b.dataset.p](); syncPill(); }));
   // Holding the laser button (or a right click on it) opens its colors; the click that ends the hold is swallowed.
   (function holdLaser() {
