@@ -233,7 +233,7 @@
 <section class="unit" data-id="c09-s07-classic" data-title="Classical models">
   <h3 class="sub">Classical models: exponential smoothing and autoregressive models</h3>
   <div class="ccards">
-    <div class="ccard p-blue f"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V14M8 20V11M12 20V8M16 20V6M20 20V4"/><path d="M3 4l17 0" stroke-dasharray="2 2"/></svg><b>Exponential smoothing</b>A weighted average of the past whose weights shrink geometrically: \(\hat y_{T+1} = \alpha y_T + (1-\alpha)\hat y_T\).</div>
+    <div class="ccard p-blue f"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V14M8 20V11M12 20V8M16 20V6M20 20V4"/><path d="M3 4l17 0" stroke-dasharray="2 2"/></svg><b>Exponential smoothing</b>A weighted average of the past whose weights shrink geometrically: \(\hat y_{T+1} = \alpha y_T\) \({}+ (1-\alpha)\hat y_T\).</div>
     <div class="ccard p-teal f"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 17c2-5 4-5 6 0s4 5 6 0 4-5 6 0"/><path d="M2 20L22 10"/></svg><b>Holt-Winters</b>Smooth three parts at once: the level, the trend and the seasonal pattern.</div>
     <div class="ccard p-purple f"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h4l2-5 4 10 2-5h4"/><circle cx="4" cy="12" r="1.5"/><circle cx="20" cy="12" r="1.5"/></svg><b>Autoregressive integrated moving average (ARIMA)</b>Difference away the trend, then predict from the series' own past values and past errors.</div>
   </div>

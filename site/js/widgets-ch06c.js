@@ -173,7 +173,7 @@
     const replay = () => { if (K.reduced()) { t = 3; sl.set(t); draw(); return; } t = 0; hold = 0; sl.set(0); draw(); P.start(); };
     K.btns(ui.panel, [['Replay', true, replay]]);
     const n = K.note(ui.panel, 8.2);
-    const m = K.metrics(ui.panel, ['Points on the right side']); m.set([0, 1].reduce((c, k) => { for (let i = 0; i < 20; i++) c += (foldScore(arc(k, -1 + 2 * i / 19)) > 0) === !!k; return c; }, 0) + ' of 40');
+    const m = K.metrics(ui.panel, ['On the right side of the green line']); m.set([0, 1].reduce((c, k) => { for (let i = 0; i < 20; i++) c += (foldScore(arc(k, -1 + 2 * i / 19)) > 0) === !!k; return c; }, 0) + ' of 40');
     function draw() {
       const i = Math.min(2, Math.floor(t)), fr = t - i, v = hv[i] * Math.pow(hv[i + 1] / hv[i], fr), S = 200 / v, X = q => 280 + S * q[0], Y = q => 210 - S * q[1];
       const line = (pts, cls) => `<path d="${poly(pts.map(p => { const q = foldAt(p, t); return [X(q), Y(q)]; }))}" class="${cls}"/>`;
@@ -321,7 +321,7 @@
       [0.5, 1, 2, 6].forEach((r, i) => { const w = r * u, c = ['teal', 'blue', 'gold', 'rose'][i]; o += `<g class="p-${c}"><rect x="${x}" y="${145 - w}" width="${w}" height="${w}" class="pf"/>${r >= 2 ? Array.from({ length: r - 1 }, (_, k) => `<path d="M${x + (k + 1) * u} ${145 - w}v${w}M${x} ${145 - (k + 1) * u}h${w}" class="ps" style="stroke-width:.6"/>`).join('') : ''}<path d="M${x} 162h${w}" class="ps" style="stroke-width:7"/><text x="${x + w + 10}" y="${r === 6 ? 80 : 141}" class="pt h">${r * r}</text><text x="${x + w + 10}" y="167" class="sm">${r}</text></g>`; x += w + 88; });
       return o + `<text x="${x - 10}" y="60" class="sm ink">One error of 6 has the area</text><text x="${x - 10}" y="80" class="sm ink">of 36 errors of 1.</text>`; } },
     ce: { w: 760, h: 190, label: 'Probabilities 0.7, 0.2 and 0.1 against a one-hot label. Only the bar of the true class counts: minus the log of 0.7 is 0.357, of 0.1 is 2.303.', max: 11, draw: () => {
-      const p = [0.7, 0.2, 0.1], side = (x0, t, c) => `<text x="${x0}" y="20" class="h ink">Class ${t + 1} is correct</text>` + p.map((v, i) => `<g class="p-${i === t ? c : 'slate'}" ${i === t ? '' : 'opacity=".45"'}><rect x="${x0 + i * 62}" y="${f1(150 - 160 * v)}" width="44" height="${f1(160 * v)}" rx="3" class="${i === t ? 'pd' : 'pf'}"/><text x="${x0 + 22 + i * 62}" y="${f1(142 - 160 * v)}" text-anchor="middle" class="sm ink">${v}</text><text x="${x0 + 22 + i * 62}" y="170" text-anchor="middle" class="sm">${i === t ? 'y = 1' : 'y = 0'}</text></g>`).join('') + `<g class="p-${c}"><text x="${x0 + 205}" y="86" class="sm">−ln ${p[t]}</text><text x="${x0 + 205}" y="116" class="pt xl">${num(-Math.log(p[t]), 3)}</text></g>`;
+      const p = [0.7, 0.2, 0.1], side = (x0, t, c) => `<text x="${x0}" y="20" class="h ink">Class ${t + 1} is correct</text>` + p.map((v, i) => `<g class="p-${i === t ? c : 'slate'}" ${i === t ? '' : 'opacity=".45"'}><rect x="${x0 + i * 62}" y="${f1(150 - 140 * v)}" width="44" height="${f1(140 * v)}" rx="3" class="${i === t ? 'pd' : 'pf'}"/><text x="${x0 + 22 + i * 62}" y="${f1(143 - 140 * v)}" text-anchor="middle" class="sm ink">${v}</text><text x="${x0 + 22 + i * 62}" y="170" text-anchor="middle" class="sm">${i === t ? 'y = 1' : 'y = 0'}</text></g>`).join('') + `<g class="p-${c}"><text x="${x0 + 205}" y="86" class="sm">−ln ${p[t]}</text><text x="${x0 + 205}" y="116" class="pt xl">${num(-Math.log(p[t]), 3)}</text></g>`;
       return side(20, 0, 'green') + side(410, 2, 'rose'); } }
   };
   W.c6fig = function (el) { return K.figure(el, FIGS[el.dataset.fig]); };

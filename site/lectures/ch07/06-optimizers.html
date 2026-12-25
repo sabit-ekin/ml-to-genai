@@ -132,7 +132,7 @@
   <p class="f">Idea: parameters whose gradients have been large get smaller steps, and parameters whose gradients have been small get larger ones.</p>
   <div class="eq f">$$ \class{sym-s}{\mathbf{s}} \leftarrow \mathbf{s} + \mathbf{g}_t^2, \qquad \theta \leftarrow \theta - \frac{\eta}{\sqrt{\mathbf{s}} + \class{sym-eps}{\varepsilon}}\,\mathbf{g}_t. $$</div>
   <ul>
-    <li class="f">Squares, square roots and the division are taken entry by entry: every parameter has its own \(s\).</li>
+    <li class="f">Squares, roots and the division go entry by entry: every parameter has its own \(s\).</li>
     <li class="f"><b>The flaw:</b> \(\mathbf{s}\) only grows, so every step size shrinks toward zero. After 100 steps with gradients of constant size the rate is 10 times smaller; after 10,000 it is 100 times smaller.</li>
   </ul>
   <p class="notes-only">Dividing by \(\sqrt{s}\) puts all parameters on a common scale. A parameter whose gradient is typically 100 and one whose gradient is typically 0.01 end up taking steps of similar size, which is what a badly scaled problem needs. <dfn>AdaGrad</dfn> was designed for problems with sparse features, such as text, where a rare word produces a gradient only now and then and deserves a large step when it does.</p>
