@@ -2,9 +2,10 @@
    Loaded in the head of index.html and atlas.html, so a page never flashes the standard colors first.
    Only colors from the lists below can be picked: tools/check_design.js proves that text stays readable on every
    combination, in the light and the dark look. Rules to keep:
-   - Figures, simulations and Python cells keep their own colors, because the notes call them by name ("the blue line",
+   - What is drawn in figures and simulations keeps its own colors, because the notes call them by name ("the blue line",
      "the maroon arrow"). So the standard maroon stays on :root, where the canvases read it; the picked color for headings,
-     links and buttons is set on <body>, and figures inside the body get the standard maroon back.
+     links and buttons is set on <body>, and figures and the inside of simulations get the standard maroon back.
+   - The frames and controls of practice, exercises, simulations (--iv) and Python cells follow the headings (instructor, Dec 2026).
    - Nothing chosen = no rule at all: the site is exactly the standard one.
    - Printing and the slides PDF use the standard colors on white paper (html.printing).
    The choice is kept in this browser only: localStorage "entc689-design", e.g. "banner-navy accent-navy page-blue card-white paper-grid strong slides". */
@@ -36,11 +37,11 @@
     rose:     { name: 'Rose',     l: ['#fef1f0', '#f4e5e4'], d: ['#191211', '#2a2222'], tone: ['#c0606f', '#e39aa5'] }
   };
   const CARD = {
-    white: { name: 'White', l: '#ffffff', d: '#1c191a' },
-    ivory: { name: 'Ivory', l: '#fdfaf0', d: '#1f1b11' },
-    mist:  { name: 'Mist',  l: '#f7fbfe', d: '#171c21' },
-    mint:  { name: 'Mint',  l: '#f5fcf7', d: '#161e18' },
-    lilac: { name: 'Lilac', l: '#fbf9fe', d: '#1d1a22' }
+    white: { name: 'White', l: '#ffffff', d: '#1c191a' },   // sunk: the darker areas on it (word banks, line numbers), light and dark
+    ivory: { name: 'Ivory', l: '#fdfaf0', d: '#1f1b11', sunk: ['#f4eeda', '#2c2719'] },
+    mist:  { name: 'Mist',  l: '#f7fbfe', d: '#171c21', sunk: ['#e7eff6', '#222a31'] },
+    mint:  { name: 'Mint',  l: '#f5fcf7', d: '#161e18', sunk: ['#e4f0e7', '#212b24'] },
+    lilac: { name: 'Lilac', l: '#fbf9fe', d: '#1d1a22', sunk: ['#eeeaf6', '#2a2531'] }
   };
   const PAPER = {
     none:  { name: 'Plain' },
@@ -108,23 +109,29 @@
     if (s.card !== STD.card) r.push(`--surface:${CARD[s.card][k]}`);
     if (s.accent !== STD.accent) {
       r.push(FIG.map(n => `--fig-${n}:var(--${n})`).join(';'));
-      y.push(`--maroon:${a[0]};--maroon-ink:${L ? a[0] : a[1]};--maroon-2:${L ? a[1] : a[2]};--maroon-soft:${L ? a[2] : a[3]}`);
+      y.push(`--maroon:${a[0]};--maroon-ink:${L ? a[0] : a[1]};--maroon-2:${L ? a[1] : a[2]};--maroon-soft:${L ? a[2] : a[3]};--iv:${L ? a[0] : a[1]};--iv-soft:${L ? a[2] : a[3]}`);
     }
     return [r.join(';'), y.join(';')];
   }
+  // Python blocks, and the switches, step markers and check boxes of the simulations (their classes end in -seg, -pills, -steps…), in the picked color
+  const controls = base => `${base} body :is(.cell,.unit.py>h3.pysub){--py-blue:var(--iv);--py-soft:var(--iv-soft)}`
+    + `${base} body .bench :is([class$="-seg"],[class*="-seg "],[class$="-tours"],[class*="-tours "]) button:is([aria-pressed="true"],.on),`
+    + `${base} body .bench :is([class$="-pills"],[class*="-pills "],[class$="-chips"],[class*="-chips "],[class$="-steps"],[class*="-steps "]) span.on{background:var(--iv);border-color:var(--iv);color:var(--surface)}`
+    + `${base} body .bench input:is([type="checkbox"],[type="radio"],[type="range"]){accent-color:var(--iv)}`;
   function css(s) {
     if (!text(s)) return '';
     const one = (sel, k) => {
       const [r, y] = vars(s, k), p = paper(s, k), bg = p ? `background-image:${p.image};background-size:${p.size}` : '';
       let o = `${sel}{${r}}`;
       if (y) o += `${sel} body{${y}}${sel} body .pg-top{--tab:${INK[s.accent][k][0]}}${sel}.slides .chap::after{background-image:url(img/tamu-box.png),url("${logo(INK[s.accent][k][0])}")}`;   // the university's logo keeps its own maroon
+      if (s.card !== STD.card) o += `${sel} body :is(.bench,.exercise,div.practice,.cell){--sunk:${CARD[s.card].sunk[k === 'l' ? 0 : 1]}}`;   // word banks and line numbers match the card they are on
       if (bg) o += `${sel} body{${bg}}`;
       if (bg && s.slides) o += `${sel}.slides .chap,${sel}.slides .unit.wb{${bg}}`;
       return o;
     };
     const base = ':root.designed:not(.printing)', dark = one(base + '[data-theme="dark"]', 'd');
     return one(base, 'l') + dark + `@media (prefers-color-scheme: dark){${one(base + ':not([data-theme="light"])', 'd')}}`
-      + (s.accent !== STD.accent ? `${base} body :is(svg.fig:not(.secmap),.bench,.exercise,div.practice,.pg-lab svg,.pg-stage){${FIG.map(n => `--${n}:var(--fig-${n})`).join(';')}}` : '')
+      + (s.accent !== STD.accent ? `${base} body :is(svg.fig:not(.secmap),.bench,.pg-lab svg,.pg-stage){${FIG.map(n => `--${n}:var(--fig-${n})`).join(';')}}` + controls(base) : '')
       + '@media print{:root.designed body{background-image:none!important}}';
   }
 
