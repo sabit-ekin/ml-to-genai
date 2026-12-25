@@ -40,8 +40,9 @@ for (const k of ['l', 'd']) {
 }
 // what is saved comes back the same, and nonsense gives the standard look
 for (const [name, t] of D.READY) if (D.text(D.parse(t)).split(' ').sort().join(' ') !== t.replace('page-cream ', '').split(' ').sort().join(' ')) { bad++; console.log('FAIL ready-made design is not in the lists:', name); }
-for (const t of ['paper-grid', 'paper-grid faint', 'paper-grid strong slides']) if (D.text(D.parse(t)) !== t) { bad++; console.log('FAIL saved lines do not come back:', t); }
-if (D.css(D.parse('')) !== '' || D.text(D.parse('page-<b> paper-x constructor-name __proto__-a')) !== '') { bad++; console.log('FAIL the standard look must add no rules'); }
+for (const t of ['paper-none', 'banner-navy', 'paper-grid', 'paper-grid faint', 'paper-grid strong slides', D.HOME]) if (D.text(D.parse(t)) !== t) { bad++; console.log('FAIL saved lines do not come back:', t); }
+for (const t of ['', null, D.HOME]) if (D.text(D.parse(t)) !== D.HOME) { bad++; console.log('FAIL nothing saved must give the standard design'); }
+if (D.css(D.parse('paper-none')) !== '' || D.text(D.parse('page-<b> paper-x constructor-name __proto__-a')) !== 'paper-none') { bad++; console.log('FAIL the plain look must add no rules'); }
 Object.entries(low).sort((a, b) => a[1] - b[1]).slice(0, 14).forEach(([g, r]) => console.log(r.toFixed(2).padStart(6), ' lowest:', g));
 console.log(bad ? `${bad} of ${n} checks failed` : `All ${n} checks passed`);
 process.exit(bad ? 1 : 0);
