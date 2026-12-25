@@ -118,7 +118,7 @@
     };
     const base = ':root.designed:not(.printing)', dark = one(base + '[data-theme="dark"]', 'd');
     return one(base, 'l') + dark + `@media (prefers-color-scheme: dark){${one(base + ':not([data-theme="light"])', 'd')}}`
-      + (s.accent !== STD.accent ? `${base} body :is(svg.fig:not(.secmap),.bench,.pg-lab svg,.pg-stage){${FIG.map(n => `--${n}:var(--fig-${n})`).join(';')}}` : '')
+      + (s.accent !== STD.accent ? `${base} body :is(svg.fig:not(.secmap),.bench,.exercise,div.practice,.pg-lab svg,.pg-stage){${FIG.map(n => `--${n}:var(--fig-${n})`).join(';')}}` : '')
       + '@media print{:root.designed body{background-image:none!important}}';
   }
 
