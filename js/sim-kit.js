@@ -61,7 +61,9 @@ svg.fig.kit .cellnum { font: 600 15px var(--mono); text-anchor: middle; fill: va
 .kit-seg button + button { border-left: 1px solid var(--line); }
 .kit-seg button[aria-pressed="true"] { background: var(--p-blue); color: var(--surface); }
 .kit-seg button:focus-visible { outline: 3px solid var(--p-gold); outline-offset: -3px; }
-.kit-note { font: 400 .86em/1.45 var(--ui); background: var(--sunk); border-radius: 8px; padding: .5em .7em; color: var(--ink); overflow: hidden; }
+.kit-note { font: 400 .86em/1.45 var(--ui); background: var(--sunk); border-radius: 8px; padding: .5em .7em; color: var(--ink); overflow: hidden; min-height: var(--note-h, 4.4em); }
+/* on a phone the same text takes about two more lines: keep room for them, so the frame does not change height */
+@media (max-width: 520px) { .kit-note { min-height: calc(var(--note-h, 4.4em) + 3.1em); } .kit-m b { font-size: .86em; letter-spacing: -.04em; white-space: nowrap; } }
 .kit-lab { font: 600 .82em var(--ui); }
 .kit-sel { font: 600 .82em var(--ui); display: grid; gap: .2em; } .kit-sel select { font: inherit; padding: .3em .4em; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); width: 100%; }
 .kit-wide { padding: .6em .8em .7em; display: grid; gap: .6em; }
@@ -105,12 +107,12 @@ html.slides .kit-fig { margin: .1em 0; }
     const s = w.querySelector('select'); s.value = k; s.onchange = () => cb(+s.value); host.append(w); return { set: i => { s.value = i; }, box: w };
   }
   function metrics(host, labels) {
-    const g = mk('div', 'metrics', labels.map(l => `<div><span>${l}</span><b>–</b></div>`).join('')); g.style.gridTemplateColumns = `repeat(${labels.length}, minmax(0, 1fr))`; host.append(g);
+    const g = mk('div', 'metrics kit-m', labels.map(l => `<div><span>${l}</span><b>–</b></div>`).join('')); g.style.gridTemplateColumns = `repeat(${labels.length}, minmax(0, 1fr))`; host.append(g);
     const b = [...g.querySelectorAll('b')], s = [...g.querySelectorAll('span')];
     return { set: (...v) => v.forEach((t, i) => { if (t != null) b[i].textContent = t; }), label: (i, t) => { s[i].textContent = t; } };
   }
   // The message box keeps its height (em) whatever it says, so nothing moves under the pointer.
-  function note(host, em = 4.4) { const n = mk('div', 'kit-note'); n.style.minHeight = em + 'em'; n.setAttribute('aria-live', 'polite'); host.append(n); return n; }
+  function note(host, em = 4.4) { const n = mk('div', 'kit-note'); n.style.setProperty('--note-h', em + 'em'); n.setAttribute('aria-live', 'polite'); host.append(n); return n; }
   function svg(host, w, h, label, slideMax) {
     const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     s.setAttribute('viewBox', `0 0 ${w} ${h}`); s.setAttribute('class', 'fig kit'); s.setAttribute('role', 'img'); s.setAttribute('aria-label', label || '');
