@@ -30,7 +30,8 @@
     brown:  { name: 'Brown',  l: ['#5d381e', '#7a5439', '#f9ece3'], d: ['#55341d', '#dfb396', '#bf9478', '#2a1b11'] },
     plum:   { name: 'Plum',   l: ['#60204f', '#7f3c6b', '#f7eaf2'], d: ['#5d244d', '#e4a9cf', '#c38aaf', '#291a24'] },
     purple: { name: 'Purple', l: ['#543282', '#6f4fa1', '#f0ecf9'], d: ['#4d3076', '#c6b2ed', '#a693cc', '#211c2b'] },
-    slate:  { name: 'Slate',  l: ['#343e4a', '#4f5966', '#e9edf3'], d: ['#353e49', '#b3bfce', '#94a0ae', '#17202b'] }
+    slate:  { name: 'Slate',  l: ['#343e4a', '#4f5966', '#e9edf3'], d: ['#353e49', '#b3bfce', '#94a0ae', '#17202b'] },
+    black:  { name: 'Black',  l: ['#111111', '#444444', '#eeeeee'], d: ['#363636', '#ececec', '#bdbdbd', '#262626'] }
   };
   // page: [background, sunken background]; tone: the color of the paper's lines on this page, light and dark (none = the paper's own)
   const PAGE = {
@@ -70,7 +71,7 @@
     ['Dot journal', 'banner-purple accent-purple page-lavender card-lilac paper-dots'],
     ['Aggie plaid', 'page-cream paper-plaid'],
     ['Plum plaid', 'banner-plum accent-plum page-rose paper-plaid'],
-    ['Plain white', 'page-white']   // no paper lines
+    ['Black and white', 'banner-black accent-black page-white']   // plain: no color, no paper lines (instructor)
   ];
   const SETS = { banner: INK, accent: INK, page: PAGE, card: CARD, paper: PAPER };
   // the plain look that the pages have by themselves (index.html); the rules made here are what differs from it
