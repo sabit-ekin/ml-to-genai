@@ -1,4 +1,4 @@
-/* The site tour (instructor, Dec 2026): twelve short steps on the real pages for someone new here, a minute or two.
+/* The site tour (instructor, Dec 2026): thirteen short steps on the real pages for someone new here, a minute or two.
    It is offered once, in a small card that blocks nothing, and only to a browser with no trace of an earlier visit; anyone
    can take it again from "New here?" in the header, the slides' ••• menu and the home page, or the address …/#tour. While it runs nothing counts as read
    and "last opened" stays as it was (Tour.on, asked in app.js). At the end the visitor is back where they started.
@@ -49,6 +49,8 @@
       text: 'The Atlas is a map of the whole field, beyond this course. See how the ideas connect, follow a guided path or a timeline, and open any concept for a short explanation. Open it from the menu at the top of any page.' },
     { hash: 'home', title: 'Show only what you need', at: '#showCard',
       text: 'Not using the practice questions, the Python or the references? Switch them off here, and they leave the notes, the slides and the printouts in this browser. Switch them on again and everything comes back. The same switches are at the foot of the Contents in every section.' },
+    { hash: 'design', title: 'Make it yours', at: () => [...document.querySelectorAll('#dsReady .ds-tile')].filter(seen).slice(0, innerWidth < 700 ? 4 : 99), touch: true,
+      text: 'Pick the colors and the paper you like to read on, such as an engineering grid. <b>Go ahead, press one now.</b> Only you see it, and <b>Aggie maroon</b> brings the standard look back. This page is <b>Design</b>, under Library.' },
     { hash: 'home', title: IPAD || DROID ? 'Put it on your Home Screen' : 'On an iPad? Use the Home Screen', at: () => [], skip: isApp, art: ART,
       text: `${HOW} From the new icon the site opens like an app, without the browser's bars${DROID ? '' : ', and writing on a slide never closes full screen'}. The app keeps its own marks and progress, apart from the browser's.` },
     { hash: 'home', title: 'Use it and cite it', at: '#citeCard',
