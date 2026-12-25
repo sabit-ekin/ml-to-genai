@@ -1112,6 +1112,7 @@
       if (!cur || cur.erasing) return;
       if (cur.edit) { redraw(L); if (group) { state.onSelect(null); paintGroup(); } return; }
       if (cur.pick) { pickPaint(cur); return; }
+      if (!lastRaw) return;   // the shapes tool, pressed but not dragged yet
       const W = L.w, p = cur.pts, c = L.ctx, y0 = lastRaw[1] * W;
       if ((y0 < 10 - L.t || y0 > L.h + L.b - 10) && !document.documentElement.classList.contains('slides')) { redraw(L); cancelAnimationFrame(frame); frame = 0; }   // the stroke leaves the unit: a taller layer, and the whole line below
       if (cur.sh) {
