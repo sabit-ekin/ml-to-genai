@@ -141,7 +141,7 @@
       <p class="ex-ans">Causal weights \(\begin{pmatrix} 1 & 0 & 0 \\ 0.119 & 0.881 & 0 \\ 0.090 & 0.245 & 0.665 \end{pmatrix}\). Rows 1 and 2 never use token 3: change token 3 and they stay the same.</p>
     </div>
   </div>
-  <p class="notes-only">Try the last claim. Replace token 3 by a different token, so that its value becomes \((3, 3)\) and its row of scores becomes \((0, 0, 4)\). Row 3 changes to weights \((0.018, 0.018, 0.965)\) and output \((2.912, 2.912)\). Rows 1 and 2 do not change at all, because their scores for token 3 were \(-\infty\) before and still are. Without the mask, row 1 would change too: its weight on token 3 was 0.090. The code at the end of this section reproduces these numbers.</p>
+  <p class="notes-only ans">Try the last claim. Replace token 3 by a different token, so that its value becomes \((3, 3)\) and its row of scores becomes \((0, 0, 4)\). Row 3 changes to weights \((0.018, 0.018, 0.965)\) and output \((2.912, 2.912)\). Rows 1 and 2 do not change at all, because their scores for token 3 were \(-\infty\) before and still are. Without the mask, row 1 would change too: its weight on token 3 was 0.090. The code at the end of this section reproduces these numbers.</p>
   <div class="speaker">Do row 2 on the board: two exponentials. Then the question: what happens to row 1 if token 3 changes?</div>
 </section>
 
@@ -225,7 +225,7 @@
       <p class="ex-ans">About \(44{,}138{,}496 + 18{,}944{,}000 = 63{,}082{,}496\), or 63.1 million. The paper reports 65 million; it gives the vocabulary only as "about 37000".</p>
     </div>
   </div>
-  <p class="notes-only">The decoder stack holds 57 % of the block parameters (25,224,192 of 44,138,496) because of its third sublayer. Sharing one matrix for three jobs saves two copies of the embedding, 37,888,000 parameters, more than half of the whole model. The same count for the big model of Table 3 (\(d = 1{,}024\), \(d_{\text{ff}} = 4{,}096\), 16 heads) gives 214.2 million, against 213 million in the paper: the blocks grow with \(d^2\), the embedding only with \(d\). The second code cell at the end of the section does this count.</p>
+  <p class="notes-only ans">The decoder stack holds 57 % of the block parameters (25,224,192 of 44,138,496) because of its third sublayer. Sharing one matrix for three jobs saves two copies of the embedding, 37,888,000 parameters, more than half of the whole model. The same count for the big model of Table 3 (\(d = 1{,}024\), \(d_{\text{ff}} = 4{,}096\), 16 heads) gives 214.2 million, against 213 million in the paper: the blocks grow with \(d^2\), the embedding only with \(d\). The second code cell at the end of the section does this count.</p>
   <div class="speaker">Same recipe as GPT-2 in 11.5; the only new line is the decoder block with its extra attention.</div>
 </section>
 

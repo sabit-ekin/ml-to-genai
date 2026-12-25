@@ -288,7 +288,7 @@
     </ol>
     <p class="ex-ans">Raw: 22. Cyclic: 0.518, the same as any other pair of hours two apart.</p></div>
   </div>
-  <p class="notes-only">A model treats a number as a position on a line, but many quantities live on a circle: hour of day, day of week, month, wind direction, the angle of a rotating shaft. On the line, 23:00 and 01:00 are 22 apart; in reality they are two hours apart. Mapping \(\class{sym-h}{h}\) to the point at angle \(2\pi h/24\) on the unit circle fixes this, and it needs both coordinates: the sine alone gives 05:00 and 07:00 the same value (\(\sin 75^\circ = \sin 105^\circ\)), so two different hours would collide.</p>
+  <p class="notes-only">A model treats a number as a position on a line, but many quantities live on a circle: hour of day, day of week, month, wind direction, the angle of a rotating shaft.<span class="ans"> On the line, 23:00 and 01:00 are 22 apart; in reality they are two hours apart.</span> Mapping \(\class{sym-h}{h}\) to the point at angle \(2\pi h/24\) on the unit circle fixes this, and it needs both coordinates: the sine alone gives 05:00 and 07:00 the same value (\(\sin 75^\circ = \sin 105^\circ\)), so two different hours would collide.</p>
   <p class="notes-only">Trees and boosted ensembles can cope with a raw hour by splitting it twice, so cyclic encoding matters most for linear models, nearest-neighbor methods and neural networks, which all use distances or weighted sums of the inputs. Day of week can also be one-hot encoded (only seven values), which additionally lets a model treat each day differently.</p>
   <div class="speaker">Draw a clock face. Put 23 and 1 on it. Then the number line. The circle wins.</div>
 </section>

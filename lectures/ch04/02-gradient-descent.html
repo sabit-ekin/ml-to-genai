@@ -191,7 +191,7 @@
     </ol>
     <p class="ex-ans">\(w_1 = 0.7667,\ b_1 = 0.3333\). The loss falls from 12.6667 to 2.5652.</p></div>
   </div>
-  <p class="notes-only">Both gradients are negative: raising \(w\) or \(b\) would lower the loss, so the step raises both. The loss is \(L = \frac13(4 + 9 + 25) = 12.6667\) at the start and \(\frac13\bigl(0.9^2 + 1.1333^2 + 2.3667^2\bigr)\) \(= 2.5652\) after one step.</p>
+  <p class="notes-only ans">Both gradients are negative: raising \(w\) or \(b\) would lower the loss, so the step raises both. The loss is \(L = \frac13(4 + 9 + 25) = 12.6667\) at the start and \(\frac13\bigl(0.9^2 + 1.1333^2 + 2.3667^2\bigr)\) \(= 2.5652\) after one step.</p>
   <p class="notes-only">With the \(\frac{1}{2m}\) loss and \(\alpha = 0.1\) used in many texts the numbers are the same, because \(\alpha\cdot\frac1m = \eta\cdot\frac2n\) when \(\alpha = 2\eta\).</p>
   <div class="speaker">Do this on the board with the class. Ask first: will w and b go up or down? Both residual sums are negative, so both go up.</div>
 </section>
@@ -208,8 +208,8 @@
     </ol>
     <p class="ex-ans">\(w_2 = 1.1089,\ b_2 = 0.4800\). The loss falls from 2.5652 to 0.5615.</p></div>
   </div>
-  <p class="notes-only">The predictions at the start of this step are \(\hat y = (1.1000,\ 1.8667,\ 2.6333)\) for \(x = 1, 2, 3\).</p>
-  <p class="notes-only">The gradients are less than half as large as in the first step, because the line is closer to the points. The step shrinks by itself even though \(\eta\) stays fixed: near the bottom of the bowl the slope is gentler.</p>
+  <p class="notes-only ans">The predictions at the start of this step are \(\hat y = (1.1000,\ 1.8667,\ 2.6333)\) for \(x = 1, 2, 3\).</p>
+  <p class="notes-only ans">The gradients are less than half as large as in the first step, because the line is closer to the points. The step shrinks by itself even though \(\eta\) stays fixed: near the bottom of the bowl the slope is gentler.</p>
   <div class="speaker">Same four moves as step 1: predictions, residuals, two gradients, update. Let the class do the residuals.</div>
 </section>
 
@@ -225,8 +225,8 @@
     </ol>
     <p class="ex-ans">\(w_3 = 1.2621,\ b_3 = 0.5436\). The loss falls from 0.5615 to 0.1639.</p></div>
   </div>
-  <p class="notes-only">The predictions at the start of this step are \(\hat y = (1.5889,\ 2.6978,\ 3.8067)\) for \(x = 1, 2, 3\).</p>
-  <p class="notes-only">The intercept is now \(b_3 = 0.5436\), above the least-squares value \(b^\star = 0.3333\), and it keeps rising for three more steps before it turns back. Each step follows the steepest direction at the current point, not the straight line to the answer.</p>
+  <p class="notes-only ans">The predictions at the start of this step are \(\hat y = (1.5889,\ 2.6978,\ 3.8067)\) for \(x = 1, 2, 3\).</p>
+  <p class="notes-only ans">The intercept is now \(b_3 = 0.5436\), above the least-squares value \(b^\star = 0.3333\), and it keeps rising for three more steps before it turns back. Each step follows the steepest direction at the current point, not the straight line to the answer.</p>
   <div class="speaker">Ask: is b getting closer to the least-squares 0.333? (No, it moves away for now.) The next slide shows why.</div>
 </section>
 

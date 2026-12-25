@@ -153,8 +153,8 @@
       <p class="ex-ans">\(r(0.1) = -44.9\). The candidate passes the start test but fails the equation, because it never loses energy. The equation term pushes training away from it, toward a decaying oscillation.</p>
     </div>
   </div>
-  <p class="notes-only">Over the whole second the guess fails everywhere except where \(\sin 15t = 0\): averaged over 60 collocation points on 0 to 1 s, the squared scaled residual \((0.2 \sin 15t)^2\) is 0.0204, not zero.</p>
-  <p class="notes-only">This is exactly the check a PINN runs at every collocation point during training, except that the candidate is the network and its derivatives come from automatic differentiation, not from a formula. The point of the example: a curve can look right, pass through the right starting point and even fit a few early measurements (at \(t = 0.1\) the exact solution is 0.154 and \(\cos 1.5 = 0.071\)), yet still break the physics. The residual measures precisely how.</p>
+  <p class="notes-only ans">Over the whole second the guess fails everywhere except where \(\sin 15t = 0\): averaged over 60 collocation points on 0 to 1 s, the squared scaled residual \((0.2 \sin 15t)^2\) is 0.0204, not zero.</p>
+  <p class="notes-only">This is exactly the check a PINN runs at every collocation point during training, except that the candidate is the network and its derivatives come from automatic differentiation, not from a formula.<span class="ans"> The point of the example: a curve can look right, pass through the right starting point and even fit a few early measurements (at \(t = 0.1\) the exact solution is 0.154 and \(\cos 1.5 = 0.071\)), yet still break the physics. The residual measures precisely how.</span></p>
   <div class="speaker">Work it on the board. The nice moment is step 3: spring and mass cancel, only the damper term survives, which is exactly what the guess left out.</div>
 </section>
 

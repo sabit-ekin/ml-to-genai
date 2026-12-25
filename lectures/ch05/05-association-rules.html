@@ -154,7 +154,7 @@
       <p class="ex-ans">Support 0.6, confidence 1, lift 1.25 &gt; 1: a positive association. Milk is already in 80% of the transactions, so even a perfect confidence lifts its chance by only 25%.</p>
     </div>
   </div>
-  <p class="notes-only">The reverse rule {Milk} → {Diapers} has the same support and the same lift, 1.25, but a lower confidence: \(0.6 / 0.8 = 0.75\), because one of the four milk buyers (T1) did not take diapers. Confidence depends on the direction of the rule, lift does not.</p>
+  <p class="notes-only ans">The reverse rule {Milk} → {Diapers} has the same support and the same lift, 1.25, but a lower confidence: \(0.6 / 0.8 = 0.75\), because one of the four milk buyers (T1) did not take diapers. Confidence depends on the direction of the rule, lift does not.</p>
   <div class="speaker">Same five transactions as on the old lecture slides. Let the class compute before revealing: the most common slip is dividing by the support of Milk instead of Diapers for the confidence.</div>
 </section>
 
@@ -171,7 +171,7 @@
       <p class="ex-ans">Support 0.4, confidence 0.67, lift 0.83 &lt; 1: a negative association. Two out of three is a respectable confidence, yet these customers take bread less often than the average customer does.</p>
     </div>
   </div>
-  <p class="notes-only">A caution about small samples. The verdict rests on a single transaction: T2 is the only Milk-and-Diapers basket without Bread. Put Bread into T2 and both the confidence and the lift become exactly 1, so the "negative association" disappears. With five transactions, read every rule as a worked example of the arithmetic, not as a finding. With real data the same caution applies to rules whose left-hand side is rare.</p>
+  <p class="notes-only ans">A caution about small samples. The verdict rests on a single transaction: T2 is the only Milk-and-Diapers basket without Bread. Put Bread into T2 and both the confidence and the lift become exactly 1, so the "negative association" disappears. With five transactions, read every rule as a worked example of the arithmetic, not as a finding. With real data the same caution applies to rules whose left-hand side is rare.</p>
   <div class="speaker">Ask: would you move the bread shelf away from the diapers because of this rule? Then show that one changed item turns it into lift 1.</div>
 </section>
 
@@ -243,7 +243,7 @@
       <p class="ex-ans">At 40%: 9 itemsets counted, 7 frequent, the largest {Milk, Bread, Diapers}. At 60%: 8 counted, 5 frequent, the largest {Milk, Bread} and {Milk, Diapers}. Either way 31 itemsets exist.</p>
     </div>
   </div>
-  <p class="notes-only">Beer and Butter drop out at level 1, so no pair that contains them is ever formed: of the 10 possible pairs only 3 are counted. Raising the minimum support from 40% to 60% shows the prune step in action: the triple is ruled out by a pair, not by counting it.</p>
+  <p class="notes-only ans">Beer and Butter drop out at level 1, so no pair that contains them is ever formed: of the 10 possible pairs only 3 are counted. Raising the minimum support from 40% to 60% shows the prune step in action: the triple is ruled out by a pair, not by counting it.</p>
   <div class="speaker">This is the table from the original lecture slides. Do 40% together, then let the class redo it at 60% and find the pruned triple.</div>
 </section>
 
