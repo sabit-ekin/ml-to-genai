@@ -63,29 +63,30 @@
     ['Plum plaid', 'banner-plum accent-plum page-rose paper-plaid']
   ];
   const SETS = { banner: INK, accent: INK, page: PAGE, card: CARD, paper: PAPER };
-  const STD = { banner: 'maroon', accent: 'maroon', page: 'cream', card: 'white', paper: 'none', strong: false, slides: false };
+  const STD = { banner: 'maroon', accent: 'maroon', page: 'cream', card: 'white', paper: 'none', lines: '', slides: false };   // lines of the paper: '' (default), 'faint' (lighter) or 'strong' (darker)
 
   // text <-> choice; anything that is not in the lists falls back to the standard
   function parse(txt) {
     const s = Object.assign({}, STD);
     String(txt || '').split(/\s+/).forEach(t => {
-      if (t === 'strong' || t === 'slides') { s[t] = true; return; }
+      if (t === 'faint' || t === 'strong') { s.lines = t; return; }
+      if (t === 'slides') { s.slides = true; return; }
       const m = t.match(/^([a-z]+)-([a-z]+)$/);
       if (m && Object.prototype.hasOwnProperty.call(SETS, m[1]) && Object.prototype.hasOwnProperty.call(SETS[m[1]], m[2])) s[m[1]] = m[2];
     });
     return s;
   }
-  const text = s => Object.keys(SETS).filter(k => s[k] !== STD[k]).map(k => k + '-' + s[k]).concat(s.paper !== 'none' ? ['strong', 'slides'].filter(k => s[k]) : []).join(' ');
+  const text = s => Object.keys(SETS).filter(k => s[k] !== STD[k]).map(k => k + '-' + s[k]).concat(s.paper !== 'none' ? [s.lines, s.slides ? 'slides' : ''].filter(Boolean) : []).join(' ');
 
   const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${+a.toFixed(3)})`; };
   // how much of the line color is laid over the page: [thin line, heavy line or plaid band, plaid thread]
-  const DEPTH = { l: { light: [.13, .22, .2], strong: [.24, .4, .3] }, d: { light: [.09, .16, .14], strong: [.17, .28, .22] } };
+  const DEPTH = { l: { faint: [.07, .12, .11], normal: [.13, .22, .2], strong: [.24, .4, .3] }, d: { faint: [.05, .09, .08], normal: [.09, .16, .14], strong: [.17, .28, .22] } };
   // the paper as CSS backgrounds; k = 'l' or 'd'
   function paper(s, k) {
-    const i = k === 'l' ? 0 : 1, a = DEPTH[k][s.strong ? 'strong' : 'light'];
+    const i = k === 'l' ? 0 : 1, a = DEPTH[k][s.lines || 'normal'];
     if (s.paper === 'none') return null;
     if (s.paper === 'plaid') {
-      const c = k === 'l' ? INK[s.accent].l[1] : INK[s.accent].d[2], b = rgba(c, a[0] * (s.strong ? .3 : .36)), t = rgba(c, a[2]), o = 'transparent';
+      const c = k === 'l' ? INK[s.accent].l[1] : INK[s.accent].d[2], b = rgba(c, a[0] * (s.lines === 'strong' ? .3 : .36)), t = rgba(c, a[2]), o = 'transparent';
       const sett = `${b} 0 72px, ${o} 72px 107px, ${t} 107px 108px, ${o} 108px 144px`;
       return { image: `linear-gradient(90deg, ${sett}), linear-gradient(0deg, ${sett})`, size: '144px 144px' };
     }
