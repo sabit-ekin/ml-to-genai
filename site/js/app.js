@@ -604,7 +604,12 @@
         const b = document.createElement('button'); b.type = 'button'; b.className = 'ex-tog'; b.innerHTML = `${ACT('sol', 'var(--p-slate)')}<span class="blbl">Show solution</span>`; b.setAttribute('aria-expanded', 'false');
         sol.before(b); ex.classList.add('closed');
         if (!ex.closest('.notes-only')) sol.classList.add('f');
-        b.onclick = () => { const open = ex.classList.toggle('closed') === false; b.querySelector('.blbl').textContent = open ? 'Hide solution' : 'Show solution'; b.setAttribute('aria-expanded', String(open)); if (open) redrawIn(sol); };
+        b.onclick = () => {
+          const open = ex.classList.contains('closed');
+          setExample(ex, open);
+          // step-by-step reveal: the button and Next/Previous do the same thing (off: the solution stays 'shown', so Next never stops at it)
+          if (slides && sol.classList.contains('f')) sol.classList.toggle('shown', open || !stepsOn(ex.closest('.unit')));
+        };
       });
       // blank whiteboard pages the presenter added to this section's slides earlier (they keep their ink)
       wbList().forEach(w => { let a = chap.querySelector(`.unit[data-id="${CSS.escape(w.after)}"]`); if (!a) return; while (a.nextElementSibling && a.nextElementSibling.classList.contains('wb')) a = a.nextElementSibling; a.after(wbUnit(w.id)); });
@@ -946,6 +951,17 @@
     root.style.setProperty('--sw', Math.max(280, Math.min(innerWidth - side - m, (innerHeight - m) * 16 / 9)) + 'px');
   }
   const frags = u => [...u.querySelectorAll('.f')];
+  // A worked example is open or closed (.closed), in the notes and on the slides alike. A closed solution keeps its room on
+  // a slide, so opening it moves nothing: not the text size, not the pen marks.
+  function setExample(ex, open) {
+    const b = ex.querySelector(':scope > .ex-tog'), was = !ex.classList.contains('closed');
+    if (!b || was === open) return;
+    ex.classList.toggle('closed', !open);
+    b.querySelector('.blbl').textContent = open ? 'Hide solution' : 'Show solution'; b.setAttribute('aria-expanded', String(open));
+    if (open) redrawIn(ex.querySelector(':scope > .ex-sol'));
+  }
+  // with step-by-step reveal on, a solution opens and closes as its turn comes
+  const stepExamples = fs => fs.forEach(f => { if (f.classList.contains('ex-sol')) setExample(f.parentElement, f.classList.contains('shown')); });
   const unitInsts = u => [...instances.entries()].filter(([el]) => u.contains(el)).map(([, i]) => i);
   const autoFirst = u => unitInsts(u).some(i => i.autoFirst);
   // Step-by-step reveal (the parts marked .f appear one click at a time) is off by default (instructor, Dec 2026): every
@@ -968,6 +984,7 @@
     const u = units[cur], fs = frags(u);
     if (mode !== 'keep') fs.forEach((f, k) => f.classList.toggle('shown', mode === 'all' || k < (mode || 0)));
     if (autoFirst(u) && fs.length && !fs.some(f => f.classList.contains('shown'))) fs[0].classList.add('shown');
+    if (stepsOn(u)) stepExamples(fs);
     // the last breadcrumb chip names the subsection this slide belongs to
     if (slides && otpMark) { let k = cur; while (k > 0 && units[k].dataset.level !== '2' && !units[k].classList.contains('section-head')) k--; otpMark(units[k].dataset.level === '2' ? units[k].dataset.id : null); }
     $('pNum').innerHTML = `<b>${cur + 1}</b><span class="sl"> / </span><i>${units.length}</i>`; $('pNum').setAttribute('aria-label', `Slide ${cur + 1} of ${units.length}. Activate to type another slide number`); syncPill();
@@ -1060,14 +1077,14 @@
   function next() {
     if (!slides) return;
     const hid = frags(units[cur]).filter(f => !f.classList.contains('shown'));
-    if (hid.length) { hid[0].classList.add('shown'); onSlide(units[cur]); }
+    if (hid.length) { hid[0].classList.add('shown'); stepExamples([hid[0]]); onSlide(units[cur]); }
     else if (cur < units.length - 1) show(cur + 1, 0);
     else goSection(1);
   }
   function prev() {
     if (!slides) return;
     const shown = stepsOn(units[cur]) ? frags(units[cur]).filter(f => f.classList.contains('shown')) : [];
-    if (shown.length > (autoFirst(units[cur]) ? 1 : 0)) { shown[shown.length - 1].classList.remove('shown'); onSlide(units[cur]); }
+    if (shown.length > (autoFirst(units[cur]) ? 1 : 0)) { const f = shown[shown.length - 1]; f.classList.remove('shown'); stepExamples([f]); onSlide(units[cur]); }
     else if (cur > 0) show(cur - 1, 'all');
     else goSection(-1);
   }
