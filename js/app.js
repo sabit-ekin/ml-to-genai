@@ -1329,8 +1329,16 @@
     // follow each other without forced page breaks, two on an upright Letter or A4 page and one on a landscape page)
     root.classList.toggle('print-flow', kind === 'slides' && IOS);
     root.classList.toggle('print-blocks', kind !== 'slides' && SAFARI);
-    pageStyle.textContent = kind === 'slides' ? (IOS ? '@page { margin: 0; }' : '@page { size: 254mm 142.875mm; margin: 0; }') : '@page { margin: 16mm; }';
+    pageStyle.textContent = kind === 'slides' ? (IOS ? '@page { margin: 0; }' : '@page { size: 254mm 142.875mm; margin: 0; }') : '@page { margin: 16mm 0; }';
     document.head.appendChild(pageStyle);
+    // notes: the page color and the paper lines of the design (the rest is in index.html, "printed notes have the page color")
+    const sheet = window.Design.sheet(SAFARI), sheetBg = document.createElement('div');
+    if (kind === 'slides' && SAFARI && !IOS && window.Design.state.slides) pageStyle.textContent += ` #chap#chap#chap .unit { background-image: ${sheet.image}; background-size: ${sheet.size}; }`;
+    if (kind !== 'slides') {
+      sheetBg.className = 'print-bg'; document.body.prepend(sheetBg);
+      root.classList.add('print-paper'); root.classList.toggle('print-full', 'CSSMarginRule' in window);   // browsers that can draw in the page margin
+      [['c', sheet.color], ['i', sheet.image], ['s', sheet.size]].forEach(([k, v]) => root.style.setProperty('--pp-' + k, v));
+    }
     // the PDF file is named after the page title
     const wasTitle = document.title;
     if (sec) document.title = `${sec.pid} ${sec.title} · ${kind === 'slides' ? 'Slides' : 'Notes'}`;
@@ -1358,6 +1366,12 @@
         if (asIs) inked.forEach(u => u.classList.add('print-asis'));
         root.classList.toggle('print-side', w > 860);
       }
+    }
+    // Chrome and Edge: no page margin but a strip at the bottom, drawn here like the rest of the sheet, with the page number.
+    // Annotated notes are scaled to the paper and the strip is not: there it has no lines, as they would not meet.
+    if (root.classList.contains('print-full')) {
+      pageStyle.textContent = `@page { margin: 0 0 52px; @bottom-center { width: 100%; content: ${JSON.stringify(document.title.replace(/[\\<]/g, ''))} "  ·  " counter(page) " / " counter(pages); font: 600 10.5px "Noto Sans", sans-serif; color: #535050; `
+        + `background-color: ${sheet.color}; background-image: ${root.classList.contains('print-margins') ? 'none' : sheet.image}; background-size: ${sheet.size}; -webkit-print-color-adjust: exact; print-color-adjust: exact; } }`;
     }
     redrawIn($('chap')); Ink.redrawAll();
     // the ink itself prints as a transparent PNG picture of the canvas, so it never hides the slide under it
@@ -1437,7 +1451,8 @@
       logos.forEach(d => d.remove());
       inkPics.forEach(([c, im]) => { im.remove(); c.classList.remove('print-hide'); });
       inked.forEach(u => u.classList.remove('print-asis'));
-      root.classList.remove('printing', 'print-margins', 'print-side', 'print-slides', 'print-flow', 'print-blocks', 'print-no-ink', 'print-no-code', 'print-solutions');
+      sheetBg.remove(); ['c', 'i', 's'].forEach(k => root.style.removeProperty('--pp-' + k));
+      root.classList.remove('printing', 'print-paper', 'print-full', 'print-margins','print-side', 'print-slides', 'print-flow', 'print-blocks', 'print-no-ink', 'print-no-code', 'print-solutions');
       document.querySelectorAll('.reveal-target').forEach(t => { if (t.classList.contains('was-closed')) t.classList.remove('revealed'); t.classList.remove('was-open', 'was-closed'); });
       pageStyle.remove(); document.title = wasTitle;
       if (wasTheme) root.dataset.theme = wasTheme; else delete root.dataset.theme;

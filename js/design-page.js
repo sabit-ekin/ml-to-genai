@@ -34,7 +34,7 @@
           <div class="ds-lines" role="radiogroup" aria-labelledby="dsLinesLbl"><span id="dsLinesLbl">Lines</span><span class="ds-seg">${[['faint', 'Lighter'], ['', 'Default'], ['strong', 'Darker']].map(([v, t]) => `<label><input type="radio" name="dsLines" value="${v}">${t}</label>`).join('')}</span></div>
           <label><input type="checkbox" data-opt="slides"> Also on the slides</label>
         </div>
-        <p class="ds-note">Only colors that keep the text easy to read are offered. The frames and buttons of simulations, Python cells, practice and exercises follow the color of the headings. What is drawn inside figures and simulations keeps its own colors, because the notes call them by name (“the blue line”). Printed pages and PDFs use your design in its light look: the slides as you see them, the notes on white paper.</p>
+        <p class="ds-note">Only colors that keep the text easy to read are offered. The frames and buttons of simulations, Python cells, practice and exercises follow the color of the headings. What is drawn inside figures and simulations keeps its own colors, because the notes call them by name (“the blue line”). Printed pages and PDFs use your design in its light look, with the page color and the paper lines. To print on plain white paper, pick White and Plain.</p>
       </div>
       <aside class="ds-side"><h2>Sample</h2>
         <div class="ds-page"><div class="ds-ban"><b>Banner</b></div><div class="ds-body"><h3>A heading in the notes</h3><p>Text sits on the page background, with <a href="#lecture-4-2">a link</a> in the color you picked.</p>
