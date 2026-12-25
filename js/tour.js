@@ -50,7 +50,7 @@
     { hash: 'home', title: 'Show only what you need', at: '#showCard',
       text: 'Not using the practice questions, the Python or the references? Switch them off here, and they leave the notes, the slides and the printouts in this browser. Switch them on again and everything comes back. The same switches are at the foot of the Contents in every section.' },
     { hash: 'design', title: 'Make it yours', at: () => [...document.querySelectorAll('#dsReady .ds-tile')].filter(seen).slice(0, innerWidth < 700 ? 4 : 99), touch: true,
-      text: 'Pick the colors and the paper you like to read on, such as an engineering grid. <b>Go ahead, press one now.</b> Only you see it, and <b>Aggie maroon</b> brings the standard look back. This page is <b>Design</b>, under Library.' },
+      text: 'Pick the colors and the paper you like to read on, such as an engineering grid. <b>Go ahead, press one now.</b> Only you see it, and <b>Aggie maroon</b> brings the standard look back. You find this page under <b>Library</b>.' },
     { hash: 'home', title: IPAD || DROID ? 'Put it on your Home Screen' : 'On an iPad? Use the Home Screen', at: () => [], skip: isApp, art: ART,
       text: `${HOW} From the new icon the site opens like an app, without the browser's bars${DROID ? '' : ', and writing on a slide never closes full screen'}. The app keeps its own marks and progress, apart from the browser's.` },
     { hash: 'home', title: 'Use it and cite it', at: '#citeCard',
