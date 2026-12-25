@@ -173,7 +173,7 @@
   const redrawIn = scope => instances.forEach((inst, el) => { if (scope.contains(el)) { try { inst.redraw(); } catch (e) { /* ignore */ } } });
 
   /* ===== router ===== */
-  const VIEWS = ['home', 'lecture', 'playgrounds', 'play', 'lab', 'glossary', 'references', 'resources', 'review', 'icons', 'license', 'guide', 'vote', 'feedback'];
+  const VIEWS = ['home', 'lecture', 'playgrounds', 'play', 'lab', 'glossary', 'references', 'resources', 'review', 'icons', 'design', 'license', 'guide', 'vote', 'feedback'];
   async function route() {
     // "#/lecture-…" is the same address as "#lecture-…": giscus keeps the part after # in a discussion's link only when it starts with "/"
     const h = (location.hash || '#home').replace(/^#\//, '#');
@@ -215,13 +215,14 @@
     if (v === 'references') renderReferences();
     if (v === 'resources') renderResources();
     if (v === 'icons') renderIcons();
+    if (v === 'design') loadScript('js/design-page.js').then(ok => { if (ok) window.DesignPage.render($('designBody')); else $('designBody').textContent = 'This page could not be loaded. Check the connection and open it again.'; });
     if (v === 'license') renderCredits();
     if (v === 'feedback') Feedback.renderPage($('v-feedback'), feedbackChapters());
     // "Ask or comment" on every page, not only in the notes (instructor, Dec 2026); a lab and a review part set their own in renderPlay / renderReview
     if (PAGE_FB[v]) Feedback.attachPage(v === 'home' ? document.querySelector('#v-home .home-brand > div') : document.querySelector('#v-' + v + ' .page'), { id: 'page:' + v, title: PAGE_FB[v] });
     if (v !== 'lecture') window.scrollTo(0, 0);
   }
-  const PAGE_FB = { home: 'Home page', playgrounds: 'Playgrounds', lab: 'Interactives', glossary: 'Glossary', references: 'References', resources: 'Resources', icons: 'Icons', license: 'License and credits', guide: 'Authoring guide' };
+  const PAGE_FB = { home: 'Home page', playgrounds: 'Playgrounds', lab: 'Interactives', glossary: 'Glossary', references: 'References', resources: 'Resources', icons: 'Icons', design: 'Design', license: 'License and credits', guide: 'Authoring guide' };
   const feedbackChapters = () => CHAPTERS.filter(c => c.n).map(c => ({ n: c.n, title: c.title, file: c.readySecs.length > 0 }));
   window.addEventListener('hashchange', route);
   const navCh = document.querySelector('[data-nav="lecture"]');
