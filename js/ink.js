@@ -51,13 +51,21 @@
 
   // One stroke at a time across all layers. On a tablet the hand resting on the screen
   // sends its own touch pointers; they must not start, replace or extend the stylus stroke.
-  const PEN_KEY = 'lecture-ink-pen';
-  let penSeen = false;
-  try { penSeen = sessionStorage.getItem(PEN_KEY) === '1'; } catch (e) { /* storage unavailable */ }
+  const PEN_KEY = 'lecture-ink-pen', FINGER_KEY = 'entc689-finger';
+  let penSeen = false, penT = -1e9, finger = true;   // penT: when a stylus last touched or hovered
+  try { penSeen = sessionStorage.getItem(PEN_KEY) === '1'; finger = localStorage.getItem(FINGER_KEY) !== '0'; } catch (e) { /* storage unavailable */ }
+  // A finger draws too, also once a stylus has been used (instructor, Dec 2026). From then on a touch may be the hand that
+  // holds the stylus. It is taken for the hand while the stylus is near and for half a second after, and when it is much wider
+  // than a fingertip; what is left starts to draw only when it has moved a little (cur.wait), so a hand put down leaves no dots;
+  // and a stylus that lands meanwhile takes the touch's mark back (dropActive). "Draw with finger" in the ••• menu turns it off.
+  const PALM = 80, REST = 500;
+  const isHand = e => e.pointerType === 'touch' && penSeen && (!finger || performance.now() - penT < REST || Math.max(e.width || 0, e.height || 0) > PALM);
+  ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'].forEach(t => window.addEventListener(t, e => { if (e.pointerType === 'pen') penT = performance.now(); }, { capture: true, passive: true }));
   let active = null;   // { L, id, type, cur }
   function dropActive() {   // discard the stroke under way without saving it
     const L = active && active.L, c = active && active.cur, later = active && active.redo;
     active = null; ring(null);
+    if (c && c.erasing && c.undo) { step(state.undo); state.redo = later; state.onChange(); }   // what the hand rubbed out comes back
     if (c && c.joined) strokes(L.unit).splice(c.joined.i, 0, c.joined.s);
     if (c && c.edit) Object.assign(c.s, c.before);
     if (c && c.pick) { if (c.job) { step(state.undo); state.redo = later; state.onChange(); } setGroup(null); }
@@ -473,8 +481,25 @@
     ctx.save();
     ctx.strokeStyle = css(s.color);
     if (s.tool === 'hl') ctx.globalAlpha = 0.35;
-    trace(ctx, s, W, 1, spot);
+    if (s.tool === 'hl' && !s.sh && !s.poly && s.pts.length > 1 && madeOf(s, W).S.length > 60) washOf(ctx, s, W, spot);
+    else trace(ctx, s, W, 1, spot);
     ctx.restore();
+  }
+  // Safari strokes a long path in parts, and see-through color is darker where two parts meet. So a long highlight is
+  // painted solid on a helper canvas first, and laid down see-through in one go.
+  function washOf(ctx, s, W, spot) {
+    const T = ctx.getTransform(), k = T.a, b = madeOf(s, W).box, lim = spot ? [Math.max(b[0], spot[0]), Math.max(b[1], spot[1]), Math.min(b[2], spot[2]), Math.min(b[3], spot[3])] : b;
+    const x0 = Math.max(0, Math.floor(lim[0] * k + T.e)), x1 = Math.min(ctx.canvas.width, Math.ceil(lim[2] * k + T.e)), y0 = Math.max(0, Math.floor(lim[1] * k + T.f)), y1 = Math.min(ctx.canvas.height, Math.ceil(lim[3] * k + T.f));
+    if (x1 <= x0 || y1 <= y0) return;
+    const w = x1 - x0;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    for (let y = y0; y < y1; y += BAND) {
+      const hh = Math.min(BAND, y1 - y), h = helperOf(9, w, hh);
+      h.setTransform(1, 0, 0, 1, 0, 0); h.globalCompositeOperation = 'source-over'; h.globalAlpha = 1; h.clearRect(0, 0, w, hh);
+      h.setTransform(k, 0, 0, k, T.e - x0, T.f - y); h.strokeStyle = ctx.strokeStyle;
+      trace(h, s, W, 1, spot);
+      ctx.drawImage(h.canvas, 0, 0, w, hh, x0, y, w, hh);
+    }
   }
   function trace(ctx, s, W, thin, spot) {   // the line of a stroke in the color set, `thin` times its width; with `spot` at least the part in that box
     const p = s.pts;
@@ -953,9 +978,8 @@
       // the eraser end or the side button of a pen that reports them (an Apple Pencil's double-tap and squeeze never reach a web page)
       const rub = pen && (e.button === 5 || e.button === 2 || !!(e.buttons & 34));
       if (!state.tool || (e.button > 0 && !rub)) return;
-      if (pen && !penSeen) { penSeen = true; try { sessionStorage.setItem(PEN_KEY, '1'); } catch (er) { /* private mode */ } }
-      // Palm rejection: once a stylus has been used, fingers and palms never draw.
-      if (e.pointerType === 'touch' && (penSeen || (e.width || 0) > 40)) { e.preventDefault(); return; }
+      if (pen && !penSeen) { penSeen = true; try { sessionStorage.setItem(PEN_KEY, '1'); } catch (er) { /* private mode */ } state.onChange(); }
+      if (isHand(e)) { e.preventDefault(); return; }
       if (state.tool === 'laser' && !rub) { e.preventDefault(); return; }   // drawn by the laser below, never on the page
       if (active) {
         // a stylus that lands while a finger/palm stroke is under way replaces it; anything else is ignored
@@ -971,6 +995,10 @@
       const [x, y] = pt(e);
       active = { L, id: e.pointerId, type: e.pointerType, cur: null, at: [x, y], t: e.timeStamp, far: 0, mark: state.undo.length, redo: state.redo };
       if (resized()) redraw(L);
+      if (e.pointerType === 'touch' && penSeen) { active.cur = { wait: e }; return; }   // a finger, or the hand: see once it moves
+      begin(e, x, y, near, rub);
+    };
+    function begin(e, x, y, near, rub) {
       if (rub || state.tool === 'eraser') { active.cur = { erasing: true }; erase(L, [e]); return; }
       const h = handleAt(L, x * L.w, y * L.w, near);
       if (h) {
@@ -988,7 +1016,7 @@
       addPoint(e);
       rest([x, y], true);
       if (!frame) frame = requestAnimationFrame(paintLive);
-    };
+    }
     canvas.addEventListener('pointerdown', L.down);
     // iPad Safari reads quick touches as taps, double-taps or a text selection and then never sends
     // the pointer events for them, so fast Pencil strokes went missing. Claiming the touch stops that.
@@ -1006,7 +1034,12 @@
         }
         return;
       }
-      const cur = active.cur, now = pt(e);
+      const now = pt(e), [ax, ay] = active.at;
+      if (active.cur.wait) {   // now it is a stroke: from where the finger came down
+        if (Math.hypot(now[0] - ax, now[1] - ay) * L.w < 6) return;
+        begin(active.cur.wait, ax, ay, 16, false);
+      }
+      const cur = active.cur;
       if (cur.pick) {
         cur.now = [e.clientX, e.clientY];
         cur.far = cur.far || Math.hypot(cur.now[0] - cur.from[0], cur.now[1] - cur.from[1]) >= 4;   // no longer a tap, even if a loop ends where it began
@@ -1109,7 +1142,7 @@
     function paintLive() {
       frame = 0;
       const cur = active && active.L === L && active.cur;
-      if (!cur || cur.erasing) return;
+      if (!cur || cur.erasing || cur.wait) return;
       if (cur.edit) { redraw(L); if (group) { state.onSelect(null); paintGroup(); } return; }
       if (cur.pick) { pickPaint(cur); return; }
       if (!lastRaw) return;   // the shapes tool, pressed but not dragged yet
@@ -1147,6 +1180,11 @@
       const cur = active.cur, was = active;
       active = null; clearTimeout(holdT); ring(null);
       if (frame) { cancelAnimationFrame(frame); frame = 0; }
+      if (cur.wait) {   // a finger that did not move: a quick tap picks a mark or a shape, and never draws
+        if (e.type !== 'pointerup' || e.timeStamp - was.t > 350 || state.tool === 'eraser') return;
+        if (state.tool === 'select') pickUp(pickDown(cur.wait, 16), e); else tapShape(e, was.at);
+        return;
+      }
       if (cur.pick) { pickUp(cur, e); return; }
       if (e.type === 'pointerup' && flips(L, was, e)) return;
       if (cur.edit) {
@@ -1213,7 +1251,7 @@
   const laser = { cv: null, dot: null, tail: [], trails: [], cur: null, raf: 0 }, FADE = 900, TAIL = 140;
   // glow (as r, g, b) and the pale core; red or green (instructor, Dec 2026: hold the laser button to choose)
   const BEAM = { '--laser-red': ['255,32,32', '#ffd9d9'], '--laser-green': ['22,210,60', '#deffe4'] };
-  const laserOn = e => state.tool === 'laser' && !(e.pointerType === 'touch' && penSeen);
+  const laserOn = e => state.tool === 'laser' && !(e.pointerType === 'touch' && !(laser.cur && laser.cur.id === e.pointerId) && (e.type !== 'pointerdown' || isHand(e)));   // a touch from its landing on, unless it is the hand
   function laserPaint() {
     laser.raf = 0;
     const now = performance.now(), cv = laser.cv, dpr = window.devicePixelRatio || 1, W = innerWidth, H = innerHeight, c = cv.getContext('2d');
@@ -1247,8 +1285,9 @@
   function laserLift() { if (laser.cur) { laser.cur.end = performance.now(); laser.cur = null; } }
   function laserOff() { laserLift(); laser.dot = null; laser.tail = []; if (laser.cv) laserSoon(); }
   window.addEventListener('pointerdown', e => {
-    if (!laserOn(e) || e.button > 0 || laser.cur || (e.target.closest && e.target.closest('button, a, input, select, .spill'))) return;
-    laser.dot = [e.clientX, e.clientY]; laser.cur = { id: e.pointerId, p: [[e.clientX, e.clientY]], end: 0 }; laser.trails.push(laser.cur); laserSoon();
+    if (!laserOn(e) || e.button > 0 || (e.target.closest && e.target.closest('button, a, input, select, .spill'))) return;
+    if (laser.cur) { if (e.pointerType !== 'pen' || laser.cur.type !== 'touch') return; laser.trails.pop(); laser.cur = null; }   // a stylus takes over from the hand
+    laser.dot = [e.clientX, e.clientY]; laser.cur = { id: e.pointerId, type: e.pointerType, p: [[e.clientX, e.clientY]], end: 0 }; laser.trails.push(laser.cur); laserSoon();
   }, true);
   window.addEventListener('pointermove', e => {
     if (!laserOn(e) || (laser.cur && laser.cur.id !== e.pointerId)) return;
@@ -1344,6 +1383,9 @@
     // Put the handles away (Escape); false when no shape has them.
     deselect() { if (group) { setGroup(null); return true; } if (!sel) return false; const L = sel.L; select(L, null); redraw(L); return true; },
     get tool() { return state.tool; },
+    // null until a stylus has been used (a finger always draws until then); after that whether a finger draws too
+    get finger() { return penSeen ? finger : null; },
+    setFinger(on) { finger = !!on; try { localStorage.setItem(FINGER_KEY, on ? '1' : '0'); } catch (e) { /* storage unavailable */ } },
     // 'pen' or 'pencil', whichever was used last
     get writer() { return state.write; },
     // { color, width } of the pen ('pen'), the pencil ('pencil') or the highlighter ('hl'); the first two also have dash: '' | 'dash' | 'dot', and the shapes tool ('shape') also a kind (KINDS). The eraser ('er') has { mode: 'part' | 'whole', width }.
