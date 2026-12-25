@@ -451,7 +451,7 @@
       }
       if (h3 && !h3.querySelector('.aic')) {
         const t = (u.dataset.title || '').toLowerCase();
-        const k = t.startsWith('check your understanding') ? 'check' : (t === 'take-aways' || t === 'takeaways') ? 'take' : t === 'practice' ? 'ex' : '';
+        const k = t.startsWith('check your understanding') ? 'check' : (t === 'take-aways' || t === 'takeaways') ? 'take' : t === 'practice' ? 'practice' : '';
         if (k) span.insertAdjacentHTML('afterend', ACT(k));
       }
       const no = h2 ? s.pid : s.pid + '.' + (++sub);
