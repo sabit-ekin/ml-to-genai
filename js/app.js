@@ -205,7 +205,7 @@
     if (v !== 'lecture') { slides = false; root.classList.remove('slides'); iosFs(); if (Ink.tool) Ink.setTool(null); }   // the pen's buttons are only in the sections
     VIEWS.forEach(x => { const el = $('v-' + x); if (el) el.hidden = x !== v; });
     document.querySelectorAll('[data-nav]').forEach(a => { a.toggleAttribute('aria-current', a.dataset.nav === v); if (a.dataset.nav === v) a.setAttribute('aria-current', 'page'); });
-    $('sPill').hidden = v !== 'lecture';
+    $('sPill').hidden = $('hView').hidden = v !== 'lecture';
     $('spk').hidden = !(slides && spkOn);
     if (v === 'home') renderHome();
     if (v !== 'play') closePlay();
@@ -291,9 +291,10 @@
     $('spk').hidden = !(slides && spkOn);
     if (s && s.ready && !(window.Tour && Tour.on)) { try { localStorage.setItem(LKEY, JSON.stringify({ pid: s.pid, slides })); } catch (e) { /* storage unavailable */ } }
     const base = s ? secHash(s) : '#lecture-' + n;
-    $('mNotes').href = base; $('mSlides').href = base + '-slides';
-    $('mNotes').toggleAttribute('aria-current', !slides); $('mSlides').toggleAttribute('aria-current', slides);
-    document.querySelectorAll('.seg [aria-current]').forEach(a => a.setAttribute('aria-current', 'page'));
+    document.querySelectorAll('.seg [data-v]').forEach(a => {   // the switch in the maroon bar (notes) and the one in the section bar (slides)
+      const s = a.dataset.v === 'slides'; a.href = base + (s ? '-slides' : '');
+      if (s === slides) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
     // breadcrumb: the full path, every part a link (instructor, Nov 2026)
     const chTxt = `Chapter ${n}${c ? ' · ' + c.title : ''}`, secTxt = s ? `${s.pid} ${s.title}` : '';
     // styled as chips (instructor, Nov 2026): Home icon, the chapter in its part's color, the section in maroon
@@ -2507,6 +2508,7 @@
     const all = pmenu.querySelector('[data-m="wbdelall"]'); all.hidden = !nWb;
     if (!all.classList.contains('armed')) all.textContent = nWb > 1 ? `Delete all ${nWb} added blank pages` : 'Delete the added blank page';
     const fg = pmenu.querySelector('[data-m="finger"]'); fg.hidden = Ink.finger === null; fg.textContent = 'Draw with finger: ' + (Ink.finger ? 'on' : 'off');   // once a stylus has been used; before that a finger always draws
+    q('notesview').setAttribute('aria-pressed', String(!slides)); q('slidesview').setAttribute('aria-pressed', String(slides));
     q('full').setAttribute('aria-label', root.classList.contains('fs') ? 'Leave full screen' : 'Full screen');
   }
   // The pill sits at the bottom by default; drag it by its grip (or pick in the ⋯ menu) to dock it at the top, left or right.
@@ -2517,7 +2519,9 @@
     const pill = $('sPill'), room = innerHeight - (parseFloat(root.style.getPropertyValue('--topbars')) || 120);
     const want = pill.dataset.dock || 'b', at = 'lr'.includes(want) && (slides ? innerHeight < 674 : room < 528) ? 'b' : want;   // no room for a column
     DOCKS.forEach(x => pill.classList.toggle('dock-' + x, x === at));
-    pill.classList.toggle('fold', !slides && ('lr'.includes(at) ? room < 814 : innerWidth - (navDocked() ? 310 : 0) < 882));
+    const vs = slides || !$('hView').getClientRects().length;   // Notes | Slides is in the pill when the maroon bar does not show it
+    pill.classList.toggle('vs', vs);
+    pill.classList.toggle('fold', !slides && ('lr'.includes(at) ? room < 814 : innerWidth - (navDocked() ? 310 : 0) < (vs ? 1000 : 850)));
     pill.classList.toggle('tools', !!Ink.tool);
   }
   function setDock(d) {
