@@ -24,7 +24,8 @@
   function shuffle(a, seed) { const r = rng(seed), b = a.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; }
   const once = fn => { let d = false; return v => { if (!d) { d = true; fn(v); } }; };
   let uid = 0;
-  function typeset(el) { const mj = window.MathJax; return mj && mj.startup && mj.startup.promise ? mj.startup.promise.then(() => mj.typesetPromise([el])).catch(() => {}) : Promise.resolve(); }
+  // Only on the page: MathJax cannot measure set-aside questions (Show practice off) and would break their equations; app.js typesets them when they return.
+  function typeset(el) { const mj = window.MathJax; return mj && mj.startup && mj.startup.promise ? mj.startup.promise.then(() => (el.isConnected ? mj.typesetPromise([el]) : null)).catch(() => {}) : Promise.resolve(); }
   const OK = '<b class="pz-ok">Right.</b> ', NO = '<b class="pz-no">Not quite.</b> ';
   const LET = 'ABCDEFGH';
   const fmtN = v => (Math.abs(v) >= 1000 ? Math.round(v).toLocaleString('en-US') : String(+v.toPrecision(4)));
@@ -227,7 +228,7 @@
       api.tried(); const g = val(+sl.value), r = Math.max(g / it.ans, it.ans / g);
       const full = Math.abs(g - it.ans) <= 0.1 * Math.abs(it.ans) + 1e-12;
       sl.disabled = go.disabled = true;
-      fb(box, (full ? OK + 'Within 10%. ' : r <= 2 ? '<b class="pz-ok">Close:</b> within a factor of 2. ' : `<b class="pz-no">Off by a factor of ${r.toFixed(1)}.</b> `) + `The exact value is <b>${fmtA(it)}${it.unit ? ' ' + it.unit : ''}</b>. ${it.why}`);
+      fb(box, (full ? OK + 'Within 10%. ' : r <= 2 ? '<b class="pz-ok">Close:</b> within a factor of 2. ' : isFinite(r) ? `<b class="pz-no">Off by a factor of ${r.toFixed(1)}.</b> ` : NO) + `The exact value is <b>${fmtA(it)}${it.unit ? ' ' + it.unit : ''}</b>. ${it.why}`);
       api.done(full ? 1 : r <= 2 ? 0.5 : 0);
     };
   };
@@ -400,7 +401,7 @@
         const body = document.createElement('div'); c.appendChild(body); cards.appendChild(c);
         const fn = R[it.type];
         if (!fn) { body.innerHTML = `<p>Unknown question type “${esc(it.type)}”.</p>`; return c; }
-        fn(body, it, { done: once(s => { sc[k] = s; paint(); }), tried: () => { tried[k] = true; paint(); } }, (opt.key || 'p') + ':' + n);
+        fn(body, it, { done: once(s => { sc[k] = s; paint(); }), tried: () => { tried[k] = true; paint(); } }, it.key || (opt.key || 'p') + ':' + n);   // Mixed review draws new questions, so there each has its own key
         return c;
       });
       const sum = document.createElement('div'); sum.className = 'pz-card pz-sum'; cards.appendChild(sum);

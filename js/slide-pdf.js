@@ -10,7 +10,7 @@
   const XHTML = 'http://www.w3.org/1999/xhtml', SVG = 'http://www.w3.org/2000/svg', W = 960;
   const asData = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(blob); });
   const files = {};
-  const embed = url => (files[url] = files[url] || fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); }).then(asData));
+  const embed = url => (files[url] = files[url] || fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); }).then(asData).catch(e => { delete files[url]; throw e; }));   // a failed download is tried again next time
 
   // The font files the page has in use, as @font-face rules that carry the file itself.
   async function fonts() {

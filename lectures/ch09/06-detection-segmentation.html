@@ -336,7 +336,7 @@
   <ul>
     <li class="f">Detection outputs a list of boxes, classes and scores; segmentation outputs a class (and an instance) per pixel. Use the cheapest task that answers the question.</li>
     <li class="f">IoU = overlap / union scores how well a box or mask matches the truth; 0.5 is the usual pass mark.</li>
-    <li class="f">Detectors correct anchor boxes on a grid, predict boxes there directly (anchor-free), or predict a set (DETR). Except for DETR, NMS removes the duplicates.</li>
+    <li class="f">Detectors correct anchor boxes on a grid, predict boxes there directly (anchor-free), or predict a set (DETR). Most then remove duplicates with NMS; DETR and some newer one-stage detectors do not need it.</li>
     <li class="f">AP is the area under the precision–recall staircase; mAP averages it over classes, and COCO (Common Objects in Context) also over IoU 0.50 to 0.95.</li>
     <li class="f">U-Net: an encoder–decoder with skip connections. Score masks with IoU or Dice, never with pixel accuracy alone.</li>
   </ul>

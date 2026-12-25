@@ -105,7 +105,7 @@
 
   /* ===== state ===== */
   let view = 'home', slides = false, sec = null, lecN = null, units = [], cur = 0, meta = {};
-  let loadTok = 0, loadFailed = null;   // the section load in flight (newest wins) and a section whose load failed
+  let loadTok = 0, loadFailed = null, notShown = null;   // the section load in flight (newest wins), a section whose load failed, and one of those with no text on the page
   const instances = new Map();   // element -> widget instance
   // ctx.section: the open section. Widgets must use this, not the address: #lecture-4 opens 4.1 without naming it.
   const ctx = { instanceOf: el => (el ? instances.get(el) : null), get section() { return sec; } };
@@ -185,11 +185,16 @@
     if ((m = h.match(/^#review-(\d+)$/))) { setView('review'); renderReview(+m[1]); return; }
     if ((m = h.match(/^#play-([\w-]+)(?:\?(.*))?$/))) { setView('play'); renderPlay(m[1], m[2] || ''); return; }
     const v = h.slice(1);
-    setView(VIEWS.includes(v) ? v : 'home');
+    setView(VIEWS.includes(v) && !/^(lecture|play|review|vote)$/.test(v) ? v : 'home');   // those four need a number or a name after them
   }
+  let leftY = null;   // where the notes were left for another page; null = they were left from the slides
   function setView(v) {
+    if (view === 'lecture' && v !== 'lecture') {
+      leftY = slides ? null : scrollY;
+      spot.hidden = blank.hidden = true; overview(false);   // they belong to the slides; the keys that close them work only there
+    }
     view = v;
-    if (v !== 'lecture') { slides = false; root.classList.remove('slides'); }
+    if (v !== 'lecture') { slides = false; root.classList.remove('slides'); if (Ink.tool) Ink.setTool(null); }   // the pen's buttons are only in the sections
     VIEWS.forEach(x => { const el = $('v-' + x); if (el) el.hidden = x !== v; });
     document.querySelectorAll('[data-nav]').forEach(a => { a.toggleAttribute('aria-current', a.dataset.nav === v); if (a.dataset.nav === v) a.setAttribute('aria-current', 'page'); });
     $('sPill').hidden = v !== 'lecture';
@@ -269,9 +274,12 @@
     // switching between notes and slides of the same section keeps your place (instructor, Nov 2026)
     const samePid = s && lecN === s.pid && view === 'lecture' && units.length;
     const switchTo = samePid && slides !== asSlides ? (asSlides ? 'slides' : 'notes') : null;
-    const fromUnit = switchTo === 'slides' ? unitInView() : (switchTo === 'notes' ? cur : null);
+    let fromUnit = switchTo === 'slides' ? unitInView() : (switchTo === 'notes' ? cur : null);
+    if (switchTo === 'notes') while (fromUnit > 0 && units[fromUnit].classList.contains('wb')) fromUnit--;   // a blank page is not in the notes
+    const cameBack = view !== 'lecture';
     setView('lecture');
     slides = asSlides; root.classList.toggle('slides', slides);
+    $('spk').hidden = !(slides && spkOn);
     if (s && s.ready && !(window.Tour && Tour.on)) { try { localStorage.setItem(LKEY, JSON.stringify({ pid: s.pid, slides })); } catch (e) { /* storage unavailable */ } }
     const base = s ? secHash(s) : '#lecture-' + n;
     $('mNotes').href = base; $('mSlides').href = base + '-slides';
@@ -292,7 +300,7 @@
     openOnPage(false); openCrumbMenu(null); setCrumbMenus(chTxt, secTxt); openSideNav(navDocked());
     if (lecN === pid) syncOtpBtn();      // same section (Notes/Slides switch): the chip was just redrawn; a new section sets it in renderOnPage
     if (lecN !== pid || loadFailed === pid) {   // a section whose file or scripts failed loads again when reopened
-      lecN = pid; sec = s; loadFailed = null;
+      lecN = pid; sec = s; loadFailed = notShown = null;
       const tok = ++loadTok;
       Object.keys(away).forEach(h => { if (away[h]) away[h].nodes.forEach(u => { u._away = false; destroyWidgets(u); }); away[h] = null; });
       destroyWidgets($('chap')); $('chap').innerHTML = ''; units = []; meta = {};
@@ -309,7 +317,7 @@
           if (!ok.every(Boolean)) loadFailed = pid;   // shown without some simulations; reopening retries their scripts
         } catch (e) {
           if (tok !== loadTok) return;
-          loadFailed = pid;
+          loadFailed = notShown = pid;
           soon('This section could not be loaded. Check your connection, then open it again.');
         }
       }
@@ -322,7 +330,11 @@
         const target = takeJump();
         if (target) setTimeout(() => { setTopBars(); target.scrollIntoView(); }, 120); else window.scrollTo(0, 0);
       }
-    } else renderSideNav();
+    } else {
+      renderSideNav();
+      // back from another page to the section left open: where it was left, not where the other page was scrolled to
+      if (cameBack && !slides) { if (leftY !== null) window.scrollTo(0, leftY); else if (units[cur]) { setTopBars(); units[cur].scrollIntoView(); } }
+    }
     // a search result in the open section (chosen from its slides) wins over the slide position the notes would restore
     const jumpU = switchTo === 'notes' ? takeJump() : null;
     if (jumpU) requestAnimationFrame(() => { setTopBars(); jumpU.scrollIntoView(); });
@@ -422,7 +434,9 @@
         span.textContent = ''; span.hidden = true;
         // the subsection is titled "Python (self-study)" (instructor, Nov 2026); the unit's own title becomes its subtitle
         u.classList.toggle('pyfirst', first); h.classList.add('pysub');
-        if (!u.querySelector(':scope > .pyhead')) h.insertAdjacentHTML('beforebegin', `<div class="pyhead" role="heading" aria-level="3"><span class="no">${esc(pyNo)}</span>${ACT('py')}Python (self-study)${hideBtn('py')}</div>`);
+        const had = u.querySelector(':scope > .pyhead .no');
+        if (had) had.textContent = pyNo;   // the number moves when the practice questions are hidden or shown
+        else h.insertAdjacentHTML('beforebegin', `<div class="pyhead" role="heading" aria-level="3"><span class="no">${esc(pyNo)}</span>${ACT('py')}Python (self-study)${hideBtn('py')}</div>`);
         return;
       }
       if (h3 && !h3.querySelector('.aic')) {
@@ -444,7 +458,8 @@
       const no = el.querySelector('.secno'); if (no) no.textContent = units[k].dataset.no || '';
       el.setAttribute('role', 'link'); el.tabIndex = 0;
       el.setAttribute('aria-label', 'Go to ' + (units[k].dataset.no || '') + ' ' + (units[k].dataset.title || ''));
-      const go = e => { e.preventDefault(); e.stopPropagation(); if (slides) { show(k, 'all'); return; } setTopBars(); units[k].scrollIntoView({ behavior: motion() ? 'smooth' : 'auto' }); };
+      const to = units[k];   // not its index: blank pages added in class move it
+      const go = e => { e.preventDefault(); e.stopPropagation(); if (slides) { show(units.indexOf(to), 'all'); return; } setTopBars(); to.scrollIntoView({ behavior: motion() ? 'smooth' : 'auto' }); };
       el.onclick = go; el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') go(e); };
     });
   }
@@ -647,7 +662,7 @@
     Ink.attach(units);
     Feedback.attach(units.filter(u => !u.classList.contains('wb') && !u.classList.contains('chopen')), c ? { n: c.n, title: c.title } : { n: 0, title: '' }, unitPlace);
     const last = chap.querySelector('.nextprev') || units[units.length - 1];   // the end of the notes, also while the references are hidden
-    if (last && s && s.ready) {
+    if (last && s && s.ready && notShown !== s.pid) {
       const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting && !slides) { Progress.mark('read', s.pid); io.disconnect(); } }), { threshold: 0.3 });
       io.observe(last);
     }
@@ -677,7 +692,7 @@
       if (cite) nodes[0].querySelector('ol.refs').after(cite);
       nodes.forEach(u => { u._away = false; });
       stub.replaceWith(...nodes);
-      mathReady().then(mj => mj.typesetPromise(nodes)).then(() => { nodes.forEach(markLongMath); Ink.redrawAll(); }).catch(() => {});
+      mathReady().then(mj => mj.typesetPromise(nodes)).then(() => { nodes.forEach(markLongMath); nodes.forEach(redrawIn); Ink.redrawAll(); }).catch(() => {});
     } else {
       if (away[h]) return;
       const nodes = []; let on = false;
@@ -950,7 +965,7 @@
     if ($('oDrawer').classList.contains('open')) $('oList').querySelectorAll('.odi').forEach(b => b.classList.toggle('cur', +b.dataset.k === cur));
     $('spk').innerHTML = '<b>Speaker notes · </b>' + ((u.querySelector('.speaker') || {}).innerHTML || '—');
     try { sessionStorage.setItem('slide-' + lecN, String(cur)); } catch (e) { /* ignore */ }
-    if (cur === units.length - 1 && sec && sec.ready) Progress.mark('read', sec.pid);
+    if (cur === units.length - 1 && sec && sec.ready && notShown !== sec.pid) Progress.mark('read', sec.pid);
     onSlide(u); fitSlide(u); if (u.dataset.fit !== '100') onSlide(u);
     u.querySelectorAll('img').forEach(im => { if (!im.complete) im.addEventListener('load', () => { if (units[cur] === u) { fitSlide(u); onSlide(u); } }, { once: true }); });
     [160, 700].forEach(ms => setTimeout(() => { if (slides && units[cur] === u && (ms === 160 || over(u))) { const f = u.dataset.fit; fitSlide(u); if (u.dataset.fit !== f) onSlide(u); } }, ms));   // widgets that size themselves a moment later
@@ -1269,9 +1284,10 @@
     root.classList.toggle('print-no-ink', !$('pInk').checked);
     root.classList.toggle('print-no-code', !$('pCode').checked);
     root.classList.toggle('print-solutions', $('pSol').checked);
-    const wasSlides = slides;
+    const wasSlides = slides, wasTheme = root.dataset.theme;
+    root.dataset.theme = 'light';   // paper is white, also when the page is dark
     if (kind === 'slides') { root.classList.add('slides'); slides = true; units.forEach(u => u.classList.add('cur')); }
-    else { root.classList.remove('slides'); }
+    else { root.classList.remove('slides'); slides = false; }   // also for the ink: the notes print with the marks made in the notes
     document.querySelectorAll('.reveal-target').forEach(t => t.classList.add('was-' + (t.classList.contains('revealed') ? 'open' : 'closed'), 'revealed'));
     const pageStyle = document.createElement('style');
     // slides: a 16:9 page the size of one slide (960 x 540 CSS px) with no margin, so the slide fills it and the
@@ -1372,6 +1388,7 @@
       root.classList.remove('printing', 'print-margins', 'print-side', 'print-slides', 'print-flow', 'print-blocks', 'print-no-ink', 'print-no-code', 'print-solutions');
       document.querySelectorAll('.reveal-target').forEach(t => { if (t.classList.contains('was-closed')) t.classList.remove('revealed'); t.classList.remove('was-open', 'was-closed'); });
       pageStyle.remove(); document.title = wasTitle;
+      if (wasTheme) root.dataset.theme = wasTheme; else delete root.dataset.theme;
       slides = wasSlides; root.classList.toggle('slides', slides);
       if (slides) show(cur, 'keep'); else units.forEach(u => u.classList.remove('cur'));
       requestAnimationFrame(() => { redrawIn($('chap')); Ink.redrawAll(); });
@@ -1770,7 +1787,7 @@
           const html = await fetchSection(s), m = parseMeta(html);
           const d = new DOMParser().parseFromString(html, 'text/html');
           d.querySelectorAll('.unit').forEach((u, k) => {
-            u.querySelectorAll('[data-widget]').forEach(w => { if (!/^(predict|poll|logos)$/.test(w.dataset.widget)) out.sims.push({ sec: s, id: u.dataset.id, title: w.dataset.title || u.dataset.title || 'Interactive' }); });
+            u.querySelectorAll('[data-widget]').forEach(w => { if (!/^(predict|poll|logos)$/.test(w.dataset.widget)) out.sims.push({ sec: s, kind: Object.keys(HIDES).find(h => HIDES[h].is(u)), id: u.dataset.id, title: w.dataset.title || u.dataset.title || 'Interactive' }); });
             u.querySelectorAll('.speaker, script').forEach(x => x.remove());
             out.units.push({ sec: s, k, kind: Object.keys(HIDES).find(h => HIDES[h].is(u)), id: u.dataset.id, title: u.dataset.title || '', text: u.textContent.replace(/\\class\{[^}]*\}\{([^}]*)\}/g, '$1').replace(/\s+/g, ' ').trim() });
           });
@@ -1802,9 +1819,7 @@
   }
   const termSecs = g => g.defs.flatMap(d => d.secs), termText = g => g.defs.map(d => d.d).join(' ');
   function jumpTo(s, unitId) {
-    try { if (unitId) sessionStorage.setItem('jump', unitId); } catch (e) { /* ignore */ }
-    if (lecN === s.pid && !slides) { const u = units.find(x => x.dataset.id === unitId); if (u) { setTopBars(); u.scrollIntoView(); } try { sessionStorage.removeItem('jump'); } catch (e) { /* ignore */ } }
-    location.hash = secHash(s);
+    location.hash = secHash(s) + (unitId ? '/' + unitId : '');   // the router opens the unit, as for a link in a comment
   }
 
   /* ===== search ===== */
@@ -1820,9 +1835,11 @@
       return Object.assign({ score: words.reduce((a, w) => a + (r.title.toLowerCase().includes(w) ? 5 : 1), 0) }, r);
     }).filter(Boolean).sort((a, b) => b.score - a.score).slice(0, 25);
     sel = 0;
+    const hits = new RegExp('(' + words.slice().sort((a, b) => b.length - a.length).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'ig');
     box.innerHTML = results.length ? results.map((r, i) => {
       const t = r.text, p = Math.max(0, t.toLowerCase().indexOf(words[0])), snip = (p > 40 ? '…' : '') + t.slice(Math.max(0, p - 40), p + 110) + '…';
-      const mark = x => words.reduce((h, w) => h.replace(new RegExp('(' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig'), '<mark>$1</mark>'), esc(x));
+      // all words at once, on the plain text: one after another they would also match inside the <mark> tags of the word before
+      const mark = x => x.split(hits).map((part, k) => (k % 2 ? `<mark>${esc(part)}</mark>` : esc(part))).join('');
       return `<a href="${secHash(r.sec)}" data-i="${i}" class="${i === 0 ? 'sel' : ''}"><b>${mark(r.title)}</b><small>${esc(r.where || r.sec.pid + ' ' + r.sec.title)} · ${mark(snip)}</small></a>`;
     }).join('') : '<div class="search-empty">No matches.</div>';
     box.querySelectorAll('a').forEach(a => (a.onclick = e => { e.preventDefault(); go(results[+a.dataset.i]); }));
@@ -1833,15 +1850,17 @@
     if (r.k === -1) { $('glossFind').value = r.title.replace(/ \(glossary\)$/, ''); if (view === 'glossary') renderGlossary(); else location.hash = '#glossary'; return; }   // opens on that term
     jumpTo(r.sec, r.id);
   }
-  function openSearch() { $('search').hidden = false; $('searchIn').value = ''; runSearch(''); $('searchIn').focus(); buildIndex(); }   // focus at once: iPhones open the keyboard only during the tap itself
-  function closeSearch() { $('search').hidden = true; }
+  let searchFrom = null;   // what had the focus before the search box opened
+  function openSearch() { if ($('search').hidden) searchFrom = document.activeElement; $('search').hidden = false; $('searchIn').value = ''; runSearch(''); $('searchIn').focus(); buildIndex(); }   // focus at once: iPhones open the keyboard only during the tap itself
+  function closeSearch() { $('search').hidden = true; if (searchFrom && searchFrom.isConnected) searchFrom.focus({ preventScroll: true }); searchFrom = null; }
+  // while the search box is open its keys stay in it: Escape closes it from anywhere inside, and Space on a result does not turn the slide behind it
+  $('search').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); closeSearch(); } });
   $('searchBtn').onclick = openSearch;
   $('search').addEventListener('click', e => { if (e.target === $('search')) closeSearch(); });
   $('searchIn').addEventListener('input', e => runSearch(e.target.value));
   $('searchIn').addEventListener('keydown', e => {
     const as = [...$('searchRes').querySelectorAll('a')];
-    if (e.key === 'Escape') closeSearch();
-    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, Math.min(as.length - 1, sel + (e.key === 'ArrowDown' ? 1 : -1))); as.forEach((a, i) => a.classList.toggle('sel', i === sel)); }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, Math.min(as.length - 1, sel + (e.key === 'ArrowDown' ? 1 : -1))); as.forEach((a, i) => a.classList.toggle('sel', i === sel)); }
     else if (e.key === 'Enter') { e.preventDefault(); go(results[sel]); }
   });
 
@@ -1923,8 +1942,9 @@
     const pool = [];
     await Promise.all(secs.map(s => fetchSection(s).then(html => {
       const t = document.createElement('template'); t.innerHTML = html;
-      t.content.querySelectorAll('.practice > .pq').forEach((q, k) => { const it = Practice.parse(q); it.src = `${s.pid} ${s.short || s.title}`; it.order = [s.ch.n, s.n, k]; pool.push(it); });
+      t.content.querySelectorAll('.practice > .pq').forEach((q, k) => { const it = Practice.parse(q); it.src = `${s.pid} ${s.short || s.title}`; it.key = `review-${n}:${s.slug || s.pid}:${k}`; it.order = [s.ch.n, s.n, k]; pool.push(it); });
     }).catch(() => {})));
+    if (location.hash !== '#review-' + n) return;   // another part, or another page, was opened meanwhile
     if (!pool.length) { box.innerHTML = `<p class="sub">No section in this part has practice questions yet.</p>`; return; }
     const nSec = new Set(pool.map(it => it.src)).size;
     const draw = () => {
@@ -2078,7 +2098,7 @@
     }
     paint();
   }
-  let playInst = null, playSlug = null, playToken = 0, playSaveT = 0;
+  let playInst = null, playSlug = null, playQuery = '', playToken = 0, playSaveT = 0;
   const baseTitle = document.title;
   let playMount = null, playTut = null;   // playMount: the copy of the lab on screen { el, inst, state }; playTut: the tutorial under it (js/play/tutorial.js)
   function closePlay() {
@@ -2104,8 +2124,8 @@
     [...about.querySelectorAll('h2')].forEach(h => { const d = document.createElement('details'), s = document.createElement('summary'); s.textContent = h.textContent; h.before(d); let n = h.nextSibling; h.remove(); d.append(s); while (n && n.nodeName !== 'H2') { const x = n.nextSibling; d.append(n); n = x; } });
   }
   async function renderPlay(slug, query) {
-    if (playSlug === slug && playInst) return;   // only the settings in the link changed (written by the lab itself)
-    closePlay();
+    if (playSlug === slug && playInst && query === playQuery) return;   // a lab writes its own settings into the address without coming here; a pasted link does
+    closePlay(); playQuery = query;
     const tok = playToken;
     await loadPlayCatalog();
     const c = (window.PG_CATALOG || []).find(x => x.slug === slug);
@@ -2201,7 +2221,7 @@
 
   async function renderLab() {
     const idx = await buildIndex();
-    $('labList').innerHTML = byChapter(idx.sims, mine => '<div class="simlist">' + mine.map((x, i) => `<a href="${secHash(x.sec)}" data-sec="${esc(x.sec.pid)}" data-u="${esc(x.id)}"><b>${esc(x.title)}</b><span>${esc(x.sec.pid)} ${esc(x.sec.title)}</span></a>`).join('') + '</div>') || '<p class="sub">No interactives yet.</p>';
+    $('labList').innerHTML = byChapter(idx.sims.filter(x => !x.kind || shown[x.kind]), mine => '<div class="simlist">' + mine.map((x, i) => `<a href="${secHash(x.sec)}" data-sec="${esc(x.sec.pid)}" data-u="${esc(x.id)}"><b>${esc(x.title)}</b><span>${esc(x.sec.pid)} ${esc(x.sec.title)}</span></a>`).join('') + '</div>') || '<p class="sub">No interactives yet.</p>';
     $('labList').querySelectorAll('a[data-u]').forEach(a => (a.onclick = e => { e.preventDefault(); jumpTo(READY.find(s => s.pid === a.dataset.sec), a.dataset.u); }));
   }
 
@@ -2275,7 +2295,15 @@
   const SHAPES_ICON = 'M3 3H13V13H3zM16.500 9.600A6 6 0 119.600 16.500';   // a square with a circle behind it, as in index.html
   const toolOf = k => (k === 'er' ? 'eraser' : k), styleBtn = k => q2(k === 'er' || k === 'laser' || k === 'shape' ? k : k === 'hl' ? 'hlst' : 'penst');   // the pen and the pencil share one color button
   /* ===== pen tools (their buttons are in the pill below, the same in the notes and the slides) ===== */
-  Ink.init([], { mode: () => (slides ? 'slides' : 'notes'), onChange: syncDock, onSelect: (info, at) => selBar(info, at), onFlip: t => toast(t === 'eraser' ? 'Eraser. Double-tap again to go back' : INKS[t].name, 1600) });
+  Ink.init([], { mode: () => (slides ? 'slides' : 'notes'), onChange: syncDock, onSelect: (info, at) => selBar(info, at), onFlip: t => toast(t === 'eraser' ? 'Eraser. Double-tap again to go back' : INKS[t].name, 1600),
+    onFull: () => toast('This browser has no more room for ink: new marks will be gone when the page closes. Print or save them, or clear ink you no longer need.', 12000),
+    // undo or redo changed a mark somewhere else in this section: go there, so that the change is seen
+    onStep: u => {
+      const i = units.indexOf(u);
+      if (i < 0) return;
+      if (slides) { if (i !== cur) show(i, 'all'); }
+      else { const r = u.getBoundingClientRect(); if (r.bottom < 60 || r.top > innerHeight - 60) u.scrollIntoView({ block: 'nearest' }); }
+    } });
   function syncDock() {
     syncPill();
     if (Ink.tool === 'pen' || Ink.tool === 'pencil') penTip();
@@ -2662,7 +2690,8 @@
     if (tgt && tgt.closest && tgt.closest('input, textarea, select, [contenteditable]')) return;
     if (e.altKey) return;
     const k = e.key;
-    if (k === ' ' && tgt && tgt.closest && tgt.closest('.pswitch')) return;   // Space flips the switch, not the slide
+    // Space on a control reached with the keyboard presses it, not the next slide; after a mouse click on a button Space still turns the slide
+    if (k === ' ' && tgt && tgt.closest && tgt.closest('.pswitch, button:focus-visible, [role=button]:focus-visible, [role=link]:focus-visible, summary:focus-visible, audio, video')) return;
     if (k === '/' && !e.metaKey && !e.ctrlKey) { e.preventDefault(); openSearch(); return; }
     if ((k === 'r' || k === 'R') && !e.metaKey && !e.ctrlKey && $('search').hidden) { e.preventDefault(); snip(); return; }   // on every page
     if (view !== 'lecture') return;
