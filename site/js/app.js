@@ -222,7 +222,7 @@
     if (PAGE_FB[v]) Feedback.attachPage(v === 'home' ? document.querySelector('#v-home .home-brand > div') : document.querySelector('#v-' + v + ' .page'), { id: 'page:' + v, title: PAGE_FB[v] });
     if (v !== 'lecture') window.scrollTo(0, 0);
   }
-  const PAGE_FB = { home: 'Home page', playgrounds: 'Playgrounds', lab: 'Interactives', glossary: 'Glossary', references: 'References', resources: 'Resources', icons: 'Icons', design: 'Design', license: 'License and credits', guide: 'Authoring guide' };
+  const PAGE_FB = { home: 'Home page', playgrounds: 'Playgrounds', lab: 'Interactives', glossary: 'Glossary', references: 'References', resources: 'Resources', icons: 'Icons', design: 'Make it yours', license: 'License and credits', guide: 'Authoring guide' };
   const feedbackChapters = () => CHAPTERS.filter(c => c.n).map(c => ({ n: c.n, title: c.title, file: c.readySecs.length > 0 }));
   window.addEventListener('hashchange', route);
   const navCh = document.querySelector('[data-nav="lecture"]');
