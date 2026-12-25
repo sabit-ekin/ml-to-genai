@@ -129,7 +129,7 @@
       <p class="ex-ans">The true language: loss 0.568 nats per token, perplexity 1.765. Seeing one word less costs \(2 \ln 2 = 1.386\) nats on this sentence.</p>
     </div>
   </div>
-  <p class="notes-only">The sum of the losses is \(-\ln\) of the probability of the whole sentence, so the two ways of computing it agree. The difference between the two models is exactly \(2 \ln 2\), one \(\ln 2\) for each word after "the": the bigram model halves those two probabilities, because half of all "the"s in the language are followed by a place.</p>
+  <p class="notes-only ans">The sum of the losses is \(-\ln\) of the probability of the whole sentence, so the two ways of computing it agree. The difference between the two models is exactly \(2 \ln 2\), one \(\ln 2\) for each word after "the": the bigram model halves those two probabilities, because half of all "the"s in the language are followed by a place.</p>
   <div class="speaker">Do the true column on the board: three logs. The bigram column is a one-line change.</div>
 </section>
 
@@ -213,7 +213,7 @@
       <p class="ex-ans">The rule matches both papers to within 1 %. Llama 3 used about 120 times the compute of GPT-3.</p>
     </div>
   </div>
-  <p class="notes-only">Meta's model card for Llama 3.1 reports 30.84 million H100 GPU-hours for the 405B model, a little more than the estimate, which counts only the main pretraining run at its measured speed; restarts after hardware failures, the long-context and annealing stages and evaluation add more. The paper reports 380 to 430 trillion FLOPs per second per GPU during pretraining, 38 % to 43 % of the GPU's peak. With up to 16,384 GPUs working at once, the 26 million GPU-hours become a few months.</p>
+  <p class="notes-only ans">Meta's model card for Llama 3.1 reports 30.84 million H100 GPU-hours for the 405B model, a little more than the estimate, which counts only the main pretraining run at its measured speed; restarts after hardware failures, the long-context and annealing stages and evaluation add more. The paper reports 380 to 430 trillion FLOPs per second per GPU during pretraining, 38 % to 43 % of the GPU's peak. With up to 16,384 GPUs working at once, the 26 million GPU-hours become a few months.</p>
   <div class="speaker">Do GPT-3 on the board: 6 times 1.75 times 3 is 31.5, and the powers of ten.</div>
 </section>
 

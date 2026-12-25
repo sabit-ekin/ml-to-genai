@@ -97,7 +97,7 @@
     </ol>
     <p class="ex-ans">One bad reading moves the MSE answer by 13 °C and the MAE answer by 0.05 °C.</p></div>
   </div>
-  <p class="notes-only">No reading was anywhere near 33 °C. The squared loss picks it anyway, because an error of 65 would cost \(65^2 = 4225\), and it pays to be wrong by 13 on four readings to make that one smaller. This is a reason to look at the data before choosing the loss: if a glitch is an error of the sensor, remove it or use a robust loss; if 85 °C can really happen, the squared loss is telling you something you should hear.</p>
+  <p class="notes-only ans">No reading was anywhere near 33 °C. The squared loss picks it anyway, because an error of 65 would cost \(65^2 = 4225\), and it pays to be wrong by 13 on four readings to make that one smaller. This is a reason to look at the data before choosing the loss: if a glitch is an error of the sensor, remove it or use a robust loss; if 85 °C can really happen, the squared loss is telling you something you should hear.</p>
   <div class="speaker">Let the class guess the MSE answer first. Most say "a bit above 20". Then compute 33.</div>
 </section>
 <section class="unit" data-id="c06-s04-huber" data-title="Huber loss">

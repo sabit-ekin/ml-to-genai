@@ -180,7 +180,7 @@
       <li><span>Normalize: \(P(\text{No}\mid\text{day}) = 0.2250 / (0.2250 + 0.0167) = 0.931\).</span></li>
     </ol><p class="ex-ans">Predict No, with posterior 0.931.</p></div>
   </div>
-  <p class="notes-only">The two scores are not probabilities: they leave out the evidence \(P(\text{Sunny}, \text{Strong})\). Dividing each by their sum puts it back, so the posteriors are 0.931 for No and 0.069 for Yes. Notice what the naive assumption did: there are only two sunny and windy days in the table (days 2 and 9), both No, too few to estimate \(P(\text{Sunny}, \text{Strong}\mid c)\) directly. The product of two one-feature shares uses all ten days instead.</p>
+  <p class="notes-only ans">The two scores are not probabilities: they leave out the evidence \(P(\text{Sunny}, \text{Strong})\). Dividing each by their sum puts it back, so the posteriors are 0.931 for No and 0.069 for Yes. Notice what the naive assumption did: there are only two sunny and windy days in the table (days 2 and 9), both No, too few to estimate \(P(\text{Sunny}, \text{Strong}\mid c)\) directly. The product of two one-feature shares uses all ten days instead.</p>
   <div class="speaker">Work it on the board one step per click. Then ask: what if the day were Overcast? The No class has never seen an overcast day. That is the next slide.</div>
 </section>
 <section class="unit" data-id="c04-s11-walk" data-title="Explainer: the table step by step">

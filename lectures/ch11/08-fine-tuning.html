@@ -131,7 +131,7 @@
       <p class="ex-ans">With the mask the loss is 0.364 and all of it comes from the answer. Without the mask, 91 % of the loss would come from predicting users' questions instead of good answers.</p>
     </div>
   </div>
-  <p class="notes-only">The first token of a question is very hard to predict (anyone can ask anything), so it dominates an unmasked loss. Masking is a one-line change in practice: the training libraries set the label of each prompt token to a value the loss ignores.</p>
+  <p class="notes-only">The first token of a question is very hard to predict (anyone can ask anything)<span class="ans">, so it dominates an unmasked loss</span>. Masking is a one-line change in practice: the training libraries set the label of each prompt token to a value the loss ignores.</p>
   <div class="speaker">Do the three answer logs on the board. Then ask: which single token would dominate without the mask? "Capital", at 6.2 nats.</div>
 </section>
 
@@ -186,7 +186,7 @@
       <p class="ex-ans">1,120 GB for full fine-tuning, 140 GB with LoRA, 35 GB with QLoRA. The small LoRA matrices add almost nothing.</p>
     </div>
   </div>
-  <p class="notes-only">The 4-bit number explains the headline of the QLoRA paper: a 65-billion-parameter model needs about \(65 \cdot 10^{9} \cdot 0.5\) bytes = 32.5 GB for its weights, so it can be fine-tuned on a single 48 GB GPU.</p>
+  <p class="notes-only ans">The 4-bit number explains the headline of the QLoRA paper: a 65-billion-parameter model needs about \(65 \cdot 10^{9} \cdot 0.5\) bytes = 32.5 GB for its weights, so it can be fine-tuned on a single 48 GB GPU.</p>
 </section>
 
 <section class="unit" data-id="c11-s08-lora" data-title="LoRA">
@@ -308,7 +308,7 @@
       <p class="ex-ans">The loss fell from 0.693 to 0.513: the policy raised the chosen answer and lowered the rejected one relative to the reference.</p>
     </div>
   </div>
-  <p class="notes-only">The gradient of the loss is weighted by \(\sigma(-\text{margin}) = 0.401\) here: pairs the policy already orders correctly by a wide margin get small updates, and pairs it orders wrongly get large ones, like the reward-model loss. The implicit rewards \(\beta \cdot\) log-ratio are 0.2 and \(-0.2\).</p>
+  <p class="notes-only ans">The gradient of the loss is weighted by \(\sigma(-\text{margin}) = 0.401\) here: pairs the policy already orders correctly by a wide margin get small updates, and pairs it orders wrongly get large ones, like the reward-model loss. The implicit rewards \(\beta \cdot\) log-ratio are 0.2 and \(-0.2\).</p>
 </section>
 
 <section class="unit" data-id="c11-s08-rlaif" data-title="RLAIF">
