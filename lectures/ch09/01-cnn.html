@@ -76,6 +76,7 @@
     <li class="f"><b>Nothing carries over.</b> A cat in the top-left corner and the same cat in the bottom-right use different weights.</li>
   </ul>
   <p class="f">The fix: look at small patches, and use the <b>same</b> weights on every patch.</p>
+  <figure class="f"><div data-widget="c9fig" data-fig="shuffle"></div><figcaption>A 6, and the same pixels in a shuffled order. If every image is shuffled the same way, a dense layer loses nothing. That shows it never used the picture as a picture.</figcaption></figure>
   <p class="notes-only">Recall the count from 6.2: a dense layer with \(n_{\ell-1}\) inputs and \(n_\ell\) neurons holds \(n_\ell\, n_{\ell-1}\) weights and \(n_\ell\) biases. For the 28 × 28 digit images of 6.2 that was manageable: 784 inputs and 128 neurons give 100,480 parameters. Images from a camera are a different scale. With 150,528 inputs, a first layer of only 1,000 neurons needs 150,529,000 parameters, more than many complete modern image networks, and it would need a matching amount of data to avoid overfitting (4.12).</p>
   <p class="notes-only">The second and third problems are about structure. In a photograph, neighboring pixels are strongly related: together they form edges, corners and textures. And an object means the same thing wherever it appears. A dense layer has no way to use either fact: it treats pixel (10, 10) and its neighbor (10, 11) as unrelated inputs. Its weights are tied to absolute pixel positions, so what it learns about an edge at one location tells it nothing about the same edge elsewhere. A convolutional layer builds both facts in: each output looks only at a small neighborhood, and the same small set of weights is used at every position.</p>
   <div class="tw notes-only"><table class="tbl">
@@ -243,6 +244,13 @@
   <p class="notes-only">Without padding, border pixels are covered by fewer windows than central pixels, so information near the edges is used less, and every layer trims \(k - 1\) cells from each axis. Zero padding fixes both at the cost of introducing artificial zeros at the border. Try both sliders in the simulation above and compare the size it reports with the formula.</p>
   <div class="speaker">Go back to the simulation for one minute: stride 2 with padding 0 gives 7, with padding 1 gives 8. Have the class compute both before you move the sliders.</div>
 </section>
+<section class="unit" data-id="c09-s01-visits" data-title="Playground: which cells does the filter visit?">
+  <h3 class="sub">Which cells does the filter visit?</h3>
+  <div class="bench" data-widget="c9stride" data-title="Playground · Stride and padding, cell by cell"></div>
+  <p class="notes-only">The shade of a cell shows how many windows read it. With a 3 × 3 kernel and stride 1, a corner cell is read once and a central cell nine times. One ring of padding raises the corner to four. That is the "border pixels are used less" effect from above, in numbers.</p>
+  <p class="notes-only">Two settings lose data without any warning. Set the input to 8, the kernel to 3 and the stride to 2: the last row and column never fit under a window, and the floor in the formula hides it. Set the kernel to 1 and the stride to 2: three quarters of the cells are skipped. A crossed cell could hold a crack in a weld or a tumor, and the network would never know.</p>
+  <div class="speaker">Ask for the output size before each change. Then set n = 8, k = 3, s = 2 and ask what the crosses mean.</div>
+</section>
 <section class="unit" data-id="c09-s01-channels" data-title="Channels and parameter sharing">
   <h3 class="sub">Channels, filter banks and parameter sharing</h3>
   <ul>
@@ -251,6 +259,7 @@
   </ul>
   <div class="eq f">$$ \text{parameters of a conv layer} \;=\; \underbrace{(k \cdot k \cdot C_\text{in}}_{\text{weights of one filter}} + \underbrace{1}_{\text{bias}}) \cdot C_\text{out} $$</div>
   <p class="f">16 filters of 3 × 3 on a color image: \((3\cdot 3\cdot 3 + 1)\cdot 16 = 448\) parameters, <b>whatever the image size</b>.</p>
+  <figure class="f"><div data-widget="c9fig" data-fig="bank"></div><figcaption>Every filter reads all three input channels and writes one map.</figcaption></figure>
   <figure class="notes-only">
     <svg class="fig" viewBox="0 0 660 200" role="img" aria-label="Left: a dense layer connects each of 5 inputs to each of 3 outputs with 15 different weights. Right: a convolution with a kernel of size 3 connects each output to 3 neighboring inputs and reuses the same 3 weights.">
       <line x1="40" y1="57" x2="95" y2="143" style="stroke:var(--gray);stroke-width:1.2"/><line x1="95" y1="57" x2="95" y2="143" style="stroke:var(--gray);stroke-width:1.2"/><line x1="150" y1="57" x2="95" y2="143" style="stroke:var(--gray);stroke-width:1.2"/><line x1="205" y1="57" x2="95" y2="143" style="stroke:var(--gray);stroke-width:1.2"/><line x1="260" y1="57" x2="95" y2="143" style="stroke:var(--gray);stroke-width:1.2"/><line x1="40" y1="57" x2="150" y2="143" style="stroke:var(--gray);stroke-width:1.2"/><line x1="95" y1="57" x2="150" y2="143" style="stroke:var(--gray);stroke-width:1.2"/><line x1="150" y1="57" x2="150" y2="143" style="stroke:var(--gray);stroke-width:1.2"/><line x1="205" y1="57" x2="150" y2="143" style="stroke:var(--gray);stroke-width:1.2"/><line x1="260" y1="57" x2="150" y2="143" style="stroke:var(--gray);stroke-width:1.2"/><line x1="40" y1="57" x2="205" y2="143" style="stroke:var(--gray);stroke-width:1.2"/><line x1="95" y1="57" x2="205" y2="143" style="stroke:var(--gray);stroke-width:1.2"/><line x1="150" y1="57" x2="205" y2="143" style="stroke:var(--gray);stroke-width:1.2"/><line x1="205" y1="57" x2="205" y2="143" style="stroke:var(--gray);stroke-width:1.2"/><line x1="260" y1="57" x2="205" y2="143" style="stroke:var(--gray);stroke-width:1.2"/><circle cx="40" cy="44" r="13" style="fill:var(--surface);stroke:var(--ink);stroke-width:1.6"/><text x="40" y="49" text-anchor="middle" style="fill:var(--ink)">a1</text><circle cx="95" cy="44" r="13" style="fill:var(--surface);stroke:var(--ink);stroke-width:1.6"/><text x="95" y="49" text-anchor="middle" style="fill:var(--ink)">a2</text><circle cx="150" cy="44" r="13" style="fill:var(--surface);stroke:var(--ink);stroke-width:1.6"/><text x="150" y="49" text-anchor="middle" style="fill:var(--ink)">a3</text><circle cx="205" cy="44" r="13" style="fill:var(--surface);stroke:var(--ink);stroke-width:1.6"/><text x="205" y="49" text-anchor="middle" style="fill:var(--ink)">a4</text><circle cx="260" cy="44" r="13" style="fill:var(--surface);stroke:var(--ink);stroke-width:1.6"/><text x="260" y="49" text-anchor="middle" style="fill:var(--ink)">a5</text><circle cx="95" cy="156" r="13" style="fill:var(--surface);stroke:var(--ink);stroke-width:1.6"/><text x="95" y="161" text-anchor="middle" style="fill:var(--ink)">z1</text><circle cx="150" cy="156" r="13" style="fill:var(--surface);stroke:var(--ink);stroke-width:1.6"/><text x="150" y="161" text-anchor="middle" style="fill:var(--ink)">z2</text><circle cx="205" cy="156" r="13" style="fill:var(--surface);stroke:var(--ink);stroke-width:1.6"/><text x="205" y="161" text-anchor="middle" style="fill:var(--ink)">z3</text>
@@ -265,6 +274,19 @@
   <p class="notes-only">The saving is large. Take a 32 × 32 color image and the 16 filters above with padding 1. The input has \(32\cdot 32\cdot 3 = 3{,}072\) values and the output has \(32\cdot 32\cdot 16 = 16{,}384\). A dense layer between them would need \(3{,}072\cdot 16{,}384 + 16{,}384 = 50{,}348{,}032\) parameters. The convolution needs 448, about 112,000 times fewer, and it would still need 448 for an image ten times larger. Fewer parameters means less data needed and less overfitting (4.12). The price is an assumption: that the same local patterns are useful everywhere in the image. For natural images that assumption is very good.</p>
   <aside class="aside"><b>Cost is not only parameters.</b> The 448 weights are used at every one of the 1,024 positions, so a forward pass still does about \(432 \cdot 1{,}024 \approx 442{,}000\) multiplications for this layer. Convolutions are cheap to store and comparatively expensive to compute.</aside>
   <div class="speaker">Ask: how many parameters if the image is 1,000 by 1,000 instead? Still 448. Then ask the same for a dense layer. The contrast is the point of the slide.</div>
+</section>
+<section class="unit" data-id="c09-s01-camera" data-title="Worked example: a camera on a production line">
+  <h3 class="sub">Worked example: a camera on a production line</h3>
+  <div class="example" data-title="Size a first layer">
+    <div class="ex-prob"><p>An inspection camera takes 128 × 128 grayscale images. The first layer has 32 filters of 5 × 5 with stride 2 and padding 2. Find the output shape and the number of parameters. How many weights would a dense layer with the same output need?</p></div>
+    <div class="ex-sol"><ol class="ex-steps">
+      <li><span><b>Size:</b> \(\lfloor (128 + 4 - 5)/2 \rfloor + 1 = \lfloor 63.5 \rfloor + 1 = 64\). The output is 64 × 64 × 32, or 131,072 numbers.</span></li>
+      <li><span><b>Parameters:</b> grayscale means \(C_\text{in} = 1\), so \((5 \cdot 5 \cdot 1 + 1) \cdot 32 = 832\).</span></li>
+      <li><span><b>Dense:</b> \(128 \cdot 128 = 16{,}384\) inputs times 131,072 outputs is about 2.1 billion weights.</span></li>
+    </ol>
+    <p class="ex-ans">832 parameters instead of 2.1 billion. At 4 bytes each, that is 3.3 kB against 8.6 GB.</p></div>
+  </div>
+  <div class="speaker">Let the class do the size and the parameters alone. The memory comparison is what an engineer has to fit on the device.</div>
 </section>
 <section class="unit" data-id="c09-s01-pool" data-title="Pooling">
   <h3 class="sub">Pooling</h3>
@@ -313,6 +335,13 @@
   <p class="notes-only">This is why depth matters for images. To recognize an object, some unit must see all of it, and to keep kernels small that requires many layers or downsampling. It also explains a design choice you will meet below: three stacked 3 × 3 layers see the same 7 × 7 patch as one 7 × 7 layer but, with \(C\) channels in and out, use \(3\cdot 9\, C^2 = 27\,C^2\) weights instead of \(49\,C^2\), with two more activation functions in between.</p>
   <div class="speaker">Draw it in one dimension on the board: three outputs of a 3-wide kernel, then one cell on top of them, and count the input cells underneath: five.</div>
 </section>
+<section class="unit" data-id="c09-s01-field" data-title="Playground: build a receptive field">
+  <h3 class="sub">Build a receptive field</h3>
+  <div class="bench" data-widget="c9field" data-title="Playground · What does the top cell see?"></div>
+  <p class="notes-only">The picture shows one axis of the image. The orange cells at the bottom are the ones that can influence the single cell at the top. Add a 3-wide convolution and the view grows by 2. Add a pool and then the same convolution, and it grows by 4, because neighboring cells now sit two pixels apart.</p>
+  <p class="notes-only">Try to reach a view of at least 16 with as few weights as you can. Then press <b>Three 3 × 3</b>: the same 7 × 7 view as a single 7 × 7 filter, with 27 weights instead of 49 per pair of channels, and with two extra nonlinearities on the way. That trade is why small kernels took over.</p>
+  <div class="speaker">Challenge: reach 16 with the fewest layers. Then press LeNet and check it against the number on the last slide.</div>
+</section>
 <section class="unit" data-id="c09-s01-equiv" data-title="Equivariance and invariance">
   <h3 class="sub">Translation equivariance, and what invariance takes</h3>
   <ul>
@@ -325,6 +354,13 @@
   <p class="notes-only">Invariance needs a step that throws position away. Taking the maximum or the mean of a whole feature map (global pooling) does exactly that: the largest response is the same wherever it occurs. Local pooling does it a little: a shift of one pixel sometimes stays inside the same 2 × 2 window and sometimes crosses into the next one. In the test below, shifting an image by one pixel changes 5 of the 25 cells of a 2 × 2 max-pooled edge map. So it is more accurate to say that a convolutional network is built to be equivariant and is trained to be approximately invariant, helped by pooling and by training on shifted, flipped and cropped copies of the images (data augmentation, Chapter 8).</p>
   <p class="notes-only">Convolution is not equivariant to rotation or to a change of scale. A network trained only on upright digits does poorly on rotated ones unless the training data contains rotations.</p>
   <div class="speaker">Be strict about the words. Equivariant: the output moves with the input. Invariant: the output does not move. A sentence like "CNNs are translation invariant" is a common oversimplification; ask the class which component would make it true.</div>
+</section>
+<section class="unit" data-id="c09-s01-shift" data-title="Playground: shift the input">
+  <h3 class="sub">Shift the input: what moves, what stays?</h3>
+  <div class="bench" data-widget="c9shift" data-title="Playground · Equivariant or invariant?"></div>
+  <p class="notes-only">A bump slides along a row of 16 cells. The convolution output slides with it, one for one: that is equivariance. The largest value of that output is 4 wherever the bump is: that is invariance. The dense neuron was tuned to a bump at position 2, where it answers 11. Move the bump by one and the answer falls to 6; move it by three and it is 0.</p>
+  <p class="notes-only">Watch the row in the middle. A max pool of width 2 gives the same output for a bump at 2 and at 3, but a different one at 4. Local pooling hides some small shifts and passes others on. Only the global pool hides them all.</p>
+  <div class="speaker">Before each click ask: which rows will change? By the third click the class should be using the words equivariant and invariant correctly.</div>
 </section>
 <section class="unit" data-id="c09-s01-nets" data-title="Landmark architectures">
   <h3 class="sub">Four landmark architectures</h3>

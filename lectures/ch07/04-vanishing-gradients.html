@@ -209,6 +209,13 @@
   <p class="notes-only">Typical thresholds are between 0.5 and 5, and a good way to choose one is to log the gradient norm during a healthy stretch of training and set \(c\) somewhat above its usual value. Clipping then stays out of the way most of the time and acts only on the rare spike. Remember what it cannot do. It never makes a gradient larger, so it is no help against vanishing gradients, and because it scales every layer equally it does not fix a network whose layers receive wildly different amounts of signal. A variant clips each entry of the gradient to the interval \([-c, c]\) separately. That is simpler but changes the direction of the step, and clipping by norm is the usual choice.</p>
   <div class="speaker">Do the 30, minus 40 example aloud: norm 50, threshold 5, scale by one tenth. Stress the two limits: it never enlarges a gradient and it does not rebalance layers.</div>
 </section>
+<section class="unit" data-id="c07-s04-cliff" data-title="Clipping at a cliff">
+  <h3 class="sub">Clipping at a cliff</h3>
+  <div class="bench" data-widget="c7cliff" data-title="Playground · One bad step at the wall"></div>
+  <p class="notes-only">The curve is a slice through a loss surface with a steep wall, a shape that recurrent networks produce often. Gradient descent walks down the gentle slope without trouble. Then one step ends on the wall. The gradient there is several times larger than on the slope before it, and with the same learning rate the next step is several times longer: the point is thrown back and much of the progress is lost. Play it to the end and it happens again.</p>
+  <p class="notes-only">Clip at 0.25 and no step is longer than 0.25. The point now stays near the minimum. The price shows at the start: on the gentle slope the gradient is also above 0.25, so clipping slows down the healthy part of the run. A threshold a little above the usual gradient size avoids that.</p>
+  <div class="speaker">Play it without clipping and stop at the jump. Ask what a loss curve of this run would look like: a sudden spike. Then clip at 0.5 and at 0.25.</div>
+</section>
 <section class="unit" data-id="c07-s04-check" data-title="Check your understanding">
   <h3 class="sub">Check your understanding</h3>
   <div data-widget="poll" data-poll="c07-s04-q1" data-answer="2">

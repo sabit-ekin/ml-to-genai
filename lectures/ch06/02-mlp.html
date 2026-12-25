@@ -139,6 +139,14 @@
   <p class="notes-only">The trade is not free. Hand-made features carry human knowledge, so a model built on them can learn from little data and is usually easier to interpret. Learned features need many examples and much more computation, and what a hidden neuron responds to is often hard to explain. On small tables of well-understood measurements, the classical models of Chapter 4 are still hard to beat.</p>
   <div class="speaker">Write x₃ = (x₁ − x₂)² on the board and show that XOR becomes separable with it. Then ask: what is the equivalent hand-made feature for recognizing a face? Nobody can write it down, and that is the case for learning features.</div>
 </section>
+<section class="unit" data-id="c06-s02-fold" data-title="A layer bends space">
+  <h3 class="sub">A layer bends space</h3>
+  <div class="bench" data-widget="c6fold" data-title="Explainer · Watch one layer untangle two classes"></div>
+  <p class="notes-only">XOR has four points. Here is the same idea on two curved classes that no straight line can separate. The network is trained: two inputs, two tanh neurons, one output. Its hidden layer does three things to every point of the plane, and the explainer plays them one after the other. Multiplying by \(W\) turns and stretches the plane. Adding \(\mathbf{b}\) slides it. Neither can help, because straight lines stay straight and a tangled pair stays tangled. Then \(\tanh\) squeezes every coordinate into the range from \(-1\) to \(1\), and that step bends the plane.</p>
+  <p class="notes-only">In the last picture the output neuron does what a single neuron always does: it draws one straight line. Pull that line back through the layer and it is the curved boundary of the first picture. This is what "the hidden layer learns features" means geometrically. <b>The layer moves the points until a straight line is enough.</b> A deeper network repeats the move, layer after layer.</p>
+  <p class="notes-only">Try this: drag the slider slowly between "Shift" and "Squash" and follow one rose point at the tip of its arc. Then follow the gray grid: far from the center its lines pile up at the edges, which is the flat part of tanh, called saturation (Section 6.3).</p>
+  <div class="speaker">Before you play it, ask the class where they would put a straight line. Nobody can. Stop at "Shift" and ask again: still nobody. The answer changes only at the activation, which prepares Section 6.3.</div>
+</section>
 <section class="unit" data-id="c06-s02-notation" data-title="Notation for a layer">
   <h3 class="sub">Notation for a layer</h3>
   <p class="f">Number the layers \(\ell = 1, \dots, \class{sym-L}{L}\) and let layer \(\ell\) have \(\class{sym-n}{n_\ell}\) neurons. Layer 0 is the input: \(\class{sym-a}{\mathbf{a}}^{(0)} = \class{sym-x}{\mathbf{x}}\).</p>
@@ -163,6 +171,7 @@
     <tr><td>\(\mathbf{z}^{(\ell)}\)</td><td>pre-activations</td><td>\(n_\ell\)</td></tr>
     <tr><td>\(\mathbf{a}^{(\ell)}\)</td><td>activations, the layer's outputs</td><td>\(n_\ell\)</td></tr>
   </table>
+  <figure class="f"><div data-widget="c6fig" data-fig="shapes"></div><figcaption>A layer with 3 inputs and 4 neurons. Row 1 of \(W\) meets the whole input and gives entry 1 of \(\mathbf{z}\).</figcaption></figure>
   <p class="notes-only">Chapter 7 uses this notation unchanged, so it is worth fixing in memory. Layer \(\ell\) has \(n_\ell\) neurons. It receives the vector \(\mathbf{a}^{(\ell-1)}\) from the layer before, forms the <dfn>pre-activation</dfn> \(\mathbf{z}^{(\ell)}\), a weighted sum plus a bias for each of its neurons, and applies the activation function \(f\) to each entry to get its <dfn>activation</dfn> \(\mathbf{a}^{(\ell)}\). The superscript \((\ell)\) is a layer index, not a power. The function \(f\) can differ from layer to layer; in particular the output layer usually has its own (6.3).</p>
   <p class="notes-only">The shapes must chain. The matrix \(W^{(\ell)}\) has as many columns as the previous layer has neurons, so that the product \(W^{(\ell)}\mathbf{a}^{(\ell-1)}\) is defined, and as many rows as its own layer has neurons, so that the result has one entry per neuron. When code for a network fails, a mismatch between these shapes is the most common cause.</p>
   <aside class="aside"><b>Entry by entry.</b> \(z^{(\ell)}_j = \sum_k W^{(\ell)}_{jk}\, a^{(\ell-1)}_k + b^{(\ell)}_j\). The first index of a weight is the neuron it belongs to; the second is the input it multiplies.</aside>
@@ -178,6 +187,18 @@
   <p class="notes-only">A network is a formula with many parameters. Forward propagation, or a forward pass, is the act of evaluating that formula for a particular input. Data enters at the input layer and moves in one direction, which is where the name comes from. Using a trained network to make predictions is called <dfn>inference</dfn>, and it consists of forward passes and nothing else.</p>
   <p class="notes-only">During training, a forward pass is the first half of every step. It produces the prediction, the loss function (6.4) scores it, and a second pass in the opposite direction works out how each weight should change. That backward pass is the subject of 7.1. It relies on numbers computed on the way forward, so the forward pass matters even when the prediction itself is not what you are after.</p>
   <div class="speaker">Make the separation explicit: forward = evaluate, backward = differentiate, update = gradient descent. Today is only the first.</div>
+</section>
+<section class="unit" data-id="c06-s02-digit" data-title="Draw a digit, watch it read">
+  <h3 class="sub">Draw a digit, watch it read</h3>
+  <div class="bench" data-widget="c6digit" data-title="Playground · A forward pass you can draw"></div>
+  <p class="notes-only">This is a real trained network, small enough to see whole. The input is a picture of 8 × 8 pixels, so 64 numbers. A hidden layer of 12 ReLU neurons follows (ReLU, the rectified linear unit, is \(\max(0, z)\)), then an output layer of 10 neurons, one per digit, and a softmax turns the ten scores into probabilities (both functions are in Section 6.3). It was trained on 1,437 small images of handwritten digits and gets 95% of the 360 images it never saw right. Draw a digit and every number is computed again in your browser: \(64 \cdot 12 + 12 \cdot 10 = 888\) multiplications.</p>
+  <ul class="notes-only">
+    <li><b>Look inside.</b> Pick a hidden neuron, 1 to 12. The colors on the grid are its 64 weights. Few of them look like a stroke a person would name: the network only needs patterns that are useful together.</li>
+    <li><b>Break it.</b> Load the 3, then add the pixels that turn it into an 8. Watch which hidden neurons switch on and when the answer flips.</li>
+    <li><b>Move it.</b> Draw a digit small and in a corner. A network that looks at fixed pixels has a hard time with shifts, and convolutional networks (Section 9.1) are built to fix that.</li>
+    <li><b>Draw nonsense.</b> It still answers, sometimes with high probability. The outputs must sum to 1, and none of them means "I do not know" (Section 8.3).</li>
+  </ul>
+  <div class="speaker">Let a student draw on the screen. After two or three digits, draw a house or a smiley and ask what the network will say: it has to pick a digit. Then open neuron 1 and ask what it is looking for.</div>
 </section>
 <section class="unit" data-id="c06-s02-hand" data-title="A forward pass by hand">
   <h3 class="sub">A forward pass by hand</h3>
@@ -261,6 +282,13 @@
   <p class="notes-only">Here is a case you can check exactly. The "tent" function \(t(x) = 2\,\text{relu}(x) - 4\,\text{relu}(x - 0.5)\), with \(\text{relu}(z) = \max(0, z)\), takes two hidden units and folds the interval \([0, 1]\) in half. Applying it \(k\) times in a row uses \(2k\) units in \(k\) layers and produces a zig-zag with \(2^k\) straight pieces. A network with one hidden layer of \(H\) such units can only make \(H + 1\) pieces on a line, so it would need \(2^k - 1\) units to match.</p>
   <p class="notes-only">Ten units arranged in five layers do what would take 31 units in one layer, and the gap doubles with every layer added. This is one concrete reason that modern networks are deep. Depth also makes training harder, which is the subject of Chapter 7.</p>
   <div class="speaker">The tent-map example is the cleanest depth-versus-width result there is: each layer doubles the number of pieces. Draw one fold, then two, on the board.</div>
+</section>
+<section class="unit" data-id="c06-s02-tent" data-title="Folding: why depth pays">
+  <h3 class="sub">Folding: why depth pays</h3>
+  <div class="bench" data-widget="c6tent" data-title="Playground · Fold the line, layer by layer"></div>
+  <p class="notes-only">Think of folding a strip of paper. Fold it once and a single cut goes through two layers; fold it five times and one cut goes through 32. Each layer here folds the interval \([0, 1]\) in half, so whatever the next layer does happens in every copy at once. That is why the number of straight pieces doubles with each layer, while a single wide layer gains at most one piece per unit.</p>
+  <p class="notes-only">Add layers and compare the two bars. At one and two layers there is little or nothing to gain. At seven, 14 units do the work of 127. The example is built to favor depth, and most functions are not zig-zags, so do not read it as "deeper is always better". Read it as: some patterns that a deep network writes down cheaply are very expensive for a shallow one.</p>
+  <div class="speaker">Bring a strip of paper and fold it. Ask for the number of creases after five folds before you move the slider: 31 creases, 32 pieces.</div>
 </section>
 <section class="unit" data-id="c06-s02-uat" data-title="Universal approximation">
   <h3 class="sub">How much can one hidden layer represent?</h3>

@@ -59,6 +59,7 @@
 <section class="unit" data-id="c08-s02-puzzle" data-title="The puzzle">
   <h3 class="sub">The puzzle</h3>
   <p class="f">A standard image classifier has about 11 million weights. A standard small benchmark has 50,000 training images. That is more than 200 weights per example.</p>
+  <figure class="f"><div data-widget="c8fig" data-fig="puzzle"></div><figcaption>One training image and its share of the weights, drawn one square per weight.</figcaption></figure>
   <p class="f">Such networks reach zero training error. They can do so even when the labels are replaced by random ones, so they have the capacity to memorize.</p>
   <p class="f">Trained on the real labels, the same networks generalize well. The U-shaped curve of 4.12 says they should not.</p>
   <p class="notes-only">A model with more parameters than training examples is called <dfn>overparameterized</dfn>. The classical reading of 4.12 treats this as the far right of the U: enormous variance, useless predictions. The random-label experiment (Zhang and co-authors, 2017) made the tension sharp. A network that can fit pure noise has enough capacity to overfit anything, yet with real labels and the usual training procedure it does not behave like an overfitted model on test data.</p>
@@ -120,6 +121,18 @@
   <p class="notes-only">In the language of 4.12: bias falls steadily as features are added, as it always does. Variance rises toward the threshold, which is the classical part, and then it comes down again, which is the new part. The decomposition holds at every model size. What changes is the belief that variance is a monotone function of the number of parameters.</p>
   <p class="notes-only">The peak needs one more ingredient: a square \(\Phi\) with a tiny smallest singular value. Random features at \(p = n\) almost always have one, and the solution \(\Phi^{-1}\mathbf{y}\) multiplies the noise along that direction by its reciprocal. A well-conditioned square \(\Phi\) would interpolate without a sharp peak. The peak also needs noise to feed on. Lower the noise slider in the simulation and the peak shrinks. It also needs the freedom to produce huge weights, which is why any regularization flattens it.</p>
   <div class="speaker">Connect to linear algebra: at p = n the matrix Φ is square and nearly singular, so its inverse is huge and amplifies the label noise. The weight-norm tile in the simulation is that inverse at work.</div>
+</section>
+<section class="unit" data-id="c08-s02-fits" data-title="Three fits to the same points">
+  <h3 class="sub">Three fits to the same eight points</h3>
+  <figure class="f"><div data-widget="c8fig" data-fig="fits"></div><figcaption>Eight noisy samples of the dashed curve, fitted with \(p\) cosine features. The test error is the mean squared distance to the dashed curve.</figcaption></figure>
+  <ul>
+    <li class="f">\(p = 4\): too few weights to hit every point. Test error 0.008.</li>
+    <li class="f">\(p = 8 = n\): exactly one curve hits all eight, noise included. Test error 0.059, seven times larger.</li>
+    <li class="f">\(p = 200\): endless curves hit all eight. The smallest one stays calm. Test error 0.009.</li>
+  </ul>
+  <p class="notes-only">All three curves were computed for this figure, not sketched. The middle and right fits have the same training error, zero, and both pass through noise. What differs is the choice. At \(p = n\) there is none: only one curve goes through the eight points, and to hit them all it swings far from the truth in the gaps between them. At \(p = 200\) there are many curves to choose from, and the rule "take the smallest weights" picks one that hits every point without the wide swings.</p>
+  <p class="notes-only">Notice also what the picture does not say. The big model is not better than the small one here: 0.009 against 0.008. Double descent says that the error comes down again after the peak. Whether it ends below the first minimum depends on the problem.</p>
+  <div class="speaker">Cover the test errors and ask which of the three the class would trust. Then compare the middle and the right: same training error, very different curves.</div>
 </section>
 <section class="unit" data-id="c08-s02-minnorm" data-title="Why it comes down again">
   <h3 class="sub">Why it comes down again: the smallest solution</h3>

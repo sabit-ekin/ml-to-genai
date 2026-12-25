@@ -89,6 +89,7 @@
     <li class="f">Without shuffling, the same batches return in the same order. If the file is sorted by class, each batch contains a single class.</li>
     <li class="f">The last batch may be smaller. Keep it, or drop it if you need equal sizes.</li>
   </ul>
+  <figure class="f"><div data-widget="c7fig" data-fig="shuffle"></div><figcaption>Twelve samples of three classes, cut into batches of four.</figcaption></figure>
   <p class="notes-only">Section 7.2 showed that a mini-batch gradient is a good stand-in for the full gradient when the batch is a random sample of the data. Shuffling is how that randomness is produced in practice. Drawing the batches from a shuffled order, without replacement, has one advantage over drawing each batch independently: within an epoch no sample is skipped and none is used twice.</p>
   <p class="notes-only">To see what goes wrong without it, imagine 1,000 samples stored as 500 of class 0 followed by 500 of class 1, and a batch size of 100. Unshuffled, the first five batches of every epoch say "everything is class 0" and the next five say "everything is class 1". Each gradient points toward a network that predicts a single class, and the weights swing back and forth. After shuffling, every batch holds about half of each class and the gradients agree with the full gradient on average.</p>
   <p class="notes-only">Two practical notes. Fix the seed of the random generator when you want a run to be repeatable. And shuffle only the training set: the validation set is never used for updates, so its order does not matter.</p>
@@ -195,6 +196,7 @@
     <p>After every epoch, measure the validation loss. Keep a copy of the weights whenever it reaches a new minimum. Stop when it has not improved for <dfn>patience</dfn> epochs in a row, and return the saved weights.</p>
   </div>
   <p class="f">Example with patience 3. Validation losses: 0.90, 0.70, <b>0.60</b>, 0.65, 0.62, 0.61. Three epochs after the minimum there is still no improvement, so training stops and the weights behind 0.60 are restored.</p>
+  <figure class="f"><div data-widget="c7fig" data-fig="patience"></div><figcaption>The six validation losses of the example. Epoch 3 is saved; the wait counter reaches the patience at epoch 6.</figcaption></figure>
   <p class="f">It costs nothing extra, and it chooses the number of epochs for you.</p>
   <p class="notes-only"><dfn>Early stopping</dfn> is the practical response to an overfitting curve: if the validation loss is the best estimate of performance on new data, use the weights from the epoch where it was lowest. In the overfitting run of the simulation that is epoch 123, not epoch 1000.</p>
   <p class="notes-only">The patience is there because real curves are noisy. A validation loss that goes up for one epoch has not necessarily turned for good, so you wait a number of epochs before giving up, more of them the more jagged the curve is. Waiting costs a little time and loses nothing, because the best weights were saved when they occurred. With a patience of 3 in the example above, the loss would have to drop below 0.60 at one of the next three checks to keep the run alive.</p>

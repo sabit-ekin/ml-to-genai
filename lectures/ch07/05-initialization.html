@@ -76,6 +76,13 @@
   <aside class="aside"><b>Biases are the exception.</b> Once the weights are random the symmetry is broken, so biases can and usually do start at zero.</aside>
   <div class="speaker">Argue it in three steps from the slide. Ask: what about all weights equal to 0.5? Same problem. Random values are not there for luck; they are there to make neurons different.</div>
 </section>
+<section class="unit" data-id="c07-s05-twins" data-title="Twin neurons">
+  <h3 class="sub">Twin neurons</h3>
+  <div class="bench" data-widget="c7twins" data-title="Playground · Can equal neurons learn different things?"></div>
+  <p class="notes-only">A bump needs two hidden tanh neurons: one that rises on the left and one that falls on the right. Start both with equal weights and press Train. The two markers travel together for all 1,200 steps, and the fit is the best that <em>one</em> neuron can do, with a loss of about 0.24. Start them at 0.60 and 0.61 instead and they part ways after a while. The loss ends near 0.0001.</p>
+  <p class="notes-only">So the size of the difference hardly matters here, only that there is one. With all weights zero it is worse: every gradient except that of the output bias is exactly zero, and the network can learn only the average of the targets.</p>
+  <div class="speaker">Run "Equal" first and ask how many neurons this network really has. Then "Almost equal": a difference of 0.01 is enough.</div>
+</section>
 <section class="unit" data-id="c07-s05-scale" data-title="Too small, too large">
   <h3 class="sub">Random, but how large?</h3>
   <p class="f">Ten layers of 64 units, weights drawn from a normal distribution with standard deviation \(\sigma_w\). The spread (standard deviation) of the activations:</p>
@@ -158,6 +165,26 @@
   <p class="notes-only">Why add \(\gamma\) and \(\beta\) after going to the trouble of removing the scale and shift? Because forcing every unit to mean 0 and variance 1 would limit what the layer can represent. A sigmoid fed only standardized inputs, for instance, would stay in its nearly linear middle part. The learned scale \(\gamma\) and shift \(\beta\) give the freedom back: with \(\gamma = \sigma_B\) and \(\beta = \mu_B\) the layer could even undo the normalization. The difference is who controls the scale. Without batch normalization, the spread of \(z\) is the result of all the weights in all earlier layers. With it, the spread is set directly by one parameter, \(\gamma\), that gradient descent can adjust easily. In the example, \(\gamma = 2\) and \(\beta = 1\) would turn \(\hat z\) into \((-1.68, 0.11, 1.89, 3.68)\).</p>
   <p class="notes-only">Two details follow. Subtracting \(\mu_B\) cancels any constant added to \(z\), so the bias \(\mathbf{b}\) of a layer followed by batch normalization does nothing, and \(\beta\) takes over its job. And the whole operation is differentiable, so backpropagation passes through it like through any other layer; the framework handles that.</p>
   <div class="speaker">Do the worked example on the board: mean 5, squared deviations 9, 1, 1, 9, variance 5, divide by root 5. Then ask why gamma and beta are there. The answer to steer toward: the network keeps full freedom, but the scale is now one easy parameter.</div>
+</section>
+<section class="unit" data-id="c07-s05-bnsim" data-title="Batch norm, one operation at a time">
+  <h3 class="sub">Batch norm, one operation at a time</h3>
+  <div class="bench" data-widget="c7bn" data-title="Explainer · Four numbers on their way through batch norm"></div>
+  <p class="notes-only">The four dots are the pre-activations \(z = (2, 4, 6, 8)\) of the example. Go to the third step and then move the sliders <b>Shift</b> and <b>Stretch</b>. The first rows move and the third does not: whatever scale and offset the layers before produce, \(\hat z\) is the same. In the last step \(\gamma\) and \(\beta\) set the scale and offset again, but now as two numbers that gradient descent can change directly.</p>
+  <div class="speaker">At step three, drag the shift slider quickly back and forth and ask what the next layer notices. Nothing.</div>
+</section>
+<section class="unit" data-id="c07-s05-heex" data-title="Worked example: how large should the weights be?">
+  <h3 class="sub">Worked example: how large should the weights be?</h3>
+  <div class="example" data-title="Two layers of a sensor network">
+    <div class="ex-prob"><p>A network reads 256 sensor channels, followed by a ReLU layer of 512 neurons and a second ReLU layer of 128. Use the He rule, \(\sigma_w^2 = 2/n_\text{in}\). What standard deviation do the weights of each layer get? What happens to the size of the signal if you use \(\sigma_w = 0.01\) everywhere instead?</p></div>
+    <div class="ex-sol"><ol class="ex-steps">
+      <li><span>First layer, \(n_\text{in} = 256\): \(\sigma_w = \sqrt{2/256} = 0.0884\).</span></li>
+      <li><span>Second layer, \(n_\text{in} = 512\): \(\sigma_w = \sqrt{2/512} = 0.0625\). More inputs, smaller weights.</span></li>
+      <li><span>A ReLU layer multiplies the mean square of its inputs by \(\tfrac12 n_\text{in}\sigma_w^2\). With \(\sigma_w = 0.01\) the factors are \(\tfrac12 \cdot 256 \cdot 10^{-4} = 0.0128\) and \(\tfrac12 \cdot 512 \cdot 10^{-4} = 0.0256\).</span></li>
+      <li><span>Together \(0.0128 \cdot 0.0256 = 3.3\times10^{-4}\), so the signal is \(\sqrt{3.3\times10^{-4}} = 0.018\) times its original size.</span></li>
+    </ol>
+    <p class="ex-ans">He: 0.088 and 0.0625. With 0.01 everywhere, two layers already shrink the signal about 55 times.</p></div>
+  </div>
+  <div class="speaker">The surprise is how little depth it takes: two layers, and the signal is down to two percent.</div>
 </section>
 <section class="unit" data-id="c07-s05-bntest" data-title="At test time, and why it helps">
   <h3 class="sub">At test time, and why it helps</h3>
