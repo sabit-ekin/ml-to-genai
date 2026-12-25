@@ -1,4 +1,4 @@
-/* The site tour (instructor, Dec 2026): nine short steps on the real pages for someone new here, about a minute.
+/* The site tour (instructor, Dec 2026): ten short steps on the real pages for someone new here, about a minute.
    It is offered once, in a small card that blocks nothing, and only to a browser with no trace of an earlier visit; anyone
    can take it again from "New here?" in the header, the slides' ••• menu and the home page, or the address …/#tour. While it runs nothing counts as read
    and "last opened" stays as it was (Tour.on, asked in app.js). At the end the visitor is back where they started.
@@ -29,6 +29,8 @@
       text: 'These are full-page labs. Choose the data and the methods, train a model, and click anything to see why it came out that way.' },
     { hash: 'playgrounds', title: 'Stuck? Ask', at: '#v-playgrounds .fb-btn',
       text: 'This button is on every page and next to each part of the notes. Your question is attached to that exact place.' },
+    { hash: 'home', title: 'Show only what you need', at: '#showCard',
+      text: 'Not using the practice questions, the Python or the references? Switch them off here, and they leave the notes, the slides and the printouts in this browser. Switch them on again and everything comes back. The same switches are at the foot of the Contents in every section.' },
     { hash: 'home', title: 'Use it and cite it', at: '#citeCard',
       text: 'Everything here is free to use, share and adapt, <b>as long as you give credit</b>. Copy the citation here, or find one for each section at the end of its notes. That is the whole tour. To see it again, press <b>New here?</b> or the <b>?</b> at the top of any page.' }
   ];

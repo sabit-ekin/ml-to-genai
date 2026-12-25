@@ -2243,13 +2243,13 @@
   const INKS = {
     pen: {
       name: 'Pen',
-      colors: [['--ink-maroon', 'Maroon'], ['--ink-black', 'Black'], ['--ink-red', 'Red'], ['--ink-blue', 'Blue'], ['--ink-green', 'Green'], ['--ink-purple', 'Purple']],
+      colors: [['--ink-maroon', 'Maroon'], ['--ink-black', 'Black'], ['--ink-red', 'Red'], ['--ink-blue', 'Blue'], ['--ink-green', 'Green'], ['--ink-purple', 'Purple'], ['--ink-magenta', 'Magenta']],
       widths: [[1.5, 'Extra fine'], [2.5, 'Fine'], [4, 'Medium'], [6, 'Thick'], [9, 'Extra thick']],
       dashes: [['', 'Solid', ''], ['dash', 'Dashed', '7 6'], ['dot', 'Dotted', '.01 5.6']]
     },
     pencil: {
       name: 'Pencil', note: 'Tilt an Apple Pencil to shade',
-      colors: [['--ink-graphite', 'Graphite'], ['--ink-maroon', 'Maroon'], ['--ink-red', 'Red'], ['--ink-blue', 'Blue'], ['--ink-green', 'Green'], ['--ink-purple', 'Purple']],
+      colors: [['--ink-graphite', 'Graphite'], ['--ink-maroon', 'Maroon'], ['--ink-red', 'Red'], ['--ink-blue', 'Blue'], ['--ink-green', 'Green'], ['--ink-purple', 'Purple'], ['--ink-magenta', 'Magenta']],
       widths: [[1.5, 'Extra fine'], [2.5, 'Fine'], [4, 'Medium'], [6, 'Thick'], [9, 'Extra thick']],
       dashes: [['', 'Solid', ''], ['dash', 'Dashed', '7 6'], ['dot', 'Dotted', '.01 5.6']]
     },
@@ -2262,7 +2262,7 @@
       name: 'Shape', note: 'Drag on the page to draw it',
       kinds: [['line', 'Line', 'M4 19L20 5'], ['arrow', 'Arrow', 'M4 19L20 5M12.500 5H20V12.500'], ['curve', 'Curved arrow', 'M4 18C5 8 12 5 19 9M12.500 11.500L19.500 9.300 16.300 3'], ['triangle', 'Triangle', 'M12 4.500L21 19.500H3z'], ['right', 'Right triangle', 'M4.500 4.500V19.500H20z'],
         ['rect', 'Rectangle', 'M2.500 6.500H21.500V17.500H2.500z'], ['square', 'Square', 'M5 5H19V19H5z'], ['ellipse', 'Ellipse', 'M2.500 12a9.500 6 0 1019 0a9.500 6 0 10-19 0z'], ['circle', 'Circle', 'M4 12a8 8 0 1016 0a8 8 0 10-16 0z'], ['diamond', 'Diamond', 'M12 3L21 12 12 21 3 12z']],
-      colors: [['--ink-maroon', 'Maroon'], ['--ink-black', 'Black'], ['--ink-red', 'Red'], ['--ink-blue', 'Blue'], ['--ink-green', 'Green'], ['--ink-purple', 'Purple']],
+      colors: [['--ink-maroon', 'Maroon'], ['--ink-black', 'Black'], ['--ink-red', 'Red'], ['--ink-blue', 'Blue'], ['--ink-green', 'Green'], ['--ink-purple', 'Purple'], ['--ink-magenta', 'Magenta']],
       widths: [[1.5, 'Extra fine'], [2.5, 'Fine'], [4, 'Medium'], [6, 'Thick'], [9, 'Extra thick']],
       dashes: [['', 'Solid', ''], ['dash', 'Dashed', '7 6'], ['dot', 'Dotted', '.01 5.6']]
     },

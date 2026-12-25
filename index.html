@@ -42,7 +42,7 @@
   --ink-maroon: #500000;
   --ink-black: #1d1b1b; --ink-graphite: #3f3f45;   /* graphite: the pencil's own gray */
   --ink-blue: #1f5fbf;
-  --ink-red: #d1202f; --ink-green: #1e7a34; --ink-purple: #6d28d9;
+  --ink-red: #d1202f; --ink-green: #1e7a34; --ink-purple: #6d28d9; --ink-magenta: #d9009f;
   --laser-red: #ff2020; --laser-green: #16d23c;   /* light, so the same in both themes (BEAM in ink.js) */
   --ink-hl: #f2c94c;
   --ink-hl-green: #4fd06a; --ink-hl-blue: #4fb0ff; --ink-hl-pink: #ff6fae; --ink-hl-orange: #ff9838; --ink-hl-purple: #ae86ff;   /* highlighters: see-through, the same in both themes */
@@ -64,7 +64,7 @@
   --bg: #141213; --surface: #1c191a; --band-dk: 0%; --sunk: #242021; --ink: #eeeaea; --ink-2: #b2abab; --line: #353031; --gray: #8f8a8a;
   --good: #7bd389; --warn: #f3b46a; --warn-soft: #2d2216; --note-soft: #222426;
   --c-low: #1c191a; --c-high: #5a2626; --c-line: #d69c9c;
-  --ink-maroon: #f08c8c; --ink-black: #f4f1f1; --ink-graphite: #cfccd2; --ink-blue: #8cc2ff; --ink-hl: #e8c547; --ink-red: #ff5c5c; --ink-green: #7ed492; --ink-purple: #c3a6ff;
+  --ink-maroon: #f08c8c; --ink-black: #f4f1f1; --ink-graphite: #cfccd2; --ink-blue: #8cc2ff; --ink-hl: #e8c547; --ink-red: #ff5c5c; --ink-green: #7ed492; --ink-purple: #c3a6ff; --ink-magenta: #ff6ad9;
   --p-blue: #7cb0ff; --p-teal: #4fd1c5; --p-gold: #f2c94c; --p-green: #7bd389; --p-purple: #b794f6; --p-orange: #ff9f5a; --p-rose: #f783ac; --p-slate: #a7b3c4;
   --p-blue-soft: #17233a; --p-teal-soft: #11302d; --p-gold-soft: #2e2611; --p-green-soft: #142b18; --p-purple-soft: #251b38; --p-orange-soft: #33200f; --p-rose-soft: #331722; --p-slate-soft: #1f252d; --txk: 100%;
   --tile: #f7f5f5; --tile-line: #4a4344;
@@ -76,7 +76,7 @@
   --bg: #141213; --surface: #1c191a; --band-dk: 0%; --sunk: #242021; --ink: #eeeaea; --ink-2: #b2abab; --line: #353031; --gray: #8f8a8a;
   --good: #7bd389; --warn: #f3b46a; --warn-soft: #2d2216; --note-soft: #222426;
   --c-low: #1c191a; --c-high: #5a2626; --c-line: #d69c9c;
-  --ink-maroon: #f08c8c; --ink-black: #f4f1f1; --ink-graphite: #cfccd2; --ink-blue: #8cc2ff; --ink-hl: #e8c547; --ink-red: #ff5c5c; --ink-green: #7ed492; --ink-purple: #c3a6ff;
+  --ink-maroon: #f08c8c; --ink-black: #f4f1f1; --ink-graphite: #cfccd2; --ink-blue: #8cc2ff; --ink-hl: #e8c547; --ink-red: #ff5c5c; --ink-green: #7ed492; --ink-purple: #c3a6ff; --ink-magenta: #ff6ad9;
   --p-blue: #7cb0ff; --p-teal: #4fd1c5; --p-gold: #f2c94c; --p-green: #7bd389; --p-purple: #b794f6; --p-orange: #ff9f5a; --p-rose: #f783ac; --p-slate: #a7b3c4;
   --p-blue-soft: #17233a; --p-teal-soft: #11302d; --p-gold-soft: #2e2611; --p-green-soft: #142b18; --p-purple-soft: #251b38; --p-orange-soft: #33200f; --p-rose-soft: #331722; --p-slate-soft: #1f252d; --txk: 100%;
   --tile: #f7f5f5; --tile-line: #4a4344;
@@ -1983,7 +1983,7 @@ html.printing .pg-read li { break-inside: avoid; }
         <p>These notes, slides, figures and labs are free to use, share and adapt, in class or anywhere else. Please give credit (<a href="https://creativecommons.org/licenses/by/4.0/" rel="license">CC BY 4.0</a>).</p>
         <div class="btns"><button class="btn primary" type="button" data-cite="text">Copy citation</button><a href="#license">How to cite</a></div>
       </div>
-      <div class="card prog-card"><h2>Show or hide</h2><div class="show-row"><span id="hmPrL">Show practice</span><button type="button" class="pswitch" data-show="practice" role="switch" aria-checked="true" aria-labelledby="hmPrL"><i aria-hidden="true"></i></button></div><div class="show-row"><span id="hmPyL">Show Python</span><button type="button" class="pswitch" data-show="py" role="switch" aria-checked="true" aria-labelledby="hmPyL"><i aria-hidden="true"></i></button></div><div class="show-row"><span id="hmRfL">Show references</span><button type="button" class="pswitch" data-show="refs" role="switch" aria-checked="true" aria-labelledby="hmRfL"><i aria-hidden="true"></i></button></div><p class="pc-note">Switched off, these parts disappear from the notes, the slides and printouts, in this browser only.</p></div>
+      <div class="card prog-card" id="showCard"><h2>Show or hide</h2><div class="show-row"><span id="hmPrL">Show practice</span><button type="button" class="pswitch" data-show="practice" role="switch" aria-checked="true" aria-labelledby="hmPrL"><i aria-hidden="true"></i></button></div><div class="show-row"><span id="hmPyL">Show Python</span><button type="button" class="pswitch" data-show="py" role="switch" aria-checked="true" aria-labelledby="hmPyL"><i aria-hidden="true"></i></button></div><div class="show-row"><span id="hmRfL">Show references</span><button type="button" class="pswitch" data-show="refs" role="switch" aria-checked="true" aria-labelledby="hmRfL"><i aria-hidden="true"></i></button></div><p class="pc-note">Switched off, these parts disappear from the notes, the slides and printouts, in this browser only.</p></div>
       <div class="card prog-card" id="progCard"><div class="pc-h"><h2 id="progH">Your progress</h2><button type="button" class="pswitch" id="progSw" role="switch" aria-checked="true" aria-labelledby="progH" title="Turn progress tracking on or off in this browser"><i aria-hidden="true"></i></button></div><div id="progBox"></div></div>
       <div class="card"><h2>Before you start</h2>
         <p style="margin:0;color:var(--ink-2);font-size:14px">Python programming, basic calculus, linear algebra and probability, and an introduction to machine learning. Every section has <b>Notes</b> and <b>Slides</b> views<span class="pyonly">, runnable Python,</span> and a <a href="#glossary">glossary</a>.</p>
