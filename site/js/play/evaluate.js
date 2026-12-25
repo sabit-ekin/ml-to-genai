@@ -881,7 +881,7 @@
       const g = st.gObj || guessQ(), sc = st.score[st.part], done = st.guess != null && st.scored;
       let v = st.part === 'A' ? 'Pick an answer. Then 1,000 parts go down the line.' : 'Pick an answer. The run starts when you do.';
       if (done) { const a = st.answer, ok = a === st.guess; v = `<b class="${ok ? 'ok' : 'no'}">${ok ? 'Right.' : 'Not this time.'}</b> The answer: ${esc(g.opts.find(o => o[0] === a)[1])}. ${st.why} <button type="button" class="btn" data-act2="next">Next question</button>`; }
-      else if (st.guess != null) v = 'Running…';
+      else if (st.guess != null) v = 'Running… If it has stopped, press its button to go on.';
       diag.innerHTML = `<div class="ev-guess">${PG.guessCard({ question: esc(g.q), options: g.opts, score: sc })}<div class="ev-verdict" aria-live="polite">${v}</div></div>`;
       diag.querySelectorAll('[data-guess]').forEach(btn => {
         if (st.guess != null) { btn.disabled = true; if (btn.dataset.guess === st.guess) btn.setAttribute('aria-pressed', 'true'); }
@@ -913,7 +913,7 @@
       if (b.error) { extMsg = b.error; paintSrc(); return false; }
       const [ax, at] = b.axes; let xs = b.X.map(p => rnd12(PGA.data.unscale(ax, p[0]))), ys = b.X.map(p => rnd12(PGA.data.unscale(at, p[1]))), names = [ax.name, at.name], prep = A.prepareA(ys, xs);
       if (prep.error) { const sw = A.prepareA(xs, ys); if (!sw.error) { prep = sw; prep.notes.unshift(`“${names[0]}” holds the labels, so it was used as the label and “${names[1]}” as the score.`); names = [names[1], names[0]]; } }
-      if (prep.error) { extMsg = prep.error; st.dA = 'made'; EXT = null; buildA(); save(); return true; }
+      if (prep.error) { extMsg = prep.error; if (st.dA !== 'made') { st.pi = 0.1; thr = 0.5; } st.dA = 'made'; EXT = null; buildA(); save(); return true; }
       prep.notes = (b.notes || []).concat(prep.notes);
       runA.stop(); EXT = { meta, prep, names }; st.dA = meta.sample || 'own'; st.pi = first ? num(Q.pi, 0.001, 0.9, prep.share) : prep.share; thr = first && Q.t != null ? st.t : NaN; buildA(); insp.pin(null); save();
       return true;
@@ -939,7 +939,7 @@
     /* ---------- link ---------- */
     function save() {
       const d = (v, def) => (v === def ? null : v), t = sweep >= 0 && held != null ? held : thr, made = st.dA === 'made';
-      api.save({ p: d(st.part, 'A'), mx: d(st.mx, 'classic'), d: d(st.dA, 'made'), sa: d(st.sa, 5), t: isFinite(t) ? (made ? d(+t.toFixed(4), 0.5) : +t.toPrecision(5)) : null, pi: made ? d(st.pi, 0.1) : +st.pi.toPrecision(6), m: d(st.m, 'A'), c: d(st.c, 'roc'), fn: d(st.cfn, 10), fp: d(st.cfp, 1),
+      api.save({ p: d(st.part, 'A'), mx: d(st.mx, 'classic'), d: d(st.dA, 'made'), sa: d(st.sa, 5), t: isFinite(t) ? (made ? d(+t.toPrecision(12), 0.5) : +t.toPrecision(12)) : null, pi: made ? d(st.pi, 0.1) : +st.pi.toPrecision(6), m: d(st.m, 'A'), c: d(st.c, 'roc'), fn: d(st.cfn, 10), fp: d(st.cfp, 1),
         w: d(st.w, 'cv'), n: d(st.n, 24), sg: d(st.sg, 0.3), sd: d(st.sd, 8), k: d(st.k, 5), fs: d(st.fs, 1), g: d(st.deg, 3), x: d(st.x, 45), te: st.te ? 1 : null,
         r: d(st.rate, 0.4), wd: d(st.wd, 0), es: st.es ? null : 0, pa: d(st.pa, 150), nt: d(st.nt, 60), nz: d(st.nz, 0.3), sc: d(st.sc, 1) });
     }

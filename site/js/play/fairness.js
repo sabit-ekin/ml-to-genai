@@ -125,7 +125,8 @@
     /* the two groups (Parts A and B) */
     const gA = PG.ui.group(L.rail, 'Group A', { ab: 'A', color: 'blue' }), noteA = PG.ui.note(gA, '', 'fa-n3');
     const gB = PG.ui.group(L.rail, 'Group B', { ab: 'B', color: 'purple' }), noteB = PG.ui.note(gB, '', 'fa-n3');
-    const grpSl = (g, k, label, min, max, s, fmt) => PG.ui.slider(g, { label, min, max, step: s, value: st[k], fmt: () => fmt(st[k]), onInput: v => { st[k] = v; stopSweep(); run = -1; thrMsg = ''; buildG(); save(); refresh(); } });
+    // the label shows the stored value (1.2857 is not on the slider's steps), so it is written again once the new one is stored
+    const grpSl = (g, k, label, min, max, s, fmt) => { const sl = PG.ui.slider(g, { label, min, max, step: s, value: st[k], fmt: () => fmt(st[k]), onInput: v => { st[k] = v; sl.show(); stopSweep(); run = -1; thrMsg = ''; buildG(); save(); refresh(); } }); return sl; };
     const p0 = v => pct(v, 0), d2 = v => F(v, 2);
     const slG = { pa: grpSl(gA, 'pa', 'Base rate (would repay)', 0.02, 0.98, 0.01, p0), da: grpSl(gA, 'da', 'Separation d', 0, 3.5, 0.05, d2), pb: grpSl(gB, 'pb', 'Base rate (would repay)', 0.02, 0.98, 0.01, p0), db: grpSl(gB, 'db', 'Separation d', 0, 3.5, 0.05, d2) };
     const gData = PG.ui.group(L.rail, 'Applicants');
@@ -831,7 +832,7 @@
       const g = st.gObj || guessQ(), sc = st.score[st.part], done = st.guess != null && st.scored;
       let v = { A: 'Pick an answer. Then group B’s threshold starts to move.', B: 'Pick an answer. Then the search starts.', C: 'Pick an answer. Then applicants are drawn.' }[st.part];
       if (done) { const a = st.answer, ok = a === st.guess; v = `<b class="${ok ? 'ok' : 'no'}">${ok ? 'Right.' : 'Not this time.'}</b> The answer: ${esc(g.opts.find(o => o[0] === a)[1])}. ${st.why} <button type="button" class="btn" data-act2="next">Next question</button>`; }
-      else if (st.guess != null) v = 'Running…';
+      else if (st.guess != null) v = 'Running… If it has stopped, press Sweep, Search or Draw to go on.';
       const html = `<div class="fa-guess">${PG.guessCard({ question: esc(g.q), options: g.opts, score: sc })}<div class="fa-verdict" aria-live="polite">${v}</div></div>`;
       if (diag._h === html && diag.firstChild) return; diag._h = html; diag.innerHTML = html;
       diag.querySelectorAll('[data-guess]').forEach(btn => {
@@ -897,7 +898,7 @@
     function save() {
       const d = (v, def) => (v === def ? null : v), S = A.SCEN[st.sc], m = !own(), n = (v, def) => (Math.abs(v - def) < 1e-9 ? null : +v.toFixed(4));
       api.save({ p: d(st.back || st.part, 'A'), s: detOn() && Math.abs(st.s - 0.55) > 1e-9 ? +st.s.toPrecision(6) : null, mx: d(st.mx, 'classic'), sc: d(st.sc, 'sec'), pa: m ? n(st.pa, S.A.base) : null, pb: m ? n(st.pb, S.B.base) : null, da: m ? n(st.da, S.A.d) : null, db: m ? n(st.db, S.B.d) : null, sh: m ? n(st.sh, S.B.share) : null,
-        lk: st.lk ? null : 0, ta: m ? n(st.ta, 0.5) : +st.ta.toPrecision(6), tb: st.lk ? null : +st.tb.toPrecision(6), cr: d(st.cr, 'odds'), qa: d(st.qa, 0.2), qb: d(st.qb, 0.8), tp: d(st.tp, 0.8), fp: d(st.fp, 0.2), sd: d(st.sd, 1), d: m ? null : st.d, ga: m ? null : d(st.ga, 0), gb: m ? null : d(st.gb, 1) });
+        lk: st.lk ? null : 0, ta: m ? n(st.ta, 0.5) : +st.ta.toPrecision(12), tb: st.lk ? null : +st.tb.toPrecision(12), cr: d(st.cr, 'odds'), qa: d(st.qa, 0.2), qb: d(st.qb, 0.8), tp: d(st.tp, 0.8), fp: d(st.fp, 0.2), sd: d(st.sd, 1), d: m ? null : st.d, ga: m ? null : d(st.ga, 0), gb: m ? null : d(st.gb, 1) });
     }
 
     /* ---------- start ---------- */

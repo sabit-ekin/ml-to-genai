@@ -652,7 +652,7 @@
           if (!w) return { kicker: 'Weight', title: `No message from node ${j + 1} to node ${i + 1}`, color: C0('slate'), body: i === j ? 'Self-loops are off, so a node does not count its own value.' : `They share no edge, so the weight is 0. News from node ${j + 1} can still arrive through nodes in between, one edge per layer.`, tex: `w_{${i + 1},${j + 1}} = 0` };
           return { kicker: `Message into node ${i + 1}`, title: i === j ? `Node ${i + 1} counts itself` : `Node ${j + 1} sends ${sgn(w * x, 3)}`, color: C0('teal'),
             body: st.kind === 'gcn' ? `The weight uses the ${dText()} of <b>both</b> ends. A neighbor with many edges is turned down, because it speaks to everyone. Add an edge at either end and this weight drops.` : st.kind === 'mean' ? `Every member of the neighborhood of node ${i + 1} has the same weight, whatever its own degree.` : i === j ? 'The node keeps half of its own value.' : `The neighbors of node ${i + 1} share the other half equally.`,
-            tex: [weightTex(i, j), `${T(w, 3)}\\times ${T(x, 2)} = ${T(w * x, 3)}`], rows: [[`degree of node ${i + 1}`, A.degree(G, i)], [`degree of node ${j + 1}`, A.degree(G, j)], ['value sent', sgn(x)]].concat(chg ? [['weight before the edit', F(was[i][j], 3)]] : []), foot: st.kind === 'gcn' ? 'The matrix is symmetric: the weight is the same in both directions.' : 'This matrix is not symmetric in general: compare the cell across the diagonal.' };
+            tex: [weightTex(i, j), `${T(w, 3)}\\times ${T(x, 2)} = ${T(w * x, 3)}`], rows: [[`degree of node ${i + 1}`, A.degree(G, i)]].concat(i === j ? [] : [[`degree of node ${j + 1}`, A.degree(G, j)]], [['value sent', sgn(x)]]).concat(chg ? [['weight before the edit', F(was[i][j], 3)]] : []), foot: st.kind === 'gcn' ? 'The matrix is symmetric: the weight is the same in both directions.' : 'This matrix is not symmetric in general: compare the cell across the diagonal.' };
         }
         if (s.kind === 'edge') {
           const has = A.hasEdge(G.edges, s.u, s.v); if (!has) return idle();
@@ -768,7 +768,7 @@
         plain: c('A', 'Take the mixed features as they are', 'blue', 'After \\(l\\) layers this is the \\(l\\)-th power of \\(\\hat A\\) times the input.', 'H^{(l)} = \\hat A H^{(l-1)} = \\hat A^{\\,l} X'),
         res: c('B', o.res === 'input' ? 'Add back a share of the input' : 'Add back a share of the last layer', 'purple', o.res === 'input' ? 'Every layer is reminded of what the node started with, so the node cannot be blurred away completely.' : 'This is the usual skip connection, scaled so the features do not grow. Without weights the limit stays the same: the skip only changes how fast the features drift there.', o.res === 'input' ? 'H^{(l)} = (1-\\alpha)\\,\\hat A H^{(l-1)} + \\alpha X' : 'H^{(l)} = (1-\\alpha)\\,\\hat A H^{(l-1)} + \\alpha H^{(l-1)}', [['α', F(o.al, 2)]]),
         ea: c('Measure', 'Energy of A', 'rose', 'How much neighbors still differ, relative to the size of the features.', 'E(H) = \\frac{\\operatorname{tr}(H^{\\top}(I-\\hat A)H)}{\\lVert H\\rVert^2}', [[`layer ${l}`, sci(EN.A[l])], ['start', sci(EN.A[0])]]),
-        eb: c('Measure', 'Energy of B', 'rose', o.res === 'input' && o.al > 0 ? 'It levels off instead of falling to 0.' : 'It keeps falling.', null, [[`layer ${l}`, sci(EN.B[l])], [`layer ${DMAX}`, sci(EN.B[DMAX])]]) }[id] || idle();
+        eb: c('Measure', 'Energy of B', 'rose', o.res === 'input' && o.al > 0 ? 'It levels off instead of falling to 0.' : 'It keeps falling.', null, [[`layer ${l}`, sci(EN.B[l])]].concat(l === DMAX ? [] : [[`layer ${DMAX}`, sci(EN.B[DMAX])]])) }[id] || idle();
     }
 
     /* ---------- Guess first ---------- */
@@ -807,7 +807,7 @@
       if (!diag || !guessing()) return;
       const g = st.gObj || guessQ(), done = guessDone(); let v;
       if (st.guess != null && done) { const a = g.ans(), ok = a === st.guess; v = `<b class="${ok ? 'ok' : 'no'}">${ok ? 'Right.' : 'Not this time.'}</b> The answer: ${esc(g.opts.find(o => o[0] === a)[1])}. ${g.text || (g.text = g.why())}<br><button type="button" class="btn primary" data-next="1">Next question</button>`; }
-      else v = st.guess != null ? 'Running…' : 'Pick an answer. The run starts when you do.';
+      else v = st.guess != null ? 'Running… If it has stopped, press its button to go on.' : 'Pick an answer. The run starts when you do.';
       diag.innerHTML = `<div class="gr-guess">${PG.guessCard({ question: esc(g.q), options: g.opts, score: st.score[st.part] })}<div class="gr-verdict" aria-live="polite">${v}</div></div>`;
       diag.querySelectorAll('[data-guess]').forEach(b => {
         if (st.guess != null) { b.disabled = true; if (b.dataset.guess === st.guess) b.setAttribute('aria-pressed', 'true'); }

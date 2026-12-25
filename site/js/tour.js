@@ -202,7 +202,8 @@ html.touring .tour-offer, html.slides .tour-offer, html.printing .tour-offer { d
       e.preventDefault(); b[(k + (e.shiftKey ? -1 : 1) + b.length) % b.length].focus();
     } else if (e.key === 'ArrowRight') { e.preventDefault(); if (at < STEPS.length - 1) go(at + 1); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); if (at) go(at - 1); }
-    if (!inCard || !/^(Enter| |Tab)$/.test(e.key)) e.stopPropagation();   // the site's own keys rest meanwhile
+    e.stopPropagation();   // the site's own keys rest meanwhile; Enter and Space still press the card's buttons
+    if (!inCard && e.key === ' ') e.preventDefault();
   }, true);
   ['wheel', 'touchmove'].forEach(t => window.addEventListener(t, () => { moved = true; }, { passive: true }));
   document.addEventListener('click', e => {

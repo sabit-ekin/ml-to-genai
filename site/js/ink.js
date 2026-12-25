@@ -21,6 +21,8 @@
     layers: [],          // { unit, canvas, ctx }
     mode: () => 'notes',
     onChange: () => {},
+    onFull: () => {},    // the browser's storage has no room for more ink
+    onStep: () => {},    // (unit): undo or redo changed marks only in this unit, not on the slide on show
     onFlip: () => {},    // a double-tap with a stylus switched to the eraser or back
     onSelect: () => {}   // (info, point): marks were picked, moved or let go; point = where an empty spot was tapped
   };
@@ -37,8 +39,36 @@
   } catch (e) { /* storage unavailable */ }
   const saveStyle = () => { try { localStorage.setItem(STYLE_KEY, JSON.stringify(Object.assign({ write: state.write }, state.style))); } catch (e) { /* storage unavailable */ } };
 
-  try { state.store = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { state.store = {}; }
-  const saveNow = () => { clearTimeout(saveT); saveT = 0; try { localStorage.setItem(KEY, JSON.stringify(state.store)); } catch (e) { /* storage unavailable */ } };
+  // Two windows of the site can be open at once. Each remembers what storage held when it last read or wrote it (raw, and kept:
+  // the text of every unit's list), so a save adds only the units changed here to whatever the other window has saved since.
+  let raw = '', kept = new Map(), full = false;
+  const texts = () => new Map(Object.entries(state.store).filter(([, v]) => v && v.length).map(([k, v]) => [k, JSON.stringify(v)]));
+  try { raw = localStorage.getItem(KEY) || ''; state.store = JSON.parse(raw || '{}') || {}; } catch (e) { state.store = {}; }
+  kept = texts();
+  // Take over what another window saved, except in the units changed here; now = the texts of the lists here. True when something changed.
+  function takeOver(now) {
+    let other, saw = '', hit = false;
+    try { saw = localStorage.getItem(KEY) || ''; if (saw === raw) return false; other = JSON.parse(saw || '{}') || {}; } catch (e) { return false; }
+    raw = saw;
+    new Set([...Object.keys(other), ...kept.keys()]).forEach(k => {
+      const was = kept.get(k), v = other[k] && other[k].length ? JSON.stringify(other[k]) : undefined;
+      if (v === was) return;
+      if (now.get(k) === was) { hit = true; if (v) { state.store[k] = other[k]; now.set(k, v); } else { delete state.store[k]; now.delete(k); } }
+      if (v) kept.set(k, v); else kept.delete(k);
+    });
+    return hit;
+  }
+  const saveNow = () => {
+    clearTimeout(saveT); saveT = 0;
+    const now = texts(), hit = takeOver(now), text = '{' + [...now].map(([k, v]) => JSON.stringify(k) + ':' + v).join(',') + '}';
+    try { localStorage.setItem(KEY, text); raw = text; kept = now; full = false; }
+    catch (e) { if (!full && e && /quota/i.test(e.name)) { full = true; state.onFull(); } }   // said once, until a save works again
+    if (hit) redrawAll();
+  };
+  window.addEventListener('storage', e => {
+    if (e.key !== KEY || active) return;   // while a stroke is under way the next save does it
+    if (takeOver(texts())) { if (group) setGroup(null); if (sel) select(sel.L, null); redrawAll(); state.onChange(); }
+  });
   // Writing all the ink to storage takes time once there is a lot of it, so it waits for a pause
   // in the writing: a save between two quick strokes would delay the next pen-down.
   let saveT = 0;
@@ -161,8 +191,10 @@
     if (y1 * L.w > L.h) L.b = Math.max(0, Math.min(Math.ceil(y1 * L.w - L.h) + slack, Math.floor(root.scrollHeight - u.bottom - scrollY)));
   }
   function sizeLayer(L) {
-    const w = L.unit.offsetWidth, h = L.unit.offsetHeight, list = strokes(L.unit), cv = L.canvas;
+    const w = L.unit.offsetWidth, list = strokes(L.unit), cv = L.canvas, root = document.documentElement.classList;
+    let h = L.unit.offsetHeight;
     if (!w || !h) return false;
+    if (root.contains('slides') && !root.contains('printing') && L.unit.classList.contains('scrolls')) { cv.style.height = '0'; h = Math.max(h, L.unit.scrollHeight); }   // all of a slide that scrolls
     L.w = w; L.h = h;
     const live = underWay(L);
     edges(L, live ? list.concat([live]) : list);
@@ -779,7 +811,8 @@
       const s = moved(g.s, [0, 0], f, 0, [(m.x - n.x) / n.k, (m.y - n.y) / n.k]);
       s.w = g.s.w * f;
       if (!job.items.some(i => i[0] === key)) { job.items.push([key, strokes(M.unit)]); state.store[key] = strokes(M.unit).slice(); }
-      old.splice(old.indexOf(g.s), 1); state.store[key].push(s);
+      const was = old.indexOf(g.s); if (was >= 0) old.splice(was, 1);   // gone already when undo ran during the drag
+      state.store[key].push(s);
       Object.assign(g, { L: M, key, s });
     });
   }
@@ -824,13 +857,18 @@
     clip = { pic: { id: p.id, w: w || p.w / dpr, h: h || p.h / dpr, nw: p.w, nh: p.h }, n: 0, t: Date.now() };
     return p.kept;
   }
+  // The layer closest to a height of the window that is above, below or between them (the end of the page).
+  function nearest(y) {
+    const far = L => { const r = L.unit.getBoundingClientRect(); return Math.max(r.top - y, y - r.bottom); };
+    return state.layers.filter(shown).sort((a, b) => far(a) - far(b))[0];
+  }
   // Paste around a point of the window; without one, on a slide where the marks were on theirs, in the notes in the middle of the
   // window. A picture goes in the middle of the slide or window, no larger than fits there.
   function paste(at) {
     if (!clip) return 0;
     const onSlide = document.documentElement.classList.contains('slides'), pic = clip.pic;
     let b = clip.box, list = clip.list;
-    const L = onSlide ? state.layers.find(l => shown(l) && l.unit.classList.contains('cur')) || state.layers.find(shown) : layerAt(at ? at[1] : innerHeight / 2) || state.layers.find(shown);
+    const L = onSlide ? state.layers.find(l => shown(l) && l.unit.classList.contains('cur')) || state.layers.find(shown) : layerAt(at ? at[1] : innerHeight / 2) || nearest(at ? at[1] : innerHeight / 2);
     if (!L) return 0;
     const m = mapOf(L), step = 18 / L.w * (clip.key === keyOf(L.unit) ? clip.n + 1 : clip.n), H = L.h / L.w;
     let d = [step, step];
@@ -981,6 +1019,7 @@
       if (pen && !penSeen) { penSeen = true; try { sessionStorage.setItem(PEN_KEY, '1'); } catch (er) { /* private mode */ } state.onChange(); }
       if (isHand(e)) { e.preventDefault(); return; }
       if (state.tool === 'laser' && !rub) { e.preventDefault(); return; }   // drawn by the laser below, never on the page
+      if (active && !active.L.unit.isConnected) dropActive();   // its section was left in the middle of a stroke, so the end never came
       if (active) {
         // a stylus that lands while a finger/palm stroke is under way replaces it; anything else is ignored
         if (pen && active.type !== 'pen') dropActive(); else { e.preventDefault(); return; }
@@ -1347,7 +1386,20 @@
   }
   // A new color, thickness or line picked in the shapes panel also goes to the shape that has the handles, the one just drawn.
   const dressShape = v => restyle(sel.s.tool === 'hl' ? 'hl' : 'line', v);
-  const undo = () => step(state.undo, state.redo), redo = () => step(state.redo, state.undo);
+  // Undo and redo take the last change made in what is open now (this section, its notes or its slides); changes made elsewhere
+  // wait in the list until that is open again.
+  const openUnits = () => new Map(state.layers.filter(L => L.unit.isConnected).map(L => [keyOf(L.unit), L.unit]));
+  const keysOf = a => (a.type === 'clear' ? a.items.map(i => i[0]) : [a.key]);
+  function lastHere(list) { const here = openUnits(); let i = list.length - 1; while (i >= 0 && !keysOf(list[i]).some(k => here.has(k))) i--; return i; }
+  function stepHere(from, to) {
+    const i = lastHere(from);
+    if (i < 0) return;
+    const a = from.splice(i, 1)[0], here = openUnits(), us = keysOf(a).map(k => here.get(k)).filter(Boolean);
+    from.push(a); step(from, to);
+    const slides = document.documentElement.classList.contains('slides');
+    if (us.length && !us.some(u => (slides ? u.classList.contains('cur') : false))) state.onStep(us[0]);
+  }
+  const undo = () => stepHere(state.undo, state.redo), redo = () => stepHere(state.redo, state.undo);
 
   // Clear the given units (current slide) or every unit in the current mode.
   function clear(units) {
@@ -1397,8 +1449,8 @@
       saveStyle();
       state.onChange();
     },
-    canUndo: () => state.undo.length > 0,
-    canRedo: () => state.redo.length > 0,
+    canUndo: () => lastHere(state.undo) >= 0,
+    canRedo: () => lastHere(state.redo) >= 0,
     // The marks picked with the select tool, or the shape that has the handles. info() is what state.onSelect gets: null when none are. The rest return how many marks they acted on.
     marks: { info: selInfo, copy: copyGroup, cut: () => (copyGroup(), removeGroup()), remove: removeGroup, duplicate, paste, all: selectAll, style: restyle, held: () => (!clip ? 0 : clip.pic ? 1 : clip.list.length),
       heldAt: () => (clip ? clip.t : 0), hold }   // heldAt = when it was copied
