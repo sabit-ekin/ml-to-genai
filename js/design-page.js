@@ -59,12 +59,12 @@
     sync(box);
   }
   function sync(box) {
-    const s = D.state, now = D.text(s), dark = document.documentElement.classList.contains('is-dark'), key = now + dark;
+    const s = D.state, now = D.text(s), std = now === D.HOME, dark = document.documentElement.classList.contains('is-dark'), key = now + dark;
     if (box.dataset.key === key) return;   // the page's own class changes end here
     box.dataset.key = key;
     // the tiles show the colors picked so far, so they are drawn again; the focus goes back to the tile it was on
     const at = document.activeElement, was = box.contains(at) && (at.dataset.ready !== undefined ? `[data-ready="${at.dataset.ready}"]` : at.dataset.set === 'paper' ? `[data-set="paper"][data-id="${at.dataset.id}"]` : '');
-    const same = D.READY.findIndex(([, t]) => D.text(D.parse(t)) === D.text(Object.assign({}, s, { lines: '', slides: false })));
+    const look = c => D.text(Object.assign({}, c, { lines: '', slides: false })), same = D.READY.findIndex(([, t]) => look(D.parse(t)) === look(s));   // the lines may be lighter or darker
     box.querySelector('#dsReady').innerHTML = D.READY.map(([name, t], i) => `<button type="button" class="ds-tile" data-ready="${i}" aria-pressed="${i === same}">${both(D.parse(t))}<span>${name}</span></button>`).join('');
     box.querySelector('#dsPapers').innerHTML = Object.entries(D.PAPER).map(([id, p]) => `<button type="button" class="ds-tile" data-set="paper" data-id="${id}" aria-pressed="${s.paper === id}">${['l', 'd'].map(k => { const g = D.paper(Object.assign({}, s, { paper: id }), k); return `<span class="ds-pap ds-${k}" aria-hidden="true" style="background-color:${D.PAGE[s.page][k][0]};${g ? `background-image:${g.image};background-size:${g.size}` : ''}"></span>`; }).join('')}<span>${p.name}</span></button>`).join('');
     if (was) { const b = box.querySelector(was); if (b) b.focus({ preventScroll: true }); }
@@ -77,8 +77,8 @@
     const pg = D.paper(s, dark ? 'd' : 'l'), body = box.querySelector('.ds-body');
     body.style.backgroundImage = pg ? pg.image : ''; body.style.backgroundSize = pg ? pg.size : '';
     box.querySelector('#dsTheme').textContent = dark ? 'See it in light' : 'See it in dark';
-    box.querySelector('#dsReset').disabled = !now;
-    box.querySelector('#dsSay').textContent = now ? 'Saved in this browser.' : 'This is the standard design.';
+    box.querySelector('#dsReset').disabled = std;
+    box.querySelector('#dsSay').textContent = std ? 'This is the standard design.' : 'Saved in this browser.';
   }
   window.DesignPage = { render };
 })();

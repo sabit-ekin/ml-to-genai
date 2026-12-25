@@ -7,7 +7,9 @@
      links and buttons is set on <body>, and figures and the inside of simulations get the standard maroon back.
    - The frames and controls of practice, exercises, simulations and Python cells have the color of the headings, in the standard look too
      (instructor, Dec 2026): --iv, --iv-fill and --iv-soft on <body> in index.html, which take the picked color from here.
-   - Nothing chosen = no rule at all: the site is exactly the standard one.
+   - Nothing chosen = HOME below: Aggie maroon on a white page with a lighter grid, also on the slides (instructor, Dec 25, 2026). "Plain" paper with the
+     maroon colors is saved as "paper-none" and adds no rule at all. A saved choice always lists everything that differs from STD, never
+     from HOME, so what readers saved before keeps its meaning.
    - Print and PDF use the reader's design too, always in its light look (instructor, Dec 2026). Printed slides look like the slides on the
      screen (card color, lines if "Also on the slides" is on); printed notes stay on white paper, without the page color and the lines.
    The choice is kept in this browser only: localStorage "entc689-design", e.g. "banner-navy accent-navy page-blue card-white paper-grid strong slides". */
@@ -53,8 +55,9 @@
     dots:  { name: 'Dots', tone: ['#55779f', '#8fabc9'] },
     plaid: { name: 'Plaid' }   // in the color of the headings
   };
+  const HOME = 'page-white paper-grid faint slides';   // the standard design of the site, for every reader who has not picked one
   const READY = [
-    ['Aggie maroon', ''],
+    ['Aggie maroon', HOME],
     ['Engineering pad', 'banner-green accent-green page-green paper-eng'],
     ['Blueprint', 'banner-navy accent-blue page-blue card-mist paper-eng'],
     ['Legal pad', 'banner-brown accent-navy page-yellow card-ivory paper-ruled'],
@@ -64,12 +67,13 @@
     ['Plum plaid', 'banner-plum accent-plum page-rose paper-plaid']
   ];
   const SETS = { banner: INK, accent: INK, page: PAGE, card: CARD, paper: PAPER };
+  // the plain look that the pages have by themselves (index.html); the rules made here are what differs from it
   const STD = { banner: 'maroon', accent: 'maroon', page: 'cream', card: 'white', paper: 'none', lines: '', slides: false };   // lines of the paper: '' (default), 'faint' (lighter) or 'strong' (darker)
 
-  // text <-> choice; anything that is not in the lists falls back to the standard
+  // text <-> choice; no text is the standard design, and a word that is not in the lists is left out
   function parse(txt) {
     const s = Object.assign({}, STD);
-    String(txt || '').split(/\s+/).forEach(t => {
+    String(txt || HOME).split(/\s+/).forEach(t => {
       if (t === 'faint' || t === 'strong') { s.lines = t; return; }
       if (t === 'slides') { s.slides = true; return; }
       const m = t.match(/^([a-z]+)-([a-z]+)$/);
@@ -77,7 +81,8 @@
     });
     return s;
   }
-  const text = s => Object.keys(SETS).filter(k => s[k] !== STD[k]).map(k => k + '-' + s[k]).concat(s.paper !== 'none' ? [s.lines, s.slides ? 'slides' : ''].filter(Boolean) : []).join(' ');
+  const PLAIN = 'paper-none';
+  const text = s => Object.keys(SETS).filter(k => s[k] !== STD[k]).map(k => k + '-' + s[k]).concat(s.paper !== 'none' ? [s.lines, s.slides ? 'slides' : ''].filter(Boolean) : []).join(' ') || PLAIN;
 
   const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${+a.toFixed(3)})`; };
   // how much of the line color is laid over the page: [thin line, heavy line or plaid band, plaid thread]
@@ -117,7 +122,7 @@
     return [r.join(';'), y.join(';')];
   }
   function css(s) {
-    if (!text(s)) return '';
+    if (text(s) === PLAIN) return '';
     const one = (sel, k) => {
       const [r, y] = vars(s, k), p = paper(s, k), bg = p ? `background-image:${p.image};background-size:${p.size}` : '';
       let o = `${sel}{${r}}`;
@@ -142,18 +147,18 @@
     el.textContent = css(state);
     // the classes come last: a change of class is what tells the canvases to paint again (GD.onTheme)
     r.classList.remove(...[...r.classList].filter(c => c === 'designed' || c.startsWith('d--')));
-    if (t) r.classList.add('designed', ...t.split(' ').map(x => 'd--' + x));
+    if (t !== PLAIN) r.classList.add('designed', ...t.split(' ').map(x => 'd--' + x));
   }
   function set(patch) {
     state = typeof patch === 'string' ? parse(patch) : parse(text(Object.assign({}, state, patch)));
-    try { const t = text(state); if (t) localStorage.setItem(KEY, t); else localStorage.removeItem(KEY); } catch (e) { /* storage unavailable: the look lasts until the page is closed */ }
+    try { const t = text(state); if (t !== HOME) localStorage.setItem(KEY, t); else localStorage.removeItem(KEY); } catch (e) { /* storage unavailable: the look lasts until the page is closed */ }
     apply();
   }
   function start() {
     const read = () => { try { state = parse(localStorage.getItem(KEY)); } catch (e) { /* storage unavailable */ } };
-    read(); if (text(state)) apply();
+    read(); apply();
     addEventListener('storage', e => { if (e.key === KEY || e.key === null) { read(); apply(); dispatchEvent(new Event('designchange')); } });   // another tab of the site
   }
   const slideLogo = () => (state.accent === STD.accent ? 'img/logo-icon.svg' : logo(INK[state.accent].l[0]));   // for the printed slides (preparePrint in app.js)
-  return { slideLogo, INK, PAGE, CARD, PAPER, READY, STD, DEPTH, parse, text, paper, css, vars, set, start, get state() { return Object.assign({}, state); } };
+  return { slideLogo, INK, PAGE, CARD, PAPER, READY, STD, HOME, DEPTH, parse, text, paper, css, vars, set, start, get state() { return Object.assign({}, state); } };
 });
