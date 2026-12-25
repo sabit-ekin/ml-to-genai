@@ -13,7 +13,8 @@
    - The lines of a paper are also on the slides unless the reader turns that off, in every design (instructor, Dec 25, 2026): only
      "noslides" is saved. The word "slides" in older saved choices is the default now and is left out.
    - Print and PDF use the reader's design too, always in its light look (instructor, Dec 2026). Printed slides look like the slides on the
-     screen (card color, lines if "Also on the slides" is on); printed notes stay on white paper, without the page color and the lines.
+     screen (card color, lines if "Also on the slides" is on); printed notes have the page color and the lines (instructor, Dec 25, 2026),
+     drawn by preparePrint() in app.js from sheet() below.
    The choice is kept in this browser only: localStorage "entc689-design", e.g. "banner-navy accent-navy page-blue card-mist paper-grid strong noslides". */
 (function (root, make) { const D = make(); if (typeof module === 'object' && module.exports) module.exports = D; else { root.Design = D; D.start(); } })(this, function () {
   'use strict';
@@ -61,7 +62,7 @@
   const READY = [
     ['Aggie maroon', HOME],
     ['Engineering pad', 'banner-green accent-green page-green paper-eng'],
-    ['Blueprint', 'banner-navy accent-blue page-blue card-mist paper-eng'],
+    ['Blueprint', 'banner-navy accent-blue page-blue card-mist paper-grid'],
     ['Legal pad', 'banner-brown accent-navy page-yellow card-ivory paper-ruled'],
     ['Graph paper', 'banner-slate accent-teal page-white paper-grid'],
     ['Dot journal', 'banner-purple accent-purple page-lavender card-lilac paper-dots'],
@@ -162,5 +163,16 @@
     addEventListener('storage', e => { if (e.key === KEY || e.key === null) { read(); apply(); dispatchEvent(new Event('designchange')); } });   // another tab of the site
   }
   const slideLogo = () => (state.accent === STD.accent ? 'img/logo-icon.svg' : logo(INK[state.accent].l[0]));   // for the printed slides (preparePrint in app.js)
-  return { slideLogo, INK, PAGE, CARD, PAPER, READY, STD, HOME, DEPTH, parse, text, paper, css, vars, set, start, get state() { return Object.assign({}, state); } };
+  // the same paper as one SVG tile: Safari leaves the upright lines of the gradients out when it prints
+  function tile(s, k) {
+    const p = paper(s, k); if (!p) return null;
+    const cols = p.image.match(/rgba\([^)]*\)/g), side = s.paper === 'ruled' ? 32 : parseInt(p.size, 10), r = (x, y, w, h, c) => `<rect x='${x}' y='${y}' width='${w}' height='${h}' fill='${c}'/>`;
+    const both = (at, w, c) => r(at, 0, w, side, c) + r(0, at, side, w, c), [a, , b] = cols;
+    const art = { ruled: () => r(0, side - 1, side, 1, a), grid: () => both(0, 1, a), eng: () => [0, 16, 32, 48, 64].map(x => both(x, 1, b)).join('') + both(0, 1, a),
+      dots: () => `<circle cx='11' cy='11' r='1.3' fill='${a}'/>`, plaid: () => both(0, 72, a) + both(107, 1, b) }[s.paper]();
+    return { image: `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${side}' height='${side}'>${art}</svg>`).replace(/'/g, '%27')}")`, size: `${side}px ${side}px` };
+  }
+  // the page of the printed notes; svg: for Safari
+  const sheet = svg => Object.assign({ color: PAGE[state.page].l[0], image: 'none', size: 'auto' }, (svg ? tile : paper)(state, 'l'));
+  return { slideLogo, sheet, INK, PAGE, CARD, PAPER, READY, STD, HOME, DEPTH, parse, text, paper, css, vars, set, start, get state() { return Object.assign({}, state); } };
 });

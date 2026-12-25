@@ -1685,6 +1685,19 @@ html.printing .chap { width: 680px !important; max-width: 680px; -webkit-print-c
 html.printing.print-margins { min-width: var(--print-all); }
 html.printing.print-margins .chap { width: var(--print-w) !important; max-width: none !important; margin-left: var(--print-l) !important; margin-right: 0 !important; }
 html.printing.print-margins .unit.print-asis { break-inside: avoid; }
+/* printed notes have the page color and the paper lines of the reader's design (--pp-*, set by preparePrint with the @page
+   rules). The paper has no side margins then, so the text keeps its distance here. Chrome and Edge (print-full): .print-bg
+   repeats on every page, its lines counted from the bottom, where the strip with the page number carries them on. */
+html.printing.print-paper.print-margins { min-width: calc(var(--print-all) + 128px); }
+html.printing.print-paper.print-margins .chap { margin-left: calc(var(--print-l) + 64px) !important; }
+.print-bg { display: none; }
+@media print {
+  html.printing.print-paper { background-color: var(--pp-c) !important; background-image: var(--pp-i) !important; background-size: var(--pp-s) !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html.printing.print-paper.print-full { background: var(--pp-c) !important; }
+  html.printing.print-paper body { background: none !important; }
+  html.printing.print-full .print-bg { display: block !important; position: fixed; inset: 0; z-index: -1; background-color: var(--pp-c); background-image: var(--pp-i); background-size: var(--pp-s); background-position: 0 100%; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html.printing.print-full .chap { padding-block: 56px 12px !important; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+}
 html.printing.print-slides .chap { width: 960px !important; max-width: 960px; font-size: 16.5px; height: auto !important; overflow: visible !important; border-top: 0 !important; border-radius: 0 !important; box-shadow: none !important; padding: 0 !important; margin: 0 !important; }
 html.printing.print-slides .unit { display: grid !important; position: relative !important; inset: auto !important; box-sizing: border-box; width: 960px; height: 540px; margin: 0 !important; overflow: hidden; padding: calc(1.8em * var(--fk, 1)) calc(2.6em * var(--fk, 1)) calc(2.2em * var(--fk, 1)); break-after: page; break-inside: avoid; background-color: var(--surface); border-top: .45em solid var(--maroon); grid-template-columns: minmax(0, 1fr); align-content: start; }
 /* rows take their content's height, so a block that would scroll on screen (a code cell) counts as overflow and is fitted */
