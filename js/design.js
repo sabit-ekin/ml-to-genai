@@ -94,6 +94,12 @@
     if (s.paper === 'eng') return { image: `${line('90deg', bold)}, ${line('180deg', bold)}, ${line('90deg', thin)}, ${line('180deg', thin)}`, size: '80px 80px, 80px 80px, 16px 16px, 16px 16px' };
     return { image: `radial-gradient(circle at 50% 50%, ${bold} 1.1px, transparent 1.7px)`, size: '22px 22px' };
   }
+  // the course logo in the corner of a slide (img/logo-icon.svg) on another color; the one in the banner and on the home page follow by CSS in the pages
+  function logo(fill) {
+    const pts =[[15, 16], [15, 32], [15, 48]], mid = [[32, 22], [32, 42]], seg = (a, b) => `M${a.join(' ')}L${b.join(' ')}`;
+    const lines = pts.flatMap(p => mid.map(m => seg(p, m))).concat(mid.map(m => seg(m, [49, 32]))).join('');
+    return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect x='2' y='2' width='60' height='60' rx='14' fill='${fill}'/><path d='${lines}' stroke='#fff' stroke-width='1.6' opacity='.75'/><g fill='#fff'>${pts.concat(mid).map(p => `<circle cx='${p[0]}' cy='${p[1]}' r='4.4'/>`).join('')}</g><circle cx='49' cy='32' r='5.6' fill='#c98a00'/></svg>`).replace(/'/g, '%27');
+  }
   const FIG = ['maroon', 'maroon-ink', 'maroon-2', 'maroon-soft'];
   function vars(s, k) {   // [on :root, on body]
     const L = k === 'l', b = INK[s.banner][k], a = INK[s.accent][k], p = PAGE[s.page][k], r = [`--banner:${b[0]}`], y = [];
@@ -111,7 +117,7 @@
     const one = (sel, k) => {
       const [r, y] = vars(s, k), p = paper(s, k), bg = p ? `background-image:${p.image};background-size:${p.size}` : '';
       let o = `${sel}{${r}}`;
-      if (y) o += `${sel} body{${y}}${sel} body .pg-top{--tab:${INK[s.accent][k][0]}}`;
+      if (y) o += `${sel} body{${y}}${sel} body .pg-top{--tab:${INK[s.accent][k][0]}}${sel}.slides .chap::after{background-image:url(img/tamu-box.png),url("${logo(INK[s.accent][k][0])}")}`;   // the university's logo keeps its own maroon
       if (bg) o += `${sel} body{${bg}}`;
       if (bg && s.slides) o += `${sel}.slides .chap,${sel}.slides .unit.wb{${bg}}`;
       return o;
