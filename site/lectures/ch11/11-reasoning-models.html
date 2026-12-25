@@ -167,7 +167,7 @@
       <li><span>All 8 right: every reward equals the mean, so every advantage is 0 (the spread is 0 too, and implementations treat 0/0 as 0).</span></li>
     </ol><p class="ex-ans">+1.29 for each right answer and −0.77 for each wrong one. A group whose answers all agree, all right or all wrong, gives every answer advantage 0 and teaches nothing.</p></div>
   </div>
-  <p class="notes-only">The DeepSeekMath paper writes std(r) without saying which standard deviation it means. This section, like Section 10.6, divides by \(G\): the population standard deviation, NumPy's default. TRL divides by \(G - 1\), the sample standard deviation, and adds 0.0001 to the denominator so that it never divides by zero. With that choice the right answers here get +1.21 and the wrong ones −0.72. Only the scale changes, not the signs or the order.</p>
+  <p class="notes-only">The DeepSeekMath paper writes std(r) without saying which standard deviation it means. This section, like Section 10.6, divides by \(G\): the population standard deviation, NumPy's default. TRL divides by \(G - 1\), the sample standard deviation, and adds 0.0001 to the denominator so that it never divides by zero.<span class="ans"> With that choice the right answers here get +1.21 and the wrong ones −0.72. Only the scale changes, not the signs or the order.</span></p>
 </section>
 
 <section class="unit" data-id="c11-s11-pred" data-title="Predict: too easy">
