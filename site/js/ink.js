@@ -3,12 +3,15 @@
    mode ("notes" / "slides") and per unit, in coordinates normalized by the unit's
    width, so they stay attached to the content when the window resizes.
    Colors are stored as CSS token names, so ink follows light/dark theme.
+   In the notes a stroke is also tied to the block it was drawn on (`an`, see "anchors"), so it stays with its text when a
+   solution opens above it.
    Shapes (instructor, Dec 2026): holding the pen still at the end of a stroke turns a drawn line, arc, arrow, square,
    triangle, circle… into a clean one (js/ink-shapes.js). Moving on before lifting resizes and turns it; afterwards it has
    handles. A shape is a stroke that also has `sh`, its geometry; `pts` then holds its outline. */
 (function () {
   'use strict';
   const KEY = 'lecture-ink-v1';
+  const r5 = v => Math.round(v * 1e5) / 1e5;
   const state = {
     tool: null,          // null | 'pen' | 'pencil' | 'hl' | 'shape' | 'eraser' | 'select' | 'laser'
     write: 'pen',        // the one used last of the two that write, the pen and the pencil (instructor, Dec 2026: pick either)
@@ -42,8 +45,10 @@
   // Two windows of the site can be open at once. Each remembers what storage held when it last read or wrote it (raw, and kept:
   // the text of every unit's list), so a save adds only the units changed here to whatever the other window has saved since.
   let raw = '', kept = new Map(), full = false;
-  const texts = () => new Map(Object.entries(state.store).filter(([, v]) => v && v.length).map(([k, v]) => [k, JSON.stringify(v)]));
-  try { raw = localStorage.getItem(KEY) || ''; state.store = JSON.parse(raw || '{}') || {}; } catch (e) { state.store = {}; }
+  const texts = () => new Map(Object.entries(state.store).filter(([, v]) => v && v.length).map(([k, v]) => [k, JSON.stringify(v.map(asSaved))]));
+  const unanchored = new WeakSet();   // strokes that came from storage without an anchor, saved before there were any
+  const cameIn = list => { (list || []).forEach(s => { if (!s.an) unanchored.add(s); }); return list; };
+  try { raw = localStorage.getItem(KEY) || ''; state.store = JSON.parse(raw || '{}') || {}; Object.values(state.store).forEach(cameIn); } catch (e) { state.store = {}; }
   kept = texts();
   // Take over what another window saved, except in the units changed here; now = the texts of the lists here. True when something changed.
   function takeOver(now) {
@@ -53,7 +58,7 @@
     new Set([...Object.keys(other), ...kept.keys()]).forEach(k => {
       const was = kept.get(k), v = other[k] && other[k].length ? JSON.stringify(other[k]) : undefined;
       if (v === was) return;
-      if (now.get(k) === was) { hit = true; if (v) { state.store[k] = other[k]; now.set(k, v); } else { delete state.store[k]; now.delete(k); } }
+      if (now.get(k) === was) { hit = true; if (v) { state.store[k] = cameIn(other[k]); now.set(k, v); } else { delete state.store[k]; now.delete(k); } }
       if (v) kept.set(k, v); else kept.delete(k);
     });
     return hit;
@@ -72,12 +77,114 @@
   // Writing all the ink to storage takes time once there is a lot of it, so it waits for a pause
   // in the writing: a save between two quick strokes would delay the next pen-down.
   let saveT = 0;
-  const save = () => { clearTimeout(saveT); saveT = setTimeout(saveNow, 600); };
+  const save = () => { anchorNew(); clearTimeout(saveT); saveT = setTimeout(saveNow, 600); };
   window.addEventListener('pagehide', () => { if (saveT) saveNow(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden && saveT) saveNow(); });
   const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || '#500000';
   const keyOf = unit => state.mode() + ':' + unit.dataset.id;
   const strokes = unit => (state.store[keyOf(unit)] = state.store[keyOf(unit)] || []);
+
+  /* ---------- anchors: marks in the notes stay with their text ----------
+     Opening a solution, running Python or a narrower window moves the text of a subsection, but not the subsection's top, from
+     which strokes are measured. So a stroke in the notes keeps an = [path, words, top]: the block it was drawn on (the
+     position of each element on the way down from the unit, and its first words, which find it again when the section was
+     edited) and where the top of that block was then. Before each repaint settle() moves the stroke by as much as its block
+     has moved since. `dy` is how far it is moved now and `hid` says that its block is hidden (a closed solution); neither is
+     saved, and what is saved is the stroke where it was drawn (asSaved), so it does not depend on what is open. */
+  const notesNow = () => state.mode() === 'notes' && !document.documentElement.classList.contains('slides');
+  const r7 = v => (typeof v === 'number' ? Math.round(v * 1e7) / 1e7 : Array.isArray(v) ? v.map(r7) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, r7(x)])) : v);
+  function lifted(s, d) {   // the points and the shape of a stroke, d unit widths further down
+    const o = { pts: s.pts.map(p => [p[0], r5(p[1] + d)].concat(p.slice(2))) };
+    if (s.sh) o.sh = r7(window.InkShapes.shift(s.sh, 0, d));
+    return o;
+  }
+  function asSaved(s) {
+    if (!s.dy && !s.hid) return s;
+    const o = Object.assign({}, s, s.dy ? lifted(s, -s.dy) : null);
+    delete o.dy; delete o.hid;
+    return o;
+  }
+  const loosen = s => { delete s.an; delete s.dy; delete s.hid; unanchored.delete(s); };   // it was put somewhere else: save() ties it to what is there
+  const inFlow = e => e.nodeType === 1 && !e.classList.contains('ink-layer') && e.getClientRects().length > 0 && !/absolute|fixed/.test(getComputedStyle(e).position);
+  const WIDGET = '[data-widget], [data-cell], [data-ex], .bench, .cell, .exercise';
+  // The first words of a block, without numbers (they change when a section is added) and math (it changes when it is typeset).
+  function wordsOf(e) {
+    if (e.matches(WIDGET)) return e.tagName + ':' + (e.dataset.widget || e.dataset.cell || e.dataset.ex || '');
+    const w = document.createTreeWalker(e, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, { acceptNode: n => (n.nodeType === 1 && n.matches('mjx-container, script, style, button, .secno, .ink-layer, ' + WIDGET) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
+    for (let n = w.nextNode(); n; n = w.nextNode()) {
+      const t = n.nodeType === 3 ? n.data.split(/[\\$]/)[0].replace(/[^A-Za-z]/g, '').slice(0, 20) : '';
+      if (t) return e.tagName + ':' + t;
+    }
+    return e.tagName + ':';
+  }
+  // The block of a unit at a height of the window (x tells two side by side apart), looked for inside boxes that can open.
+  function blockAt(unit, x, y) {
+    let e = unit; const path = [], words = [];
+    for (let n = 0; n < 4; n++) {
+      const all = [...e.children], at = all.filter(inFlow).map(k => ({ k, r: k.getBoundingClientRect() })), on = at.filter(q => y >= q.r.top && y < q.r.bottom);
+      const best = on.find(q => x >= q.r.left && x < q.r.right) || on[0] || at.filter(q => q.r.top <= y).sort((a, b) => b.r.top - a.r.top)[0] || at[0];
+      if (!best) break;
+      e = best.k; path.push(all.indexOf(e)); words.push(wordsOf(e));
+      if (!/^(DIV|SECTION|DETAILS|OL|UL)$/.test(e.tagName) || (e.matches('.eq, ' + WIDGET) && !e.matches('.exercise'))) break;
+    }
+    return path.length ? { e, path: path.join('.'), words: words.join('|') } : null;
+  }
+  function blockOf(unit, path, words) {
+    let e = unit; const w = words.split('|');
+    path.split('.').every((i, n) => {
+      const c = e.children[i];
+      if (c && !c.classList.contains('ink-layer') && wordsOf(c) === w[n]) e = c;
+      else { const same = [...e.children].filter(k => !k.classList.contains('ink-layer') && wordsOf(k) === w[n]); e = same.length === 1 ? same[0] : null; }
+      return e;
+    });
+    return e;
+  }
+  const topIn = (unit, e) => { const u = unit.getBoundingClientRect(); return r5((e.getBoundingClientRect().top - u.top) / u.width); };
+  const spanOf = s => s.pts.reduce((b, p) => [Math.min(b[0], p[0]), Math.min(b[1], p[1]), Math.max(b[2], p[0]), Math.max(b[3], p[1])], [Infinity, Infinity, -Infinity, -Infinity]);
+  // Tie the strokes that have no anchor yet to the block under their middle. A stroke right beside the one before it, as in a
+  // word, takes that one's, so that a word written over a gap is not torn apart. Strokes from before there were anchors wait
+  // until the section is laid out in full.
+  function anchorUnit(unit, old) {
+    const list = strokes(unit), u = unit.getBoundingClientRect(), all = [];
+    if (!u.width || !list.some(s => !s.an)) return false;
+    let hit = false;
+    list.forEach((s, i) => {
+      if (s.an || !s.pts.length || (unanchored.has(s) && !old)) return;
+      const b = spanOf(s), p = list[i - 1], near = 0.06;
+      if (p && p.an && !p.hid && s.tool !== 'hl' && p.tool !== 'hl' && !s.img && !p.img) {
+        const q = all[i - 1] || spanOf(p);
+        if (q[3] - q[1] < 0.12 && b[1] <= q[3] && b[3] >= q[1] && b[0] - q[2] < near && q[0] - b[2] < near) { s.an = p.an; if (p.dy) s.dy = p.dy; }
+      }
+      if (!s.an) {
+        const k = blockAt(unit, u.left + u.width * (b[0] + b[2]) / 2, u.top + u.width * (b[1] + b[3]) / 2);
+        if (!k) return;
+        s.an = [k.path, k.words, topIn(unit, k.e)];
+      }
+      if (s.sh) s.sh = r7(s.sh);
+      all[i] = b; hit = true; unanchored.delete(s);
+    });
+    return hit;
+  }
+  const anchorNew = old => (notesNow() && !document.documentElement.classList.contains('printing') ? state.layers.filter(L => L.unit.isConnected && L.unit.offsetWidth).map(L => anchorUnit(L.unit, old)).some(Boolean) : false);
+  // Older strokes are where they were drawn as long as nothing was opened: tie them before the first click or key can do that.
+  const anchorOld = () => { const c = document.getElementById('chap'); if (c && c.dataset.typeset && !active && anchorNew(true)) save(); };
+  ['pointerdown', 'keydown'].forEach(t => window.addEventListener(t, anchorOld, { capture: true, passive: true }));
+  function settle(L) {
+    const list = strokes(L.unit);
+    if (!notesNow() || !list.some(s => s.an) || !L.unit.offsetWidth) return;
+    const now = new Map(), least = 0.5 / L.unit.offsetWidth;
+    list.forEach(s => {
+      if (!s.an) return;
+      const [path, words, top] = s.an, id = path + ' ' + words;
+      if (!now.has(id)) { const e = blockOf(L.unit, path, words); now.set(id, e && { hid: !e.getClientRects().length, top: topIn(L.unit, e) }); }
+      const b = now.get(id), dy = b && !b.hid ? r5(b.top - top) : b ? s.dy || 0 : 0;   // a block that is gone: where it was drawn
+      if (b && b.hid) s.hid = 1; else delete s.hid;
+      if (Math.abs(dy - (s.dy || 0)) < least && dy) return;
+      if (dy !== (s.dy || 0)) Object.assign(s, lifted(s, dy - (s.dy || 0)));
+      if (dy) s.dy = dy; else delete s.dy;
+    });
+  }
+  const seen = unit => { const l = strokes(unit); return l.some(s => s.hid) ? l.filter(s => !s.hid) : l; };   // without those in a closed solution
 
   // One stroke at a time across all layers. On a tablet the hand resting on the screen
   // sends its own touch pointers; they must not start, replace or extend the stylus stroke.
@@ -105,7 +212,6 @@
   /* ---------- shapes ---------- */
   const SH = window.InkShapes;
   const HOLD = 450, STILL = 4;   // ms the pen has to rest, and how far (px) it may tremble meanwhile
-  const r5 = v => Math.round(v * 1e5) / 1e5;
   const outline = sh => SH.path(sh).map(p => [r5(p[0]), r5(p[1])]);
   const setShape = (s, sh) => { s.sh = sh; s.pts = outline(sh); };
   let sel = null;   // the shape with handles: { L, key, s }
@@ -163,7 +269,7 @@
   }
   // The shape a tap at (x, y), in unit widths, touches: the topmost whose outline is within a few px.
   function shapeAt(L, x, y) {
-    return strokes(L.unit).slice().reverse().find(s => s.sh && s.pts.some((p, k) => k && segDist(x, y, s.pts[k - 1], p) < 8 / L.w + s.w / 2)) || null;
+    return seen(L.unit).slice().reverse().find(s => s.sh && s.pts.some((p, k) => k && segDist(x, y, s.pts[k - 1], p) < 8 / L.w + s.w / 2)) || null;
   }
 
   // How far strokes reach, in unit widths: [left, top, right, bottom]; at least the unit's own width.
@@ -191,7 +297,7 @@
     if (y1 * L.w > L.h) L.b = Math.max(0, Math.min(Math.ceil(y1 * L.w - L.h) + slack, Math.floor(root.scrollHeight - u.bottom - scrollY)));
   }
   function sizeLayer(L) {
-    const w = L.unit.offsetWidth, list = strokes(L.unit), cv = L.canvas, root = document.documentElement.classList;
+    const w = L.unit.offsetWidth, list = seen(L.unit), cv = L.canvas, root = document.documentElement.classList;
     let h = L.unit.offsetHeight;
     if (!w || !h) return false;
     if (root.contains('slides') && !root.contains('printing') && L.unit.classList.contains('scrolls')) { cv.style.height = '0'; h = Math.max(h, L.unit.scrollHeight); }   // all of a slide that scrolls
@@ -215,7 +321,7 @@
     return [((e.clientX - r.left) * k - L.l) / L.w, ((e.clientY - r.top) * k - L.t) / L.w];
   }
   // The other layers on show in the notes, whose strokes may reach into this one.
-  const others = L => (document.documentElement.classList.contains('slides') ? [] : state.layers.filter(M => M !== L && M.w && M.unit.offsetWidth && strokes(M.unit).length));
+  const others = L => (document.documentElement.classList.contains('slides') ? [] : state.layers.filter(M => M !== L && M.w && M.unit.offsetWidth && seen(M.unit).length));
 
   /* Shading (instructor, Dec 2026): a pencil held flat draws with the side of its lead, a wide, light band. A point of a tilted
      pencil has a fourth number, from 0 (held as for writing) to 1 (flat). */
@@ -574,9 +680,11 @@
 
   function redraw(L) {
     groupSoon();
+    settle(L);
+    if (sel && sel.L === L && sel.s.hid) select(L, null);
     if (!sizeLayer(L)) return;
     wipe(L);
-    drawAll(L.ctx, strokes(L.unit), L.w);
+    drawAll(L.ctx, seen(L.unit), L.w);
     const s = selOn(L);
     if (s) drawHandles(L, s);
     if (active && active.L === L && active.cur && active.cur.pts) L.again();   // the line being drawn is not among the strokes yet
@@ -637,6 +745,7 @@
     const size = q => q.reduce((n, v, i) => n + (i ? Math.hypot(v[0] - q[i - 1][0], v[1] - q[i - 1][1]) : 0), 0);
     return runs.filter(q => size(q.pts) > least).map(q => {
       const o = { tool: s.tool, color: s.color, w: s.w, pts: q.pts };
+      if (s.an) { o.an = s.an; if (s.dy) o.dy = s.dy; }   // the pieces stay together
       if (s.sh || s.poly) o.poly = 1;
       if (s.dash && !q.head) { o.dash = s.dash; o.off = r5(q.off); }
       return o;
@@ -647,7 +756,7 @@
     const { mode, width } = state.style.er, list = strokes(L.unit), key = keyOf(L.unit), eps = 0.25 / L.w, next = [];
     let changed = false;
     list.forEach(s => {
-      if (s.img) { next.push(s); return; }
+      if (s.img || s.hid) { next.push(s); return; }
       const p = s.pts, r = width / 2 / L.w;  // plus half the line's width: the ends left over are round, so the ink itself stops at the eraser's edge
       let hit = p.length === 1 && Math.hypot(x - p[0][0], y - p[0][1]) < r + halfAt(s, p[0]) - eps;
       for (let k = 1; !hit && k < p.length; k++) hit = segDist(x, y, p[k - 1], p[k]) < r + Math.max(halfAt(s, p[k - 1]), halfAt(s, p[k])) - eps;
@@ -713,6 +822,7 @@
   // A copy of stroke s, resized by f and turned by a around c, then moved by d: all in unit widths.
   function moved(s, c, f, a, d) {
     const C = Math.cos(a) * f, S = Math.sin(a) * f, o = Object.assign({}, s);
+    loosen(o);
     const go = p => { const x = p[0] - c[0], y = p[1] - c[1]; return [r5(c[0] + x * C - y * S + d[0]), r5(c[1] + x * S + y * C + d[1])]; };
     if (s.sh) setShape(o, SH.shift(SH.rotate(SH.scale(s.sh, f, c), a, c), d[0], d[1]));
     else o.pts = s.pts.map(p => go(p).concat(p.slice(2)));   // with the pressure and tilt it has
@@ -735,7 +845,7 @@
   function markAt(p, slack) {
     let hl = null;
     for (const L of state.layers.filter(shown).reverse()) {
-      const m = mapOf(L), x = (p[0] - m.x) / m.k, y = (p[1] - m.y) / m.k, list = strokes(L.unit);
+      const m = mapOf(L), x = (p[0] - m.x) / m.k, y = (p[1] - m.y) / m.k, list = seen(L.unit);
       for (let i = list.length - 1; i >= 0; i--) {
         const s = list[i], q = s.pts, r = slack / m.k;
         let hit = s.img ? inPoly(q, x, y) : q.length === 1 && Math.hypot(x - q[0][0], y - q[0][1]) < r + halfAt(s, q[0]);
@@ -754,7 +864,7 @@
     const xs = loop.map(p => p[0]), ys = loop.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), out = [];
     state.layers.filter(shown).forEach(L => {
       const m = mapOf(L);
-      strokes(L.unit).forEach(s => {
+      seen(L.unit).forEach(s => {
         const q = s.pts.map(p => toWin(m, p));
         if (!q.some((p, i) => { const a = q[i - 1] || p; return Math.max(a[0], p[0]) >= x0 && Math.min(a[0], p[0]) <= x1 && Math.max(a[1], p[1]) >= y0 && Math.min(a[1], p[1]) <= y1; })) return;
         let all = 0, inn = 0;
@@ -858,7 +968,7 @@
     return p.kept;
   }
   // The layer closest to a height of the window that is above, below or between them (the end of the page).
-  function nearest(y) {
+  function closestLayer(y) {
     const far = L => { const r = L.unit.getBoundingClientRect(); return Math.max(r.top - y, y - r.bottom); };
     return state.layers.filter(shown).sort((a, b) => far(a) - far(b))[0];
   }
@@ -868,7 +978,7 @@
     if (!clip) return 0;
     const onSlide = document.documentElement.classList.contains('slides'), pic = clip.pic;
     let b = clip.box, list = clip.list;
-    const L = onSlide ? state.layers.find(l => shown(l) && l.unit.classList.contains('cur')) || state.layers.find(shown) : layerAt(at ? at[1] : innerHeight / 2) || nearest(at ? at[1] : innerHeight / 2);
+    const L = onSlide ? state.layers.find(l => shown(l) && l.unit.classList.contains('cur')) || state.layers.find(shown) : layerAt(at ? at[1] : innerHeight / 2) || closestLayer(at ? at[1] : innerHeight / 2);
     if (!L) return 0;
     const m = mapOf(L), step = 18 / L.w * (clip.key === keyOf(L.unit) ? clip.n + 1 : clip.n), H = L.h / L.w;
     let d = [step, step];
@@ -885,7 +995,7 @@
   }
   function selectAll() {
     const onSlide = document.documentElement.classList.contains('slides');
-    setGroup([].concat(...state.layers.filter(L => shown(L) && (!onSlide || L.unit.classList.contains('cur'))).map(L => strokes(L.unit).map(s => ({ L, key: keyOf(L.unit), s })))));
+    setGroup([].concat(...state.layers.filter(L => shown(L) && (!onSlide || L.unit.classList.contains('cur'))).map(L => seen(L.unit).map(s => ({ L, key: keyOf(L.unit), s })))));
   }
   // Color, thickness (px) or line of the picked lines ('line': pen and pencil) or highlights ('hl').
   function restyle(kind, v) {
@@ -936,7 +1046,7 @@
     gsoon = requestAnimationFrame(() => {
       gsoon = 0;
       if (!group || (active && active.cur && (active.cur.pick || active.cur.edit))) return;
-      if ((lone() ? !sel : state.tool !== 'select') || document.documentElement.classList.contains('printing') || !group.list.every(g => shown(g.L) && keyOf(g.L.unit) === g.key && (state.store[g.key] || []).includes(g.s))) { setGroup(null); return; }
+      if ((lone() ? !sel : state.tool !== 'select') || document.documentElement.classList.contains('printing') || !group.list.every(g => shown(g.L) && keyOf(g.L.unit) === g.key && (state.store[g.key] || []).includes(g.s) && !g.s.hid)) { setGroup(null); return; }
       paintGroup(); state.onSelect(selInfo());
     });
   }
@@ -974,7 +1084,7 @@
     }
     group.list.forEach(g => {
       const m = g.m, n = moved(g.o, [(c[0] - m.x) / m.k, (c[1] - m.y) / m.k], f, a, [by[0] / m.k, by[1] / m.k]);
-      g.s.pts = n.pts; if (n.sh) g.s.sh = n.sh; if (n.off) g.s.off = n.off;
+      loosen(g.s); g.s.pts = n.pts; if (n.sh) g.s.sh = n.sh; if (n.off) g.s.off = n.off;
     });
     layersOf(group.list).forEach(redraw);
     const C = Math.cos(a) * f, S = Math.sin(a) * f;
@@ -1042,7 +1152,7 @@
       const h = handleAt(L, x * L.w, y * L.w, near);
       if (h) {
         const s = selOn(L);
-        active.cur = { edit: true, id: h.id, s, before: { pts: s.pts, sh: s.sh }, from: [x, y], off: [x - h.x / L.w, y - h.y / L.w] };
+        active.cur = { edit: true, id: h.id, s, before: { pts: s.pts, sh: s.sh, an: s.an, dy: s.dy, hid: s.hid }, from: [x, y], off: [x - h.x / L.w, y - h.y / L.w] };
         return;
       }
       if (state.tool === 'select') { active.cur = pickDown(e, near); return; }
@@ -1116,7 +1226,7 @@
     function snap() {
       const cur = active && active.L === L && active.cur;
       if (!cur || !cur.pts || cur.sh || !lastRaw || shaded(cur)) return;
-      const W = L.w, px = s => s.map(p => [p[0] * W, p[1] * W]), list = strokes(unit), prev = list[list.length - 1];
+      const W = L.w, px = s => s.map(p => [p[0] * W, p[1] * W]), list = strokes(unit), last = list[list.length - 1], prev = last && last.hid ? null : last;
       // an arrow drawn in two strokes: the line before this one, clean or freehand
       let before = null;
       if (prev && prev.tool === cur.tool && cur.tool !== 'hl' && !shaded(prev)) before = prev.sh ? (prev.sh.a && !prev.sh.h ? SH.scale(prev.sh, W) : null) : SH.stem(px(prev.pts));
@@ -1142,7 +1252,7 @@
     function editTo(cur, q) {
       const { sh } = cur.before;
       if (!cur.on && Math.hypot(q[0] - cur.from[0], q[1] - cur.from[1]) * L.w < 2) return;
-      cur.on = true;
+      cur.on = true; loosen(cur.s);
       setShape(cur.s, cur.id === 'move' ? SH.shift(sh, q[0] - cur.from[0], q[1] - cur.from[1])
         : cur.id === 'turn' ? SH.turn(sh, SH.angle(SH.center(sh), cur.from, q)) : SH.drag(sh, cur.id, [q[0] - cur.off[0], q[1] - cur.off[1]], 10 / L.w));
     }
@@ -1189,11 +1299,11 @@
       if ((y0 < 10 - L.t || y0 > L.h + L.b - 10) && !document.documentElement.classList.contains('slides')) { redraw(L); cancelAnimationFrame(frame); frame = 0; }   // the stroke leaves the unit: a taller layer, and the whole line below
       if (cur.sh) {
         wipe(L);
-        drawAll(c, strokes(unit).concat([cur]), W);
+        drawAll(c, seen(unit).concat([cur]), W);
         return;
       }
       if (byTip(cur)) {
-        if (p.length !== drawn) paintTip(cur, strokes(unit).concat([cur]));
+        if (p.length !== drawn) paintTip(cur, seen(unit).concat([cur]));
         return;
       }
       // pieces 0..n-2 are final once point n-1 exists; the last piece is drawn when the pen lifts
@@ -1242,8 +1352,9 @@
         const { raw, joined } = cur;
         delete cur.raw; delete cur.joined; delete cur.pull;
         strokes(unit).push(cur);
-        record({ type: 'add', key: keyOf(unit), stroke: cur }, { type: 'edit', key: keyOf(unit), stroke: cur, before: { pts: raw, sh: null }, joined });
-        pickShape(L, cur); save(); state.onChange(); redraw(L);
+        save();   // ties it to its block, and what was drawn by hand with it
+        record({ type: 'add', key: keyOf(unit), stroke: cur }, { type: 'edit', key: keyOf(unit), stroke: cur, before: { pts: raw, sh: null, an: cur.an }, joined });
+        pickShape(L, cur); state.onChange(); redraw(L);
         return;
       }
       // a quick tap on the outline of a shape brings its handles back
@@ -1257,7 +1368,7 @@
         record({ type: 'add', key: keyOf(unit), stroke: cur });
         save(); state.onChange();
         // the line is on the page already, but for its last piece
-        if (byTip(cur) && !resized()) { paintTip(cur, strokes(unit)); return; }
+        if (byTip(cur) && !resized()) { paintTip(cur, seen(unit)); return; }
       }
       redraw(L);
     };
@@ -1372,8 +1483,9 @@
         else { a.i = list.lastIndexOf(a.stroke); if (a.i >= 0) list.splice(a.i, 1); }
         a.out = !a.out && a.i >= 0;
       } else {
-        const s = a.stroke, now = { pts: s.pts, sh: s.sh };
+        const s = a.stroke, now = { pts: s.pts, sh: s.sh, an: s.an, dy: s.dy, hid: s.hid };
         s.pts = a.before.pts;
+        for (const k of ['an', 'dy', 'hid']) if (a.before[k]) s[k] = a.before[k]; else delete s[k];   // it stays with the block it had then
         if (a.before.sh) s.sh = a.before.sh; else delete s.sh;
         a.before = now;
         if (a.joined && a.back) list.splice(list.indexOf(a.joined.s), 1);
@@ -1431,7 +1543,7 @@
     configure(opts) { Object.assign(state, opts || {}); },
     redrawAll, setTool, undo, redo, clear, count,
     // How far the ink of these units reaches sideways, in unit widths: [0, 1] when none is in the margins.
-    span(units) { const b = reach([].concat(...units.map(strokes))); return [b[0], b[2]]; },
+    span(units) { const b = reach([].concat(...units.map(seen))); return [b[0], b[2]]; },
     // Put the handles away (Escape); false when no shape has them.
     deselect() { if (group) { setGroup(null); return true; } if (!sel) return false; const L = sel.L; select(L, null); redraw(L); return true; },
     get tool() { return state.tool; },

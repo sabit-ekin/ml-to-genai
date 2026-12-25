@@ -665,6 +665,7 @@
       img.insertAdjacentElement('afterend', b);
     });
     initWidgets(chap);
+    delete chap.dataset.typeset;   // set again once this section's math is laid out
     mathReady().then(mj => mj.typesetPromise([chap])).then(() => { markLongMath(chap); chap.dataset.typeset = lecN; Ink.redrawAll(); redrawIn(chap); }).catch(() => {});
     Ink.attach(units);
     Feedback.attach(units.filter(u => !u.classList.contains('wb') && !u.classList.contains('chopen')), c ? { n: c.n, title: c.title } : { n: 0, title: '' }, unitPlace);
