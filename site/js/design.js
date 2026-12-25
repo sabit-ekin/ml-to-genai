@@ -10,9 +10,11 @@
    - Nothing chosen = HOME below: Aggie maroon on a white page with a lighter grid, also on the slides (instructor, Dec 25, 2026). "Plain" paper with the
      maroon colors is saved as "paper-none" and adds no rule at all. A saved choice always lists everything that differs from STD, never
      from HOME, so what readers saved before keeps its meaning.
+   - The lines of a paper are also on the slides unless the reader turns that off, in every design (instructor, Dec 25, 2026): only
+     "noslides" is saved. The word "slides" in older saved choices is the default now and is left out.
    - Print and PDF use the reader's design too, always in its light look (instructor, Dec 2026). Printed slides look like the slides on the
      screen (card color, lines if "Also on the slides" is on); printed notes stay on white paper, without the page color and the lines.
-   The choice is kept in this browser only: localStorage "entc689-design", e.g. "banner-navy accent-navy page-blue card-white paper-grid strong slides". */
+   The choice is kept in this browser only: localStorage "entc689-design", e.g. "banner-navy accent-navy page-blue card-mist paper-grid strong noslides". */
 (function (root, make) { const D = make(); if (typeof module === 'object' && module.exports) module.exports = D; else { root.Design = D; D.start(); } })(this, function () {
   'use strict';
   // light: [fill (white text on it), hover fill, soft fill]; the text color is the fill. dark: [fill, text, second text, soft fill]
@@ -55,7 +57,7 @@
     dots:  { name: 'Dots', tone: ['#55779f', '#8fabc9'] },
     plaid: { name: 'Plaid' }   // in the color of the headings
   };
-  const HOME = 'page-white paper-grid faint slides';   // the standard design of the site, for every reader who has not picked one
+  const HOME = 'page-white paper-grid faint';   // the standard design of the site, for every reader who has not picked one
   const READY = [
     ['Aggie maroon', HOME],
     ['Engineering pad', 'banner-green accent-green page-green paper-eng'],
@@ -68,21 +70,21 @@
   ];
   const SETS = { banner: INK, accent: INK, page: PAGE, card: CARD, paper: PAPER };
   // the plain look that the pages have by themselves (index.html); the rules made here are what differs from it
-  const STD = { banner: 'maroon', accent: 'maroon', page: 'cream', card: 'white', paper: 'none', lines: '', slides: false };   // lines of the paper: '' (default), 'faint' (lighter) or 'strong' (darker)
+  const STD = { banner: 'maroon', accent: 'maroon', page: 'cream', card: 'white', paper: 'none', lines: '', slides: true };   // lines of the paper: '' (default), 'faint' (lighter) or 'strong' (darker); slides: also on the slides
 
   // text <-> choice; no text is the standard design, and a word that is not in the lists is left out
   function parse(txt) {
     const s = Object.assign({}, STD);
     String(txt || HOME).split(/\s+/).forEach(t => {
       if (t === 'faint' || t === 'strong') { s.lines = t; return; }
-      if (t === 'slides') { s.slides = true; return; }
+      if (t === 'noslides') { s.slides = false; return; }
       const m = t.match(/^([a-z]+)-([a-z]+)$/);
       if (m && Object.prototype.hasOwnProperty.call(SETS, m[1]) && Object.prototype.hasOwnProperty.call(SETS[m[1]], m[2])) s[m[1]] = m[2];
     });
     return s;
   }
   const PLAIN = 'paper-none';
-  const text = s => Object.keys(SETS).filter(k => s[k] !== STD[k]).map(k => k + '-' + s[k]).concat(s.paper !== 'none' ? [s.lines, s.slides ? 'slides' : ''].filter(Boolean) : []).join(' ') || PLAIN;
+  const text = s => Object.keys(SETS).filter(k => s[k] !== STD[k]).map(k => k + '-' + s[k]).concat(s.paper !== 'none' ? [s.lines, s.slides ? '' : 'noslides'].filter(Boolean) : []).join(' ') || PLAIN;
 
   const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${+a.toFixed(3)})`; };
   // how much of the line color is laid over the page: [thin line, heavy line or plaid band, plaid thread]

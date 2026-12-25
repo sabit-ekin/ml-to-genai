@@ -39,7 +39,7 @@
       <aside class="ds-side"><h2>Sample</h2>
         <div class="ds-page"><div class="ds-ban"><b>Banner</b></div><div class="ds-body"><h3>A heading in the notes</h3><p>Text sits on the page background, with <a href="#lecture-4-2">a link</a> in the color you picked.</p>
         <span class="btn primary">Button</span> <span class="chip m">Label</span></div></div>
-        <div class="ds-slide"><b>A slide</b><ul><li>Slides use the color for slides and cards.</li><li>Paper lines appear here if you turn them on.</li></ul></div>
+        <div class="ds-slide"><b>A slide</b><ul><li>Slides use the color for slides and cards.</li><li>Paper lines appear here too, unless you turn that off.</li></ul></div>
         <div class="ds-acts"><button type="button" class="btn" id="dsTheme"></button><button type="button" class="btn" id="dsReset">Back to standard</button></div>
         <p class="ds-say" id="dsSay" role="status"></p>
       </aside></div>`;
@@ -64,7 +64,7 @@
     box.dataset.key = key;
     // the tiles show the colors picked so far, so they are drawn again; the focus goes back to the tile it was on
     const at = document.activeElement, was = box.contains(at) && (at.dataset.ready !== undefined ? `[data-ready="${at.dataset.ready}"]` : at.dataset.set === 'paper' ? `[data-set="paper"][data-id="${at.dataset.id}"]` : '');
-    const look = c => D.text(Object.assign({}, c, { lines: '', slides: false })), same = D.READY.findIndex(([, t]) => look(D.parse(t)) === look(s));   // the lines may be lighter or darker
+    const look = c => D.text(Object.assign({}, c, { lines: '', slides: true })), same = D.READY.findIndex(([, t]) => look(D.parse(t)) === look(s));   // the lines may be lighter or darker
     box.querySelector('#dsReady').innerHTML = D.READY.map(([name, t], i) => `<button type="button" class="ds-tile" data-ready="${i}" aria-pressed="${i === same}">${both(D.parse(t))}<span>${name}</span></button>`).join('');
     box.querySelector('#dsPapers').innerHTML = Object.entries(D.PAPER).map(([id, p]) => `<button type="button" class="ds-tile" data-set="paper" data-id="${id}" aria-pressed="${s.paper === id}">${['l', 'd'].map(k => { const g = D.paper(Object.assign({}, s, { paper: id }), k); return `<span class="ds-pap ds-${k}" aria-hidden="true" style="background-color:${D.PAGE[s.page][k][0]};${g ? `background-image:${g.image};background-size:${g.size}` : ''}"></span>`; }).join('')}<span>${p.name}</span></button>`).join('');
     if (was) { const b = box.querySelector(was); if (b) b.focus({ preventScroll: true }); }
