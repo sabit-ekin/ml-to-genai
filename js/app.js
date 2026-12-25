@@ -2400,8 +2400,10 @@
     const { info, at } = sbAt, w = sbar.offsetWidth, h = sbar.offsetHeight, b = info ? info.box : [at[0], at[1], at[0], at[1]], gap = !info ? 14 : info.lone ? 40 : 34;
     const p = pill.getBoundingClientRect(), top = 8 + (slides ? 0 : parseFloat(root.style.getPropertyValue('--topbars')) || 0), low = Math.min(innerHeight, p.height && p.width > p.height && p.top > innerHeight / 2 ? p.top : innerHeight) - h - 8;
     const y = b[1] - gap - h >= top ? b[1] - gap - h : b[3] + gap <= low ? b[3] + gap : Math.max(top, Math.min(low, b[1] + 8));
-    sbar.style.top = Math.min(y, Math.max(top, low)) + 'px';
-    sbar.style.left = Math.max(8, Math.min(innerWidth - w - 8, (b[0] + b[2]) / 2 - w / 2)) + 'px';
+    const Y = Math.min(y, Math.max(top, low)), X = Math.max(8, Math.min(innerWidth - w - 8, (b[0] + b[2]) / 2 - w / 2));
+    sbar.style.top = Y + 'px'; sbar.style.left = X + 'px';
+    const r = sbar.getBoundingClientRect();   // zoomed with two fingers, what is fixed to the window is not where its left and top say
+    if (Math.abs(r.left - X) + Math.abs(r.top - Y) > 1) { sbar.style.top = 2 * Y - r.top + 'px'; sbar.style.left = 2 * X - r.left + 'px'; }
   }
   // Said once per browser: nothing on the screen shows that holding still makes a clean shape (js/ink.js).
   function penTip() {

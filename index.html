@@ -1042,7 +1042,7 @@ html.slides.fs .chap { border-radius: 0; box-shadow: none; }
 html.slides .ink-layer { max-width: 100%; max-height: 100%; }
 html.slides:not(.printing) .unit.scrolls > .ink-layer { max-height: none; }   /* a slide that scrolls can be written on to its end (sizeLayer in ink.js) */
 .ink-layer { position: absolute; left: 0; top: 0; pointer-events: none;   /* in the notes it reaches over the margins (sizeLayer in ink.js) */ z-index: 5; touch-action: auto; }
-html.inking .ink-layer { pointer-events: auto; touch-action: none; cursor: crosshair; }
+html.inking .ink-layer { pointer-events: auto; touch-action: pinch-zoom; cursor: crosshair; }   /* two fingers zoom, one draws */
 html[data-ink-tool="eraser"] .ink-layer { cursor: var(--er-pointer, cell); }   /* a ring as large as the eraser (ink.js) */
 .er-ring { position: fixed; z-index: 28; pointer-events: none; box-sizing: border-box; border: 1.3px solid #222; border-radius: 50%; box-shadow: 0 0 0 1px #fff, inset 0 0 0 1px #fff; }
 html[data-ink-tool="laser"] .ink-layer { cursor: none; }
