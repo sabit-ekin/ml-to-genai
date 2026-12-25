@@ -126,7 +126,7 @@
     <p class="ex-ans">ECE = 0.16. The model claims 76% on average and is right 60% of the time.</p></div>
   </div>
   <p class="notes-only">The <dfn>expected calibration error</dfn> (ECE) summarizes a reliability diagram in one number: the gap between accuracy and average confidence \(\class{sym-conf}{\mathrm{conf}(B_m)}\) in each bin, weighted by the share of the \(n\) predictions that fall in it. It is 0 for a perfectly calibrated model and grows with the gap. The simulated network of the figure has an ECE of 0.135; Guo and colleagues (2017) popularized this measure for neural networks. Ten or fifteen equal-width bins are common choices.</p>
-  <p class="notes-only">ECE has limits you should know. It depends on the number of bins (try it in the widget later), it is noisy when bins hold few predictions, and it looks only at calibration, not at sharpness or accuracy: the forecaster who always says 30% scores a perfect 0. That is why ECE is never used as a training objective and why it is reported next to accuracy and a proper score such as the log loss, which come next.</p>
+  <p class="notes-only">ECE has limits you should know. It depends on the number of bins (try it in the widget later), it is noisy when bins hold few predictions, and it looks only at calibration, not at sharpness or accuracy: the forecaster who always says 30% scores a perfect 0. That is why plain ECE is not used as a training objective and why it is reported next to accuracy and a proper score such as the log loss, which come next.</p>
   <div class="speaker">Do the example on the board. The key step is the weighting: a large gap in a bin that holds three predictions counts less than a small gap in a bin that holds three thousand.</div>
 </section>
 

@@ -284,7 +284,7 @@
     <div class="ex-sol"><ol class="ex-steps">
       <li><span><b>Raw.</b> \(|23 - 1| = 22\): to the model, the two readings are almost as far apart as two hours can be (the most is 23).</span></li>
       <li><span><b>Cyclic.</b> \(h = 23\): \((\sin 345^\circ, \cos 345^\circ) = (-0.259,\ 0.966)\). \(h = 1\): \((\sin 15^\circ, \cos 15^\circ) = (0.259,\ 0.966)\).</span></li>
-      <li><span><b>Distance.</b> \(\sqrt{(0.259 + 0.259)^2 + 0^2} = 0.518\), exactly the distance between 11:00 and 13:00. Midnight and noon are the farthest pair, distance 2.</span></li>
+      <li><span><b>Distance.</b> \(\sqrt{(0.259 + 0.259)^2 + 0^2} = 0.518\), exactly the distance between 11:00 and 13:00. Midnight and noon, like any two hours 12 apart, are as far as it gets: distance 2.</span></li>
     </ol>
     <p class="ex-ans">Raw: 22. Cyclic: 0.518, the same as any other pair of hours two apart.</p></div>
   </div>
@@ -302,7 +302,7 @@
     <div class="ccard p-purple f"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/><path d="M4 4l3 3"/></svg><b>Future in training</b>A random split of time-ordered data trains on next week to predict last week.</div>
   </div>
   <p class="f">The symptom is always the same: a validation score that the deployed model never reaches.</p>
-  <p class="notes-only">Section 3.4 defined leakage and covered duplicates, preprocessing before splitting and time order. Three cases deserve more depth. <dfn>Target leakage</dfn> is a feature that is a consequence of the label, not a cause. A failure model that uses "repair ticket opened", "replacement part ordered" or "days out of service" will look superb and be useless, because those values only exist after the failure. The same trap waits in a readmission model given "discharged to a care facility", or a churn model given "account closed by agent". The test for every feature: would its value be known, with this exact meaning, at the moment the prediction is made?</p>
+  <p class="notes-only">Section 3.4 defined leakage and covered duplicates, preprocessing before splitting and time order. Three cases deserve more depth. <dfn>Target leakage</dfn> is a feature that is a consequence of the label, not a cause. A failure model that uses "repair ticket opened", "replacement part ordered" or "days out of service" will look superb and be useless, because those values only exist after the failure. The same trap waits in a hospital readmission model that predicts at admission but is given "discharged to a care facility", or a churn model given "account closed by agent". The test for every feature: would its value be known, with this exact meaning, at the moment the prediction is made?</p>
   <p class="notes-only"><dfn>Train–test contamination</dfn> is any fitted step that saw the test rows: a scaler, an imputer, a target encoder, an oversampler and, most dangerously, a feature selector. Selecting the features that best separate the classes is itself learning from the labels, so if the test labels take part, the test score is no longer a test. The next two units show how large the effect is. <dfn>Group leakage</dfn> comes from rows that belong together: thirty readings of one machine, twenty images of one patient, several sessions of one user. If the model will be used on <i>new</i> machines or patients, it must be tested on machines or patients it has never seen.</p>
   <div class="speaker">One card per click. Ask for each: how would you have noticed? The answer is usually "the score was too good" or "it failed in the field".</div>
 </section>
@@ -479,7 +479,7 @@ answer = (n_h + n_f) / (2 * n_f)
     </div>
     <div class="pq" data-type="num" data-answer="1900" data-tol="0" data-label="rows =">
       <p>A training fold has 950 healthy and 50 faulty parts. You apply random oversampling until the two classes are equally large. How many rows does the resampled training fold have?</p>
-      <div class="hint">Oversampling adds copies of the rare class; it never removes healthy rows. 1000 would be undersampling's answer turned around; 100 is undersampling's.</div>
+      <div class="hint">Oversampling adds copies of the rare class; it never removes healthy rows. 1000 is the number of rows before oversampling; 100 is undersampling's.</div>
       <div class="sol">
         <ol class="ex-steps">
           <li><span>The healthy class stays at 950 rows.</span></li>

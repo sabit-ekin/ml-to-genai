@@ -157,8 +157,9 @@ def _course_figs():
     };
   }
   function copyBtn(btn, getText, focusEl) {
+    const label = btn.textContent;
     btn.addEventListener('click', () => {
-      const label = btn.textContent, done = m => { btn.textContent = m; setTimeout(() => (btn.textContent = label), 1400); };
+      const done = m => { btn.textContent = m; setTimeout(() => (btn.textContent = label), 1400); };
       const fb = () => { focusEl.focus(); focusEl.select(); done('Selected'); };
       try { navigator.clipboard.writeText(getText()).then(() => done('Copied'), fb); } catch (e) { fb(); }
     });
@@ -263,6 +264,7 @@ def check(name, cond, hint=""):
       const c = s.querySelector('code'); c.innerHTML = hl(solution);
     };
     async function check() {
+      if (checkB.disabled) return;   // Ctrl+Enter while it runs
       checkB.disabled = true; list.hidden = true; out.hidden = true; out.textContent = '';
       const write = s => { out.hidden = false; out.textContent += s + '\n'; };
       const status = m => (state.textContent = m);
@@ -303,8 +305,9 @@ def check(name, cond, hint=""):
     root.querySelector('.static-note').textContent = note;
     const codeEl = root.querySelector('code'); codeEl.innerHTML = hl(src);
     const btn = root.querySelector('[data-copy]');
+    const label = btn.textContent;
     btn.addEventListener('click', () => {
-      const label = btn.textContent, done = m => { btn.textContent = m; setTimeout(() => (btn.textContent = label), 1400); };
+      const done = m => { btn.textContent = m; setTimeout(() => (btn.textContent = label), 1400); };
       const fb = () => { const r = document.createRange(); r.selectNodeContents(codeEl); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); done('Selected'); };
       try { navigator.clipboard.writeText(src).then(() => done('Copied'), fb); } catch (e) { fb(); }
     });

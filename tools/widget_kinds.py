@@ -49,6 +49,9 @@ KIND = {
     'c7graph': P, 'c7backprop': P, 'sgd': P, 'c7epochs': P, 'c7curves': P, 'c7depth': P,
     'c7init': P, 'c7race': P, 'c7sched': P, 'c8dropout': P, 'c8dd': P,
     'c9conv': P, 'c9pool': P, 'c9rnn': P, 'c9lstm': P, 'c9gnn': P, 'c9pinn': P,
+    'c6digit': P, 'c6fold': E, 'c6tent': P, 'c6stack': P, 'c6soft': P, 'c6noise': E,
+    'c7blame': P, 'c7tape': E, 'c7noise': P, 'c7cliff': P, 'c7twins': P, 'c7bn': E, 'c7mem': P,
+    'c8drop': P, 'c8aug': P, 'c9stride': P, 'c9field': P, 'c9shift': P, 'c9hops': P,
     # Reinforcement learning
     'c10return': P, 'c10policy': P, 'c10sweep': P, 'c10vi': P, 'c10cliff': P, 'c10qlearn': P,
     'c10replay': P, 'c10dqn': P, 'c10reinforce': P, 'c10ppo': P, 'c10hack': P, 'c10sim2real': P,

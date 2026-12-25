@@ -97,7 +97,7 @@ window.COURSE_PLAN = {
     { n: 6, w: [7, 7], title: 'Neural network fundamentals',
       topics: 'Perceptrons and MLPs · forward propagation · activation and loss functions',
       desc: 'From a single artificial neuron to multi-layer networks: what each piece computes and why it is there.',
-      scripts: ['js/widgets-ch06.js', 'js/widgets-ch06b.js'],
+      scripts: ['js/widgets-ch06.js', 'js/widgets-ch06b.js', 'js/widgets-ch06c.js'],
       sections: [
         { slug: 'perceptron', title: 'The perceptron', short: 'Perceptron' },
         { slug: 'mlp', title: 'Multi-layer perceptrons and the forward pass', short: 'MLPs and the forward pass' },
@@ -107,7 +107,7 @@ window.COURSE_PLAN = {
     { n: 7, w: [8, 9], title: 'Training neural networks', due: 'Project proposal (Fri, W8)',
       topics: 'Backpropagation · batch, stochastic and mini-batch GD · epochs and learning curves · vanishing/exploding gradients · initialization and normalization · momentum, RMSProp, Adam, schedules · federated learning and differential privacy',
       desc: 'How neural networks are actually trained, and the tricks that make deep ones trainable: backpropagation, mini-batches, healthy gradients, adaptive optimizers and schedules.',
-      scripts: ['js/widgets-ch07.js', 'js/widgets-ch07b.js', 'js/widgets-ch07c.js'],
+      scripts: ['js/widgets-ch07.js', 'js/widgets-ch07b.js', 'js/widgets-ch07c.js', 'js/widgets-ch07d.js'],
       sections: [
         { slug: 'backpropagation', title: 'Backpropagation', short: 'Backpropagation' },
         { slug: 'minibatch-sgd', title: 'Batch, stochastic and mini-batch gradient descent', short: 'Mini-batch SGD' },
@@ -121,7 +121,7 @@ window.COURSE_PLAN = {
     { n: 8, w: [10, 10], title: 'Generalization in deep networks',
       topics: 'Dropout, early stopping and data augmentation · overparameterization and double descent · uncertainty, calibration and conformal prediction',
       desc: 'The network trains; will it work on new data? Regularizers built for networks, and why very large networks can still generalize.',
-      scripts: ['js/widgets-ch04c.js', 'js/widgets-ch08.js'],
+      scripts: ['js/widgets-ch04c.js', 'js/widgets-ch08.js', 'js/widgets-ch08b.js'],
       sections: [
         { slug: 'regularizing-networks', title: 'Regularizing neural networks: dropout, early stopping and augmentation', short: 'Regularizing networks' },
         { slug: 'double-descent', title: 'Overparameterization and double descent', short: 'Double descent' },
@@ -130,7 +130,7 @@ window.COURSE_PLAN = {
     { n: 9, w: [11, 11], title: 'Deep learning architectures',
       topics: 'CNNs · RNNs, LSTMs, GRUs · graph neural networks · physics-informed neural networks · transfer learning and fine-tuning · object detection and segmentation · time-series forecasting · self-supervised and contrastive learning · deployment: ONNX, quantization, TinyML, serving and drift',
       desc: 'Architectures that build in structure: convolutions for images, recurrence for sequences, message passing for graphs, and physical laws in the loss. Then the working engineer\'s toolkit: adapting pretrained networks, finding objects in images, forecasting sensor data, learning without labels, and putting a model on a device and keeping it healthy.',
-      scripts: ['js/widgets-ch09.js', 'js/widgets-ch09b.js', 'js/widgets-ch09c.js', 'js/widgets-ch09d.js', 'js/widgets-ch09e.js', 'js/widgets-ch09f.js', 'js/widgets-ch09g.js'],
+      scripts: ['js/widgets-ch09.js', 'js/widgets-ch09b.js', 'js/widgets-ch09c.js', 'js/widgets-ch09d.js', 'js/widgets-ch09e.js', 'js/widgets-ch09f.js', 'js/widgets-ch09g.js', 'js/widgets-ch09h.js'],
       sections: [
         { slug: 'cnn', title: 'Convolutional neural networks', short: 'CNNs' },
         { slug: 'rnn', title: 'Recurrent networks: RNNs, LSTMs and GRUs', short: 'RNNs' },

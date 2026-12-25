@@ -744,7 +744,7 @@
     /* ---------- start ---------- */
     const want = st.d; if (!A.WAVES[want]) st.d = 'sine';
     open(); if (A.WAVES[want]) save();
-    if (want === 'own') { const m = HAS_DATA && PG.data.recall('sequence'); if (!(m && m.text && useTable(m))) { extMsg = 'Your own table is not part of the link and was not remembered in this browser, so the lab opened a made-up wave.'; if (P) paintSrc(); } } else if (!A.WAVES[want]) pickData(want);
+    if (want === 'own') { const m = HAS_DATA && PG.data.recall('sequence'); if (!(m && m.text && useTable(m))) { if (!(m && m.text && extMsg)) extMsg = 'Your own table is not part of the link and was not remembered in this browser, so the lab opened a made-up wave.'; if (P) paintSrc(); } } else if (!A.WAVES[want]) pickData(want);
     const offR = PG.onResize(L.stage, () => drawAll()), offT = PG.onTheme(() => drawAll());
 
     api.about(`<h2>How to use this lab</h2>

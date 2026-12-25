@@ -92,6 +92,7 @@
     <tr><td><b>Exponential decay</b></td><td>\(\eta_0\,e^{-\class{sym-k}{k}\,t}\)</td><td>the same percentage drop at every step</td></tr>
     <tr><td><b>Inverse-time decay</b></td><td>\(\dfrac{\eta_0}{1 + t/\class{sym-tau}{\tau}}\)</td><td>fast at first, then slower and slower</td></tr>
   </table>
+  <figure class="f"><div data-widget="c7fig" data-fig="decays"></div><figcaption>The three decays with the settings below. The numbers are the rates at the last step.</figcaption></figure>
   <p class="f">With \(\eta_0 = 0.1\) over 300 steps: step decay with \(\gamma = 0.5\), \(S = 60\) ends at 0.0063; exponential with \(k = 0.01\) at 0.0050; inverse-time with \(\tau = 30\) at 0.0091.</p>
   <p class="notes-only"><dfn>Step decay</dfn> holds the rate constant and cuts it at fixed intervals; \(\lfloor t/S \rfloor\) counts how many cuts have happened. Its loss curve has a recognizable staircase look: progress flattens, the rate drops, and the loss takes another step down as the jitter shrinks. A common version for image models divides the rate by 10 two or three times during training. It is simple and it works, but the timing of the drops is one more thing to choose.</p>
   <p class="notes-only"><dfn>Exponential decay</dfn> is the smooth version of the same idea: the rate is multiplied by \(e^{-k}\) at every step and halves every \(\ln 2 / k\) steps, which is 69 steps for \(k = 0.01\). It never stops shrinking, so over a long run it can become so small that training freezes before the model has finished learning. <dfn>Inverse-time decay</dfn>, \(\eta_t = \eta_0 / (1 + t/\tau)\), falls quickly at the start, having halved after \(\tau\) steps, and then ever more slowly. It is the classic choice in the theory of stochastic gradient descent: the steps shrink fast enough for the noise to average out, yet slowly enough that their sum is unbounded, so the parameters can still travel any distance.</p>
@@ -107,6 +108,7 @@
     <li class="f">Flat at both ends: a long stretch near the full rate, a gentle landing at the end.</li>
     <li class="f">One number to choose besides \(\eta_0\): the length of the run, \(T\).</li>
   </ul>
+  <figure class="f"><div data-widget="c7fig" data-fig="cosine"></div><figcaption>Cosine annealing with \(\eta_0 = 0.1\) and \(\eta_{\min} = 0\), next to a straight ramp (dashed).</figcaption></figure>
   <p class="notes-only"><dfn>Cosine annealing</dfn> traces half a cosine wave. With \(\eta_0 = 0.1\), \(\eta_{\min} = 0\) and \(T = 300\) the rate is 0.085 after a quarter of the run, 0.05 at half and 0.015 at three quarters. Compared with exponential decay it stays high for longer at the start, which is when large steps are useful, and it reaches its floor exactly when training ends. It has no drop times or decay rates to tune. That combination has made it the default schedule for a wide range of models, usually together with the warm-up of the next unit.</p>
   <p class="notes-only">Two things to know. The schedule is tied to \(T\): if you stop early, the rate is still high and the model has not settled, and if you decide to train longer you need a new schedule. And there is a variant with warm restarts, in which the rate jumps back to \(\eta_0\) at the end of each cosine and descends again, often over a longer period each time. The jumps cost some loss for a while but can move the model to a better region.</p>
   <div class="speaker">Draw half a cosine on the board and mark the three values. Its appeal is practical: no knobs besides the base rate and the length of the run.</div>
@@ -120,6 +122,7 @@
     <li class="f">Adam's averages (7.6) and the statistics of normalization layers (7.5) are built from only a few batches at that point.</li>
     <li class="f">Small first steps let all of these settle before the full rate is applied.</li>
   </ul>
+  <figure class="f"><div data-widget="c7fig" data-fig="warm"></div><figcaption>A warm-up of 30 steps, then cosine annealing to step 300.</figcaption></figure>
   <p class="notes-only">It can seem odd to begin with small steps after arguing that training should start with large ones. The reason is that the very beginning is special. The weights are random, so the loss is high and the gradients are large. The running averages that Adam divides by have seen a handful of gradients and are poor estimates, so some parameters get steps that are far too long. Batch-normalization statistics are equally unsettled. A full-size step in this state can throw the network into a region from which it recovers slowly or not at all. A <dfn>warm-up</dfn> of a few hundred to a few thousand steps, typically the first one to five percent of training, avoids this at almost no cost.</p>
   <p class="notes-only">How much it matters depends on the model. Small networks with stochastic gradient descent (SGD) usually train fine without it. Large models trained with large batches and high base rates, and transformers in particular (Chapter 11), often diverge in the first steps without warm-up and train smoothly with it. This is an empirical finding more than a theorem, but a reliable one: "linear warm-up, then cosine decay" is the schedule you will see in most current training recipes.</p>
   <div class="speaker">Address the apparent contradiction head-on: large steps early, yes, but not in the first few hundred updates, when gradients and optimizer statistics are both unreliable. Transformers are the standard example.</div>
@@ -143,6 +146,7 @@
     <li class="f">If it has not improved for \(p\) checks in a row (the patience), multiply \(\eta\) by a factor such as 0.5 or 0.1.</li>
     <li class="f">No need to know the length of the run in advance.</li>
   </ul>
+  <figure class="f"><div data-widget="c7fig" data-fig="plateau"></div><figcaption>A made-up run with patience 3 and factor 0.5. Each shaded stretch has three epochs without a new best; the rate is halved right after it.</figcaption></figure>
   <p class="notes-only">The schedules so far are clocks: they depend only on the step count. <dfn>Reduce on plateau</dfn> reacts to what training is doing. It keeps the rate where it is for as long as the validation loss keeps improving and cuts it when progress stalls, which is the moment a smaller step is needed. The result looks like step decay with the drop times chosen automatically. Use it when you cannot say beforehand how many epochs the model needs, or as a safe first choice on a new problem.</p>
   <p class="notes-only">It has two settings. The factor says how hard to cut. The patience says how long to wait, and it needs care: validation loss is noisy, and with a patience of one a single unlucky epoch triggers a cut that was not needed. A patience of 5 to 10 epochs is common. The method pairs naturally with early stopping (7.3), which uses the same signal with a longer patience to end the run. In the simulation, choose <b>Reduce on plateau</b>: the learning-rate curve is an average over 32 runs that each cut at slightly different times, which is why its steps look rounded.</p>
   <div class="speaker">Contrast clock-driven and loss-driven schedules. The practical hint is the patience: too small and noise triggers needless cuts.</div>
@@ -154,6 +158,7 @@
     <li class="f">Then descend, usually along a cosine, to a value far below where you started.</li>
     <li class="f">The maximum can be higher than any constant rate that would be stable.</li>
   </ul>
+  <figure class="f"><div data-widget="c7fig" data-fig="onecycle"></div><figcaption>One cycle: a rise during the first third, then a long descent. The dashed level is a sketch.</figcaption></figure>
   <p class="notes-only">The <dfn>one-cycle policy</dfn> is warm-up and annealing merged into one shape, with a longer and higher rise than an ordinary warm-up. The stretch at a high rate moves the model quickly and seems to act as a regularizer, and the long descent then lets it settle. Its promoters reported reaching the same accuracy in far fewer epochs on some image tasks. The maximum rate is found with the range test described below. Many implementations also vary the momentum in the opposite direction, lower while the rate is high. In the simulation the one-cycle option rises from \(\eta_0/10\) to \(\eta_0\) and falls to \(\eta_0/100\).</p>
   <div class="speaker">One sentence: a big warm-up and a cosine descent in a single curve. Worth knowing because libraries offer it as a ready-made schedule.</div>
 </section>
@@ -178,6 +183,7 @@
     <li class="f"><b>Decay</b> with cosine annealing over the planned length, or reduce on plateau if the length is unknown.</li>
     <li class="f"><b>Check the learning curves</b> (7.3) and adjust \(\eta_0\) before anything else.</li>
   </ol>
+  <figure class="f"><div data-widget="c7fig" data-fig="range"></div><figcaption>A range test (sketch). The loss falls, then blows up; start about three times below that point.</figcaption></figure>
   <div class="speaker">Four steps to write down. Spend the time on step one: the range test costs a minute and replaces a grid search over learning rates.</div>
 </section>
 <section class="unit" data-id="c07-s07-check" data-title="Check your understanding">

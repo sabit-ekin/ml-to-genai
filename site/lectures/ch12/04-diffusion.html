@@ -172,14 +172,14 @@
       <ol>
         <li>Take a training image \(\mathbf{x}_0\).</li>
         <li>Draw \(t\) uniformly from \(1, \dots, T\) and \(\boldsymbol\varepsilon \sim \mathcal{N}(\mathbf{0}, \mathbf{I})\).</li>
-        <li>Take a gradient step on \(\big\|\boldsymbol\varepsilon - \boldsymbol\varepsilon_\theta(\sqrt{\bar\alpha_t}\mathbf{x}_0 + \sqrt{1-\bar\alpha_t}\boldsymbol\varepsilon,\, t)\big\|^2\).</li>
+        <li>Make \(\mathbf{x}_t = \sqrt{\bar\alpha_t}\,\mathbf{x}_0 + \sqrt{1-\bar\alpha_t}\,\boldsymbol\varepsilon\) and take a gradient step on \(\big\|\boldsymbol\varepsilon - \boldsymbol\varepsilon_\theta(\mathbf{x}_t,\, t)\big\|^2\).</li>
         <li>Repeat until converged.</li>
       </ol></div>
     <div class="ccard p-blue f"><b>Algorithm 2 · Sampling</b>
       <ol>
         <li>Draw \(\mathbf{x}_T \sim \mathcal{N}(\mathbf{0}, \mathbf{I})\).</li>
         <li>For \(t = T, \dots, 1\): draw \(\mathbf{z} \sim \mathcal{N}(\mathbf{0}, \mathbf{I})\) (\(\mathbf{z} = \mathbf{0}\) at \(t = 1\)) and set
-          \(\mathbf{x}_{t-1} = \frac{1}{\sqrt{\alpha_t}}\Big(\mathbf{x}_t - \frac{\beta_t}{\sqrt{1-\bar\alpha_t}}\boldsymbol\varepsilon_\theta(\mathbf{x}_t, t)\Big) + \sigma_t \mathbf{z}\).</li>
+          \(\mathbf{x}_{t-1} =\) \(\frac{1}{\sqrt{\alpha_t}}\Big(\mathbf{x}_t - \frac{\beta_t}{\sqrt{1-\bar\alpha_t}}\boldsymbol\varepsilon_\theta(\mathbf{x}_t, t)\Big)\) \({}+ \sigma_t \mathbf{z}\).</li>
         <li>Return \(\mathbf{x}_0\).</li>
       </ol></div>
   </div>
