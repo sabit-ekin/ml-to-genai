@@ -34,6 +34,7 @@ site/                      the website (deployed as-is)
   js/widgets-chNN[a|b].js  each chapter's own simulations (loaded only when that chapter opens)
   js/code.js               Python editor/runner, exercises, read-only listings
   js/resources-data.js     the Resources page (#resources): links by topic, rendered by app.js; checked by tools/check_links.py
+  js/design.js             the reader's own colors and paper, loaded in the head of index.html and atlas.html (there `design.js?v=N`: bump it by hand); js/design-page.js draws the Design page; test: `node tools/check_design.js`
   js/ink.js                the pen; js/ink-shapes.js recognizes and resizes shapes (hold still at the end of a stroke); test: `node tools/test_ink_shapes.js`
   js/feedback.js           "Ask or comment" (giscus): one discussion per unit/page, titled with its id; it opens with the place, notes or slides, and a link.
                            #lecture-N-M[-slides]/<unit id> opens one subsection or slide (also as #/lecture-…, the only form giscus keeps). atlas.html loads its own copy of the CSS and `feedback.js?v=N`: bump it by hand
@@ -104,7 +105,7 @@ Start from `site/lectures/_template.html`; `ch04/02-gradient-descent.html` and `
 - Draw a complete initial state immediately (seeded data); `redraw()` re-measures and repaints and must return quietly when the canvas is hidden (`!canvas.offsetParent`). Stop timers when hidden and in `destroy()`. Respect reduced motion (no autoplay; Play jumps to the end). Unique input ids (use a counter). Pointer events for dragging, `touch-action:none` only on draggable canvases. Keep canvases ≤ ~19em tall so the widget fits a slide.
 
 ## Checks before calling a section done
-1. `node --check site/js/*.js`
+1. `node --check site/js/*.js` (and `node tools/check_design.js` if the Design page colors or the color tokens changed)
 2. `uv run tools/check_lecture.py site/lectures/chNN` — zero errors (it runs every cell, and each exercise on starter and solution).
 3. Browser (`python3 tools/serve.py`, http://localhost:8770): notes and slides for each section; no console errors; math renders (no red MathJax errors); every simulation draws and responds; each Python cell runs **in the browser** (the harness uses a newer matplotlib); slides do not overflow at 1280×800; no horizontal scroll at 375 px; dark mode readable.
 4. Every numeric claim, worked example and answer key is computed, not asserted.
