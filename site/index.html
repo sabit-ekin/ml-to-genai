@@ -725,6 +725,10 @@ html.slides .example.closed > .ex-sol { visibility: hidden; }
 .ex-steps > li::before { content: counter(exs); display: grid; place-items: center; width: 1.65em; height: 1.65em; border-radius: 50%; border: 2px solid var(--p-slate); color: var(--p-slate); font: 700 .78em var(--ui); }
 .ex-ans { position: relative; border: 2px solid var(--p-slate); border-radius: 8px; background: var(--surface); padding: .5em .8em .5em 2.4em; font: 600 .95em/1.45 var(--ui); }
 .ex-ans::before { content: ""; position: absolute; left: .75em; top: .62em; width: 1.15em; height: 1.15em; background: var(--p-slate); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='10' fill='none' stroke='black' stroke-width='2'/%3E%3Cpath d='M7 12.5l3.2 3.2L17 9' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='10' fill='none' stroke='black' stroke-width='2'/%3E%3Cpath d='M7 12.5l3.2 3.2L17 9' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; }
+/* The parts of a figure that give the answer away (.ans, set by tools/figures/mark_answers.py) wait for the solution too.
+   On a slide only when the example itself is on it (.ex-sol.f): otherwise there would be no button to show them. */
+html.slides:not(.printing) .unit:has(.example.closed > .ex-sol.f) .ans, html:not(.slides):not(.printing) .unit:has(.example.closed) svg .ans { visibility: hidden; }
+html:not(.slides):not(.printing) .unit:has(.example.closed) .ans:not(svg *) { display: none; }
 html.slides .example { margin: .3em 0 .5em; position: relative; }
 html.slides .ex-tog { position: absolute; top: .55em; right: .8em; margin: 0; padding: .4em .8em; }
 html.slides .example:has(> .ex-tog) > .ex-h { padding-right: 8.4em; }

@@ -203,7 +203,7 @@
       <svg x="10" y="32" width="160" height="160" viewBox="0 0 120 120"><use href="#c13s01-scn3"/></svg>
       <path d="M50,32 L50,192 M90,32 L90,192 M130,32 L130,192 M10,72 L170,72 M10,112 L170,112 M10,152 L170,152" style="stroke:var(--surface);stroke-width:2"/>
       <rect x="50" y="112" width="40" height="40" style="fill:none;stroke:var(--maroon-ink);stroke-width:3"/>
-      <text x="90" y="212" text-anchor="middle" class="sm">grid of patches (real grid: 14 × 14)</text>
+      <text x="90" y="212" text-anchor="middle" class="sm">grid of patches (real grid: <tspan class="ans">14 × 14</tspan>)</text>
       <path d="M90,112 L214,60 M90,152 L214,170" style="stroke:var(--maroon-ink);stroke-width:1.2;stroke-dasharray:4 3"/>
       <svg x="214" y="60" width="110" height="110" viewBox="30 60 30 30"><use href="#c13s01-scn3"/></svg>
       <rect x="214" y="60" width="110" height="110" style="fill:none;stroke:var(--maroon-ink);stroke-width:2.5"/>
@@ -216,7 +216,7 @@
         <g class="p-green"><rect class="pd" x="372" y="49" width="22" height="13"/><rect class="pd" x="372" y="88" width="22" height="13"/><rect class="pd" x="372" y="166" width="22" height="13"/></g>
         <g class="p-blue"><rect class="pd" x="372" y="62" width="22" height="13"/><rect class="pd" x="372" y="101" width="22" height="13"/><rect class="pd" x="372" y="179" width="22" height="13"/></g>
         <text x="383" y="140" text-anchor="middle" class="h ink">⋮</text>
-        <text x="383" y="212" text-anchor="middle" class="h ink">768</text><text x="383" y="228" text-anchor="middle" class="sm">numbers</text>
+        <text x="383" y="212" text-anchor="middle" class="h ink"><tspan class="ans">768</tspan></text><text x="383" y="228" text-anchor="middle" class="sm">numbers</text>
       </g>
       <g class="f">
         <path d="M400,115 L452,115" style="stroke:var(--ink-2);stroke-width:1.6" marker-end="url(#c13s01-ar3)"/><text x="426" y="104" text-anchor="middle" class="sm">× E</text>
@@ -228,10 +228,10 @@
         <g class="p-purple"><rect class="pf" x="180" y="252" width="40" height="34" rx="5"/><text class="pt h" x="200" y="274" text-anchor="middle" style="font-size:12px">CLS</text></g>
         <svg x="226" y="252" width="34" height="34" viewBox="0 0 30 30"><use href="#c13s01-scn3"/></svg><svg x="266" y="252" width="34" height="34" viewBox="30 0 30 30"><use href="#c13s01-scn3"/></svg><svg x="306" y="252" width="34" height="34" viewBox="60 0 30 30"><use href="#c13s01-scn3"/></svg><svg x="346" y="252" width="34" height="34" viewBox="90 0 30 30"><use href="#c13s01-scn3"/></svg><svg x="386" y="252" width="34" height="34" viewBox="0 30 30 30"><use href="#c13s01-scn3"/></svg><svg x="426" y="252" width="34" height="34" viewBox="30 30 30 30"><use href="#c13s01-scn3"/></svg>
         <text x="472" y="275" class="h ink">…</text>
-        <text x="500" y="266" class="ink">196 patch tokens in reading order,</text><text x="500" y="284" class="ink">plus 1 class token: 197</text>
+        <text x="500" y="266" class="ink"><tspan class="ans">196</tspan> patch tokens in reading order,</text><text x="500" y="284" class="ink">plus 1 class token: <tspan class="ans">197</tspan></text>
       </g>
     </svg>
-    <figcaption><b>Figure.</b> A 224 × 224 color image cut into 16 × 16 patches gives 14 × 14 = 196 patches of 16 · 16 · 3 = 768 numbers each. A learned matrix turns each patch into a token.</figcaption>
+    <figcaption><b>Figure.</b> A 224 × 224 color image cut into 16 × 16 patches<span class="ans"> gives 14 × 14 = 196 patches of 16 · 16 · 3 = 768 numbers each</span>. A learned matrix turns each patch into a token.</figcaption>
   </figure>
   <p class="notes-only">A color image is a grid of pixels, and each pixel holds three numbers: the red, green and blue (RGB) intensities. A 224 × 224 photo is a block of \(224 \cdot 224 \cdot 3 = 150{,}528\) numbers, the same count Section 9.1 used to show why a dense layer is a poor fit for images. One token per pixel would give a sequence of 50,176 tokens, far too long for attention, whose cost grows with the square of the length. The vision transformer's answer is to cut the image into square <dfn>patches</dfn> and use one token per patch.</p>
   <p class="notes-only">With an image of \(\class{sym-H}{H} \times \class{sym-H}{W}\) pixels and \(\class{sym-Cch}{C}\) channels, and square patches of side \(\class{sym-P}{P}\), there are \(\class{sym-N}{N} = HW/P^2\) patches. Each is flattened into a list of \(P^2 C\) numbers, row by row with the three colors of each pixel side by side, and multiplied by a learned matrix \(\class{sym-E}{E}\) of shape \((P^2 C) \times \class{sym-D}{D}\). The result is a token of length \(D\). The same \(E\) is used for every patch, just as a convolution uses the same kernel everywhere. In fact, this step is exactly a convolution with \(D\) filters of size \(P \times P\) and stride \(P\), which is how libraries implement it.</p>
