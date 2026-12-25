@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Open+Sans:ital,wght@0,400;0,600;0,700;0,800;1,400&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;1,8..60,400&family=JetBrains+Mono:wght@400;600&display=swap">
-<link rel="stylesheet" href="fonts.css?v=202612251212">
+<link rel="stylesheet" href="fonts.css?v=202612251227">
 <script>
   window.MathJax = { loader: { load: ['[tex]/html', '[tex]/boldsymbol'] }, tex: { packages: { '[+]': ['html', 'boldsymbol'] }, inlineMath: [['\\(', '\\)']] }, svg: { fontCache: 'global' }, options: { enableMenu: false } };
 </script>
@@ -705,7 +705,8 @@ html.printing .scroll-cue { display: none !important; }
 .overview .ot-l { font: 600 12.5px/1.35 var(--ui); }
 .overview .ot-l b { font: 700 12px var(--mono); color: var(--maroon-ink); margin-right: .35em; }
 
-/* worked examples (instructor's pick E2): problem first, numbered, solution behind a button; in slides the solution is the next click when step-by-step reveal is on */
+/* worked examples (instructor's pick E2): problem first, numbered, solution behind a button, in the notes and on the slides. On a slide the button
+   sits in the title row (no extra height) and a closed solution keeps its room; with step-by-step reveal on, Next opens it too */
 .example { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); margin: .6em 0 1em; overflow: hidden; }
 .example > .ex-h { display: flex; align-items: baseline; gap: .6em; flex-wrap: wrap; padding: .75em 1em .3em; }
 .ex-tag { font: 700 .7em var(--ui); letter-spacing: .1em; text-transform: uppercase; background: var(--p-slate); color: var(--surface); padding: .22em .6em; border-radius: 5px; white-space: nowrap; }
@@ -717,14 +718,16 @@ html.printing .scroll-cue { display: none !important; }
 .example > .ex-sol { background: var(--p-slate-soft); border-top: 1px solid var(--line); padding: .7em 1em .9em; display: grid; gap: .55em; }
 .example > .ex-sol > * { margin: 0; min-width: 0; }
 html:not(.slides) .example.closed > .ex-sol { display: none; }
+html.slides .example.closed > .ex-sol { visibility: hidden; }
 .ex-lbl { font: 700 .7em var(--ui); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2); }
 .ex-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: .45em; counter-reset: exs; }
 .ex-steps > li { display: grid; grid-template-columns: 1.9em minmax(0, 1fr); gap: .5em; counter-increment: exs; }
 .ex-steps > li::before { content: counter(exs); display: grid; place-items: center; width: 1.65em; height: 1.65em; border-radius: 50%; border: 2px solid var(--p-slate); color: var(--p-slate); font: 700 .78em var(--ui); }
 .ex-ans { position: relative; border: 2px solid var(--p-slate); border-radius: 8px; background: var(--surface); padding: .5em .8em .5em 2.4em; font: 600 .95em/1.45 var(--ui); }
 .ex-ans::before { content: ""; position: absolute; left: .75em; top: .62em; width: 1.15em; height: 1.15em; background: var(--p-slate); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='10' fill='none' stroke='black' stroke-width='2'/%3E%3Cpath d='M7 12.5l3.2 3.2L17 9' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='10' fill='none' stroke='black' stroke-width='2'/%3E%3Cpath d='M7 12.5l3.2 3.2L17 9' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; }
-html.slides .ex-tog { display: none; }
-html.slides .example { margin: .3em 0 .5em; }
+html.slides .example { margin: .3em 0 .5em; position: relative; }
+html.slides .ex-tog { position: absolute; top: .55em; right: .8em; margin: 0; padding: .4em .8em; }
+html.slides .example:has(> .ex-tog) > .ex-h { padding-right: 8.4em; }
 html.printing .example > .ex-sol { display: grid !important; visibility: visible !important; }
 html.printing .ex-tog { display: none !important; }
 /* On this page (instructor's pick A, Dec 2026: one nav on the left, nothing on the right): the last breadcrumb chip names the
@@ -1991,7 +1994,7 @@ html:not(.slides) .spill:not(.vs) .pseg { display: none; }
 .spill:is(.dock-l, .dock-r):not(.dragging) .pseg button { width: 30px; min-width: 0; padding: 0; }
 @media print { #v-play .pg-insp, #v-play .pg-rail { display: none !important; } }
 </style>
-<script src="js/design.js?v=202612251212"></script>
+<script src="js/design.js?v=202612251227"></script>
 
 <a class="skip" href="#" id="skipLink">Skip to content</a>
 <script>document.getElementById('skipLink').addEventListener('click', function (e) { e.preventDefault(); var m = document.querySelector('main.view:not([hidden]), #v-lecture:not([hidden]) main'); if (m) { m.setAttribute('tabindex', '-1'); m.focus({ preventScroll: true }); m.scrollIntoView(); } });</script>
@@ -2348,7 +2351,7 @@ ready: [ ..., '4.11' ]</pre>
 <div class="spot" id="spot" hidden></div>
 <div class="timer" id="timer" hidden title="Click to stop"></div>
 
-<script>window.SITE_VERSION = "202612251212";</script>
+<script>window.SITE_VERSION = "202612251227";</script>
 <script>
 /* New-version check. GitHub Pages lets browsers keep this page for 10 minutes, so right after a publish a visit
    can still load the old version. publish-site.sh writes version.json; it is fetched past every cache. If it is
@@ -2390,21 +2393,21 @@ ready: [ ..., '4.11' ]</pre>
   });
 })();
 </script>
-<script src="js/gd-lib.js?v=202612251212"></script>
-<script src="js/sim-kit.js?v=202612251212"></script>
-<script src="js/ink-shapes.js?v=202612251212"></script>
-<script src="js/ink-pics.js?v=202612251212"></script>
-<script src="js/ink.js?v=202612251212"></script>
-<script src="js/icons-data.js?v=202612251212"></script>
-<script src="js/code.js?v=202612251212"></script>
-<script src="js/widgets-gd.js?v=202612251212"></script>
-<script src="js/practice.js?v=202612251212"></script>
-<script src="js/sims.js?v=202612251212"></script>
-<script src="js/logo-data.js?v=202612251212"></script>
-<script src="js/logos.js?v=202612251212"></script>
-<script src="js/feedback.js?v=202612251212"></script>
-<script src="js/course-plan.js?v=202612251212"></script>
-<script src="js/tour.js?v=202612251212"></script>
-<script src="js/app.js?v=202612251212"></script>
-<script src="js/home-inside.js?v=202612251212"></script>
+<script src="js/gd-lib.js?v=202612251227"></script>
+<script src="js/sim-kit.js?v=202612251227"></script>
+<script src="js/ink-shapes.js?v=202612251227"></script>
+<script src="js/ink-pics.js?v=202612251227"></script>
+<script src="js/ink.js?v=202612251227"></script>
+<script src="js/icons-data.js?v=202612251227"></script>
+<script src="js/code.js?v=202612251227"></script>
+<script src="js/widgets-gd.js?v=202612251227"></script>
+<script src="js/practice.js?v=202612251227"></script>
+<script src="js/sims.js?v=202612251227"></script>
+<script src="js/logo-data.js?v=202612251227"></script>
+<script src="js/logos.js?v=202612251227"></script>
+<script src="js/feedback.js?v=202612251227"></script>
+<script src="js/course-plan.js?v=202612251227"></script>
+<script src="js/tour.js?v=202612251227"></script>
+<script src="js/app.js?v=202612251227"></script>
+<script src="js/home-inside.js?v=202612251227"></script>
 </body></html>
