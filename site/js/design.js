@@ -69,7 +69,8 @@
     ['Sunset', 'banner-orange accent-orange page-sand card-ivory paper-grid'],
     ['Dot journal', 'banner-purple accent-purple page-lavender card-lilac paper-dots'],
     ['Aggie plaid', 'page-cream paper-plaid'],
-    ['Plum plaid', 'banner-plum accent-plum page-rose paper-plaid']
+    ['Plum plaid', 'banner-plum accent-plum page-rose paper-plaid'],
+    ['Plain white', 'page-white']   // no paper lines
   ];
   const SETS = { banner: INK, accent: INK, page: PAGE, card: CARD, paper: PAPER };
   // the plain look that the pages have by themselves (index.html); the rules made here are what differs from it
