@@ -5,7 +5,8 @@
    - What is drawn in figures and simulations keeps its own colors, because the notes call them by name ("the blue line",
      "the maroon arrow"). So the standard maroon stays on :root, where the canvases read it; the picked color for headings,
      links and buttons is set on <body>, and figures and the inside of simulations get the standard maroon back.
-   - The frames and controls of practice, exercises, simulations (--iv) and Python cells follow the headings (instructor, Dec 2026).
+   - The frames and controls of practice, exercises, simulations and Python cells have the color of the headings, in the standard look too
+     (instructor, Dec 2026): --iv, --iv-fill and --iv-soft on <body> in index.html, which take the picked color from here.
    - Nothing chosen = no rule at all: the site is exactly the standard one.
    - Printing and the slides PDF use the standard colors on white paper (html.printing).
    The choice is kept in this browser only: localStorage "entc689-design", e.g. "banner-navy accent-navy page-blue card-white paper-grid strong slides". */
@@ -109,15 +110,10 @@
     if (s.card !== STD.card) r.push(`--surface:${CARD[s.card][k]}`);
     if (s.accent !== STD.accent) {
       r.push(FIG.map(n => `--fig-${n}:var(--${n})`).join(';'));
-      y.push(`--maroon:${a[0]};--maroon-ink:${L ? a[0] : a[1]};--maroon-2:${L ? a[1] : a[2]};--maroon-soft:${L ? a[2] : a[3]};--iv:${L ? a[0] : a[1]};--iv-soft:${L ? a[2] : a[3]}`);
+      y.push(`--maroon:${a[0]};--maroon-ink:${L ? a[0] : a[1]};--maroon-2:${L ? a[1] : a[2]};--maroon-soft:${L ? a[2] : a[3]}`);
     }
     return [r.join(';'), y.join(';')];
   }
-  // Python blocks, and the switches, step markers and check boxes of the simulations (their classes end in -seg, -pills, -steps…), in the picked color
-  const controls = base => `${base} body :is(.cell,.unit.py>h3.pysub){--py-blue:var(--iv);--py-soft:var(--iv-soft)}`
-    + `${base} body .bench :is([class$="-seg"],[class*="-seg "],[class$="-tours"],[class*="-tours "]) button:is([aria-pressed="true"],.on),`
-    + `${base} body .bench :is([class$="-pills"],[class*="-pills "],[class$="-chips"],[class*="-chips "],[class$="-steps"],[class*="-steps "]) span.on{background:var(--iv);border-color:var(--iv);color:var(--surface)}`
-    + `${base} body .bench input:is([type="checkbox"],[type="radio"],[type="range"]){accent-color:var(--iv)}`;
   function css(s) {
     if (!text(s)) return '';
     const one = (sel, k) => {
@@ -131,7 +127,7 @@
     };
     const base = ':root.designed:not(.printing)', dark = one(base + '[data-theme="dark"]', 'd');
     return one(base, 'l') + dark + `@media (prefers-color-scheme: dark){${one(base + ':not([data-theme="light"])', 'd')}}`
-      + (s.accent !== STD.accent ? `${base} body :is(svg.fig:not(.secmap),.bench,.pg-lab svg,.pg-stage){${FIG.map(n => `--${n}:var(--fig-${n})`).join(';')}}` + controls(base) : '')
+      + (s.accent !== STD.accent ? `${base} body :is(svg.fig:not(.secmap),.bench,.pg-lab svg,.pg-stage){${FIG.map(n => `--${n}:var(--fig-${n})`).join(';')}}` : '')
       + '@media print{:root.designed body{background-image:none!important}}';
   }
 

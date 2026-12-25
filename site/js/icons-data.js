@@ -4,7 +4,7 @@
    Topic entry: [key, label, svg, flag (1 new, 2 redrawn; review marks only), color override].
    Activity entry: [key, label, [ink color, soft color], svg]. */
 (function () {
-  const MAROON = ['var(--maroon-ink)', 'var(--maroon-soft)'], SLATE = ['var(--p-slate)', 'var(--p-slate-soft)'], PY = ['var(--py-blue)', 'var(--py-soft)'], BLUE = ['var(--p-blue)', 'var(--p-blue-soft)'];
+  const MAROON = ['var(--maroon-ink)', 'var(--maroon-soft)'], SLATE = ['var(--p-slate)', 'var(--p-slate-soft)'];   // blocks have the selected color; examples are slate
   const G = [
     ['Foundations', 'slate', [
       ['ai', 'Artificial intelligence', '<path class="i-s" d="M15 20.5v-3.3h2.1a1.3 1.3 0 0 0 1.3-1.3v-2.4l1.6-.6-1.7-3.3A6.6 6.6 0 1 0 8.2 15.4v5.1"/><path d="M9.6 9.2l2.6-1.5 2.4 1.9M12.2 7.7v4.1"/><circle class="i-f" cx="9.6" cy="9.2" r="1.3"/><circle class="i-f" cx="12.2" cy="7.7" r="1.3"/><circle class="i-f" cx="14.6" cy="9.6" r="1.3"/><circle class="i-f" cx="12.2" cy="11.8" r="1.3"/>', 1],
@@ -164,8 +164,10 @@
     ['poll', 'Class poll', MAROON, '<path d="M4 20.5h16"/><rect class="i-s" x="5" y="12.5" width="3.6" height="8" rx=".6"/><rect class="i-f" x="10.2" y="6" width="3.6" height="14.5" rx=".6"/><rect class="i-s" x="15.4" y="10" width="3.6" height="10.5" rx=".6"/><path d="M10.4 3.6 12 2.4l1.6 1.2" style="stroke-width:1.5"/>'],
     ['check', 'Check your understanding', MAROON, '<circle class="i-s" cx="12" cy="12" r="8.6"/><path d="M9.5 9.6a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.5v.5"/><circle class="i-f" cx="12" cy="16.8" r="1.1"/>'],
     ['take', 'Take-aways', MAROON, '<rect class="i-s" x="4.5" y="5.5" width="15" height="15" rx="1.8"/><path d="M8 11h8M8 14.5h8M8 18h5"/><circle class="i-f" cx="12" cy="5.2" r="2.1"/>'],
-    ['py', 'Python (self-study)', PY, '<rect class="i-s" x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 8.5h18M8.5 12.2l-2.2 2.2 2.2 2.2M15.5 12.2l2.2 2.2-2.2 2.2M12.8 11.6l-1.6 5.6"/>'],
-    ['sim', 'Simulation', BLUE, '<rect class="i-s" x="2.5" y="4" width="19" height="13" rx="2"/><path d="M6 13l3-4 3 2.5 3.5-4.5"/><path class="i-s" d="M13.5 13.5l6 3.4-2.6.7 1.7 2.9-1.5.8-1.7-2.9-1.9 1.9z"/>']
+    ['practice', 'Practice', MAROON, '<rect class="i-s" x="2.5" y="7" width="14.5" height="14.5" rx="2.2"/><path d="M7.5 2.5h11.8a2.2 2.2 0 0 1 2.2 2.2v11.8M6.2 14.4l2.6 2.6 4.6-5.2"/>'],
+    ['inter', 'Interactive', MAROON, '<path class="i-s" d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11m0-1.5a1.5 1.5 0 0 1 3 0V12m0-1a1.5 1.5 0 0 1 3 0v4.5c0 3-2.2 5.5-5.5 5.5h-.8c-1.9 0-3.3-.8-4.4-2.3L4.5 15a1.6 1.6 0 0 1 2.4-2l2.1 1.8"/>'],
+    ['py', 'Python (self-study)', MAROON,'<rect class="i-s" x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 8.5h18M8.5 12.2l-2.2 2.2 2.2 2.2M15.5 12.2l2.2 2.2-2.2 2.2M12.8 11.6l-1.6 5.6"/>'],
+    ['sim', 'Simulation', MAROON,'<rect class="i-s" x="2.5" y="4" width="19" height="13" rx="2"/><path d="M6 13l3-4 3 2.5 3.5-4.5"/><path class="i-s" d="M13.5 13.5l6 3.4-2.6.7 1.7 2.9-1.5.8-1.7-2.9-1.9 1.9z"/>']
   ];
   window.COURSE_ICONS = { groups: G, activities: A };
   // an activity icon as inline SVG, in its block's color (or the color given), to sit before a block's label
