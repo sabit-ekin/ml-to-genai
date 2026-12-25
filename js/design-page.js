@@ -31,7 +31,7 @@
         <h2 id="ds-paper">Paper</h2>
         <div class="ds-papers" id="dsPapers" role="group" aria-labelledby="ds-paper"></div>
         <div class="ds-opts" id="dsOpts">
-          <label><input type="checkbox" data-opt="strong"> Darker lines</label>
+          <div class="ds-lines" role="radiogroup" aria-labelledby="dsLinesLbl"><span id="dsLinesLbl">Lines</span><span class="ds-seg">${[['faint', 'Lighter'], ['', 'Default'], ['strong', 'Darker']].map(([v, t]) => `<label><input type="radio" name="dsLines" value="${v}">${t}</label>`).join('')}</span></div>
           <label><input type="checkbox" data-opt="slides"> Also on the slides</label>
         </div>
         <p class="ds-note">Only colors that keep the text easy to read are offered. The frames and buttons of simulations, Python cells, practice and exercises follow the color of the headings. What is drawn inside figures and simulations keeps its own colors, because the notes call them by name (“the blue line”). Printed pages and the slides PDF use the standard colors on white paper.</p>
@@ -52,7 +52,7 @@
         else return;
         sync(box);
       });
-      box.addEventListener('change', e => { const o = e.target.dataset.opt; if (o) { D.set({ [o]: e.target.checked }); sync(box); } });
+      box.addEventListener('change', e => { const t = e.target; if (t.dataset.opt) D.set({ [t.dataset.opt]: t.checked }); else if (t.name === 'dsLines') D.set({ lines: t.value }); else return; sync(box); });
       addEventListener('designchange', () => sync(box));
       new MutationObserver(() => sync(box)).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class'] });
     }
@@ -64,12 +64,13 @@
     box.dataset.key = key;
     // the tiles show the colors picked so far, so they are drawn again; the focus goes back to the tile it was on
     const at = document.activeElement, was = box.contains(at) && (at.dataset.ready !== undefined ? `[data-ready="${at.dataset.ready}"]` : at.dataset.set === 'paper' ? `[data-set="paper"][data-id="${at.dataset.id}"]` : '');
-    const same = D.READY.findIndex(([, t]) => D.text(D.parse(t)) === D.text(Object.assign({}, s, { strong: false, slides: false })));
+    const same = D.READY.findIndex(([, t]) => D.text(D.parse(t)) === D.text(Object.assign({}, s, { lines: '', slides: false })));
     box.querySelector('#dsReady').innerHTML = D.READY.map(([name, t], i) => `<button type="button" class="ds-tile" data-ready="${i}" aria-pressed="${i === same}">${both(D.parse(t))}<span>${name}</span></button>`).join('');
     box.querySelector('#dsPapers').innerHTML = Object.entries(D.PAPER).map(([id, p]) => `<button type="button" class="ds-tile" data-set="paper" data-id="${id}" aria-pressed="${s.paper === id}">${['l', 'd'].map(k => { const g = D.paper(Object.assign({}, s, { paper: id }), k); return `<span class="ds-pap ds-${k}" aria-hidden="true" style="background-color:${D.PAGE[s.page][k][0]};${g ? `background-image:${g.image};background-size:${g.size}` : ''}"></span>`; }).join('')}<span>${p.name}</span></button>`).join('');
     if (was) { const b = box.querySelector(was); if (b) b.focus({ preventScroll: true }); }
     box.querySelectorAll('.ds-sw').forEach(b => b.setAttribute('aria-pressed', String(s[b.dataset.set] === b.dataset.id)));
     box.querySelectorAll('[data-opt]').forEach(c => { c.checked = s[c.dataset.opt]; c.disabled = s.paper === 'none'; });
+    box.querySelectorAll('[name="dsLines"]').forEach(c => { c.checked = s.lines === c.value; c.disabled = s.paper === 'none'; });
     box.querySelector('#dsOpts').classList.toggle('off', s.paper === 'none');
     const g = s.slides ? D.paper(s, dark ? 'd' : 'l') : null, sl = box.querySelector('.ds-slide');
     sl.style.backgroundImage = g ? g.image : ''; sl.style.backgroundSize = g ? g.size : '';

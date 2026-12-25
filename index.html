@@ -1206,6 +1206,12 @@ html.is-dark .appbar .theme-btn .i-sun, html.is-dark .spill .ptheme .i-sun { dis
 .ds-opts { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 14px 0 0; font: 600 14.5px var(--ui); }
 .ds-opts label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; padding: 4px 0; } .ds-opts.off { opacity: .5; }
 .ds-opts input { width: 18px; height: 18px; accent-color: var(--maroon-ink); }
+.ds-lines { display: inline-flex; align-items: center; gap: 10px; }
+.ds-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.ds-seg label { position: relative; padding: 7px 14px; color: var(--ink-2); } .ds-seg label + label { border-left: 1px solid var(--line); }
+.ds-seg label:has(:checked) { background: var(--maroon); color: var(--on-maroon); }
+.ds-seg label:has(:focus-visible) { outline: 2.5px solid var(--ink); outline-offset: -3px; } .ds-seg label:has(:checked:focus-visible) { outline-color: var(--on-maroon); }
+.ds-seg input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .ds-note { margin: 22px 0 0; color: var(--ink-2); max-width: 44rem; }
 .ds-side { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 74px); }
 .ds-page, .ds-slide { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
