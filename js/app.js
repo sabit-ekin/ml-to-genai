@@ -743,7 +743,6 @@
     }
     if ($('oDrawer').classList.contains('open')) openOutline(true);
     if (view === 'home') renderHome();
-    window.dispatchEvent(new Event('show-switch'));   // the home page's network (js/home-inside.js)
   }
   // Every switch and every text that depends on them
   function syncShown() {
