@@ -208,6 +208,22 @@
     if (c && c.pick) { if (c.job) { step(state.undo); state.redo = later; state.onChange(); } setGroup(null); }
     if (L) redraw(L);
   }
+  // Two fingers zoom the page, also while a tool is on (instructor, Dec 2026: no two-finger zoom on the iPad). The browser does
+  // the zooming; here the second finger takes back what the first one had just begun to draw. A longer stroke stays.
+  const fingers = new Set(), YOUNG = 500;
+  let twoT = -1e9;   // when a second finger last landed
+  const pinched = a => a.type === 'touch' && twoT >= a.t && twoT - a.t < YOUNG;
+  window.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'touch') return;
+    if (e.isPrimary) fingers.clear();   // the first one down: whatever is left in the list was lifted unseen
+    if (isHand(e)) return;
+    fingers.add(e.pointerId);
+    if (fingers.size < 2) return;
+    twoT = e.timeStamp;
+    if (active && pinched(active)) dropActive();
+    if (laser.cur && laser.cur.type === 'touch') { laser.trails.pop(); laser.cur = laser.dot = null; laserSoon(); }
+  }, { capture: true, passive: true });
+  ['pointerup', 'pointercancel'].forEach(t => window.addEventListener(t, e => fingers.delete(e.pointerId), { capture: true, passive: true }));
 
   /* ---------- shapes ---------- */
   const SH = window.InkShapes;
@@ -793,7 +809,10 @@
     if (!e || e.pointerType === 'mouse') { if (ringEl) ringEl.hidden = true; return; }
     if (!ringEl) { ringEl = document.createElement('div'); ringEl.className = 'er-ring'; ringEl.setAttribute('aria-hidden', 'true'); document.body.appendChild(ringEl); }
     const d = state.style.er.width;
-    ringEl.hidden = false; ringEl.style.cssText = `width:${d}px;height:${d}px;left:${e.clientX - d / 2}px;top:${e.clientY - d / 2}px`;
+    const x = e.clientX - d / 2, y = e.clientY - d / 2;
+    ringEl.hidden = false; ringEl.style.cssText = `width:${d}px;height:${d}px;left:${x}px;top:${y}px`;
+    const r = ringEl.getBoundingClientRect();   // zoomed with two fingers, what is fixed to the window is not where its left and top say
+    if (Math.abs(r.left - x) + Math.abs(r.top - y) > 1) ringEl.style.translate = `${x - r.left}px ${y - r.top}px`;
   }
   function eraserPointer() {
     const d = state.style.er.width, c = d / 2 + 2, o = (w, col) => `<circle cx="${c}" cy="${c}" r="${d / 2}" fill="none" stroke="${col}" stroke-width="${w}"/>`;
@@ -1128,6 +1147,7 @@
       if (!state.tool || (e.button > 0 && !rub)) return;
       if (pen && !penSeen) { penSeen = true; try { sessionStorage.setItem(PEN_KEY, '1'); } catch (er) { /* private mode */ } state.onChange(); }
       if (isHand(e)) { e.preventDefault(); return; }
+      if (e.pointerType === 'touch' && fingers.size > 1) return;   // zooming
       if (state.tool === 'laser' && !rub) { e.preventDefault(); return; }   // drawn by the laser below, never on the page
       if (active && !active.L.unit.isConnected) dropActive();   // its section was left in the middle of a stroke, so the end never came
       if (active) {
@@ -1169,7 +1189,10 @@
     canvas.addEventListener('pointerdown', L.down);
     // iPad Safari reads quick touches as taps, double-taps or a text selection and then never sends
     // the pointer events for them, so fast Pencil strokes went missing. Claiming the touch stops that.
-    const claim = e => { if (state.tool && e.cancelable) e.preventDefault(); };
+    // Not a plain finger's, though: Safari starts no two-finger zoom once the first finger is claimed, and touch-action keeps it
+    // from scrolling here. The hand that holds the stylus is claimed with it, so that resting it never zooms the page.
+    const held = e => performance.now() - penT < REST || [...e.touches, ...e.changedTouches].some(t => t.touchType === 'stylus' || (penSeen && 2 * Math.max(t.radiusX || 0, t.radiusY || 0) > PALM));
+    const claim = e => { if (state.tool && e.cancelable && held(e)) e.preventDefault(); };
     ['touchstart', 'touchmove', 'touchend'].forEach(t => canvas.addEventListener(t, claim, { passive: false }));
     canvas.addEventListener('contextmenu', e => { if (state.tool && (active || e.pointerType === 'pen')) e.preventDefault(); });   // the side button erases
     canvas.addEventListener('pointermove', e => {
@@ -1326,6 +1349,7 @@
     }
     const end = e => {
       if (!mine(e)) return;
+      if (e.type !== 'pointerup' && pinched(active)) { dropActive(); return; }
       const cur = active.cur, was = active;
       active = null; clearTimeout(holdT); ring(null);
       if (frame) { cancelAnimationFrame(frame); frame = 0; }
@@ -1401,13 +1425,15 @@
   const laser = { cv: null, dot: null, tail: [], trails: [], cur: null, raf: 0 }, FADE = 900, TAIL = 140;
   // glow (as r, g, b) and the pale core; red or green (instructor, Dec 2026: hold the laser button to choose)
   const BEAM = { '--laser-red': ['255,32,32', '#ffd9d9'], '--laser-green': ['22,210,60', '#deffe4'] };
-  const laserOn = e => state.tool === 'laser' && !(e.pointerType === 'touch' && !(laser.cur && laser.cur.id === e.pointerId) && (e.type !== 'pointerdown' || isHand(e)));   // a touch from its landing on, unless it is the hand
+  const laserOn = e => state.tool === 'laser' && !(e.pointerType === 'touch' && !(laser.cur && laser.cur.id === e.pointerId) && (e.type !== 'pointerdown' || isHand(e) || fingers.size > 1));   // a touch from its landing on, unless it is the hand
   function laserPaint() {
     laser.raf = 0;
-    const now = performance.now(), cv = laser.cv, dpr = window.devicePixelRatio || 1, W = innerWidth, H = innerHeight, c = cv.getContext('2d');
+    // its own size, not the window's: while the page is zoomed with two fingers Safari's innerWidth is only the part in view
+    const now = performance.now(), cv = laser.cv, dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight, c = cv.getContext('2d');
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
-    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
-    laser.tail = laser.tail.filter(p => now - p[2] < TAIL);
+    const o = cv.getBoundingClientRect();   // not at 0, 0 while zoomed
+    c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); c.translate(-o.left, -o.top);
+    laser.tail =laser.tail.filter(p => now - p[2] < TAIL);
     laser.trails = laser.trails.filter(s => !s.end || now - s.end < FADE);
     c.lineCap = c.lineJoin = 'round';
     const [glow, core] = BEAM[state.style.laser.color] || BEAM['--laser-red'];
