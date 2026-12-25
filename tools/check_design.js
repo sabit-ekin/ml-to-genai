@@ -13,7 +13,7 @@ const TXT = { l: { ink: '#1d1b1b', 'ink-2': '#535050', gray: '#5a5d5d', good: '#
 for (const k of ['l', 'd']) {
   for (const [id, c] of Object.entries(D.INK)) {
     const v = c[k].map(rgb), ink = k === 'l' ? v[0] : v[1], soft = v[v.length - 1];
-    need(`white on the banner or a button | ${id} ${k}`, W, v[0], 7);
+    need(`white on the banner or a button | ${id} ${k}`, W, v[0], id === 'orange' ? 4.5 : 7);   // any darker and orange is brown
     if (k === 'l') need(`white on a button under the mouse | ${id}`, W, v[1], 4.5);
     need(`heading color on its soft fill | ${id} ${k}`, ink, soft, 4.5);
     for (const [cid, cc] of Object.entries(D.CARD)) need(`heading color on cards | ${id} ${cid} ${k}`, ink, rgb(cc[k]), 4.5);

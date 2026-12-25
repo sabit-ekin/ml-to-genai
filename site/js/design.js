@@ -26,6 +26,7 @@
     teal:   { name: 'Teal',   l: ['#045353', '#207070', '#e1f3f2'], d: ['#044d4d', '#82cdcd', '#62adad', '#0c2424'] },
     green:  { name: 'Green',  l: ['#194f29', '#376b43', '#e6f2e8'], d: ['#1a4827', '#96cea1', '#78ae82', '#152318'] },
     olive:  { name: 'Olive',  l: ['#474c1c', '#626838', '#eef0e3'], d: ['#41461c', '#bcc490', '#9da471', '#1f2110'] },
+    orange: { name: 'Orange', l: ['#a84300', '#c05000', '#fdebdd'], d: ['#8a3800', '#ffb27a', '#dd9460', '#2e1b0e'] },   // the brightest orange that small text can still be read in
     brown:  { name: 'Brown',  l: ['#5d381e', '#7a5439', '#f9ece3'], d: ['#55341d', '#dfb396', '#bf9478', '#2a1b11'] },
     plum:   { name: 'Plum',   l: ['#60204f', '#7f3c6b', '#f7eaf2'], d: ['#5d244d', '#e4a9cf', '#c38aaf', '#291a24'] },
     purple: { name: 'Purple', l: ['#543282', '#6f4fa1', '#f0ecf9'], d: ['#4d3076', '#c6b2ed', '#a693cc', '#211c2b'] },
@@ -65,6 +66,7 @@
     ['Blueprint', 'banner-navy accent-blue page-blue card-mist paper-grid'],
     ['Legal pad', 'banner-brown accent-navy page-yellow card-ivory paper-ruled'],
     ['Graph paper', 'banner-slate accent-teal page-white paper-grid'],
+    ['Sunset', 'banner-orange accent-orange page-sand card-ivory paper-grid'],
     ['Dot journal', 'banner-purple accent-purple page-lavender card-lilac paper-dots'],
     ['Aggie plaid', 'page-cream paper-plaid'],
     ['Plum plaid', 'banner-plum accent-plum page-rose paper-plaid']
