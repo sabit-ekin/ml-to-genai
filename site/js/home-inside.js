@@ -525,14 +525,12 @@
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
   /* ---------- mount ---------- */
-  let counts = null;
+  // It always shows the whole course: the Show or hide switches do not change it (instructor, Dec 2026).
   const go = c0 => {
-    counts = c0;
-    const c = Object.assign({}, DEFAULT, c0), off = k => document.documentElement.classList.contains({ python: 'nopy', practice: 'nopractice' }[k] || '-');
+    const c = Object.assign({}, DEFAULT, c0);
     root.innerHTML = '<div class="hi-host"></div>';
     host = root.querySelector('.hi-host');
-    network(FEATS(c).filter(f => !off(f.k)), YOU(c));
+    network(FEATS(c), YOU(c));
   };
-  addEventListener('show-switch', () => { if (counts) go(counts); });   // Show Python or Show practice was switched on or off (setShown in app.js)
   fetch('data/inside.json', { cache: 'no-cache' }).then(r => (r.ok ? r.json() : {})).catch(() => ({})).then(go);
 })();
