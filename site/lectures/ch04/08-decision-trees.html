@@ -152,7 +152,7 @@
       <figcaption><b>Figure.</b> The thirty loans before and after the balance split.</figcaption>
     </figure>
   </div>
-  <p class="notes-only">Both children are much purer than the parent: the left one is nearly all ●, the right one mostly ★. The parent is almost half and half, so its entropy is close to the maximum of 1 bit. Every entropy here is rounded to three decimals only at the end; rounding each one to two decimals before subtracting gives a gain that differs in the second decimal.</p>
+  <p class="notes-only ans">Both children are much purer than the parent: the left one is nearly all ●, the right one mostly ★. The parent is almost half and half, so its entropy is close to the maximum of 1 bit. Every entropy here is rounded to three decimals only at the end; rounding each one to two decimals before subtracting gives a gain that differs in the second decimal.</p>
   <div class="speaker">Work the three steps on the board, or let each click reveal one. Then ask: will residence do better? Next page.</div>
 </section>
 <section class="unit" data-id="c04-s08-split2" data-title="Example: residence">
@@ -173,7 +173,7 @@
     </figure>
   </div>
   <p class="f ans">Balance removes 2.8× as much entropy, so it goes first. "Own" is purest but holds only 8 of 30.</p>
-  <p class="notes-only">"Own" is the purest child, but it holds only 8 of the 30 loans, so it barely moves the weighted average.</p>
+  <p class="notes-only ans">"Own" is the purest child, but it holds only 8 of the 30 loans, so it barely moves the weighted average.</p>
   <p class="notes-only">Why weight the children by size? A question that peels off a small, very pure group looks attractive child by child, but it says nothing about the other 22 loans, which stay almost as mixed as before. Weighting by size measures how much the question tells us about the whole node. The same rule protects against a feature with many rare values: a split that puts one or two loans in each child would make every child pure while telling us little, and the weighting (or a correction such as the gain ratio of Quinlan's C4.5) keeps such splits from winning by default.</p>
   <div class="speaker">Compare the two pictures: the balance children are visibly purer. Point at "own": very pure, but small. The weighted average is what counts.</div>
 </section>

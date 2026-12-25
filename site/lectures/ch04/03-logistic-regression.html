@@ -219,7 +219,7 @@
     </ol>
     <p class="ex-ans">\(w_1 = 0.25,\ b_1 = 0\). The log loss falls from \(\ln 2 = 0.6931\) to \(0.6500\).</p></div>
   </div>
-  <p class="notes-only">After the step the four probabilities are \(p = (0.3775,\ 0.4378,\ 0.5622,\ 0.6225)\): the step raised \(p\) for positive \(x\) and lowered it for negative \(x\). The bias gradient is zero because the errors cancel in pairs. Continuing the loop ends at \(w^\star = 0.4196,\ b^\star = 0\) with loss 0.642, only a little below \(\ln 2 = 0.693\). These four points are hard for one threshold: the boundary \(x = 0\) of the best model still puts \(x = -1\) and \(x = 1\) on the wrong side.</p>
+  <p class="notes-only ans">After the step the four probabilities are \(p = (0.3775,\ 0.4378,\ 0.5622,\ 0.6225)\): the step raised \(p\) for positive \(x\) and lowered it for negative \(x\). The bias gradient is zero because the errors cancel in pairs. Continuing the loop ends at \(w^\star = 0.4196,\ b^\star = 0\) with loss 0.642, only a little below \(\ln 2 = 0.693\). These four points are hard for one threshold: the boundary \(x = 0\) of the best model still puts \(x = -1\) and \(x = 1\) on the wrong side.</p>
   <div class="speaker">Do it on the board. Ask first: will w go up or down? The products (error)(x) are −1, 0.5, 0.5 and −1: the two outer points win, so the gradient is negative and w goes up.</div>
 </section>
 <section class="unit" data-id="c04-s03-fit" data-title="Watch it fit">

@@ -171,7 +171,7 @@
     </ol>
     <p class="ex-ans">Any bonus \(b > 2\) makes the agent park forever. For example, with \(b = 3\) and 100 moves, starting in the cell left of the goal, parking collects \(100 \times 2 = +200\) in undiscounted reward against +10 for stepping into the goal. From the start of the grid it is +191 against +9.</p></div>
   </div>
-  <p class="notes-only">Two lessons hide in the arithmetic. First, a reward paid for being somewhere pays again every time, so it accumulates without limit while the goal pays only once. Second, the threshold depends on \(\gamma\): with \(\gamma = 0.99\) staying is worth \(100(b - 1)\), which ties with finishing at \(b = 1.1\), so any bonus above 1.1 is enough. The more an agent values the future, the more it is tempted by rewards it can collect repeatedly.</p>
+  <p class="notes-only ans">Two lessons hide in the arithmetic. First, a reward paid for being somewhere pays again every time, so it accumulates without limit while the goal pays only once. Second, the threshold depends on \(\gamma\): with \(\gamma = 0.99\) staying is worth \(100(b - 1)\), which ties with finishing at \(b = 1.1\), so any bonus above 1.1 is enough. The more an agent values the future, the more it is tempted by rewards it can collect repeatedly.</p>
 </section>
 
 <section class="unit" data-id="c10-s06-parkcurve" data-title="The number goes up">
@@ -269,7 +269,7 @@
     </ol>
     <p class="ex-ans">\(V \approx 6.90\) instead of 10: about 31% too low, and the agent is wrongly taught that being upright near the time limit is worth little.</p></div>
   </div>
-  <p class="notes-only">The learning curves agree with the arithmetic: bootstrapping at the cut, TD reaches 9.98 after 60 episodes on its way to 10; treating the cut as an end, it hovers around 6.9 (6.70 after the last update of an episode, which is the one with the wrong target). Pardo et al. (2018) studied this and recommend bootstrapping at time limits used only for training, and, when the time limit is part of the task, telling the agent the remaining time.</p>
+  <p class="notes-only"><span class="ans">The learning curves agree with the arithmetic: bootstrapping at the cut, TD reaches 9.98 after 60 episodes on its way to 10; treating the cut as an end, it hovers around 6.9 (6.70 after the last update of an episode, which is the one with the wrong target). </span>Pardo et al. (2018) studied this and recommend bootstrapping at time limits used only for training, and, when the time limit is part of the task, telling the agent the remaining time.</p>
 </section>
 
 <section class="unit" data-id="c10-s06-seeds" data-title="One seed is not a result">

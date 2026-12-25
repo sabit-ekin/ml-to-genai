@@ -178,7 +178,7 @@
   </figure>
   <p class="f">Component \(k\) is the eigenvector \(\class{sym-v}{v_k}\) of the \(k\)-th largest eigenvalue; orthogonality comes for free.</p>
   <p class="notes-only">The \(j\)-th principal component solves the same problem as the first, with one more condition: among all unit directions perpendicular to \(v_1, \dots, v_{j-1}\), find the one with the largest variance. The answer is the eigenvector of the \(j\)-th largest eigenvalue. Nothing extra has to be enforced, because the eigenvectors of a symmetric matrix such as \(S\) are perpendicular to each other (Section 2.2): orthogonality comes for free.</p>
-  <p class="notes-only">Seen as a whole, PCA rotates the coordinate system. The covariance of the scores is a diagonal matrix with the eigenvalues on the diagonal, so the new features are uncorrelated. The total variance, the sum of the diagonal (the trace), does not change: \(5 + 2 = 6 + 1 = 7\). A rotation moves variance between axes but does not create or destroy it.</p>
+  <p class="notes-only">Seen as a whole, PCA rotates the coordinate system. The covariance of the scores is a diagonal matrix with the eigenvalues on the diagonal, so the new features are uncorrelated. The total variance, the sum of the diagonal (the trace), does not change<span class="ans">: \(5 + 2 = 6 + 1 = 7\)</span>. A rotation moves variance between axes but does not create or destroy it.</p>
   <div class="example notes-only" data-title="Principal components of a 2 by 2 covariance matrix">
     <div class="ex-prob"><p>Two centered features have the covariance matrix \(S = \begin{bmatrix} 5 & 2 \\ 2 & 2 \end{bmatrix}\) of the running example. Find the principal directions and the variance along each.</p></div>
     <div class="ex-sol">
@@ -209,7 +209,7 @@
       <p class="ex-ans">PC1 is the horizontal axis with 80% of the variance, PC2 the vertical axis with 20%; one component leaves a squared error of 2.</p>
     </div>
   </div>
-  <p class="notes-only">With the other normalization, \(S = X_c^{\top} X_c / n = \begin{bmatrix} 2 & 0 \\ 0 & 0.5 \end{bmatrix}\): the eigenvalues are 2 and 0.5, and the shares are again 80% and 20%. The error is still 2, which is now \(n\,\lambda_2 = 4 \cdot 0.5\). Whichever convention you use, the reconstruction error is the dropped eigenvalues times the same factor that was divided out.</p>
+  <p class="notes-only ans">With the other normalization, \(S = X_c^{\top} X_c / n = \begin{bmatrix} 2 & 0 \\ 0 & 0.5 \end{bmatrix}\): the eigenvalues are 2 and 0.5, and the shares are again 80% and 20%. The error is still 2, which is now \(n\,\lambda_2 = 4 \cdot 0.5\). Whichever convention you use, the reconstruction error is the dropped eigenvalues times the same factor that was divided out.</p>
   <div class="speaker">The simplest possible case: the data is already centered and already lined up with the axes, so PCA changes nothing but tells you the 80/20 split. Do the error by hand: two points move by 1 each.</div>
 </section>
 

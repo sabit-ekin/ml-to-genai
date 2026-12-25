@@ -1,4 +1,4 @@
-"""Mark the parts of a figure that give away the answer of the worked example next to it.
+"""Mark the parts of a figure, and the notes text, that give away the answer of the worked example next to it.
 
 A part with class="ans" stays hidden while the solution of the example in the same unit is closed (the CSS is next to
 .ex-sol in site/index.html): on the slides when the example is on the slide, in the notes always. Printing shows it.
@@ -36,6 +36,35 @@ def label(old, new):
     """the description for screen readers must not say the answer either"""
     return old, new
 
+
+def para(start):
+    """a notes paragraph that only discusses the answer, by its first words"""
+    return f'<p class="notes-only">{start}', f'<p class="notes-only ans">{start}'
+
+
+# Notes text in the sections that a layout script writes. In all other sections the marks are typed in the section file.
+TEXT = {
+    ('ch04/01-linear-regression.html', 'c04-s01-worked'): [para('The guess ')],
+    ('ch04/02-gradient-descent.html', 'c04-s02-worked'): [para('Both gradients are negative')],
+    ('ch04/02-gradient-descent.html', 'c04-s02-worked2'): [para('The predictions at the start'), para('The gradients are less than half')],
+    ('ch04/02-gradient-descent.html', 'c04-s02-worked3'): [para('The predictions at the start'), para('The intercept is now')],
+    ('ch04/03-logistic-regression.html', 'c04-s03-worked'): [para('After the step the four probabilities')],
+    ('ch04/08-decision-trees.html', 'c04-s08-split'): [para('Both children are much purer')],
+    ('ch04/08-decision-trees.html', 'c04-s08-split2'): [para('"Own" is the purest child')],
+    ('ch04/10-svm.html', 'c04-s10-kernelrbf'): [
+        part('on the three circles.', ' The near point sits well inside the 0.5 circle; the far point lies far outside the 0.01 circle.', ' In an RBF SVM', 'span')],
+    ('ch04/11-naive-bayes.html', 'c04-s11-tennisex'): [para('The two scores are not probabilities')],
+    ('ch05/02-hierarchical.html', 'c05-s02-example'): [para('The difference comes from the third merge.')],
+    ('ch05/03-dbscan.html', 'c05-s03-example'): [para('The point 1 is the instructive one.')],
+    ('ch05/04-gmm.html', 'c05-s04-example'): [para('The update moves both means')],
+    ('ch05/05-association-rules.html', 'c05-s05-deck'): [para('The reverse rule ')],
+    ('ch05/05-association-rules.html', 'c05-s05-exneg'): [para('A caution about small samples.')],
+    ('ch05/05-association-rules.html', 'c05-s05-deckrun'): [para('Beer and Butter drop out at level 1')],
+    ('ch05/06-pca.html', 'c05-s06-kth'): [part('does not change', ': \\(5 + 2 = 6 + 1 = 7\\)', '. A rotation', 'span')],
+    ('ch05/06-pca.html', 'c05-s06-toy'): [para('With the other normalization')],
+    ('ch05/08-anomaly-detection.html', 'c05-s08-example'): [
+        part('<p class="notes-only">', 'The same answer comes from the distance to the center of the four corner points, \\((0.5, 0.5)\\): the corners are about 0.71 from it, the far point 13.4. ', 'The rule', 'span')],
+}
 
 MARKS = {
     ('ch03/02-types-of-ml.html', 'c03-s02-house'): [
@@ -121,6 +150,9 @@ MARKS = {
         part('cut into 16 × 16 patches', ' gives 14 × 14 = 196 patches of 16 · 16 · 3 = 768 numbers each', '. A learned matrix', 'span'),
     ],
 }
+
+for unit, marks in TEXT.items():
+    MARKS[unit] = MARKS.get(unit, []) + marks
 
 if __name__ == '__main__':
     check, todo, bad = '--check' in sys.argv, 0, []

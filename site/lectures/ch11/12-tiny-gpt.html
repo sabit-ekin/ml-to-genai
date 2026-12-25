@@ -103,7 +103,7 @@
       <li><span>Output: final layer norm 64, then \(32 \times 26 + 26 = 858\).</span></li>
     </ol><p class="ex-ans">1,344 + 12,608 + 64 + 858 = 14,874 parameters. The heads do not change the count: two heads of 16 use the same \(32 \times 32\) matrices as one head of 32.</p></div>
   </div>
-  <p class="notes-only">More than half of the parameters, 8,352 of 14,874, sit in the feed-forward network, which is typical: in a GPT block the feed-forward network has twice as many weights as attention (\(8d^2\) against \(4d^2\)). The number of heads changes how the \(32 \times 32\) matrices are used, not how big they are. The context length only enters through the position embedding: a model with \(T = 32\) would have 512 more parameters and otherwise the same weights, since attention's matrices act on one position at a time.</p>
+  <p class="notes-only">More than half of the parameters<span class="ans">, 8,352 of 14,874,</span> sit in the feed-forward network, which is typical: in a GPT block the feed-forward network has twice as many weights as attention (\(8d^2\) against \(4d^2\)). The number of heads changes how the \(32 \times 32\) matrices are used, not how big they are. The context length only enters through the position embedding: a model with \(T = 32\) would have 512 more parameters and otherwise the same weights, since attention's matrices act on one position at a time.</p>
 </section>
 
 <section class="unit" data-id="c11-s12-shapes" data-title="The forward pass, shape by shape">
