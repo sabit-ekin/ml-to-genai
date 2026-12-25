@@ -1,4 +1,4 @@
-/* The site tour (instructor, Dec 2026): ten short steps on the real pages for someone new here, about a minute.
+/* The site tour (instructor, Dec 2026): twelve short steps on the real pages for someone new here, a minute or two.
    It is offered once, in a small card that blocks nothing, and only to a browser with no trace of an earlier visit; anyone
    can take it again from "New here?" in the header, the slides' ••• menu and the home page, or the address …/#tour. While it runs nothing counts as read
    and "last opened" stays as it was (Tour.on, asked in app.js). At the end the visitor is back where they started.
@@ -11,8 +11,24 @@
   const isNew = !['entc689-last', 'course-progress-v2', 'lecture-ink-v1', KEY].some(get);
   const seen = e => !!e && e.getClientRects().length > 0;
 
-  // hash = the page; at = what is lit up (the first of these on show, or a function that lists elements); touch = it can be used meanwhile; tab = it has a small tab on its upper edge
-  const STEPS = [
+  // The Home Screen step says what to do on the visitor's own device.
+  const IPAD = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), DROID = /Android/.test(navigator.userAgent);
+  const isApp = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  const HOW = DROID ? 'Open the browser\'s menu and tap <b>Add to Home screen</b>.' : `${IPAD ? 'In Safari' : 'Open this site there in Safari'}, tap <b>Share</b>, then <b>Add to Home Screen</b> (under <b>View More</b> if you do not see it), then <b>Add</b>.`;
+  const ART = `<div class="tour-art" aria-hidden="true"><span><svg viewBox="0 0 24 24"><path d="M12 15V3M8 6.5L12 3l4 3.5M8 10H5.5v11h13V10H16"/></svg>Share</span><i>→</i><span><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M12 8v8M8 12h8"/></svg>Add to Home Screen</span><i>→</i><span><img src="img/apple-touch-icon.png" alt="" width="34" height="34">Open it here</span></div>`;
+  // The AI Atlas is a page of its own, so the tour shows its preview on the home page; the previews play on by themselves afterwards.
+  let paused = false;
+  const atlas = () => {
+    const b = $('.hi-nd[data-k="atlas"]'), p = $('.hi-tour');
+    if (!b) return [];
+    if (b.getAttribute('aria-pressed') !== 'true' || (p && p.getAttribute('aria-pressed') === 'true')) { paused = paused || (!!p && p.getAttribute('aria-pressed') === 'true'); b.click(); }
+    return [$('.hi-stage')].filter(seen);
+  };
+  const atlasOff = () => { const p = $('.hi-tour'); if (paused && p && p.getAttribute('aria-pressed') !== 'true') p.click(); paused = false; };
+
+  // hash = the page; at = what is lit up (the first of these on show, or a function that lists elements); touch = it can be used meanwhile; tab = it has a small tab on its upper edge;
+  // art = a picture in the card; off = called when the step is left; skip = the step is left out
+  const ALL = [
     { hash: 'home', title: 'Start with a chapter', at: () => { const r = [...document.querySelectorAll('#schedBody tr')].filter(seen); return r.slice(0, 3); },
       text: 'The course is a list of chapters, and each chapter is split into short sections. Click a chapter or its sections to open them. This tour now goes to one section, 4.2.' },
     { hash: SHOW, title: 'Find your way', at: '#crumb',
@@ -29,12 +45,17 @@
       text: 'These are full-page labs. Choose the data and the methods, train a model, and click anything to see why it came out that way.' },
     { hash: 'playgrounds', title: 'Stuck? Ask', at: '#v-playgrounds .fb-btn',
       text: 'This button is on every page and next to each part of the notes. Your question is attached to that exact place.' },
+    { hash: 'home', title: 'AI Atlas: the big picture', at: atlas, off: atlasOff,
+      text: 'The Atlas is a map of the whole field, beyond this course. See how the ideas connect, follow a guided path or a timeline, and open any concept for a short explanation. Open it from the menu at the top of any page.' },
     { hash: 'home', title: 'Show only what you need', at: '#showCard',
       text: 'Not using the practice questions, the Python or the references? Switch them off here, and they leave the notes, the slides and the printouts in this browser. Switch them on again and everything comes back. The same switches are at the foot of the Contents in every section.' },
+    { hash: 'home', title: IPAD || DROID ? 'Put it on your Home Screen' : 'On an iPad? Use the Home Screen', at: () => [], skip: isApp, art: ART,
+      text: `${HOW} From the new icon the site opens like an app, without the browser's bars${DROID ? '' : ', and writing on a slide never closes full screen'}. The app keeps its own marks and progress, apart from the browser's.` },
     { hash: 'home', title: 'Use it and cite it', at: '#citeCard',
       text: 'Everything here is free to use, share and adapt, <b>as long as you give credit</b>. Copy the citation here, or find one for each section at the end of its notes. That is the whole tour. To see it again, press <b>New here?</b> or the <b>?</b> at the top of any page.' }
   ];
 
+  let STEPS = ALL;
   let ui = null, at = -1, from = null, going = '', els = [], settle = 0, raf = 0, lastFocus = null, moved = false;
   const Tour = (window.Tour = { on: false, start, end });
 
@@ -50,6 +71,11 @@
 .tour-card { width: min(370px, calc(100vw - 24px)); padding: 14px 16px 13px; border-top: 5px solid var(--maroon); }
 .tour-card h2, .tour-offer b.t { display: block; margin: 0 32px 5px 0; font: 700 18px/1.3 var(--ui); color: var(--ink); letter-spacing: 0; text-transform: none; border: 0; padding: 0; }
 .tour-card p, .tour-offer p { margin: 0; }
+.tour-art { display: flex; align-items: flex-start; justify-content: center; gap: 10px; margin: 8px 0 10px; padding: 11px 8px 9px; border-radius: 10px; background: var(--p-blue-soft); }
+.tour-art span { display: grid; justify-items: center; gap: 5px; width: 88px; font: 600 12px/1.25 var(--ui); text-align: center; }
+.tour-art svg { width: 34px; height: 34px; fill: none; stroke: var(--p-blue); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.tour-art img { display: block; border-radius: 8px; }
+.tour-art i { font: 700 18px/34px var(--ui); color: var(--ink-2); }
 .tour-x { position: absolute; top: 6px; right: 6px; width: 38px; height: 38px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--ink-2); cursor: pointer; }
 .tour-x:hover { background: var(--sunk); color: var(--ink); }
 .tour-x svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
@@ -79,7 +105,7 @@ html.touring .tour-offer, html.slides .tour-offer, html.printing .tour-offer { d
     css();
     card = document.createElement('div');
     card.className = 'tour-offer' + (/lecture/.test(h) ? ' up' : ''); card.setAttribute('role', 'region'); card.setAttribute('aria-label', 'Site tour');
-    card.innerHTML = `<b class="t">New here?</b><p>See the notes, slides, drawing tools and labs in a one-minute tour. You can also take it later, from the top of any page.</p><div class="b"><button type="button" class="go">Show me around</button><button type="button" class="no">No thanks</button></div>`;
+    card.innerHTML = `<b class="t">New here?</b><p>See the notes, slides, drawing tools and labs in a short tour. You can also take it later, from the top of any page.</p><div class="b"><button type="button" class="go">Show me around</button><button type="button" class="no">No thanks</button></div>`;
     $('.go', card).onclick = () => start();
     $('.no', card).onclick = closeOffer;
     document.body.appendChild(card);
@@ -100,6 +126,7 @@ html.touring .tour-offer, html.slides .tour-offer, html.printing .tour-offer { d
   function start() {
     if (Tour.on) return;
     closeOffer(); css();
+    STEPS = ALL.filter(s => !(s.skip && s.skip())); at = -1;
     from = place(); lastFocus = document.activeElement;
     try { from.slide = sessionStorage.getItem('slide-4.2'); } catch (e) { /* storage unavailable */ }
     if (window.Ink && Ink.tool) Ink.setTool(null);
@@ -110,10 +137,11 @@ html.touring .tour-offer, html.slides .tour-offer, html.printing .tour-offer { d
     go(0);
     raf = requestAnimationFrame(follow);
   }
+  const leave = () => { if (STEPS[at] && STEPS[at].off) STEPS[at].off(); };
   function go(i) {
-    at = i; els = []; moved = false; settle = performance.now() + 8000;
+    leave(); at = i; els = []; moved = false; settle = performance.now() + 8000;
     const s = STEPS[i], last = i === STEPS.length - 1;
-    ui.card.innerHTML = `<button type="button" class="tour-x" aria-label="Close the tour" title="Close the tour (Esc)">${X}</button><h2 id="tourT">${s.title}</h2><p id="tourP">${s.text}</p>
+    ui.card.innerHTML = `<button type="button" class="tour-x" aria-label="Close the tour" title="Close the tour (Esc)">${X}</button><h2 id="tourT">${s.title}</h2>${s.art || ''}<p id="tourP">${s.text}</p>
       <div class="tour-f"><span class="n">${i + 1} of ${STEPS.length}</span>${i ? '<button type="button" class="back">Back</button>' : ''}<button type="button" class="go" aria-describedby="tourT tourP">${last ? 'Done' : 'Next'}</button></div>`;
     ui.card.setAttribute('aria-modal', String(!s.touch));
     $('.tour-x', ui.card).onclick = end;
@@ -178,7 +206,7 @@ html.touring .tour-offer, html.slides .tour-offer, html.printing .tour-offer { d
   // Ends the tour. `stay` = the visitor has gone somewhere else on their own.
   function end(stay) {
     if (!Tour.on) return;
-    cancelAnimationFrame(raf); Object.values(ui).forEach(e => e.remove()); ui = null; sig = '';
+    leave(); cancelAnimationFrame(raf); Object.values(ui).forEach(e => e.remove()); ui = null; sig = '';
     root.classList.remove('touring'); going = '';
     try { if (from.slide == null) sessionStorage.removeItem('slide-4.2'); else sessionStorage.setItem('slide-4.2', from.slide); } catch (e) { /* storage unavailable */ }
     const back = '#' + from.hash + (from.unit ? '/' + from.unit : '');
