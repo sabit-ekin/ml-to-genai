@@ -112,12 +112,19 @@
   // Inline formulas wider than a phone column (about 34ex, read from the SVG MathJax
   // writes, so it works for hidden units too) get .mjx-long; on narrow screens
   // index.html lets only those scroll sideways instead of widening the page.
+  // The others keep the punctuation that follows them on their own line: browsers
+  // would otherwise break between a formula and its period.
   function markLongMath(root) {
     root.querySelectorAll('mjx-container:not([display="true"])').forEach(m => {
       if (m.closest('.eq, svg.fig')) return;
       const svg = m.querySelector(':scope > svg');
       const wa = svg ? svg.getAttribute('width') || '' : '';
-      if (/ex$/.test(wa) && parseFloat(wa) > 34) m.classList.add('mjx-long');
+      if (/ex$/.test(wa) && parseFloat(wa) > 34) { m.classList.add('mjx-long'); return; }
+      const next = m.nextSibling, mark = next && next.nodeType === 3 && !m.parentNode.classList.contains('mjx-glue') && next.data.match(/^[.,;:?!)\]]+/);
+      if (!mark) return;
+      const s = document.createElement('span');
+      s.className = 'mjx-glue'; s.style.whiteSpace = 'nowrap';
+      m.replaceWith(s); next.splitText(mark[0].length); s.append(m, next);
     });
   }
   function initWidgets(scope) {
