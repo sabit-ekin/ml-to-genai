@@ -1406,10 +1406,29 @@
       if (!inn) return;
       inn.classList.add('pblk'); inn.style.zoom = Math.max(0.6, w.clientWidth / w.scrollWidth); wideCode.push(inn);
     });
+    // and so are formulas wider than their line (labels inside figures are part of the drawing and stay as they are)
+    const wideMath = [];
+    if (kind !== 'slides') {
+      const list = [];
+      document.querySelectorAll('#chap mjx-container').forEach(m => {
+        const v = m.querySelector('svg'), w = v && !m.closest('svg') ? v.getBoundingClientRect().width : 0;
+        if (!w) return;
+        let p = m.parentElement;
+        while (/^(inline$|contents$)/.test(getComputedStyle(p).display)) p = p.parentElement;
+        const s = getComputedStyle(p), room = p.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+        if (room > 0 && w > room + 1) list.push([m, p, Math.max(0.6, (room - 1) / w), parseFloat(getComputedStyle(m).fontSize), p.offsetHeight]);
+      });
+      list.forEach(([m, p, k, size, high]) => {
+        wideMath.push([m, m.style.fontSize, p, p.style.minHeight]);
+        m.style.fontSize = size * k + 'px';
+        if (m.closest('.print-asis')) p.style.minHeight = high + 'px';   // under pen ink nothing may move
+      });
+    }
     const undoHeads = root.classList.contains('print-blocks') ? keepHeads() : null;
     return () => {
       if (undoHeads) undoHeads();
       wideCode.forEach(e => { e.style.zoom = ''; e.classList.remove('pblk'); });
+      wideMath.reverse().forEach(([m, size, p, min]) => { m.style.fontSize = size; p.style.minHeight = min; });
       printUnsplit(); document.querySelectorAll('#chap .unit').forEach(u => { printUnfit(u); printUncells(u); });
       noOut.forEach(c => c.classList.remove('print-noout'));
       pw.forEach(i => { try { i.afterPrint && i.afterPrint(); } catch (e) { /* ignore */ } });
