@@ -8,7 +8,8 @@
    - The frames and controls of practice, exercises, simulations and Python cells have the color of the headings, in the standard look too
      (instructor, Dec 2026): --iv, --iv-fill and --iv-soft on <body> in index.html, which take the picked color from here.
    - Nothing chosen = no rule at all: the site is exactly the standard one.
-   - Printing and the slides PDF use the standard colors on white paper (html.printing).
+   - Print and PDF use the reader's design too, always in its light look (instructor, Dec 2026). Printed slides look like the slides on the
+     screen (card color, lines if "Also on the slides" is on); printed notes stay on white paper, without the page color and the lines.
    The choice is kept in this browser only: localStorage "entc689-design", e.g. "banner-navy accent-navy page-blue card-white paper-grid strong slides". */
 (function (root, make) { const D = make(); if (typeof module === 'object' && module.exports) module.exports = D; else { root.Design = D; D.start(); } })(this, function () {
   'use strict';
@@ -123,10 +124,10 @@
       if (y) o += `${sel} body{${y}}${sel} body .pg-top{--tab:${INK[s.accent][k][0]}}${sel}.slides .chap::after{background-image:url(img/tamu-box.png),url("${logo(INK[s.accent][k][0])}")}`;   // the university's logo keeps its own maroon
       if (s.card !== STD.card) o += `${sel} body :is(.bench,.exercise,div.practice,.cell){--sunk:${CARD[s.card].sunk[k === 'l' ? 0 : 1]}}`;   // word banks and line numbers match the card they are on
       if (bg) o += `${sel} body{${bg}}`;
-      if (bg && s.slides) o += `${sel}.slides .chap,${sel}.slides .unit.wb{${bg}}`;
+      if (bg && s.slides) o += `${sel}.slides:not(.printing) .chap,${sel}.slides .unit.wb,${sel}.print-slides .unit{${bg}}`;   // printed: on every slide by itself, so that the lines start at its corner
       return o;
     };
-    const base = ':root.designed:not(.printing)', dark = one(base + '[data-theme="dark"]', 'd');
+    const base = ':root.designed.designed', dark = one(base + '[data-theme="dark"]', 'd');   // twice, to count for more than the theme rules of the pages
     return one(base, 'l') + dark + `@media (prefers-color-scheme: dark){${one(base + ':not([data-theme="light"])', 'd')}}`
       + (s.accent !== STD.accent ? `${base} body :is(svg.fig:not(.secmap),.bench,.pg-lab svg,.pg-stage){${FIG.map(n => `--${n}:var(--fig-${n})`).join(';')}}` : '')
       + '@media print{:root.designed body{background-image:none!important}}';
@@ -153,5 +154,6 @@
     read(); if (text(state)) apply();
     addEventListener('storage', e => { if (e.key === KEY || e.key === null) { read(); apply(); dispatchEvent(new Event('designchange')); } });   // another tab of the site
   }
-  return { INK, PAGE, CARD, PAPER, READY, STD, DEPTH, parse, text, paper, css, vars, set, start, get state() { return Object.assign({}, state); } };
+  const slideLogo = () => (state.accent === STD.accent ? 'img/logo-icon.svg' : logo(INK[state.accent].l[0]));   // for the printed slides (preparePrint in app.js)
+  return { slideLogo, INK, PAGE, CARD, PAPER, READY, STD, DEPTH, parse, text, paper, css, vars, set, start, get state() { return Object.assign({}, state); } };
 });

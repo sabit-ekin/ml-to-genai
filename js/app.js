@@ -1306,6 +1306,9 @@
   const slideLogos = document.createElement('div');
   slideLogos.className = 'slidelogos';
   slideLogos.innerHTML = '<img src="img/tamu-box.png" alt="Texas A&amp;M University" width="31" height="28"><img src="img/logo-icon.svg" alt="" width="28" height="28">';
+  // the course logo in the color picked on "Make it yours"; set as soon as it changes, so it is loaded when it is needed
+  const courseLogo = () => { const i = slideLogos.lastChild, src = window.Design.slideLogo(); if (i.getAttribute('src') !== src) i.src = src; };
+  courseLogo(); G.onTheme(courseLogo);
   // Set the page up for printing (synchronously, so it also works from the browser's own Print command)
   // and return a function that puts it back.
   function preparePrint(kind) {
