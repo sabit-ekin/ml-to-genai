@@ -201,7 +201,7 @@
       spot.hidden = blank.hidden = true; overview(false);   // they belong to the slides; the keys that close them work only there
     }
     view = v;
-    if (v !== 'lecture') { slides = false; root.classList.remove('slides'); if (Ink.tool) Ink.setTool(null); }   // the pen's buttons are only in the sections
+    if (v !== 'lecture') { slides = false; root.classList.remove('slides'); iosFs(); if (Ink.tool) Ink.setTool(null); }   // the pen's buttons are only in the sections
     VIEWS.forEach(x => { const el = $('v-' + x); if (el) el.hidden = x !== v; });
     document.querySelectorAll('[data-nav]').forEach(a => { a.toggleAttribute('aria-current', a.dataset.nav === v); if (a.dataset.nav === v) a.setAttribute('aria-current', 'page'); });
     $('sPill').hidden = v !== 'lecture';
@@ -285,7 +285,7 @@
     if (switchTo === 'notes') while (fromUnit > 0 && units[fromUnit].classList.contains('wb')) fromUnit--;   // a blank page is not in the notes
     const cameBack = view !== 'lecture';
     setView('lecture');
-    slides = asSlides; root.classList.toggle('slides', slides);
+    slides = asSlides; root.classList.toggle('slides', slides); iosFs();
     $('spk').hidden = !(slides && spkOn);
     if (s && s.ready && !(window.Tour && Tour.on)) { try { localStorage.setItem(LKEY, JSON.stringify({ pid: s.pid, slides })); } catch (e) { /* storage unavailable */ } }
     const base = s ? secHash(s) : '#lecture-' + n;
@@ -1202,7 +1202,7 @@
     const bar = document.querySelector('.lecbar');
     if (bar.classList.contains('peek')) { bar.classList.remove('peek', 'pin'); syncPill(); }
   }, true);
-  document.addEventListener('fullscreenchange', () => { setFs(!!document.fullscreenElement); if (IOS) afterFs(); });
+  document.addEventListener('fullscreenchange', () => { setFs(!!document.fullscreenElement || (IOS && slides)); if (IOS) { iosFs(); afterFs(); } });
   // iPad (instructor, Dec 2026: the toolbar was gone after full screen). Safari moves the page to another window and back. For a
   // moment it still gives the full-screen height, and a see-through bar fixed to the window may not be painted again until the page
   // scrolls, which slides never do. So the toolbar is taken out for one frame and put back, once the change is over and once more later.
@@ -1230,9 +1230,17 @@
     if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; }
     if (root.classList.contains('fs')) { setFs(false); return; }
     setFs(true);
-    const p = root.requestFullscreen ? root.requestFullscreen() : null;
+    const p = root.requestFullscreen && !(IOS && slides) ? root.requestFullscreen() : null;
     if (p && p.catch) p.catch(() => { /* not allowed here: keep the in-window version */ });
   };
+  // iPad (instructor, Dec 2026: writing or pointing on a slide left full screen). In Safari's own full screen a quick stroke
+  // downward leaves it, and a page cannot turn that off. So slides there always fill the window instead: opened from notes in
+  // full screen they step out of it and stay edge to edge; going back to the notes ends that, as notes have no such view.
+  function iosFs() {
+    if (!IOS || !root.classList.contains('fs')) return;
+    if (!document.fullscreenElement) { if (!slides) root.classList.remove('fs'); }
+    else if (slides) document.exitFullscreen().catch(() => {});
+  }
   let tx = null;
   $('chap').addEventListener('touchstart', e => { tx = (!slides || e.touches.length > 1 || Ink.tool || e.target.closest('input, button, canvas, textarea, select, .ed, .console, a')) ? null : e.touches[0].clientX; }, { passive: true });
   $('chap').addEventListener('touchend', e => { if (tx == null) return; const dx = e.changedTouches[0].clientX - tx; if (Math.abs(dx) > 60) (dx < 0 ? next : prev)(); tx = null; });
