@@ -1,4 +1,4 @@
-/* The site tour (instructor, Dec 2026): thirteen short steps on the real pages for someone new here, a minute or two.
+/* The site tour (instructor, Dec 2026): fourteen short steps on the real pages for someone new here, a minute or two.
    It is offered once, in a small card that blocks nothing, and only to a browser with no trace of an earlier visit; anyone
    can take it again from "New here?" in the header, the slides' ••• menu and the home page, or the address …/#tour. While it runs nothing counts as read
    and "last opened" stays as it was (Tour.on, asked in app.js). At the end the visitor is back where they started.
@@ -32,13 +32,13 @@
     { hash: 'home', title: 'Start with a chapter', at: () => { const r = [...document.querySelectorAll('#schedBody tr')].filter(seen); return r.slice(0, 3); },
       text: 'The course is a list of chapters, and each chapter is split into short sections. Click a chapter or its sections to open them. This tour now goes to one section, 4.2.' },
     { hash: SHOW, title: 'Find your way', at: '#crumb',
-      text: 'These buttons show where you are. Open one to jump to another chapter, section or subsection. The contents button on the left lists the whole course, and Search looks through every section.' },
+      text: 'This line shows where you are: the chapter, the section<span class="tour-w">, and the part of the page you are reading</span>. Press the chapter<span class="tour-w">, the section or <b>On this page</b></span><span class="tour-n"> or the section</span> to open its list and jump somewhere else. The house goes to the home page. The contents button on the left lists the whole course, and Search looks through every section.' },
     { hash: SHOW, title: 'Notes or slides', at: () => [$('#hView'), $('#sPill .pseg')].filter(seen).slice(0, 1),
       text: 'Every section comes in two forms. <b>Notes</b> read like a textbook, with the full explanation. <b>Slides</b> give the short version, one idea per screen. Switching keeps your place. In the slides, this switch is in the bar at the bottom.' },
     { hash: SHOW + '-slides', title: 'Write on the page', at: '#sPill',
       text: 'These are the slides. This bar turns the pages and has the drawing tools: tap the pen, then draw anywhere. The notes have the same bar. What you write is saved in this browser.' },
-    { hash: SHOW, title: 'Try the blue frames', at: '[data-id="c04-s02-search"] .bench', touch: true, tab: true,
-      text: 'A blue frame is interactive. <b>Go ahead, use this one now.</b> Guess what will happen before you press a button.' },
+    { hash: SHOW, title: 'Try the interactive frames', at: '[data-id="c04-s02-search"] .bench', touch: true, tab: true,
+      text: 'You can use every frame with the tab <b>Interactive</b>. <b>Go ahead, use this one now.</b> Guess what will happen before you press a button.' },
     { hash: SHOW, title: 'Check yourself', at: '[data-id="c04-s02-practice"] .practice, [data-hid="practice"] .hid-line', tab: true,
       text: 'Each section ends with practice questions. They have hints and explained answers, and nobody grades them.<span class="practoff"> They are switched off in this browser; <b>Show practice</b> brings them back.</span><span class="pyonly"> Below them is Python you can change and run right here, with nothing to install.</span>' },
     { hash: 'playgrounds', title: 'Playgrounds', at: () => [...document.querySelectorAll('#pgGrid > *, #pgGrid a')].filter(seen).slice(0, innerWidth < 700 ? 1 : 3),
@@ -49,6 +49,8 @@
       text: 'The Atlas is a map of the whole field, beyond this course. See how the ideas connect, follow a guided path or a timeline, and open any concept for a short explanation. Open it from the menu at the top of any page.' },
     { hash: 'home', title: 'Show only what you need', at: '#showCard',
       text: 'Not using the practice questions, the Python or the references? Switch them off here, and they leave the notes, the slides and the printouts in this browser. Switch them on again and everything comes back. The same switches are at the foot of the Contents in every section.' },
+    { hash: 'design', title: 'Light or dark', at: '#themeBtn', touch: true,
+      text: 'This button at the top of every page switches between a light and a dark look. <b>Go ahead, press it now</b>, and press it again to go back. On a keyboard, the <b>D</b> key does the same after the tour. The site remembers your choice in this browser.' },
     { hash: 'design', title: 'Make it yours', at: () => [...document.querySelectorAll('#dsReady .ds-tile')].filter(seen).slice(0, innerWidth < 700 ? 4 : 99), touch: true,
       text: 'Pick the colors and the paper you like to read on, such as an engineering grid. <b>Go ahead, press one now.</b> Only you see it, and <b>Aggie maroon</b> brings the standard look back. You find this page under <b>Library</b>.' },
     { hash: 'home', title: IPAD || DROID ? 'Put it on your Home Screen' : 'On an iPad? Use the Home Screen', at: () => [], skip: isApp, art: ART,
@@ -90,6 +92,8 @@
 .tour-offer .b { display: flex; gap: 8px; margin-top: 11px; }
 @media (max-width: 1100px) { .tour-offer.up { bottom: calc(96px + env(safe-area-inset-bottom, 0px)); } }
 @media (max-width: 560px) { .tour-offer { right: 12px; } .tour-offer.up { bottom: calc(132px + env(safe-area-inset-bottom, 0px)); } }
+.tour-n { display: none; }
+@media (max-width: 760px) { .tour-w { display: none; } .tour-n { display: inline; } }   /* no "On this page" in the path there */
 html.touring.slides .spill { opacity: 1; }
 html.touring .tour-offer, html.slides .tour-offer, html.printing .tour-offer { display: none; }
 @media (prefers-reduced-motion: no-preference) { .tour-offer { animation: tourIn .35s ease-out; } @keyframes tourIn { from { opacity: 0; transform: translateY(14px); } } }
@@ -175,7 +179,7 @@ html.touring .tour-offer, html.slides .tour-offer, html.printing .tour-offer { d
       if (els.length && !was) settle = Math.min(settle, now + 1600);
     }
     let b = box();
-    const fixed = els.length && els[0].closest('.lecbar, .spill, .appbar'), head = fixed ? 0 : topBar();
+    const bar = els.length && els[0].closest('.lecbar, .spill, .appbar'), fixed = bar && /fixed|sticky/.test(getComputedStyle(bar).position), head = fixed ? 0 : topBar();   // on a phone the line with the path scrolls with the page
     if (b && !moved && now < settle) {   // bring it into view, and keep it there while the page settles
       const h = b.b - b.t, small = W < 700, room = H - head - (small ? ui.card.offsetHeight + 24 : 0);
       const want = head + Math.max(18, Math.min((room - h) / 2, 130));
