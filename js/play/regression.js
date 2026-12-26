@@ -6,7 +6,9 @@
    block diagram at the place ◆ and the prediction as a sum (A.parts); Step by step replays that diagram one box at a
    time; Showdown puts two methods on the same points, shades the gap between their curves and compares their errors;
    Guess first hides the answer until you guess ŷ at ◆ or the most influential point (A.influence).
-   Your data: a table with a number to predict (PG.data, kind 'target'), when the catalog loads 'data'. */
+   Your data: a table with a number to predict (PG.data, kind 'target'), when the catalog loads 'data'.
+   Scenarios (PG.scenarios, link sn and sv): ready-made cases of A.SCENARIOS. The plot then shows the curves of all
+   versions, and a chart beside the lower panel compares their errors. */
 (function () {
   'use strict';
   const M = window.PGM, A = window.PGA.regression, F = PG.fmt, esc = PG.esc;
@@ -131,7 +133,7 @@
   PG.register('regression', function (body, api) {
     const P = api.params, HAS_DATA = !!(PG.data && window.PGA.data);
     const st = {
-      preset: A.PRESETS[P.d] || P.d === 'draw' || (HAS_DATA && isExt(P.d)) ? P.d : 'outliers', n: +P.n || 30, noise: P.noise != null ? +P.noise : 0.2, seed: +P.seed || 1,
+      preset: A.PRESETS[P.d] || P.d === 'draw' || (HAS_DATA && isExt(P.d)) ? P.d : 'outliers', n: +P.n || 30, noise: P.noise != null ? +P.noise : 0.2, seed: +P.seed || 1, hi: P.hi != null && +P.hi >= 0.1 && +P.hi < 1 ? +P.hi : 1, scn: A.scenario(P.sn) ? P.sn : null, sv: 0,
       view: ['one', 'overlay', 'side'].includes(P.view) ? P.view : 'overlay', panel: ['resid', 'coef', 'bv', 'cx'].includes(P.panel) ? P.panel : 'resid',
       mode: 'inspect', hp: { A: Object.assign({}, DEF, { method: 'ols', degree: 1 }), B: Object.assign({}, DEF, { method: 'huber', degree: 1 }) },
       show: { truth: true, resid: true, terms: false, band: false }, R: 50, fixedX: false,
@@ -147,7 +149,9 @@
     let X = [], Y = [], SRC = [], fit = { A: null, B: null }, dragI = -1, dragging = false, dataVer = 0, BOX = BOX0, dead = false;
     // EXT: a real or uploaded table { built (PGA.data.build, kind 'target'), meta { name, text, spec, sample } }; SRC[i]: its row of point i (−1: added or moved)
     let EXT = null, extMsg = '', loading = '';
+    if (st.scn) st.sv = Math.max(0, A.scenario(st.scn).variants.findIndex(v => v.key === P.sv));
     const cache = { path: null, bv: null, cx: null, infl: null };
+    let scBar = null, VER = null, cmp = null;   // scenarios: the bar, every version fitted and scored, the chart that compares them
     const ctl = { A: {}, B: {} };
 
     /* ---------- layout and controls ---------- */
@@ -156,7 +160,7 @@
     if (!document.getElementById('rg-style')) {
       const s = document.createElement('style'); s.id = 'rg-style';
       s.textContent = '.pg-stage.rg-stage{grid-template-rows:minmax(0,1.55fr) minmax(0,1fr)}.pg-stage.rg-side{grid-template-columns:1fr 1fr}.pg-stage.rg-side .rg-panel{grid-column:1/-1}'
-        + '.rg-dot{font:700 1em var(--ui);color:var(--c);white-space:nowrap}.rg-two{border-top:2px solid var(--line);margin-top:.8em;padding-top:.5em}'
+        + '.pg-stage.rg-scn{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}.pg-stage.rg-scn .rg-main{grid-column:1/-1}.rg-dot{font:700 1em var(--ui);color:var(--c);white-space:nowrap}.rg-two{border-top:2px solid var(--line);margin-top:.8em;padding-top:.5em}'
         + '.pg-stage.rg-mixs{position:relative;grid-template-rows:22em auto;grid-template-columns:minmax(0,1fr);align-content:start}.rg-mixs .pg-gwrap{min-height:16em}.pg-stage.rg-mixs.rg-wide{grid-template-rows:minmax(26em,1fr);grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);align-content:stretch}'
         + '.pg-stage.rg-mixs.rg-wide .pg-cv{position:sticky;top:var(--pg-top);align-self:start;height:min(calc(100vh - 54px - 1.6em),36em)}.rg-diag{align-self:start}'
         + '.rg-w{cursor:pointer}.rg-w .bg{fill:transparent}.rg-w:hover .bg{fill:color-mix(in srgb,var(--ink) 7%,transparent)}.rg-w.on .bg{fill:color-mix(in srgb,var(--p-purple) 18%,transparent)}.rg-w.dim{opacity:.18}'
@@ -164,10 +168,11 @@
         + '.rg-bar2{display:flex;gap:.4em;align-items:center;flex-wrap:wrap;margin:.1em 0 .4em;font-size:.9em;color:var(--ink-2)}.rg-bar2 .btn[aria-pressed=true]{border-color:var(--ink-blue);background:color-mix(in srgb,var(--ink-blue) 12%,var(--surface))}'
         + '.rg-verdict{min-height:4.4em}.rg-sep{border-top:1px solid var(--line);margin:.7em 0 .4em}.rg-mixs .pg-guess p{margin:.3em 0}'
         + '.rg-src{font-size:.86em;line-height:1.4;padding:.5em .6em;border:1px solid var(--line);border-radius:8px;background:var(--sunk);display:flex;flex-direction:column;gap:.3em}.rg-src[hidden]{display:none}.rg-src .pg-note{font-size:.95em}.rg-cite{font-size:.9em;color:var(--ink-2)}'
-        + '@media (max-width:760px){.pg-stage.rg-stage{grid-template-rows:auto}.pg-stage.rg-side{grid-template-columns:1fr}.pg-stage .pg-cv.rg-panel{min-height:62vw}.pg-stage.rg-mixs{grid-template-rows:84vw auto}.pg-stage.rg-mixs .pg-cv{min-height:0}}';
+        + '@media (max-width:760px){.pg-stage.rg-stage{grid-template-rows:auto}.pg-stage.rg-scn{grid-template-columns:minmax(0,1fr)}.pg-stage .pg-cv.rg-cmp{min-height:46vw}.pg-stage.rg-side{grid-template-columns:1fr}.pg-stage .pg-cv.rg-panel{min-height:62vw}.pg-stage.rg-mixs{grid-template-rows:84vw auto}.pg-stage.rg-mixs .pg-cv{min-height:0}}';
       document.head.appendChild(s);
     }
     const modeBar = PG.modes(body, MIXES, st.mx, v => setMix(v));
+    buildScen();
     // training step by step (Classic; model A): A as it is after k steps of its own training, with the fully trained
     // curve dashed. Any other change (data, a setting, the method) ends it and the full fit returns.
     // train: { k, total, unit, first, reached, eta, chunk, full } or null
@@ -226,12 +231,13 @@
     if (HAS_DATA) PG.ui.buttons(gData, [{ label: 'Your data…', primary: true, title: 'Paste or upload a table, or open a real dataset', onClick: () => openData() }, { label: 'Download CSV', title: 'Save the points on the plot as a table', onClick: () => exportCSV() }]);
     const sN = PG.ui.slider(gData, { label: 'Points', min: 5, max: 150, step: 5, value: st.n, onChange: v => { st.n = v; newData(); } });
     const sNoise = PG.ui.slider(gData, { label: 'Noise σ', min: 0, max: 0.6, step: 0.02, value: st.noise, fmt: v => v.toFixed(2), onChange: v => { st.noise = v; newData(); } });
+    const sHi = PG.ui.slider(gData, { label: 'Points only up to x =', min: 0.1, max: 1, step: 0.1, value: st.hi, fmt: v => v.toFixed(1), onChange: v => { st.hi = v; newData(); } });
     const bNew = PG.ui.buttons(gData, [{ label: 'New sample', onClick: () => { st.seed++; newData(); } }]);
     PG.ui.seg(gData, { label: 'Clicking the plot', value: 'inspect', options: [['inspect', 'Inspect', 'Click to explain (or move ◆); drag a point to move it'], ['add', '+ Add', 'Click to add a point'], ['erase', 'Erase', 'Click a point to remove it']], onChange: v => { st.mode = v; } });
 
     const gView = PG.ui.group(L.rail, 'View');
     const segView = PG.ui.seg(gView, { label: 'Models', value: st.view, options: [['one', 'One'], ['overlay', 'Two, overlaid'], ['side', 'Side by side']], onChange: v => { st.view = v; insp.pin(null); buildStage(); syncRail(); refit(); } });
-    PG.ui.seg(gView, { label: 'Lower panel', value: st.panel, options: [['resid', 'Residuals'], ['coef', 'Coefficients'], ['bv', 'Bias–variance'], ['cx', 'Error vs complexity']], onChange: v => { st.panel = v; insp.pin(null); save(); computePanel(); draw(); insp.refresh(); } });
+    const segPanel = PG.ui.seg(gView, { label: 'Lower panel', value: st.panel, options: [['resid', 'Residuals'], ['coef', 'Coefficients'], ['bv', 'Bias–variance'], ['cx', 'Error vs complexity']], onChange: v => { st.panel = v; insp.pin(null); save(); computePanel(); draw(); insp.refresh(); } });
     const gA = PG.ui.group(L.rail, 'Model'), gB = PG.ui.group(L.rail, 'Second model');
     const gShow = PG.ui.group(L.rail, 'Show');
     PG.ui.check(gShow, { label: 'True curve (dashed)', value: st.show.truth, onChange: v => { st.show.truth = v; draw(); } });
@@ -294,10 +300,12 @@
         diag.classList.add('rg-diag'); diag.addEventListener('click', panelAct);
         sideBySide(); return;
       }
-      L.stage.className = 'pg-stage rg-stage' + (st.view === 'side' ? ' rg-side' : '');
+      const wc = withCmp(); cmp = null;
+      L.stage.className = 'pg-stage rg-stage' + (st.view === 'side' ? ' rg-side' : '') + (wc ? ' rg-scn' : '');
       const slots = st.view === 'side' ? ['A', 'B'] : ['A'];
-      mains = slots.map(s => { const c = PG.canvas(L.stage, { label: 'The data, the fitted curves and their residuals', drag: true }); return { c, slot: s }; });
+      mains = slots.map(s => { const c = PG.canvas(L.stage, { label: 'The data, the fitted curves and their residuals', cls: wc ? 'rg-main' : '', drag: true }); return { c, slot: s }; });
       panel = PG.canvas(L.stage, { label: 'Lower panel: residuals, coefficients, bias and variance, or error against complexity', cls: 'rg-panel', drag: true });
+      if (wc) cmp = PG.canvas(L.stage, { cls: 'rg-cmp', label: 'The errors of the versions, compared', passive: true });
       mains.forEach(attachMain); attachPanel();
     }
     // a wide stage puts the panel beside the plot, a narrow one under it (by width only: the height follows the panel)
@@ -305,9 +313,10 @@
 
     /* ---------- data and fitting ---------- */
     const hasTruth = () => st.preset !== 'draw' && !isExt(st.preset);
-    function newData() {
+    // keep: the versions of a scenario that are fitted already (only the number of points changed)
+    function newData(keep) {
       const ext = isExt(st.preset);
-      sN.el.hidden = sNoise.el.hidden = bNew.el.hidden = ext;
+      sN.el.hidden = sNoise.el.hidden = bNew.el.hidden = ext; sHi.el.hidden = ext || st.preset === 'draw' || st.preset === 'leverage';
       BOX = ext ? BOXE : BOX0;
       if (ext && (!EXT || (EXT.meta.sample || 'own') !== st.preset)) {
         const want = st.preset; X = []; Y = []; SRC = []; EXT = null; loadExt();
@@ -315,10 +324,10 @@
       }
       else if (ext) { X = EXT.built.X.map(p => p[0]); Y = EXT.built.X.map(p => p[1]); SRC = EXT.built.rows.slice(); }
       else if (st.preset === 'draw') { X = []; Y = []; SRC = []; }
-      else { const D = A.makeData(st.preset, { n: st.n, noise: st.noise, seed: st.seed }); X = D.x; Y = D.y; SRC = X.map(() => -1); }
+      else { const D = A.makeData(st.preset, { n: st.n, noise: st.noise, seed: st.seed, hi: st.hi }); X = D.x; Y = D.y; SRC = X.map(() => -1); }
       if (!ext) EXT = null;
       prevData = st.preset; paintSrc(); extMsg = '';   // a message shows once, with the data it is about
-      dataVer++; insp.pin(null); refit();
+      dataVer++; VER = keep || null; insp.pin(null); refit();
     }
     // a sample from its file, or your own table from this browser's storage (links never carry it)
     function loadExt() {
@@ -370,10 +379,12 @@
     function save() { clearTimeout(saveT); saveT = setTimeout(saveNow, 350); }
     function saveNow() {
       const ext = isExt(st.preset), vw = st.mx === 'classic' ? st.view : st.view0 || 'overlay', o = { d: st.preset, n: ext ? '' : st.n, noise: ext ? '' : st.noise, seed: ext ? '' : st.seed, view: vw, panel: st.panel };
+      if (!ext && st.hi < 1 && st.preset !== 'draw' && st.preset !== 'leverage') o.hi = st.hi;
       if (ext && st.preset !== 'own' && st.spec) Object.assign(o, { fl: st.spec.label, fx: st.spec.x });
       if (st.mx !== 'classic') o.mx = st.mx;
       if (st.mx === 'guess' && st.gk === 'pt') o.gk = 'pt';
       for (const s of vw === 'one' && st.view === 'one' ? ['A'] : ['A', 'B']) for (const k of relevant(st.hp[s])) o[s.toLowerCase() + '_' + k] = st.hp[s][k];
+      matchScen(o); paintScen();
       api.save(o);
     }
     function fitOne(h, x, y, quick) {
@@ -400,7 +411,8 @@
         const s = insp.pinned;   // a box that no longer exists (a lower degree, a smaller k, a shallower tree) falls back to the prediction
         if (s && s.kind === 'box') { const m = fit[s.slot]; if (!m || m.err || !(s.id[0] === 'e' && s.id[1] === '-') && !card(m, s.id, s.slot)) insp.pin(null); }
       }
-      save(); metrics(!dragging && !byRunner); if (!mixOn()) schedulePanel(); draw(); renderMix(); insp.refresh(); trainUI();
+      if (st.scn && !VER && !dragging) runVersions();
+      save(); metrics(!dragging && !byRunner); if (st.scn) paintScen(); if (!mixOn()) schedulePanel(); draw(); renderMix(); insp.refresh(); trainUI();
     }
     let testSet = null;
     const getTest = () => { if (!testSet || testSet.key !== truthPreset() + st.noise) testSet = Object.assign(A.makeData(truthPreset(), { n: 300, noise: st.noise, seed: 99991, clean: true }), { key: truthPreset() + st.noise }); return testSet; };
@@ -434,6 +446,106 @@
       metNote.textContent = note;
     }
 
+    /* ---------- scenarios ---------- */
+    const curS = () => (st.scn ? A.scenario(st.scn) : null), withCmp = () => !!st.scn && !mixOn() && st.view === 'one';
+    const mseText = v => (v >= 1000 ? 'over 1000' : v >= 10 ? v.toFixed(0) : v >= 1 ? v.toFixed(1) : F(v, 3));
+    function buildScen() {
+      scBar = PG.scenarios(body, {
+        list: A.SCENARIOS, state: () => ({ key: st.scn, v: st.sv }), pick: applyScen, leave: () => { endScen(); syncRail(); refit(); },
+        free: ['Every setting is yours. Or pick a scenario: it sets up points and a method for one idea, with two or three versions to compare.', 'Changing a setting later never breaks anything: click a version again to get it back.'],
+        changed: 'You changed a setting. Your curve is the black one now; click a version above to go back to it.'
+      });
+    }
+    function paintScen() { if (!scBar) return; scBar.paint(); if (curS() && VER) scBar.results(i => (VER[i].m.err ? 'no fit' : `test ${mseText(VER[i].test)}`)); }
+    function endScen() {
+      if (!st.scn) return;
+      st.scn = null; st.sv = -1; VER = null; [gTrain, gA, metNote, L.insp].forEach(e => { e.style.minHeight = ''; });
+      buildStage(); paintScen();
+    }
+    function applyScen(key, vi) {
+      const s = A.scenario(key); if (!s) return;
+      const o = A.scenarioSet(s, vi), stay = st.scn === key, same = stay && st.n === o.n;   // another version with as many points keeps them, also the ones you moved
+      trainRun.stop(); train = null; loading = ''; extMsg = '';
+      Object.assign(st, { scn: key, sv: vi }); st.hp.A = A.hpOf(o);
+      if (!stay) {
+        VER = null;
+        if (!mixOn()) { st.view = 'one'; segView.set('one', true); }
+        st.panel = o.panel; segPanel.set(o.panel, true);
+        Object.assign(st, { preset: o.d, noise: o.noise, seed: o.seed, hi: o.hi || 1, spec: null }); EXT = null;
+        selData.input.value = o.d; sNoise.set(o.noise, true); sHi.set(st.hi, true);
+      }
+      insp.pin(null);
+      if (!stay || !!cmp !== withCmp()) buildStage();
+      syncRail();
+      if (same) refit(); else { const keep = stay && VER; st.n = o.n; sN.set(o.n, true); newData(keep); }
+      if (!stay) reserve();
+      clearTimeout(saveT); saveNow();
+    }
+    // which version do the settings match? Other data: the scenario is over (another number of points is a changed setting)
+    function matchScen(o) {
+      const s = curS(); if (!s) return;
+      const data = ['d', 'noise', 'hi'], m = PG.matchScenario(s, o, { set: A.scenarioSet, data, keys: data.concat('n', Object.keys(A.HP).map(k => 'a_' + k)), cur: st.sv });
+      if (m == null) { endScen(); draw(); } else { if (st.sv !== m) { st.sv = m; draw(); } o.sn = s.key; if (m >= 0) o.sv = s.variants[m].key; }
+    }
+    // every version, fitted to the points on the plot (or to its own number of points) and scored on the fresh test points
+    function runVersions() {
+      const s = curS(), T = A.testOf(st.preset, st.noise), grid = Array.from({ length: 101 }, (_, i) => -1 + i / 50);
+      VER = s.variants.map((v, i) => {
+        const o = Object.assign(A.scenarioSet(s, i), { seed: st.seed }), own = !s.variants.some(x => x.set.n) || o.n === st.n, D = own ? { x: X, y: Y } : A.dataOf(o), h = A.hpOf(o), m = fitOne(h, D.x, D.y);
+        const bv = s.by === 'bv' ? A.bvMean(A.biasVariance(o.d, h, { n: st.n, noise: st.noise, R: st.R, seed: st.seed, grid, fixedX: st.fixedX })) : null;
+        return { o, m, bv, train: m.err ? NaN : A.mse(m, D.x, D.y), test: m.err ? NaN : A.mse(m, T.x, T.y) };
+      });
+    }
+    // the rail (on phones also the Inspector) keeps one height for all versions of a scenario
+    function reserve() {
+      const els = [gTrain, gA, metNote], phone = matchMedia('(max-width: 760px)').matches;
+      if (!st.scn || !VER || !L.stage.offsetParent) return;
+      const hp0 = st.hp.A, f0 = fit.A, top = els.map(() => 0), show = () => { modelControls('A'); trainUI(); metrics(false); };
+      els.forEach(e => { e.style.minHeight = ''; });
+      VER.forEach(q => { if (q.m.err) return; st.hp.A = A.hpOf(q.o); fit.A = q.m; show(); els.forEach((e, i) => { top[i] = Math.max(top[i], Math.ceil(e.getBoundingClientRect().height)); }); });
+      st.hp.A = hp0; fit.A = f0; modelControls('A'); trainUI(); metrics(true);
+      els.forEach((e, i) => { e.style.minHeight = top[i] + 'px'; });
+      L.insp.style.minHeight = phone ? '34em' : '';
+    }
+    const badge = (ctx, i, x, y, C) => { const on = i === st.sv; ctx.beginPath(); ctx.arc(x, y, on ? 9.5 : 8, 0, 7); ctx.fillStyle = C[PG.SCN_COL[i]]; ctx.fill(); ctx.strokeStyle = on ? C.ink : C.surface; ctx.lineWidth = 2; ctx.stroke(); PG.text(ctx, String(i + 1), x, y + 0.5, { C, bold: true, size: 11, align: 'center', color: C.surface }); };
+    // the number of each curve, at the place where it is farthest from the other curves
+    function curveBadges(ctx, v, C) {
+      const cs = VER.map(q => q.m).map(m => (m.err ? null : m)), xs = Array.from({ length: 37 }, (_, i) => -0.9 + i * 0.05), used = [];
+      cs.forEach((m, i) => {
+        if (!m) return; let best = null;
+        xs.forEach(x => {
+          const y = v.Y(m.predict(x)), px = v.X(x); if (y < 78 || y > v.h - 40) return;
+          let d = Math.min(...cs.map((c, j) => (c && j !== i ? Math.abs(v.Y(c.predict(x)) - y) : 99)), 60); d = Math.min(d, ...used.map(u => Math.hypot(u[0] - px, u[1] - y) * 0.8));
+          if (!best || d > best.d + 0.5) best = { d, px, y };
+        });
+        if (best) { used.push([best.px, best.y]); badge(ctx, i, best.px, best.y, C); }
+      });
+    }
+    // the errors of the versions: training (hollow) and fresh test (solid) on a log scale, or the three parts of the expected error
+    function drawCmp(C) {
+      if (!cmp || !cmp.visible() || !VER) return;
+      const { ctx, w, h } = cmp.fit(), R = VER, n = R.length, top = 34, bot = h - 30, rh = (bot - top) / n, l = 34, r = w - 16, yOf = i => top + rh * (i + 0.5);
+      ctx.fillStyle = C.surface; ctx.fillRect(0, 0, w, h);
+      R.forEach((q, i) => { if (i === st.sv) { ctx.fillStyle = PG.rgba(C[PG.SCN_COL[i]], 0.12); ctx.fillRect(4, yOf(i) - rh / 2 + 2, w - 8, rh - 4); } badge(ctx, i, 18, yOf(i), C); });
+      if (curS().by === 'bv') {
+        const parts = [['noise', 'noise', 'slate'], ['bias2', 'bias²', 'gold'], ['var', 'variance', 'purple']], mx = Math.max(...R.map(q => q.bv.noise + q.bv.bias2 + q.bv.var)), X_ = u => l + u / mx * (r - l - 40), bh = Math.min(26, rh * 0.5);
+        let lx = 10; parts.forEach(([, t, c]) => { ctx.fillStyle = C[c]; ctx.beginPath(); ctx.roundRect(lx, 9, 10, 10, 3); ctx.fill(); PG.text(ctx, t, lx + 14, 14, { C, size: 11, bold: true }); lx += 24 + t.length * 7; });
+        R.forEach((q, i) => { let a = 0; parts.forEach(([k, , c]) => { ctx.fillStyle = C[c]; ctx.fillRect(X_(a), yOf(i) - bh / 2, X_(a + q.bv[k]) - X_(a), bh); a += q.bv[k]; }); PG.text(ctx, F(a, 3), X_(a) + 6, yOf(i), { C, size: 11.5, bold: true }); });
+        PG.text(ctx, 'expected squared error, average over x', (l + r) / 2, h - 13, { C, size: 10.5, align: 'center', color: C.ink2 }); return;
+      }
+      const L10 = u => Math.log10(Math.min(1000, Math.max(1e-4, u))), vals = [].concat(...R.map(q => [q.train, q.test])).filter(isFinite), lo = Math.floor(Math.min(...vals.map(L10)) * 2) / 2, hi = Math.max(lo + 1, Math.ceil(Math.max(...vals.map(L10)) * 2 + 0.4) / 2), X_ = u => l + 14 + (L10(u) - lo) / (hi - lo) * (r - l - 24);
+      for (let t = Math.ceil(lo); t <= hi; t++) { const px = X_(10 ** t); ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(px, top); ctx.lineTo(px, bot); ctx.stroke(); PG.text(ctx, t >= 0 ? String(10 ** t) : (10 ** t).toFixed(-t), px, bot + 7, { C, size: 10, align: 'center', color: C.ink2 }); }
+      const s2 = st.noise ** 2; if (st.preset !== 'hetero' && L10(s2) >= lo && L10(s2) <= hi) { ctx.strokeStyle = C.ink; ctx.lineWidth = 1.6; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(X_(s2), top - 4); ctx.lineTo(X_(s2), bot); ctx.stroke(); ctx.setLineDash([]); PG.text(ctx, 'noise σ²', X_(s2), top - 11 + 1, { C, size: 10, bold: true, halo: true, align: 'center' }); }
+      R.forEach((q, i) => {
+        if (q.m.err) return; const y = yOf(i), c = C[PG.SCN_COL[i]], a = X_(q.train), b = X_(q.test);
+        ctx.strokeStyle = PG.rgba(c, 0.5); ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(a, y); ctx.lineTo(b, y); ctx.stroke();
+        [[a, 0], [b, 1]].forEach(([px, on]) => { ctx.beginPath(); ctx.arc(px, y, 6, 0, 7); ctx.fillStyle = on ? c : C.surface; ctx.fill(); ctx.strokeStyle = c; ctx.lineWidth = 2.4; ctx.stroke(); });
+        const mid = Math.abs(b - a) < 52, lt = b < a, o = { C, size: 10.5, bold: true, halo: true };
+        PG.text(ctx, mseText(q.test), mid ? (lt ? Math.min(a, b) - 10 : Math.max(a, b) + 10) : b, mid ? y : y - 14, Object.assign({}, o, { align: mid ? (lt ? 'right' : 'left') : b > w - 40 ? 'right' : 'center' }));
+      });
+      PG.text(ctx, '○ training  ● fresh test', 10, 13, { C, size: 11, bold: true }); PG.text(ctx, 'MSE (log scale)', r, h - 10, { C, size: 10.5, align: 'right', color: C.ink2 });
+    }
+
     /* ---------- lower-panel computations (only for the open panel, after edits settle) ---------- */
     let pTimer = 0;
     function schedulePanel() { clearTimeout(pTimer); pTimer = setTimeout(() => { if (mixOn()) return; computePanel(); draw(); insp.refresh(); }, dragging ? 260 : st.panel === 'bv' || st.panel === 'cx' ? 220 : 30); }
@@ -446,8 +558,8 @@
         if (!cache.path || cache.path.key !== key) { try { cache.path = Object.assign(A.coefPath(X, Y, h, A.lambdaGrid(dragging ? 31 : 61)), { key }); } catch (e) { cache.path = null; } }
       }
       if (st.panel === 'bv' && hasTruth()) {
-        const extra = [st.preset, st.n, st.noise, st.seed, st.R, st.fixedX].join(','), grid = Array.from({ length: 101 }, (_, i) => -1 + i / 50);
-        const run = hh => A.biasVariance(st.preset, hh, { n: st.n, noise: st.noise, R: st.R, seed: st.seed, grid, fixedX: st.fixedX });
+        const extra = [st.preset, st.n, st.noise, st.seed, st.R, st.fixedX, st.hi].join(','), grid = Array.from({ length: 101 }, (_, i) => -1 + i / 50);
+        const run = hh => A.biasVariance(st.preset, hh, { n: st.n, noise: st.noise, R: st.R, seed: st.seed, grid, fixedX: st.fixedX, hi: st.hi });
         const kA = keyOf(st.hp.A, extra), kB = st.view === 'one' ? '' : keyOf(st.hp.B, extra);
         if (!cache.bv || cache.bv.kA !== kA) cache.bv = { kA, A: run(st.hp.A), kB: '', B: null };
         if (kB && cache.bv.kB !== kB) { cache.bv.kB = kB; cache.bv.B = run(st.hp.B); }
@@ -458,10 +570,10 @@
         if (!cache.cx || cache.cx.key !== key) cache.cx = Object.assign(A.complexityCurve(X, Y, h, { preset: truthPreset(), noise: st.noise }), { key });
       }
     }
-    const dirty = () => { dataVer++; };
+    const dirty = () => { dataVer++; VER = null; };
 
     /* ---------- drawing ---------- */
-    const slotCol = (s, C) => (s === 'B' ? C.orange : C.blue);
+    const slotCol = (s, C) => (s === 'B' ? C.orange : cmp ? (st.sv >= 0 ? C[PG.SCN_COL[st.sv]] : C.ink) : C.blue);
     function curve(ctx, v, f, col, lw, dash) {
       ctx.beginPath(); let started = false;
       for (let px = v.X(-1); px <= v.X(1) + 0.5; px += 2) { const x = v.ix(px), yv = f(x); if (!isFinite(yv)) { started = false; continue; } const py = Math.max(-50, Math.min(v.h + 50, v.Y(yv))); started ? ctx.lineTo(px, py) : ctx.moveTo(px, py); started = true; }
@@ -525,6 +637,9 @@
       ctx.fillStyle = C.surface; ctx.fillRect(0, 0, w, h);
       axes(ctx, v, C, 'x', true);
       ctx.strokeStyle = C.line; ctx.beginPath(); ctx.moveTo(0, v.Y(0)); ctx.lineTo(w, v.Y(0)); ctx.stroke();
+      if (!EXT) for (const t of [-1, 1]) { ctx.globalAlpha = 0.4; ctx.beginPath(); ctx.moveTo(0, v.Y(t)); ctx.lineTo(w, v.Y(t)); ctx.stroke(); ctx.globalAlpha = 1; }
+      if (!EXT) { for (const t of [-1, 0, 1]) PG.text(ctx, String(t), w - 6, v.Y(t) - 8, { C, size: 10, align: 'right', color: C.ink2 }); PG.text(ctx, 'y', w - 6, v.Y(1.45), { C, size: 10.5, align: 'right', color: C.ink2 }); }
+      if (!sHi.el.hidden && st.hi < 1) { ctx.fillStyle = PG.rgba(C.gold, 0.12); ctx.fillRect(v.X(st.hi), 0, w - v.X(st.hi), h); PG.text(ctx, 'no training points here', (v.X(st.hi) + w) / 2, h - 26, { C, size: 11, bold: true, align: 'center', halo: true, color: C.ink2 }); }
       const tp = truthPreset(), slots = st.view === 'overlay' ? ['A', 'B'] : [o.slot], m0 = fit[o.slot], mix = mixOn(), hf = hidFit(), hl = hidLev(), ss = storyState(m0);
       if (st.show.band && hasTruth()) {
         ctx.beginPath(); for (let px = v.X(-1); px <= v.X(1); px += 3) { const x = v.ix(px); ctx.lineTo(px, v.Y(A.trueF(tp, x) + 2 * A.noiseSd(tp, x, st.noise))); }
@@ -539,7 +654,7 @@
         for (const pr of b.preds) { ctx.beginPath(); pr.forEach((yv, j) => { const px = v.X(b.grid[j]), py = Math.max(-50, Math.min(h + 50, v.Y(yv))); j ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }); ctx.stroke(); }
         ctx.beginPath(); b.mean.forEach((yv, j) => { const px = v.X(b.grid[j]), py = v.Y(yv); j ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }); ctx.strokeStyle = col; ctx.lineWidth = 2.4; ctx.setLineDash([7, 4]); ctx.stroke(); ctx.setLineDash([]);
       }
-      if (st.show.truth && hasTruth()) curve(ctx, v, x => A.trueF(tp, x), C.green, 2, [5, 4]);
+      if (st.show.truth && hasTruth()) curve(ctx, v, x => A.trueF(tp, x), cmp ? C.ink : C.green, 2, [5, 4]);   // black in a scenario: green is its third version
       if (st.mx === 'showdown') drawGap(ctx, v, C);
       const q = selX(), sel = insp.active(), inner = m0 && !m0.err && q != null && !hf && !ss;
       // what the model looks like inside at the inspected place
@@ -553,6 +668,7 @@
         curve(ctx, v, () => m.b0, PG.rgba(C.ink2, 0.6), 1, [2, 3]);
       }
       if (st.show.resid && !hf) { const m = m0; if (m && !m.err) { ctx.lineWidth = 1.3; ctx.strokeStyle = PG.rgba(C.rose, 0.75); X.forEach((x, i) => { ctx.beginPath(); ctx.moveTo(v.X(x), v.Y(Y[i])); ctx.lineTo(v.X(x), v.Y(m.fitted[i])); ctx.stroke(); }); } }
+      if (cmp && VER) VER.forEach((q, i) => { if (i !== st.sv && !q.m.err) curve(ctx, v, q.m.predict, PG.rgba(C[PG.SCN_COL[i]], 0.75), 1.8); });
       if (train && !hf && !mix && slots.includes('A')) curve(ctx, v, train.full.predict, PG.rgba(slotCol('A', C), 0.5), 2, [7, 5]);   // where training is heading
       if (!hf) for (const s of slots) { const m = fit[s]; if (m && !m.err) curve(ctx, v, m.predict, ss ? PG.rgba(slotCol(s, C), 0.3) : slotCol(s, C), s === o.slot ? 2.8 : 2.4); }
       if (ss) drawStory(ctx, v, C, m0, ss);
@@ -575,13 +691,17 @@
         if (nb) m0.neighbors(q).forEach(t => { ctx.beginPath(); ctx.moveTo(v.X(q), v.Y(m0.predict(q))); ctx.lineTo(v.X(X[t.i]), v.Y(Y[t.i])); ctx.strokeStyle = PG.rgba(C.purple, 0.6); ctx.lineWidth = 1.2; ctx.stroke(); });
       }
       if (mix) drawMarks(ctx, v, C, m0);
+      if (cmp && VER) curveBadges(ctx, v, C);
       // legend
       let ly = 14;
-      if (!hf) for (const s of slots) { PG.text(ctx, (st.view === 'one' ? '' : s + ' · ') + short(st.hp[s]), 10, ly, { C, bold: true, size: 12.5, halo: true, color: slotCol(s, C) }); ly += 17; }
-      if (st.show.truth && hasTruth()) { PG.text(ctx, '- - true curve f(x)', 10, ly, { C, size: 11, halo: true, color: C.green }); ly += 15; }
+      if (cmp && VER) { VER.forEach((q, i) => { badge(ctx, i, 17, ly, C); PG.text(ctx, short(A.hpOf(q.o)) + (curS().variants[i].set.n ? `, ${q.o.n} points` : ''), 32, ly, { C, bold: i === st.sv, size: 12, halo: true, color: C.ink }); ly += 20; }); if (st.sv < 0) { PG.text(ctx, 'your settings: ' + short(st.hp.A), 10, ly, { C, bold: true, size: 12, halo: true }); ly += 18; } }
+      else if (!hf) for (const s of slots) { PG.text(ctx, (st.view === 'one' ? '' : s + ' · ') + short(st.hp[s]), 10, ly, { C, bold: true, size: 12.5, halo: true, color: slotCol(s, C) }); ly += 17; }
+      if (st.show.truth && hasTruth()) { PG.text(ctx, '- - true curve f(x)', 10, ly, { C, size: 11, halo: true, color: cmp ? C.ink : C.green }); ly += 15; }
       if (train && !hf && !mix && slots.includes('A')) PG.text(ctx, '- - ' + (st.view === 'one' ? '' : 'A ') + 'fully trained', 10, ly, { C, size: 11, halo: true, color: slotCol('A', C) });
-      if (lev) PG.text(ctx, 'point size = leverage' + (cook ? ' · red ring: Cook\'s D > 4/n' : ''), w - 8, 14, { C, size: 10.5, halo: true, align: 'right', color: C.ink2 });
-      if (hw) PG.text(ctx, 'faded points = down-weighted by Huber', w - 8, 14, { C, size: 10.5, halo: true, align: 'right', color: C.ink2 });
+      if (cmp && !mix && st.panel === 'bv' && cache.bv) { PG.text(ctx, `- - average of the ${st.R} thin curves`, 10, ly, { C, size: 11, halo: true, color: slotCol('A', C) }); }
+      const noteY = cmp && w < 560 ? h - 30 : 14;   // on phones the legend of a scenario needs the top
+      if (lev) PG.text(ctx, 'point size = leverage' + (cook ? ' · red ring: Cook\'s D > 4/n' : ''), w - 8, noteY, { C, size: 10.5, halo: true, align: 'right', color: C.ink2 });
+      if (hw) PG.text(ctx, 'faded points = down-weighted by Huber', w - 8, noteY, { C, size: 10.5, halo: true, align: 'right', color: C.ink2 });
       if (m0 && m0.err) PG.text(ctx, m0.err, w / 2, h / 2, { C, align: 'center', size: 13, halo: true, color: C.ink2 });
       o.v = v;
     }
@@ -650,7 +770,7 @@
           const y0 = h / 2; panel.pv = { bars: true, bw, k };
           ctx.strokeStyle = C.ink2; ctx.beginPath(); ctx.moveTo(10, y0); ctx.lineTo(w - 10, y0); ctx.stroke();
           mA.beta.forEach((b, j) => { const hh = (h / 2 - 26) * b / mx; ctx.fillStyle = PG.rgba(C.P[(j + 2) % 8], j === sj ? 1 : 0.8); ctx.fillRect(15 + j * bw + bw * 0.15, Math.min(y0, y0 - hh), bw * 0.7, Math.abs(hh)); PG.text(ctx, mA.names[j], 15 + j * bw + bw / 2, b >= 0 ? y0 + 10 : y0 - 10, { C, size: 10, align: 'center', color: C.ink2 }); });
-          PG.text(ctx, `Standardized coefficients of ${A.METHODS[mA.method].name.toLowerCase()} (click a bar). Pick ridge, lasso or elastic net to see a path.`, 10, 13, { C, size: 11, halo: true, color: C.ink2 });
+          PG.text(ctx, `Standardized coefficients of ${A.METHODS[mA.method].name.toLowerCase()} (click a bar)${w < 560 ? '' : '. Pick ridge, lasso or elastic net to see a path.'}`, 10, 13, { C, size: 11, halo: true, color: C.ink2 });
           return;
         }
         return msg(mA.kind === 'knn' ? 'k-NN has no coefficients: it keeps the data and averages neighbors.' : 'A tree has no coefficients: it splits the x axis and predicts a mean per piece.');
@@ -669,6 +789,7 @@
         band(j => b.noise[j] + b.bias2[j], j => tot[j], C.purple);
         if (totB) { ctx.beginPath(); totB.forEach((t, j) => (j ? ctx.lineTo(v.X(bB.grid[j]), v.Y(Math.min(top, t))) : ctx.moveTo(v.X(bB.grid[j]), v.Y(Math.min(top, t))))); ctx.strokeStyle = C.orange; ctx.lineWidth = 2.2; ctx.setLineDash([6, 4]); ctx.stroke(); ctx.setLineDash([]); }
         const q = selX(); if (q != null) { ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(v.X(q), 0); ctx.lineTo(v.X(q), h); ctx.stroke(); }
+        if (w < 600) { let lx = 10; [['noise', C.slate], ['+ bias²', C.gold], ['+ variance', C.purple]].forEach(([t, c]) => { ctx.fillStyle = c; ctx.beginPath(); ctx.roundRect(lx, 8, 10, 10, 3); ctx.fill(); PG.text(ctx, t, lx + 14, 13, { C, size: 11, bold: true, halo: true }); lx += 26 + t.length * 7; }); PG.text(ctx, `= expected test error at x${totB ? ', dashed: B' : ''}`, w < 420 ? 10 : lx, w < 420 ? 29 : 13, { C, size: 11, halo: true, color: C.ink2 }); return; }
         PG.text(ctx, `Expected test error of A at each x = noise (gray) + bias² (gold) + variance (purple)${totB ? ' · dashed: total for B' : ''} · ${b.R} training sets`, 10, 13, { C, size: 10.5, bold: true, halo: true, color: C.ink2 });
         return;
       }
@@ -677,17 +798,19 @@
         const ext = !hasTruth(), rows = cx.rows, vals = [].concat(...rows.map(r => [r.train, r.cv].concat(ext ? [] : [r.test]))).filter(v => isFinite(v) && v > 0);
         if (!vals.length) return msg('Not enough points.');
         const lo = Math.log10(Math.max(1e-6, Math.min(...vals))), hi = Math.log10(Math.min(1e3, Math.max(...vals)));
-        const v = PG.view({ x0: -0.5, x1: rows.length - 0.5, y0: lo - 0.1, y1: hi + 0.15 }, w, h, { pad: 12 }); panel.pv = v;
+        const v = PG.view({ x0: -0.5, x1: rows.length - 0.5, y0: lo - 0.1 - 0.2 * (hi - lo + 0.25), y1: hi + 0.15 + 0.12 * (hi - lo + 0.25) }, w, h, { pad: 12 }); panel.pv = v;
         rows.forEach((r, t) => { if (rows.length <= 20 || t % 2 === 0) PG.text(ctx, String(r.v), v.X(t), h - 8, { C, size: 10, align: 'center', color: C.ink2 }); });
+        for (let t = Math.ceil(lo - 0.1); t <= hi + 0.15; t++) { ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, v.Y(t)); ctx.lineTo(w, v.Y(t)); ctx.stroke(); PG.text(ctx, t >= 0 ? String(10 ** t) : (10 ** t).toFixed(-t), w - 5, v.Y(t) - 7, { C, size: 10, align: 'right', halo: true, color: C.ink2 }); }
         const cur = rows.findIndex(r => r.v === st.hp.A[cx.spec.key]);
         if (cur >= 0) { ctx.fillStyle = PG.rgba(C.blue, 0.1); ctx.fillRect(v.X(cur - 0.5), 0, v.X(1) - v.X(0), h); }
         const sel = insp.active(); if (sel && sel.kind === 'cx') { const t = rows.findIndex(r => r.v === sel.id); if (t >= 0) { ctx.strokeStyle = C.ink; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(v.X(t), 0); ctx.lineTo(v.X(t), h); ctx.stroke(); } }
         const line = (key, col, lab, i) => { ctx.beginPath(); let on = false; rows.forEach((r, t) => { const val = r[key]; if (!(val > 0)) { on = false; return; } const py = v.Y(Math.min(hi + 0.15, Math.log10(val))); on ? ctx.lineTo(v.X(t), py) : ctx.moveTo(v.X(t), py); on = true; }); ctx.strokeStyle = col; ctx.lineWidth = 2.4; ctx.stroke(); rows.forEach((r, t) => { if (r[key] > 0) { ctx.beginPath(); ctx.arc(v.X(t), v.Y(Math.min(hi + 0.15, Math.log10(r[key]))), 2.6, 0, 7); ctx.fillStyle = col; ctx.fill(); } }); PG.text(ctx, lab, 10 + i * 110, 13, { C, size: 11, bold: true, halo: true, color: col }); };
         line('train', C.blue, '● training', 0); line('cv', C.purple, '● 5-fold CV', 1); if (!ext) line('test', C.green, '● fresh test', 2);
-        PG.text(ctx, `MSE (log scale) against ${cx.spec.label}${cx.spec.key === 'k' ? ' (smaller k = more flexible, to the right)' : ''} · click to use`, w - 8, h - 22, { C, size: 10.5, align: 'right', halo: true, color: C.ink2 });
+        if (cmp && VER) VER.forEach((q, i) => { const hq = A.hpOf(q.o), t = rows.findIndex(r => r.v === hq[cx.spec.key]); if (t >= 0 && hq.method === st.hp.A.method && rows[t].test > 0) badge(ctx, i, v.X(t), v.Y(Math.min(hi + 0.1, Math.log10(rows[t].test))), C); });
+        PG.text(ctx, `MSE (log scale) against ${cx.spec.label}${cx.spec.key === 'k' ? (w < 600 ? '' : ' (smaller k = more flexible, to the right)') : ''} · click to use`, w - 8, h - 22, { C, size: 10.5, align: 'right', halo: true, color: C.ink2 });
       }
     }
-    function draw() { const C = PG.col(); mains.forEach(o => { if (o.c.visible()) drawMain(o, C); }); drawPanel(C); }
+    function draw() { const C = PG.col(); mains.forEach(o => { if (o.c.visible()) drawMain(o, C); }); drawPanel(C); drawCmp(C); }
     let dsoon = 0; const drawSoon = () => { cancelAnimationFrame(dsoon); dsoon = requestAnimationFrame(draw); };
 
     /* ---------- pointer ---------- */
@@ -1208,19 +1331,24 @@
     function C0() { return PG.col(); }
 
     /* ---------- start ---------- */
-    buildStage(); syncRail(); newData();
+    paintScen(); buildStage(); syncRail(); newData();
     const offDrop = HAS_DATA ? PG.data.dropTarget(L.stage, f => openData(f)) : () => {};
-    const offR = PG.onResize(L.stage, () => { sideBySide(); draw(); }), offT = PG.onTheme(() => { draw(); renderMix(); });
+    reserve();
+    let w0 = L.stage.clientWidth;
+    const offR = PG.onResize(L.stage, () => { sideBySide(); if (L.stage.clientWidth !== w0) { w0 = L.stage.clientWidth; reserve(); } draw(); }), offT = PG.onTheme(() => { draw(); renderMix(); });
     api.about(`<h2>How to use this lab</h2>
 <ul><li><b>Read the numbers.</b> The three tiles give the mean squared error (MSE) on the training points, its five-fold cross-validation (CV) estimate, and the MSE on fresh points from the true curve.</li>
 <li><b>Inspect.</b> Hover a point or any place on the plot; click to pin it (Esc clears). For a point you get its residual, its leverage and Cook's distance (least squares), its Huber weight, and a picture of the fit with and without it. For a place you get the prediction written out as intercept plus one term per feature.</li>
 <li><b>Edit the data.</b> Drag points (watch the line swing when you drag a point at the edge), or switch to "+ Add" and "Erase". "Draw your own" starts empty.</li>
 <li><b>Compare.</b> "Two, overlaid" draws model A in blue and B in orange on the same points; "Side by side" gives each its own plot.</li>
 <li><b>Lower panel.</b> Residuals; coefficients (with ridge, lasso or elastic net: every coefficient against λ, and you can drag λ); bias–variance (fits on many fresh training sets, the fan, and the error split into bias², variance and noise at each x); error against complexity (training, five-fold cross-validation and fresh test error).</li>
+<li><b>Scenarios.</b> The bar above the lab opens ready-made cases with two or three versions, such as a degree that is too high. The plot draws the curves of all versions with numbered badges, and the chart at the lower right compares their training error (hollow) with their error on fresh points (solid). The number under each version is that fresh Test MSE. “New sample” draws other points and keeps the scenario.</li>
 <li><b>Modes.</b> The tabs above the lab pick a mode; "Classic" is the lab described above. The other modes reason about one place ◆ on the x axis (click or drag on the plot to move it). <i>Detective</i> draws the method as a block diagram (features and weights, the nearest neighbors, or the questions of the tree) and shows the prediction adding up from its parts. <i>Step by step</i> replays the diagram one box at a time while the plot builds the prediction. <i>Showdown</i> puts a rival (Model B) on the same points, shades the gap between the two curves and compares their errors. <i>Guess first</i> hides the answer until you guess ŷ at ◆, or the point whose removal moves the fit the most. Click any box or bar for its math in the Inspector.</li>
 ${HAS_DATA ? '<li><b>Your data.</b> “Your data…” opens a table: choose a comma-separated values (CSV) file, drop it on the plot, paste it, or start from a real dataset (iris petals, wine chemistry, breast cancer cells). Pick the number to predict and the column for the horizontal axis (or the first principal component of the other columns). The table is read in your browser and never uploaded; “Download CSV” saves the points as they are now.</li>' : ''}</ul>
 <h2>Things to try</h2>
-<ul><li>"A high-leverage point" with least squares, degree 1: drag the lonely point at the right up and down. Why does it move the line so much more than a point in the middle? Read \\(h_{ii}\\) and Cook's distance.</li>
+<ul><li>Scenario “Which degree?”: press "New sample" a few times. How often is degree 12 better than degree 3 on fresh points?</li>
+<li>Scenario “Beyond the data”: move "Points only up to x =" to the right in small steps. (The scenario ends; the settings stay.) When does degree 5 calm down?</li>
+<li>"A high-leverage point" with least squares, degree 1: drag the lonely point at the right up and down. Why does it move the line so much more than a point in the middle? Read \\(h_{ii}\\) and Cook's distance.</li>
 <li>"Line with outliers", least squares against Huber, both degree 1 (the default). Which points does Huber fade out, and what is its fitted σ? Raise ε to 3: what happens?</li>
 <li>"Sine wave", 15 points, least squares, degree 12, with "Each term β·z(x)" on. Then switch to ridge with λ = 0.01. What happened to the huge terms that cancel?</li>
 <li>Lasso, degree 10, lower panel "Coefficients": drag λ from 3 down to 10⁻⁵. In what order do the powers of x enter, and how many are nonzero at the λ with the best CV error?</li>
@@ -1232,6 +1360,7 @@ ${HAS_DATA ? '<li><b>Your data.</b> “Your data…” opens a table: choose a c
 <p>All seven methods are written from scratch for this page and checked against scikit-learn (LinearRegression, Ridge, Lasso, ElasticNet, HuberRegressor, KNeighborsRegressor, DecisionTreeRegressor) and NumPy (leverage, Cook's distance, the bias–variance split, the parts of each prediction and the influence of each point).</p>
 <h2>What is simplified</h2>
 <p>Every model has one input, x. Its features are powers of x or bumps along x, so ridge and lasso weigh versions of one column here, not the many columns of a real table. Least squares and ridge are solved exactly; gradient descent runs only when you press Train. A table is cut to 200 random rows.</p>
+<p>"Points only up to x =" stops the training points early, while the fresh test points still cover the whole range. That makes the danger of predicting beyond the data visible; a real test set taken from the same source would not show it.</p>
 <p>The fresh test points and the bias–variance panel leave out the outliers and the high-leverage point, while cross-validation keeps them. So the tiles can disagree. On the opening data, cross-validation puts least squares slightly ahead of Huber (0.138 against 0.140), and the fresh points put Huber ahead (0.055 against 0.073). The five folds are cut once, in one fixed way, so a small gap in the CV tile proves little.</p>
 <h2>References</h2>
 <ul><li>A. E. Hoerl and R. W. Kennard, <a href="https://doi.org/10.1080/00401706.1970.10488634" target="_blank" rel="noopener">Ridge regression: biased estimation for nonorthogonal problems</a>, Technometrics, 1970.</li>
@@ -1240,6 +1369,6 @@ ${HAS_DATA ? '<li><b>Your data.</b> “Your data…” opens a table: choose a c
 <li>P. J. Huber, <a href="https://doi.org/10.1214/aoms/1177703732" target="_blank" rel="noopener">Robust estimation of a location parameter</a>, Annals of Mathematical Statistics, 1964. The Huber loss.</li>
 <li>R. D. Cook, <a href="https://doi.org/10.1080/00401706.1977.10489493" target="_blank" rel="noopener">Detection of influential observation in linear regression</a>, Technometrics, 1977. Cook’s distance.</li>
 <li>L. Breiman, J. H. Friedman, R. A. Olshen and C. J. Stone, Classification and Regression Trees, Wadsworth, 1984.</li></ul>`);
-    return { destroy() { dead = true; offR(); offT(); offDrop(); insp.destroy(); stopStory(); modeBar.destroy(); cancelAnimationFrame(soon); cancelAnimationFrame(dsoon); cancelAnimationFrame(msoon); clearTimeout(pTimer); clearTimeout(saveT); clearTimeout(errT); mains.forEach(o => o.off && o.off()); if (panel && panel.off) panel.off(); } };
+    return { destroy() { dead = true; offR(); offT(); offDrop(); insp.destroy(); stopStory(); modeBar.destroy(); scBar.remove(); cancelAnimationFrame(soon); cancelAnimationFrame(dsoon); cancelAnimationFrame(msoon); clearTimeout(pTimer); clearTimeout(saveT); clearTimeout(errT); mains.forEach(o => o.off && o.off()); if (panel && panel.off) panel.off(); } };
   });
 })();
