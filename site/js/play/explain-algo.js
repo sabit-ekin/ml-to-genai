@@ -12,6 +12,9 @@
      pdGrid(X, j, k), pd(m, X, j, grid) → partial dependence and the ICE curves
      shapley(m, x, bg)      exact Shapley values from all 2^d coalitions (with the table the Inspector shows)
      limeDraw / lime(m, x, D, o) → LIME: samples from the training distribution, kernel weights, weighted least squares
+     scenarios: SCENARIOS, scenario(key), scenarioSet(s, i, ds) (its link), full(link) (all settings), world(settings) (table,
+                            trained model, background), measure(key, settings) (the numbers that compare the versions; the page,
+                            the tutorial and the tests use the same functions). rowBy picks a test row by a rule, not by hand.
    Every random draw is an explicit input or a seeded stream, so the tests can replay it in NumPy. */
 (function (root, factory) {
   const node = typeof module !== 'undefined' && module.exports;
@@ -150,12 +153,24 @@
     };
     return m;
   }
-  // k nearest neighbors on standardized features (ties: the lower row number first); nothing to train
+  // the k rows of Z nearest to z, in order (ties: the lower row number first), kept in a short sorted list
+  function nearest(Z, z, k) {
+    const at = [], ds = [];
+    for (let i = 0; i < Z.length; i++) {
+      const q = M.dist2(Z[i], z);
+      if (at.length === k && !(q < ds[k - 1])) continue;
+      let p = at.length < k ? at.length : k - 1;
+      while (p > 0 && ds[p - 1] > q) { ds[p] = ds[p - 1]; at[p] = at[p - 1]; p--; }
+      ds[p] = q; at[p] = i;
+    }
+    return at;
+  }
+  // k nearest neighbors on standardized features; nothing to train
   function knn(D, o) {
     const X = D.Xtr, y = D.ytr, k = Math.max(1, Math.min(o.k || 10, X.length)), mu = colMean(X), sd = colSd(X, mu);
     const Z = X.map(r => r.map((v, j) => (v - mu[j]) / sd[j]));
     const m = { kind: 'knn', k, mu, sd, it: 0, steps: 1, chunk: 1 };
-    m.neighbors = x => { const z = x.map((v, j) => (v - mu[j]) / sd[j]); return Z.map((r, i) => [M.dist2(r, z), i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, k).map(p => p[1]); };
+    m.neighbors = x => { const z = x.map((v, j) => (v - mu[j]) / sd[j]); return nearest(Z, z, k); };
     m.predict = x => { const nb = m.neighbors(x); return nb.reduce((s, i) => s + y[i], 0) / nb.length; };
     m.loss = () => (m.it ? M.mean(X.map((x, i) => (m.predict(x) - y[i]) ** 2)) : NaN);
     m.train = n => { if (m.it || n <= 0) return 0; m.it = 1; return 1; };
@@ -187,19 +202,21 @@
     return P;
   };
   // importance of column j on shuffle r = MSE with column j replaced by X[P[r][i]][j], minus the MSE on the real rows.
-  // P is either one list of shuffles used for every column, or one list per column.
-  A.permImportance = function (m, X, y, P) {
+  // P is either one list of shuffles used for every column, or one list per column. pair: two columns that move together,
+  // so that each row keeps a matching pair (both then get the same number).
+  A.permImportance = function (m, X, y, P, pair) {
     const d = X[0].length, base = mse(m, X, y), imp = [];
     for (let j = 0; j < d; j++) {
-      const Pj = Array.isArray(P[0][0]) ? P[j] : P;
-      imp.push(Pj.map(p => mse(m, X.map((x, i) => { const z = x.slice(); z[j] = X[p[i]][j]; return z; }), y) - base));
+      const Pj = Array.isArray(P[0][0]) ? P[j] : P, js = pair && pair.includes(j) ? pair : [j];
+      if (js.length > 1 && j !== js[0]) { imp.push(imp[js[0]].slice()); continue; }
+      imp.push(Pj.map(p => mse(m, X.map((x, i) => { const z = x.slice(); js.forEach(c => { z[c] = X[p[i]][c]; }); return z; }), y) - base));
     }
     const mean = imp.map(a => M.mean(a)), sd = imp.map((a, j) => Math.sqrt(M.mean(a.map(v => (v - mean[j]) ** 2))));
     return { base, imp, mean, sd };
   };
   // one shuffle in full, for the replay: the shuffled column, the predictions before and after, the two MSEs
-  A.shuffleOnce = function (m, X, y, j, p) {
-    const Xs = X.map((x, i) => { const z = x.slice(); z[j] = X[p[i]][j]; return z; });
+  A.shuffleOnce = function (m, X, y, j, p, pair) {
+    const js = pair && pair.includes(j) ? pair : [j], Xs = X.map((x, i) => { const z = x.slice(); js.forEach(c => { z[c] = X[p[i]][c]; }); return z; });
     const before = m.predictAll(X), after = m.predictAll(Xs), base = mse(m, X, y), shuf = mse(m, Xs, y);
     return { Xs, before, after, base, shuf, imp: shuf - base };
   };
@@ -286,6 +303,100 @@
     // a plane through d features needs d + 1 points: with fewer in effect, its slopes mean nothing
     return { ok: ess >= d + 1, Zs, ys, w, dist, b0: fit.b0, beta: fit.beta, contrib, local: fit.b0 + M.dot(fit.beta, x), fx: m.predict(x), r2: tss > 0 ? 1 - rss / tss : 1, ess, width, mu, sd, d };
   };
+
+  /* ---------------- scenarios ---------------- */
+  // the lab's settings under their names in the link; a scenario version names only what differs. ds: which draw of the made-up
+  // table (0: the one the lab opens with); pr: the rows that are shuffled; tg: x1 and its copy move together; w 0: the default width
+  A.DEF = { d: 'made', ds: 0, cp: 0, lk: 0, m: 'boost', k: 10, row: 0, f: 0, w: 0, ns: 300, pr: 'test', tg: 0 };
+  A.SEED = ds => 5 + 1000 * (ds || 0);
+  const GLOB = ['cp', 'lk', 'm', 'k', 'pr', 'tg'], LOC = ['cp', 'lk', 'm', 'k', 'row', 'w', 'ns'];
+  A.SCENARIOS = [
+    { key: 'copy', name: 'A near-copy', color: 'teal', notes: '4.15', set: { m: 'knn' }, keys: GLOB,
+      watch: 'The table gets a second column that is almost the same as x₁. How important is x₁ now?',
+      variants: [
+        { key: 'alone', name: 'x₁ alone', set: {}, see: 'Shuffling x₁ raises the error a lot: the model depends on it.' },
+        { key: 'copy', name: 'With a near-copy', set: { cp: 1 }, see: 'The model is as good as before, but both look much less important: when one is shuffled, the other still helps.' },
+        { key: 'pair', name: 'Shuffled together', set: { cp: 1, tg: 1 }, see: 'Move both columns together, and the full importance is back.' }] },
+    { key: 'train', name: 'Which rows?', color: 'blue', notes: '4.15', set: { m: 'knn', k: 1 }, keys: GLOB,
+      watch: 'x₃ plays no part in y. Which rows do you have to shuffle to see that?',
+      variants: [
+        { key: 'train', name: 'Training rows', set: { pr: 'train' }, see: 'With 1 neighbor the model has memorized these rows. Any change hurts, so even the useless x₃ gets a bar.' },
+        { key: 'test', name: 'Held-out rows', set: {}, see: 'On new rows x₃ is close to zero. In another table it can be a little above or below: that is luck.' },
+        { key: 'ten', name: '10 neighbors, training', set: { pr: 'train', k: 10 }, see: 'This model cannot memorize single rows, so x₃ is small on the training rows, too.' }] },
+    { key: 'hide', name: 'A hidden interaction', color: 'orange', notes: '4.15', set: { f: 1 }, keys: GLOB.concat(['f']),
+      watch: 'Look at the thick curve and the thin curves: the average, and one line per row. Do they tell the same story?',
+      variants: [
+        { key: 'line', name: 'Linear model, x₂', set: { m: 'linear' }, see: 'All thin lines are parallel, so the average says it all. This model cannot use x₁ · x₂, and x₂ gets almost no importance.' },
+        { key: 'tree', name: 'Trees, x₂', set: {}, see: 'The thick curve is nearly flat, but the thin ones go up in some rows and down in others. The average hides it.' },
+        { key: 'x1', name: 'Trees, x₁', set: { f: 0 }, see: 'Here the average is useful: it rises steeply, and most rows rise with it.' }] },
+    { key: 'row', name: 'One row at a time', color: 'purple', notes: '4.15', set: { f: 1 }, keys: GLOB.concat(['row', 'f']),
+      watch: 'x₂ is above 1 in all three rows, and its importance is one number for the whole model. What does x₂ do to each prediction?',
+      variants: [
+        { key: 'up', name: 'It pushes up', set: {}, rule: 'up', see: 'x₁ is positive here, so a high x₂ raises the prediction.' },
+        { key: 'zero', name: 'It does nothing', set: {}, rule: 'zero', see: 'Almost no share for x₂ in this row, though it is important for the model.' },
+        { key: 'down', name: 'It pushes down', set: {}, rule: 'down', see: 'x₁ is negative here, so a high x₂ lowers the prediction.' }] },
+    { key: 'draws', name: 'LIME jumps', color: 'rose', notes: '4.15', set: {}, rule: 'near', keys: LOC,
+      watch: 'LIME draws random samples. The chart at the bottom repeats it 20 times. How much do the slopes change?',
+      variants: [
+        { key: 'n50', name: '50 samples', set: { ns: 50 }, see: 'The dots spread widely: another draw gives another explanation.' },
+        { key: 'n300', name: '300 samples', set: {}, see: 'Less spread. Press New samples and watch the bars move.' },
+        { key: 'n600', name: '600 samples', set: { ns: 600 }, see: 'Less again. More samples only cost time.' }] },
+    { key: 'width', name: 'How near is near?', color: 'gold', notes: '4.15', set: { ns: 600 }, rule: 'near', keys: LOC,
+      watch: 'The kernel width decides which samples count as near. Which one comes closest to the true slope at this row (the dashed line in the chart at the bottom)?',
+      variants: [
+        { key: 'narrow', name: 'Narrow: 0.51', set: { w: 0.51 }, see: 'Closest to the true slopes. But only a few samples count, so the dots spread more.' },
+        { key: 'def', name: 'Default: 1.3', set: {}, see: 'Between the two: calmer, but already mixed with samples from farther away.' },
+        { key: 'wide', name: 'Wide: 6', set: { w: 6 }, see: 'All samples count. The line now fits the whole table, not this row, and x₂ seems to do almost nothing.' }] },
+    { key: 'leak', name: 'A column that leaks', color: 'green', notes: '4.14', set: {}, keys: GLOB,
+      watch: 'One column was written down after y was known. Do the explanations warn you?',
+      variants: [
+        { key: 'clean', name: 'Clean table', set: {}, see: 'The model uses x₁ and x₂, as it should.' },
+        { key: 'leak', name: 'With the leak', set: { lk: 1 }, see: 'The score is almost perfect, and one column takes all the importance. That is a reason to ask how it was made.' },
+        { key: 'line', name: 'Leak, linear model', set: { lk: 1, m: 'linear' }, see: 'Another model grabs it as well. No method here can say that it is a leak: only you can.' }] }];
+  A.scenario = k => A.SCENARIOS.find(s => s.key === k);
+  const memo = new Map(), once = (k, f) => { if (!memo.has(k)) { if (memo.size > 60) memo.delete(memo.keys().next().value); memo.set(k, f()); } return memo.get(k); };
+  // the table, the trained model and the background rows of the settings f
+  A.world = f => once(['w', f.ds, f.cp, f.lk, f.m, f.m === 'knn' ? f.k : 0].join(), () => { const D = A.makeData({ seed: A.SEED(f.ds), copy: !!+f.cp, leak: !!+f.lk }), m = A.model(f.m, D, { k: f.k }); m.train(1e9); return { D, m, BG: A.background(D.Xtr, 60, 17) }; });
+  // the test row of a rule. up / zero / down: among the rows with x2 above 1, the one where x2 has the largest (with x1 above 0.5),
+  // the smallest in size, or the lowest Shapley value (with x1 below -0.5). near: the row closest to x1 = 1, x2 = 1.
+  A.rowBy = (rule, ds) => once(['r', rule, ds || 0].join(), () => {
+    const { D, m, BG } = A.world(Object.assign({}, A.DEF, { ds: ds || 0 })), X = D.Xte;
+    const best = (rows, sc) => rows.reduce((b, i) => (sc(i) > sc(b) ? i : b));
+    const all = X.map((_, i) => i);
+    if (rule === 'near') return best(all, i => -((X[i][0] - 1) ** 2) - (X[i][1] - 1) ** 2);
+    const hi = all.filter(i => X[i][1] > 1), phi = new Map(hi.map(i => [i, A.shapley(m, X[i], BG).phi[1]]));
+    if (rule === 'zero') return best(hi, i => -Math.abs(phi.get(i)));
+    return best(hi, i => (rule === 'up' ? phi.get(i) - (X[i][0] > 0.5 ? 0 : 99) : -phi.get(i) - (X[i][0] < -0.5 ? 0 : 99)));
+  });
+  // the link of version i in draw ds of the table: only what differs from the defaults
+  A.scenarioSet = function (s, i, ds) {
+    const v = s.variants[i], o = Object.assign({}, s.set, v.set), r = {}, rule = v.rule || s.rule;
+    if (rule) o.row = A.rowBy(rule, ds);
+    Object.keys(o).forEach(k => { if (String(o[k]) !== String(A.DEF[k])) r[k] = o[k]; });
+    return r;
+  };
+  // a link (missing settings are the defaults) → all settings
+  A.full = function (link) { const r = Object.assign({}, A.DEF); Object.keys(r).forEach(k => { if (link[k] != null && link[k] !== '') r[k] = typeof r[k] === 'number' ? +link[k] : String(link[k]); }); return r; };
+  A.NREP = 20; A.NLIME = 20;
+  // the importance as the lab computes it: 20 shuffles of the chosen rows
+  A.importance = f => once(['i', f.ds, f.cp, f.lk, f.m, f.m === 'knn' ? f.k : 0, f.pr, +f.tg && +f.cp].join(), () => { const W = A.world(f), tr = f.pr === 'train', X = tr ? W.D.Xtr : W.D.Xte, y = tr ? W.D.ytr : W.D.yte; return A.permImportance(W.m, X, y, A.permIdx(X.length, A.NREP, 11), +f.tg && +f.cp ? [0, 3] : null); });
+  // the numbers that compare the versions of scenario `key`
+  A.measure = (key, f) => once(['m', key, JSON.stringify(f)].join(), () => {
+    const W = A.world(f), { D, m, BG } = W, tr = f.pr === 'train', r = { r2: A.r2(m, tr ? D.Xtr : D.Xte, tr ? D.ytr : D.yte) };
+    if (['copy', 'train', 'hide', 'leak'].includes(key)) { const p = A.importance(f); r.imp = p.mean; r.all = p.imp; r.base = p.base; }
+    if (key === 'hide') {
+      const P = A.pd(m, D.Xte, f.f, A.pdGrid(D.Xte, f.f, 25)), go = c => c[c.length - 1] - c[0], g = P.ice.map(go);
+      Object.assign(r, { rise: go(P.pd), avg: Math.abs(go(P.pd)), one: M.mean(g.map(Math.abs)), up: g.filter(v => v > 0.5).length, down: g.filter(v => v < -0.5).length, rises: g, impF: r.imp[f.f] });
+    }
+    if (key === 'row') { const S = A.shapley(m, D.Xte[f.row], BG); Object.assign(r, { phi: S.phi, base: S.base, fx: S.fx, x: D.Xte[f.row] }); }
+    if (key === 'draws' || key === 'width') {
+      const x = D.Xte[f.row], d = x.length, mu = colMean(D.Xtr), sd = colSd(D.Xtr, mu), L = [];
+      for (let q = 0; q < A.NLIME; q++) L.push(A.lime(m, x, D, { U: A.limeDraw(f.ns, d, 23 + q), width: f.w || +A.kernelWidth(d).toPrecision(2), mu, sd }));
+      const sl = j => L.map(l => l.beta[j]), dev = a => { const u = M.mean(a); return Math.sqrt(M.mean(a.map(v => (v - u) ** 2))); };
+      Object.assign(r, { s1: sl(0), s2: sl(1), mean: [M.mean(sl(0)), M.mean(sl(1))], sd: [dev(sl(0)), dev(sl(1))], ess: M.mean(L.map(l => l.ess)), ok: L.every(l => l.ok), tru: [3 + 2 * x[1], 2 * x[0]], x });
+    }
+    return r;
+  });
 
   return A;
 });
