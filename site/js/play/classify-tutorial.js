@@ -7,12 +7,8 @@
   const M = window.PGM, A = window.PGA.classify, U = PG.tut, { f, par, same, N, W, rd } = U, once = U.memo();
   const Q = [0.15, 0.1];                       // ◆ of the explain modes (classify.js: st.q)
   const ORDER = ['logreg', 'lda', 'gnb', 'qda', 'knn', 'tree', 'forest', 'ada', 'gboost', 'lin', 'svm'];
-  // the lab's default settings (HP in classify.js); 'lin' is the SVM with a straight kernel
-  const DEF = {
-    logreg: { degree: 1, lambda: 0.001 }, knn: { k: 7, weights: 'uniform', metric: 'euclid' }, gnb: {}, lda: {}, qda: { reg: 0.01 },
-    tree: { maxDepth: 4, minLeaf: 1, criterion: 'gini' }, forest: { trees: 25, maxDepth: 6, maxFeatures: '1' }, ada: { rounds: 30, lr: 1, depth: 1 },
-    gboost: { rounds: 40, lr: 0.3, depth: 2 }, svm: { kernel: 'rbf', C: 1, gamma: 4, degree: 3 }, lin: { kernel: 'linear', C: 1, gamma: 4, degree: 3 }
-  };
+  // the lab's default settings (HPDEF in classify-algo.js); 'lin' is the SVM with a straight kernel
+  const DEF = Object.assign({ lin: { kernel: 'linear', C: 1, gamma: 4, degree: 3 } }, A.HPDEF);
   const NAME = { logreg: 'Logistic regression', lda: 'LDA', gnb: 'Naive Bayes', qda: 'QDA', knn: 'k-nearest neighbors', tree: 'Decision tree', forest: 'Random forest', ada: 'AdaBoost', gboost: 'Gradient boosting', lin: 'Linear SVM', svm: 'Kernel SVM' };
   const SHAPES = { blobs3: 'Three blobs', moons: 'Two moons', circles: 'Circles', xor: 'XOR' };
   // the link parameters of method m on dataset d; hp = settings that differ from the defaults
@@ -23,8 +19,8 @@
   }
 
   /* ---------- the runs: always from a link ---------- */
-  const data = s => once(['d', s.d, s.n, s.noise, s.seed].join(), () => {
-    const D = M.data2d(s.d, { n: s.n, noise: s.noise, seed: s.seed }), r = M.rng(s.seed * 31 + 7), test = D.X.map(() => !!s.hold && r() < 0.3);   // split() in classify.js
+  const data = s => once(['d', s.d, s.n, s.noise, s.seed, s.share].join(), () => {
+    const D = A.makeData(s), test = A.splitTest(D.X.length, s.seed, s.hold);
     const all = D.X.map((_, i) => i); return { X: D.X, y: D.y, K: D.k, test, tr: all.filter(i => !test[i]), te: all.filter(i => test[i]) };
   });
   const fit = (s, upTo) => once('f' + JSON.stringify([s, upTo]), () => {
@@ -99,6 +95,12 @@
     start: preset('moons', 'logreg'), logreg: preset('moons', 'logreg'), knn: preset('moons', 'knn', null, { mx: 'detective' }), bayes: preset('moons', 'gnb', null, { mx: 'detective' }),
     tree: preset('moons', 'tree', { maxDepth: 3 }), boost: preset('moons', 'ada'), svm: preset('moons', 'svm')
   };
+  // the versions of a scenario (classify-algo.js), and the link that opens it in the lab
+  const SC = (k, i) => Object.assign({ view: 'one' }, A.scenarioSet(A.scenario(k), i)), scn = (k, i) => Object.assign(SC(k, i), { sn: k, sv: A.scenario(k).variants[i].key });
+  Object.assign(S.knn, { sn: 'k', sv: 'good' }); Object.assign(S.svm, { sn: 'C', sv: 'good' });
+  // the score on 1,000 new points of the same shape, as in the bar above the lab
+  const fresh = s => once('N' + [s.d, s.noise, s.seed, s.share].join(), () => A.fresh(s)), onNew = s => once('n' + JSON.stringify(s), () => { const D = data(s), N = fresh(s); return A.scoresOf(fit(s), D.tr.map(i => D.X[i]), D.tr.map(i => D.y[i]), N.X, N.y); }), NW = s => N(pc(onNew(s).test));
+  const sweep = k => once('sw' + k, () => { const s = A.scenario(k), D = data(SC(k, 0)), N = fresh(SC(k, 0)); return s.sweep[1].map(x => A.sweepAt(s, x, D.tr.map(i => D.X[i]), D.tr.map(i => D.y[i]), D.K, N)); }), at_ = (k, x) => sweep(k).find(q => q.x === x);
   const LIN = preset('moons', 'lin');
 
   /* ---------- the charts ---------- */
@@ -268,18 +270,83 @@
   };
   const best = d => Math.max(...ORDER.map(m => acc(preset(d, m), 'te')));
 
+
+  /* ---------- the pictures of the scenario lessons ---------- */
+  const seen = (s, o) => (ctx, w, h, C) => { o = o || {}; const v = view(w, h); if (o.plain) { ctx.strokeStyle = C.line; ctx.strokeRect(v.X(-1), v.Y(1), v.X(1) - v.X(-1), v.Y(-1) - v.Y(1)); } else map(ctx, v, s, C, null, o.R || 80); pts(ctx, v, s, data(s).tr, C, { alpha: o.alpha, r: o.r }); if (o.more) o.more(ctx, v, C); };
+  // the seven neighbors of a place, and the line that encloses all places as near as the last one
+  const near = (s, q) => (ctx, v, C) => { const m = fit(s), D = data(s), nb = m.neighbors(q), far = nb[nb.length - 1].d; ctx.save(); ctx.beginPath(); ctx.rect(v.X(-1), v.Y(1), v.X(1) - v.X(-1), v.Y(-1) - v.Y(1)); ctx.clip(); ctx.beginPath(); ctx.ellipse(v.X(q[0]), v.Y(q[1]), far / m.unit[0] * v.sx, far / m.unit[1] * v.sy, 0, 0, 7); ctx.fillStyle = PG.rgba(C.purple, 0.16); ctx.fill(); ctx.strokeStyle = C.purple; ctx.lineWidth = 2.2; ctx.stroke(); ctx.restore(); nb.forEach(t => U.ring(ctx, v, D.X[D.tr[t.i]], C, 6)); dia(ctx, v, C, q); };
+  const cloudsOn = s => (ctx, v, C) => { ctx.save(); ctx.beginPath(); ctx.rect(v.X(-1), v.Y(1), v.X(1) - v.X(-1), v.Y(-1) - v.Y(1)); ctx.clip(); clouds(s).forEach(([m, Z], c) => [1, 2].forEach(k => { PG.ellipse(ctx, v, m, Z, k); ctx.strokeStyle = C.cls[c]; ctx.lineWidth = k === 1 ? 3 : 1.6; ctx.stroke(); })); ctx.restore(); };
+  // training (dashed) and new points (solid) along the setting of a scenario
+  const curve2 = (k, o) => (ctx, w, h, C) => { const S_ = sweep(k), u = o.log ? Math.log : x => x, v = U.axes(ctx, w, h, C, { x0: u(S_[0].x), x1: u(S_[S_.length - 1].x), y0: o.y0, y1: o.y1 }, { x: o.x, y: o.y, xt: o.xt.map(x => [u(x), String(x)]), yt: o.yt }); U.line(ctx, v, S_.map(q => [u(q.x), q[o.tr]]), C.ink2, 2, [5, 4]); U.line(ctx, v, S_.map(q => [u(q.x), q[o.te]]), C.rose, 2.8); U.tag(ctx, v, 'training', [u(o.a[0]), o.a[1]], C, 0, 0); U.tag(ctx, v, 'new points', [u(o.b[0]), o.b[1]], C, 0, 0); };
+  // the ring in the plane of the squares: there a straight line does it (the same logistic regression, on x₁² and x₂²)
+  const SQ = () => once('sq', () => { const s = SC('line', 0), D = data(s), N = fresh(s), q = p => p.map(v => v * v), m = A.MODELS.logreg.fit(D.tr.map(i => q(D.X[i])), D.tr.map(i => D.y[i]), 2, { degree: 1, lambda: 0.001 }); return { m, acc: A.accuracy(m, N.X.map(q), N.y) }; });
+  const squares = (ctx, w, h, C) => { const s = SC('line', 0), D = data(s), { m } = SQ(), v = U.axes(ctx, w, h, C, { x0: 0, x1: 1, y0: 0, y1: 1 }, { x: 'x₁ squared', y: 'x₂ squared', xt: [[0, '0'], [0.5, '0.5'], [1, '1']], yt: [[0, '0'], [0.5, '0.5'], [1, '1']] }), y = x => -(m.b[0] + m.W[0][0] * x) / m.W[0][1], x1 = -m.b[0] / m.W[0][0]; D.tr.forEach(i => PG.marker(ctx, v.X(D.X[i][0] ** 2), v.Y(D.X[i][1] ** 2), 3.2, D.y[i], C.cls[D.y[i]], PG.rgba(C.surface, 0.9), 0.8)); U.seg(ctx, v, [0, y(0)], [x1, 0], C.ink, 2.6); };
+  // the place of the units lesson: k-NN is right with standardized numbers and wrong with x₁ × 10
+  const UQ = () => once('uq', () => { const a = fit(SC('unit', 0)), b = fit(SC('unit', 1)); let best = null; for (let i = -14; i <= 14; i++) for (let j = -14; j <= 14; j++) { const q = [i / 20, j / 20], r = Math.hypot(...q), pa = a.proba(q), pb = b.proba(q), d = Math.min(pa[1], pb[0]); if (r > 0.6 && r < 0.75 && (!best || d > best.d + 1e-9)) best = { q, d, pa, pb }; } return best; });
+  const RB = (ctx, w, h, C) => { const a = onNew(SC('rare', 0)), b = onNew(SC('rare', 1)); U.hbars(ctx, w, h, C, [['all, 1', a.test, 'blue'], ['all, 2', b.test, 'orange'], ['A, 1', a.foundA / a.nA, 'blue'], ['A, 2', b.foundA / b.nA, 'orange'], ['B, 1', a.foundB / a.nB, 'blue'], ['B, 2', b.foundB / b.nB, 'orange']].map(([name, v, c]) => ({ name, v, text: pc(v), color: C[c] })), { name: 40, num: 46 }); };
+  const corr = Z => Z[0][1] / Math.sqrt(Z[0][0] * Z[1][1]);
+
+  /* ---------- the worked examples of the scenario lessons ---------- */
+  const htab = (head, rows) => `<table style="width:100%;border-collapse:collapse;font:600 13px/1.5 var(--ui);text-align:center">${[head].concat(rows).map((r, i) => `<tr>${r.map((c, j) => `<${i && j ? 'td' : 'th'} style="padding:6px 4px;border-bottom:1px solid var(--line)">${c}</${i && j ? 'td' : 'th'}>`).join('')}</tr>`).join('')}</table>`;
+  const WORK = {
+    // the score of degree 2 at a place in the ring and in the middle
+    bend: () => {
+      const s = SC('line', 1), m = fit(s), P = [[0, 0.1], [0.6, 0.6]], E = P.map(p => m.explain(p)), names = ['x₁', 'x₂', 'x₁²', 'x₁x₂', 'x₂²'], w = m.W[0];
+      const ok = m.names.length === 5, z = (p, e) => W(`${f(m.b[0])} ${e.terms[0].map(t => (rd(t, 2) < 0 ? `− ${f(-t)}` : `+ ${f(Math.abs(t))}`)).join(' ')} ≈ ${f(e.z[0])}`);
+      return { ok, alt: 'The closed boundary with one place inside and one outside', intro: 'What does the method do with the squares? It still adds up, now with five measurements:',
+        draw: seen(s, { alpha: 0.45, more: (ctx, v, C) => P.forEach((p, i) => { dia(ctx, v, C, p); U.tag(ctx, v, 'ab'[i], p, C, 11, -9); }) }),
+        steps: [`The weights after training: ${names.map((n, j) => `${n}: ${N(f(w[j]))}`).join(', ')}. The bias is ${N(f(m.b[0]))}. The squares have the large negative weights: far from the center means “not B”.`,
+          `Place a at ${at(P[0])}: z = ${z(P[0], E[0])}, so P(B) = ${N(f(E[0].proba[1], 3))}.`, `Place b at ${at(P[1])}: z = ${z(P[1], E[1])}, so P(B) = ${N(f(E[1].proba[1], 3))}.`],
+        so: 'The sum is the same as before. Only the list of measurements is longer.' };
+    },
+    unit: () => {
+      const { q } = UQ(), s = SC('unit', 1), D = data(s), a = D.tr.map(i => ({ i, d: D.X[i].map((v, j) => v - q[j]) })), side = a.filter(t => Math.abs(t.d[1]) < 0.08 && Math.abs(t.d[0]) > 0.2).sort((x, y) => Math.abs(x.d[0]) - Math.abs(y.d[0]))[0], up = a.filter(t => Math.abs(t.d[0]) < 0.06 && Math.abs(t.d[1]) > 0.3).sort((x, y) => Math.abs(x.d[1]) - Math.abs(y.d[1]))[0];
+      const dist = (t, u) => W(`√((${u === 1 ? '' : u + ' · '}${f(Math.abs(t.d[0]), 3)})² + ${f(Math.abs(t.d[1]), 3)}²) = ${f(Math.hypot(u * t.d[0], t.d[1]), 3)}`), d = (t, u) => Math.hypot(u * t.d[0], t.d[1]);
+      return { ok: d(side, 1) < d(up, 1) && d(side, 10) > d(up, 10), alt: 'The place ◆ with one point beside it and one point above or below it', intro: 'Two training points, one beside ◆ and one above or below it. Which one is nearer?',
+        draw: seen(s, { plain: true, alpha: 0.35, more: (ctx, v, C) => { [[side, 'a'], [up, 'b']].forEach(([t, n]) => { U.seg(ctx, v, q, D.X[t.i], C.purple, 2.4); U.ring(ctx, v, D.X[t.i], C, 7); U.tag(ctx, v, n, D.X[t.i], C, 10, -9); }); dia(ctx, v, C, q); } }),
+        steps: [`Same scale. To a: ${dist(side, 1)}. To b: ${dist(up, 1)}. Point a is nearer.`, `x₁ × 10. To a: ${dist(side, 10)}. To b: ${dist(up, 10)}. Now b is nearer.`],
+        so: 'Nothing moved. Only the unit of one measurement changed, and with it the order of the neighbors.' };
+    },
+    tilt: () => {
+      const p = [0.5, 0.5], g = SC('clouds', 0), q = SC('clouds', 2), h = s => { const m = fit(s), D = data(s), c = clouds(s); return c.map(([mu, Z], k) => { const det = Z[0][0] * Z[1][1] - Z[0][1] ** 2, a = p[0] - mu[0], b = p[1] - mu[1]; return Math.exp(-(Z[1][1] * a * a - 2 * Z[0][1] * a * b + Z[0][0] * b * b) / (2 * det)) / (2 * Math.PI * Math.sqrt(det)) * count(s, k, 'tr') / D.tr.length; }); };
+      const G = h(g), Q2 = h(q), share = v => v[1] / (v[0] + v[1]), pg = fit(g).proba(p)[1], pq = fit(q).proba(p)[1];
+      const line = v => W(`${f(v[1], 3)} / (${f(v[0], 3)} + ${f(v[1], 3)}) ≈ ${f(share(v))}`);
+      return { ok: same(share(G), pg, 2) && same(share(Q2), pq, 2), alt: 'The tilted clouds with a place in the upper right corner', intro: `How sure is each method at the place ${at(p)}, in the upper right corner? Multiply the height of each cloud there by the share of its class, then compare:`,
+        draw: seen(q, { alpha: 0.4, more: (ctx, v, C) => { cloudsOn(q)(ctx, v, C); dia(ctx, v, C, p); } }),
+        steps: [`Naive Bayes: ${N(f(G[0], 3))} for ${cl(0)} and ${N(f(G[1], 3))} for ${cl(1)}. P(B) = ${line(G)}.`, `QDA: ${N(f(Q2[0], 3))} for ${cl(0)} and ${N(f(Q2[1], 3))} for ${cl(1)}. P(B) = ${line(Q2)}.`],
+        so: 'Round clouds on top of each other say “I do not know”. Tilted clouds give a clear answer.' };
+    },
+    fit: () => {
+      const s = SC('tree', 0), m = fit(s), D = data(s), Z = fresh(s), leafs = [], go = n => { if (n.left) { go(n.left); go(n.right); } else leafs.push(n); }; go(m.tree);
+      const small = new Set(leafs.filter(n => n.n <= 2)), T_ = { in: [0, 0], out: [0, 0] }; Z.X.forEach((x, i) => { const n = m.explain(x).path.pop(), k = small.has(n) ? 'in' : 'out'; T_[k][1]++; if (M.argmax(n.counts) === Z.y[i]) T_[k][0]++; });
+      const line = k => W(`${T_[k][0]} of ${T_[k][1]} = ${pc(T_[k][0] / T_[k][1])}`);
+      return { ok: T_.in[0] / T_.in[1] < T_.out[0] / T_.out[1], alt: 'The deep tree with its smallest boxes outlined', intro: `The tree of depth 12 has ${leafs.length} boxes. How good are its smallest ones, built around one or two training points?`,
+        draw: seen(s, { alpha: 0.5, more: (ctx, v, C) => m.rects([-1, 1, -1, 1]).forEach(({ box, node }) => { if (small.has(node)) rect(ctx, v, box, C.ink, 2.6); }) }),
+        steps: [`${small.size} of the ${leafs.length} boxes hold only one or two training points (outlined).`, `New points that fall into them: ${line('in')} right.`, `New points in the other boxes: ${line('out')} right.`],
+        so: 'The private boxes help the training accuracy and nothing else. A smaller depth never makes them.' };
+    },
+    rare: () => {
+      const T2 = [0, 1].map(i => { const r = onNew(SC('rare', i)); return { hit: r.foundB, miss: r.nB - r.foundB, fa: r.nA - r.foundA, ok: r.foundA }; }), b = T2[1], a = T2[0];
+      return { ok: b.hit + b.miss === a.hit + a.miss, alt: 'A table of true and predicted classes', intro: `Count all four cases on the new points. The table shows version 2, balanced weights:`,
+        draw: htab(['', 'says A', 'says B'], [[`true ${cl(0)}`, b.ok, b.fa], [`true ${cl(1)}`, b.miss, b.hit]]),
+        steps: [`Found, or <b>recall</b>: of the true B, how many does it call B? ${W(`${b.hit} / (${b.hit} + ${b.miss}) = ${pc(b.hit / (b.hit + b.miss))}`)}. With equal weights: ${W(`${a.hit} / (${a.hit} + ${a.miss}) = ${pc(a.hit / (a.hit + a.miss))}`)}.`,
+          `Trust, or <b>precision</b>: of the points it calls B, how many are B? ${W(`${b.hit} / (${b.hit} + ${b.fa}) = ${pc(b.hit / (b.hit + b.fa))}`)}. With equal weights: ${W(`${a.hit} / (${a.hit} + ${a.fa}) = ${pc(a.hit / (a.hit + a.fa))}`)}.`],
+        so: 'You trade one for the other. Which side matters more depends on what a missed case costs.' };
+    }
+  };
+
   /* ---------- the lessons ---------- */
   const LESSON = { logreg: 'logreg', knn: 'knn', gnb: 'bayes', lda: 'bayes', qda: 'bayes', tree: 'tree', forest: 'boost', ada: 'boost', gboost: 'boost', svm: 'svm' };
   const T = {
     title: 'Classification, from zero',
     lead: 'Ten methods, one set of points and one question: which class belongs at the place ◆? The pictures are real runs, and every button opens the same run in the lab above.',
-    lab: s => (s.view === 'all' ? 'choose' : LESSON[s.m] || null),
+    lab: s => { const l = s.sn && T.lessons.find(q => (q.scn || []).includes(s.sn)); return l ? l.id : s.view === 'all' ? 'choose' : LESSON[s.m] || null; },
     lessons: [
       { id: 'start', short: 'Start here', title: 'What a classifier does', color: 'slate', steps: STEPS.start,
         def: '<b>Classification</b> means learning from examples with known classes how to give new things a class. It is a kind of <b>supervised learning</b>: learning from data that has the answers.',
         idea: 'Each point is one thing you measured, such as a flower or a part from a machine, and its class is what it is. The method (the <b>model</b>) divides the whole plane between the classes. The line between them is the <b>decision boundary</b>.',
         sym: '\\(x=(x_1,x_2)\\) is a point and \\(y\\) its class. \\(P(B\\mid x)\\) is read “the probability of class B, given the place \\(x\\)”.',
-        how: ['<b>Left:</b> choose the data and a model. In the Run box, press <b>Reset</b>, then <b>Train</b> or <b>Step</b>, to watch it learn. The tiles below show the accuracy.', '<b>Picture:</b> stronger color means more sure. Hollow points are held out. A dark outline marks a training point the model gets wrong.', '<b>Inspector:</b> click a point or an empty place, and it explains the prediction with the numbers. Drag a point to move it.', '<b>Tabs on top:</b> Detective explains the place ◆, Storyteller replays it, Explorer maps the methods, Showdown compares two, Guess first tests you.'],
+        how: ['<b>Left:</b> choose the data and a model. In the Run box, press <b>Reset</b>, then <b>Train</b> or <b>Step</b>, to watch it learn. The tiles below show the accuracy.', '<b>Picture:</b> stronger color means more sure. Hollow points are held out. A dark outline marks a training point the model gets wrong.', '<b>Inspector:</b> click a point or an empty place, and it explains the prediction with the numbers. Drag a point to move it.', '<b>Scenarios:</b> the bar above the lab opens ready-made cases, such as an overfitted tree, with versions to compare. Each version is also scored on 1,000 new points.', '<b>Tabs on top:</b> Detective explains the place ◆, Storyteller replays it, Explorer maps the methods, Showdown compares two, Guess first tests you.'],
         set: S.start, watch: 'The line of step 3. Compare the two accuracy tiles on the left with steps 3 and 5. Then click near the line and far from it: the probabilities change.',
         ask: ['Which accuracy should you report, training or test?', () => `The test accuracy, ${TE(S.start)} here. The model has already seen the answers of the training points, so ${TR(S.start)} says how well it fits them, not how well it does on new ones.`] },
 
@@ -289,15 +356,43 @@
         sym: '\\(w_1,w_2\\) are the <b>weights</b>, \\(b\\) the <b>bias</b> and \\(z\\) the <b>score</b>. \\(L\\) is the <b>log loss</b>: the mean of \\(-\\ln\\) of the probability given to the true class, small when the model is sure and right. Each round is a <b>Newton step</b>: it uses the slope and the curvature of the loss. Training lowers \\(L\\) plus the penalty \\(\\frac{\\lambda}{2}\\lVert w\\rVert^2\\), which keeps the weights small (here \\(\\lVert w\\rVert^2=w_1^2+w_2^2\\)). The lab’s tile shows \\(L\\) alone.',
         choose: 'the <b>polynomial degree</b> (2 and up adds x₁², x₁x₂ … as new measurements) and the <b>penalty λ</b>', good: 'classes that a line nearly separates; fast; clear weights; gives probabilities', bad: 'curved classes, unless you raise the degree',
         set: S.logreg, run: 'Slow', watch: 'The boundary swings into place in a few Newton steps, and the Log loss tile falls. The purple arrow points to class B.',
-        ask: ['◆ is near the tip of the A moon. Why does this model say B?', () => `A straight line cannot follow a curved moon. The best line leaves the tip of the A moon on the B side, and gives B ${N(f(fit(S.logreg).proba(Q)[1]))} at ◆. The k-nearest neighbors of the next lesson say A.`] },
+        ask: ['◆ is near the tip of the A moon. Why does this model say B?', () => `A straight line cannot follow a curved moon. The best line leaves the tip of the A moon on the B side, and gives B ${N(f(fit(S.logreg).proba(Q)[1]))} at ◆. The k-nearest neighbors of lesson 4 say A.`] },
 
-      { id: 'knn', short: 'Nearest neighbors', title: 'k-nearest neighbors (k-NN)', color: 'teal', steps: STEPS.knn, pick: PICK.knn,
+      { id: 'bend', work: WORK.bend, scn: ['line'], short: 'Curved boundaries', title: 'When a straight line is not enough', color: 'teal',
+        def: 'A <b>polynomial feature</b> is a new measurement computed from the ones you have, such as x₁² or x₁x₂. With a few of them, a method that only knows straight lines can draw curves.',
+        idea: 'Here class B sits in the middle and class A all around it. No straight line can separate a ring from its center. What tells the classes apart is the distance from the center, and squares measure distance.',
+        film: () => [
+          [seen(SC('line', 0), { plain: true }), `<b>The points.</b> ${cl(1)} in the middle, ${cl(0)} around it (“Circles” in the lab).`],
+          [seen(SC('line', 0)), `<b>Degree 1.</b> The best straight line gets ${NW(SC('line', 0))} of 1,000 new points right. A coin gets about half.`],
+          [squares, `<b>The trick.</b> The same points, drawn by x₁² and x₂². Now a straight line separates them: ${N(pc(SQ().acc))} right on new points.`],
+          [seen(SC('line', 1)), `<b>Degree 2.</b> Back in the plane, a straight line in the squares is a closed curve: ${NW(SC('line', 1))} right on new points.`]],
+        facts: () => [['You choose', 'the <b>polynomial degree</b>: 1 uses x₁ and x₂; 2 adds x₁², x₁x₂ and x₂²; every step up adds more'],
+          ['How to pick', `Raise it until new points stop getting better. Right on new points here: ${[1, 2, 3, 6].map(x => `${N(pc(at_('line', x).test))} for degree ${x}`).join(', ')}.`],
+          ['Good at', 'known shapes: if you expect a circle, give the method the squares', 'g'], ['Struggles with', 'many measurements: 10 of them have 55 squares and products, and most are of no use', 'b']],
+        set: scn('line', 0), run: 'Slow', watch: 'The scenario “Straight line” is open. The line turns and moves, but it cannot close. Click “Fix: degree 2” in the bar above, then press Train again.',
+        ask: ['Must you always invent such features yourself?', () => `No. k-nearest neighbors follows the ring from x₁ and x₂ alone, with ${NW(SC('line', 2))} right on new points. Kernels, forests and neural networks also build their own curves. Logistic regression with a few good features stays easier to explain.`] },
+
+      { id: 'knn', scn: ['k'], short: 'Nearest neighbors', title: 'k-nearest neighbors (k-NN)', color: 'teal', steps: STEPS.knn, pick: PICK.knn,
         def: '<b>k-nearest neighbors</b> gives a new place the class that most of its k closest training points have. You choose the number k.',
         idea: 'Things that are alike sit close together, so ask the neighbors. There is no training: all the work happens when you ask a question.',
         sym: '\\(x_{i1}\\) and \\(x_{i2}\\) are the two measurements of training point \\(i\\), \\(d_i\\) is its distance to the place \\(x\\), and \\(N_k(x)\\) is the set of the \\(k\\) nearest points. This straight-line distance is called <b>Euclidean</b>. <b>Manhattan</b> distance adds the steps across and up instead. With 1 / distance votes, a class gets its share of the total weight instead of its share of \\(k\\).',
         choose: '<b>k</b>; the <b>votes</b> (equal, or 1 / distance so that closer points count more); the <b>distance</b>', good: 'any shape of boundary; nothing to train', bad: 'large tables (slow answers); measurements on different scales; many columns',
-        set: S.knn, watch: 'Detective, with ◆ at the same place. The diagram shows the seven neighbors and their votes. Drag ◆ and watch the votes change.',
+        set: S.knn, watch: 'Detective, with ◆ at the same place. The diagram shows the seven neighbors and their votes. Drag ◆ and watch the votes change. Then click “Too small: k = 1” in the bar above.',
         ask: ['Why is the training accuracy with k = 1 a perfect 100% here?', () => `Every training point is its own nearest neighbor, so it votes for itself. (Two points at the same place with different classes would break this.) The test shows the truth: ${TE(mo('knn', { k: 1 }))} for k = 1 and ${TE(mo('knn'))} for k = 7.`] },
+
+      { id: 'unit', work: WORK.unit, scn: ['unit'], short: 'Same units', title: 'Measurements on one scale', color: 'gold',
+        def: 'To <b>standardize</b> a measurement means to divide it by its <b>standard deviation</b>, its typical spread. After that, all measurements count alike.',
+        idea: 'A distance adds up differences. If x₁ is written in millimeters and x₂ in centimeters, the numbers of x₁ are ten times larger, and so are its differences. The points have not changed, but the neighbors have.',
+        film: () => { const { q, pa, pb } = UQ(), a = SC('unit', 0), b = SC('unit', 1), v = p => `${Math.round(7 * p[0])} ${cl(0)}, ${Math.round(7 * p[1])} ${cl(1)}`; return [
+          [seen(b, { plain: true, more: near(b, q) }), `<b>Same scale.</b> The 7 nearest points of ◆ at ${at(q)}: ${v(pb)}. ◆ gets ${cl(M.argmax(pb))}, like the points around it.`],
+          [seen(a, { plain: true, more: near(a, q) }), `<b>x₁ × 10.</b> A step sideways now counts ten times. The 7 nearest lie in a thin strip: ${v(pa)}. ◆ gets ${cl(M.argmax(pa))}.`],
+          [seen(a), `<b>The result, x₁ × 10.</b> The ring breaks up into stripes: ${NW(a)} right on new points.`],
+          [seen(b), `<b>Standardized.</b> The ring is back: ${NW(b)} right on new points, whatever the units were.`]]; },
+        facts: () => [['You choose', 'under “Numbers of x₁”: as drawn, × 10, or standardize'],
+          ['Do it for', 'methods that use distances or sums of all measurements: k-NN, support vector machines, and penalties on weights', 'b'], ['Not needed for', `trees and forests. They look at one measurement at a time, and a cut at 5 cm is the same cut at 50 mm. The tree of the scenario gets ${NW(SC('unit', 2))} on new points in any unit.`, 'g'],
+          ['In formulas', () => { const m = fit(SC('unit', 1)); return `x₁ is divided by ${N(f(1 / m.unit[0]))} and x₂ by ${N(f(1 / m.unit[1]))} here. Often the mean is subtracted too; that does not change any distance.`; }]],
+        set: scn('unit', 0), watch: 'The scenario “Units” is open. Click a place in the picture: the dashed ellipse holds its seven neighbors. Then click “Fix: standardize” above and compare.',
+        ask: ['Which points should the standard deviation come from?', () => 'Only from the training points. The same two numbers then rescale every test point and every new point. If test points take part, a little knowledge about them leaks into the model.'] },
 
       { id: 'bayes', short: 'Bayes classifiers', title: 'Bayes classifiers: a cloud for every class', color: 'purple', steps: STEPS.bayes,
         def: 'A <b>Bayes classifier</b> describes how the points of each class are spread, and then asks which class most likely produced the new point. This way of turning the question around is <b>Bayes’ rule</b>.',
@@ -310,6 +405,19 @@
           () => tile(mo('qda'), 'quadratic discriminant analysis', `<b>Quadratic discriminant analysis (QDA)</b> gives each class its own shape. The boundary can curve.<br>P(B) at ◆: ${N(f(fit(mo('qda')).proba(Q)[1], 3))}<br>Test: ${TE(mo('qda'))}`, clouds(mo('qda')))],
         set: S.bayes, watch: () => { const e = fit(S.bayes).explain(Q); return `Detective, with ◆ at the same place. The bars further down compare B with A on a log scale: orange pushes toward B, blue toward A. They add up to ${f(e.joint[1] - e.joint[0], 3)}, the log-odds, which is the same as P(B) = ${pc(e.proba[1])}.`; },
         ask: ['What does “naive” cost?', () => { const p = ['gnb', 'lda', 'qda'].map(k => fit(mo(k)).proba(Q)[1]); return `If two measurements rise together inside a class, the true cloud is tilted, and naive Bayes cannot draw it. Here the clouds tilt very little, so the three nearly agree at ◆: ${N(p.map(v => f(v, 3)).join(', '))} for B. All three miss the curve of the moons.`; }] },
+
+      { id: 'tilt', work: WORK.tilt, scn: ['clouds'], short: 'Tilted clouds', title: 'Does the cloud fit the class?', color: 'purple',
+        def: 'Every method makes an <b>assumption</b> about the shape of the classes. If the assumption is wrong, more points do not help.',
+        idea: 'Here each class sits in two opposite corners. Lesson 6 drew three kinds of clouds, and only one of them can be long and tilted.',
+        film: () => { const g = SC('clouds', 0), l = SC('clouds', 1), q = SC('clouds', 2), o = s => ({ alpha: 0.4, more: cloudsOn(s) }); return [
+          [seen(g, { plain: true }), `<b>The points.</b> ${cl(0)} and ${cl(1)} each fill two opposite corners (“XOR” in the lab, for “exclusive or”).`],
+          [seen(g, o(g)), `<b>Naive Bayes</b> cannot tilt its clouds. Both end up in the middle, one on the other: ${NW(g)} right on new points.`],
+          [seen(l, o(l)), `<b>Linear discriminant analysis (LDA)</b> uses one shape for both classes, so the boundary is a straight line: ${NW(l)}.`],
+          [seen(q, o(q)), `<b>Quadratic discriminant analysis (QDA)</b> tilts each cloud its own way: ${NW(q)}.`]]; },
+        facts: () => { const c = clouds(SC('clouds', 2)).map(z => corr(z[1])); return [['Tilt in numbers', `The <b>correlation</b> says how much x₁ and x₂ rise together, from −1 to 1. QDA finds ${N(f(c[0]))} for ${cl(0)} and ${N(f(c[1]))} for ${cl(1)}. Naive Bayes sets both to 0.`],
+          ['Simple assumptions', 'need few points and rarely overfit', 'g'], ['Wrong assumptions', 'fail quietly: the training accuracy is low too, so always look at it', 'b'], ['You choose', 'the method. The plane shows the clouds: the rings are one and two standard deviations wide']]; },
+        set: scn('clouds', 0), watch: 'The scenario “Class clouds” is open. Compare the rings of the two classes, then click “Fix: QDA” above and watch them cross.',
+        ask: ['Would ten times as many points help naive Bayes here?', () => { const s = Object.assign(SC('clouds', 0), { n: 1200 }); return `No. With 1,200 points instead of 120, ${NW(s)} of the new points are right. The clouds get more precise, but they still cannot tilt.`; }] },
 
       { id: 'tree', short: 'Decision tree', title: 'Decision tree', color: 'orange', steps: STEPS.tree, pick: PICK.tree,
         def: 'A <b>decision tree</b> asks one yes-or-no question after another, each about one measurement, until it reaches an answer.',
@@ -331,13 +439,38 @@
         set: S.boost, run: 'Normal', watch: 'One stump is added per round, and the boundary becomes a staircase. Choose Random forest or Gradient boosting under Method, then press Train.',
         ask: ['Why does each tree of a forest see different points?', () => 'If all trees saw the same points and measurements, they would be the same tree, and averaging would change nothing. The random draws make them differ, so their mistakes partly cancel.'] },
 
-      { id: 'svm', short: 'Support vector machine', title: 'Support vector machine (SVM)', color: 'rose', steps: STEPS.svm, pick: PICK.svm,
+      { id: 'fit', work: WORK.fit, scn: ['tree', 'rounds'], short: 'Overfitting', title: 'Too simple, too complex', color: 'rose',
+        def: '<b>Overfitting</b> means learning the noise of the training points by heart. <b>Underfitting</b> is the opposite: too simple to see the pattern.',
+        idea: 'The two classes overlap here, so nobody can be right everywhere. A deep tree still gets every training point right, by cutting a private box around the noisy ones. New points do not follow those boxes.',
+        film: () => { const a = Object.assign(SC('tree', 0), { a_maxDepth: 1 }), b = SC('tree', 1), c = SC('tree', 0), t = s => { const r = onNew(s); return `training ${N(pc(r.train))}, new points ${N(pc(r.test))}`; }; return [
+          [seen(a), `<b>Depth 1.</b> One cut: ${t(a)}.`], [seen(b), `<b>Depth 3.</b> A few large boxes: ${t(b)}.`], [seen(c), `<b>Depth 12.</b> ${fit(c).leaves} boxes, some for one point: ${t(c)}.`],
+          [curve2('tree', { x: 'maximum depth', y: 'right', y0: 0.6, y1: 1, xt: [1, 3, 6, 9, 12], yt: [[0.6, '60%'], [0.8, '80%'], [1, '100%']], tr: 'train', te: 'test', a: [7.6, 0.93], b: [2.6, 0.655] }), '<b>The two curves.</b> Training keeps rising with the depth. New points stop getting better early, and the gap between the curves grows.']]; },
+        facts: () => { const r = [1, 10, 150].map(x => at_('rounds', x)), fo = onNew(SC('tree', 2)), d = onNew(SC('tree', 0)); return [['Limit it', 'a smaller depth, more points per leaf, fewer rounds, a stronger penalty: all of them keep a model simple'],
+          ['Average it', `100 deep trees, each on its own random draw, get ${N(pc(fo.test))} on new points; a single one gets ${N(pc(d.test))}.`, 'g'],
+          ['Stop early', `In gradient boosting every round repairs mistakes, and in the end it repairs noise. The scenario “Boosting rounds” shows the log loss on new points: ${r.map((q, i) => `${N(f(q.loss))} after ${[1, 10, 150][i]} round${i ? 's' : ''}`).join(', ')}.`],
+          ['Bad sign', 'the training score is far better than the score on new points', 'b']]; },
+        set: scn('tree', 0), run: 'Normal', watch: 'The scenario “Deep tree” is open. Watch the boxes get smaller and smaller, then click the two fixes above. The chart below the picture shows where each version stands.',
+        ask: ['Why does the lab use 1,000 new points and not only the test points?', () => { const n = data(SC('tree', 0)).te.length; return `With ${n} test points, one point more or less changes the accuracy by ${N(pc(1 / n))}, so luck can turn the order around. New points are free here because the lab makes up the data. In a real project they are not, and cross-validation is the way out: every point serves as a test point once.`; }] },
+
+      { id: 'svm', scn: ['C', 'gamma'], short: 'Support vector machine', title: 'Support vector machine (SVM)', color: 'rose', steps: STEPS.svm, pick: PICK.svm,
         def: 'A <b>support vector machine</b> looks for a boundary with a wide street between the classes and few points in it. Only the points at the edge of the street, in it, or on the wrong side decide where it goes.',
         idea: 'A wide street, called the <b>margin</b>, leaves room for new points. If a straight street does not fit, a <b>kernel</b> lets it bend.',
         sym: '\\(f(x)\\) is the score, and \\(f=0\\) is the boundary. \\(\\lVert x_i-x\\rVert\\) is the distance between two places. Here \\(y_i\\) is +1 for class B and −1 for class A. This kernel is the <b>radial basis function (RBF)</b>; the linear kernel keeps the street straight, and the polynomial one gives smooth curves. The score is not a probability, so the lab shows no log loss.',
         choose: 'the <b>kernel</b>; <b>C</b>, the price of points in the street or on the wrong side; <b>γ</b>, how fast similarity fades', good: 'clear or curved boundaries with few points; many columns', bad: 'very large tables (slow); it gives scores, not probabilities',
-        set: S.svm, run: 'Normal', watch: 'The solver changes two weights α at a time, and the ringed support vectors settle. Then raise γ to 100: the street breaks into islands.',
+        set: S.svm, run: 'Normal', watch: 'The solver changes two weights α at a time, and the ringed support vectors settle. Then click “Too large: 1000” in the bar above, or open the scenario “SVM kernel width” and compare its three pictures.',
         ask: ['What happens if you erase a point that is not a support vector?', () => 'Nothing: its α is 0, so it adds nothing to any score, and the best street stays the same. Try it: choose Erase under “Clicking the plane” and click a filled point without a ring.'] },
+
+      { id: 'rare', work: WORK.rare, scn: ['rare'], short: 'A rare class', title: 'When one class is rare', color: 'green',
+        def: 'A dataset is <b>imbalanced</b> when one class has far fewer points than the other, like faulty parts among good ones. <b>Class weights</b> make each rare point count more in training.',
+        idea: 'One point in ten is of class B. A lazy model that always answers A is right nine times out of ten, and useless. So look at each class on its own: how many of its points are found?',
+        film: () => { const a = SC('rare', 0), b = SC('rare', 1), t = s => { const r = onNew(s); return `${N(pc(r.test))} right on new points, but it finds ${W(`${r.foundB} of ${r.nB}`)} points of ${cl(1)}`; }; return [
+          [seen(a, { r: 2.4 }), `<b>1. Equal weights.</b> The line gives almost the whole plane to ${cl(0)}: ${t(a)}.`], [seen(b, { r: 2.4 }), `<b>2. Balanced weights.</b> The line moves toward ${cl(0)}: ${t(b).replace(', but', ', and')}.`],
+          [RB, '<b>Side by side.</b> Right among all points, among A and among B. Version 2 has the lower accuracy. For finding class B it is the better model.']]; },
+        facts: () => { const s = SC('rare', 1), n = data(s).tr.length, c = [0, 1].map(k => count(s, k, 'tr')); return [['The weights', `Each class gets half of the total weight. With ${c[0]} ${cl(0)} and ${c[1]} ${cl(1)} in training, a point of B weighs ${W(`${n} / (2 · ${c[1]}) = ${f(n / (2 * c[1]))}`)} and a point of A ${W(`${n} / (2 · ${c[0]}) = ${f(n / (2 * c[0]))}`)}.`],
+          ['The price', `false alarms: ${W(`${onNew(s).nA - onNew(s).foundA} of ${onNew(s).nA}`)} new points of A are now called B, against ${onNew(SC('rare', 0)).nA - onNew(SC('rare', 0)).foundA} before`, 'b'],
+          ['Use it when', 'missing a rare case costs more than a false alarm', 'g'], ['Careful', 'the probabilities no longer say how common class B really is']]; },
+        set: scn('rare', 0), run: 'Slow', watch: 'The scenario “A rare class” is open. Most orange squares lie on the blue side. Click “Fix: class weights” above and compare the bars “A found” and “B found”.',
+        ask: ['Is an accuracy above 90% good here?', () => { const N_ = fresh(SC('rare', 0)), z = N_.y.filter(c => !c).length / N_.y.length; return `Compare it with the simplest rule. “Always A” gets ${N(pc(z))} on the same new points without looking at them. The model with equal weights gets ${NW(SC('rare', 0))}, so it has hardly learned more than that.`; }] },
 
       { id: 'choose', short: 'Judge and choose', title: 'Is it good, and which method?', color: 'gold',
         def: '<b>Judging a classifier</b> means measuring how often it is right on points it has never seen. No method is best on every dataset, so try a few.',
@@ -354,14 +487,14 @@
         tree: { q: 'Can a straight line nearly separate the classes?', ways: [
           ['Yes', 'What matters to you?', [['Probabilities, clear weights', 'Logistic regression', 'blue'], ['Few points, cloud-shaped classes', 'LDA', 'purple'], ['A wide margin', 'Linear SVM', 'rose']]],
           ['No', 'What matters to you?', [['Rules a person can read', 'Decision tree', 'orange'], ['Smooth curves, few points', 'Kernel SVM or k-NN', 'rose'], ['A table with many columns', 'Forest, boosting', 'green']]]] },
-        own: '<b>On your own data:</b> press “Your data…” and choose the class column and two measurements. The lab puts them on one scale, which k-NN and SVM need. Hold out a test set first and put it away. Choose the method and its settings with <b>cross-validation</b>: split the other points into parts, let each part judge once, and average the scores (the lab does not do this for you). Keep a complex method only if it is clearly better there. Use the test set once, at the end. Then look at the mistakes: which points are they, and why? The plane shows only two columns, so a real project with more columns can do better than this picture.',
+        own: '<b>On your own data:</b> press “Your data…” and choose the class column and two measurements. The lab puts them on one scale, which k-NN and SVM need (lesson 5). Hold out a test set first and put it away. Choose the method and its settings with <b>cross-validation</b>: split the other points into parts, let each part judge once, and average the scores (the lab does not do this for you). Keep a complex method only if it is clearly better there. Use the test set once, at the end. Then look at the mistakes: which points are they, and why? The plane shows only two columns, so a real project with more columns can do better than this picture.',
         set: preset('moons', 'svm', null, { view: 'all' }), watch: 'All ten methods on the two moons (the SVM with its RBF kernel). The number in each corner is the test accuracy. Click a picture to open that method.',
         ask: ['On the two moons, is k-NN really better than the kernel SVM?', () => { const a = preset('moons', 'knn'), b = preset('moons', 'svm'), n = data(a).te.length, d = right(a, data(a).te) - right(b, data(b).te); return `You cannot tell. ${TE(a)} against ${TE(b)} is a difference of ${d} test point${Math.abs(d) === 1 ? '' : 's'} out of ${n}. Use more points, or average over many splits with cross-validation.`; }] }
     ],
     words: [
-      ['class (label)', 'the answer you want to predict: A, B or C in this lab'], ['model', 'the method after it has learned from the training points'], ['decision boundary', 'where the predicted class changes'], ['confidence shading', 'stronger color where the model is more sure'],
+      ['scenario', 'a ready-made case in the bar above the lab, with versions to compare'], ['new points', '1,000 fresh points of the same made-up shape. They score the versions of a scenario; training never sees them'], ['class (label)', 'the answer you want to predict: A, B or C in this lab'], ['model', 'the method after it has learned from the training points'], ['decision boundary', 'where the predicted class changes'], ['confidence shading', 'stronger color where the model is more sure'],
       ['held-out points', 'test points, drawn hollow; training never sees them'], ['misclassified', 'the model gives the wrong class'], ['noise', 'random scatter; the Noise slider moves the points off their shape'], ['overfitting', 'learning the noise of the training points: good in training, worse in the test'], ['underfitting', 'too simple to follow the shape: poor in both'],
-      ['feature φ', 'a number the model uses: a measurement, or one computed from it such as x₁²'], ['degree', 'the highest power among the features; also a setting of the polynomial kernel'], ['bias', 'the part of a score that does not depend on the point'], ['L2 penalty λ', 'a price on large weights, which keeps the boundary smooth'], ['sigmoid σ', 'the S-shaped curve from a score to a probability'], ['softmax', 'the same for one score per class: turns two or more scores into probabilities that add up to 1'], ['log-odds', 'ln(P(B) / P(A)); above 0 means B is more likely'], ['log loss', 'the mean of −ln of the probability of the true class; lower is better'], ['Newton step', 'one round of training that uses the slope and the curvature of the loss'],
+      ['feature φ', 'a number the model uses: a measurement, or one computed from it such as x₁²'], ['standardize', 'divide a measurement by its standard deviation, so that units do not matter'], ['class weights', 'how much a point counts in training. Balanced: every class has the same total weight'], ['degree', 'the highest power among the features; also a setting of the polynomial kernel'], ['bias', 'the part of a score that does not depend on the point'], ['L2 penalty λ', 'a price on large weights, which keeps the boundary smooth'], ['sigmoid σ', 'the S-shaped curve from a score to a probability'], ['softmax', 'the same for one score per class: turns two or more scores into probabilities that add up to 1'], ['log-odds', 'ln(P(B) / P(A)); above 0 means B is more likely'], ['log loss', 'the mean of −ln of the probability of the true class; lower is better'], ['Newton step', 'one round of training that uses the slope and the curvature of the loss'],
       ['Gaussian', 'the bell curve; in the plane, a cloud drawn as an ellipse'], ['covariance Σ', 'the spread and tilt of a cloud; log|Σ| (log det) measures its size'], ['Mahalanobis distance d²', 'the squared distance to a class mean, measured in the cloud’s own spread'], ['likelihood', 'how well a class explains the point: the height of its bell curve there'], ['log prior ratio', 'ln(prior of B / prior of A): the head start of the more common class'], ['conic', 'a circle, ellipse, parabola or hyperbola, the shapes a QDA boundary can take'], ['axis-aligned', 'not tilted: its sides or axes run straight across and straight up'], ['δ', 'the score of a class in LDA and QDA'], ['shrinkage r', 'pulls each QDA cloud toward a circle; helps with few points'],
       ['root, node, leaf', 'the first question, any question, and a final box of a tree'], ['Gini, entropy', 'two measures of how mixed a box is; 0 is pure'], ['split, threshold', 'one cut of a box, and the value where it cuts'], ['parent', 'the box before a cut'], ['minimum points per leaf', 'a cut is not allowed if it would leave a box with fewer training points than this'], ['features tried per split', 'how many measurements a tree of the forest may choose from at each cut'], ['bootstrap sample', 'as many points as the training set, drawn at random; some come twice, some not at all'], ['stump', 'a tree with a single cut'], ['round', 'one more tree in boosting'], ['residual', 'the true answer (0 or 1) minus the predicted probability'],
       ['support vectors (SV)', 'the points with α above 0; dashed rings are at the cap C'], ['margin', 'the street between the dashed lines f = −1 and f = 1'], ['kernel', 'a rule for how similar two places are'], ['penalty C', 'the price of points in the street or on the wrong side; a large C fits the training points more tightly'], ['kernel γ', 'how fast similarity fades with distance; a larger γ means a narrower reach'], ['SMO iteration', 'one step of the SVM solver, sequential minimal optimization, which changes two α at a time'], ['one-vs-one', 'with three classes, one SVM for each pair of classes; they vote'],
@@ -372,6 +505,7 @@
   const shown = [S.start, S.knn, S.bayes, S.svm, LIN], small = [S.bayes, mo('lda'), mo('qda'), mo('forest'), S.boost, mo('gboost')];
   T.warm = shown.map(s => () => border(s, 54)).concat(() => border(S.boost, 100), [0, 1].map(k => () => border(S.logreg, 54, k)), small.map(s => () => mini(s, '')), Object.keys(STEPS).map(k => () => STEPS[k]()), Object.keys(PICK).map(k => () => PICK[k]()), BOOST,
     Object.keys(SHAPES).flatMap(d => ORDER.map(m => () => { const s = preset(d, m); border(s, 26); acc(s, 'te'); })));
-  T._check = { S, STEPS, PICK, BOOST, preset, data, fit, acc, lossOf, Q };   // for the tests
+  T.warm = T.warm.concat(['line', 'unit', 'clouds', 'tree', 'rounds', 'rare'].flatMap(k => A.scenario(k).variants.map((_, i) => () => { const s = SC(k, i); border(s, 80); onNew(s); })), ['line', 'tree', 'rounds'].map(k => () => sweep(k)), UQ, SQ, T.lessons.filter(l => l.film).map(l => () => l.film()), Object.values(WORK));
+  T._check = { SC, scn, onNew, WORK, UQ, SQ, sweep, S, STEPS, PICK, BOOST, preset, data, fit, acc, lossOf, Q };   // for the tests
   (window.PG_TUT = window.PG_TUT || {}).classify = T;
 })();

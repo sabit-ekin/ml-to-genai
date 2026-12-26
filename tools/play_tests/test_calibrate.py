@@ -200,3 +200,135 @@ def test_your_tables(js):
     assert r["dp"] and r["dn"] == 100 and 0.75 < r["dcov"] <= 1, r
     assert "error" in js("out = A.prepareB([1, 2, 3], [1, 2, 3], false)")
     assert "error" in js("out = A.prepareB([...Array(50)].map(() => 4), [...Array(50)].map((_, i) => i), false)")
+
+
+# ---------- scenarios: what every "watch" and "see" text claims, for the lab's own data (0) and six other draws ----------
+DRAWS = range(7)
+
+
+def test_scenario_table_and_links(js):
+    r = js("""
+      out = A.SCENARIOS.map(s => ({ key: s.key, n: s.variants.length, keys: s.keys,
+        diff: s.variants.map((v, i) => Object.keys(A.scenarioSet(s, i)).filter(k => !(k in s.set) && !s.keys.includes(k))),
+        back: s.variants.map((v, i) => { const o = A.scenarioSet(s, i), f = A.full(o), g = Object.assign({}, A.DEF, s.set, v.set); return JSON.stringify(f) === JSON.stringify(g); }) }))""")
+    assert [s["key"] for s in r] == ["sure", "lean", "odd", "few", "lazy", "bins", "npts", "width", "drift"]
+    for s in r:
+        assert 2 <= s["n"] <= 4 and all(not d for d in s["diff"]) and all(s["back"]), s
+
+
+def part_a(js, key, draws=DRAWS):
+    return js(f"""const s = A.scenario('{key}');
+      out = {list(draws)}.map(ds => s.variants.map((v, i) => {{ const f = Object.assign(A.full(A.scenarioSet(s, i)), {{ ds }}), m = A.measure(f), D = A.drawA(f.d, f.nv, ds), raw = A.metrics(D.T.z.map(A.sig), D.T.y, 10, 'width');
+        const tru = A.GRID.map(p => A.truth(f.d, p)), g = A.mapper(f.ma, A.fitAll(D.V, f.T)), b = A.metrics(D.T.z.map(g), D.T.y, f.M, f.bn).bins.filter(b => b.n);
+        return {{ ece: m.ece, ll: m.ll, acc: m.acc, T: m.T, map: [...m.map], rawll: raw.logloss, far: tru.reduce((a, t, j) => a + Math.abs(t - m.map[j]), 0) / 99, bins: b.map(q => [q.conf, q.frac, q.n]) }}; }}))""")
+
+
+def test_scenario_too_sure(js):
+    for raw, fit, soft in part_a(js, "sure"):
+        left, right = [b for b in raw["bins"] if b[0] < 0.4], [b for b in raw["bins"] if b[0] > 0.7]
+        assert all(f > c for c, f, _ in left) and all(f < c for c, f, _ in right)      # more often on the left, less on the right
+        assert fit["ece"] < 0.045 < 0.09 < min(raw["ece"], soft["ece"]) and fit["ll"] < min(raw["ll"], soft["ll"])
+        assert raw["acc"] == fit["acc"] == soft["acc"]
+        inner = sum(n for c, _, n in soft["bins"] if 0.2 <= c <= 0.8) / 2000           # the promises crowd around 0.5
+        assert inner > 0.99 and inner > sum(n for c, _, n in raw["bins"] if 0.2 <= c <= 0.8) / 2000 + 0.3
+        assert all(f < c for c, f, n in soft["bins"] if c < 0.4 and n > 100) and all(f > c for c, f, n in soft["bins"] if c > 0.6 and n > 100)
+
+
+def test_scenario_leans_to_one_class(js):
+    for raw, temp, platt in part_a(js, "lean"):
+        assert sum(f < c for c, f, _ in raw["bins"]) >= 7                              # most of the ten bars are below
+        assert abs(temp["map"][49] - 0.5) < 1e-9 and platt["map"][49] < 0.4            # only Platt moves the middle
+        assert platt["ece"] < 0.06 < 0.14 < temp["ece"] < raw["ece"] and platt["acc"] > temp["acc"] + 0.02
+
+
+def test_scenario_odd_shape(js):
+    lowest = js("out = A.truth('warp', 0)")
+    assert lowest == 0.1
+    for temp, platt, iso in part_a(js, "odd"):
+        assert iso["far"] < platt["far"] < temp["far"] and temp["far"] > 3 * platt["far"]   # distance to the green line
+        assert iso["ece"] < platt["ece"] < temp["ece"]
+        assert platt["map"][0] < 0.05
+
+
+def test_scenario_few_examples(js):
+    for iso, temp, many in part_a(js, "few"):
+        assert iso["ll"] > iso["rawll"] > temp["ll"] and many["ll"] < many["rawll"]
+
+
+def test_scenario_honest_but_useless(js):
+    for raw, fit, base in part_a(js, "lazy"):
+        assert 0.68 < raw["acc"] < 0.72 and len(base["bins"]) == 1
+        assert base["ece"] < 0.06 < raw["ece"] and base["ll"] > raw["ll"] > fit["ll"] and fit["ece"] < 0.045
+
+
+def test_scenario_bins(js):
+    rows = part_a(js, "bins")
+    for m3, m10, m25 in rows:
+        assert m3["ll"] == m10["ll"] == m25["ll"] and m3["acc"] == m25["acc"]
+        assert m25["ece"] > m10["ece"] and m25["ece"] > m3["ece"]
+        assert m3["ece"] < 0.03
+
+
+def part_b(js, key):
+    return js(f"""const s = A.scenario('{key}');
+      out = {list(DRAWS)}.map(q => s.variants.map((v, i) => {{ const m = A.measure(A.full(A.scenarioSet(s, i)), 200 * q); return {{ cov: m.cov, lo: m.lo, hi: m.hi, inf: !isFinite(m.width), width: isFinite(m.width) ? m.width : 0, L: m.covL, R: m.covR, q: isFinite(m.q) ? m.q : -1 }}; }}))""")
+
+
+def test_scenario_how_many_points(js):
+    for n5, n20, n200 in part_b(js, "npts"):
+        assert n5["inf"] and n5["cov"] == 1
+        assert abs(n20["cov"] - 19 / 21) < 0.012 and abs(n200["cov"] - 181 / 201) < 0.008
+        assert n20["lo"] <= 0.81 and n20["hi"] >= 0.97                                 # one band can hold 80% or 98%
+        assert n20["hi"] - n20["lo"] > 1.6 * (n200["hi"] - n200["lo"])
+
+
+def test_scenario_one_width_or_two(js):
+    for same, scaled in part_b(js, "width"):
+        assert abs(same["cov"] - 0.9) < 0.01 and abs(scaled["cov"] - 0.9) < 0.01
+        assert same["L"] > 0.97 and same["R"] < 0.83                                   # nearly all misses are in the right half
+        assert (1 - same["R"]) / ((1 - same["R"]) + (1 - same["L"])) > 0.9
+        assert 0.87 < scaled["L"] < 0.93 and 0.87 < scaled["R"] < 0.93 and scaled["width"] < same["width"]
+
+
+def test_scenario_data_change(js):
+    for same, new, again in part_b(js, "drift"):
+        assert abs(same["cov"] - 0.9) < 0.01 and 0.77 < new["cov"] < 0.82 and abs(again["cov"] - 0.9) < 0.01
+        assert new["q"] == same["q"] and again["width"] > 1.2 * same["width"]
+    r = js("""const s = [0, 1, 2].map(d => A.secSplit(200, 3, d)), old = A.secSplit(200, 3);
+      out = { n: s.map(q => [q.cal.X.length, q.test.X.length]), cal: s.map(q => Math.min(...q.cal.X)), test: s.map(q => Math.min(...q.test.X)), same: JSON.stringify(s[0]) === JSON.stringify(old), keep: JSON.stringify(s[1].cal) === JSON.stringify(old.cal) }""")
+    assert r["n"] == [[200, 300]] * 3 and r["same"] and r["keep"]
+    assert r["cal"][0] < 1 and r["cal"][1] < 1 and r["cal"][2] > 6 and r["test"][1] > 6 and r["test"][2] > 6
+
+
+def test_measure_matches_numpy(js):
+    """The numbers of a version, from the raw data with NumPy, SciPy and scikit-learn only."""
+    d = js("const D = A.drawA('shift', 500, 2); out = { vz: [...D.V.z], vy: [...D.V.y], tz: [...D.T.z], ty: [...D.T.y], m: ['temp', 'platt', 'iso', 'base'].map(ma => { const r = A.measure(Object.assign(A.full({ d: 'shift', ds: 2, ma }))); return [r.ece, r.ll, r.acc]; }) }")
+    vz, vy, tz, ty = (np.array(d[k], float) for k in ("vz", "vy", "tz", "ty"))
+    T = minimize_scalar(lambda b: log_loss(vy, expit(vz * b)), bounds=(0.01, 10), method="bounded", options={"xatol": 1e-10}).x
+    P = LogisticRegression(C=1e10, tol=1e-10, max_iter=1000).fit(vz[:, None], vy)
+    I = IsotonicRegression(out_of_bounds="clip").fit(expit(vz), vy)
+    ref = [expit(tz * T), P.predict_proba(tz[:, None])[:, 1], I.predict(expit(tz)), np.full(len(tz), vy.mean())]
+    for p, (e, ll, acc) in zip(ref, d["m"]):
+        ece, _, L, _, _ = ref_metrics(p, ty, 10, "width")
+        assert abs(e - ece) < 1e-3 and abs(ll - L) < 1e-4 and abs(acc - np.mean((p >= 0.5) == ty)) < 1.1e-3
+
+
+def test_scenario_part_b_matches_numpy(js):
+    """Coverage of the same-width band after a change of the inputs, with NumPy only."""
+    r = js("""const mod = A.secModel(), sp = A.secSplit(200, 5, 1), m = A.runB(mod, sp, 0.1, 'abs');
+      out = { c: sp.cal.X.map((x, i) => [mod.mu(x), sp.cal.Y[i]]), t: sp.test.X.map((x, i) => [mod.mu(x), sp.test.Y[i]]), q: m.q, cov: m.cov }""")
+    c, t = np.array(r["c"]), np.array(r["t"])
+    q = np.sort(np.abs(c[:, 1] - c[:, 0]))[int(np.ceil(201 * 0.9)) - 1]
+    assert abs(q - r["q"]) < 1e-12 and abs(np.mean(np.abs(t[:, 1] - t[:, 0]) <= q) - r["cov"]) < 1e-12
+
+
+def test_lesson_numbers(js):
+    """The new lessons: how often isotonic from n rows is worse than no map, and the ECE of the true chances."""
+    r = js("""const T = A.makeA('under', 2000, A.TEST_SEED), raw = A.metrics(T.z.map(A.sig), T.y, 10).logloss;
+      const go = n => { let bad = 0, temp = 0; for (let s = 0; s < 20; s++) { const F = A.fitAll(A.makeA('under', n, A.VAL_SEED + 1000 * s)); bad += A.metrics(A.apply('iso', F, T.z), T.y, 10).logloss > raw; temp += A.metrics(A.apply('temp', F, T.z), T.y, 10).logloss < raw; } return [bad, temp]; };
+      const O = A.makeA('over', 2000, A.TEST_SEED), p = O.z.map(z => A.truth('over', A.sig(z)));
+      out = { a: go(50), b: go(2000), best: [3, 10, 25].map(M => A.metrics(p, O.y, M, 'width').ece), p: [...p], y: [...O.y] }""")
+    assert r["a"][0] == 20 and r["b"] == [0, 20] and r["a"][1] >= 15
+    for M, e in zip((3, 10, 25), r["best"]):
+        assert abs(ref_metrics(r["p"], r["y"], M, "width")[0] - e) < 1e-12
+    assert 0 < r["best"][0] < r["best"][1] < r["best"][2]

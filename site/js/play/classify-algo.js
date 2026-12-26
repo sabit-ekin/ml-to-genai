@@ -25,15 +25,17 @@
   }
   // minimizes (1/n) Σ cross-entropy + (λ/2) ||w||² (no penalty on the biases). Binary: one weight vector and σ;
   // K > 2: one vector per class and softmax (like scikit-learn's multinomial logistic regression).
+  // balance 'balanced': a point of class c counts n / (K n_c) times, so every class has the same total weight
   function fitLogistic(X, y, K, p) {
     const d = p.degree || 1, lam = Math.max(p.lambda == null ? 1e-3 : p.lambda, 1e-6), F = X.map(x => polyFeatures(x, d)), n = X.length, m = F[0].length;
+    const nc = counts(y, K), sw = p.balance === 'balanced' ? y.map(c => n / (K * nc[c])) : null;
     const C = K === 2 ? 1 : K, D = m + 1, P = C * D;   // parameters: per output [w_1..w_m, b]
     let th = zeros(P);
     const phi = i => F[i].concat([1]);
     const scores = (t, f) => { const s = []; for (let c = 0; c < C; c++) s.push(dot(t.slice(c * D, c * D + D), f)); return s; };
     const loss = t => {
       let L = 0;
-      for (let i = 0; i < n; i++) { const s = scores(t, phi(i)); if (K === 2) { const z = s[0]; L += y[i] ? Math.log1p(Math.exp(-Math.abs(z))) + Math.max(0, -z) : Math.log1p(Math.exp(-Math.abs(z))) + Math.max(0, z); } else L += logsumexp(s) - s[y[i]]; }
+      for (let i = 0; i < n; i++) { const s = scores(t, phi(i)), u = sw ? sw[i] : 1; if (K === 2) { const z = s[0]; L += u * (y[i] ? Math.log1p(Math.exp(-Math.abs(z))) + Math.max(0, -z) : Math.log1p(Math.exp(-Math.abs(z))) + Math.max(0, z)); } else L += u * (logsumexp(s) - s[y[i]]); }
       let R = 0; for (let c = 0; c < C; c++) for (let j = 0; j < m; j++) R += t[c * D + j] ** 2;
       return L / n + 0.5 * lam * R;
     };
@@ -43,12 +45,12 @@
     for (; it < maxIt; it++) {
       const g = zeros(P), H = zeros(P, P);
       for (let i = 0; i < n; i++) {
-        const f = phi(i), s = scores(th, f), pr = K === 2 ? [sigmoid(s[0])] : softmax(s);
+        const f = phi(i), s = scores(th, f), pr = K === 2 ? [sigmoid(s[0])] : softmax(s), u = sw ? sw[i] : 1;
         for (let c = 0; c < C; c++) {
-          const r = pr[c] - (K === 2 ? y[i] : (y[i] === c ? 1 : 0));
+          const r = u * (pr[c] - (K === 2 ? y[i] : (y[i] === c ? 1 : 0)));
           for (let a = 0; a < D; a++) g[c * D + a] += r * f[a] / n;
           for (let c2 = 0; c2 < C; c2++) {
-            const w = K === 2 ? pr[0] * (1 - pr[0]) : pr[c] * ((c === c2 ? 1 : 0) - pr[c2]);
+            const w = u * (K === 2 ? pr[0] * (1 - pr[0]) : pr[c] * ((c === c2 ? 1 : 0) - pr[c2]));
             if (w === 0) continue;
             for (let a = 0; a < D; a++) for (let b = 0; b < D; b++) H[c * D + a][c2 * D + b] += w * f[a] * f[b] / n;
           }
@@ -66,7 +68,7 @@
     const W = [], b = [];
     for (let c = 0; c < C; c++) { W.push(th.slice(c * D, c * D + m)); b.push(th[c * D + m]); }
     const model = {
-      kind: 'logreg', K, degree: d, lambda: lam, W, b, iters: it, loss: Lcur, names: polyNames(d),
+      kind: 'logreg', K, degree: d, lambda: lam, balance: sw ? 'balanced' : 'none', W, b, iters: it, loss: Lcur, names: polyNames(d),
       proba(x) { const f = polyFeatures(x, d), s = W.map((w, c) => dot(w, f) + b[c]); return K === 2 ? [1 - sigmoid(s[0]), sigmoid(s[0])] : softmax(s); },
       explain(x) { const f = polyFeatures(x, d), z = W.map((w, c) => dot(w, f) + b[c]); return { features: f, z, proba: model.proba(x), terms: W.map(w => w.map((v, j) => v * f[j])) }; }
     };
@@ -74,12 +76,16 @@
   }
 
   /* ---------- k-nearest neighbors ---------- */
+  // p.unit: 'mm' = x₁ is written in units ten times smaller (its numbers are ten times larger), 'std' = both features divided by
+  // their standard deviation over the training points. unit = the factors on (x₁, x₂); the plane is drawn in the old units.
   function fitKNN(X, y, K, p) {
-    const k = Math.min(p.k || 5, X.length), metric = p.metric || 'euclid', weights = p.weights || 'uniform';
-    const dist = metric === 'manhattan' ? (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) : (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    const k = Math.min(p.k || 5, X.length), metric = p.metric || 'euclid', weights = p.weights || 'uniform', big = p.unit === 'mm' ? 10 : 1;
+    const sd = j => { const m = X.reduce((s, x) => s + x[j], 0) / X.length; return Math.sqrt(X.reduce((s, x) => s + (x[j] - m) ** 2, 0) / X.length) || 1; };
+    const unit = p.unit === 'std' ? [1 / sd(0), 1 / sd(1)] : [big, 1], [u0, u1] = unit;
+    const dist = metric === 'manhattan' ? (a, b) => u0 * Math.abs(a[0] - b[0]) + u1 * Math.abs(a[1] - b[1]) : (a, b) => Math.hypot(u0 * (a[0] - b[0]), u1 * (a[1] - b[1]));
     const neighbors = x => X.map((xi, i) => ({ i, d: dist(x, xi) })).sort((a, b) => a.d - b.d || a.i - b.i).slice(0, k);
     const model = {
-      kind: 'knn', K, k, metric, weights,
+      kind: 'knn', K, k, metric, weights, unit, units: p.unit || 'same',
       neighbors,
       proba(x) { const nb = neighbors(x), v = zeros(K); let s = 0; for (const t of nb) { const w = weights === 'distance' ? (t.d === 0 ? 1e12 : 1 / t.d) : 1; v[y[t.i]] += w; s += w; } return v.map(q => q / s); },
       explain(x) { const nb = neighbors(x); return { neighbors: nb.map(t => ({ i: t.i, d: t.d, c: y[t.i], w: weights === 'distance' ? (t.d === 0 ? Infinity : 1 / t.d) : 1 })), proba: model.proba(x) }; }
@@ -431,5 +437,101 @@
     return { total, unit: STEP[m.kind], first: m.kind === 'forest' || m.kind === 'ada' ? 1 : 0 };
   }
 
-  return { MODELS, predict, accuracy, logLoss, trainSteps, firstSplits, polyFeatures, polyNames, growTree, leafOf, treeRects, smo, kernelFn, gini, entropy, oneHot };
+  /* ---------- the lab's settings as link parameters: the page, the tutorial and the tests build the same runs ---------- */
+  // the default settings of each method (the page writes them as a_<name>)
+  const HPDEF = {
+    logreg: { degree: 1, lambda: 0.001, balance: 'none' }, knn: { k: 7, weights: 'uniform', metric: 'euclid', unit: 'same' }, gnb: {}, lda: {}, qda: { reg: 0.01 },
+    tree: { maxDepth: 4, minLeaf: 1, criterion: 'gini' }, forest: { trees: 25, maxDepth: 6, maxFeatures: '1' }, ada: { rounds: 30, lr: 1, depth: 1 },
+    gboost: { rounds: 40, lr: 0.3, depth: 2 }, svm: { kernel: 'rbf', C: 1, gamma: 4, degree: 3 }
+  };
+  // points of a made-up shape. share = percent of class B (two classes only; 50 = both classes alike): the same shape, with
+  // more points of A and only the first few of B, n points in all
+  function makeData(o) {
+    const n = +o.n, share = o.share == null || o.share === '' ? 50 : +o.share;
+    const D = M.data2d(o.d, { n: share < 50 ? 2 * (n - Math.round(n * share / 100)) : n, noise: +o.noise, seed: +o.seed });
+    if (share >= 50 || D.k > 2) return share < 50 ? M.data2d(o.d, { n, noise: +o.noise, seed: +o.seed }) : D;
+    let left = Math.round(n * share / 100);
+    const keep = D.y.map(c => c === 0 || left-- > 0);
+    return { X: D.X.filter((_, i) => keep[i]), y: D.y.filter((_, i) => keep[i]), k: D.k };
+  }
+  // the held-out points: each point is a test point with a chance of 30%
+  const splitTest = (n, seed, hold) => { const r = rng(seed * 31 + 7); return Array.from({ length: n }, () => !!hold && r() < 0.3); };
+  const fitParams = (m, p) => { const q = Object.assign({}, p); if (m === 'forest' && q.maxFeatures != null) q.maxFeatures = +q.maxFeatures; return q; };
+  function fromLink(o) {
+    const D = makeData(o), test = splitTest(D.X.length, +o.seed, !!+o.hold), all = D.X.map((_, i) => i), tr = all.filter(i => !test[i]), te = all.filter(i => test[i]), hp = {};
+    Object.keys(HPDEF[o.m]).forEach(k => { const d = HPDEF[o.m][k], v = o['a_' + k]; hp[k] = v == null ? d : typeof d === 'number' ? +v : v; });
+    const at = ids => [ids.map(i => D.X[i]), ids.map(i => D.y[i])], [Xt, Yt] = at(tr), m = MODELS[o.m].fit(Xt, Yt, D.k, fitParams(o.m, hp));
+    return { D, test, tr, te, hp, m, scores: scoresOf(m, Xt, Yt, ...at(te)) };
+  }
+  // accuracy on both parts, and the share of the class-B points of the test part that are found (the recall of B)
+  function scoresOf(m, Xt, Yt, Xv, Yv) {
+    const b = Xv.filter((_, i) => Yv[i] === 1), a = Xv.filter((_, i) => Yv[i] === 0), found = (P, c) => P.filter(x => predict(m, x) === c).length;
+    return { train: accuracy(m, Xt, Yt), test: accuracy(m, Xv, Yv), lossT: logLoss(m, Xt, Yt), loss: logLoss(m, Xv, Yv), nB: b.length, foundB: found(b, 1), nA: a.length, foundA: found(a, 0) };
+  }
+
+  /* ---------- scenarios: ready-made cases for the bar above the lab, the tutorial and the tests ---------- */
+  const SCN_DEF = { d: 'moons', n: 120, noise: 0.5, seed: 1, share: '', hold: 1 };
+  // by: what the small line under a version shows: 'acc' (default, right on new points), 'loss', or 'rare' (class B found).
+  // sweep: [setting of the method in set.m, its values, name, log scale]: the curve beside the versions
+  const SCENARIOS = [
+    { key: 'line', name: 'Straight line', color: 'blue', notes: '4.3', set: { d: 'circles', noise: 0.3, m: 'logreg' }, sweep: ['degree', [1, 2, 3, 4, 5, 6], 'polynomial degree'],
+      watch: 'One class surrounds the other. Logistic regression draws a straight line, and no straight line can close a ring.',
+      variants: [{ key: 'one', name: 'Fails: degree 1', set: {}, see: 'The line cuts through both classes. On new points it is not much better than tossing a coin.' },
+        { key: 'two', name: 'Fix: degree 2', set: { a_degree: 2 }, see: 'With x₁², x₁x₂ and x₂² as extra measurements, the same method can draw a closed curve.' },
+        { key: 'knn', name: 'Fix: k-NN', set: { m: 'knn' }, see: 'Another way out: k-nearest neighbors has no fixed shape, so it follows the ring by itself.' }] },
+    { key: 'k', name: 'Choosing k', color: 'teal', notes: '4.7', set: { m: 'knn' }, sweep: ['k', [1, 3, 5, 7, 9, 11, 15, 19, 23, 27, 31, 35, 41], 'neighbors k'],
+      watch: 'k-nearest neighbors (k-NN) lets the k closest training points vote. The curve shows what k does to the training points and to new points.',
+      variants: [{ key: 'one', name: 'Too small: k = 1', set: { a_k: 1 }, see: 'Every training point decides alone, so noisy points make islands. Training is perfect, new points are not.' },
+        { key: 'good', name: 'Good: k = 7', set: { a_k: 7 }, see: 'Seven votes cancel most of the noise, and the boundary still follows the moons.' },
+        { key: 'big', name: 'Too large: k = 41', set: { a_k: 41 }, see: 'Almost half of the training points vote everywhere, so the tips of the moons are outvoted.' }] },
+    { key: 'unit', name: 'Units', color: 'gold', notes: '4.7', set: { d: 'circles', noise: 0.3, m: 'knn' },
+      watch: 'k-NN compares distances. Here the numbers of x₁ are ten times larger, as after a change from centimeters to millimeters. Click a place on the plane to see its neighbors.',
+      variants: [{ key: 'mm', name: 'Breaks: x₁ × 10', set: { a_unit: 'mm' }, see: 'x₁ decides almost alone: the neighbors lie in a narrow upright strip, and the ring breaks up.' },
+        { key: 'std', name: 'Fix: standardize', set: { a_unit: 'std' }, see: 'Each measurement is divided by its own standard deviation, so both count alike, whatever the units.' },
+        { key: 'tree', name: 'No problem: a tree', set: { m: 'tree' }, see: 'A tree cuts one measurement at a time and only asks “larger or smaller?”, so units do not matter to it.' }] },
+    { key: 'tree', name: 'Deep tree', color: 'orange', notes: '4.8', set: { d: 'overlap', noise: 0.3, seed: 3, m: 'tree' }, sweep: ['maxDepth', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], 'maximum depth'],
+      watch: 'The two classes overlap, so nobody can be right everywhere. Compare the training accuracy with the accuracy on new points.',
+      variants: [{ key: 'deep', name: 'Overfits: depth 12', set: { a_maxDepth: 12 }, see: 'The tree cuts until every box is pure. It learns single noisy points by heart.' },
+        { key: 'cut', name: 'Fix: depth 3', set: { a_maxDepth: 3 }, see: 'Three questions at most: it is worse on the training points and usually better on new ones.' },
+        { key: 'forest', name: 'Fix: 100 trees', set: { m: 'forest', a_trees: 100, a_maxDepth: 12 }, see: 'A random forest averages 100 deep trees. Their mistakes differ, so they partly cancel.' }] },
+    { key: 'rounds', name: 'Boosting rounds', color: 'green', notes: '4.9', by: 'loss', set: { d: 'overlap', noise: 0.3, m: 'gboost' }, sweep: ['rounds', [1, 2, 3, 5, 7, 10, 15, 20, 30, 50, 75, 100, 150], 'boosting rounds', true],
+      watch: 'Every round adds one small tree that repairs mistakes. The log loss counts how sure the model was: a confident mistake costs a lot, and lower is better.',
+      variants: [{ key: 'few', name: 'Too few: 1', set: { a_rounds: 1 }, see: 'One small tree with a small say. The colors are pale: the model is unsure everywhere.' },
+        { key: 'good', name: 'Good: 10', set: { a_rounds: 10 }, see: 'Close to the lowest log loss on new points. Stopping here is called early stopping.' },
+        { key: 'many', name: 'Too many: 150', set: { a_rounds: 150 }, see: 'The trees now repair noise. The model is very sure, also where it is wrong.' }] },
+    { key: 'clouds', name: 'Class clouds', color: 'purple', notes: '4.11', set: { d: 'xor', noise: 0.3, seed: 18, m: 'gnb' },
+      watch: 'Three methods draw one bell-shaped cloud per class. Here each class sits in two opposite corners, so its cloud has to be long and tilted.',
+      variants: [{ key: 'gnb', name: 'Fails: naive Bayes', set: {}, see: 'Its clouds cannot tilt. Both classes get almost the same round cloud in the middle.' },
+        { key: 'lda', name: 'Fails: LDA', set: { m: 'lda' }, see: 'Linear discriminant analysis gives both classes one common shape, so its boundary is a straight line.' },
+        { key: 'qda', name: 'Fix: QDA', set: { m: 'qda' }, see: 'Quadratic discriminant analysis gives each class its own tilt, and the clouds cross.' }] },
+    { key: 'C', name: 'SVM penalty C', color: 'rose', notes: '4.10', set: { m: 'svm' }, sweep: ['C', [0.01, 0.032, 0.1, 0.32, 1, 3.2, 10, 32, 100, 320, 1000], 'penalty C', true],
+      watch: 'A support vector machine (SVM) wants a wide street between the classes. C is the price of every point in the street or on the wrong side.',
+      variants: [{ key: 'low', name: 'Too small: 0.01', set: { a_C: 0.01 }, see: 'Mistakes cost next to nothing, so the machine hardly tries. Almost every point is a support vector.' },
+        { key: 'good', name: 'Good: 1', set: { a_C: 1 }, see: 'A wide street that ignores a few noisy points.' },
+        { key: 'high', name: 'Too large: 1000', set: { a_C: 1000 }, see: 'Every mistake is very expensive, so the boundary bends around single points.' }] },
+    { key: 'gamma', name: 'SVM kernel width', color: 'slate', notes: '4.10', set: { m: 'svm' }, sweep: ['gamma', [0.1, 0.2, 0.4, 0.71, 1.3, 2.2, 4, 7.1, 13, 22, 40, 71, 100], 'kernel γ', true],
+      watch: 'γ says how fast the influence of a training point fades with distance. A large γ means a short reach.',
+      variants: [{ key: 'low', name: 'Too small: 0.1', set: { a_gamma: 0.1 }, see: 'Every point reaches across the whole plane, so the boundary is almost a straight line.' },
+        { key: 'good', name: 'Good: 4', set: { a_gamma: 4 }, see: 'The reach fits the size of the moons.' },
+        { key: 'high', name: 'Too large: 100', set: { a_gamma: 100 }, see: 'Each point only colors its own surroundings. The rest of the plane is a pale guess.' }] },
+    { key: 'rare', name: 'A rare class', color: 'green', notes: '4.14', by: 'rare', set: { d: 'overlap', n: 300, noise: 0.3, seed: 20, share: 10, m: 'logreg' },
+      watch: 'Only one point in ten is of class B. A model that nearly always says A has a high accuracy, and misses most of what you are looking for.',
+      variants: [{ key: 'plain', name: 'Misses class B', set: {}, see: 'All points weigh the same, so the many points of A push the line far into class B.' },
+        { key: 'bal', name: 'Fix: class weights', set: { a_balance: 'balanced' }, see: 'Each point of B now weighs roughly ten times as much. Far more of B is found, at the price of false alarms in A.' }] }
+  ];
+  const scenario = key => SCENARIOS.find(s => s.key === key) || null;
+  // the full settings of version i, as link parameters: the data, the method and all settings of that method
+  function scenarioSet(s, i) {
+    const o = Object.assign({}, SCN_DEF, s.set, s.variants[i].set), out = {};
+    Object.keys(o).forEach(k => { if (!k.startsWith('a_') && o[k] !== '') out[k] = o[k]; });
+    Object.entries(HPDEF[o.m]).forEach(([k, d]) => { out['a_' + k] = o['a_' + k] == null ? d : o['a_' + k]; });
+    return out;
+  }
+  const hpOf = o => Object.fromEntries(Object.keys(HPDEF[o.m]).map(k => [k, o['a_' + k]]));
+  // 1,000 new points of the same made-up shape: a far steadier score than some 36 held-out points (only made-up data allow this)
+  const fresh = o => makeData(Object.assign({}, o, { n: 1000, seed: +o.seed + 5000 }));
+  // the method of a scenario with one setting changed, scored on the training points and on new points
+  const sweepAt = (s, x, Xt, Yt, K, N) => { const o = scenarioSet(s, 0), m = MODELS[s.set.m].fit(Xt, Yt, K, fitParams(s.set.m, Object.assign(hpOf(Object.assign(o, { m: s.set.m })), { [s.sweep[0]]: x }))); return Object.assign({ x }, scoresOf(m, Xt, Yt, N.X, N.y)); };
+
+  return { SCN_DEF, SCENARIOS, scenario, scenarioSet, hpOf, fresh, sweepAt, HPDEF, makeData, splitTest, fitParams, fromLink, scoresOf, MODELS, predict, accuracy, logLoss, trainSteps, firstSplits, polyFeatures, polyNames, growTree, leafOf, treeRects, smo, kernelFn, gini, entropy, oneHot };
 });

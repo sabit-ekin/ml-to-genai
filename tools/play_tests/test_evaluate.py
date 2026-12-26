@@ -277,3 +277,118 @@ def test_your_tables(js):
     assert "error" in js(f"out = A.prepareA({ok} i % 2), {ok} 4))") and "error" in js("out = A.prepareA([0, 1], [1, 2])")
     r = js(f"out = A.prepareA({ok} i < 15 ? 7 : 2), {ok} i))")
     assert r["y"][0] == 1 and any("counts as positive" in n for n in r["notes"]) and any("below 0.5" in n for n in r["notes"]), r
+
+
+# ---------------- the scenarios ----------------
+SEEDS = "[0, 1, 2, 3, 4, 5, 6]"      # 0: the seed the scenario opens with
+
+
+def versions(js, key):
+    """measure() of every version, for the scenario's own seed and six others"""
+    return js(f"""const s = A.scenario('{key}'), sd = {{ A: 'sa', B: 'sd', C: 'sc' }};
+      out = {SEEDS}.map(q => s.variants.map((v, i) => {{ const f = A.full(A.scenarioSet(s, i)); if (q) {{ f[sd[f.p]] = q; f.bs = q; }} return A.measure(f); }}))""")
+
+
+def test_scenario_table(js):
+    r = js("""out = { list: A.SCENARIOS.map(s => ({ key: s.key, n: s.variants.length, watch: s.watch, see: s.variants.map(v => v.see), notes: s.notes, bad: s.keys.concat(Object.keys(s.set)).filter(k => !(k in A.DEF)) })),
+      links: A.SCENARIOS.flatMap(s => s.variants.map((v, i) => { const l = A.scenarioSet(s, i), f = A.full(l); return [Object.keys(l).some(k => String(l[k]) === String(A.DEF[k])), JSON.stringify(f) === JSON.stringify(Object.assign({}, A.DEF, s.set, v.set))]; })), def: JSON.stringify(A.full({})) === JSON.stringify(A.DEF) }""")
+    assert 5 <= len(r["list"]) <= 10 and r["def"]
+    for s in r["list"]:
+        assert 2 <= s["n"] <= 4 and s["watch"] and all(s["see"]) and not s["bad"], s
+    assert all(not a and b for a, b in r["links"]), r["links"]
+
+
+def test_scenario_threshold(js):
+    for low, mid, high in versions(js, "thr"):
+        assert low["prec"] < mid["prec"] < high["prec"] and low["rec"] > mid["rec"] > high["rec"]
+        assert low["rec"] > 0.8 and low["prec"] < 0.2 and 0.3 < high["rec"] < 0.55, (low, high)
+
+
+def test_scenario_rare(js):
+    for never, a, b in versions(js, "rare"):
+        assert abs(never["acc"] - 0.99) < 1e-12 and never["rec"] == 0
+        assert never["acc"] > max(a["acc"], b["acc"]) and a["acc"] < 0.8 and 0.6 < a["rec"] < 0.75
+        assert b["rec"] > a["rec"] and b["falseAlarms"] < 1.1 * a["falseAlarms"], (a, b)        # "a similar number of false alarms or fewer"
+
+
+def test_scenario_cost(js):
+    for rule, half, shift in versions(js, "cost"):
+        assert rule["cost"] > half["cost"] > shift["cost"], (rule["cost"], half["cost"], shift["cost"])
+    r = js("out = [A.scenario('cost').variants.map(v => v.set.t), A.shiftT(10, 1, 0.02, 0.5), 1 / 11]")
+    assert abs(r[0][2] - r[1]) < 6e-4 and abs(r[0][0] - r[2]) < 6e-4, r
+
+
+def test_scenario_two_views(js):
+    for half, tenth, hundredth in versions(js, "views"):
+        assert abs(half["auc"] - hundredth["auc"]) < 1e-12 and half["ap"] > 0.8 and half["ap"] > tenth["ap"] + 0.1 > hundredth["ap"] + 0.2
+    # sklearn, model B at 1 in 100, and "most alarms are false, unless the threshold is very high"
+    d = scores(js)
+    y, s = np.array(d["y"]), np.array(d["sB"])
+    m = js("out = A.measure(A.full(A.scenarioSet(A.scenario('views'), 2)))")
+    assert abs(m["ap"] - average_precision_score(y, s, sample_weight=weights(y, 0.01))) < 1e-12 and abs(m["auc"] - roc_auc_score(y, s)) < 1e-12
+    assert all(p < 0.5 for p in js(f"out = {SEEDS}.slice(1).flatMap(q => [0.3, 0.5, 0.7, 0.8].map(t => A.measure(Object.assign(A.full({{ m: 'B', pi: 0.01 }}), {{ sa: q, t }})).prec))"))
+
+
+def test_scenario_one_split(js):
+    spread = lambda v: max(v) - min(v)
+    curves = lambda m: np.array(m["curves"]).clip(0, 1).std(axis=0)[:6].mean()                     # how far apart the curves of 20 shuffles lie, up to degree 5
+    for one, five, loo in versions(js, "split"):
+        assert spread(one["picks"]) > spread(five["picks"]) and len(set(one["picks"])) >= len(set(five["picks"])) and spread(loo["picks"]) == 0
+        assert curves(one) > curves(five) and curves(loo) < 1e-9
+    assert js("out = A.foldsB(24, 5, 1)[0].length") == 5
+    # one split scores the first fold only
+    r = js("const D = A.dataB(24, 0.3, 8), F = A.foldsB(24, 5, 1); out = { x: [...D.x], y: [...D.y], f: F[0], c: A.measure(A.full({ p: 'B', one: 1 })).curves[0] }")
+    x, y, f = np.array(r["x"]), np.array(r["y"]), np.array(r["f"])
+    tr = np.setdiff1d(np.arange(24), f)
+    want = [np.mean((np.polyval(np.polyfit(x[tr], y[tr], d), x[f]) - y[f]) ** 2) for d in range(8)]
+    assert np.allclose(r["c"][:8], want, rtol=1e-6), (r["c"], want)
+
+
+def test_scenario_copied_rows(js):
+    from sklearn.model_selection import LeaveOneGroupOut
+    worse = []
+    for clean, leak, group in versions(js, "leak"):
+        assert leak["cv"] < clean["cv"] and leak["best"] >= clean["best"] and leak["truth"] >= clean["truth"] - 1e-12
+        assert abs(group["cv"] - clean["cv"]) < 1e-9 and group["best"] == clean["best"] and group["truth"] == clean["truth"]
+        worse.append(leak["truth"] > clean["truth"] + 1e-6)
+    assert worse[0] and sum(worse) >= 2                                                            # "a wilder curve can win"
+    r = js("const D = A.dataB(24, 0.3, 8), o = A.rowsB(D, 0) === D; out = { o, t: [1, 2].map(m => { const R = A.rowsB(D, m); return { n: R.n, x: [...R.x], y: [...R.y], F: A.foldsRows(R, 5, 1, m) }; }), all: A.measure(A.full({ p: 'B', dp: 2 })).curves[0] }")
+    assert r["o"]
+    for m, t in enumerate(r["t"], 1):
+        assert t["n"] == 48 and t["x"][:24] == t["x"][24:] and t["y"][:24] == t["y"][24:] and sorted(sum(t["F"], [])) == list(range(48))
+        split = [sum((i + 24) % 48 not in f for i in f) for f in map(set, t["F"])]
+        assert (sum(split) == 0) if m == 2 else (min(split) > 0), split
+    # twins together = group k-fold with one group for each fold; the fits against numpy
+    t = r["t"][1]
+    x, y, g = np.array(t["x"]), np.array(t["y"]), np.zeros(48)
+    for k, f in enumerate(t["F"]):
+        g[f] = k
+    cv = [np.mean([np.mean((np.polyval(np.polyfit(x[a], y[a], d), x[b]) - y[b]) ** 2) for a, b in LeaveOneGroupOut().split(x, y, g)]) for d in range(8)]
+    assert np.allclose(r["all"][:8], cv, rtol=1e-6)
+    # copying every row does not change the least-squares curve
+    assert np.allclose(np.polyfit(x, y, 5), np.polyfit(x[:24], y[:24], 5), rtol=1e-6)
+
+
+def test_scenario_bias_and_variance(js):
+    for stiff, good, wild in versions(js, "flex"):
+        assert stiff["bias2"] > 20 * stiff["variance"] and wild["variance"] > 20 * wild["bias2"]
+        assert good["total"] < min(stiff["total"], wild["total"]) and good["bias2"] < 0.01 and good["variance"] < 0.03
+
+
+def test_scenario_networks(js):
+    r = versions(js, "net")
+    plain = js(f"out = {SEEDS}.map(q => A.measure(A.full({{ p: 'C', r: 0, es: 0, sc: q || 1 }})).loss)")
+    for p, (es, drop, wd, both) in zip(plain, r):
+        assert max(es["loss"], both["loss"]) < 0.6 * p, (p, es, both)                               # both ways of stopping early beat A on every draw
+    med = lambda i: np.median([v[i]["loss"] for v in r])
+    assert med(1) < np.median(plain) and med(2) < np.median(plain)                                  # dropout and weight decay: usually, not always
+    assert r[0][1]["loss"] < plain[0] and r[0][2]["loss"] < plain[0]
+
+
+def test_accuracy_matches_sklearn(js):
+    from sklearn.metrics import accuracy_score
+    d = scores(js)
+    y, s = np.array(d["y"]), np.array(d["sB"])
+    for pi in (0.01, 0.1, 0.5):
+        got = js(f"out = A.measure(A.full({{ m: 'B', pi: {pi} }}))['acc']")
+        assert abs(got - accuracy_score(y, s >= 0.5, sample_weight=weights(y, pi))) < 1e-12
