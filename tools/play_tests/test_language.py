@@ -3,7 +3,7 @@
 The references below are written independently of the JavaScript and follow the tie rules documented at the
 top of language-algo.js: BPE ties go to the smaller (left id, right id); probability ties go to the smaller
 token id (np.argsort(-p, kind="stable")); beam ties go to the earlier beam, then the smaller token id."""
-import itertools, math
+import itertools, math, re
 from collections import Counter, defaultdict
 import numpy as np
 
@@ -415,3 +415,229 @@ out = {x: pk(x), y: pk(y), cut, wholeHasZ: y.bb.base.includes('z'), trainHasZ: t
     assert x["base"] == y["base"] and x["merges"] == y["merges"] and x["train"] == y["train"], "the held-out text changed the model's tokenizer"
     if not js_cut_same["trainHasZ"]:
         assert js_cut_same["wholeHasZ"] and y["nUnk"] > 0, "a character only in the held-out text is unknown to the model"
+
+
+# ---------------------------------------------------------------- the ready-made scenarios: what each text claims
+MODEL = {}
+
+
+def model(js, unit, n, j=185):
+    """The rhymes, their training part and the counts, for characters or BPE tokens; everything after that is plain Python."""
+    if (unit, n) not in MODEL:
+        r = js(f"""const o = Object.assign({{}}, A.SCN_DEF, {{u: '{unit}', n: {n}, j: {j}}}), m = A.scenarioModel(o), cs = m.cs;
+out = {{seq: cs.seq, split: cs.split, V: cs.V, tok: Array.from({{length: cs.V}}, (_, i) => cs.tok(i)), prompt: A.encode(cs.tk, o.p, cs.J).ids}};""")
+        r["C"] = counts_reference(r["seq"], n, r["split"])
+        MODEL[unit, n] = r
+    return MODEL[unit, n]
+
+
+def dist_ref(m, n, h, sm=("abs", 0.75)):
+    f = p_abs if sm[0] == "abs" else p_addk
+    return np.array([f(m["C"], n, m["V"], h, w, sm[1]) for w in range(m["V"])])
+
+
+def scen(js, key, seed=None):
+    """Every version of a scenario: its settings, its result, and the texts of A and B."""
+    return js(f"""const s = A.scenario('{key}'); out = {{}};
+s.variants.forEach((v, i) => {{ const o = A.scenarioSet(s, i); {'' if seed is None else f'o.seed = {seed};'}
+  const t = o.part === 'dec' ? {{a: A.scenarioText(o, 'a').ids, b: A.scenarioText(o, 'b').ids}} : {{}};
+  out[v.key] = Object.assign({{o, r: A.scenarioResult(s, o)}}, t); }});""")
+
+
+def write_ref(js, m, o, side, U):
+    """Greedy or sampling, written again in Python from the counts and the uniforms."""
+    hist, ids = list(js(f"const m = A.scenarioModel({ {k: o[k] for k in ('c', 'j', 'u', 'n', 'sm', 'k', 'd')} }); out = A.encode(m.cs.tk, {o['p']!r}, m.cs.J).ids;")), []
+    g = lambda k: o[side + k]
+    memo = {}
+    for t in range(o["len"]):
+        key = tuple(hist[len(hist) - (o["n"] - 1):]) if o["n"] > 1 else ()
+        if key not in memo:
+            memo[key] = dist_ref(m, o["n"], hist)
+        p = memo[key]
+        if g("m") == "greedy":
+            pen, *_ = transform_reference(p, rep=g("r"), seen=hist if g("r") != 1 else ())
+            pick = int(np.argmax(pen))
+        else:
+            *_, q, _ = transform_reference(p, T=g("t"), topk=g("k"), topp=g("p"), minp=g("mp"), rep=g("r"), seen=hist if g("r") != 1 else ())
+            order = np.argsort(-q, kind="stable")
+            pick = int(order[min(int(np.searchsorted(np.cumsum(q[order]), U[t], side="right")), len(order) - 1)])
+        hist.append(pick); ids.append(pick)
+    return ids
+
+
+def repeated_ref(ids):
+    runs = [tuple(ids[i - 3:i + 1]) for i in range(3, len(ids))]
+    marks = [False] * min(3, len(ids)) + [w in runs[:i] for i, w in enumerate(runs)]
+    return marks, (sum(marks) / len(runs) if runs else 0)
+
+
+WORDS = re.compile(r" ?[a-z0-9']+| ?[^a-z0-9' ]")   # as chunks() in the JavaScript
+
+
+def real_ref(m, prompt, text):
+    """Share of the written words that occur in the training text; marks and the last, unfinished word do not count."""
+    known = {w.strip() for w in WORDS.findall("".join(m["tok"][t] for t in m["seq"][:m["split"]]))}
+    at, L = 0, []
+    for w in WORDS.findall(prompt + text):
+        at += len(w)
+        if at > len(prompt):
+            L.append(w.strip())
+    L = [w for w in L[:-1] if re.search("[a-z]", w)]
+    return sum(w in known for w in L) / len(L)
+
+
+SEEDS = (1, 2, 3, 4, 5, 14)
+
+
+def test_repeats_and_copies_match_python(js):
+    rng = np.random.default_rng(2)
+    L = [rng.integers(0, 3, size=n).tolist() for n in (0, 3, 4, 20, 60)] + [[1, 2, 3, 4, 9, 1, 2, 3, 4]]
+    for q, (marks, share) in zip(L, js(f"out = {L}.map(q => [A.repeatMarks(q), A.repeated(q)]);")):
+        ref = repeated_ref(q)
+        assert marks == ref[0] and abs(share - ref[1]) < 1e-12, "a token is marked when it ends a run of four seen before"
+    train = "this is the house that jack built"
+    for text in ("the house was", "a house", "", "xx the house that yy the hou zz"):
+        m = np.zeros(len(text), bool)
+        for i in range(len(text) - 7):
+            if text[i:i + 8] in train:
+                m[i:i + 8] = True
+        assert abs(js(f"out = A.copied('{train}', '{text}', 8);") - (m.mean() if text else 0)) < 1e-12, text
+
+
+def test_scenario_pieces_and_words(js):
+    r = scen(js, "pieces")
+    chunks, text = js("const b = A.scenarioModel(A.SCN_DEF).bpe; out = [b.chunks, b.nChars];")
+    merges, vocab, tokens, base = bpe_reference(chunks)
+    for k, j in (("none", 0), ("some", 50), ("all", 185)):
+        assert r[k]["r"]["tokens"] == tokens[j] and r[k]["r"]["vocab"] == len(base) + j, k
+    assert len(merges) == 185 and tokens[0] == text, "185 merges, then no pair occurs twice"
+    assert {" the", " house", " jack"} <= set(vocab[:len(base) + 50]), "one token after 50 merges"
+    assert 0.5 < tokens[50] / tokens[0] < 0.56 and tokens[185] / tokens[0] < 1 / 3, "almost half; less than a third"
+    w = scen(js, "words")
+    for k in w:
+        ch = js(f"out = A.chunks(A.normalize({w[k]['o']['s']!r}));")
+        assert w[k]["r"]["ids"] == [t for q in encode_reference(ch, base, merges) for t in q], k
+    assert [len(w[k]["r"]["ids"]) for k in ("known", "new", "signs")] == [9, 13, 14]
+    assert [vocab[t] for t in w["new"]["r"]["ids"]][5:8] == [" j", "ump", "ing"] and not any("jumping" in c for c in chunks)
+    assert [vocab[t] for t in w["known"]["r"]["ids"]] == ["t", "h", "e", " mouse", " ran", " up", " the", " clock", "."], "only the first “the” falls apart"
+    assert w["signs"]["r"]["unknown"] == 2 and not re.search(r"\d", "".join(base))
+
+
+def test_scenario_order(js):
+    r, held, train = scen(js, "order"), {}, {}
+    for n in (1, 2, 3, 4):
+        m = model(js, "char", n)
+        s, S = m["seq"], m["split"]
+        lp = np.array([math.log(p_abs(m["C"], n, m["V"], s[max(0, i - n + 1):i], s[i], 0.75)) for i in range(len(s))])
+        held[n], train[n] = math.exp(-lp[S:].mean()), math.exp(-lp[:S].mean())
+    for k, n in (("short", 1), ("good", 2), ("long", 4)):
+        assert abs(r[k]["r"]["held"] - held[n]) < 1e-9 * held[n] and abs(r[k]["r"]["train"] - train[n]) < 1e-9 * train[n], k
+    assert min(held, key=held.get) == 2, "n = 2 is the best of the four on the hidden text"
+    assert train[1] > train[2] > train[3] > train[4] < 2.05, "almost perfect on the text it has read"
+    assert held[1] > held[4] > held[3] > held[2] and train[1] == max(train.values()), "n = 1: both lines are high"
+    s = "".join(model(js, "char", 1)["tok"][t] for t in model(js, "char", 1)["seq"][:model(js, "char", 1)["split"]])
+    nxt = defaultdict(set)
+    for i in range(9, len(s)):
+        nxt[s[i - 9:i]].add(s[i])
+    assert np.mean([len(v) == 1 for v in nxt.values()]) > 0.9, "after nine letters the text almost always goes on in one way"
+
+
+def test_scenario_unseen(js):
+    r, m = scen(js, "unseen"), model(js, "bpe", 2)
+    s, S, C = m["seq"], m["split"], m["C"]
+    fresh = [i for i in range(S, len(s)) if not C[2].get((s[i - 1],), Counter())[s[i]]]
+    assert len(fresh) / (len(s) - S) > 0.7, "the hidden text is full of new pairs"
+    for k, sm in (("little", ("addk", 0.001)), ("much", ("addk", 1)), ("back", ("abs", 0.75))):
+        f, q = (p_abs if sm[0] == "abs" else p_addk), r[k]["r"]
+        held = math.exp(-np.mean([math.log(f(C, 2, m["V"], s[i - 1:i], s[i], sm[1])) for i in range(S, len(s))]))
+        assert abs(q["held"] - held) < 1e-9 * held, k
+        assert q["pos"] in fresh and m["tok"][q["ctx"]] == " the" and m["tok"][q["tok"]] == "m"
+        d = dist_ref(m, 2, [q["ctx"]], sm)
+        assert abs(q["p"] - d[q["tok"]]) < 1e-15 and abs(q["top"] - d.max()) < 1e-15
+    assert r["little"]["r"]["held"] > 4 * r["back"]["r"]["held"] and r["back"]["r"]["held"] < r["much"]["r"]["held"]
+    assert r["much"]["r"]["top"] < 0.3 * r["little"]["r"]["top"], "the bars are flat with k = 1"
+
+
+def test_scenario_memory(js):
+    for seed in SEEDS:
+        r = scen(js, "memory", seed)
+        U = js(f"out = A.uniforms({seed}, 120);")
+        sh = {}
+        for n in (1, 2, 3, 4):
+            m, v = model(js, "char", n), r[f"n{n}"]
+            assert v["b"] == write_ref(js, m, v["o"], "b", U), f"n = {n}, seed {seed}: the text"
+            sh[n] = real_ref(m, v["o"]["p"], "".join(m["tok"][t] for t in v["b"]))
+            assert abs(v["r"]["share"] - sh[n]) < 1e-12, f"n = {n}, seed {seed}: share of real words {v['r']['share']} vs {sh[n]}"
+        assert sh[1] < 0.15 and sh[2] < 0.15 < sh[3] < 0.6 < sh[4], (seed, sh)
+        train = "".join(m["tok"][t] for t in m["seq"][:m["split"]])
+        text = "".join(m["tok"][t] for t in r["n4"]["b"])
+        c = np.zeros(len(text), bool)
+        for i in range(len(text) - 7):
+            if text[i:i + 8] in train:
+                c[i:i + 8] = True
+        assert c.mean() > 0.5, f"seed {seed}: more than half is copied in runs of 8 letters or more ({c.mean():.2f})"
+
+
+def test_scenario_search(js):
+    r, m = scen(js, "search"), model(js, "bpe", 2)
+    lp = lambda ids: sum(math.log(p_abs(m["C"], 2, m["V"], [h], w, 0.75)) for h, w in zip([m["prompt"][-1]] + ids, ids))
+    greedy, h = [], m["prompt"][-1]
+    for _ in range(5):
+        h = int(np.argmax(dist_ref(m, 2, [h]))); greedy.append(h)
+    assert r["b1"]["b"] == greedy == r["b1"]["a"], "B = 1 writes the same as greedy"
+    assert r["b2"]["b"] == r["b8"]["b"] != greedy, "B = 8 finds the same text as B = 2"
+    assert lp(r["b2"]["b"]) > lp(greedy) + 0.05, "a likelier text than greedy"
+    assert m["tok"][r["b2"]["b"][2]] == " lay" and m["tok"][greedy[2]] == " jack"
+    for k in r:
+        assert abs(r[k]["r"]["score"] - lp(r[k]["b"])) < 1e-9
+
+
+def test_scenario_loop(js):
+    m, seen = model(js, "bpe", 2), []
+    for seed in SEEDS:
+        r = scen(js, "loop", seed)
+        U = js(f"out = A.uniforms({seed}, 60);")
+        assert r["chance"]["b"] == write_ref(js, m, r["chance"]["o"], "b", U)
+        for k in r:
+            assert abs(r[k]["r"]["share"] - repeated_ref(r[k]["b"])[1]) < 1e-12
+        seen.append(r["chance"]["r"]["share"])
+        words = real_ref(m, r["chance"]["o"]["p"], "".join(m["tok"][t] for t in r["chance"]["b"]))
+        assert words > 0.8, f"seed {seed}: only now and then a broken word ({words:.2f})"
+    a = repeated_ref(r["beam"]["a"])[1]
+    assert a > 0.8 and r["beam"]["r"]["share"] > 0.8, "greedy and beam search go in circles"
+    assert r["penalty"]["b"] == write_ref(js, m, r["penalty"]["o"], "b", [])
+    mk = repeated_ref(r["penalty"]["b"])[0]
+    assert 0.3 < r["penalty"]["r"]["share"] < 0.6 and not any(mk[:20]) and all(mk[-10:]), "first new text, at the end the circle again"
+    assert max(seen) < r["penalty"]["r"]["share"], seen
+
+
+def test_scenario_temperature(js):
+    m = model(js, "bpe", 2)
+    for seed in SEEDS:
+        r = scen(js, "temp", seed)
+        U = js(f"out = A.uniforms({seed}, 60);")
+        sh = {}
+        for k in r:
+            assert r[k]["b"] == write_ref(js, m, r[k]["o"], "b", U), (seed, k)
+            sh[k] = real_ref(m, r[k]["o"]["p"], "".join(m["tok"][t] for t in r[k]["b"]))
+            assert abs(r[k]["r"]["share"] - sh[k]) < 1e-12, (seed, k)
+        assert sh["cold"] == 1 and r["cold"]["r"]["repeat"] > 0.6, "only real words, in circles"
+        assert sh["one"] <= 0.9, f"seed {seed}: at least one word in ten is broken ({sh['one']:.3f})"
+        assert sh["hot"] < 0.6, f"seed {seed}: more than 4 of 10 words do not exist ({sh['hot']:.3f})"
+
+
+def test_scenario_cuts(js):
+    m = model(js, "bpe", 2)
+    tok = lambda s: m["tok"].index(s)
+    the, house = dist_ref(m, 2, [tok(" the")]), dist_ref(m, 2, [tok(" house")])
+    kept = lambda p, **o: int(transform_reference(p, **o)[2].sum())
+    assert m["V"] == 188 and kept(the, topp=0.85) > 24 and kept(house, topp=0.85) == 1 and int(np.argmax(house)) == tok(" that")
+    assert kept(house, topk=8) == 8 and np.sort(house)[::-1][1:8].max() < 0.02, "seven that hardly ever follow"
+    for seed in SEEDS:
+        r = scen(js, "cuts", seed)
+        U = js(f"out = A.uniforms({seed}, 40);")
+        for k in r:
+            assert r[k]["b"] == write_ref(js, m, r[k]["o"], "b", U), (seed, k)
+        assert (r["k"]["r"]["lo"], r["k"]["r"]["hi"]) == (8, 8)
+        assert r["p"]["r"]["lo"] == 1 and r["p"]["r"]["hi"] >= 40, "one when it is sure, dozens when it is not"
+        assert r["m"]["r"]["lo"] == 1 and r["m"]["r"]["hi"] <= 6 and r["all"]["r"]["hi"] <= 8, "a few at most"
