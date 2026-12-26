@@ -586,7 +586,7 @@
     v.innerHTML = '<h2 class="ls-h">The AI landscape on one map</h2><div class="bench" data-title="Explainer · The AI landscape"></div>';
     landscape = new Promise(res => {
       const s = document.createElement('script');
-      s.src = 'js/widgets-ch01d.js?v=2';
+      s.src = 'js/widgets-ch01d.js?v=3';
       s.onload = () => res(window.Widgets.c1atlas(v.querySelector('.bench'), {}));
       s.onerror = () => { s.remove(); landscape = null; v.innerHTML = '<p>The map could not be loaded. Check your connection and open this tab again.</p>'; res(null); };
       document.head.appendChild(s);
