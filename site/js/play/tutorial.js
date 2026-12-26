@@ -215,7 +215,9 @@
       if (focus) { const h = root.querySelector('.tu-card:not(.off) h3'); if (h) h.focus({ preventScroll: true }); }
     }
     // the line that names the lab's method, and the shortcut to its lesson
-    const fit = s => (T.lab && s ? L.findIndex(l => l.id === T.lab(s)) : -1);
+    // a lesson with scn: ['key', …] belongs to those scenarios of the lab (link parameter sn), otherwise T.lab(settings) decides
+    const labOf = s => { const l = s && s.sn && L.find(l => (l.scn || []).includes(s.sn)); return l ? l.id : T.lab ? T.lab(s) : null; };
+    const fit = s => (T.lab && s ? L.findIndex(l => l.id === labOf(s)) : -1);
     function sync() {
       const now = root.querySelector('[data-now]'), i = fit(seen); if (now) now.textContent = i >= 0 ? L[i].title : '–';
       const b = root.querySelector('[data-inlab]'); if (b) b.style.visibility = i >= 0 && i !== cur ? 'visible' : 'hidden';
@@ -232,7 +234,7 @@
     /* ---------- the lab ---------- */
     function closeBar() { if (bar) { bar.remove(); bar = null; } }
     function guide(i, watch) {   // the bar over the bottom of the page while the reader looks at the lab
-      closeBar(); const l = L[i]; bar = document.createElement('div'); bar.className = 'tu-bar'; bar.dataset.tu = ''; bar.tabIndex = -1; bar.setAttribute('aria-label', 'Tutorial guide'); bar._m = seen && T.lab ? T.lab(seen) : ''; bar.style.setProperty('--c', `var(--p-${l.color})`); bar.setAttribute('role', 'region');
+      closeBar(); const l = L[i]; bar = document.createElement('div'); bar.className = 'tu-bar'; bar.dataset.tu = ''; bar.tabIndex = -1; bar.setAttribute('aria-label', 'Tutorial guide'); bar._m = seen && T.lab ? labOf(seen) : ''; bar.style.setProperty('--c', `var(--p-${l.color})`); bar.setAttribute('role', 'region');
       bar.innerHTML = `<p><b>${i + 1} of ${L.length} · ${l.short}.</b> ${watch}</p><div class="bs"><button type="button" class="btn" data-b="prev"${i ? '' : ' disabled'} aria-label="Previous lesson">‹</button><button type="button" class="btn" data-b="read">Read lesson</button><button type="button" class="btn primary" data-b="next"${i < L.length - 1 ? '' : ' disabled'}>Next ›</button><button type="button" class="btn" data-b="x" aria-label="Close the guide">✕&#xFE0E;</button></div>`;
       document.body.appendChild(bar); bar.focus({ preventScroll: true });
       bar.onclick = e => {
@@ -263,9 +265,12 @@
     // Settings the example itself writes, some of them late (a lab that loads its model first), belong to the hint. Once the
     // reader has touched the lab, a change to another method closes it: the hint no longer fits.
     function follow(s) {
-      if (bar && !opening && T.lab) { const m = T.lab(s); if (!touched) bar._m = m; else if (m !== bar._m) closeBar(); }
+      if (bar && !opening && T.lab) { const m = labOf(s); if (!touched) bar._m = m; else if (m !== bar._m) closeBar(); }
       sync();
     }
+    // "Tutorial" in the scenario bar: open the lesson of that scenario
+    const openFor = e => { const i = L.findIndex(l => (l.scn || []).includes(e.detail)); if (i < 0 || !ready) return; if (!built) { clearTimeout(idle); render(); } closeBar(); show(i, true); const t = root.querySelector('.tu-nav'); window.scrollTo({ top: t.getBoundingClientRect().top + scrollY - 70, behavior: PG.reduced() ? 'auto' : 'smooth' }); };
+    document.addEventListener('pg-lesson', openFor);
     const touch = e => { if (e.target.closest && e.target.closest('.pg-mount .pg-body')) touched = true; };
     ['pointerdown', 'keydown'].forEach(k => document.addEventListener(k, touch, true));
     // the runs behind the pictures are computed in small pieces after the lab is up, or at once when the reader gets here first
@@ -302,7 +307,7 @@
     return {
       // the lab's settings changed: the line above the lessons names the method
       state(s) { seen = s; follow(s); },
-      destroy() { dead = true; ['pointerdown', 'keydown'].forEach(k => document.removeEventListener(k, touch, true)); clearTimeout(idle); io.disconnect(); window.removeEventListener('beforeprint', full); offR(); offT(); closeBar(); unset(); root.remove(); },
+      destroy() { dead = true; document.removeEventListener('pg-lesson', openFor); ['pointerdown', 'keydown'].forEach(k => document.removeEventListener(k, touch, true)); clearTimeout(idle); io.disconnect(); window.removeEventListener('beforeprint', full); offR(); offT(); closeBar(); unset(); root.remove(); },
       closeGuide: closeBar
     };
   };

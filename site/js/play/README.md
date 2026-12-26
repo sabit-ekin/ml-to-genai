@@ -50,6 +50,22 @@ animation frame, observer and listener on `window`/`document`.
   put `PG.eq(calc, value, d, tex)` between them, with `calc` worked out from `PG.rnd(x, d)` of the parts: it gives "=" when the shown
   numbers add up and "≈" when rounding moves the last digit.
 
+## Scenarios (`PG.scenarios` in `core.js`; the neural lab is the model)
+A bar above the lab with ready-made cases, one idea each, with 2 to 4 versions to compare ("Explodes", "Fix: clip gradients").
+- The list lives in `<slug>-algo.js` as `SCENARIOS`, so the bar, the tutorial and the node tests read one source. A scenario is
+  `{ key, name, color, notes: '7.4', watch, variants: [{ key, name, set, see }], E }`: `watch` says what to look at, `see` what this version
+  shows, `set` holds link parameters. 5 to 12 scenarios, only ones that show something the others do not.
+- `PG.scenarios(body, …)` draws the bar (chips, a select on phones, versions with one result line each, "Compare all", Tutorial and
+  Notes links). Call it after `PG.modes`. `pick(key, v)` writes the settings and every control; it goes through the same code as a link.
+- The link keeps the scenario in `sn` and the version in `sv`. `PG.matchScenario` says which version the settings still match: after a
+  change by hand no version is marked; with other data the lab goes back to Free play.
+- "Compare all" runs every version from the same start in small pieces (about 24 ms each) and draws the results together, or fills the
+  result lines. Curves of versions use `PG.SCN_COL`; a finished version stays visible for comparison while the next one runs.
+- Every scenario has a lesson in the tutorial: `scn: ['key', …]` in the lesson. A lesson may cover two scenarios that belong together.
+  Its example (`set`) opens the scenario itself, with `sn` and `sv`.
+- What `watch` and `see` claim is tested in node for five random starts (where the lab has any), not only for the default seed.
+- Check: `uv run tools/check_scenarios.py <slug>` and once more with `--webkit`.
+
 ## The tutorial under a lab (`tutorial.js`, `window.PG.tutorial`; content in `<slug>-tutorial.js`)
 Every lab is self-contained: under it a guided tutorial teaches the ideas from zero. `cluster-tutorial.js` is the model.
 The content file sets `window.PG_TUT.<slug> = { title, lead, lab, lessons, words, warm, ready }`:

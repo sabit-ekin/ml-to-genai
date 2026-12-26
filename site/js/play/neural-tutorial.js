@@ -306,7 +306,7 @@
         watch: 'The panel shows the same calculation, box by box, for the point under the diamond ◆. Here a line shows weight times incoming result: orange adds, blue subtracts. Drag ◆ to another place.',
         ask: ['What is the loss of a network that answers ½ for every point?', () => `${W(`−log(½) = ${f(Math.LN2, 3)}`)}, whatever the class. The loss alone does not tell you the accuracy: a network that gives every true class a little more than ½ has nearly the same loss, and every point right. Our untrained network starts at ${N(f(start().loss.train, 3))} on the training points.`] },
 
-      { id: 'backprop', short: 'Backpropagation', title: 'Backpropagation: who caused the error?', color: 'rose',
+      { id: 'backprop', scn: ['backprop'], short: 'Backpropagation', title: 'Backpropagation: who caused the error?', color: 'rose',
         def: '<b>Backpropagation</b> finds, for every weight, how much the loss would change if that weight grew a little. This number is the <b>gradient</b> of the weight.',
         idea: 'The error starts at the output and travels <b>back</b> through the same weights. Each step multiplies by one simple factor. That is the <b>chain rule</b> of calculus.',
         sym: '\\(\\delta\\) (delta) is the <b>error signal</b> of a neuron: how the loss changes with its sum \\(z\\). \\(f\'\\) is the slope of the activation, \\(\\odot\\) multiplies entry by entry, and \\(\\top\\) turns the table of weights around, because we walk back. \\(\\partial L/\\partial w\\) means how much \\(L\\) changes per small change of \\(w\\). \\(w_{ji}\\) is the weight from neuron \\(i\\) to neuron \\(j\\).',
@@ -329,7 +329,7 @@
         watch: 'The loss hardly moves at first, then falls, and the boundary closes. “step” in the Run row counts the updates. Click a line in the network to see its gradient and its last step.',
         ask: ['Why not use all points for every step?', () => `You can: choose “all” and press Reset. With dropout (lesson 8) off, every step then uses each of the ${start().T.train.length} training points once, but it costs more than 10 times the work. A batch of 10 gives a rough gradient, and the network takes many more steps in the same time.`] },
 
-      { id: 'vanish', short: 'Vanishing gradients', title: 'When the gradient vanishes', color: 'orange',
+      { id: 'vanish', scn: ['vanish'], short: 'Vanishing gradients', title: 'When the gradient vanishes', color: 'orange',
         def: 'A <b>vanishing gradient</b> is an error signal that shrinks at every layer on its way back, until the first layers receive almost nothing and stop learning.',
         idea: 'Deep networks have many layers, and the signal is multiplied at each one. Here: four hidden layers of 8 <b>sigmoid</b> neurons. The bars show how much arrives.',
         sym: '\\(\\sigma(z)\\) is the sigmoid, a curve from 0 to 1. \\(l\\) counts the layers. \\(\\sigma^2_{\\text{weights}}\\) is the variance (squared spread) of the random starting weights, and \\(n_\\text{in}\\) the number of inputs of a neuron. In steps 3 and 4 a bar is the average size of the gradients in one layer, for the first batch; 5.8e−5 means 0.000058. The bars share one <b>log scale</b>: each time a gradient is 10 times smaller, its bar loses the same length.',
@@ -341,7 +341,7 @@
         watch: 'Look at the gradient bars at the bottom right: W¹ is far below W⁵, and the loss settles near 0.69. For the numbers of the lesson, press Reset and Step once. Then set Activation to ReLU and Initialization to He, and press Play.',
         ask: ['Does a better optimizer help?', () => { const a = run(with_(DEEP, { opt: 'adam', lr: 0.03 }), 250), b = run(with_(DEEP, { opt: 'adam', lr: 0.03 }), STEPS), c = run(with_(DEEP, { opt: 'adam', lr: 0.03, init: 'small' }), STEPS); return `Often. Adam scales up tiny gradients. With η = 0.03 this sigmoid network has a loss of ${N(f(a.loss.train))} after 250 steps and ${b.loss.train < 0.01 ? 'less than ' + N('0.01') : N(f(b.loss.train))} after ${int(STEPS)}. It is no cure for everything: with small random starting weights it still has ${N(f(c.loss.train))} after ${int(STEPS)} steps. Good starting weights and ReLU repair the cause.`; }] },
 
-      { id: 'explode', short: 'Exploding gradients', title: 'When the gradient explodes', color: 'rose',
+      { id: 'explode', scn: ['explode'], short: 'Exploding gradients', title: 'When the gradient explodes', color: 'rose',
         def: 'An <b>exploding gradient</b> is an error signal that grows from layer to layer on its way back, until one step throws the weights so far away that the network breaks.',
         idea: 'The opposite of lesson 6. Here: four hidden layers of 8 <b>leaky ReLU</b> neurons that learn to predict a number, with starting weights about three times too large.',
         sym: '\\(l\\) counts the layers, and \\(\\eta\\) is the learning rate. In step 2 the error \\(\\delta\\) of one layer turns into the error of the layer before it. \\(g\\) stands for all gradients of the network in one long list. \\(\\lVert g\\rVert\\) is its length: square every number, add, take the root. \\(c\\) is the limit you choose. 10¹² means a 1 with 12 zeros.',
@@ -353,7 +353,7 @@
         watch: 'The scenario “Exploding gradients” is open. For the numbers of the lesson, press Reset, then Step, one step at a time. Then click “Fix: clip gradients” or “Fix: He weights” in the bar above and press Play.',
         ask: ['Is it enough to lower the learning rate?', () => { const s = lr => run(with_(BOOM, { lr }), BSTEPS), a = s(0.01), b = s(0.001); return `Smaller steps can keep the network alive, but the cause stays. With η = 0.01 it ${a.T.diverged ? `still breaks, after ${a.T.iter} steps` : `ends at a loss of ${N(f(a.loss.train, 3))}`}. With η = 0.001 it ${b.T.diverged ? `breaks as well, after ${b.T.iter} steps` : `survives, and the loss after ${int(BSTEPS)} steps is ${N(f(b.loss.train, 3))}`}. With He weights and the larger η = 0.03 the loss is ${N(f(run(with_(BOOM, { init: 'he' }), BSTEPS).loss.train, 3))}.`; }] },
 
-      { id: 'overfit', short: 'Overfitting', title: 'Overfitting, and how to stop it', color: 'green',
+      { id: 'overfit', scn: ['over'], short: 'Overfitting', title: 'Overfitting, and how to stop it', color: 'green',
         def: '<b>Overfitting</b> means that a network learns the training points by heart, noise included, and gets worse on new points.',
         idea: 'What counts is the loss on points the network has never seen. Three remedies: stop earlier, keep the weights small (<b>L2</b>), or switch off neurons at random (<b>dropout</b>).',
         sym: '\\(J\\) is the mean loss, \\(\\lambda\\) (lambda) the price of large weights, and \\(\\sum w^2\\) the sum of all squared weights, without the biases. \\(a_j\\) is the result of neuron \\(j\\), \\(\\tilde a_j\\) what it passes on for this point during training, and \\(p\\) the dropout rate.',

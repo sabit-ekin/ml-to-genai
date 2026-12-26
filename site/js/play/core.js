@@ -548,6 +548,70 @@
   //   → HTML string for the card; the lab puts the hidden answer under it (class pg-ghide) so revealing keeps the height
   PG.guessCard = o => `<div class="pg-guess"><p class="pg-gq">${o.question}</p>${o.options.map(([v, t, c]) => `<button type="button" class="btn" data-guess="${esc(v)}"${c ? ` style="--c:var(--p-${c})"` : ''}>${t}</button>`).join('')}${o.score ? `<p class="pg-note" style="margin-top:.8em">Your score so far: ${o.score[0]} of ${o.score[1]}.</p>` : ''}</div>`;
 
+  /* ---------- scenarios: a bar above the lab with ready-made cases, each with two to four versions to compare ----------
+     PG.scenarios(body, { list, state, pick, leave, … }) puts the bar before the lab's body and returns { paint, results, busy, remove, el }.
+     list: [{ key, name, color, notes: '7.3', watch, bp?, variants: [{ key, name, see }] }]   bp: Back/Next instead of "Compare all"
+     state() → { key, v }: the chosen scenario (null: free play) and version (-1: settings changed by hand)
+     pick(key, v), leave(): the reader chose a version, or free play.   free: [text, small text], changed: text for v = -1
+     compare(s) → tooltip of "Compare all" ('' = no button), onCompare(), onStep(±1) for bp scenarios.
+     results(f): f(i) → the small line under version i, painted live. busy(text): "Compare all" is working ('' = done).
+     All cards share one grid cell, so the height never changes. "Tutorial" opens the lesson with scn: [key] (tutorial.js). */
+  PG.SCN_COL = ['blue', 'orange', 'green', 'purple'];
+  PG.scenarios = (body, o) => {
+    if (!document.getElementById('pgscn-style')) { const c = document.createElement('style'); c.id = 'pgscn-style'; c.textContent = `
+.pg-scn{border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:.6em .8em .7em;margin:.7em .8em 0;font-size:15px}
+.pg-scl{display:flex;flex-wrap:wrap;gap:.3em;align-items:center}.pg-scl>b{font:600 .74em var(--head);letter-spacing:.12em;text-transform:uppercase;color:var(--maroon-ink);margin-right:.2em}
+.pg-scl button{font:600 .8em/1.15 var(--ui);padding:.42em .5em;border:1px solid var(--line);border-left:4px solid var(--c);border-radius:6px;background:var(--surface);color:var(--ink);cursor:pointer}.pg-scl button:hover{background:color-mix(in srgb,var(--c) 10%,var(--surface))}.pg-scl button[aria-pressed="true"]{background:color-mix(in srgb,var(--c) 20%,var(--surface));border-color:var(--c);box-shadow:0 0 0 1px var(--c)}
+.pg-scl select{display:none;flex:1 1 12em;min-width:0;font:600 1em var(--ui);padding:.45em .5em;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)}
+.pg-scs{display:grid;margin-top:.55em}.pg-scs>div{grid-area:1/1;visibility:hidden}.pg-scs>div.on{visibility:visible}
+.pg-scs p{margin:0 0 .5em;font:400 .93em/1.45 var(--ui);color:var(--ink)}.pg-scs p.pg-see{margin:.5em 0 0;color:var(--ink-2)}.pg-see>span{display:block;grid-area:1/1;visibility:hidden}.pg-scs>div.on .pg-see>span.on{visibility:visible}p.pg-see{display:grid}
+@media (min-width:1000px){.pg-scs>div[data-c]:not([data-c=""]){display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:1.4em;align-items:start;align-content:start}.pg-scs>div .pg-vs{grid-area:1/1/3/2;flex-wrap:nowrap}.pg-scs>div>p{grid-column:2}.pg-scs>div>p.pg-see{margin:0}.pg-scs>div>p:first-child{margin:0 0 .25em}}
+.pg-vs{display:flex;flex-wrap:wrap;gap:.4em;align-items:stretch}.pg-vs .pg-v{display:flex;flex-direction:column;justify-content:space-between;gap:.15em;text-align:left;font:600 .88em/1.2 var(--ui);padding:.4em .65em;min-width:8.1em;border:1.5px solid var(--line);border-bottom:4px solid var(--c);border-radius:7px;background:var(--surface);color:var(--ink);cursor:pointer}.pg-v small{min-width:16ch;white-space:nowrap;font:600 .82em var(--mono);color:var(--ink-2)}.pg-v:hover{border-color:var(--c)}.pg-v[aria-pressed="true"]{background:color-mix(in srgb,var(--c) 16%,var(--surface));border-color:var(--c)}
+.pg-vs .btn{padding:.45em .8em;font-size:.86em;align-self:center}
+@media (max-width:760px){.pg-v small{min-width:0;white-space:normal}.pg-scn{margin:.6em .5em 0;padding:.6em}.pg-scl button{display:none}.pg-scl select{display:block}.pg-vs .pg-v{min-width:0;flex:1 1 7.5em}}
+.pg-sl{white-space:nowrap}.pg-sl button{font:600 1em var(--ui);border:0;background:none;padding:0;color:var(--maroon-ink);text-decoration:underline;cursor:pointer}`; document.head.appendChild(c); }
+    const bar = document.createElement('section'), all = o.list, col = c => `style="--c:var(--p-${c})"`, free = o.free || ['Every setting is yours. Or pick a scenario.', ''];
+    bar.className = 'pg-scn'; bar.setAttribute('aria-label', 'Scenarios');
+    bar.innerHTML = `<div class="pg-scl"><b>Scenarios</b><button type="button" data-s="" ${col('slate')}>Free play</button>${all.map(s => `<button type="button" data-s="${s.key}" ${col(s.color)}>${esc(s.name)}</button>`).join('')}<select aria-label="Scenario"><option value="">Free play</option>${all.map(s => `<option value="${s.key}">${esc(s.name)}</option>`).join('')}</select></div>`
+      + `<div class="pg-scs"><div data-c=""><p>${esc(free[0])}</p><p class="pg-see"><span class="on">${esc(free[1])}</span></p></div>`
+      + all.map(s => { const tip = o.compare ? o.compare(s) : ''; return `<div data-c="${s.key}"><p>${esc(s.watch)} <span class="pg-sl"><button type="button" data-a="lesson">Tutorial</button>${s.notes ? ` · <a href="#lecture-${s.notes.replace('.', '-')}">Notes ${s.notes}</a>` : ''}</span></p><div class="pg-vs" role="group" aria-label="Versions">${s.variants.map((v, i) => `<button type="button" class="pg-v" data-v="${i}" ${col(PG.SCN_COL[i])}>${esc(v.name)}${s.bp ? '' : '<small>&nbsp;</small>'}</button>`).join('')}${tip ? `<button type="button" class="btn" data-a="cmp" title="${esc(tip)}">Compare all</button>` : ''}${s.bp ? '<button type="button" class="btn" data-a="back">◀&#xFE0E; Back</button><button type="button" class="btn primary" data-a="next">Next ▶&#xFE0E;</button>' : ''}</div><p class="pg-see">${s.variants.map((v, i) => `<span data-w="${i}">${esc(v.see)}</span>`).join('')}<span data-w="-1">${esc(o.changed || 'You changed a setting. Click a version to go back to it.')}</span></p></div>`; }).join('') + '</div>';
+    body.parentNode.insertBefore(bar, body);
+    const choose = k => (k ? o.pick(k, 0) : o.leave());
+    bar.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+      if (d.s != null) choose(d.s);
+      else if (d.v != null) o.pick(o.state().key, +d.v);
+      else if (d.a === 'cmp') o.onCompare();
+      else if (d.a === 'lesson') document.dispatchEvent(new CustomEvent('pg-lesson', { detail: o.state().key }));
+      else if (d.a) o.onStep(d.a === 'next' ? 1 : -1);
+    });
+    bar.querySelector('select').addEventListener('change', e => choose(e.target.value));
+    const card = () => bar.querySelector(`[data-c="${o.state().key || ''}"]`);
+    return {
+      el: bar,
+      remove() { bar.remove(); },
+      paint() {
+        const q = o.state(), k = q.key || '';
+        bar.querySelectorAll('[data-s]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.s === k)));
+        bar.querySelector('select').value = k;
+        bar.querySelectorAll('[data-c]').forEach(c => { const on = c.dataset.c === k; c.classList.toggle('on', on); c.toggleAttribute('inert', !on); });
+        if (!k) return;
+        card().querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.v === q.v)));
+        card().querySelectorAll('[data-w]').forEach(w => { const on = +w.dataset.w === q.v; w.classList.toggle('on', on); w.setAttribute('aria-hidden', String(!on)); });
+      },
+      results(f) { if (o.state().key) card().querySelectorAll('[data-v] small').forEach((el, i) => { el.textContent = f(i); }); },
+      busy(t) { bar.querySelectorAll('[data-a="cmp"]').forEach(b => { b.disabled = !!t; b.textContent = t || 'Compare all'; }); }
+    };
+  };
+  // which version of scenario s do the saved settings o match? null: other data, the scenario is over; -1: changed by hand
+  // set(s, i) → link parameters of version i, keys: the parameters that count, data: the ones that choose the data, cur: the version now
+  PG.matchScenario = (s, o, m) => {
+    const flat = v => (v == null || v === 'none' || v === 0 || v === '0' ? '' : String(v)), same = (a, ks) => ks.every(k => flat(o[k]) === flat(a[k])), rest = m.keys.filter(k => !m.data.includes(k));
+    if (!same(m.set(s, 0), m.data)) return null;
+    const hit = (m.cur >= 0 ? [m.cur] : []).concat(s.variants.map((_, i) => i)).find(i => same(m.set(s, i), rest));
+    return hit == null ? -1 : hit;
+  };
+
   /* ---------- resize: call redraw when the stage changes size ---------- */
   PG.onResize = (el, cb) => { let t = 0; const ro = new ResizeObserver(() => { cancelAnimationFrame(t); t = requestAnimationFrame(cb); }); ro.observe(el); return () => ro.disconnect(); };
 })();
