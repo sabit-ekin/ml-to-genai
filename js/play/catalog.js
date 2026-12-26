@@ -1,8 +1,7 @@
-/* Playgrounds catalog: every lab on the Playgrounds tab (#playgrounds), in gallery order.
+/* Playgrounds catalog: every lab on the Playgrounds tab (#playgrounds). PG_TOPICS below holds the categories and the order.
    slug     the lab's address (#play-slug) and its files js/play/<slug>-algo.js (pure algorithms, tested in node by
             tools/check_playgrounds.py) and js/play/<slug>.js (the page)
    ready    false shows the card as "coming soon"
-   topic    one of TOPICS (the gallery filter)
    methods  what the lab covers (chips on the card, and the search index)
    notes    sections of the course notes that teach these methods (pids like '4.5')
    uses     shared extras loaded before the lab (js/play/<use>-algo.js and <use>.js), e.g. 'data' for Your data
@@ -527,125 +526,130 @@
   const SOON = (c, t) => B(c, `<rect x="22" y="18" width="116" height="60" rx="8" fill="var(--surface)" fill-opacity=".55" stroke="${v(c)}" stroke-width="1.4" stroke-dasharray="4 3"/>` + tx(80, 45, t, 9, v(c), 'text-anchor="middle" font-weight="700"') + tx(80, 60, 'coming soon', 7, v(c), 'text-anchor="middle"'));
 
 
+  // the categories of the gallery and the order of the labs in them: [key, name, one line, slugs]. A new lab goes in exactly one.
   window.PG_TOPICS = [
-    ['supervised', 'Supervised learning'], ['optimization', 'Optimization'], ['unsupervised', 'Unsupervised learning'],
-    ['deep', 'Deep learning'], ['rl', 'Reinforcement learning and search'], ['generative', 'Generative models'],
-    ['language', 'Language models'], ['probability', 'Probability and Bayesian methods']
+    ['neural', 'Neural network basics', 'Design a network, choose its parts and train it.', ['neural', 'designer', 'activation', 'loss', 'optimize']],
+    ['arch', 'Deep learning architectures', 'Networks built for images, sequences, graphs and physics.', ['cnn', 'sequence', 'graph', 'pinn']],
+    ['ml', 'Machine learning', 'Fit curves, separate classes, find groups and reason with probability.', ['regression', 'classify', 'cluster', 'dimred', 'bayes']],
+    ['language', 'Language models and agents', 'From tokens and attention to a small GPT that looks things up and uses tools.', ['language', 'attention', 'gpt', 'rag', 'agents']],
+    ['generative', 'Generative models', 'Models that make new pictures and points.', ['vaegan', 'generative']],
+    ['rl', 'Reinforcement learning and search', 'Learn or plan a way to a goal.', ['rl', 'search']],
+    ['trust', 'Evaluation and trust', 'Is the model good, sure of itself, explainable, fair and private?', ['evaluate', 'calibrate', 'explain', 'fairness', 'privacy', 'federated']]
   ];
 
   window.PG_CATALOG = [
-    { slug: 'neural', ready: true, topic: 'deep', title: 'Neural network lab', uses: ['data'],
+    { slug: 'neural', ready: true, title: 'Neural network lab', uses: ['data'],
       tagline: 'Build and train a network, and watch backpropagation step by step.',
       blurb: 'Build a network layer by layer and train it in your browser, on the given data or your own table. Click a neuron to see what it has learned, click a connection to see its weight and gradient, and watch backpropagation one step at a time. Thirteen ready-made scenarios show underfitting and overfitting, batch size, learning rate, vanishing and exploding gradients, optimizers and more, with versions to compare. Three modes add a block diagram of the forward pass, backpropagation replayed step by step, and a guessing game.',
       methods: ['multilayer perceptron', 'activations', 'initialization', 'layer normalization', 'backpropagation', 'L2 and dropout', 'SGD, momentum, RMSProp and Adam', 'learning-rate schedules', 'vanishing and exploding gradients', 'gradient clipping'],
       notes: ['6.2', '6.3', '7.1', '7.2', '7.3', '7.4', '7.5', '7.6', '7.7', '8.1'],
       thumb: TH.neural() },
-    { slug: 'designer', ready: true, topic: 'deep', title: 'Neural network designer', scripts: ['js/play/vaegan-digits.js'], algos: ['designernet'],
+    { slug: 'designer', ready: true, title: 'Neural network designer', scripts: ['js/play/vaegan-digits.js'], algos: ['designernet'],
       tagline: 'Describe your problem and get a network, with a reason for every choice.',
       blurb: 'Answer a few questions about your data, your goal and your limits. The lab proposes a complete design: layers, activation, output, loss, optimizer, data split, metric and a simple model to beat, each with its reason. Change the design in a diagram that counts shapes, weights, memory and multiply-adds at once and repairs mistakes. Train small designs in your browser next to simple models, and take the PyTorch code with you. Eight ready-made problems, from house prices to a tiny chip, compare two to four designs each.',
       methods: ['multilayer perceptron', 'convolutional and residual networks', 'recurrent networks', 'transformers', 'graph networks', 'pretrained networks', 'shapes and parameter counts', 'choosing a loss and an output', 'baselines', 'PyTorch code'],
       notes: ['4.13', '6.2', '6.4', '7.2', '7.5', '8.1', '9.1', '9.2', '9.3', '9.5', '9.9', '11.5'],
       thumb: TH.designer() },
 
-    { slug: 'activation', ready: true, topic: 'deep', title: 'Activation function lab',
+    { slug: 'activation', ready: true, title: 'Activation function lab',
       tagline: 'See what each activation function does to a neuron, a curve and thirty layers.',
       blurb: 'Compare ten activation functions, from the step and the sigmoid to ReLU, GELU and SiLU (Swish), and drag along them to read the output and the slope. Then see what the choice does: add up a few neurons until they draw a curve, bring a dead ReLU back to life, send a gradient through thirty layers, center the outputs for the next neuron, and turn scores into probabilities with sigmoid, softmax and a temperature. Eleven ready-made scenarios have versions to compare.',
       methods: ['linear and step', 'sigmoid', 'tanh', 'ReLU', 'leaky ReLU', 'ELU', 'GELU', 'SiLU (Swish)', 'softplus', 'softmax with temperature', 'dead ReLU', 'saturation', 'starting weights'],
       notes: ['6.3', '6.2', '6.4', '7.4', '7.5'],
       thumb: TH.activation() },
 
-    { slug: 'loss', ready: true, topic: 'deep', title: 'Loss function lab',
+    { slug: 'loss', ready: true, title: 'Loss function lab',
       tagline: 'See what a mistake costs, and how the loss decides what a model learns.',
       blurb: 'Compare eleven loss functions for numbers and for classes: drag one prediction and read its cost and its slope. Then let each loss choose its own line or its own boundary on the same points, see which points pay the most, and drag one of them to find out who follows an outlier. Eleven ready-made scenarios show the mean against the median, a price range, sure mistakes, tiny gradients, safety margins, wrong labels, rare classes and label smoothing.',
       methods: ['squared error', 'absolute error', 'Huber loss', 'log-cosh loss', 'quantile (pinball) loss', 'cross-entropy (log loss)', 'hinge loss', 'focal loss', 'label smoothing', '0-1 loss', 'class weights', 'outliers', 'gradient of the loss'],
       notes: ['6.4', '4.1', '4.3', '4.4', '4.10'],
       thumb: TH.loss() },
 
-    { slug: 'classify', ready: true, topic: 'supervised', title: 'Classifier studio', uses: ['data', 'classify-views'],
+    { slug: 'classify', ready: true, title: 'Classifier studio', uses: ['data', 'classify-views'],
       tagline: 'Compare ten classifiers on the same points and see why each one decides.',
       blurb: 'Draw two or three classes, or bring your own table, then compare ten classifiers on the same points. Click any point or any place on the plane and the Inspector shows exactly why the model decided as it did; five explain modes add a block diagram of each method, the evidence behind a prediction, a step-by-step replay, a map of the methods, a two-method showdown and a guessing game.',
       methods: ['logistic regression', 'k-nearest neighbors', 'naive Bayes', 'LDA', 'QDA', 'decision tree', 'random forest', 'AdaBoost', 'gradient boosting', 'linear SVM', 'kernel SVM'],
       notes: ['4.3', '4.7', '4.8', '4.9', '4.10', '4.11', '4.14'],
       thumb: TH.classify() },
 
-    { slug: 'optimize', ready: true, topic: 'optimization', title: 'Optimizer arena',
+    { slug: 'optimize', ready: true, title: 'Optimizer arena',
       tagline: 'Race seven optimizers across famous loss surfaces, one step at a time.',
       blurb: 'Race gradient descent, momentum, Nesterov, AdaGrad, RMSProp, Adam and Newton\'s method across famous loss surfaces in 2-D and 3-D. Add a learning-rate schedule and watch η change. Twelve scenarios compare three or four versions of one idea side by side. Click any step to see the update with its numbers. Three modes look inside one update as a block diagram, replay it box by box, or ask you to guess the winner before the race.',
       methods: ['gradient descent', 'stochastic gradient descent', 'momentum', 'Nesterov', 'AdaGrad', 'RMSProp', 'Adam', 'Newton\'s method', 'learning-rate schedules'],
       notes: ['4.2', '7.2', '7.6', '7.7'],
       thumb: TH.optimize() },
 
-    { slug: 'cluster', ready: true, topic: 'unsupervised', title: 'Clustering lab', uses: ['data'],
+    { slug: 'cluster', ready: true, title: 'Clustering lab', uses: ['data'],
       tagline: 'Run six clustering methods on the same points, step by step.',
       blurb: 'Run k-means, Gaussian mixtures, DBSCAN (density-based clustering), agglomerative clustering, mean shift and spectral clustering on the same points, step by step. Eleven scenarios show what goes wrong and how to fix it, from an unlucky start to a bad radius. Click a point to see its distances, responsibilities or neighborhood, or load your own table. Four modes show why a point is in its cluster, replay each method step by step, pit two methods against each other and ask you to guess first.',
       methods: ['k-means', 'k-means++', 'Gaussian mixture (EM)', 'DBSCAN', 'agglomerative', 'mean shift', 'spectral clustering', 'silhouette and adjusted Rand index'],
       notes: ['5.1', '5.2', '5.3', '5.4'],
       thumb: TH.cluster() },
 
-    { slug: 'dimred', ready: true, topic: 'unsupervised', title: 'Dimensionality reduction lab', uses: ['data'],
+    { slug: 'dimred', ready: true, title: 'Dimensionality reduction lab', uses: ['data'],
       tagline: 'Flatten a Swiss roll and digits into two dimensions with four methods.',
       blurb: 'Unroll a Swiss roll and squeeze digits into two dimensions with principal component analysis (PCA), multidimensional scaling (MDS), Isomap and t-SNE (t-distributed stochastic neighbor embedding) side by side. Brush a neighborhood and see which neighbors each method keeps, loses or invents, or load your own table. Ten ready-made scenarios set up one idea each, such as scaling, perplexity or gaps that mean nothing, and show their versions side by side. Four modes open each method as a block diagram, replay it step by step, pit two methods against each other and ask you to guess which keeps the most neighbors.',
       methods: ['PCA', 'SVD reconstruction', 'MDS', 'Isomap', 't-SNE'],
       notes: ['5.6', '5.7'],
       thumb: TH.dimred() },
 
-    { slug: 'rl', ready: true, topic: 'rl', title: 'Grid world lab',
+    { slug: 'rl', ready: true, title: 'Grid world lab',
       tagline: 'Paint a grid world and watch six reinforcement learning methods solve it.',
       blurb: 'Paint walls, traps, wind and rewards, then watch value iteration, policy iteration, Monte Carlo, SARSA (state, action, reward, state, action), Q-learning and Dyna-Q solve it. Click a cell to see its Bellman backup with the numbers. Nine ready-made scenarios show the discount, the step reward, exploration, the cliff, the learning rate, planning and more, with versions to compare. Four modes add the backup as a block diagram, a step-by-step replay, a two-method showdown and a game: guess the learned arrow.',
       methods: ['value iteration', 'policy iteration', 'Monte Carlo control', 'SARSA', 'Q-learning', 'expected SARSA', 'Dyna-Q', 'policy evaluation'],
       notes: ['10.1', '10.2', '10.3'],
       thumb: TH.rl() },
 
-    { slug: 'search', ready: true, topic: 'rl', title: 'Search and planning lab',
+    { slug: 'search', ready: true, title: 'Search and planning lab',
       tagline: 'Draw a maze and race five search algorithms, A* included, to the goal.',
       blurb: 'Draw a maze, place weights and mud, and race breadth-first, depth-first, uniform-cost, greedy best-first and A* search. Edit the heuristic and watch the frontier change; click a cell to see its f = g + h. Ten scenarios compare two or three versions of one idea side by side. A game-tree mode shows minimax and alpha-beta pruning. Four modes explain why each cell is expanded, replay the search step by step, race two searches on one maze and ask you to guess the next cell.',
       methods: ['breadth-first search', 'depth-first search', 'uniform-cost search', 'greedy best-first', 'A*', 'weighted A*', 'bidirectional BFS', 'minimax', 'alpha-beta pruning'],
       notes: ['1.1'],
       thumb: TH.search() },
 
-    { slug: 'generative', ready: true, topic: 'generative', title: 'Diffusion and generative lab', uses: ['data'], scripts: ['js/play/generative-runs.js'],
+    { slug: 'generative', ready: true, title: 'Diffusion and generative lab', uses: ['data'], scripts: ['js/play/generative-runs.js'],
       tagline: 'Generate 2-D samples five ways and follow a particle back through diffusion.',
       blurb: 'Pick a 2-D target shape, or bring your own 2-D table, and generate samples five ways: a Gaussian mixture, kernel density, a generative adversarial network (GAN), a variational autoencoder (VAE) and diffusion. Pin a particle and follow its reverse diffusion path, arrow by arrow. Nine ready-made scenarios, from mode collapse to models that learn their data by heart, compare two to four versions side by side. Four modes take one diffusion step apart, replay it, race two settings, or ask you to guess where a particle lands.',
       methods: ['Gaussian mixture sampling', 'kernel density', 'GAN', 'VAE', 'diffusion (DDPM, probability-flow ODE)', 'score function'],
       notes: ['12.1', '12.2', '12.3', '12.4'],
       thumb: TH.generative() },
 
-    { slug: 'cnn', ready: true, topic: 'deep', title: 'Convolution lab',
+    { slug: 'cnn', ready: true, title: 'Convolution lab',
       tagline: 'Slide a kernel over an image and see every product behind an output pixel.',
       blurb: 'Draw a digit or pick an image, choose or edit a kernel, and set stride, padding and pooling. Click an output pixel to light up its receptive field and see every product in its sum. Ten scenarios, from edges and noise to a learned kernel, show their versions side by side. Four modes open one pixel\'s block diagram, replay it step by step, pit two kernels against each other and let you guess what a kernel finds; or load your own picture.',
       methods: ['2-D convolution', 'stride and padding', 'edge and blur kernels', 'max and average pooling', 'receptive fields', 'feature maps', 'dilation', 'learning a kernel'],
       notes: ['9.1'],
       thumb: TH.cnn() },
 
-    { slug: 'language', ready: true, topic: 'language', title: 'Tokens and decoding lab',
+    { slug: 'language', ready: true, title: 'Tokens and decoding lab',
       tagline: 'Build a tokenizer, train a small model and generate text five ways.',
       blurb: 'Watch byte-pair encoding build a vocabulary merge by merge, train a small n-gram model on a text, then generate with greedy, beam search, temperature, top-k and top-p. Click a token to see the distribution it came from. Nine ready-made scenarios compare two to four versions side by side, from letters or words to loops, temperature and cutting the tail. Three modes take one decoding step apart: a block diagram from logits to the sampled token, a step-by-step replay, and a game where you guess the next token.',
       methods: ['byte-pair encoding', 'n-gram language model', 'greedy decoding', 'beam search', 'temperature', 'top-k', 'top-p (nucleus)', 'min-p', 'repetition penalty'],
       notes: ['11.1', '11.9'],
       thumb: TH.language() },
 
-    { slug: 'attention', ready: true, topic: 'language', title: 'Attention lab',
+    { slug: 'attention', ready: true, title: 'Attention lab',
       tagline: 'Train a small transformer and watch its attention learn the pattern.',
       blurb: 'Train a small transformer (one or two blocks) in your browser on a small task, such as reversing or sorting a sequence, and watch its attention learn the pattern. Click any attention cell to trace query, key, softmax and the weighted sum of values. Seven ready-made scenarios compare two or three versions of one idea, such as a causal mask or the number of heads. Four modes follow one query through a head: a block diagram with the real numbers, a step-by-step replay, a showdown of two settings and a guessing game.',
       methods: ['queries, keys and values', 'scaled dot-product attention', 'softmax', 'causal mask', 'multi-head attention', 'positional encoding', 'layer norm', 'residual stream'],
       notes: ['11.2', '11.3', '11.4', '11.5', '11.6'],
       thumb: TH.attention() },
 
-    { slug: 'gpt', ready: true, topic: 'language', title: 'Inside a GPT',
+    { slug: 'gpt', ready: true, title: 'Inside a GPT',
       tagline: 'Follow your prompt through a real pretrained transformer in your browser.',
       blurb: 'Type a prompt and follow it through a real, pretrained generative pre-trained transformer (GPT) that runs in your browser: tokens, embeddings, every attention head, the multilayer perceptron, the residual stream and the next-token probabilities. Click anything to see its numbers. Seven ready-made scenarios compare versions of one idea, such as a rare word, the temperature or a text that repeats itself. Four modes add a guided tour, a block diagram of one transformer block, why the model chose this token, and a game: guess the next token.',
       methods: ['byte-pair encoding', 'token and position embeddings', 'layer norm', 'queries, keys and values', 'causal multi-head attention', 'multilayer perceptron', 'residual stream', 'logits and softmax', 'temperature, top-k and top-p'],
       notes: ['11.1', '11.2', '11.3', '11.5', '11.9', '11.12'],
       thumb: TH.gpt() },
 
-    { slug: 'regression', ready: true, topic: 'supervised', title: 'Regression lab', uses: ['data'],
+    { slug: 'regression', ready: true, title: 'Regression lab', uses: ['data'],
       tagline: 'Drag points and outliers, and compare seven regression models.',
       blurb: 'Drag points and outliers, then compare least squares, ridge, lasso, Huber, polynomial, k-nearest-neighbor and tree regression. See the residuals, the leverage of each point and the bias and variance of each model, or load your own table. Four modes break a prediction into its parts, build it step by step, pit two models against each other and ask you to guess before they show.',
       methods: ['least squares', 'polynomial features', 'ridge', 'lasso', 'Huber (robust)', 'k-NN regression', 'regression tree', 'bias and variance', 'elastic net', 'radial basis features'],
       notes: ['4.1', '4.6', '4.12'],
       thumb: TH.regression() },
 
-    { slug: 'bayes', ready: true, topic: 'probability', title: 'Bayesian inference and sampling lab',
+    { slug: 'bayes', ready: true, title: 'Bayesian inference and sampling lab',
       tagline: 'Update a belief one observation at a time and sample hard distributions.',
       blurb: 'Update a belief one observation at a time, fit a Gaussian process and watch its uncertainty shrink, and sample hard distributions with Metropolis-Hastings, Gibbs and Hamiltonian Monte Carlo. Ten scenarios compare weak and strong priors, length scales, kernels and step sizes side by side. Scrub to any proposal to see why it was accepted. Three modes add Bayes\' rule as a block diagram with the numbers, a step-by-step replay and a guessing game, and you can update on your own observations.',
       methods: ['Bayes\' rule', 'conjugate priors', 'Gaussian process regression', 'Metropolis-Hastings', 'Gibbs sampling', 'Hamiltonian Monte Carlo', 'Langevin (MALA)'],
@@ -653,7 +657,7 @@
       thumb: TH.bayes() },
 
     // scripts: files loaded before the lab's own (the math of section 9.4, window.C9P)
-    { slug: 'pinn', ready: true, topic: 'deep', title: 'Physics-informed networks', uses: ['data'], scripts: ['js/widgets-ch09b.js'],
+    { slug: 'pinn', ready: true, title: 'Physics-informed networks', uses: ['data'], scripts: ['js/widgets-ch09b.js'],
       tagline: 'Teach a network the equation of a spring and watch it fill the gaps.',
       blurb: 'A damped spring, a few measurements and two small networks: one learns from the data alone, the other also pays for breaking the equation of motion. Ten scenarios compare points and law, few and noisy measurements, a wrong law and an unknown damping side by side. Use your own table of time and displacement, open the loss as a block diagram, or guess before you train.',
       methods: ['physics-informed neural network (PINN)', 'equation residual', 'collocation points', 'start conditions', 'inverse problem', 'Adam'],
@@ -661,7 +665,7 @@
       thumb: TH.pinn() },
 
     // scripts: section 4.15's explainability math (window.Widgets.c4xplib), reused for v(S) and the Shapley orders
-    { slug: 'explain', ready: true, topic: 'supervised', title: 'Explainability lab', uses: ['data'], scripts: ['js/widgets-ch04f.js'],
+    { slug: 'explain', ready: true, title: 'Explainability lab', uses: ['data'], scripts: ['js/widgets-ch04f.js'],
       tagline: 'Ask a trained model what it relies on, and why it made one prediction.',
       blurb: 'Train linear regression, boosted trees or k-nearest neighbors on a table whose truth is known, or on your own, then explain the model. Globally: shuffle one column at a time to see how much the error rises (permutation importance) and follow partial dependence with every row\'s individual conditional expectation (ICE) curve. Locally: exact Shapley values of one prediction from all coalitions, as a waterfall, against a LIME (Local Interpretable Model-agnostic Explanations) line fitted around the row. Switch on a near-copy of a feature or a leaky column and watch the explanations change. Four modes build a Shapley value coalition by coalition, replay one shuffle, show LIME\'s samples up close, and ask you to guess first.',
       methods: ['permutation importance', 'partial dependence', 'ICE curves', 'Shapley values (SHAP)', 'LIME', 'correlated features', 'leakage'],
@@ -669,7 +673,7 @@
       thumb: TH.explain() },
 
     // scripts: section 8.3's math (window.Widgets.c8callib): the conformal model, its data and the threshold
-    { slug: 'calibrate', ready: true, topic: 'probability', title: 'Calibration and conformal lab', uses: ['data'], scripts: ['js/widgets-ch08.js'],
+    { slug: 'calibrate', ready: true, title: 'Calibration and conformal lab', uses: ['data'], scripts: ['js/widgets-ch08.js'],
       tagline: 'Check whether “80% sure” comes true 80% of the time, then get bands with a guarantee.',
       blurb: 'Check a classifier\'s probabilities with a reliability diagram, the expected calibration error (ECE), the Brier score and the log loss, then repair them on validation data with temperature scaling, Platt scaling and isotonic regression, fitted step by step and compared side by side. In the second part, split conformal prediction turns any regression model into bands with a guaranteed hit rate: choose the miss rate, the calibration set and the score, and repeat random splits to watch the guarantee hold on average. Bring your own labels and probabilities, or your own measurements. Two modes open the math as a block diagram with a replay and ask you to guess first.',
       methods: ['reliability diagram', 'expected calibration error (ECE)', 'Brier score', 'log loss', 'temperature scaling', 'Platt scaling', 'isotonic regression (PAV)', 'split conformal prediction', 'scaled conformal scores'],
@@ -677,63 +681,63 @@
       thumb: TH.calibrate() },
 
     // coming soon (instructor, Dec 8, 2026): placeholders for labs to be built later, in build order
-    { slug: 'evaluate', ready: true, topic: 'supervised', title: 'Evaluation and overfitting lab', uses: ['data'], scripts: ['js/widgets-ch04c.js'],
+    { slug: 'evaluate', ready: true, title: 'Evaluation and overfitting lab', uses: ['data'], scripts: ['js/widgets-ch04c.js'],
       tagline: 'Move a threshold, compare models fairly and watch overfitting appear.',
       blurb: 'Move the decision threshold and read the confusion matrix, ROC and precision-recall curves; run k-fold cross-validation; drag a complexity slider to trace the bias-variance U-curve; and see how dropout and early stopping hold overfitting back. Bring your own labels and scores.',
       methods: ['threshold and confusion matrix', 'ROC curve', 'precision-recall curve', 'k-fold cross-validation', 'bias-variance trade-off', 'expected cost', 'one-standard-error rule', 'dropout', 'weight decay', 'early stopping'],
       notes: ['3.5', '4.4', '4.5', '4.12', '8.1', '8.2'],
       thumb: TH.evaluate() },
 
-    { slug: 'privacy', ready: true, topic: 'supervised', title: 'Privacy-preserving learning lab', scripts: ['js/widgets-ch07c.js'],
+    { slug: 'privacy', ready: true, title: 'Privacy-preserving learning lab', scripts: ['js/widgets-ch07c.js'],
       tagline: 'Hide one person in the noise, and count what it costs.',
       blurb: 'Release a noisy count and watch the privacy budget add up, average models from four clients that keep their data, and train a classifier with clipped, noisy gradients while an attacker guesses who was in the training data. Eight scenarios compare the choices side by side.',
       methods: ['differential privacy', 'Laplace and Gaussian mechanisms', 'privacy budget', 'federated averaging (FedAvg)', 'non-IID clients', 'DP-SGD', 'membership inference'],
       notes: ['7.8', '1.4'],
       thumb: TH.privacy() },
 
-    { slug: 'federated', ready: true, topic: 'deep', title: 'Federated learning lab',
+    { slug: 'federated', ready: true, title: 'Federated learning lab',
       tagline: 'Train one model while everybody keeps their data.',
       blurb: 'Eight clients with different data train one network together: compare FedAvg, FedProx, SCAFFOLD and server momentum. Watch every local step pull a small model off course, hide updates with masks that cancel in the sum, and keep cheating clients out. Nine scenarios draw their versions into the same pictures.',
       methods: ['federated averaging (FedAvg)', 'FedProx', 'SCAFFOLD', 'server momentum (FedAvgM)', 'non-IID clients', 'Dirichlet split', 'client drift', 'communication cost', 'secure aggregation', 'robust aggregation'],
       notes: ['7.8', '7.2'],
       thumb: TH.federated() },
 
-    { slug: 'rag', ready: true, topic: 'language', title: 'Retrieval and RAG lab', scripts: ['js/widgets-ch13d.js'],
+    { slug: 'rag', ready: true, title: 'Retrieval and RAG lab', scripts: ['js/widgets-ch13d.js'],
       tagline: 'Follow an answer from the page to the prompt, and see where it gets lost.',
       blurb: 'Split a handbook into chunks, search it by keywords or by meaning, and see exactly what retrieval-augmented generation (RAG) puts into the prompt. Then test two retrievers on 13 questions. Nine ready-made scenarios show where an answer gets lost and what brings it back.',
       methods: ['chunking', 'BM25', 'TF-IDF', 'latent semantic analysis (LSA)', 'hybrid search', 'recall@k and nDCG', 'retrieval-augmented generation (RAG)'],
       notes: ['13.3', '13.4'],
       thumb: TH.rag() },
 
-    { slug: 'sequence', ready: true, topic: 'deep', title: 'Sequence models lab', uses: ['data'],
+    { slug: 'sequence', ready: true, title: 'Sequence models lab', uses: ['data'],
       tagline: 'Unroll an RNN, LSTM or GRU step by step and watch its gates and gradients.',
       blurb: 'Unroll a recurrent neural network (RNN), a long short-term memory (LSTM) or a gated recurrent unit (GRU) step by step; watch the gates and the gradient norms; and train on a memory task, a sine wave or your own series. Nine scenarios, from fading memory and exploding gradients to forecasting far ahead, show their versions side by side.',
       methods: ['recurrent neural network (RNN)', 'LSTM', 'GRU', 'gates', 'vanishing and exploding gradients', 'gradient clipping', 'backpropagation through time', 'time-series forecasting'],
       notes: ['9.2', '7.4', '9.7'],
       thumb: TH.sequence() },
 
-    { slug: 'agents', ready: true, topic: 'language', title: 'Agents and tool calling lab',
+    { slug: 'agents', ready: true, title: 'Agents and tool calling lab',
       tagline: 'Break a tool or hide an order in an email, and see what the agent does.',
       blurb: 'Two rule-based agents get the same job and the same failure. Choose how each recovers, compare long jobs with the formula, and see which layer stops a hidden instruction. Nine ready-made scenarios show a missing tool, a short memory, a step limit, a lost reply and more, with versions to compare. No language model runs.',
       methods: ['agent loop', 'tool calling', 'schema check', 'recovery policies', 'reliability', 'prompt injection'],
       notes: ['13.5', '13.6', '13.7', '1.9'],
       thumb: TH.agents() },
 
-    { slug: 'fairness', ready: true, topic: 'supervised', title: 'Fairness and bias lab', uses: ['data'], scripts: ['js/widgets-ch01.js'],
+    { slug: 'fairness', ready: true, title: 'Fairness and bias lab', uses: ['data'], scripts: ['js/widgets-ch01.js'],
       tagline: 'One threshold or one per group: see which error rates match and which cannot.',
       blurb: 'Set thresholds for two groups, compare their error rates, find the most accurate rule under demographic parity, equal opportunity or equalized odds, and see why equal error rates can still mean unequal precision. Ten scenarios put their versions side by side. Bring your own labels, scores and groups.',
       methods: ['per-group error rates', 'demographic parity', 'equal opportunity', 'equalized odds', 'group thresholds'],
       notes: ['1.4', '4.4'],
       thumb: TH.fairness() },
 
-    { slug: 'graph', ready: true, topic: 'deep', title: 'Graph neural network lab', scripts: ['js/widgets-ch09.js'],
+    { slug: 'graph', ready: true, title: 'Graph neural network lab', scripts: ['js/widgets-ch09.js'],
       tagline: 'Edit a small graph, step through message passing and train a node classifier.',
       blurb: 'Edit a small graph and watch each message, weight × value, add up. Train a graph network against one that cannot see the edges, then stack layers until the nodes look alike. Ten scenarios compare rules, edges and depths side by side.',
       methods: ['graph neural network (GNN)', 'message passing', 'node classification', 'over-smoothing'],
       notes: ['9.3'],
       thumb: TH.graph() },
 
-    { slug: 'vaegan', ready: true, topic: 'generative', title: 'VAE and GAN lab', algos: ['generative'], scripts: ['js/play/vaegan-digits.js'],
+    { slug: 'vaegan', ready: true, title: 'VAE and GAN lab', algos: ['generative'], scripts: ['js/play/vaegan-digits.js'],
       tagline: 'See codes collapse and a generator forget clusters.',
       blurb: 'Train a variational autoencoder (VAE) on small digits, change β and walk through its latent space. Then train two generative adversarial networks (GANs) side by side and count the clusters each one covers. Eight scenarios compare networks, code sizes, losses and learning rates.',
       methods: ['VAE latent space', 'beta-VAE', 'latent interpolation', 'GAN losses', 'mode collapse'],

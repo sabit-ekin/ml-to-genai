@@ -2144,23 +2144,27 @@
   let pgTopic = 'all', pgQuery = '';
   async function renderPlaygrounds() {
     await loadPlayCatalog();
-    const CAT = window.PG_CATALOG || [], TOP = window.PG_TOPICS || [], topicName = Object.fromEntries(TOP);
-    const used = TOP.filter(([k]) => CAT.some(c => c.topic === k));
+    // the labs by category (PG_TOPICS); a lab that is in no category shows at the end, so it cannot get lost
+    const CAT = window.PG_CATALOG || [], TOP = window.PG_TOPICS || [], bySlug = Object.fromEntries(CAT.map(c => [c.slug, c])), placed = new Set(TOP.flatMap(t => t[3]));
+    const used = TOP.concat([['more', 'More labs', '', CAT.filter(c => !placed.has(c.slug)).map(c => c.slug)]]).map(([k, name, line, slugs]) => ({ k, name, line, labs: slugs.map(s => bySlug[s]).filter(Boolean) })).filter(g => g.labs.length);
     const fb = $('pgFilter');
     if (!fb.dataset.built) {
       fb.dataset.built = '1';
-      fb.innerHTML = `<button type="button" data-t="all">All</button>${used.map(([k, t]) => `<button type="button" data-t="${esc(k)}">${esc(t)}</button>`).join('')}<input type="search" id="pgSearch" placeholder="Find a method, e.g. Adam or DBSCAN" aria-label="Find a playground by method">`;
+      fb.innerHTML = `<button type="button" data-t="all">All</button>${used.map(g => `<button type="button" data-t="${esc(g.k)}">${esc(g.name)}</button>`).join('')}<input type="search" id="pgSearch" placeholder="Find a method, e.g. Adam or DBSCAN" aria-label="Find a playground by method">`;
       fb.querySelectorAll('button').forEach(b => (b.onclick = () => { pgTopic = b.dataset.t; paint(); }));
       $('pgSearch').oninput = e => { pgQuery = e.target.value.trim().toLowerCase(); paint(); };
     }
     function paint() {
       fb.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.t === pgTopic));
-      const list = CAT.filter(c => (pgTopic === 'all' || c.topic === pgTopic) && (!pgQuery || (c.title + ' ' + c.blurb + ' ' + c.methods.join(' ')).toLowerCase().includes(pgQuery)));
-      list.sort((a, b) => (b.ready ? 1 : 0) - (a.ready ? 1 : 0));
-      $('pgGrid').innerHTML = list.map(c => {
+      const card = c => {
         const ms = c.methods.slice(0, 6).map(x => `<span>${esc(x)}</span>`).join('') + (c.methods.length > 6 ? `<span>+${c.methods.length - 6} more</span>` : '');
-        const inner = `<div class="pg-th">${c.thumb || ''}</div><div class="pg-cb"><span class="pg-tp">${esc(topicName[c.topic] || '')}</span><h2>${esc(c.title)}</h2><p>${esc(c.tagline || c.blurb)}</p><div class="pg-ms">${ms}</div><span class="pg-go">${c.ready ? 'Open the lab →' : 'Coming soon'}</span></div>`;
+        const inner = `<div class="pg-th">${c.thumb || ''}</div><div class="pg-cb"><h3>${esc(c.title)}</h3><p>${esc(c.tagline || c.blurb)}</p><div class="pg-ms">${ms}</div><span class="pg-go">${c.ready ? 'Open the lab →' : 'Coming soon'}</span></div>`;
         return c.ready ? `<a class="pg-card" href="#play-${esc(c.slug)}">${inner}</a>` : `<div class="pg-card soon" aria-disabled="true">${inner}</div>`;
+      };
+      const hit = (c, g) => !pgQuery || (g.name + ' ' + c.title + ' ' + c.blurb + ' ' + c.methods.join(' ')).toLowerCase().includes(pgQuery);
+      $('pgGrid').innerHTML = used.filter(g => pgTopic === 'all' || g.k === pgTopic).map(g => {
+        const labs = g.labs.filter(c => hit(c, g)); if (!labs.length) return '';
+        return `<section class="pg-sec" aria-labelledby="pgt-${esc(g.k)}"><div class="pg-sh"><h2 id="pgt-${esc(g.k)}">${esc(g.name)}</h2>${g.line ? `<p>${esc(g.line)}</p>` : ''}</div><div class="pg-grid">${labs.map(card).join('')}</div></section>`;
       }).join('') || '<p class="pg-empty">No playground matches. Try another word.</p>';
     }
     paint();
