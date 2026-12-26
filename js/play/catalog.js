@@ -31,13 +31,11 @@
   const pd = p => 'M' + p.map(q => f1(q[0]) + ' ' + f1(q[1])).join('L');
   const draw = (d, c, w, extra) => `<path class="an" pathLength="1" d="${d}" fill="none" stroke="${v(c)}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"${extra ? ' ' + extra : ''}/>`;
   const gauss = (mu, sg, amp, base) => { const p = []; for (let x = 6; x <= 154; x += 2) p.push([x, base - amp * Math.exp(-0.5 * ((x - mu) / sg) ** 2)]); return p; };
-  const grid = `<g opacity=".5">${Array.from({ length: 9 }, (_, i) => `<line x1="${16 * (i + 1)}" y1="0" x2="${16 * (i + 1)}" y2="96" stroke="var(--surface)" stroke-width=".6"/>`).join('')}</g>`;
-  const B = (bg, body) => svg(`<rect width="160" height="96" fill="${s(bg)}"/>` + grid + light(body));
+  const B = (bg, body) => svg(light(body));   // no background color (instructor, Dec 26, 2026); bg names the lab's main color
 
   const TH = {
     classify: () => {
-      let o = `<path d="M0 0H88C70 30 96 62 76 96H0Z" fill="${s('orange')}"/>`;
-      o += `<path d="M88 0C70 30 96 62 76 96" fill="none" stroke="${v('slate')}" stroke-width="12" stroke-opacity=".1"/>`;
+      let o = `<path d="M88 0C70 30 96 62 76 96" fill="none" stroke="${v('slate')}" stroke-width="12" stroke-opacity=".1"/>`;
       o += `<path d="M74 0C56 30 82 62 62 96" fill="none" stroke="${v('orange')}" stroke-opacity=".55" stroke-dasharray="3 3"/><path d="M102 0C84 30 110 62 90 96" fill="none" stroke="${v('blue')}" stroke-opacity=".55" stroke-dasharray="3 3"/>`;
       o += draw('M88 0C70 30 96 62 76 96', 'slate', 2);
       [[20, 18], [38, 40], [16, 58], [50, 72], [30, 84], [54, 22], [62, 50], [12, 36], [42, 60]].forEach(([x, y], i) => (o += dot(x, y, 3.8, 'orange', i)));
@@ -168,7 +166,7 @@
       for (let i = 0; i < W; i++) for (let j = 0; j < H; j++) {
         const x = 5 + i * 15, y = 3 + j * 15;
         if (wall(i, j)) o += `<rect x="${x}" y="${y}" width="14" height="14" fill="${v('slate')}" fill-opacity="1"/>`;
-        else o += `<rect x="${x}" y="${y}" width="14" height="14" fill="var(--surface)" fill-opacity=".55"/>`;
+        else o += `<rect x="${x}" y="${y}" width="14" height="14" fill="${v('slate')}" fill-opacity=".1"/>`;
       }
       closed.forEach(([i, j], n) => (o += `<rect class="pop" style="--i:${n}" x="${5 + i * 15}" y="${3 + j * 15}" width="14" height="14" fill="${v('orange')}" fill-opacity=".55"/>`));
       open.filter(([i, j]) => !closed.some(c => c[0] === i && c[1] === j)).forEach(([i, j]) => (o += `<rect x="${5.8 + i * 15}" y="${3.8 + j * 15}" width="12.4" height="12.4" fill="${v('gold')}" fill-opacity=".35"/>`));
@@ -389,7 +387,7 @@
       ['selected', 'TPR', 'FPR', 'precision'].forEach((name, i) => {
         const y = 6 + 22 * i;
         o += tx(104, y + 5, name, 6, 'var(--ink)', 'font-weight="700"') + tx(156, y + 5, Math.round(100 * rate[0][i]) + ' | ' + Math.round(100 * rate[1][i]), 6, 'var(--ink)', 'text-anchor="end"');
-        G.forEach((g, k) => { const yy = y + 7.5 + 5.6 * k; o += `<rect x="104" y="${f1(yy)}" width="52" height="4.6" rx="1" fill="var(--surface)" fill-opacity=".7"/><rect class="pop" style="--i:${2 * i + k + 4}" x="104" y="${f1(yy)}" width="${f1(52 * rate[k][i])}" height="4.6" rx="1" fill="${v(g.c)}" fill-opacity="${k ? 0.6 : 0.85}" stroke="${v(g.c)}" stroke-width=".6"/>`; });
+        G.forEach((g, k) => { const yy = y + 7.5 + 5.6 * k; o += `<rect x="104" y="${f1(yy)}" width="52" height="4.6" rx="1" fill="${v('slate')}" fill-opacity=".14"/><rect class="pop" style="--i:${2 * i + k + 4}" x="104" y="${f1(yy)}" width="${f1(52 * rate[k][i])}" height="4.6" rx="1" fill="${v(g.c)}" fill-opacity="${k ? 0.6 : 0.85}" stroke="${v(g.c)}" stroke-width=".6"/>`; });
       });
       return B('rose', o);
     },
