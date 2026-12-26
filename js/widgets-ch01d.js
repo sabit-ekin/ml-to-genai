@@ -462,10 +462,10 @@
 @media (max-width: 760px) { .c1d-map { min-width: 50em; } }
 html.slides .c1d-map { max-height: 31em; }
 .c1d .p-maroon { --pc: var(--maroon-ink); --ps: var(--maroon-soft); }
-.c1d-map .rg { fill: color-mix(in srgb, var(--pc) 7%, var(--surface)); stroke: var(--pc); stroke-width: 1.6; transition: opacity .45s; }
+.c1d-map .rg { fill: var(--surface); stroke: var(--pc); stroke-width: 1.6; transition: opacity .45s; }
 .c1d-map .nd { cursor: pointer; transition: opacity .35s; outline: none; }
-.c1d-map .nd .bx { fill: var(--ps); stroke: var(--pc); stroke-width: 1.5; transition: stroke-width .2s; }
-.c1d-map .nd.chip .bx { fill: var(--surface); stroke-width: 1.1; }
+.c1d-map .nd .bx { fill: var(--surface); stroke: var(--pc); stroke-width: 1.5; transition: stroke-width .2s; }
+.c1d-map .nd.chip .bx { stroke-width: 1.1; }
 .c1d-map .nd .hit { fill: transparent; }
 .c1d-map .nd text { fill: var(--ink); font-family: var(--ui); pointer-events: none; }
 .c1d-map .nd .l { font-weight: 700; font-size: 12.5px; }
