@@ -549,9 +549,9 @@
       notes: ['1.1'],
       thumb: TH.search() },
 
-    { slug: 'generative', ready: true, topic: 'generative', title: 'Diffusion and generative lab', uses: ['data'],
+    { slug: 'generative', ready: true, topic: 'generative', title: 'Diffusion and generative lab', uses: ['data'], scripts: ['js/play/generative-runs.js'],
       tagline: 'Generate 2-D samples five ways and follow a particle back through diffusion.',
-      blurb: 'Pick a 2-D target shape, or bring your own 2-D table, and generate samples five ways: a Gaussian mixture, kernel density, a generative adversarial network (GAN), a variational autoencoder (VAE) and diffusion. Pin a particle and follow its reverse diffusion path, arrow by arrow. Four modes take one diffusion step apart, replay it, race two settings, or ask you to guess where a particle lands.',
+      blurb: 'Pick a 2-D target shape, or bring your own 2-D table, and generate samples five ways: a Gaussian mixture, kernel density, a generative adversarial network (GAN), a variational autoencoder (VAE) and diffusion. Pin a particle and follow its reverse diffusion path, arrow by arrow. Nine ready-made scenarios, from mode collapse to models that learn their data by heart, compare two to four versions side by side. Four modes take one diffusion step apart, replay it, race two settings, or ask you to guess where a particle lands.',
       methods: ['Gaussian mixture sampling', 'kernel density', 'GAN', 'VAE', 'diffusion (DDPM, probability-flow ODE)', 'score function'],
       notes: ['12.1', '12.2', '12.3', '12.4'],
       thumb: TH.generative() },
