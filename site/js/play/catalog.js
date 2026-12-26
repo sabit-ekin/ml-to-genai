@@ -558,7 +558,7 @@
 
     { slug: 'cnn', ready: true, topic: 'deep', title: 'Convolution lab',
       tagline: 'Slide a kernel over an image and see every product behind an output pixel.',
-      blurb: 'Draw a digit or pick an image, choose or edit a kernel, and set stride, padding and pooling. Click an output pixel to light up its receptive field and see every product in its sum. Four modes open one pixel\'s block diagram, replay it step by step, pit two kernels against each other and let you guess what a kernel finds; or load your own picture.',
+      blurb: 'Draw a digit or pick an image, choose or edit a kernel, and set stride, padding and pooling. Click an output pixel to light up its receptive field and see every product in its sum. Ten scenarios, from edges and noise to a learned kernel, show their versions side by side. Four modes open one pixel\'s block diagram, replay it step by step, pit two kernels against each other and let you guess what a kernel finds; or load your own picture.',
       methods: ['2-D convolution', 'stride and padding', 'edge and blur kernels', 'max and average pooling', 'receptive fields', 'feature maps', 'dilation', 'learning a kernel'],
       notes: ['9.1'],
       thumb: TH.cnn() },

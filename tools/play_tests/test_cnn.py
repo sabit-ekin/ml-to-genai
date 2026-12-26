@@ -402,3 +402,114 @@ out = {col, gry, a, b, inv: inv.ch[0]};
             close(got["ch"][0], means @ np.array([0.299, 0.587, 0.114]), 1e-12, f"{key}: luminance")
     assert r["a"]["color"] and not r["b"]["color"], "random colors stay in color, a gray ramp turns gray"
     close(r["inv"], 1 - np.array(r["b"]["ch"][0]), 1e-15, "invert")
+
+
+# ---------- scenarios: what each text claims, for five handwritings (and five starts of the learner) ----------
+
+SCN = """const S = k => A.scenario(k), ms = (k, sd) => S(k).variants.map((_, i) => { const im = A.settings(A.scenarioSet(S(k), i)).img; return A.measure(S(k), i, A.makeImage(im, sd), im === 'grain' ? A.makeImage('grain0', sd) : null); });
+"""
+
+
+def test_scenarios_are_complete(js):
+    r = js("out = A.SCENARIOS.map(s => ({key: s.key, name: s.name, watch: s.watch, notes: s.notes, v: s.variants.map((v, i) => ({key: v.key, name: v.name, see: v.see, set: A.scenarioSet(s, i), q: A.settings(A.scenarioSet(s, i))}))}));")
+    assert 5 <= len(r) <= 10 and len({s["key"] for s in r}) == len(r)
+    for s in r:
+        assert s["watch"] and s["notes"] and 2 <= len(s["v"]) <= 4 and len({v["key"] for v in s["v"]}) == len(s["v"])
+        assert len({str(sorted(v["q"].items(), key=lambda q: q[0])) for v in s["v"]}) == len(s["v"]), f"{s['key']}: the versions differ"
+        for v in s["v"]:   # nothing in a link is clipped or ignored
+            q, p = v["q"], v["set"]
+            names = {"m": "mode", "img": "img", "k": "ker", "s": "s", "d": "d", "pad": "padMode", "b": "bias", "bank": "bank", "np": "npad", "pool": "pool", "ps": "psize", "lt": "lt", "lr": "lr", "mom": "beta", "li": "limg", "sh": "sh"}
+            for k, val in p.items():
+                if k == "relu": assert q["relu"] is True
+                elif k == "g": assert q["gains"] == [float(t) for t in val.split(",")]
+                else: assert q[names[k]] == val, f"{s['key']} {v['key']}: {k}"
+
+
+def test_settings_defaults_and_shift(js):
+    r = js("""const im = A.makeImage('color', 2);
+out = {d: A.settings({}), bad: A.settings({m: 'x', img: 'y', s: 9, d: 0, pad: 'z', b: 7, lr: 99, mom: 2, sh: -3}), im: im.ch, s0: A.shiftRight(im, 0).ch, s3: A.shiftRight(im, 3).ch};""")
+    d = r["d"]
+    assert (d["mode"], d["img"], d["ker"], d["s"], d["padMode"], d["d"], d["bias"], d["relu"], d["gains"], d["bank"], d["npad"], d["pool"], d["psize"], d["lt"], d["lr"], d["beta"], d["limg"], d["sh"]) \
+        == ("conv", "d3", "sobelx", 1, "valid", 1, 0, False, [1, 1, 1], 6, "valid", "max", 2, "sobelx", 0.25, 0, "noise", 0), "an empty link is the lab as it always was"
+    b = r["bad"]
+    assert (b["mode"], b["img"], b["s"], b["d"], b["padMode"], b["bias"], b["lr"], b["beta"], b["sh"]) == ("conv", "d3", 3, 1, "valid", 2, 1.5, 0.95, 0)
+    im, s3 = np.array(r["im"]), np.array(r["s3"])
+    assert r["s0"] == r["im"] and np.array_equal(s3[:, :, 3:], im[:, :, :-3]) and np.all(s3[:, :, :3] == 0)
+
+
+def test_scenario_edges(js):
+    r = js(SCN + "out = ms('edges', 1).map(q => q.out);")
+    X, Y, O = (np.array(m) for m in r)
+    # the square covers rows 14..23 and columns 14..24 of the picture; output (i, j) reads rows i..i+2, columns j..j+2
+    side = lambda m: np.abs(m[15:21, [12, 13, 23, 24]]).min()
+    rims = lambda m: np.abs(m[[12, 13, 22, 23], :][:, 15:21]).min()
+    assert side(X) > 1.5 and np.abs(X[[12, 13, 22, 23], :][:, 15:21]).max() < 1e-9, "Sobel x: the sides, not the top and bottom"
+    assert rims(Y) > 1.5 and np.abs(Y[15:21, :][:, [12, 13, 23, 24]]).max() < 1e-9, "Sobel y: the top and bottom, not the sides"
+    assert side(O) > 1 and rims(O) > 1, "Outline: every side"
+    a = np.linspace(0, 2 * np.pi, 16, endpoint=False)   # the circle: center (9.5, 9.5), radius 6.5
+    assert all(np.abs(O[int(8.5 + 6 * np.sin(t)) - 1:int(8.5 + 6 * np.sin(t)) + 2, int(8.5 + 6 * np.cos(t)) - 1:int(8.5 + 6 * np.cos(t)) + 2]).max() > 1 for t in a), "Outline: all around the circle"
+    assert np.array_equal(np.array(js("out = A.KERNELS;")["sobelx"]["k"]).T, np.array(js("out = A.KERNELS;")["sobely"]["k"])), "Sobel y is Sobel x turned"
+
+
+def test_scenario_blur(js):
+    r = js(SCN + "out = [1,2,3,4,5].map(sd => ({v: ms('blur', sd).map(q => q.v), a: A.makeImage('grain', sd).ch[0], b: A.makeImage('grain0', sd).ch[0]}));")
+    for q in r:
+        a, b, v = np.array(q["a"]), np.array(q["b"]), q["v"]
+        assert abs(v[0] - np.sqrt(np.mean((a - b) ** 2))) < 1e-12 and 0.08 < v[0] < 0.11
+        for k, K in ((1, np.ones((3, 3)) / 9), (2, np.ones((5, 5)) / 25)):
+            assert abs(v[k] - np.sqrt(np.mean(correlate2d(a - b, K, mode="same") ** 2))) < 1e-12
+        assert 0.28 < v[1] / v[0] < 0.38, "a blur of 3x3 leaves about a third"
+        assert 0.15 < v[2] / v[0] < 0.25, "a blur of 5x5 leaves about a fifth"
+        assert 4.7 < v[3] / v[0] < 5.8, "sharpen makes it about five times as large"
+
+
+def test_scenario_relu_color_stride_padding_wide(js):
+    r = js(SCN + "out = {}; ['relu', 'color', 'stride', 'padding', 'wide'].forEach(k => (out[k] = [1,2,3,4,5].map(sd => ms(k, sd).map(q => ({v: q.v, size: q.size, span: q.span, k: q.k, out: q.out})))));")
+    for off, on, bias in r["relu"]:
+        A0, A1, A2 = (np.array(q["out"]) for q in (off, on, bias))
+        assert A0.min() < -2 and A1.min() == 0 and np.array_equal(A1, np.maximum(A0, 0)) and np.allclose(A2, np.maximum(A0 - 1, 0))
+        assert off["v"] == on["v"] and bias["v"] < 0.65 * on["v"], "weak answers disappear"
+    for al, red, rg in r["color"]:
+        P, R, G = (np.array(q["out"]) for q in (al, red, rg))
+        disc, bar, square, tri, bg = (8, 8), (22, 19), (17, 8), (18, 20), (1, 25)
+        assert min(P[disc], P[bar], P[square], P[tri]) > 4 * P[bg] and P[bg] > 0, "all shapes are bright"
+        assert R[disc] > 0.9 and R[bar] > 0.9 and R[square] < 0.2 and R[tri] < 0.2
+        assert G[disc] > 0.85 and abs(G[bar]) < 0.15 and G[square] < -0.6
+        others = G.copy(); others[:17, :17] = 0
+        assert others.max() < 0.15, "only the disc is strongly positive"
+    for s1, s2, s3 in r["stride"]:
+        assert [q["size"] for q in (s1, s2, s3)] == [28, 14, 10] and [q["v"] for q in (s1, s2, s3)] == [784, 196, 100]
+        full = np.array(s1["out"])
+        assert np.array_equal(np.array(s2["out"]), full[::2, ::2]) and np.array_equal(np.array(s3["out"]), full[::3, ::3])
+    va, sa, fu = r["padding"][0]
+    assert [q["size"] for q in (va, sa, fu)] == [24, 28, 32]
+    S, F = np.array(sa["out"]), np.array(fu["out"])
+    assert np.allclose(np.array(va["out"]), S[2:-2, 2:-2]) and np.allclose(S, F[2:-2, 2:-2])
+    assert np.allclose(S[3:11, 27], 11 / 16) and round(11 / 16, 2) == 0.69 and np.allclose(S[3:11, 25], 1), "the bright side falls from 1 to 0.69"
+    assert np.allclose(F[4:12, 31], 1 / 16), "the outer column of the full map: one sixteenth"
+    for a, b, c in r["wide"]:
+        assert [q["v"] for q in (a, b, c)] == [9, 9, 25] and [q["span"] for q in (a, b, c)] == [3, 5, 5] and 25 / 9 > 2.7
+
+
+def test_scenario_pool_and_shift(js):
+    r = js(SCN + """out = {pool: [1,2,3,4,5].map(sd => ms('pool', sd).map(q => ({v: q.v, size: q.size, see: q.see}))),
+ shift: [1,2,3,4,5].map(sd => ms('shift', sd).map(q => ({v: q.v, change: q.change, last: q.net.stages[5].maps})))};""")
+    for mx, av, m3 in r["pool"]:
+        assert av["v"] < 0.65 * mx["v"], "average pooling weakens the answers"
+        assert mx["size"] == 5 and m3["size"] == 2 and mx["see"] == 10 and m3["see"] == 17
+    for s0, s1, s4 in r["shift"]:
+        assert max(s0["change"]) == 0 and s0["v"] == 0
+        assert s1["change"][2] > 0.5 and s1["change"][5] < 0.34 and s1["change"][5] < 0.6 * s1["change"][2]
+        assert np.array_equal(np.array(s4["last"])[:, :, 1:], np.array(s0["last"])[:, :, :-1]), "4 pixels here are exactly 1 pixel there"
+        assert s4["v"] > 1.5 * s1["v"]
+        a, b = np.array(s0["last"]), np.array(s1["last"])
+        assert abs(s1["v"] - np.linalg.norm(b - a) / np.linalg.norm(a)) < 1e-12
+
+
+def test_scenario_learn(js):
+    r = js(SCN + """const s = S('learn'); out = [5, 6, 7, 8, 9].map(seed => s.variants.map((_, i) => { const q = A.settings(A.scenarioSet(s, i)), T = A.learnInit({target: A.KERNELS[q.lt].k, images: q.limg, lr: q.lr, beta: q.beta, useBias: true, seed, n: 6, size: 14});
+  while (T.step < s.E) { A.learnStep(T); const L = T.hist[T.hist.length - 1]; if (!(L < 1e6)) break; } return {n: T.step, L: T.hist[T.hist.length - 1], h: T.hist.slice(0, 8)}; }));""")
+    for noise, digits, mom, high in r:
+        assert noise["L"] < 1e-5 and digits["L"] > 1e-3, "noise is fast, digits are slow"
+        assert mom["L"] < 0.01 * digits["L"], "momentum is much faster on the digits"
+        assert high["n"] <= 25 and not high["L"] < 1e6, "too large a step: the loss is huge after a few steps"

@@ -112,8 +112,8 @@
     gauss: { name: 'Gaussian blur 3×3', k: [[1, 2, 1], [2, 4, 2], [1, 2, 1]].map(r => r.map(v => v / 16)), what: 'a weighted average, heavier in the middle: a smooth blur' },
     gauss5: { name: 'Gaussian blur 5×5', k: G5, what: 'a wider weighted average (binomial weights)' },
     sharpen: { name: 'Sharpen', k: [[0, -1, 0], [-1, 5, -1], [0, -1, 0]], what: 'the pixel plus its difference from its neighbors: edges get crisper' },
-    sobelx: { name: 'Sobel x (vertical edges)', k: [[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]], what: 'right minus left: positive where the image gets brighter to the right' },
-    sobely: { name: 'Sobel y (horizontal edges)', k: [[-1, -2, -1], [0, 0, 0], [1, 2, 1]], what: 'below minus above: positive where the image gets brighter downward' },
+    sobelx: { name: 'Sobel x (vertical edges)', k: [[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]], what: 'subtracts the left side from the right side: positive where the numbers grow to the right' },
+    sobely: { name: 'Sobel y (horizontal edges)', k: [[-1, -2, -1], [0, 0, 0], [1, 2, 1]], what: 'subtracts the top from the bottom: positive where the numbers grow downward' },
     prewitt: { name: 'Prewitt x', k: [[-1, 0, 1], [-1, 0, 1], [-1, 0, 1]], what: 'right minus left with equal weights: like Sobel x without the center emphasis' },
     laplace: { name: 'Laplacian', k: [[0, 1, 0], [1, -4, 1], [0, 1, 0]], what: 'the neighbors minus four times the center: responds to spots and thin lines, zero on flat areas and ramps' },
     emboss: { name: 'Emboss', k: [[-2, -1, 0], [-1, 1, 1], [0, 1, 2]], what: 'a diagonal difference plus the pixel: looks like light from the top left' },
@@ -156,7 +156,7 @@
   const IMAGES = [
     ['d0', 'Digit 0'], ['d1', 'Digit 1'], ['d2', 'Digit 2'], ['d3', 'Digit 3'], ['d4', 'Digit 4'], ['d5', 'Digit 5'], ['d6', 'Digit 6'], ['d7', 'Digit 7'], ['d8', 'Digit 8'], ['d9', 'Digit 9'],
     ['lA', 'Letter A'], ['lE', 'Letter E'], ['lT', 'Letter T'], ['lX', 'Letter X'], ['lH', 'Letter H'],
-    ['scene', 'Circle and square'], ['checker', 'Checkerboard'], ['gradient', 'Gradient'], ['noise', 'Random noise'], ['color', 'Color scene (3 channels)'], ['blank', 'Blank (paint your own)']
+    ['grain', 'Digit 3 with noise'], ['scene', 'Circle and square'], ['checker', 'Checkerboard'], ['gradient', 'Gradient'], ['noise', 'Random noise'], ['color', 'Color scene (3 channels)'], ['blank', 'Blank (paint your own)']
   ];
   // { ch: [channel images], name }: one channel, or three (red, green, blue) for the color scene
   function makeImage(name, seed) {
@@ -164,6 +164,10 @@
     if (name[0] === 'd' || name[0] === 'l') return { ch: [drawStrokes(STROKES[name.slice(1)], seed * 7919 + name.charCodeAt(1))] };
     if (name === 'checker') return { ch: [Array.from({ length: N }, (_, r) => Array.from({ length: N }, (_, c) => ((r >> 2) + (c >> 2)) % 2))] };
     if (name === 'gradient') return { ch: [Array.from({ length: N }, (_, r) => Array.from({ length: N }, (_, c) => (c < 4 ? 0 : c > 23 ? 1 : (c - 4) / 19) * (r < 14 ? 1 : 0.5)))] };
+    if (name === 'grain' || name === 'grain0') {   // the digit 3, paler, with random noise on every pixel ('grain0': the same picture without the noise)
+      const R = rng(seed * 15485863 + 7), s = name === 'grain' ? 0.1 : 0;
+      return { ch: [makeImage('d3', seed).ch[0].map(r => r.map(v => clamp(0.2 + 0.6 * v + s * R.normal(), 0, 1)))] };
+    }
     if (name === 'noise') { const R = rng(seed * 104729 + 3); return { ch: [Array.from({ length: N }, () => Array.from({ length: N }, () => R()))] }; }
     if (name === 'scene') {
       const im = grid(N, N, 0.08);
@@ -400,6 +404,112 @@
   }
   const invert = img => ({ ch: img.ch.map(m => m.map(r => r.map(v => 1 - v))), color: img.color });
 
-  return { outSize, padAmount, pad2d, at, conv2d, convAt, conv2dMulti, convAtMulti, correlate, relu2d, map2d, pool2d, poolAt, rfSteps, rfSize, rfBox, KERNELS, IMAGES, STROKES, makeImage, gray, BANK1, bank2, pipeline, layersTo, feeders, pipelineAt, learnSet, learnInit, lossGrad, learnStep, gradTerms, absMax, grid, N,
+  // the picture moved k pixels to the right; zeros come in from the left
+  const shiftRight = (img, k) => (k ? { ch: img.ch.map(m => m.map(r => r.map((_, c) => (c >= k ? r[c - k] : 0)))), color: img.color } : img);
+
+  /* ---------- the settings of a link, complete and checked ---------- */
+  const KN = Object.keys(KERNELS), K3 = KN.filter(k => KERNELS[k].k.length === 3 && k !== 'identity');
+  function settings(P) {
+    const g = String(P.g || '').split(',').map(Number);
+    return {
+      mode: ['conv', 'net', 'learn'].includes(P.m) ? P.m : 'conv',
+      img: IMAGES.some(x => x[0] === P.img) || P.img === 'own' ? P.img : 'd3', seed: +P.seed || 1, sh: clamp(Math.round(+P.sh) || 0, 0, 6),
+      ker: KN.includes(P.k) || P.k === 'custom3' || P.k === 'custom5' ? P.k : 'sobelx',
+      s: clamp(+P.s || 1, 1, 3), padMode: ['valid', 'same', 'full', 'custom'].includes(P.pad) ? P.pad : 'valid', pc: clamp(+P.p || 0, 0, 4),
+      d: clamp(+P.d || 1, 1, 3), bias: P.b != null ? clamp(+P.b || 0, -2, 2) : 0, relu: String(P.relu) === '1',
+      gains: g.length === 3 && g.every(isFinite) ? g.map(v => clamp(v, -1, 1)) : [1, 1, 1],
+      bank: String(P.bank) === '4' ? 4 : 6, npad: P.np === 'same' ? 'same' : 'valid', pool: P.pool === 'avg' ? 'avg' : 'max', psize: String(P.ps) === '3' ? 3 : 2,
+      lt: K3.includes(P.lt) ? P.lt : 'sobelx', lr: P.lr != null ? clamp(+P.lr || 0.25, 0.01, 1.5) : 0.25, beta: P.mom != null ? clamp(+P.mom || 0, 0, 0.95) : 0,
+      limg: P.li === 'shapes' ? 'shapes' : 'noise'
+    };
+  }
+  // everything a setting makes out of a picture (img: already shifted). conv: { pre, out }, net: { net }
+  function outcome(q, img, K) {
+    if (q.mode === 'net') return { net: pipeline(gray(img), { bank: q.bank, pad: q.npad, pool: q.pool, psize: q.psize }) };
+    K = K || KERNELS[q.ker].k;
+    const o = { stride: q.s, pad: padAmount(q.padMode, K.length, q.d, q.pc), dilation: q.d, bias: q.bias };
+    const pre = img.color ? conv2dMulti(img.ch, img.ch.map((_, c) => K.map(r => r.map(v => v * q.gains[c]))), o) : conv2d(img.ch[0], K, o);
+    return { pre, out: q.relu ? relu2d(pre) : pre, k: K.length };
+  }
+
+  /* ---------- scenarios: ready-made cases for the bar above the lab, the tutorial and the tests ----------
+     set / variants[].set = link parameters of the lab. E = training steps behind “Compare all” (none: every version is
+     computed at once). Every claim is checked in tools/play_tests/test_cnn.py, for several handwritings and starts. */
+  const CONV = { m: 'conv', s: 1, pad: 'valid', d: 1 }, NET = { m: 'net', img: 'd3', bank: 6, np: 'valid', pool: 'max', ps: 2 };
+  const SCENARIOS = [
+    { key: 'edges', name: 'Edges', color: 'blue', notes: '9.1', set: { ...CONV, img: 'scene' },
+      watch: 'A circle and a square. Every kernel answers only to its own kind of change. Blue is positive, orange is negative, and the page color is 0.',
+      variants: [{ key: 'x', name: 'Left to right', set: { k: 'sobelx' }, see: 'Sobel x finds the left and right sides of the square. Its top and bottom are missing.' },
+        { key: 'y', name: 'Top to bottom', set: { k: 'sobely' }, see: 'Sobel y is the same table, turned. Now the top and bottom of the square light up, and its sides are missing.' },
+        { key: 'all', name: 'All directions', set: { k: 'outline' }, see: 'The center minus its neighbors: every side of the square and the whole circle light up.' }] },
+    { key: 'blur', name: 'Blur and sharpen', color: 'teal', notes: '9.1', set: { ...CONV, img: 'grain', pad: 'same' },
+      watch: 'A pale digit with random noise. The number under each version is the noise left in the map. An average calms the noise, a difference makes it louder.',
+      variants: [{ key: 'none', name: 'As it is', set: { k: 'identity' }, see: 'This kernel copies the picture, so the noise stays as it was.' },
+        { key: 'box', name: 'Blur 3×3', set: { k: 'box' }, see: 'The mean of nine pixels: the noise falls to about a third, and the strokes get softer.' },
+        { key: 'box5', name: 'Blur 5×5', set: { k: 'box5' }, see: 'The mean of 25 pixels: the noise falls to about a fifth, but the strokes are very soft now.' },
+        { key: 'sharp', name: 'Sharpen', set: { k: 'sharpen' }, see: 'Differences grow, those of the strokes and those of the noise: the noise is about five times as large.' }] },
+    { key: 'relu', name: 'Bias and ReLU', color: 'orange', notes: '9.1', set: { ...CONV, img: 'd3', k: 'sobelx' },
+      watch: 'The same kernel three times. The number under each version counts the outputs above 0. ReLU (rectified linear unit) turns negative outputs into 0.',
+      variants: [{ key: 'off', name: 'No ReLU', set: {}, see: 'Left edges of the ink are positive (blue), right edges are negative (orange).' },
+        { key: 'on', name: 'ReLU', set: { relu: 1 }, see: 'The orange half is gone. This map now means one thing only: a left edge.' },
+        { key: 'bias', name: 'ReLU, bias −1', set: { relu: 1, b: -1 }, see: 'The bias takes 1 off every sum first, so weak answers fall below 0 and disappear too.' }] },
+    { key: 'color', name: 'Color channels', color: 'rose', notes: '9.1', set: { ...CONV, img: 'color', k: 'gauss' },
+      watch: 'A color picture is three tables: red, green and blue. Each table gets its own kernel (here a blur times a gain), and the three results are added.',
+      variants: [{ key: 'all', name: 'Add all three', set: {}, see: 'Every shape is bright. The map cannot tell the colors apart.' },
+        { key: 'red', name: 'Red only', set: { g: '1,0,0' }, see: 'The disc stays. So does the bar: yellow is red plus green.' },
+        { key: 'rg', name: 'Red minus green', set: { g: '1,-1,0' }, see: 'Only the red disc is strongly positive. In the yellow bar, red and green almost cancel, and green turns negative.' }] },
+    { key: 'stride', name: 'Stride', color: 'gold', notes: '9.1', set: { ...CONV, img: 'd3', k: 'sobelx', pad: 'same' },
+      watch: 'The stride is how far the window jumps. Press Play with stride 3 and watch it skip. The nine weights stay the same.',
+      variants: [{ key: 's1', name: 'Stride 1', set: { s: 1 }, see: 'One output for every pixel of the picture.' },
+        { key: 's2', name: 'Stride 2', set: { s: 2 }, see: 'Half as many rows and half as many columns: a quarter of the numbers. The 3 is still easy to see.' },
+        { key: 's3', name: 'Stride 3', set: { s: 3 }, see: 'About a ninth of the numbers. Thin parts of the 3 start to break up.' }] },
+    { key: 'padding', name: 'Padding', color: 'green', notes: '9.1', set: { ...CONV, img: 'gradient', k: 'gauss5' },
+      watch: 'A 5×5 blur, and a picture that is bright up to its right side. Padding decides what happens at the border. Look at the rim of the map.',
+      variants: [{ key: 'valid', name: 'Valid: none', set: { pad: 'valid' }, see: 'The window must stay inside, so the map loses two pixels on every side.' },
+        { key: 'same', name: 'Same', set: { pad: 'same' }, see: 'The size stays at 28×28. But zeros mix in at the rim: the bright right side falls from 1 to 0.69.' },
+        { key: 'full', name: 'Full', set: { pad: 'full' }, see: 'Every overlap counts, so the map is larger than the picture. Its outer rows see mostly zeros.' }] },
+    { key: 'wide', name: 'A wider view', color: 'purple', notes: '9.1', set: { ...CONV, img: 'd3' },
+      watch: 'Two ways to let one output see more of the picture. Click an output pixel to see which pixels it reads.',
+      variants: [{ key: 'k3', name: '3×3 kernel', set: { k: 'box' }, see: 'Nine weights on nine neighbors.' },
+        { key: 'd2', name: 'Dilation 2', set: { k: 'box', d: 2 }, see: 'The same nine weights, spread out over 5×5 pixels. The pixels between them are skipped.' },
+        { key: 'k5', name: '5×5 kernel', set: { k: 'box5' }, see: 'The same view with every pixel read. It needs 25 weights, almost three times as many.' }] },
+    { key: 'pool', name: 'Pooling', color: 'gold', notes: '9.1', set: NET,
+      watch: 'Pooling makes the maps smaller: one number per window. Compare the maps before and after the first pooling. The number is the strongest answer in the last maps.',
+      variants: [{ key: 'max', name: 'Max 2×2', set: {}, see: 'The largest number of each window passes on, so strong answers stay strong.' },
+        { key: 'avg', name: 'Average 2×2', set: { pool: 'avg' }, see: 'The mean passes on. Zeros next to an edge pull it down, so the answers get weaker.' },
+        { key: 'max3', name: 'Max 3×3', set: { ps: 3 }, see: 'Larger windows: the last maps have only 2×2 pixels, and each one sees more of the picture.' }] },
+    { key: 'shift', name: 'A shifted picture', color: 'slate', notes: '9.1', set: NET, sh: true,
+      watch: 'The 3 moves to the right. The number says how much the last maps change. Pooling forgives small shifts, but only small ones.',
+      variants: [{ key: 's0', name: 'In place', set: {}, see: 'The picture as it was. Remember the last column.' },
+        { key: 's1', name: '1 pixel right', set: { sh: 1 }, see: 'The maps after the first ReLU change by more than half, the last ones by about a third or less: pooling absorbed a part.' },
+        { key: 's4', name: '4 pixels right', set: { sh: 4 }, see: 'The two poolings halve the maps twice, so 4 pixels here are exactly 1 pixel there: the last maps are the old ones, moved by one.' }] },
+    { key: 'learn', name: 'Learning a kernel', color: 'rose', notes: '9.1', E: 100, set: { m: 'learn', lt: 'sobelx', lr: 0.25, li: 'noise' },
+      watch: 'Nine random weights look for a hidden kernel. The loss chart has a log scale: every line down is ten times less error. Press Play, or Compare all.',
+      variants: [{ key: 'noise', name: 'Random noise', set: {}, see: 'Every pixel differs from its neighbors, so the examples test each weight on its own. The loss falls fast.' },
+        { key: 'digits', name: 'Digits: slow', set: { li: 'shapes' }, see: 'In a drawing, neighbors are mostly equal. Many kernels give almost the same map, so learning is much slower.' },
+        { key: 'mom', name: 'Momentum', set: { li: 'shapes', mom: 0.8 }, see: 'The same digits. Steps that keep their direction add up, and the loss falls much faster.' },
+        { key: 'high', name: 'Large steps', set: { li: 'shapes', lr: 0.63 }, see: 'The digits with η = 0.63: every step jumps over the valley and lands higher. After a few steps the loss is huge.' }] }
+  ];
+  const scenario = key => SCENARIOS.find(s => s.key === key) || null;
+  const scenarioSet = (s, v) => Object.assign({}, s.set, s.variants[v].set);
+  const rel = (a, b) => { let d = 0, n = 0; a.forEach((m, q) => m.forEach((r, i) => r.forEach((v, j) => { d += (v - b[q][i][j]) ** 2; n += v * v; }))); return n ? Math.sqrt(d / n) : 0; };   // ‖b − a‖ / ‖a‖
+  // the number each version of scenario s is compared by. raw: the picture before any shift, clean: the same without noise
+  function measure(s, i, raw, clean) {
+    const q = settings(scenarioSet(s, i)), im = shiftRight(raw, q.sh), r = outcome(q, im), y = r.out, m = y ? y.length : 0;
+    if (r.net) {
+      const last = r.net.stages[5].maps;
+      if (s.key === 'shift') { const P0 = outcome(q, raw).net; r.change = r.net.stages.map((t, k) => rel(P0.stages[k].maps, t.maps)); r.v = r.change[5]; }
+      else r.v = Math.max(...last.map(absMax));
+      r.size = last[0].length; r.see = rfSize(layersTo(r.net, 5));
+    } else if (s.key === 'blur') {
+      const y0 = outcome(q, clean || raw).out; let t = 0; y.forEach((row, a) => row.forEach((v, b) => (t += (v - y0[a][b]) ** 2))); r.v = Math.sqrt(t / (m * m));
+    } else if (s.key === 'relu') r.v = y.flat().filter(v => v > 1e-9).length;
+    else if (s.key === 'stride') r.v = m * m;
+    else if (s.key === 'wide') { r.v = r.k * r.k; r.span = q.d * (r.k - 1) + 1; }
+    else r.v = absMax(y);
+    r.size = r.size || m; r.q = q; return r;
+  }
+
+  return { outSize, padAmount, shiftRight, settings, outcome, SCENARIOS, scenario, scenarioSet, measure, rel, pad2d, at, conv2d, convAt, conv2dMulti, convAtMulti, correlate, relu2d, map2d, pool2d, poolAt, rfSteps, rfSize, rfBox, KERNELS, IMAGES, STROKES, makeImage, gray, BANK1, bank2, pipeline, layersTo, feeders, pipelineAt, learnSet, learnInit, lossGrad, learnStep, gradTerms, absMax, grid, N,
     explainPixel, waterfall, embed, matchSize, fireMap, FAMILIES, guessRound, fromRGBA, invert };
 });
