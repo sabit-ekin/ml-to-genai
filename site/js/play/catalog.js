@@ -69,6 +69,24 @@
       }));
       return B('purple', o);
     },
+    // questions on the left, the blocks of a network on the right, and the code below them
+    designer: () => {
+      let o = '', k = 0; const ans = [['blue', 26], ['teal', 20], ['purple', 23]];
+      ans.forEach(([c, w], i) => {
+        const y = 10 + i * 27;
+        o += `<g class="pop" style="--i:${k++}"><rect x="8" y="${y}" width="44" height="21" rx="6" fill="${HALO}" stroke="${v(c)}" stroke-width="1.6"/><circle cx="17" cy="${y + 10.5}" r="4.6" fill="${v(c)}"/>` + tx(17, y + 13.2, '?', 7.4, HALO, 'text-anchor="middle" font-weight="700"') + `<rect x="25" y="${y + 6}" width="${w - 4}" height="3" rx="1.5" fill="${v(c)}" fill-opacity=".75"/><rect x="25" y="${y + 12}" width="${w - 10}" height="3" rx="1.5" fill="${v(c)}" fill-opacity=".35"/></g>`;
+        o += draw(`M53 ${y + 10.5}C62 ${y + 10.5} 58 34 68 34`, c, 1.6);
+      });
+      [['teal', 40, 13], ['gold', 28, 11], ['blue', 17, 11], ['rose', 9, 11]].forEach(([c, h, w], i) => {
+        const x = 72 + i * 21.5, y = 34 - h / 2;
+        if (i < 2) o += `<rect class="pop" style="--i:${k}" x="${x + 4}" y="${y - 4}" width="${w}" height="${h}" rx="3" fill="${s(c)}" stroke="${v(c)}" stroke-width="1.2"/>`;
+        o += `<rect class="pop" style="--i:${k++}" x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${v(c)}" fill-opacity=".8" stroke="${v(c)}" stroke-width="1.2"/>`;
+        if (i < 3) o += draw(`M${x + w + (i < 2 ? 4.5 : 1)} 34H${x + 20.5}`, 'slate', 1.5);
+      });
+      o += `<rect x="70" y="62" width="82" height="26" rx="5" fill="${HALO}" stroke="${v('slate')}" stroke-opacity=".5"/>`;
+      [[0, 14, 'purple', 26, 'blue'], [6, 10, 'teal', 34, 'slate'], [6, 18, 'orange', 18, 'slate']].forEach(([a, w1, c1, w2, c2], i) => (o += `<g class="pop" style="--i:${k++}"><rect x="${76 + a}" y="${67 + i * 6.4}" width="${w1}" height="2.8" rx="1.4" fill="${v(c1)}"/><rect x="${79 + a + w1}" y="${67 + i * 6.4}" width="${w2}" height="2.8" rx="1.4" fill="${v(c2)}" fill-opacity=".55"/></g>`));
+      return B('gold', o);
+    },
     cluster: () => {
       const C = [[42, 34, 'blue'], [118, 30, 'rose'], [86, 72, 'green']];
       let o = `<path d="M80 0L76 52L0 92M76 52L160 70" fill="none" stroke="${v('slate')}" stroke-opacity=".35" stroke-dasharray="3 3"/>`;
@@ -506,6 +524,12 @@
       methods: ['multilayer perceptron', 'activations', 'initialization', 'layer normalization', 'backpropagation', 'L2 and dropout', 'SGD, momentum, RMSProp and Adam', 'learning-rate schedules', 'vanishing and exploding gradients', 'gradient clipping'],
       notes: ['6.2', '6.3', '7.1', '7.2', '7.3', '7.4', '7.5', '7.6', '7.7', '8.1'],
       thumb: TH.neural() },
+    { slug: 'designer', ready: true, topic: 'deep', title: 'Neural network designer', scripts: ['js/play/vaegan-digits.js'], algos: ['designernet'],
+      tagline: 'Describe your problem and get a network, with a reason for every choice.',
+      blurb: 'Answer a few questions about your data, your goal and your limits. The lab proposes a complete design: layers, activation, output, loss, optimizer, data split, metric and a simple model to beat, each with its reason. Change the design in a diagram that counts shapes, weights, memory and multiply-adds at once and repairs mistakes. Train small designs in your browser next to simple models, and take the PyTorch code with you. Eight ready-made problems, from house prices to a tiny chip, compare two to four designs each.',
+      methods: ['multilayer perceptron', 'convolutional and residual networks', 'recurrent networks', 'transformers', 'graph networks', 'pretrained networks', 'shapes and parameter counts', 'choosing a loss and an output', 'baselines', 'PyTorch code'],
+      notes: ['4.13', '6.2', '6.4', '7.2', '7.5', '8.1', '9.1', '9.2', '9.3', '9.5', '9.9', '11.5'],
+      thumb: TH.designer() },
 
     { slug: 'classify', ready: true, topic: 'supervised', title: 'Classifier studio', uses: ['data', 'classify-views'],
       tagline: 'Compare ten classifiers on the same points and see why each one decides.',
@@ -688,6 +712,6 @@
   ];
   // labs with a tutorial under them (js/play/<slug>-tutorial.js, laid out by tutorial.js): listed here once it is finished and
   // passes tools/check_tutorials.py
-  const TUTORIALS = ['cluster', 'classify', 'optimize', 'neural', 'dimred', 'rl', 'search', 'generative', 'cnn', 'language', 'attention', 'gpt', 'regression', 'bayes', 'pinn', 'explain', 'calibrate', 'evaluate', 'privacy', 'rag', 'sequence', 'agents', 'fairness', 'graph', 'vaegan', 'federated'];
+  const TUTORIALS = ['cluster', 'classify', 'optimize', 'neural', 'designer', 'dimred', 'rl', 'search', 'generative', 'cnn', 'language', 'attention', 'gpt', 'regression', 'bayes', 'pinn', 'explain', 'calibrate', 'evaluate', 'privacy', 'rag', 'sequence', 'agents', 'fairness', 'graph', 'vaegan', 'federated'];
   window.PG_CATALOG.forEach(c => (c.tutorial = TUTORIALS.includes(c.slug)));
 })();
