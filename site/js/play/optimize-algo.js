@@ -126,12 +126,33 @@
   }
 
   // run optimizer key on surface S from start for n steps. o: { lr, hp, noise, batch, seed }
+  /* ---------- learning-rate schedules: the names and formulas of notes 7.7 and of the Neural network lab ----------
+     t: how many updates came before this one (0, 1, 2, …); N: the length of the plan. After the plan the rate stays where it ended. */
+  const SCHEDS = { none: 'Constant', step: 'Step decay', exp: 'Exponential decay', cosine: 'Cosine', warmcos: 'Warm-up + cosine', onecycle: 'One-cycle' };
+  const SCH = { gamma: 0.5, drops: 5, min: 0.01, warm: 0.1, up: 0.3, low: 0.1 };   // halve 5 times; end at 1% of η; warm up during the first 10%; one-cycle: rise from 10% during the first 30%
+  function lrAt(kind, lr, t, N) {
+    if (!kind || kind === 'none') return lr;
+    N = Math.max(1, N);
+    if (kind === 'step') return lr * Math.pow(SCH.gamma, Math.min(SCH.drops, Math.floor(SCH.drops * t / N + 1e-9)));
+    if (kind === 'exp') return lr * Math.pow(SCH.min, Math.min(1, t / N));   // η e^(−kt) with k = ln(100) / N
+    const cos = p => lr * (SCH.min + (1 - SCH.min) * 0.5 * (1 + Math.cos(Math.PI * Math.min(1, p))));
+    if (kind === 'cosine') return cos(t / N);
+    if (kind === 'onecycle') {
+      const up = Math.max(1, Math.round(SCH.up * N));
+      return t < up ? lr * (SCH.low + (1 - SCH.low) * 0.5 * (1 - Math.cos(Math.PI * t / up))) : cos((t - up) / Math.max(1, N - up));
+    }
+    const Tw = Math.max(1, Math.round(SCH.warm * N));
+    return t < Tw ? lr * (t + 1) / Tw : cos((t - Tw) / Math.max(1, N - Tw));
+  }
+
+  // o: { lr, hp, noise, batch, seed } and, constant when left out, sched (a key of SCHEDS) with plan (its length in steps, n when left out)
   function run(S, key, start, n, o) {
     o = o || {};
-    const hp = Object.assign({}, OPT[key].hp, o.hp || {}), lr = o.lr == null ? S.lrs[key] : o.lr;
+    const hp = Object.assign({}, OPT[key].hp, o.hp || {}), lr0 = o.lr == null ? S.lrs[key] : o.lr;
     const r = M.rng(o.seed || 1), st = {}, path = [{ x: start.slice(), f: S.f(start[0], start[1]) }];
     let th = start.slice();
     for (let k = 0; k < n; k++) {
+      const lr = lrAt(o.sched, lr0, k, o.plan || n);
       let g, batch = null;
       if (S.stochastic && o.batch && o.batch < REG.X.length) {
         batch = r.shuffle(ALL.slice()).slice(0, o.batch).sort((a, b) => a - b);
@@ -140,7 +161,7 @@
       if (o.noise) g = [g[0] + o.noise * r.normal(), g[1] + o.noise * r.normal()];
       const H = key === 'newton' ? (S.stochastic && batch ? (m => [[2 * m.sxx, 2 * m.sx], [2 * m.sx, 2]])(regMoments(batch)) : S.h(th[0], th[1])) : null;
       const info = step(key, th, g, st, hp, lr, H);
-      info.batch = batch; info.lr = lr; info.hp = hp;
+      info.batch = batch; info.lr = lr; info.lr0 = lr0; info.hp = hp;
       th = [th[0] + info.d[0], th[1] + info.d[1]];
       const f = S.f(th[0], th[1]);
       path.push({ x: th.slice(), f, info });
@@ -228,5 +249,113 @@
     return { rows, winners, tol };
   }
 
-  return { SURF, OPT, surface, step, run, anatomy, partRows, rank, REG, regMoments, regLoss, regGrad };
+  /* ---------- scenarios: ready-made cases for the bar above the lab, one idea each, with versions to compare ----------
+     set holds link parameters (see full below for what is left out); a version's set goes on top. show: what the small result
+     line says: 'hit' (first step within 0.001 of the lowest loss, or how far above it), 'avg' (average over the second half),
+     'loss' (the loss at the end). fresh: a new random draw keeps the scenario; its texts hold for every draw (tested). */
+  const NOISE = { bowl: 1, rosenbrock: 20, beale: 5, himmelblau: 20, saddle: 0.5, rastrigin: 20, linreg: 0 };   // the noise slider goes from 0 to 1 times this
+  const NEAR = 1e-3, SCENARIOS = [
+    { key: 'rate', name: 'How large a step?', color: 'slate', show: 'hit', set: { s: 'bowl', kappa: 40, x0: -1.9, y0: 0.5, n: 100, on: 'gd' },
+      watch: 'Plain gradient descent in a narrow valley, three times. Only the learning rate η, which sets how long the steps are, changes.',
+      variants: [{ key: 'small', name: 'η = 0.03', set: { lrs: 'gd:0.03' }, see: 'Too small. The path is smooth, but the steps along the valley are tiny. After 100 steps it is still on its way.' },
+        { key: 'good', name: 'η = 0.3', set: {}, see: 'About right. It jumps from wall to wall, but every jump is a little shorter than the last, and it arrives.' },
+        { key: 'large', name: 'η = 0.34', set: { lrs: 'gd:0.34' }, see: 'Too large. Every jump lands higher up the other wall. The loss grows without limit: the run diverges.' }] },
+    { key: 'valley', name: 'Narrow valleys', color: 'teal', show: 'hit', set: { s: 'bowl', x0: -1.9, y0: 0.5, n: 100, on: 'gd' },
+      watch: 'Plain gradient descent with the same start and the same η in three valleys. κ (“kappa”) says how many times steeper the walls curve than the floor.',
+      variants: [{ key: 'round', name: 'Round, κ = 1', set: { kappa: 1 }, see: 'A round bowl. Downhill points straight at the lowest point, so the path is a straight line.' },
+        { key: 'ten', name: 'Oval, κ = 10', set: { kappa: 10 }, see: 'Downhill now points mostly across the valley. The path bends, and it needs more steps.' },
+        { key: 'forty', name: 'Narrow, κ = 40', set: { kappa: 40 }, see: 'The path zig-zags between the walls and gains little along the floor. It needs the most steps of the three.' }] },
+    { key: 'ball', name: 'A heavy ball', color: 'blue', show: 'hit', set: { s: 'bowl', kappa: 40, x0: -1.9, y0: 0.5, n: 300, on: 'momentum' },
+      watch: 'Momentum gives the walker a velocity, like a heavy ball. μ (“mu”) says how much velocity is kept after each step. η is the same in all three.',
+      variants: [{ key: 'none', name: 'No memory, μ = 0', set: { mu: 0 }, see: 'This is plain gradient descent. With this small η it creeps along the valley and does not arrive in 300 steps.' },
+        { key: 'good', name: 'μ = 0.9', set: { mu: 0.9 }, see: 'Slopes that keep pointing along the valley add up. The ball speeds up, swings a little past the lowest point and settles.' },
+        { key: 'heavy', name: 'Too heavy, μ = 0.99', set: { mu: 0.99 }, see: 'The ball hardly slows down. It shoots past the lowest point again and again, and is still swinging after 300 steps.' }] },
+    { key: 'saddle', name: 'Stuck at the pass', color: 'gold', show: 'hit', fresh: 1, set: { s: 'saddle', x0: -1.8, y0: 0, n: 150 },
+      watch: 'A saddle point is like a mountain pass: the slope is zero there, but it is not the lowest point. The start lies exactly on the ridge that leads to the pass.',
+      variants: [{ key: 'gd', name: 'Plain', set: { on: 'gd' }, see: 'On the ridge there is no slope to the side. The path runs to the pass, and there the slope is zero, so it stops for good.' },
+        { key: 'mom', name: 'Momentum', set: { on: 'momentum' }, see: 'Momentum swings past the pass and comes back, but only along the ridge. Without a slope to the side, it stays too.' },
+        { key: 'noise', name: 'Plain, with noise', set: { on: 'gd', noise: 0.1 }, see: 'Now every slope has a small random error. That pushes the path off the ridge, and from there it runs down to one of the two lowest points.' }] },
+    { key: 'batch', name: 'A few points per step', color: 'purple', show: 'avg', fresh: 1, set: { s: 'linreg', x0: -1.4, y0: 1.5, n: 150, on: 'gd' },
+      watch: 'Fitting a line to 40 points. Each step may use all points or only a few random ones, a batch. The result is the average over the second half of the run.',
+      variants: [{ key: 'all', name: 'All 40 points', set: { batch: 40 }, see: 'The exact slope: a smooth path that settles at the lowest point. But every step has to look at all the data.' },
+        { key: 'eight', name: 'Batch of 8', set: { batch: 8 }, see: 'A rough slope for a fifth of the work. The path trembles, and it stays close to the lowest point.' },
+        { key: 'one', name: 'Batch of 1', set: { batch: 1 }, see: 'One point per step: the cheapest step and the roughest slope. The path keeps wandering around the lowest point and does not settle.' }] },
+    { key: 'settle', name: 'Smaller steps later', color: 'teal', show: 'last', fresh: 1, set: { s: 'linreg', x0: -1.4, y0: 1.5, n: 150, batch: 4, on: 'gd' },
+      watch: 'Rough slopes again: 4 random points per step. A learning-rate schedule changes η during the run. The result is the average over the last 20 steps.',
+      variants: [{ key: 'big', name: 'Constant 0.32', set: { lrs: 'gd:0.32' }, see: 'Fast, then restless. It is close to the lowest point after a few steps, but every rough slope kicks it away again.' },
+        { key: 'small', name: 'Constant 0.01', set: { lrs: 'gd:0.01' }, see: 'Calm, but slow. With steps this small, 150 of them are not enough.' },
+        { key: 'step', name: 'Step decay', set: { lrs: 'gd:0.32', sc: 'step' }, see: 'η starts at 0.32 and is halved every 30 steps. Quick at the start, and the smaller the steps get, the calmer the path.' },
+        { key: 'cosine', name: 'Cosine', set: { lrs: 'gd:0.32', sc: 'cosine' }, see: 'η falls along a cosine wave, from 0.32 to almost zero. No cuts to plan, and it ends about as low as step decay.' }] },
+    { key: 'uneven', name: 'A rate per direction', color: 'orange', show: 'hit', set: { s: 'bowl', kappa: 40, theta: 0, x0: -2.4, y0: 1.2, n: 100 },
+      watch: 'The valley lies along x: the slope is gentle along x and steep along y. AdaGrad and RMSProp give each direction its own learning rate.',
+      variants: [{ key: 'gd', name: 'One rate: plain', set: { on: 'gd' }, see: 'One η for both directions. It is almost too large for y, where the path zig-zags, and small for x.' },
+        { key: 'ada', name: 'AdaGrad', set: { on: 'adagrad' }, see: 'It divides each direction by the size of all its past slopes. Both directions now move alike, and the path goes almost straight to the goal.' },
+        { key: 'rms', name: 'RMSProp', set: { on: 'rmsprop' }, see: 'It divides by the recent slopes only. It arrives before plain descent too, but then it keeps jittering: near the end its steps do not shrink.' }] },
+    { key: 'turned', name: 'The valley, turned', color: 'rose', show: 'hit', set: { s: 'bowl', kappa: 40, x0: -2.4, y0: 1.2, n: 150 },
+      watch: 'The same valley, first along x and then turned by 29 degrees. AdaGrad has one rate for x and one for y, and nothing for the directions between them.',
+      variants: [{ key: 'along', name: 'AdaGrad, along x', set: { on: 'adagrad', theta: 0 }, see: 'The valley fits the two rates: one for the floor, one for the walls. A few steps are enough.' },
+        { key: 'slanted', name: 'AdaGrad, turned', set: { on: 'adagrad', theta: 0.5 }, see: 'Now both x and y have a share of the steep walls, so both rates get small. The gain is gone.' },
+        { key: 'plain', name: 'Plain, turned', set: { on: 'gd', theta: 0.5 }, see: 'Plain gradient descent does not care how the valley lies. In the turned valley it needs fewer steps than AdaGrad.' }] },
+    { key: 'dips', name: 'Where you start', color: 'green', show: 'loss', set: { s: 'rastrigin', n: 40, on: 'gd' },
+      watch: 'An egg box with many dips. Only the one in the middle has loss 0. The same method and the same η start at four places.',
+      variants: [{ key: 'near', name: 'In the middle', set: { x0: 0.3, y0: 0.2 }, see: 'The start already lies in the deepest dip, so downhill leads to loss 0.' },
+        { key: 'one', name: 'One dip away', set: { x0: 1.2, y0: -0.8 }, see: 'Downhill leads to the bottom of the dip next to it. The slope there is zero, so the path stops: a local minimum.' },
+        { key: 'two', name: 'Two dips away', set: { x0: 2.2, y0: -1.1 }, see: 'Another start, another dip, and a higher loss. Nothing tells the method that a better place exists.' },
+        { key: 'far', name: 'Far out', set: { x0: -4.3, y0: 3.6 }, see: 'Far from the middle even the bottom of a dip has a large loss. The path stops there all the same.' }] },
+    { key: 'newton', name: 'Use the curvature', color: 'gold', show: 'hit', set: { n: 100 },
+      watch: 'Newton’s method measures the slope and also how it changes, the curvature. From both it works out where the bottom should be, and jumps there.',
+      variants: [{ key: 'gdv', name: 'Plain, valley', set: { s: 'bowl', kappa: 40, x0: -1.9, y0: 0.5, on: 'gd' }, see: 'Plain descent knows only the slope. It zig-zags for many steps.' },
+        { key: 'nv', name: 'Newton, valley', set: { s: 'bowl', kappa: 40, x0: -1.9, y0: 0.5, on: 'newton' }, see: 'This valley has the same curvature everywhere, so the guess is right at once: one step.' },
+        { key: 'gdp', name: 'Plain, plateau', set: { s: 'beale', x0: 0.7, y0: 1.4, on: 'gd' }, see: 'The Beale surface has steep walls and a flat part. η must be tiny for the walls, so the flat part takes very long.' },
+        { key: 'np', name: 'Newton, plateau', set: { s: 'beale', x0: 0.7, y0: 1.4, on: 'newton' }, see: 'The curvature changes from place to place, so every jump is only a guess. A few jumps are still enough.' }] },
+    { key: 'curved', name: 'The long curved valley', color: 'rose', show: 'hit', set: { s: 'rosenbrock', x0: -1.5, y0: 2.5, n: 1000 },
+      watch: 'The Rosenbrock surface: a valley that bends, with an almost flat floor. Four methods, each with the η the lab suggests for it, 1000 steps.',
+      variants: [{ key: 'gd', name: 'Plain', set: { on: 'gd' }, see: 'It finds the floor of the valley quickly and then hardly moves: the slope along the floor is tiny.' },
+        { key: 'mom', name: 'Momentum', set: { on: 'momentum' }, see: 'Small slopes that point the same way add up. It gets most of the way around the bend.' },
+        { key: 'rms', name: 'RMSProp', set: { on: 'rmsprop' }, see: 'Dividing by the size of the slope makes small slopes count. It moves on steadily, but it is not there after 1000 steps.' },
+        { key: 'adam', name: 'Adam', set: { on: 'adam' }, see: 'A memory of the slopes and a rate for each direction together. Here it is the only one of the four that arrives.' }] },
+    { key: 'warm', name: 'A gentle start', color: 'gold', show: 'hit', set: { s: 'rosenbrock', x0: -1.5, y0: 2.5, n: 500, on: 'momentum' },
+      watch: 'Momentum in the same curved valley. At the start the walls are very steep, and a large η throws the path out. Further along they are gentler.',
+      variants: [{ key: 'small', name: 'Constant 0.001', set: { lrs: 'momentum:0.001' }, see: 'Small enough for the steep walls. Safe, but 500 steps are not enough to arrive.' },
+        { key: 'cosine', name: 'Cosine', set: { lrs: 'momentum:0.0028', sc: 'cosine' }, see: 'It starts with the full η of 0.0028. The steep walls throw it out within a few steps: the run diverges.' },
+        { key: 'warmcos', name: 'Warm-up + cosine', set: { lrs: 'momentum:0.0028', sc: 'warmcos' }, see: 'The same η, but it grows from tiny to full size during the first 50 steps. By then the walls are gentler. It arrives first.' },
+        { key: 'onecycle', name: 'One-cycle', set: { lrs: 'momentum:0.0028', sc: 'onecycle' }, see: 'A longer rise, over 150 steps, then a long way down to almost zero. It survives too, and arrives a little later.' }] }
+  ];
+  const scenario = k => SCENARIOS.find(s => s.key === k), HPS = { mu: 0.9, b1: 0.9, b2: 0.999, rho: 0.9 };
+  // the link parameters of version i, complete: opening them gives the version
+  const scenarioSet = (s, i) => Object.assign({}, s.set, (s.variants[i] || s.variants[0]).set);
+  // link parameters with everything filled in, as the page does. Parameters that do not count for this run are blank
+  function full(o) {
+    const s = SURF[o.s] ? o.s : 'bowl', S = SURF[s], on = (o.on || 'gd,momentum,rmsprop,adam').split(',').filter(k => OPT[k]), lr = {}, num = (v, d) => (v == null || v === '' ? d : +v), has = (...k) => k.some(q => on.includes(q));
+    String(o.lrs || '').split(',').forEach(t => { const [k, v] = t.split(':'); if (OPT[k] && +v > 0) lr[k] = +v; });
+    const noise = s === 'linreg' ? 0 : num(o.noise, 0), batch = s === 'linreg' ? num(o.batch, 8) : 0;
+    return { s, kappa: s === 'bowl' ? num(o.kappa, 10) : '', theta: s === 'bowl' ? num(o.theta, 0.5) : '', noise, batch, sc: SCHEDS[o.sc] && o.sc !== 'none' ? o.sc : '', sl: SCHEDS[o.sc] && o.sc !== 'none' ? num(o.sl, num(o.n, 150)) : '', sd: noise || (batch && batch < REG.X.length) ? num(o.sd, 7) : '', x0: num(o.x0, S.start[0]), y0: num(o.y0, S.start[1]), n: num(o.n, 150),
+      on: on.join(','), rates: on.map(k => `${k}:${lr[k] || S.lrs[k]}`).join(','), mu: has('momentum', 'nesterov') ? num(o.mu, HPS.mu) : '', b1: has('adam') ? num(o.b1, HPS.b1) : '', b2: has('adam') ? num(o.b2, HPS.b2) : '', rho: has('rmsprop') ? num(o.rho, HPS.rho) : '' };
+  }
+  // the version of scenario s that link parameters o show: its number, −1 (changed by hand), null (a surface this scenario does not have)
+  function matchVersion(s, o, cur) {
+    const id = q => { const f = full(q); if (s.fresh) f.sd = ''; return JSON.stringify(f); }, me = id(o), all = s.variants.map((_, i) => i);
+    if (!all.some(i => full(scenarioSet(s, i)).s === full(o).s)) return null;
+    const hit = (cur >= 0 ? [cur] : []).concat(all).find(i => id(scenarioSet(s, i)) === me);
+    return hit == null ? -1 : hit;
+  }
+  // the run a set of link parameters stands for: the first optimizer that is switched on
+  function fromLink(o) {
+    const q = full(o), S = surface(q.s, { kappa: q.kappa || 10, theta: q.theta === '' ? 0.5 : q.theta }), k = q.on.split(',')[0], lr = +q.rates.split(',')[0].split(':')[1], low = Math.min(...S.minima.map(m => S.f(m[0], m[1])));
+    const path = run(S, k, [q.x0, q.y0], q.n, { lr, hp: { mu: q.mu === '' ? HPS.mu : q.mu, b1: q.b1 || HPS.b1, b2: q.b2 || HPS.b2, rho: q.rho === '' ? HPS.rho : q.rho, eps: 1e-8, damp: 1e-3 }, noise: q.noise * NOISE[q.s], batch: q.batch, seed: q.sd || 7, sched: q.sc, plan: q.sl });
+    return { q, S, k, lr, path, low, n: q.n, sched: q.sc, plan: q.sl, last: path.slice(-20).reduce((a, p) => a + p.f - low, 0) / Math.min(20, path.length), hit: path.findIndex(p => p.f - low < NEAR), avg: (T => T.reduce((a, p) => a + p.f - low, 0) / T.length)(path.slice(Math.floor(q.n / 2) + 1)) };
+  }
+  const short = v => (v > 9999 ? 'far' : v >= 100 ? String(Math.round(v)) : v < 0.00005 ? '0' : v < 0.001 ? String(+v.toFixed(4)) : String(+v.toPrecision(2)));
+  // the small line under a version at step t (at most 17 characters)
+  function scnResult(s, R, t) {
+    const p = R.path, k = Math.min(t == null ? R.n : t, p.length - 1), q = p[k], end = t == null || t >= R.n;
+    if (p.diverged && k >= p.length - 1) return 'diverged';
+    if (s.show === 'loss') return `loss ${q.f.toFixed(2)}`;
+    if (s.show === 'avg' && end) return `${R.avg.toFixed(3)} above min.`;
+    if (s.show === 'last' && end) return `${R.last.toFixed(4)} above min.`;
+    if (s.show === 'hit' && R.hit >= 0 && k >= R.hit) return `there at step ${R.hit}`;
+    return `${short(q.f - R.low)} above min.`;
+  }
+
+  return { SURF, OPT, surface, step, run, anatomy, partRows, rank, REG, regMoments, regLoss, regGrad, NOISE, SCHEDS, SCH, lrAt, SCENARIOS, scenario, scenarioSet, full, matchVersion, fromLink, scnResult };
 });

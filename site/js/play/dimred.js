@@ -62,11 +62,14 @@
       mb: METHODS.includes(P.mb) ? P.mb : 'pca', spec: null
     };
     if (st.mb === st.m) st.mb = st.m === 'pca' ? 'iso' : 'pca';
+    st.std = P.std === '1' ? 1 : 0; st.sr = Math.max(0, Math.min(999, Math.round(+P.sr) || 0));   // columns standardized, number of the random t-SNE start
+    st.scn = A.scenario(P.sn) ? P.sn : null; st.sv = -1; if (st.scn) st.sv = A.scenario(st.scn).variants.findIndex(v => v.key === P.sv);
     if (isExt(st.data) && st.data !== 'own' && P.fl != null) st.spec = { kind: 'points', label: +P.fl, x: 'pca', keep: P.kc ? P.kc.split('|') : undefined };
 
     /* ---------- state ---------- */
     let D, N, D2, ord, pcaF, mdsF, isoF, TP, ts, X3, ver = 0, Q = {}, sel = new Uint8Array(0), nSel = 0, hov = -1, brushVer = 0;
     let tsCache = { iter: -1, ver: -1, Y: null }, lastRefresh = 0, shortEdges = [], fitVer = 0, tsVer = 0;
+    let scBar = null, vers = null, verT = 0;   // the scenario bar; the runs of all versions of the open scenario
     // EXT: a real or uploaded table { built (data-algo.js build), meta { name, text, spec, sample } }
     let EXT = null, extMsg = '', loading = '';
     const fits = () => ({ pca: pcaF, mds: mdsF, iso: isoF });
@@ -90,18 +93,19 @@
         + '.dr-line{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:.25em 0;line-height:1.9}.dr-line>b{display:inline-block;min-width:8.5em}'
         + '.dr-pt{font:600 .9em var(--mono);padding:.05em .4em;margin:0 .15em;border:1.5px solid var(--c);border-radius:5px;background:var(--surface);color:var(--ink);cursor:pointer}.dr-pt:hover{background:color-mix(in srgb,var(--c) 14%,var(--surface))}'
         + '.dr-mn{display:grid}.dr-mn>span{grid-area:1/1}.dr-mn>.dr-mn-h{visibility:hidden}.dr-gw{min-height:17em}.dr-src{font-size:.86em;line-height:1.4;padding:.5em .6em;border:1px solid var(--line);border-radius:8px;background:var(--sunk);display:flex;flex-direction:column;gap:.3em}.dr-src[hidden]{display:none}.dr-src .pg-note{font-size:.95em}.dr-cite{font-size:.9em;color:var(--ink-2)}'
-        + '.pg-stage.dr-stage{position:relative}'
+        + '.pg-stage.dr-stage{position:relative}.dr-off .btn,.dr-off .pg-seg{opacity:.45}.dr-ison{min-height:5.9em}.dr-lab .pg-met span{letter-spacing:-.02em;font-size:.66em;white-space:nowrap}'
         + '@media (max-width:760px){.pg-stage.dr-stage.dr-mix,.pg-stage.dr-stage.dr-mix.dr-g{grid-template-rows:none}}'
-        + '.dr-sm{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5em;min-height:0;min-width:0}.dr-sm .pg-cv{cursor:pointer}.dr-sm .pg-cv.dr-on{border-color:var(--p-blue);box-shadow:0 0 0 1px var(--p-blue)}'
+        + '.dr-sm{grid-column:1/-1;display:grid;grid-template-columns:repeat(var(--nv,4),minmax(0,1fr));gap:.5em;min-height:0;min-width:0}.dr-sm .pg-cv{cursor:pointer}.dr-sm .pg-cv.dr-on{border-color:var(--vc,var(--p-blue));box-shadow:0 0 0 1px var(--vc,var(--p-blue))}.dr-vers .pg-cv{border-bottom:4px solid var(--vc)}'
         + '.pg-stage .pg-cv.dr-det{grid-column:1/-1}.dr-chip{color:var(--c);font:700 1em var(--ui);white-space:nowrap}.dr-sw{display:inline-block;width:.7em;height:.7em;border-radius:50%;background:var(--c);vertical-align:baseline;margin-right:.25em}'
         + '.dr-bar{display:inline-block;height:.55em;background:var(--c);border-radius:2px;vertical-align:middle;margin-right:.3em}'
-        + '@media (max-width:760px){.pg-stage.dr-stage{grid-template-columns:minmax(0,1fr);grid-template-rows:none}.pg-stage.dr-stage>.pg-cv{min-height:66vw}.dr-sm{grid-template-columns:repeat(2,minmax(0,1fr))}.pg-stage .dr-sm .pg-cv{min-height:0;aspect-ratio:1}.pg-stage.dr-stage>.pg-cv.dr-det{min-height:60vw}}';
+        + '@media (max-width:760px){.pg-stage.dr-stage{grid-template-columns:minmax(0,1fr);grid-template-rows:none}.pg-stage.dr-stage>.pg-cv{min-height:66vw}.dr-sm{grid-template-columns:repeat(2,minmax(0,1fr))}.pg-stage .dr-sm .pg-cv{min-height:0;aspect-ratio:1}.pg-stage.dr-stage>.pg-cv.dr-det{min-height:60vw}.pg-lab.pg-grow.dr-lab .pg-insp{min-height:590px}}';
       document.head.appendChild(s);
     }
     const L = PG.layout(body);
     // no scrolling inside: in Classic the stage keeps its height and stays in view; in a mode the lab grows with its panel
     const grow = PG.grow(body, { stick: st.mix === 'classic' });
     const modeBar = PG.modes(body, MIXES, st.mix, v => setMix(v));
+    buildScen();
     L.stage.classList.add('dr-stage');
     const cv3 = PG.canvas(L.stage, { label: 'The original data in 3-D: drag to rotate', caption: 'Original data', drag: true, cls: 'dr-3' });
     const cvBig = PG.canvas(L.stage, { label: 'The 2-D embedding of the chosen method', caption: NAME[st.m], drag: true });
@@ -130,6 +134,7 @@
     const sN = PG.ui.slider(gData, { label: 'Points', min: 150, max: 500, step: 50, value: st.n, onChange: v => { st.n = v; newData(); } });
     const sNoise = PG.ui.slider(gData, { label: 'Noise', min: 0, max: 1.2, step: 0.05, value: st.noise, fmt: v => v.toFixed(2), onChange: v => { st.noise = v; newData(); } });
     const bNew = PG.ui.buttons(gData, [{ label: 'New sample', onClick: () => { st.seed++; newData(); } }]);
+    const chkStd = PG.ui.check(gData, { label: 'Standardize every column', value: !!st.std, onChange: v => { st.std = v ? 1 : 0; newData(); } });
     const leg = PG.ui.legend(gData, []);
     const dataNote = PG.ui.note(gData, '');
 
@@ -148,9 +153,9 @@
     }
     // after a method's settings change: its scores, a new guess, and every view
     function refitted(m) { quality(m); st.guess = null; save(); update(); }
-    PG.ui.seg(gMDS, { label: 'Distance between points', value: st.md, options: [['l2', 'Euclidean'], ['l1', 'Manhattan']], onChange: v => { st.md = v; fitMDS(); refitted('mds'); } });
+    const segMd = PG.ui.seg(gMDS, { label: 'Distance between points', value: st.md, options: [['l2', 'Euclidean'], ['l1', 'Manhattan']], onChange: v => { st.md = v; fitMDS(); refitted('mds'); } });
     PG.ui.note(gMDS, 'With Euclidean distances classical MDS gives exactly the PCA picture. Manhattan (city-block) distances are not Euclidean, so some eigenvalues turn negative.');
-    PG.ui.slider(gISO, { label: 'Neighbors in the graph, k', min: 3, max: 30, step: 1, value: st.ik, onChange: v => { st.ik = v; fitIso(); refitted('iso'); } });
+    const sIk = PG.ui.slider(gISO, { label: 'Neighbors in the graph, k', min: 3, max: 30, step: 1, value: st.ik, onChange: v => { st.ik = v; fitIso(); refitted('iso'); } });
     PG.ui.check(gISO, { label: 'Show the neighbor graph', value: st.show.graph, onChange: v => { st.show.graph = v; drawAll(); } });
     const isoNote = PG.ui.note(gISO, '');
 
@@ -169,19 +174,21 @@
     let pauseRaf = 0;
     runner.el.addEventListener('click', () => { cancelAnimationFrame(pauseRaf); pauseRaf = requestAnimationFrame(() => { if (D && !runner.playing()) { quality('tsne'); drawAll(); insp.refresh(); } }); });
     const sPerp = PG.ui.slider(gT, { label: 'Perplexity', min: 2, max: 80, step: 1, value: st.perp, onChange: v => { st.perp = Math.min(v, maxPerp()); if (st.perp !== v) sPerp.set(st.perp, true); calibrate(); restartTsne(); } });
-    PG.ui.slider(gT, { label: 'Learning rate η', min: 20, max: 60, step: 1, value: st.lr, map: v => +Math.pow(10, v / 20).toPrecision(2), unmap: v => Math.round(Math.log10(v) * 20), fmt: v => String(v), onChange: v => { st.lr = v; restartTsne(); } });
-    PG.ui.slider(gT, { label: 'Early exaggeration α', min: 1, max: 30, step: 1, value: st.ex, onChange: v => { st.ex = v; restartTsne(); } });
-    PG.ui.seg(gT, { label: 'Start from', value: st.init, options: [['random', 'Random'], ['pca', 'PCA']], onChange: v => { st.init = v; restartTsne(); } });
+    const sLr = PG.ui.slider(gT, { label: 'Learning rate η', min: 20, max: 60, step: 1, value: st.lr, map: v => +Math.pow(10, v / 20).toPrecision(2), unmap: v => Math.round(Math.log10(v) * 20), fmt: v => String(v), onChange: v => { st.lr = v; restartTsne(); } });
+    const sEx = PG.ui.slider(gT, { label: 'Early exaggeration α', min: 1, max: 30, step: 1, value: st.ex, onChange: v => { st.ex = v; restartTsne(); } });
+    const segInit = PG.ui.seg(gT, { label: 'Start from', value: st.init, options: [['random', 'Random'], ['pca', 'PCA']], onChange: v => { st.init = v; restartTsne(); } });
+    PG.ui.buttons(gT, [{ label: 'New random start', title: 'Another random first map, same data and settings', onClick: () => { st.sr++; st.init = 'random'; segInit.set('random', true); restartTsne(); } }]);
     PG.ui.note(gT, `Exact gradient over all pairs, ${MAXIT} iterations; the first ${EXIT} multiply P by α (early exaggeration).`);
 
     const gN = PG.ui.group(L.rail, 'Neighbors and selection');
-    PG.ui.slider(gN, { label: 'Neighbors compared, k', min: 3, max: 30, step: 1, value: st.k, onChange: v => { st.k = v; METHODS.forEach(quality); save(); update(); } });
+    const sK = PG.ui.slider(gN, { label: 'Neighbors compared, k', min: 3, max: 30, step: 1, value: st.k, onChange: v => { st.k = v; METHODS.forEach(quality); save(); update(); } });
     PG.ui.check(gN, { label: 'Neighbor lines for the inspected point', value: st.show.nbr, onChange: v => { st.show.nbr = v; drawAll(); } });
     PG.ui.seg(gN, { label: 'Dragging the 3-D view', value: st.drag, options: [['rotate', 'Rotate'], ['select', 'Select']], onChange: v => { st.drag = v; } });
     PG.ui.seg(gN, { label: 'Selection shape', value: st.shape, options: [['lasso', 'Lasso'], ['rect', 'Rectangle']], onChange: v => { st.shape = v; } });
     PG.ui.buttons(gN, [{ label: 'Clear selection', onClick: () => { clearBrush(); insp.pin(null); drawAll(); } }]);
     const chkImg = PG.ui.check(gN, { label: 'Digits as images in the large view', value: false, onChange: v => { st.show.images = v; drawAll(); } });
     const nbLeg = PG.ui.legend(gN, []);
+    isoNote.classList.add('dr-ison'); body.classList.add('dr-lab');
     const met = PG.ui.metrics(L.rail, ['Trustworthiness', 'Neighbors kept', 'Variance, 2 PCs']);
     const metNote = PG.ui.note(L.rail, '');
 
@@ -190,19 +197,88 @@
       gPCA.hidden = st.m !== 'pca'; gMDS.hidden = st.m !== 'mds'; gISO.hidden = st.m !== 'iso'; gRival.hidden = st.mix !== 'showdown';
       PG.ui.abHead(gMeth, st.mix === 'showdown' ? 'A' : null, st.mix === 'showdown' ? 'Method A' : 'Method in the large view', 'blue');
       sNoise.el.hidden = ext || !(st.data === 'roll' || st.data === 'scurve');
-      sN.el.hidden = bNew.el.hidden = ext;
+      sN.el.hidden = bNew.el.hidden = chkStd.el.hidden = ext;
       chkImg.el.hidden = !D || !D.image;
       runner.el.parentNode.hidden = mixOn(); tNote.hidden = !mixOn();
-      METHODS.forEach(m => cvSm[m].wrap.classList.toggle('dr-on', m === st.m));
+      paintSmall();
       segM.set(st.m, true); segB.set(st.mb, true);
     }
     function save() {
       const ext = isExt(st.data), o = { d: st.data, n: ext ? '' : st.n, noise: ext ? '' : st.noise, seed: ext ? '' : st.seed, m: st.m, k: st.k, ik: st.ik, perp: st.perp, lr: st.lr, ex: st.ex, init: st.init, rk: st.rk, md: st.md };
+      if (st.sr) o.sr = st.sr; if (st.std && !ext) o.std = 1;
       if (ext && st.data !== 'own' && st.spec) Object.assign(o, { fl: st.spec.label, kc: (st.spec.keep || []).join('|') });
       if (st.mix !== 'classic') o.mx = st.mix;
       if (st.mix === 'showdown') o.mb = st.mb;
+      matchScen(o);
+      if (st.scn) { o.sn = st.scn; if (st.sv >= 0) o.sv = curS().variants[st.sv].key; }
+      scBar.paint(); paintSmall(); wantVers();
       api.save(o);
     }
+
+    /* ---------- scenarios: ready-made settings with a few versions each. All versions run in the background, and the row of
+       small maps shows them side by side (dimred-algo.js: SCENARIOS, job) ---------- */
+    const DATAKEYS = ['d', 'n', 'noise', 'seed'], SCNKEYS = DATAKEYS.concat('m', 'k', 'std', ...new Set(Object.values(A.USES).flat()));
+    const curS = () => A.scenario(st.scn), versOn = () => !!st.scn && st.mix === 'classic';
+    function buildScen() {
+      scBar = PG.scenarios(body, {
+        list: A.SCENARIOS, state: () => ({ key: st.scn, v: st.sv }), pick: applyScen, leave: () => { st.scn = null; st.sv = -1; dropVers(); syncRail(); save(); update(); if (!mixOn() && ts.iter < MAXIT) autoPlay(); },
+        free: ['Every setting is yours. Or pick a scenario: it sets up the data and the method for one idea, with two to four versions to compare.', 'Changing a setting later never breaks anything: click the scenario again to get it back.'],
+        changed: 'You changed a setting. Compare your map with the versions above, or click one to go back to it.'
+      });
+    }
+    // only the settings that the method uses count: the k of Isomap says nothing about a PCA map
+    const used = o => { const q = {}; DATAKEYS.concat('m', 'k', 'std', A.USES[o.m]).forEach(k => (q[k] = o[k])); return q; };
+    function matchScen(o) {
+      const s = curS(); if (!s) return;
+      const m = PG.matchScenario(s, used(o), { set: (s, i) => used(A.scenarioSet(s, i)), data: DATAKEYS, keys: SCNKEYS, cur: st.sv });
+      if (m == null) { st.scn = null; st.sv = -1; dropVers(); } else st.sv = m;
+    }
+    function applyScen(key, vi) {
+      const s = A.scenario(key); if (!s) return;
+      const o = A.scenarioSet(s, vi), other = st.scn !== key || st.data !== o.d || st.n !== o.n || st.noise !== o.noise || st.seed !== o.seed || st.std !== o.std, ikOld = st.ik, mdOld = st.md, was = JSON.stringify([st.perp, st.lr, st.ex, st.init, st.sr]);
+      runner.stop();
+      Object.assign(st, { scn: key, sv: vi, data: o.d, n: o.n, noise: o.noise, seed: o.seed, m: o.m, k: o.k, ik: o.ik, perp: o.perp, lr: o.lr, ex: o.ex, init: o.init, rk: o.rk, md: o.md, sr: o.sr, std: o.std, spec: null });
+      if (st.mb === st.m) st.mb = st.m === 'pca' ? 'iso' : 'pca';
+      loading = ''; extMsg = ''; EXT = null;
+      selData.input.value = st.data; sN.set(st.n, true); sNoise.set(st.noise, true); chkStd.set && chkStd.set(!!st.std, true);
+      segMd.set(st.md, true); sIk.set(st.ik, true); sPerp.set(st.perp, true); sLr.set(st.lr, true); sEx.set(st.ex, true); segInit.set(st.init, true); sK.set(st.k, true);
+      if (other) { newData(); return; }
+      if (sRk) sRk.set(st.rk, true);
+      if (st.ik !== ikOld) { fitIso(); quality('iso'); }
+      if (st.md !== mdOld) { fitMDS(); quality('mds'); }
+      stopStory(); st.rev = -1; st.guess = null; st.fj = null; insp.pin(null);
+      const again = JSON.stringify([st.perp, st.lr, st.ex, st.init, st.sr]) !== was;
+      if (again) { calibrate(); resetTsne(); }
+      syncRail(); save(); update();
+      if (mixOn()) finishTsne(); else if (st.m === 'tsne' && ts.iter < MAXIT) autoPlay();
+    }
+    // the runs behind the small maps, a few milliseconds at a time, so the page stays alive
+    function dropVers() { clearTimeout(verT); verT = 0; vers = null; }
+    function wantVers() {
+      const s = curS(); if (!s) { dropVers(); return; }
+      if (vers && vers.key === s.key) { paintResults(); return; }
+      dropVers();
+      vers = { key: s.key, jobs: s.variants.map((_, i) => { const V = A.version(s.key, i); return { o: A.scenarioSet(s, i), V, done: V.done, get run() { return V.part; } }; }) };
+      const work = () => {
+        const v = vers; if (!v) return; const j = v.jobs.find(j => !j.done); if (!j) { verT = 0; return; }
+        if (j.V.next(14)) { j.done = true; drawSmall(); if (st.m === 'tsne') drawDetail(); paintResults(); }
+        verT = setTimeout(work, 6);
+      };
+      paintResults(); verT = setTimeout(work, 30);
+    }
+    const resultText = i => { const j = vers && vers.jobs[i]; return !j || !j.done ? 'computing' : hidden() ? '?' : A.scnResult(curS(), j.run, j.o.rk); };
+    function paintResults() { if (st.scn) scBar.results(resultText); }
+    // the row of small maps: the four methods, or the versions of the open scenario
+    function paintSmall() {
+      const s = versOn() ? curS() : null, nv = s ? s.variants.length : 4;
+      smBox.style.setProperty('--nv', nv); smBox.classList.toggle('dr-vers', !!s);
+      METHODS.forEach((m, i) => {
+        const c = cvSm[m], on = i < nv; c.wrap.hidden = !on; if (!on) return;
+        c.wrap.classList.toggle('dr-on', s ? i === st.sv : m === st.m); c.wrap.style.setProperty('--vc', s ? `var(--p-${PG.SCN_COL[i]})` : 'var(--p-blue)');
+        setCap(c, s ? esc(s.variants[i].name) : NAME[m]); c.el.setAttribute('aria-label', s ? `Version ${s.variants[i].name} (click to choose it)` : NAME[m] + ' embedding (click to choose this method)');
+      });
+    }
+    const pickSmall = q => { const m = METHODS[q]; if (versOn()) applyScen(st.scn, q); else if (m !== st.m) chooseMethod(m); else return false; return true; };
     const maxPerp = () => Math.max(2, Math.floor((N - 1) / 3));
 
     /* ---------- data: made-up shapes, real tables, your own table ---------- */
@@ -211,7 +287,7 @@
       // a table not loaded yet: keep what is shown (or the Swiss roll at the start) until it arrives
       if (ext && !(EXT && (EXT.meta.sample || 'own') === st.data)) { loadExt(); if (D) { syncRail(); paintSrc(); return; } }
       if (!ext) EXT = null;
-      D = ext && EXT ? extData(EXT.built) : A.makeData(ext ? 'roll' : st.data, { n: st.n, noise: st.noise, seed: st.seed }); N = D.X.length; ver++;
+      D = ext && EXT ? extData(EXT.built) : A.makeData(ext ? 'roll' : st.data, { n: st.n, noise: st.noise, seed: st.seed }); if (st.std && !D.ext) D.X = A.standardize(D.X); N = D.X.length; ver++;
       D2 = A.sqdist(D.X); ord = A.neighborOrder(D2, N); pcaF = A.pca(D.X);
       if (D.ext && !D.labels) {   // no groups: color each point by its rank on the first principal component
         const z = pcaF.Z.map(r => r[0]), idx = z.map((_, i) => i).sort((a, b) => z[a] - z[b]);
@@ -226,7 +302,7 @@
       stopStory(); st.rev = -1; st.guess = null; st.fp = defaultFocus(); st.fj = null;
       prevData = st.data;
       insp.pin(null); syncRail(); legend(); paintSrc(); save(); update();
-      if (!mixOn()) autoPlay();
+      if (!mixOn() && (!st.scn || st.m === 'tsne')) autoPlay();   // a scenario without t-SNE has nothing to run
     }
     // a table as the lab's data: every number column, standardized (data-algo.js build → full)
     function extData(b) {
@@ -303,19 +379,13 @@
     function fitIso() {
       isoF = A.isomap(D2, N, st.ik); align(isoF.Y); isoF.ver = ++fitVer;
       isoF.sp = new Map();
-      // edges that jump between layers of the sheet: their ends are far apart on the flat sheet (we know it here)
-      shortEdges = [];
-      // (far = more than 2.5 times the edge's own length, and more than 8% of the sheet's length, so noise is not counted)
-      if (D.sheet) {
-        const ext = Math.max(...D.sheet.map(q => q[0])) - Math.min(...D.sheet.map(q => q[0]));
-        isoF.adj.forEach((mp, i) => mp.forEach((w, j) => { if (j > i) { const s = Math.hypot(D.sheet[i][0] - D.sheet[j][0], D.sheet[i][1] - D.sheet[j][1]); if (s > 2.5 * w && s > 0.08 * ext) shortEdges.push([i, j]); } }));
-      }
+      shortEdges = A.shortcuts(D.sheet, isoF.adj);
       isoF.short = new Set(shortEdges.map(([i, j]) => i * N + j));
       isoNote.innerHTML = `${isoF.edges} edges${isoF.pieces > 1 ? `; the graph fell into ${isoF.pieces} pieces, joined by their closest pairs (as scikit-learn does)` : ''}.` + (D.sheet ? ` <b style="color:var(--p-rose)">${shortEdges.length}</b> short-circuit edge${shortEdges.length === 1 ? '' : 's'} jump between layers.` : '');
     }
     function calibrate() { TP = A.tsneP(D2, N, Math.min(st.perp, maxPerp())); }
     function resetTsne() {
-      ts = A.tsneInit(N, { seed: st.seed * 7 + 3, pca: st.init === 'pca' ? pcaF.Y : null }); ts.snaps = { 0: Float64Array.from(ts.Y) }; tsVer++;
+      ts = A.tsneInit(N, { seed: A.startSeed(st.seed, st.sr), pca: st.init === 'pca' ? pcaF.Y : null }); ts.snaps = { 0: Float64Array.from(ts.Y) }; tsVer++;
       tsCache.iter = -1; quality('tsne');
       if (mixOn()) finishTsne();   // in the modes every number holds still
     }
@@ -347,10 +417,7 @@
       return tsCache.Y;
     }
     const origK = i => ord.order[i].slice(0, st.k);
-    function qualityOf(Y) {
-      const kk = Math.max(KT, st.k), ek = A.knnLists(A.sqdist(Y), N, kk), okl = ek.map(l => l.slice(0, st.k));
-      return { trust: A.trustworthiness(ord.rank, N, ek.map(l => l.slice(0, KT)), KT), knn: okl, pres: A.preservation(ord.order.map(o => o.slice(0, st.k)), okl) };
-    }
+    const qualityOf = Y => A.qualityOf(Y, ord, st.k);
     function quality(m) {
       if (!D) return;
       Q[m] = Object.assign(qualityOf(emb(m)), { iter: m === 'tsne' ? ts.iter : 0 });
@@ -361,6 +428,7 @@
       const a = insp.pinned; if (a && a.kind === 'pt' && a.j != null && m !== 'iso') insp.pin({ kind: 'pt', id: a.i + ':', i: a.i, j: null });
       if (mixOn()) { stopStory(); st.rev = -1; st.fj = null; insp.pin(null); finishTsne(); }
       update();
+      if (st.scn && !mixOn() && m === 'tsne' && ts.iter === 0) autoPlay();
     }
     function chooseRival(m) {
       if (m === st.m) { st.m = st.mb; }   // swap
@@ -375,6 +443,7 @@
       insp.pin(null); insp.hover(null);
       if (v !== 'classic' && D) { if (!(st.fp < N)) st.fp = defaultFocus(); finishTsne(); }
       syncRail(); save(); update();
+      if (v === 'classic' && st.scn && st.m === 'tsne' && ts.iter < MAXIT) autoPlay();
     }
 
     /* ---------- colors ---------- */
@@ -395,17 +464,20 @@
     // names for the groups and the features (a table's own names, escaped where they go into HTML)
     const groupName = c => (D.ext ? esc(D.groups[c]) : D.image ? 'digit ' + c : 'cluster ' + (c + 1));
     const featName = t => (D.names ? D.names[t] : D.image ? `pixel (${Math.floor(t / 8) + 1}, ${t % 8 + 1})` : D.d === 3 ? ['x', 'y', 'z'][t] : `x${t + 1}`);
-    const tWhat = () => (D.ext ? 'the first principal component (PC1)' : st.data === 'roll' ? 'the roll' : 'the S');
+    const tWhat = () => (D.ext ? 'the first principal component (PC1)' : st.data === 'roll' ? 'the roll' : st.data === 'flat' ? 'the sheet' : st.data === 'cloud' ? 'the first number' : 'the S');
     function legend() {
       const C = PG.col();
       if (D.t) {
         const stops = [C.blue, C.teal, C.green, C.gold, C.orange, C.rose].map(PG.rgb);
-        leg.set([[rgbS(cmap(stops, 0)), D.ext ? 'lowest PC1' : st.data === 'roll' ? 'inner end' : 'one end'], [rgbS(cmap(stops, 0.5)), 'middle'], [rgbS(cmap(stops, 1)), D.ext ? 'highest PC1' : st.data === 'roll' ? 'outer end' : 'other end']]);
-        dataNote.textContent = D.ext ? 'No group column was chosen, so the color is each point\'s rank on the first principal component (PC1).' : `Color: position along the ${st.data === 'roll' ? 'roll' : 'S'} (the variable the sheet was rolled along). A good 2-D map keeps the colors in order.`;
+        leg.set([[rgbS(cmap(stops, 0)), D.ext ? 'lowest PC1' : st.data === 'roll' ? 'inner end' : st.data === 'cloud' ? 'lowest x₁' : 'one end'], [rgbS(cmap(stops, 0.5)), 'middle'], [rgbS(cmap(stops, 1)), D.ext ? 'highest PC1' : st.data === 'roll' ? 'outer end' : st.data === 'cloud' ? 'highest x₁' : 'other end']]);
+        dataNote.textContent = D.ext ? 'No group column was chosen, so the color is each point\'s rank on the first principal component (PC1).' 
+          : st.data === 'cloud' ? 'Color: the first of the ten numbers, from low to high. The points are drawn from one round Gaussian cloud, so there are no groups.'
+          : st.data === 'flat' ? 'Color: position along the long side of the sheet. A good 2-D map keeps the colors in order.' : `Color: position along the ${st.data === 'roll' ? 'roll' : 'S'} (the variable the sheet was rolled along). A good 2-D map keeps the colors in order.`;
       } else {
         const cl = classCols(C);
         leg.set(Array.from({ length: D.K }, (_, c) => [cl[c % cl.length], D.image ? String(c) : D.ext ? esc(trunc(D.groups[c], 24)) : 'cluster ' + (c + 1)]));
-        dataNote.textContent = D.ext ? `Color: the group column you chose. The methods never see it; they use the ${D.d} number columns only.` : D.image ? 'Synthetic 8 × 8 digit images (64 pixels each), drawn from 5 × 7 glyphs with random shift, slant, size and noise. Color: the digit.' : `Color: the cluster each point was drawn from (${D.d}-D Gaussians of different widths).`;
+        dataNote.textContent = D.ext ? `Color: the group column you chose. The methods never see it; they use the ${D.d} number columns only.` : D.image ? 'Synthetic 8 × 8 digit images (64 pixels each), drawn from 5 × 7 glyphs with random shift, slant, size and noise. Color: the digit.' 
+          : D.names ? `Color: the kind of plant. Made-up measurements: ${D.names.join(', ')}. The last two have large numbers and do not differ between the kinds.` : `Color: the cluster each point was drawn from (${D.d}-D Gaussians ${st.data === 'sizes' ? 'around two centers, one six times as wide' : st.data === 'gaps' ? 'of equal width, on one line' : 'of different widths'}).`;
       }
       nbLeg.set([[C.green, 'kept', 'l'], [C.rose, 'lost', 'l'], [C.gold, 'new', 'l']]);
     }
@@ -493,12 +565,12 @@
 
     /* ---------- 2-D views ---------- */
     const views = {};   // name → { pos: [x, y] per point, v }
-    function view2(cv, Y, pad) {
+    function view2(cv, Y, pad, top) {   // top: room kept free for the caption
       const f = cv.fit();
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
       for (const y of Y) { if (y[0] < x0) x0 = y[0]; if (y[0] > x1) x1 = y[0]; if (y[1] < y0) y0 = y[1]; if (y[1] > y1) y1 = y[1]; }
       const mx = Math.max(1e-9, (x1 - x0) * 0.04), my = Math.max(1e-9, (y1 - y0) * 0.04);
-      const v = PG.view({ x0: x0 - mx, x1: x1 + mx, y0: y0 - my, y1: y1 + my }, f.w, f.h, { equal: true, pad });
+      const v = PG.view({ x0: x0 - mx, x1: x1 + mx, y0: y0 - my, y1: y1 + my }, f.w, f.h - (top || 0), { equal: true, pad });
       return { f, v };
     }
     // a map that is not shown yet: hidden until the guess, or not made yet in the Storyteller
@@ -638,15 +710,15 @@
       else if (st.m === 'mds') { shepard(ctx, C, boxL, 'mds'); spectrum(ctx, C, boxR); }
       else if (st.m === 'iso') { geoScatter(ctx, C, boxL); shepard(ctx, C, boxR, 'iso'); }
       else { klCurve(ctx, C, boxL); sigmaHist(ctx, C, boxR); }
-      ctx.strokeStyle = C.line; ctx.beginPath(); if (half) { ctx.moveTo(half + 0.5, 8); ctx.lineTo(half + 0.5, h - 8); } else { ctx.moveTo(8, h / 2 + 0.5); ctx.lineTo(w - 8, h / 2 + 0.5); } ctx.stroke();
+      ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); if (half) { ctx.moveTo(half + 0.5, 8); ctx.lineTo(half + 0.5, h - 8); } else { ctx.moveTo(8, h / 2 + 0.5); ctx.lineTo(w - 8, h / 2 + 0.5); } ctx.stroke();
     }
     let detBoxes = {};
     // `short` is used where the full title would run into the next chart
     const title = (ctx, C, b, s, short) => PG.text(ctx, short && s.length * 6.1 > b[2] - 16 ? short : s, b[0] + 10, b[1] + 12, { C, size: 11, bold: true, color: C.ink2 });
     function scree(ctx, C, b) {
-      const kmax = Math.min(D.d, 12), x0 = b[0] + 30, x1 = b[0] + b[2] - 12, y0 = b[1] + 24, y1 = b[1] + b[3] - 20, bw = (x1 - x0) / kmax;
+      const kmax = Math.min(D.d, 12), x0 = b[0] + 38, x1 = b[0] + b[2] - 12, y0 = b[1] + 24, y1 = b[1] + b[3] - 20, bw = (x1 - x0) / kmax;
       title(ctx, C, b, 'Variance explained by each component (bars) and in total (line)', 'Variance: each (bars), total (line)');
-      ctx.strokeStyle = C.line; ctx.beginPath(); ctx.moveTo(x0, y1 + 0.5); ctx.lineTo(x1, y1 + 0.5); ctx.stroke();
+      ctx.strokeStyle = C.line; ctx.lineWidth = 1; [0, 0.5, 1].forEach(t => { const y = Math.round(y1 - (y1 - y0) * t) + 0.5; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke(); });
       const a = insp.active(), rects = [];
       let cum = 0; const pts = [];
       for (let j = 0; j < kmax; j++) {
@@ -654,14 +726,15 @@
         ctx.fillStyle = j === 0 ? C.blue : j === 1 ? C.orange : j < st.rk ? C.teal : PG.rgba(C.slate, 0.45);
         ctx.fillRect(x + 2, y1 - hh, bw - 4, hh);
         if (a && a.kind === 'pc' && a.j === j) { ctx.strokeStyle = C.purple; ctx.lineWidth = 2.2; ctx.strokeRect(x + 1, y1 - hh - 1, bw - 2, hh + 2); }
-        PG.text(ctx, String(j + 1), x + bw / 2, y1 + 9, { C, size: 9.5, align: 'center', color: C.ink2 });
-        if (bw > 26) PG.text(ctx, (100 * r).toFixed(0) + '%', x + bw / 2, y1 - hh - 7, { C, size: 9.5, align: 'center', color: C.ink2 });
+        PG.text(ctx, String(j + 1), x + bw / 2, y1 + 11, { C, size: 10.5, align: 'center', color: C.ink2 });
+        if (bw > 26) PG.text(ctx, (100 * r).toFixed(0) + '%', x + bw / 2, r > 0.85 ? y1 - hh + 10 : y1 - hh - 7, { bold: r > 0.85, C, size: 10.5, align: 'center', color: r > 0.85 ? C.surface : C.ink2 });
         cum += r; pts.push([x + bw / 2, y1 - (y1 - y0) * cum]); rects.push([x, y0 - 10, bw, y1 - y0 + 20, j]);
       }
       ctx.beginPath(); pts.forEach((p, t) => (t ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.strokeStyle = C.purple; ctx.lineWidth = 1.8; ctx.stroke();
       pts.forEach((p, t) => { ctx.beginPath(); ctx.arc(p[0], p[1], t === st.rk - 1 ? 4 : 2.3, 0, 7); ctx.fillStyle = C.purple; ctx.fill(); });
-      const kc = Math.min(st.rk, kmax) - 1; if (kc >= 0) PG.text(ctx, `k = ${st.rk}: ${(100 * pcaF.ratio.slice(0, st.rk).reduce((s, v) => s + v, 0)).toFixed(1)}%`, pts[kc][0] + 6, pts[kc][1] - 8, { C, size: 10.5, bold: true, color: C.purple, halo: true });
-      PG.text(ctx, '100%', x0 - 4, y0, { C, size: 9, align: 'right', color: C.ink2 }); PG.text(ctx, '0', x0 - 4, y1, { C, size: 9, align: 'right', color: C.ink2 });
+      const kc = Math.min(st.rk, kmax) - 1, end = kc > kmax / 2, low = end || pts[kc][1] < y0 + 16;   // near the top or the right edge the label goes below the line
+      if (kc >= 0) PG.text(ctx, `k = ${st.rk}: ${(100 * pcaF.ratio.slice(0, st.rk).reduce((s, v) => s + v, 0)).toFixed(1)}%`, end ? x1 : pts[kc][0] + 6, pts[kc][1] + (low ? 18 : -9), { align: end ? 'right' : 'left', C, size: 10.5, bold: true, color: C.purple, halo: true });
+      PG.text(ctx, '50%', x0 - 4, (y0 + y1) / 2, { C, size: 10.5, align: 'right', color: C.ink2 }); PG.text(ctx, '100%', x0 - 4, y0, { C, size: 10.5, align: 'right', color: C.ink2 }); PG.text(ctx, '0', x0 - 4, y1, { C, size: 10.5, align: 'right', color: C.ink2 });
       detBoxes.scree = rects;
     }
     function stripIdx() {
@@ -671,8 +744,8 @@
     }
     function strip(ctx, C, b) {
       const idx = stripIdx(), cols = idx.length, lab = 58, s = Math.min((b[2] - lab - 14) / cols - 4, (b[3] - 36) / 2 - 4), y0 = b[1] + 22, a = activePt();
-      title(ctx, C, b, `Reconstruction from k = ${st.rk} of 64 components: x̂ = μ + Σ z_j w_j`, `Reconstruction from k = ${st.rk} of 64 components`);
-      PG.text(ctx, 'original', b[0] + 8, y0 + s / 2, { C, size: 10, color: C.ink2 }); PG.text(ctx, `k = ${st.rk}`, b[0] + 8, y0 + s * 1.5 + 6, { C, size: 10, bold: true, color: C.purple });
+      title(ctx, C, b, `Reconstruction from k = ${st.rk} of 64 components: x̂ = μ + Σ zⱼwⱼ`, `Reconstruction from k = ${st.rk} of 64 components`);
+      PG.text(ctx, 'original', b[0] + 8, y0 + s / 2, { C, size: 10.5, color: C.ink2 }); PG.text(ctx, `k = ${st.rk}`, b[0] + 8, y0 + s * 1.5 + 6, { C, size: 10.5, bold: true, color: C.purple });
       detBoxes.strip = [];
       idx.forEach((i, c) => {
         const x = b[0] + lab + c * (s + 4), xh = pcaF.reconstruct(pcaF.Z[i], st.rk);
@@ -685,13 +758,13 @@
       const k = st.rk, errs = pcaF.Z.map(z => z.slice(k).reduce((s, v) => s + v * v, 0)), mx = Math.max(1e-12, ...errs), nb = 24, cnt = new Array(nb).fill(0);
       errs.forEach(e => cnt[Math.min(nb - 1, Math.floor(nb * e / mx))]++);
       const x0 = b[0] + 14, x1 = b[0] + b[2] - 12, y0 = b[1] + 26, y1 = b[1] + b[3] - 20, bw = (x1 - x0) / nb, cm = Math.max(...cnt);
-      title(ctx, C, b, k >= D.d ? `k = ${k} keeps every dimension: no error` : `Squared reconstruction error ‖x − x̂‖² of each point, k = ${k}`);
+      title(ctx, C, b, k >= D.d ? `k = ${k} keeps every dimension: no error` : `Squared reconstruction error ‖x − x̂‖² of each point, k = ${k}`, `Error ‖x − x̂‖² of each point, k = ${k}`);
       cnt.forEach((c, t) => { const hh = (y1 - y0) * c / cm; ctx.fillStyle = PG.rgba(C.teal, 0.75); ctx.fillRect(x0 + t * bw + 1, y1 - hh, bw - 2, hh); });
-      ctx.strokeStyle = C.line; ctx.beginPath(); ctx.moveTo(x0, y1 + 0.5); ctx.lineTo(x1, y1 + 0.5); ctx.stroke();
-      PG.text(ctx, '0', x0, y1 + 9, { C, size: 9.5, color: C.ink2 }); PG.text(ctx, F(mx, 2), x1, y1 + 9, { C, size: 9.5, align: 'right', color: C.ink2 });
-      const a = activePt(); if (a) { const x = x0 + (x1 - x0) * errs[a.i] / mx; ctx.strokeStyle = C.purple; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y1); ctx.stroke(); PG.text(ctx, '#' + a.i, x + 4, y0 + 4, { C, size: 10, bold: true, color: C.purple, halo: true }); }
+      ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0, y1 + 0.5); ctx.lineTo(x1, y1 + 0.5); ctx.stroke();
+      PG.text(ctx, '0', x0, y1 + 11, { C, size: 10.5, color: C.ink2 }); PG.text(ctx, 'squared error (bars: points)', (x0 + x1) / 2, y1 + 11, { C, size: 10.5, align: 'center', color: C.ink2 }); PG.text(ctx, F(mx, 2), x1, y1 + 11, { C, size: 10.5, align: 'right', color: C.ink2 });
+      const a = activePt(); if (a) { const x = x0 + (x1 - x0) * errs[a.i] / mx; ctx.strokeStyle = C.purple; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y1); ctx.stroke(); PG.text(ctx, '#' + a.i, x + 4, y0 + 4, { C, size: 10.5, bold: true, color: C.purple, halo: true }); }
       const tot = errs.reduce((s, v) => s + v, 0) / (N - 1);
-      PG.text(ctx, `mean = Σ_{j>k} λ_j·(n−1)/n = ${F(tot * (N - 1) / N, 3)}`, x1, y0 + 2, { C, size: 10, align: 'right', color: C.ink2, halo: true });
+      PG.text(ctx, `mean error ${F(tot * (N - 1) / N, 3)}`, x1, y0 + 2, { C, size: 10.5, align: 'right', color: C.ink2, halo: true });
     }
     // a scatter of pair distances (cached as an image), with the active point's pairs on top
     function pairScatter(ctx, C, b, key, fx, fy, labx, laby, diag) {
@@ -703,7 +776,7 @@
         mx = 0; my = 0; for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) { const a = fx(i, j), c = fy(i, j); if (isFinite(a) && a > mx) mx = a; if (isFinite(c) && c > my) my = c; }
         if (diag) mx = my = Math.max(mx, my);
         const cv = document.createElement('canvas'), dpr = Math.min(2, window.devicePixelRatio || 1); cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-        const c2 = cv.getContext('2d'); c2.setTransform(dpr, 0, 0, dpr, 0, 0); c2.fillStyle = PG.rgba(C.blue, 0.22);
+        const c2 = cv.getContext('2d'); c2.setTransform(dpr, 0, 0, dpr, 0, 0); c2.fillStyle = PG.rgba(C.blue, 0.3);
         const tot = N * (N - 1) / 2, stride = Math.max(1, Math.floor(tot / 20000)); let t = 0;
         for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) { if ((t++ % stride)) continue; const a = fx(i, j), c = fy(i, j); if (!isFinite(a) || !isFinite(c)) continue; c2.fillRect(W * a / mx - 0.8, H - H * c / my - 0.8, 1.6, 1.6); }
         im = scatCache[key] = { cv, ck, mx, my };
@@ -711,8 +784,9 @@
       ctx.drawImage(im.cv, x0, y0, W, H);
       ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.strokeRect(x0 + 0.5, y0 + 0.5, W, H);
       if (diag) { ctx.strokeStyle = PG.rgba(C.ink2, 0.6); ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(x0, y1); ctx.lineTo(x1, y0); ctx.stroke(); ctx.setLineDash([]); }
-      PG.text(ctx, labx, (x0 + x1) / 2, y1 + 11, { C, size: 9.5, align: 'center', color: C.ink2 });
-      ctx.save(); ctx.translate(b[0] + 11, (y0 + y1) / 2); ctx.rotate(-Math.PI / 2); PG.text(ctx, laby, 0, 0, { C, size: 9.5, align: 'center', color: C.ink2 }); ctx.restore();
+      PG.text(ctx, '0', x0, y1 + 11, { C, size: 10.5, color: C.ink2 }); PG.text(ctx, F(mx, 1), x1, y1 + 11, { C, size: 10.5, align: 'right', color: C.ink2 }); PG.text(ctx, F(my, 1), x0 + 4, y0 + 9, { C, size: 10.5, color: C.ink2, halo: true });
+      PG.text(ctx, labx, (x0 + x1) / 2, y1 + 11, { C, size: 10.5, align: 'center', color: C.ink2 });
+      ctx.save(); ctx.translate(b[0] + 11, (y0 + y1) / 2); ctx.rotate(-Math.PI / 2); PG.text(ctx, laby, 0, 0, { C, size: 10.5, align: 'center', color: C.ink2 }); ctx.restore();
       const a = activePt();
       if (a) { ctx.fillStyle = C.purple; for (let j = 0; j < N; j++) { if (j === a.i) continue; const u = fx(a.i, j), c = fy(a.i, j); if (!isFinite(u) || !isFinite(c)) continue; ctx.fillRect(x0 + W * u / mx - 1.5, y1 - H * c / my - 1.5, 3, 3); } }
       return { x0, y0, x1, y1, mx, my };
@@ -723,7 +797,7 @@
       const which = m === 'iso' ? 'geodesic distance' : (st.md === 'l1' ? 'Manhattan distance' : 'distance in the data');
       title(ctx, C, b, `Shepard diagram: 2-D distance against ${which}`);
       pairScatter(ctx, C, b, m + ':' + (m === 'iso' ? isoF.ver : mdsF.ver), f, embD(m), which, 'distance in 2-D', true);
-      if (m === 'iso') PG.text(ctx, `residual variance 1 − R² = ${isoF.resVar.toFixed(3)}`, b[0] + b[2] - 14, b[1] + 32, { C, size: 10, align: 'right', color: C.ink2, halo: true });
+      if (m === 'iso') PG.text(ctx, `residual variance 1 − R² = ${isoF.resVar.toFixed(3)}`, b[0] + b[2] - 14, b[1] + 32, { C, size: 10.5, align: 'right', color: C.ink2, halo: true });
     }
     function geoScatter(ctx, C, b) {
       title(ctx, C, b, 'Geodesic (along the graph) against straight-line distance');
@@ -734,34 +808,39 @@
       const vals = top.concat(bot), mx = Math.max(...vals.map(Math.abs)), x0 = b[0] + 16, x1 = b[0] + b[2] - 12, ym = b[1] + b[3] / 2 + 6, hh = b[3] / 2 - 26, bw = (x1 - x0) / Math.max(1, vals.length);
       title(ctx, C, b, bot.length ? 'Eigenvalues of B: largest and most negative (Lanczos estimates)' : 'Largest eigenvalues of B = −½ J D² J');
       ctx.strokeStyle = C.line; ctx.beginPath(); ctx.moveTo(x0, ym + 0.5); ctx.lineTo(x1, ym + 0.5); ctx.stroke();
-      vals.forEach((v, t) => { const hgt = hh * Math.abs(v) / mx, x = x0 + t * bw; ctx.fillStyle = v < 0 ? C.rose : t < 2 ? [C.blue, C.orange][t] : PG.rgba(C.slate, 0.55); ctx.fillRect(x + 3, v >= 0 ? ym - hgt : ym, bw - 6, hgt); PG.text(ctx, F(v, 1), x + bw / 2, v >= 0 ? ym - hgt - 7 : ym + hgt + 8, { C, size: 9, align: 'center', color: C.ink2 }); });
-      if (bot.length) PG.text(ctx, 'negative: not Euclidean', x1, b[1] + b[3] - 8, { C, size: 10, bold: true, align: 'right', color: C.rose });
+      vals.forEach((v, t) => { const hgt = hh * Math.abs(v) / mx, x = x0 + t * bw; ctx.fillStyle = v < 0 ? C.rose : t < 2 ? [C.blue, C.orange][t] : PG.rgba(C.slate, 0.55); ctx.fillRect(x + 3, v >= 0 ? ym - hgt : ym, bw - 6, hgt); PG.text(ctx, F(v, 1), x + bw / 2, v >= 0 ? ym - hgt - 7 : ym + hgt + 8, { C, size: 10.5, align: 'center', color: C.ink2 }); });
+      if (bot.length) PG.text(ctx, 'negative: not Euclidean', x1, b[1] + b[3] - 8, { C, size: 10.5, bold: true, align: 'right', color: C.rose });
     }
     function klCurve(ctx, C, b) {
       const hs = ts.hist, x0 = b[0] + 36, x1 = b[0] + b[2] - 12, y0 = b[1] + 24, y1 = b[1] + b[3] - 20;
-      title(ctx, C, b, `KL(P‖Q) at each iteration · ${ts.iter} of ${MAXIT}`);
+      title(ctx, C, b, `KL(P‖Q) at each iteration · ${ts.iter} of ${MAXIT}`, 'KL(P‖Q) at each iteration');
       const ex = (x1 - x0) * Math.min(EXIT, MAXIT) / MAXIT;
       ctx.fillStyle = PG.rgba(C.gold, 0.16); ctx.fillRect(x0, y0, ex, y1 - y0);
-      PG.text(ctx, 'early exaggeration', x0 + 4, y1 - 8, { C, size: 9.5, color: C.ink2 });
-      ctx.strokeStyle = C.line; ctx.strokeRect(x0 + 0.5, y0 + 0.5, x1 - x0, y1 - y0);
+      PG.text(ctx, 'early exaggeration', x0 + 4, y1 - 8, { C, size: 10.5, color: C.ink2 });
+      ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.strokeRect(x0 + 0.5, y0 + 0.5, x1 - x0, y1 - y0);
+      [0, 250, 500, 750, 1000].forEach(t => { const x = x0 + (x1 - x0) * t / MAXIT; ctx.beginPath(); ctx.moveTo(x + 0.5, y1); ctx.lineTo(x + 0.5, y1 + 3); ctx.stroke(); PG.text(ctx, String(t), t === MAXIT ? x1 : x, y1 + 11, { C, size: 10.5, align: t === MAXIT ? 'right' : 'center', color: C.ink2 }); });
       if (!hs.length) { PG.text(ctx, 'Press Play to run t-SNE', (x0 + x1) / 2, (y0 + y1) / 2, { C, size: 11, align: 'center', color: C.ink2 }); return; }
-      const my = Math.max(...hs.map(h => h[1])) * 1.05;
+      const cmpKL = versOn() && curS().key === 'start' && !!vers;   // same data and perplexity in all versions: only then can the curves be compared
+      const others = cmpKL ? vers.jobs.map((j, i) => [j, C[PG.SCN_COL[i]], i]).filter(([j, , i]) => j.done && i !== st.sv) : [];
+      const my = Math.max(...hs.map(h => h[1]), ...others.flatMap(([j]) => j.run.ts.hist.map(h => h[1]))) * 1.05;
+      others.forEach(([j, col]) => { ctx.beginPath(); j.run.ts.hist.forEach((hh, t) => { const x = x0 + (x1 - x0) * hh[0] / MAXIT, y = y1 - (y1 - y0) * hh[1] / my; t ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.strokeStyle = PG.rgba(col, 0.8); ctx.lineWidth = 1.4; ctx.stroke(); });
+      const mine = cmpKL && st.sv >= 0 ? C[PG.SCN_COL[st.sv]] : C.purple;
       ctx.beginPath(); hs.forEach((hh, t) => { const x = x0 + (x1 - x0) * hh[0] / MAXIT, y = y1 - (y1 - y0) * hh[1] / my; t ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
-      ctx.strokeStyle = C.purple; ctx.lineWidth = 2; ctx.stroke();
-      PG.text(ctx, F(my, 2), x0 - 4, y0 + 4, { C, size: 9, align: 'right', color: C.ink2 }); PG.text(ctx, '0', x0 - 4, y1, { C, size: 9, align: 'right', color: C.ink2 });
+      ctx.strokeStyle = mine; ctx.lineWidth = 2.2; ctx.stroke();
+      PG.text(ctx, F(my, 2), x0 - 4, y0 + 4, { C, size: 10.5, align: 'right', color: C.ink2 }); PG.text(ctx, '0', x0 - 4, y1, { C, size: 10.5, align: 'right', color: C.ink2 });
       const last = hs[hs.length - 1], lx = x0 + (x1 - x0) * last[0] / MAXIT, inside = lx + 64 > x1;   // near the end the label goes to the left, inside the box
-      PG.text(ctx, 'KL ' + last[1].toFixed(3), inside ? Math.min(lx, x1) - 6 : lx + 6, y1 - (y1 - y0) * last[1] / my - 9, { C, size: 10.5, bold: true, align: inside ? 'right' : 'left', color: C.purple, halo: true });
+      PG.text(ctx, 'KL ' + last[1].toFixed(3), inside ? Math.min(lx, x1) - 6 : lx + 6, y1 - (y1 - y0) * last[1] / my - 9, { C, size: 10.5, bold: true, align: inside ? 'right' : 'left', color: mine, halo: true });
     }
     function sigmaHist(ctx, C, b) {
       const s = TP.sigma, lo = Math.min(...s), hi = Math.max(...s), nb = 24, cnt = new Array(nb).fill(0), span = Math.max(1e-12, hi - lo);
       s.forEach(v => cnt[Math.min(nb - 1, Math.floor(nb * (v - lo) / span))]++);
       const x0 = b[0] + 14, x1 = b[0] + b[2] - 12, y0 = b[1] + 26, y1 = b[1] + b[3] - 20, bw = (x1 - x0) / nb, cm = Math.max(...cnt);
-      title(ctx, C, b, `Gaussian width σ_i of each point for perplexity ${TP.perplexity}`);
+      title(ctx, C, b, `Gaussian width σᵢ of each point for perplexity ${TP.perplexity}`);
       cnt.forEach((c, t) => { const hh = (y1 - y0) * c / cm; ctx.fillStyle = PG.rgba(C.teal, 0.75); ctx.fillRect(x0 + t * bw + 1, y1 - hh, bw - 2, hh); });
-      ctx.strokeStyle = C.line; ctx.beginPath(); ctx.moveTo(x0, y1 + 0.5); ctx.lineTo(x1, y1 + 0.5); ctx.stroke();
-      PG.text(ctx, F(lo, 2), x0, y1 + 9, { C, size: 9.5, color: C.ink2 }); PG.text(ctx, F(hi, 2), x1, y1 + 9, { C, size: 9.5, align: 'right', color: C.ink2 });
-      PG.text(ctx, 'dense regions get small σ', x1, y0 + 2, { C, size: 10, align: 'right', color: C.ink2, halo: true });
-      const a = activePt(); if (a) { const x = x0 + (x1 - x0) * (s[a.i] - lo) / span; ctx.strokeStyle = C.purple; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y1); ctx.stroke(); PG.text(ctx, 'σ #' + a.i, x + 4, y0 + 14, { C, size: 10, bold: true, color: C.purple, halo: true }); }
+      ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0, y1 + 0.5); ctx.lineTo(x1, y1 + 0.5); ctx.stroke();
+      PG.text(ctx, F(lo, 2), x0, y1 + 11, { C, size: 10.5, color: C.ink2 }); PG.text(ctx, 'width σᵢ (bars: points)', (x0 + x1) / 2, y1 + 11, { C, size: 10.5, align: 'center', color: C.ink2 }); PG.text(ctx, F(hi, 2), x1, y1 + 11, { C, size: 10.5, align: 'right', color: C.ink2 });
+      PG.text(ctx, 'dense regions get small σ', x1, y0 + 2, { C, size: 10.5, align: 'right', color: C.ink2, halo: true });
+      const a = activePt(); if (a) { const x = x0 + (x1 - x0) * (s[a.i] - lo) / span; ctx.strokeStyle = C.purple; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y1); ctx.stroke(); PG.text(ctx, 'σ #' + a.i, x + 4, y0 + 14, { C, size: 10.5, bold: true, color: C.purple, halo: true }); }
     }
 
     /* ---------- drawing all ---------- */
@@ -769,13 +848,30 @@
       if (!D) return;
       draw3();
       drawEmb(cvBig, st.m, 'big', true);
-      METHODS.forEach(m => drawEmb(cvSm[m], m, 'sm_' + m, false));
+      drawSmall();
       if (st.mix === 'showdown') drawEmb(cvB, st.mb, 'bigB', true);
       drawDetail(); captions(); metrics();
     }
+    function drawSmall() { if (versOn()) curS().variants.forEach((_, i) => drawVersion(i)); else METHODS.forEach(m => drawEmb(cvSm[m], m, 'sm_' + m, false)); }
+    // one version of the open scenario: its finished map, or for “How many components?” the rebuilt images
+    function drawVersion(i) {
+      const cv = cvSm[METHODS[i]], name = 'sm_' + METHODS[i], j = vers && vers.jobs[i]; if (!cv.visible() || !D) return;
+      if (!j || !j.done || j.run.B.n !== N) { placeholder(cv, name, ['computing']); return; }
+      const f = cv.fit(), C = PG.col(), ctx = f.ctx, B = j.run.B; ctx.fillStyle = C.surface; ctx.fillRect(0, 0, f.w, f.h); views[name] = null;
+      if (curS().show === 'var') {
+        const gap = 6, s = Math.min((f.w - 16 - 4 * gap) / 5, (f.h - 34 - gap) / 2), x0 = (f.w - 5 * s - 4 * gap) / 2;
+        for (let c = 0; c < 10; c++) { const q = B.D.labels.indexOf(c); img8(ctx, B.pca.reconstruct(B.pca.Z[q], j.o.rk), x0 + (c % 5) * (s + gap), 26 + Math.floor(c / 5) * (s + gap), s, C); }
+        return;
+      }
+      const { v } = view2(cv, j.run.Y, 9, 20), rgb = pointRGB(C), pos = j.run.Y.map(y => [v.X(y[0]), v.Y(y[1]) + 20]), dim = nSel > 0; views[name] = { pos, v, m: j.o.m };
+      if (j.run.short && j.run.short.length) { ctx.strokeStyle = PG.rgba(C.rose, 0.7); ctx.lineWidth = 1; ctx.beginPath(); j.run.short.forEach(([a, b]) => { ctx.moveTo(...pos[a]); ctx.lineTo(...pos[b]); }); ctx.stroke(); }
+      pos.forEach((p, q) => { ctx.beginPath(); ctx.arc(p[0], p[1], N > 250 ? 1.9 : 2.3, 0, 7); ctx.fillStyle = rgbS(rgb[q], dim && !sel[q] ? 0.13 : 1); ctx.fill(); });
+      const a = activePt(), q = a ? a.i : hov; if (q >= 0 && q < N) { ctx.beginPath(); ctx.arc(pos[q][0], pos[q][1], 5, 0, 7); ctx.strokeStyle = a ? C.purple : C.ink; ctx.lineWidth = 2; ctx.stroke(); }
+      PG.text(ctx, resultText(i), f.w - 7, f.h - 10, { C, size: 11, bold: true, align: 'right', color: C.ink2, halo: true });
+    }
     function tsneFrame() {
       if (!runner.playing()) quality('tsne');
-      drawEmb(cvSm.tsne, 'tsne', 'sm_tsne', false);
+      if (!versOn()) drawEmb(cvSm.tsne, 'tsne', 'sm_tsne', false);
       if (st.m === 'tsne') { drawEmb(cvBig, 'tsne', 'big', true); drawDetail(); }
       captions(); metrics();
       const now = performance.now();
@@ -788,15 +884,25 @@
       const sd = st.mix === 'showdown';
       setCap(cvBig, hidden() ? 'Hidden until you guess' : (sd ? 'A · ' : '') + NAME[st.m] + ' map' + (st.m === 'tsne' && st.mix !== 'story' ? ` · iteration ${ts.iter}` : ''));
       setCap(cvB, 'B · ' + NAME[st.mb] + ' map');
-      runner.info(`iteration ${ts.iter} · KL ${isFinite(ts.kl) ? ts.kl.toFixed(3) : '–'}`);
+      const off = versOn() && st.m !== 'tsne'; runner.el.toggleAttribute('inert', off); runner.el.classList.toggle('dr-off', off);   // nothing to run
+      runner.info(off ? 'no steps to run' : `iteration ${ts.iter} · KL ${isFinite(ts.kl) ? ts.kl.toFixed(3) : '–'}`);
     }
     function metrics() {
-      const full = `Trustworthiness uses k = ${KT}; "neighbors kept" is the average share of each point's ${st.k} nearest neighbors in the data that stay among its ${st.k} nearest in the ${NAME[st.m]} map. ` + METHODS.map(m => `${NAME[m]} ${Q[m] ? Q[m].trust.toFixed(3) : '–'}`).join(' · ');
+      const full = `Trustworthiness uses k = ${KT}; "neighbors kept" is the average share of each point's ${st.k} nearest neighbors in the data that stay among its ${st.k} nearest in the ${NAME[st.m]} map. ` + METHODS.map(m => `${NAME[m]} ${Q[m] && (m !== 'tsne' || ts.iter) ? Q[m].trust.toFixed(3) : '–'}`).join(' · ');
       // before a guess the full note is laid out invisibly under the message, so revealing it keeps the lab's height
       if (hidden()) { met.set('?', '?', (100 * (pcaF.ratio[0] + pcaF.ratio[1])).toFixed(1) + '%'); metNote.innerHTML = `<span class="dr-mn"><span class="dr-mn-h" aria-hidden="true">${full}</span><span>The scores of the four maps are hidden until you guess.</span></span>`; return; }
       const q = Q[st.m]; if (!q) return;
       met.set(q.trust.toFixed(3), (100 * q.pres).toFixed(0) + '%', (100 * (pcaF.ratio[0] + pcaF.ratio[1])).toFixed(1) + '%');
-      metNote.innerHTML = full;
+      metNote.innerHTML = full; holdHeight();
+    }
+    // the versions of a scenario may use different methods, with more or fewer settings: the note at the foot of the rail
+    // takes up the difference to the tallest one, so the lab keeps its height when the version changes
+    function holdHeight() {
+      const G = { pca: gPCA, mds: gMDS, iso: gISO }, high = e => e.getBoundingClientRect().height, text = metNote.innerHTML; metNote.style.minHeight = '';
+      if (!versOn() || !gMeth.offsetHeight) return;
+      const show = m => METHODS.forEach(q => { if (G[q]) G[q].hidden = q !== m; }), h = m => { show(m); metNote.innerHTML = text.replace('t-SNE –', 't-SNE 0.000').split(` ${NAME[st.m]} map.`).join(` ${NAME[m]} map.`); return high(gMeth) + high(metNote); };
+      const need = Math.max(...new Set(curS().variants.map((_, i) => A.scenarioSet(curS(), i).m).concat(st.m).map(h)));
+      show(st.m); metNote.innerHTML = text; metNote.style.minHeight = Math.max(0, need - high(gMeth)) + 'px';
     }
     let dsoon = 0;
     const drawSoon = () => { cancelAnimationFrame(dsoon); dsoon = requestAnimationFrame(drawAll); };
@@ -865,7 +971,7 @@
         },
         click: p => {
           rotating = null; brushing = null;
-          if (small) { const m = name.slice(3); if (m !== st.m) { chooseMethod(m); return; } }
+          if (small && pickSmall(METHODS.indexOf(name.slice(3)))) return;
           const i = nearest(name, p, small ? 7 : 9);
           if (i >= 0) clickPoint(i, p.e.shiftKey); else { if (!mixOn()) insp.pin(null); clearBrush(); }
           drawAll();
@@ -874,8 +980,8 @@
           if (rotating || brushing) return;
           const i = nearest(name, p, small ? 6 : 9);
           el.style.cursor = i >= 0 ? 'pointer' : small ? 'pointer' : name === 'three' && st.drag === 'rotate' ? 'grab' : 'crosshair';
-          if (i !== hov) { hov = i; if (!mixOn()) insp.hover(i >= 0 ? { kind: 'pt', id: i + ':', i, j: null } : small ? { kind: 'method', id: name.slice(3) } : null); drawSoon(); }
-          else if (i < 0 && small && !mixOn()) insp.hover({ kind: 'method', id: name.slice(3) });
+          if (i !== hov) { hov = i; if (!mixOn()) insp.hover(i >= 0 ? { kind: 'pt', id: i + ':', i, j: null } : small && !versOn() ? { kind: 'method', id: name.slice(3) } : null); drawSoon(); }
+          else if (i < 0 && small && !mixOn() && !versOn()) insp.hover({ kind: 'method', id: name.slice(3) });
         },
         leave: () => { if (hov >= 0) { hov = -1; drawSoon(); } if (!mixOn()) insp.hover(null); }
       });
@@ -885,7 +991,7 @@
           const d = { ArrowLeft: [-0.12, 0], ArrowRight: [0.12, 0], ArrowUp: [0, -0.12], ArrowDown: [0, 0.12] }[e.key];
           if (d) { e.preventDefault(); st.yaw += d[0]; st.pitch = Math.max(-1.55, Math.min(1.55, st.pitch + d[1])); draw3(); }
         } else if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault(); if (small) chooseMethod(name.slice(3)); else if (mixOn()) { clickPoint((st.fp + 1) % N); drawAll(); } else { const a = insp.pinned; const i = a && a.kind === 'pt' ? (a.i + 1) % N : 0; insp.pin({ kind: 'pt', id: i + ':', i, j: null }); drawAll(); }
+          e.preventDefault(); if (small) pickSmall(METHODS.indexOf(name.slice(3))); else if (mixOn()) { clickPoint((st.fp + 1) % N); drawAll(); } else { const a = insp.pinned; const i = a && a.kind === 'pt' ? (a.i + 1) % N : 0; insp.pin({ kind: 'pt', id: i + ':', i, j: null }); drawAll(); }
         }
       });
     }
@@ -904,7 +1010,7 @@
 
     /* ---------- Inspector ---------- */
     const chip = (c, t) => `<span class="dr-chip" style="--c:${c}">${t}</span>`;
-    const ptName = i => D.ext ? (D.labels ? `group “${groupName(D.labels[i])}”` : `rank ${D.t[i].toFixed(2)} on PC1 (0 lowest, 1 highest)`) + `, table row ${EXT.built.rows[i] + 1}` : D.t ? `position ${D.t[i].toFixed(2)} along the ${st.data === 'roll' ? 'roll' : 'S'}` : D.image ? `an image of the digit ${D.labels[i]}` : `cluster ${D.labels[i] + 1}`;
+    const ptName = i => D.ext ? (D.labels ? `group “${groupName(D.labels[i])}”` : `rank ${D.t[i].toFixed(2)} on PC1 (0 lowest, 1 highest)`) + `, table row ${EXT.built.rows[i] + 1}` : D.t ? `position ${D.t[i].toFixed(2)} ${st.data === 'cloud' ? 'in the order of the first number' : 'along ' + tWhat()}` : D.image ? `an image of the digit ${D.labels[i]}` : `cluster ${D.labels[i] + 1}`;
     const ptDot = (i, C) => `<span class="dr-sw" style="--c:${colorOf(i, C)}"></span>`;
     function idleCard(m, C) {
       const q = Q[m], tr = q ? `trustworthiness ${q.trust.toFixed(3)}, ${(100 * q.pres).toFixed(0)}% of neighbors kept` : '';
@@ -1462,7 +1568,8 @@
     const offR = PG.onResize(L.stage, () => { scatCache = {}; drawAll(); });
     const offT = PG.onTheme(() => { scatCache = {}; colCache.key = ''; legend(); drawAll(); insp.refresh(); });
     api.about(`<h2>How to use this lab</h2>
-<ul><li><b>Four methods, one data set.</b> The left picture is the original data, which you can rotate (drag, or the arrow keys). The large picture on the right is the 2-D map made by the chosen method; the four small maps below show principal component analysis (PCA), classical multidimensional scaling (MDS), Isomap and t-distributed stochastic neighbor embedding (t-SNE) side by side. Click a small map to make it the large one.</li>
+<ul><li><b>Start with a scenario.</b> The bar above the lab holds ten ready-made cases, from a rolled-up sheet to gaps that mean nothing. Each has two to four versions. The small pictures under the maps show the map of every version with its result: click one to open it in the large view. Hover a point to find it in all of them. <b>Free play</b> leaves everything as it is.</li>
+<li><b>Four methods, one data set.</b> The left picture is the original data, which you can rotate (drag, or the arrow keys). The large picture on the right is the 2-D map made by the chosen method; in Free play the four small maps below show principal component analysis (PCA), classical multidimensional scaling (MDS), Isomap and t-distributed stochastic neighbor embedding (t-SNE) side by side. Click a small map to make it the large one.</li>
 <li><b>Inspect a point.</b> Hover or click any point in any view. The same point lights up everywhere, with lines to its nearest neighbors in the data: green if the map kept them as neighbors, red if it lost them, and dashed gold for new neighbors that were not close in the data. The Inspector adds the method's own numbers.</li>
 <li><b>Select a group.</b> Drag in a map (or in the 3-D view with "Select", or Shift-drag) to lasso points; they stay highlighted in every view and the Inspector compares how each method keeps the group together.</li>
 <li><b>Read the details strip.</b> Under the maps: the scree chart and digit reconstructions for PCA, Shepard diagrams for MDS and Isomap, and the Kullback–Leibler (KL) curve and the Gaussian widths for t-SNE.</li>
@@ -1470,23 +1577,26 @@
 <li><b>Modes (the tabs above the lab).</b> <i>Classic</i> is the lab as described above. <i>Detective</i> follows one point (click any point to choose it) through the chosen method as a block diagram with its real numbers, and shows why it lands where it does: for PCA and MDS the bars of each coordinate add up to its value on the map; for t-SNE you compare its neighbor probabilities in the data (p) with those on the map (q) and see the attraction and repulsion that move it. Click any box or bar for its math. <i>Storyteller</i> runs the method one stage at a time (Replay, Step, Reset); for t-SNE it then steps through the optimization at iterations ${SNAP.slice(1).join(', ')}. <i>Showdown</i> sets two methods side by side and lists, point by point, which neighbors each map keeps. <i>Guess first</i> asks which method keeps the most neighbors before it shows the maps and the scores, and keeps your score. In the modes t-SNE runs all ${MAXIT} iterations at once, so the numbers hold still.</li>
 <li><b>Your data.</b> "Your data…" under the data set (or drop a CSV file on the pictures) loads a table: one of three real samples, or your own file, which never leaves your browser. The lab uses every number column, standardized, up to ${MAXROWS} rows; a group column, if you choose one, only colors the points. With more than three columns the 3-D view shows the first three principal components.</li></ul>
 <h2>Things to try</h2>
-<ul><li><b>Swiss roll, PCA against Isomap.</b> Pin a point on the PCA map: red lines go to neighbors on the next layer of the roll. Why can no linear projection unroll the sheet, while Isomap's colors come out in order?</li>
+<ul><li><b>Scenario "Scale first".</b> Open the version "As measured" and click the first bar of the scree chart. Which measurements fill PC1? Then tick "Standardize every column" and click it again.</li>
+<li><b>Scenario "Another start".</b> Press "New random start" a few times. What stays the same on every map, and what moves?</li>
+<li><b>Swiss roll, PCA against Isomap.</b> Pin a point on the PCA map: red lines go to neighbors on the next layer of the roll. Why can no linear projection unroll the sheet, while Isomap's colors come out in order?</li>
 <li><b>Break Isomap.</b> On the Swiss roll raise the graph neighbors k from 8 to 20, or the noise to 0.9. Red short-circuit edges appear between layers and the map folds. Why does one bad edge ruin the distances of every pair whose path uses it?</li>
 <li><b>Geodesic against straight.</b> With Isomap, click a point on the inner layer, then a point just across on the next layer. Compare the straight line with the walk along the graph in the Inspector.</li>
-<li><b>Perplexity.</b> On the 10-D clusters, run t-SNE with perplexity 5, then 50. The wide cluster (brush it) looks as tight as the others: what do cluster sizes in a t-SNE map tell you?</li>
+<li><b>Perplexity.</b> On the 10-D clusters, run t-SNE with perplexity 5, then 45. The wide cluster (brush it) looks as tight as the others: what do cluster sizes in a t-SNE map tell you?</li>
 <li><b>Digits and k.</b> With PCA on the digits, move k from 2 to 10 to 30 in the reconstruction strip. When do the digits become readable, and what share of the variance is that on the scree chart?</li>
 <li><b>MDS with Manhattan distances.</b> Switch the MDS distance to Manhattan and look at the eigenvalues: why do negative ones mean that no set of points in any dimension has exactly these distances?</li>
 <li><b>Where t-SNE starts.</b> On the Swiss roll compare t-SNE started from random positions with t-SNE started from PCA. Which keeps the order of the colors along the roll, and what happens to trustworthiness?</li></ul>
 <p>Every method is written from scratch for this page and checked against scikit-learn and NumPy: PCA axes and variance shares, Isomap's geodesic distances and map, trustworthiness, and the t-SNE perplexity calibration and gradient. The digit images are synthetic, drawn for this lab.</p>
 <h2>What is simplified</h2>
 <p>t-SNE compares all pairs of points in every step, and the lab stops at ${MAXROWS} points; scikit-learn uses a faster approximation by default. The start here is random unless you choose PCA, and the first ${EXIT} steps multiply P. scikit-learn starts from PCA and multiplies P for 250 steps, so its map of the same data can look different. The MDS here is the classical kind, solved in one go with eigenvectors. The MDS class of scikit-learn moves the points step by step instead, to lower the mismatch of the distances.</p>
-<p>Both scores use straight-line distances in the data, also when MDS uses Manhattan distances or Isomap walks along its graph. The columns of a table are standardized, but the made-up data are not.</p>
+<p>Both scores use straight-line distances in the data, also when MDS uses Manhattan distances or Isomap walks along its graph. The columns of a table are standardized. The made-up data are not, unless you tick "Standardize every column".</p>
 <h2>References</h2>
 <ul><li>H. Hotelling, <a href="https://doi.org/10.1037/h0070888" target="_blank" rel="noopener">Analysis of a complex of statistical variables into principal components</a>, Journal of Educational Psychology, 1933.</li>
 <li>W. S. Torgerson, <a href="https://doi.org/10.1007/BF02288916" target="_blank" rel="noopener">Multidimensional scaling: I. Theory and method</a>, Psychometrika, 1952. Classical MDS.</li>
 <li>J. B. Tenenbaum, V. de Silva and J. C. Langford, <a href="https://doi.org/10.1126/science.290.5500.2319" target="_blank" rel="noopener">A global geometric framework for nonlinear dimensionality reduction</a>, Science, 2000. Isomap.</li>
 <li>L. van der Maaten and G. Hinton, <a href="https://www.jmlr.org/papers/v9/vandermaaten08a.html" target="_blank" rel="noopener">Visualizing data using t-SNE</a>, Journal of Machine Learning Research, 2008.</li>
+<li>M. Wattenberg, F. Viégas and I. Johnson, <a href="https://distill.pub/2016/misread-tsne/" target="_blank" rel="noopener">How to use t-SNE effectively</a>, Distill, 2016. Cluster sizes, gaps and perplexity.</li>
 <li>J. Venna and S. Kaski, <a href="https://doi.org/10.1007/3-540-44668-0_68" target="_blank" rel="noopener">Neighborhood preservation in nonlinear projection methods: an experimental study</a>, International Conference on Artificial Neural Networks, 2001. Trustworthiness.</li></ul>`);
-    return { destroy() { runner.stop(); stopStory(); clearTimeout(finT); offR(); offT(); offDrop(); modeBar.destroy(); insp.destroy(); cancelAnimationFrame(dsoon); cancelAnimationFrame(d3soon); cancelAnimationFrame(pauseRaf); cancelAnimationFrame(rsoon); } };
+    return { destroy() { scBar.remove(); dropVers(); runner.stop(); stopStory(); clearTimeout(finT); offR(); offT(); offDrop(); modeBar.destroy(); insp.destroy(); cancelAnimationFrame(dsoon); cancelAnimationFrame(d3soon); cancelAnimationFrame(pauseRaf); cancelAnimationFrame(rsoon); } };
   });
 })();
