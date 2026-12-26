@@ -368,6 +368,29 @@
   const GOAL = { chat: 'chat', docs: 'rag', img: 'cnn', table: 'industry', cust: 'clu', t2i: 'imgv' };
   TOURS.forEach(T => { T.goal = GOAL[T.key] || null; T.steps.forEach((st, i) => { st.s = STEP_NAMES[T.key][i]; }); });
 
+  /* ---------------- two layouts of the same map ----------------
+     The coordinates above are the compact layout, made for a slide. In the notes and in the AI Atlas the map has the
+     whole width of the page, so it is drawn roomier: columns and rows spread out, boxes grow a little, text keeps its size.
+     mode: 'slide' (as above), 'tall' (rows spread, for narrower pages), 'wide' (rows and columns spread). */
+  const BASE_N = JSON.parse(JSON.stringify(N)), BASE_REG = JSON.parse(JSON.stringify(REG)), BASE_HEADS = JSON.parse(JSON.stringify(HEADS)), BASE_VB = VB.slice();
+  const SCALE = { slide: [1, 1], tall: [1, 1.2], wide: [1300 / 1200, 1.2] };
+  const TALLER = { 36: 40, 25: 28, 23: 25, 19: 21 };                 // box heights in the roomy layouts
+  const NUDGE = { 636: 3, 911: 1.5, 913: 1.5, 1042: 3, 1044: 3 };    // wider gaps between the columns of two-line boxes, outer edges kept
+  let mode = 'slide';
+  function setLayout(m) {
+    if (m === mode) return;
+    mode = m;
+    const [sx, sy] = SCALE[m], big = m !== 'slide', wide = m === 'wide', nx = x => x * sx + (wide ? NUDGE[x] || 0 : 0);
+    VB[2] = BASE_VB[2] * sx; VB[3] = BASE_VB[3] * sy;
+    Object.entries(BASE_REG).forEach(([k, [x, y, w, h, c]]) => { REG[k] = [x * sx, y * sy, w * sx, h * sy, c]; });
+    Object.values(BASE_N).forEach(b => {
+      const n = N[b.id], named = b.k === 'title' || b.k === 'cap';
+      n.x = nx(b.x); n.w = b.w * sx - (wide && (b.w === 125 || b.w === 126) ? 3 : 0);
+      n.y = b.k === 'cap' ? (b.y + 12) * sy - 12 : b.y * sy; n.h = big && !named ? TALLER[b.h] : b.h;
+    });
+    HEADS.forEach((h, i) => { const b = BASE_HEADS[i]; h[1] = nx(b[1]); h[2] = b[2] * sy; });
+  }
+
   /* ---------------- geometry (pure) ---------------- */
   const cx = n => n.x + n.w / 2, cy = n => n.y + n.h / 2;
   function overlaps(a, b, pad) { pad = pad || 0; return a.x < b.x + b.w + pad && b.x < a.x + a.w + pad && a.y < b.y + b.h + pad && b.y < a.y + a.h + pad; }
@@ -408,7 +431,7 @@
     }
     return null;
   }
-  W.c1alib = { VB, REG, N, HEADS, INFO, ATLAS_NAMES, USED, UNDER, TOURS, STEP_NAMES, GOAL, KIDS, PARENT, REL, overlaps, edgePath, camFor, secInfo };
+  W.c1alib = { setLayout, VB, REG, N, HEADS, INFO, ATLAS_NAMES, USED, UNDER, TOURS, STEP_NAMES, GOAL, KIDS, PARENT, REL, overlaps, edgePath, camFor, secInfo };
   if (typeof document === 'undefined') return;
 
   const G = () => root.GD;
@@ -460,6 +483,7 @@
 .c1d-mapwrap { overflow-x: auto; border-radius: 8px; }
 .c1d-map { width: 100%; height: auto; display: block; user-select: none; -webkit-user-select: none; }
 @media (max-width: 760px) { .c1d-map { min-width: 50em; } }
+@media screen { html:not(.slides) .unit > .bench.c1d { margin-left: calc(-1 * var(--c1d-out, 0px)); margin-right: calc(-1 * var(--c1d-out, 0px)); } }
 html.slides .c1d-map { max-height: 31em; }
 .c1d .p-maroon { --pc: var(--maroon-ink); --ps: var(--maroon-soft); }
 .c1d-map .rg { fill: var(--surface); stroke: var(--pc); stroke-width: 1.6; transition: opacity .45s; }
@@ -500,8 +524,14 @@ html.slides .c1d-map { max-height: 31em; }
 .c1d-bar { display: grid; grid-template-columns: 1fr; gap: .45em; }
 .c1d-cap { font: 400 .88em/1.45 var(--ui); background: var(--sunk); border-radius: 8px; padding: .5em .75em; height: 10.6em; overflow-y: auto; }
 .c1d-cap .lks { list-style: none; margin: .25em 0 0; padding: 0; display: grid; gap: .2em; align-content: start; font: 400 .94em/1.4 var(--ui); }
-.c1d-bar { container-type: inline-size; }
+.c1d-bar { container-type: inline-size; position: relative; }
+@container (min-width: 60em) {   /* the full page: card on the left, buttons on the right */
+  html:not(.slides) .c1d-cap { margin-right: 15.6em; height: 11.8em; }
+  html:not(.slides) .c1d-bar .btns { position: absolute; right: 0; top: 0; width: 12.8em; display: grid; grid-template-columns: 1fr 1fr; }
+  html:not(.slides) .c1d-bar .btns .btn { justify-content: center; }
+}
 @container (min-width: 46em) { .c1d-cap .cd { display: grid; grid-template-columns: 1fr 1.1fr; gap: .4em 1.1em; } .c1d-cap .cd .lks { margin-top: 0; } }
+@container (min-width: 60em) { html:not(.slides) .c1d-cap .cd { grid-template-columns: 1fr 1.4fr; } html:not(.slides) .c1d-cap .cd .lks { grid-template-columns: 1fr 1fr; gap: .35em 1em; } }
 .c1d-cap .lks li { padding-left: .7em; border-left: 3px solid var(--maroon-ink); font: inherit; margin: 0; }
 .c1d-cap .lks b { color: var(--maroon-ink); margin-right: .3em; }
 .c1d-cap b { color: var(--ink); }
@@ -532,16 +562,16 @@ html.slides .c1d-bar .btns .btn { font-size: .78em; }
      ==================================================================== */
   W.c1atlas = function (el) {
     const id = 'c1d' + (++uid), I = icons();
-    const regSvg = Object.entries(REG).map(([k, [x, y, w, h, c]]) => `<rect class="rg ${c}" data-r="${k}" x="${x}" y="${y}" width="${w}" height="${h}" rx="${k === 'ai' ? 18 : 16}"/>`).join('');
+    const regSvg = () => Object.entries(REG).map(([k, [x, y, w, h, c]]) => `<rect class="rg ${c}" data-r="${k}" x="${x}" y="${y}" width="${w}" height="${h}" rx="${k === 'ai' ? 18 : 16}"/>`).join('');
     const icon = (key, x, y, s) => I[key] ? `<svg class="ic" x="${x}" y="${y}" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true">${I[key]}</svg>` : '';
-    const nodeSvg = Object.values(N).map(n => {
+    const nodeSvg = () => Object.values(N).map(n => {
       const lab = esc(n.label), aria = esc((INFO[n.id] || [n.label])[0]);
       let body = '';
       if (n.k === 'title') body = `${icon(n.ic, n.x, n.y + 2, 22)}<text class="l" x="${n.x + 28}" y="${n.y + 19}">${lab}</text>`;
       else if (n.k === 'cap') body = `<text class="l" x="${n.x + 2}" y="${n.y + 12}">${lab}</text>`;
       else if (n.k === 'chip') body = `<rect class="bx" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="${n.h / 2}"/><text class="l" x="${cx(n)}" y="${n.y + n.h / 2 + 3.7}" text-anchor="middle">${lab}</text>`;
       else if (n.k === 'leaf') body = `<rect class="bx" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="7"/>${icon(n.ic, n.x + 6, n.y + n.h / 2 - 8, 16)}<text class="l" x="${n.x + 27}" y="${n.y + n.h / 2 + 4.3}">${lab}</text>`;
-      else body = `<rect class="bx" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="9"/>${icon(n.ic, n.x + 5, n.y + 9, 18)}<text class="l" x="${n.x + 26}" y="${n.y + 15.5}">${lab}</text><text class="s" x="${n.x + 26}" y="${n.y + 29}">${esc(n.sub)}</text>`;
+      else body = `<rect class="bx" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="9"/>${icon(n.ic, n.x + 5, n.y + n.h / 2 - 9, 18)}<text class="l" x="${n.x + 26}" y="${n.y + n.h / 2 - 2.5}">${lab}</text><text class="s" x="${n.x + 26}" y="${n.y + n.h / 2 + 11}">${esc(n.sub)}</text>`;
       return `<g class="nd ${n.k} ${n.c}" data-n="${n.id}" tabindex="0" role="button" aria-label="${aria}"><rect class="hit" x="${n.x - 2}" y="${n.y - 2}" width="${n.w + 4}" height="${n.h + 4}" rx="8"/>${body}</g>`;
     }).join('');
     el.classList.add('c1d');
@@ -551,9 +581,7 @@ html.slides .c1d-bar .btns .btn { font-size: .78em; }
         <div class="c1d-tours" role="group" aria-label="Guided paths">${TOURS.map((t, i) => `<button type="button" data-t="${i}">${esc(t.name)}</button>`).join('')}</div>
         <div class="c1d-mapwrap"><svg class="c1d-map" viewBox="${VB.join(' ')}" role="group" aria-label="Map of artificial intelligence. Symbolic AI, other approaches and machine learning sit inside AI; inside machine learning are the kinds of learning, classical models and deep learning; inside deep learning are the architectures, how networks are trained, and generative AI with its model families, foundation models and what people build. Below the map are the fields where AI is used and what lies underneath it all, from mathematics and data to responsible AI and law.">
           <defs><marker id="${id}ar" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--maroon-ink)"/></marker></defs>
-          <g class="rgs">${regSvg}</g>
-          ${HEADS.map(([k, x, y, t, small]) => `<text class="colcap${small ? ' small' : ''}" data-c="${k}" x="${x}" y="${y}">${esc(t)}</text>`).join('')}
-          <g class="nds">${nodeSvg}</g>
+          <g class="base"></g>
           <g class="gls"></g>
           <g class="fls"></g>
         </svg></div>
@@ -562,9 +590,35 @@ html.slides .c1d-bar .btns .btn { font-size: .78em; }
           <div class="btns"><button class="btn" data-a="prev" aria-label="Previous step">Back</button><button class="btn" data-a="next">Next</button><button class="btn primary" data-a="play">Play</button><button class="btn" data-a="all">Whole map</button></div></div>
       </div>`;
     const $ = s => el.querySelector(s), svg = $('.c1d-map'), cap = $('.c1d-cap'), fls = $('.fls'), gls = $('.gls'), stepsEl = $('.c1d-steps');
-    const nodes = {}; el.querySelectorAll('.nd').forEach(g => { nodes[g.dataset.n] = g; });
-    const regs = {}; el.querySelectorAll('.rg').forEach(r => { regs[r.dataset.r] = r; });
-    const caps = [...el.querySelectorAll('.colcap')];
+    let nodes = {}, regs = {}, caps = [], drawn = '', paper = false;
+    function draw() {        // the regions, headings and boxes, in the layout set by setLayout()
+      drawn = mode;
+      $('.base').innerHTML = `<g class="rgs">${regSvg()}</g>` + HEADS.map(([k, x, y, t, small]) => `<text class="colcap${small ? ' small' : ''}" data-c="${k}" x="${x}" y="${y}">${esc(t)}</text>`).join('') + `<g class="nds">${nodeSvg()}</g>`;
+      nodes = {}; regs = {}; caps = [...el.querySelectorAll('.colcap')];
+      el.querySelectorAll('.rg').forEach(r => { regs[r.dataset.r] = r; });
+      el.querySelectorAll('.nd').forEach(g => {
+        const k = g.dataset.n; nodes[k] = g;
+        g.addEventListener('click', () => pick(k));
+        g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); pick(k); } });   // stop: Space would also turn the slide
+      });
+    }
+    // The page the map is on: compact on a slide; in the notes and the Atlas roomy, and in the notes wider than the text column.
+    function fitPage() {
+      const slides = document.documentElement.classList.contains('slides'), lec = el.closest('.lec'), col = el.parentElement;
+      if (!el.offsetParent || !col) return;
+      let out = 0;
+      if (!slides && lec) {
+        const c = col.getBoundingClientRect(), l = lec.getBoundingClientRect(), pad = 44;     // 44px: clear of the Contents tab on the left edge
+        out = Math.max(0, Math.floor(Math.min(c.left - Math.max(l.left, pad), Math.min(l.right, document.documentElement.clientWidth - pad) - c.right)));
+      }
+      el.style.setProperty('--c1d-out', out + 'px');
+      setLayout(slides ? 'slide' : !paper && $('.c1d-mapwrap').clientWidth >= 1120 ? 'wide' : 'tall');
+      if (drawn === mode) return;
+      const first = !drawn;
+      draw(); cam = VB.slice(); camTo = VB.slice(); svg.setAttribute('viewBox', VB.join(' '));
+      if (first) return;
+      if (sel) pick(sel); else if (step >= 0 && step < TOURS[tour].steps.length) showStep(step); else wholeMap();
+    }
     let tour = 0, step = -1, timer = 0, seen = null, vis = null, camRaf = 0, cam = VB.slice(), camTo = VB.slice(), sel = null, shownNow = null;
 
     function setCam(box, instant) {
@@ -720,10 +774,6 @@ html.slides .c1d-bar .btns .btn { font-size: .78em; }
       el.querySelectorAll('.c1d-tours button').forEach(b => { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); });
       step = TOURS[tour].steps.length; $('[data-a=prev]').disabled = true; $('[data-a=next]').disabled = true; $('[data-a=play]').textContent = 'Play';
     }
-    Object.entries(nodes).forEach(([k, g]) => {
-      g.addEventListener('click', () => pick(k));
-      g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); pick(k); } });   // stop: Space would also turn the slide
-    });
     el.querySelectorAll('.c1d-tours button').forEach(b => b.addEventListener('click', () => {
       stop(); tour = +b.dataset.t;
       if (reduced()) showStep(0); else { showStep(-1); play(); }    // reduced motion: start at step 1 and let Next step through
@@ -734,7 +784,12 @@ html.slides .c1d-bar .btns .btn { font-size: .78em; }
     $('[data-a=next]').onclick = () => { stop(); if (step >= TOURS[tour].steps.length) step = -1; showStep(step + 1); };
     $('[data-a=play]').onclick = () => { if (step >= TOURS[tour].steps.length) step = -1; play(); };
     $('[data-a=all]').onclick = wholeMap;
+    fitPage(); if (!drawn) draw();
     wholeMap();
+    const ro = 'ResizeObserver' in root ? new ResizeObserver(() => { fitPage(); fitSteps(); }) : null;
+    if (ro) { ro.observe(el); if (el.closest('.lec')) ro.observe(el.closest('.lec')); }
+    const mo = new MutationObserver(fitPage);      // notes to slides and back
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
     let touched = false;                     // the reader already used the map: do not start the build path over it
     el.addEventListener('pointerdown', () => { touched = true; }, true); el.addEventListener('keydown', () => { touched = true; }, true);
     // First show the whole map for a few seconds, then play the build path (unless the reader has used the map by then).
@@ -748,9 +803,10 @@ html.slides .c1d-bar .btns .btn { font-size: .78em; }
       vis.observe(el);
     }
     return {
-      redraw() { fitSteps(); }, onSlide() { fitSteps(); },
-      beforePrint() { clearTimeout(hold); hold = 0; if (timer || shownNow) wholeMap(); },    // on paper: the whole map, not a half-built one
-      destroy() { stop(); clearTimeout(hold); cancelAnimationFrame(camRaf); seen && seen.disconnect(); vis && vis.disconnect(); }
+      redraw() { fitPage(); fitSteps(); }, onSlide() { fitPage(); fitSteps(); },
+      beforePrint() { paper = true; fitPage(); clearTimeout(hold); hold = 0; if (timer || shownNow) wholeMap(); },    // on paper: the whole map, not a half-built one
+      afterPrint() { paper = false; fitPage(); },
+      destroy() { stop(); ro && ro.disconnect(); mo.disconnect(); clearTimeout(hold); cancelAnimationFrame(camRaf); seen && seen.disconnect(); vis && vis.disconnect(); }
     };
   };
 })();
