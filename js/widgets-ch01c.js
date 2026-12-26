@@ -184,8 +184,8 @@ html.slides .c1-faminfo { min-height: 0; }
 .c1-crumbs { display: flex; flex-wrap: wrap; gap: .3em; font: 600 .74em var(--ui); }
 .c1-crumbs span { background: var(--sunk); border-radius: 999px; padding: .2em .6em; color: var(--ink-2); }
 .c1-crumbs span b { color: var(--ink); }
-.c1-q { font: 700 1.05em/1.35 var(--ui); color: var(--ink); background: var(--p-blue-soft); border: 1px solid color-mix(in srgb, var(--p-blue) 40%, transparent); border-radius: 12px; padding: .7em .9em; }
-.c1-leaf { border-radius: 12px; padding: .7em .9em; background: var(--ps); border: 1.6px solid var(--pc); }
+.c1-q { font: 700 1.05em/1.35 var(--ui); color: var(--ink); background: var(--surface); border: 1px solid color-mix(in srgb, var(--p-blue) 40%, transparent); border-radius: 12px; padding: .7em .9em; }
+.c1-leaf { border-radius: 12px; padding: .7em .9em; background: var(--surface); border: 1.6px solid var(--pc); }
 .c1-leaf .fam { font: 700 .72em var(--ui); letter-spacing: .08em; text-transform: uppercase; color: var(--pc); }
 .c1-leaf b { display: block; font: 700 1.1em/1.3 var(--ui); color: var(--ink); margin: .15em 0 .25em; }
 .c1-leaf p { font: 400 .86em/1.45 var(--ui) !important; margin: 0; }
@@ -213,7 +213,7 @@ html.slides .c1-map { max-height: 30em; }
 .c1-arena .sc, .c1-arena .n { font: 600 .92em var(--mono); text-align: right; color: var(--ink); font-variant-numeric: tabular-nums; }
 .c1-arena .n { color: var(--ink-2); }
 .c1-arena .foot { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .5em; font: 500 .78em var(--ui); color: var(--ink-2); margin-top: .2em; }
-.c1-hubcard { border: 1.6px solid var(--pc); background: var(--ps); border-radius: 12px; padding: .75em .9em; display: grid; gap: .45em; min-width: 0; }
+.c1-hubcard { border: 1.6px solid var(--pc); background: var(--surface); border-radius: 12px; padding: .75em .9em; display: grid; gap: .45em; min-width: 0; }
 .c1-hubcard .hdr { display: flex; flex-wrap: wrap; gap: .5em; align-items: center; }
 .c1-hubcard .task { font: 700 .72em var(--mono); color: var(--surface); background: var(--pc); border-radius: 999px; padding: .15em .6em; }
 .c1-hubcard .hdr a { font: 700 .95em var(--mono); color: var(--ink); overflow-wrap: anywhere; }
@@ -280,7 +280,7 @@ html.slides .bench .c1-al svg.fig { max-height: 19em; }
 .c1-art .msg.c { background: var(--p-orange-soft); color: var(--ink); border-left: 3px solid var(--p-orange); max-width: 92%; }
 .c1-art .msg b { font-weight: 700; }
 .c1-art .hide { opacity: 0; }
-.c1-art .pane { position: relative; border: 1.6px solid var(--p-purple); border-radius: 10px; background: var(--p-purple-soft); display: grid; grid-template-rows: auto 1fr; overflow: hidden; min-height: 15em; }
+.c1-art .pane { position: relative; border: 1.6px solid var(--p-purple); border-radius: 10px; background: var(--surface); display: grid; grid-template-rows: auto 1fr; overflow: hidden; min-height: 15em; }
 .c1-art .bar2 { display: flex; align-items: center; gap: .5em; padding: .35em .6em; border-bottom: 1px solid color-mix(in srgb, var(--p-purple) 35%, transparent); font: 700 .78em var(--ui); color: var(--p-purple); }
 .c1-art .bar2 .sp { flex: 1; }
 .c1-art .bar2 .shr { font: 600 .95em var(--ui); border: 1px solid var(--p-purple); border-radius: 6px; padding: .1em .5em; background: var(--surface); color: var(--p-purple); transition: box-shadow .3s; }
@@ -311,7 +311,7 @@ html.slides .bench .c1-al svg.fig { max-height: 19em; }
 html.slides .c1-art { font-size: 1.1em; }
 @media (max-width: 640px) { .c1-art { grid-template-columns: minmax(0, 1fr); } }
 .c1-pk { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .9em; }
-.c1-pk .st { position: relative; display: grid; white-space: normal; min-width: 0; border: 1.6px solid var(--pc); background: var(--ps); border-radius: 12px; padding: .6em .7em; transition: opacity .35s, transform .35s; }
+.c1-pk .st { position: relative; display: grid; white-space: normal; min-width: 0; border: 1.6px solid var(--pc); background: var(--surface); border-radius: 12px; padding: .6em .7em; transition: opacity .35s, transform .35s; }
 .c1-pk .st.dim { opacity: .18; transform: translateY(.3em); }
 .c1-pk .st:not(:last-child)::after { content: ""; position: absolute; right: -.78em; top: 50%; border: .38em solid transparent; border-left: .5em solid var(--ink-2); transform: translateY(-50%); }
 .c1-pk .ly { grid-area: 1 / 1; visibility: hidden; display: grid; align-content: start; gap: .35em; min-width: 0; }
