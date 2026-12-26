@@ -4,6 +4,8 @@
      Sections are numbered automatically: chapter 4, second section = 4.2.
    - scripts: extra simulation files this chapter needs (loaded only when the chapter opens).
      A file can serve several chapters: sections keep the widgets of the chapter they were written in.
+   - labs: the Playgrounds labs linked from the chapter's row on the home page, as slug: title (the title in play/catalog.js).
+     Every ready lab belongs to at least one chapter; checked by node tools/check_plan_labs.js.
    short: a few words for the slide footer, next to the page number.
    To add a section: create the file (copy lectures/_template.html) and add a line here. */
 window.COURSE_PLAN = {
@@ -17,8 +19,9 @@ window.COURSE_PLAN = {
   ],
   chapters: [
     { n: 1, w: [1, 1], title: 'Foundations of AI, ML, generative AI and tools',
-      topics: 'AI vs ML vs DL vs generative AI · responsible AI · prompt engineering · Hugging Face · leaderboards · AI model APIs (OpenAI, Claude, Gemini, Grok, OpenRouter) · agent-building platforms · coding agents · GitHub repositories, code and data · generative AI at work across domains · AI policy, copyright and model licenses',
-      desc: 'What AI, machine learning, deep learning and generative AI are, how we got here, and the tools you will use all semester, from prompts and APIs to agents.',
+      topics: 'AI vs ML vs DL vs generative AI · a short history of AI · large language models today · responsible AI · prompt engineering · Python and Hugging Face · leaderboards · AI model APIs · agent-building platforms · vibe coding · GitHub · generative AI across domains · AI policy, copyright and licenses',
+      labs: { search: 'Search and planning lab', fairness: 'Fairness and bias lab' },
+      desc: 'What AI, machine learning, deep learning and generative AI are, how we got here, and the tools you will use, from prompts and APIs to agents.',
       scripts: ['js/widgets-ch01.js', 'js/widgets-ch01b.js', 'js/widgets-ch01c.js', 'js/widgets-ch01d.js', 'js/widgets-ch01e.js'],
       sections: [
         { slug: 'what-is-ai', title: 'AI, machine learning, deep learning and generative AI', short: 'What is AI' },
@@ -35,8 +38,9 @@ window.COURSE_PLAN = {
         { slug: 'applications', title: 'Generative AI at work: applications across domains', short: 'Applications' },
         { slug: 'ai-policy-law', title: 'AI policy and law: regulation, copyright and licenses', short: 'Policy and law' }
       ] },
-    { n: 2, review: true, week: 'Review', title: 'Linear algebra and probability refreshers',
-      topics: 'Vectors, matrices, eigenvalues · derivatives and gradients · probability, expectation, variance, common distributions',
+    { n: 2, review: true, week: 'Review', title: 'Math refreshers: linear algebra, calculus and probability',
+      topics: 'Vectors and matrices · eigenvalues, eigenvectors and the SVD · derivatives, gradients and the chain rule · probability, expectation and common distributions · likelihood, entropy and KL divergence',
+      labs: { bayes: 'Bayesian inference and sampling lab' },
       desc: 'The math the rest of the course leans on, with pictures you can drag and code you can run.',
       scripts: ['js/widgets-ch02.js', 'js/widgets-ch02b.js'],
       sections: [
@@ -48,6 +52,7 @@ window.COURSE_PLAN = {
       ] },
     { n: 3, w: [2, 2], title: 'Machine learning fundamentals',
       topics: 'Types of ML · ML pipeline and data · training, validation, testing, generalization · scoping a project',
+      labs: { evaluate: 'Evaluation and overfitting lab' },
       desc: 'What it means for a machine to learn, the kinds of learning, the pipeline from raw data to a deployed model, and how to scope a project of your own.',
       scripts: ['js/widgets-ch03.js', 'js/widgets-ch03b.js', 'js/widgets-ch03c.js', 'js/widgets-ch03d.js', 'js/widgets-ch03e.js', 'js/widgets-ch01.js'],  // ch01: the c1match sorting game in 3.6
       sections: [
@@ -60,6 +65,7 @@ window.COURSE_PLAN = {
       ] },
     { n: 4, w: [3, 4], title: 'Supervised machine learning',
       topics: 'Linear and logistic regression · loss functions and gradient descent · evaluation and cross-validation · ridge and lasso · k-NN, decision trees, random forests · XGBoost, SVM, naive Bayes · bias–variance and model comparison · class imbalance, missing values, feature engineering and leakage · explaining predictions (permutation importance, partial dependence, SHAP, LIME)',
+      labs: { regression: 'Regression lab', classify: 'Classifier studio', explain: 'Explainability lab' },
       desc: 'Learning a mapping from inputs to labeled outputs: regression, classification, how to measure and regularize a model, the classic models every practitioner should know, and why models fail.',
       scripts: ['js/widgets-ch04a.js', 'js/widgets-ch04b.js', 'js/widgets-ch04c.js', 'js/widgets-ch04d.js', 'js/widgets-ch04e.js', 'js/widgets-ch04f.js'],
       sections: [
@@ -82,6 +88,7 @@ window.COURSE_PLAN = {
     { exam: true, week: 'After W4', title: 'Exam 1 · Machine learning' },
     { n: 5, w: [5, 6], title: 'Unsupervised machine learning',
       topics: 'k-means, hierarchical clustering, DBSCAN, Gaussian mixtures · association rules · PCA, t-SNE, UMAP · anomaly detection',
+      labs: { cluster: 'Clustering lab', dimred: 'Dimensionality reduction lab' },
       desc: 'Finding structure in data without labels: clusters, association rules, low-dimensional views and anomalies.',
       scripts: ['js/widgets-ch05a.js', 'js/widgets-ch05b.js'],
       sections: [
@@ -96,6 +103,7 @@ window.COURSE_PLAN = {
       ] },
     { n: 6, w: [7, 7], title: 'Neural network fundamentals',
       topics: 'Perceptrons and MLPs · forward propagation · activation and loss functions',
+      labs: { neural: 'Neural network lab', designer: 'Neural network designer', activation: 'Activation function lab', loss: 'Loss function lab' },
       desc: 'From a single artificial neuron to multi-layer networks: what each piece computes and why it is there.',
       scripts: ['js/widgets-ch06.js', 'js/widgets-ch06b.js', 'js/widgets-ch06c.js'],
       sections: [
@@ -106,6 +114,7 @@ window.COURSE_PLAN = {
       ] },
     { n: 7, w: [8, 9], title: 'Training neural networks', due: 'Project proposal (Fri, W8)',
       topics: 'Backpropagation · batch, stochastic and mini-batch GD · epochs and learning curves · vanishing/exploding gradients · initialization and normalization · momentum, RMSProp, Adam, schedules · federated learning and differential privacy',
+      labs: { optimize: 'Optimizer arena', federated: 'Federated learning lab', privacy: 'Privacy-preserving learning lab' },
       desc: 'How neural networks are actually trained, and the tricks that make deep ones trainable: backpropagation, mini-batches, healthy gradients, adaptive optimizers and schedules.',
       scripts: ['js/widgets-ch07.js', 'js/widgets-ch07b.js', 'js/widgets-ch07c.js', 'js/widgets-ch07d.js'],
       sections: [
@@ -120,6 +129,7 @@ window.COURSE_PLAN = {
       ] },
     { n: 8, w: [10, 10], title: 'Generalization in deep networks',
       topics: 'Dropout, early stopping and data augmentation · overparameterization and double descent · uncertainty, calibration and conformal prediction',
+      labs: { evaluate: 'Evaluation and overfitting lab', calibrate: 'Calibration and conformal lab' },
       desc: 'The network trains; will it work on new data? Regularizers built for networks, and why very large networks can still generalize.',
       scripts: ['js/widgets-ch04c.js', 'js/widgets-ch08.js', 'js/widgets-ch08b.js'],
       sections: [
@@ -129,6 +139,7 @@ window.COURSE_PLAN = {
       ] },
     { n: 9, w: [11, 11], title: 'Deep learning architectures',
       topics: 'CNNs · RNNs, LSTMs, GRUs · graph neural networks · physics-informed neural networks · transfer learning and fine-tuning · object detection and segmentation · time-series forecasting · self-supervised and contrastive learning · deployment: ONNX, quantization, TinyML, serving and drift',
+      labs: { cnn: 'Convolution lab', sequence: 'Sequence models lab', graph: 'Graph neural network lab', pinn: 'Physics-informed networks' },
       desc: 'Architectures that build in structure: convolutions for images, recurrence for sequences, message passing for graphs, and physical laws in the loss. Then the working engineer\'s toolkit: adapting pretrained networks, finding objects in images, forecasting sensor data, learning without labels, and putting a model on a device and keeping it healthy.',
       scripts: ['js/widgets-ch09.js', 'js/widgets-ch09b.js', 'js/widgets-ch09c.js', 'js/widgets-ch09d.js', 'js/widgets-ch09e.js', 'js/widgets-ch09f.js', 'js/widgets-ch09g.js', 'js/widgets-ch09h.js'],
       sections: [
@@ -144,6 +155,7 @@ window.COURSE_PLAN = {
       ] },
     { n: 10, selfStudy: true, week: 'Self-study', title: 'Reinforcement learning',
       topics: 'Markov decision processes · value functions and the Bellman equation · temporal difference and Q-learning · deep Q-networks · policy gradients, actor–critic and PPO · reinforcement learning in practice',
+      labs: { rl: 'Grid world lab' },
       desc: 'Learning to act from rewards: the agent–environment loop made precise, values and the Bellman equation, Q-learning from experience, and the deep versions, deep Q-networks and proximal policy optimization, behind game-playing agents, robots and the alignment of language models.',
       scripts: ['js/widgets-ch10.js', 'js/widgets-ch03c.js'],  // ch03c: the grid world of 3.2 (W.c3clib), reused by every section
       sections: [
@@ -158,6 +170,7 @@ window.COURSE_PLAN = {
     { n: 11, w: [12, 13], title: 'Transformers and large language models',
       scripts: ['js/widgets-ch11a.js', 'js/widgets-ch11b.js', 'js/widgets-ch11c.js', 'js/widgets-ch11d.js', 'js/widgets-ch11e.js', 'js/widgets-ch11f.js', 'js/widgets-ch11g.js', 'js/widgets-ch11h.js', 'js/widgets-ch11i.js', 'js/widgets-ch11j.js', 'js/widgets-ch11k.js', 'js/widgets-ch11l.js', 'js/widgets-ch11m.js'],
       topics: 'Tokens and embeddings · self-attention (Q, K, V) and multi-head attention · positional encoding · the transformer block · encoder/decoder models · pretraining · fine-tuning and alignment · decoding · efficient inference · reasoning models · a tiny GPT · mixture-of-experts and state-space models (Mamba)',
+      labs: { language: 'Tokens and decoding lab', attention: 'Attention lab', gpt: 'Inside a GPT' },
       desc: 'How a transformer reads text and how a chatbot is built from it: tokens become vectors, attention lets every token look at every other, blocks stack into deep models trained on next-token prediction and tuned to follow instructions.',
       sections: [
         { slug: 'tokens-embeddings', title: 'Tokens and embeddings', short: 'Tokens and embeddings' },
@@ -176,6 +189,7 @@ window.COURSE_PLAN = {
       ] },
     { n: 12, w: [14, 14], title: 'Generative models: VAEs, GANs and diffusion',
       topics: 'Learning a distribution and sampling from it · autoencoders and VAEs · GANs · diffusion models · guidance, latent diffusion and text-to-image · evaluating generated content',
+      labs: { vaegan: 'VAE and GAN lab', generative: 'Diffusion and generative lab' },
       desc: 'Models that create images, audio and more: learn a compact space, play a forger against a critic, or learn to remove noise step by step.',
       scripts: ['js/widgets-ch12a.js', 'js/widgets-ch12b.js', 'js/data-ch12-digits.js', 'js/widgets-ch12c.js', 'js/widgets-ch12d.js', 'js/widgets-ch12e.js', 'js/widgets-ch12f.js'],
       sections: [
@@ -188,6 +202,7 @@ window.COURSE_PLAN = {
       ] },
     { n: 13, w: [14, 14], title: 'Multimodal and agentic AI',
       topics: 'Vision transformers and CLIP · vision–language, speech and audio models · embeddings and vector search · retrieval-augmented generation · tool calling, MCP and skills · agent workflows, reasoning and memory · multi-agent systems, evaluation and safety',
+      labs: { rag: 'Retrieval and RAG lab', agents: 'Agents and tool calling lab' },
       desc: 'Models that see, hear, look things up and act: shared spaces for text, images and sound, retrieval of your own documents, and agents that use tools, plan, remember and work in teams, with honest ways to test them and keep them safe.',
       scripts: ['js/widgets-ch13a.js', 'js/widgets-ch13b.js', 'js/widgets-ch13c.js', 'js/widgets-ch13d.js', 'js/widgets-ch13e.js', 'js/widgets-ch13f.js', 'js/widgets-ch13g.js'],
       sections: [

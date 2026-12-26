@@ -2299,15 +2299,20 @@
   /* ===== home ===== */
   function renderHome() {
     syncNavCh();
-    // schedule grouped by part, in the part colors of the sidebar. Materials = what is published; this reader's progress is in the right column.
+    // chapters grouped by part, in the part colors of the sidebar: topics on the left, sections and related labs (plan: labs) on the right.
+    // What every section has is said once, above the table. A part with nothing to open yet is left out. Progress is in the right column.
     const PCOL = ['--p-teal', '--p-blue', '--p-purple', '--p-orange', '--p-gold'];
-    const partRow = (p, pi) => `<tr class="part" style="--pc:var(${PCOL[pi % PCOL.length]})"><th colspan="2" scope="rowgroup">${esc(p.title)}</th></tr>`;
+    const partRow = (p, pi) => `<tr class="part" style="--pc:var(${PCOL[pi % PCOL.length]})"><th colspan="2" scope="rowgroup"><span class="ph"><span>${esc(p.title)}</span><a class="mrev practonly" href="#review-${pi + 1}" title="Mixed practice from every section of this part" aria-label="Mixed review: ${esc(p.title)}">Mixed review</a></span></th></tr>`;
     const schedRow = (x, pi) => {
       const nr = x.readySecs.length, total = (x.sections || []).length;
-      const chips = nr ? `<span class="chip">${nr < total ? nr + ' of ' + total : nr} section${total === 1 ? '' : 's'}</span><span class="chip">slides</span><span class="chip m pyonly">Python</span>${x.review ? '<span class="chip">self-paced review</span>' : x.selfStudy ? '<span class="chip">self-study</span>' : ''}` : '<span class="chip soon">Coming soon</span>';
-      return `<tr style="--pc:var(${PCOL[pi % PCOL.length]})"${nr ? '' : ' class="soon"'}><td class="tt">${x.n ? `<span class="cn">${x.n}</span>` : ''}${nr ? `<a href="#lecture-${x.n}">${esc(x.title)}</a>` : esc(x.title)}${x.topics ? `<div class="topics">${esc(x.topics)}</div>` : ''}</td><td class="mat"><div class="chips">${chips}</div></td></tr>`;
+      const chips = nr ? `<span class="chip">${nr < total ? nr + ' of ' + total : nr} section${total === 1 ? '' : 's'}</span>${x.review || x.selfStudy ? '<span class="chip">self-study</span>' : ''}` : '<span class="chip soon">Coming soon</span>';
+      const labs = nr && x.labs ? `<ul class="labs" aria-label="Labs for chapter ${x.n}">${Object.entries(x.labs).map(([slug, t]) => `<li><a href="#play-${esc(slug)}">${esc(t)}</a></li>`).join('')}</ul>` : '';
+      return `<tr style="--pc:var(${PCOL[pi % PCOL.length]})"${nr ? '' : ' class="soon"'}><td class="tt">${x.n ? `<span class="cn">${x.n}</span>` : ''}${nr ? `<a href="#lecture-${x.n}">${esc(x.title)}</a>` : esc(x.title)}${x.topics ? `<div class="topics">${esc(x.topics)}</div>` : ''}</td><td class="mat"><div class="chips">${chips}</div>${labs}</td></tr>`;
     };
-    $('schedBody').innerHTML = PLAN.parts.map((p, pi) => partRow(p, pi) + p.chapters.map(k => chByN(k)).filter(Boolean).map(x => schedRow(x, pi)).join('')).join('');
+    $('schedBody').innerHTML = PLAN.parts.map((p, pi) => {
+      const chs = p.chapters.map(k => chByN(k)).filter(Boolean);
+      return chs.some(x => x.readySecs.length) ? partRow(p, pi) + chs.map(x => schedRow(x, pi)).join('') : '';
+    }).join('');
     renderProgCard(PCOL);
   }
   // The "Your progress" card in the home page's right column: a switch, then (while on) the course total and every

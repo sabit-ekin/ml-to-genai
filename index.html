@@ -1326,9 +1326,20 @@ html.printing :is(.hid-line, .hid-btn) { display: none !important; }
   .sched tbody tr:not(.part) td { border-bottom: 0; box-shadow: none !important; }
   .sched td.tt { grid-column: 1 / -1; padding-bottom: 4px; }
   .sched td.mat, .sched td.stc { padding-top: 2px; }
+  .sched td.mat { grid-column: 1 / -1; }
   .sched td.stc:empty { display: none; }
   .sched tbody tr:last-child { border-bottom: 0; }
 }
+.sched-note { margin: 0 0 10px; font-size: 14px; color: var(--ink-2); }
+.sched-note a { color: var(--maroon-ink); }
+.sched .ph { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sched .mrev { font: 600 11.5px/1.6 var(--ui); letter-spacing: 0; text-transform: none; color: inherit; text-decoration: none; border: 1px solid currentColor; border-radius: 999px; padding: 0 .8em; white-space: nowrap; }
+.sched .mrev:hover { background: var(--surface); color: color-mix(in srgb, var(--pc), #000 var(--band-dk)); }
+.sched td.mat { width: 15.5em; }
+.sched .labs { list-style: none; margin: 7px 0 0; padding: 0; display: grid; gap: 3px; font: 600 12.5px/1.4 var(--ui); }
+.sched .labs a { color: color-mix(in srgb, var(--pc, var(--maroon-ink)) var(--txk), #000); text-decoration: none; }
+.sched .labs a:hover { text-decoration: underline; }
+@media (max-width: 640px) { .sched td.mat { width: auto; } .sched .labs { display: flex; flex-wrap: wrap; gap: 4px 16px; } .sched .labs a { display: inline-block; padding: 3px 0; } }
 .sched .topics { font: 400 12.5px/1.4 var(--ui); color: var(--ink-2); margin-top: 2px; }
 .sched tr.exam td { background: var(--warn-soft); }
 .res.books li { display: block; font-size: 13.5px; line-height: 1.4; }
@@ -2062,7 +2073,8 @@ html:not(.slides) .spill:not(.vs) .pseg { display: none; }
       <h2 class="sec" id="insideH">What is inside the course</h2>
       <div id="homeInside" aria-labelledby="insideH"></div>
       <h2 class="sec" id="schedH">Chapters</h2>
-      <div class="tblw"><table class="sched" aria-labelledby="schedH"><thead><tr><th scope="col">Topic</th><th scope="col">Materials</th></tr></thead><tbody id="schedBody"></tbody></table></div>
+      <p class="sched-note">Every section has notes<span class="practonly">, slides and practice questions</span><span class="practoff"> and slides</span><span class="pyonly">, and almost all have Python you can run</span>. The labs open in <a href="#playgrounds">Playgrounds</a>.</p>
+      <div class="tblw"><table class="sched" aria-labelledby="schedH"><thead><tr><th scope="col">Topic</th><th scope="col">Sections and labs</th></tr></thead><tbody id="schedBody"></tbody></table></div>
       <h2 class="sec" id="howH">How this site works</h2>
       <div class="ccards home-how" role="list" aria-labelledby="howH">
         <div class="ccard p-blue" role="listitem"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="8" height="12" rx="1"/><path d="M5 8h4M5 11h4"/><rect x="13" y="5" width="8" height="7" rx="1"/><path d="M17 12v4M15 18h4"/></svg><b>Notes and Slides</b>Every section is both. Switch at the top of the page.</div>
