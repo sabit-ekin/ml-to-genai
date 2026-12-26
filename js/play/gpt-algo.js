@@ -368,6 +368,79 @@
     return { t, r, sigma, mu: f.lnf.MU[i], parts, bias, total, gap: z[t] - z[r], zt: z[t], zr: z[r] };
   }
 
-  return { LN_EPS, Tokenizer, load, forward, linear, layerNorm, gelu, softmaxRow, windowIds, logitsAt, distribution, sample, generate, explainCell, explainLN, explainMLP, explainResidual, explainHeads, headStats, entropy, norm, b64,
+  // the chance the model gave to every token of the text (T = 1, no cuts), and the perplexity: exp of the mean surprise.
+  // The first token has nothing before it, so it gets no chance and does not count.
+  function chances(f) {
+    const p = [null]; let s = 0;
+    for (let i = 0; i + 1 < f.n; i++) { const q = softmaxRow(row(f.logits, i, f.V))[f.ids[i + 1]]; p.push(q); s -= Math.log(q); }
+    return { p, perplexity: f.n > 1 ? Math.exp(s / (f.n - 1)) : NaN };
+  }
+  // which tokens end a run of four tokens already seen earlier in the text, and their share from position `from` on
+  function repeatMarks(ids) {
+    const seen = new Set();
+    return ids.map((_, i) => { if (i < 3) return false; const k = ids.slice(i - 3, i + 1).join(), old = seen.has(k); seen.add(k); return old; });
+  }
+  const repeated = (ids, from) => (ids.length > from ? repeatMarks(ids).slice(from).filter(Boolean).length / (ids.length - from) : 0);
+
+  /* ---------- the ready-made scenarios (one source for the page, the tutorial and the tests) ----------
+     set / variants[].set = settings of the lab on top of SCN_DEF: pr = the prompt, t, k (0 = off), tp = sampling,
+     l, h = block and head, ch = what stands under each token ('p' = its chance). keys = the settings that make a version.
+     res = the small number under each version (scenarioResult). N = tokens written before the versions can be compared.
+     Every claim is checked on this model's weights in tools/play_tests/test_gpt.py. */
+  const SCN_DEF = { pr: 'Gradient descent moves the weights', t: 0.8, k: 40, tp: 0.95, l: 1, h: 1, v: 'heat', ch: '', seed: 1 };
+  const STUDY = 'The loss on the training set goes down, but the loss on the test set goes up.';
+  const SCENARIOS = [
+    { key: 'pieces', name: 'Words into tokens', color: 'blue', notes: '11.1', res: 'pieces', keys: ['pr'], set: {},
+      watch: 'The model reads tokens, not words. The chips above the pictures show the cuts. The number under a version counts the tokens of the last word.',
+      variants: [{ key: 'word', name: 'Frequent word', set: { pr: 'We study the network' }, see: 'The training text is full of this word, so it earned a token of its own.' },
+        { key: 'rare', name: 'Rare word', set: { pr: 'We study the butterfly' }, see: 'No token for the whole word: it is glued together from pieces that other words use too.' },
+        { key: 'caps', name: 'In capitals', set: { pr: 'We study the NETWORK' }, see: 'The same word for you. For the model it is a chain of single letters with nothing in common with the small one.' },
+        { key: 'digits', name: 'A number', set: { pr: 'We study the year 2048' }, see: 'One token per digit. The model never sees “two thousand forty-eight”, only 2, 0, 4, 8.' }] },
+    { key: 'context', name: 'Earlier words count', color: 'purple', notes: '11.2', res: 'top', keys: ['pr'], set: { t: 1, k: 0, tp: 1 },
+      watch: 'All three prompts end with the same token, “and”. Only the words before it differ. Look at the bars: what comes next?',
+      variants: [{ key: 'weak', name: 'No clear hint', set: { pr: 'We compare weights and' }, see: 'Almost anything may follow. No token gets even 10%.' },
+        { key: 'one', name: 'One telling word', set: { pr: 'We measure precision and' }, see: 'One earlier word is enough: about 8 of 10 chances go to a single token, the start of the usual partner word.' },
+        { key: 'list', name: 'Half a list', set: { pr: 'We compare queries, keys and' }, see: 'The two words before “and” belong to a well-known list of three. The model is almost certain.' }] },
+    { key: 'heads', name: 'Heads differ', color: 'teal', notes: '11.3', res: 'prev', keys: ['pr', 'l', 'h'], set: { pr: STUDY },
+      watch: 'The same text, two of the 16 heads. In the map, each row is one token that looks back. The number is the share that goes to the token just before.',
+      variants: [{ key: 'prev', name: 'Previous token', set: { l: 1, h: 1 }, see: 'A bright line just below the diagonal: this head mostly reads the token before. That helps to join pieces of words.' },
+        { key: 'wide', name: 'Looks far back', set: { l: 4, h: 3 }, see: 'No such line: this head spreads its attention over many earlier tokens.' }] },
+    { key: 'temp', name: 'Temperature', color: 'orange', notes: '11.9', res: 'topt', keys: ['pr', 't', 'k', 'tp'], set: { pr: 'The learning rate is too', k: 0, tp: 1 },
+      watch: 'The model gives the same scores each time. Only the temperature T differs. Watch how the bars change, and press Sample one a few times.',
+      variants: [{ key: 'cold', name: 'Cold: T = 0.3', set: { t: 0.3 }, see: 'The favorite takes almost everything. Safe, but nearly always the same choice.' },
+        { key: 'one', name: 'As learned: T = 1', set: { t: 1 }, see: 'The probabilities as the model learned them: two favorites, and many small chances behind them.' },
+        { key: 'hot', name: 'Hot: T = 2', set: { t: 2 }, see: 'The bars become almost equal. Together, hundreds of unlikely tokens now win most of the draws.' }] },
+    { key: 'cuts', name: 'Top-k or top-p', color: 'gold', notes: '11.9', res: 'kept', keys: ['pr', 't', 'k', 'tp'], set: { t: 1 },
+      watch: 'Two ways to cut unlikely tokens, on a prompt where many tokens fit and on one where a single token fits. How many tokens stay?',
+      variants: [{ key: 'openk', name: 'Many fit, k = 5', set: { pr: 'We draw a', k: 5, tp: 1 }, see: 'Always five. Here that is too strict: many good words are cut.' },
+        { key: 'openp', name: 'Many fit, p = 0.9', set: { pr: 'We draw a', k: 0, tp: 0.9 }, see: 'Top-p keeps tokens until they hold 90% together. When the model is unsure, that takes more than a hundred.' },
+        { key: 'surek', name: 'One fits, k = 5', set: { pr: 'We compare queries, keys and', k: 5, tp: 1 }, see: 'Always five, also when four of them make no sense here.' },
+        { key: 'surep', name: 'One fits, p = 0.9', set: { pr: 'We compare queries, keys and', k: 0, tp: 0.9 }, see: 'One token already holds more than 90%, so only this one stays. Top-p adapts to the model.' }] },
+    { key: 'loop', name: 'Loops and nonsense', color: 'rose', notes: '11.9', res: 'loop', N: 32, keys: ['pr', 't', 'k', 'tp'], set: { pr: 'The loss is', seed: 5 },
+      watch: 'Press Generate, or Compare all to write 32 tokens with each version. The Inspector shows the texts side by side.',
+      variants: [{ key: 'greedy', name: 'Greedy: T = 0', set: { t: 0 }, see: 'Always the likeliest token. The text soon says the same thing again and again.' },
+        { key: 'hot', name: 'T = 2, no cuts', set: { t: 2, k: 0, tp: 1 }, see: 'No loops, but no sense either: many of its words do not exist.' },
+        { key: 'fix', name: 'Fix: T = 0.8 + cuts', set: {}, see: 'A little chance, and no very unlikely tokens. Hardly any loops, and real words. True it is not: the model only imitates.' }] },
+    { key: 'surprise', name: 'Known and unknown', color: 'green', notes: '11.7', res: 'perp', keys: ['pr'], set: { ch: 'p' },
+      watch: 'Under each token: the chance the model gave it before reading it. Red means surprised. Perplexity 10 is like guessing among 10 equally likely tokens.',
+      variants: [{ key: 'known', name: 'Like the notes', set: { pr: 'The model learns the weights from the training data.' }, see: 'A new sentence, but in the style of its training text. Most tokens are no surprise.' },
+        { key: 'mixed', name: 'Same words, mixed', set: { pr: 'data. the training weights from the learns model The' }, see: 'The words are the same, the order is wrong. The model is far more surprised, so it has learned word order as well.' },
+        { key: 'other', name: 'Another world', set: { pr: 'The cat sleeps on the warm kitchen floor all day.' }, see: 'Good English, but not in the training text. A model knows only the kind of text that it has read.' }] }
+  ];
+  const scenario = key => SCENARIOS.find(s => s.key === key) || null;
+  const scenarioSet = (s, i) => Object.assign({}, SCN_DEF, s.set, (s.variants[i] || s.variants[0]).set);
+  // what a version shows. o = its settings, ids = its text with what has been written, or only the prompt
+  function scenarioResult(m, s, o, ids) {
+    const tk = m.tokenizer;
+    if (s.res === 'pieces') { const word = tk.encode(' ' + o.pr.split(' ').pop()); return { word, n: word.length }; }
+    if (s.res === 'loop') { const n = tk.encode(o.pr).length; return { n, share: repeated(ids.slice(0, n + s.N), n) }; }
+    const f = forward(m, windowIds(ids, m.cfg.T));
+    if (s.res === 'perp') return Object.assign({ ids: Array.from(f.ids) }, chances(f));
+    if (s.res === 'prev') { const heads = headStats(f).map(L => L.map(q => q.prev)); return { heads, share: heads[o.l - 1][o.h - 1] }; }
+    const D = distribution(logitsAt(f, f.n - 1), { temperature: o.t, topK: o.k, topP: o.tp }), top = D.order.slice(0, 3).map(t => [t, D.final[t]]);
+    return { id: top[0][0], p: top[0][1], kept: D.nKept, top, rest: 1 - top.reduce((q, t) => q + t[1], 0) };
+  }
+
+  return { chances, repeatMarks, repeated, SCN_DEF, SCENARIOS, scenario, scenarioSet, scenarioResult, LN_EPS, Tokenizer, load, forward, linear, layerNorm, gelu, softmaxRow, windowIds, logitsAt, distribution, sample, generate, explainCell, explainLN, explainMLP, explainResidual, explainHeads, headStats, entropy, norm, b64,
     topTokens, rivalOf, explainBlock, streams, lens, attribution };
 });
