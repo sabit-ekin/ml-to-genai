@@ -237,15 +237,18 @@
     if (!L) return Z.map(() => post.mean.slice());
     return Z.map(z => post.mean.map((mu, i) => { let s = mu; for (let j = 0; j <= i; j++) s += L[i][j] * z[j]; return s; }));
   }
-  const GP_PRESETS = { sine: 'A noisy sine', trend: 'Trend plus season', few: 'Three points', gap: 'Two clusters with a gap', empty: 'Empty (click to add)' };
+  const GP_PRESETS = { sine: 'A noisy sine', trend: 'Trend plus season', few: 'Three points', gap: 'Two clusters with a gap', ahead: 'Trend plus season, right side missing', empty: 'Empty (click to add)' };
   function gpData(name, seed) {
     const r = rng(seed || 3), X = [], y = [];
     if (name === 'sine') for (let i = 0; i < 8; i++) { const x = -0.9 + 1.8 * r(); X.push(x); y.push(Math.sin(4 * x) + 0.1 * r.normal()); }
     else if (name === 'trend') for (let i = 0; i < 14; i++) { const x = -0.95 + 1.9 * i / 13 + 0.03 * r.normal(); X.push(x); y.push(0.8 * x + 0.6 * Math.sin(2 * Math.PI * x / 0.5) + 0.08 * r.normal()); }
     else if (name === 'few') { X.push(-0.6, 0.05, 0.55); y.push(-0.4, 0.9, 0.2); }
     else if (name === 'gap') for (let i = 0; i < 10; i++) { const x = i < 5 ? -0.9 + 0.35 * r() : 0.5 + 0.4 * r(); X.push(x); y.push(Math.cos(3 * x) + 0.08 * r.normal()); }
+    else if (name === 'ahead') for (let i = 0; i < 16; i++) { const x = -1 + 1.25 * i / 15 + 0.02 * r.normal(); X.push(x); y.push(gpTruth('ahead')(x) + 0.08 * r.normal()); }
     return { X, y };
   }
+  // the curve behind a made-up set of observations (null: there is none)
+  const gpTruth = name => ({ sine: x => Math.sin(4 * x), trend: x => 0.8 * x + 0.6 * Math.sin(2 * Math.PI * x / 0.5), ahead: x => 0.8 * x + 0.6 * Math.sin(2 * Math.PI * x / 0.5), gap: x => Math.cos(3 * x) }[name] || null);
 
   /* ---------- (c) Markov chain Monte Carlo on 2-D targets ---------- */
   const TARGETS = {
@@ -354,8 +357,100 @@
     return { lo, hi, d: out.map(v => v / tot) };
   }
 
+  /* ---------- scenarios: ready-made settings, each with two to four versions (the bar above the lab, PG.scenarios) ----------
+     set: link parameters of the lab, plus n: how many observations (Updating) or proposals (MCMC) are there from the start.
+     show: what the result line of a version says (16 characters at most) */
+  const SCN_DEF = {
+    update: { mode: 'update', um: 'coin', a: 2, b: 2, p: 0.7, lv: 0.95, mu0: 0, tau0: 1.5, nsd: 1, mu: 1.4, seed: 1, n: 0 },
+    gp: { mode: 'gp', gd: 'sine', k: 'rbf', ns: 0, heat: 'post', amp: 1, ell: 0.3, per: 0.5, slope: 0.8, bias: 0.5, noise: 0.1, seed: 1 },
+    mcmc: { mode: 'mcmc', tg: 'gauss', sm: 'mh', sig: 1, eps: 0.2, L: 20, epsM: 0.4, seed: 1, n: 3000 }
+  };
+  const SCENARIOS = [
+    { key: 'prior', name: 'Weak or strong prior', color: 'purple', notes: '2.4', mode: 'update', show: 'mean', set: { p: 0.8, n: 20 },
+      watch: 'The same 20 flips of a coin that shows heads 80% of the time. Three people start with a different belief: is it a fair coin? How far does each one move?',
+      variants: [{ key: 'weak', name: 'No opinion', set: { a: 1, b: 1 }, see: 'A flat prior. The posterior follows the flips, and the true value lies inside the shaded range.' },
+        { key: 'mid', name: 'Some opinion', set: { a: 5, b: 5 }, see: 'The prior counts like 10 flips, half of them heads. It pulls the answer toward 0.5.' },
+        { key: 'strong', name: 'Very sure', set: { a: 30, b: 30 }, see: 'The prior counts like 60 flips and outvotes the 20 real ones. The shaded range is narrow, and it misses the truth.' }] },
+    { key: 'data', name: 'More data', color: 'blue', notes: '2.4', mode: 'update', show: 'width', set: {},
+      watch: 'The same prior and the same coin, but more and more flips. The result shows how wide the shaded 95% range is.',
+      variants: [{ key: 'few', name: '5 flips', set: { n: 5 }, see: 'The range still covers about half of all possible values, or more.' },
+        { key: 'some', name: '50 flips', set: { n: 50 }, see: 'Ten times the flips, but the range is not ten times narrower.' },
+        { key: 'many', name: '500 flips', set: { n: 500 }, see: 'Now the prior hardly matters. From 50 to 500 flips the range shrinks to about a third.' }] },
+    { key: 'noise', name: 'Noisy measurements', color: 'orange', notes: '2.5', mode: 'update', show: 'weight', set: { um: 'normal', n: 8 },
+      watch: 'Now the unknown is a mean, measured eight times. The instrument is precise, normal or poor. The result shows how much the prior still counts.',
+      variants: [{ key: 'fine', name: 'Precise, σ = 0.3', set: { nsd: 0.3 }, see: 'The eight ticks lie close together. The data decide, and the prior hardly counts.' },
+        { key: 'mid', name: 'Normal, σ = 1', set: { nsd: 1 }, see: 'The posterior is wider. The prior still counts only a little.' },
+        { key: 'poor', name: 'Poor, σ = 3', set: { nsd: 3 }, see: 'Eight poor measurements say little, so a third of the answer comes from the prior mean, 0.' }] },
+    { key: 'ell', name: 'Length scale', color: 'teal', notes: '', mode: 'gp', show: 'lml', set: {},
+      watch: 'Eight measured points and a belief about the curve behind them. The length scale ℓ says how far you must go before the curve can change much. Dashed: the true curve.',
+      variants: [{ key: 'short', name: 'Too short, 0.05', set: { ell: 0.05 }, see: 'Each point speaks only for itself. Between the points the guess falls back to 0 and the band is wide open.' },
+        { key: 'good', name: 'Good, 0.3', set: { ell: 0.3 }, see: 'The points help each other. The guess follows the true curve, and the band is wide only where no point is near.' },
+        { key: 'long', name: 'Too long, 2', set: { ell: 2 }, see: 'The curve may hardly bend, so it misses the points. The band is narrow all the same: sure, and wrong.' }] },
+    { key: 'trust', name: 'Trust the points?', color: 'gold', notes: '', mode: 'gp', show: 'lml', set: {},
+      watch: 'The same eight points. The noise setting says how far a measured point may lie from the curve.',
+      variants: [{ key: 'full', name: 'Fully, σ = 0.01', set: { noise: 0.01 }, see: 'The curve must pass as close to every point as it can, and so it copies the measurement errors too.' },
+        { key: 'good', name: 'Mostly, σ = 0.1', set: { noise: 0.1 }, see: 'This is the noise that made the data. The curve passes near the points, not exactly through them.' },
+        { key: 'little', name: 'Hardly, σ = 1', set: { noise: 1 }, see: 'Every point could be far off, so the curve stays close to 0 and flattens the pattern.' }] },
+    { key: 'kernel', name: 'Choose the kernel', color: 'green', notes: '', mode: 'gp', show: 'off', set: { gd: 'ahead' },
+      watch: 'A trend plus a season, measured only on the left. What comes next? Each kernel was fitted to the points first. The result is the typical distance from the true curve on the right.',
+      variants: [{ key: 'rbf', name: 'Smooth (RBF)', set: { k: 'rbf', amp: 0.559, ell: 0.105, noise: 0.0333 }, see: 'It fits the points well, but it knows nothing about repeating. After the last point it falls back to 0.' },
+        { key: 'per', name: 'Periodic', set: { k: 'periodic', amp: 0.567, ell: 0.394, per: 1.72, noise: 0.0308 }, see: 'It can only repeat. The best fit is a long wave: after 1.72 everything starts again. There the band is narrow, and the guess is far off.' },
+        { key: 'sum', name: 'Linear + periodic', set: { k: 'sum', slope: 0.845, bias: 0.33, amp: 0.94, ell: 3, per: 0.504, noise: 0.0685 }, see: 'Trend and season are both in the kernel. The guess continues the pattern, and the band stays narrow.' }] },
+    { key: 'step', name: 'Step size', color: 'rose', notes: '', mode: 'mcmc', show: 'ess', set: {},
+      watch: 'Metropolis–Hastings on a long, narrow ridge, 3,000 proposals. The result shows how many independent draws the samples are worth (ESS), and the share of accepted steps.',
+      variants: [{ key: 'small', name: 'Too small, 0.1', set: { sig: 0.1 }, see: 'Nearly every step is accepted, but the chain only creeps. The trace is one slow wave.' },
+        { key: 'good', name: 'Good, 2', set: { sig: 2 }, see: 'Most steps are rejected, and still this chain is worth the most.' },
+        { key: 'large', name: 'Too large, 10', set: { sig: 10 }, see: 'Almost every step lands far outside and is rejected. The chain sits still for a long time: the trace has flat stairs.' }] },
+    { key: 'modes', name: 'Two hills', color: 'blue', notes: '', mode: 'mcmc', show: 'right', set: { tg: 'twomodes' },
+      watch: 'Two equal hills with a deep valley between them. An honest sample has half of its points on the right side. The chain starts on the left hill.',
+      variants: [{ key: 'small', name: 'Small steps, 0.3', set: { sig: 0.3 }, see: 'It walks around on the left hill and never learns that there is another one. The trace alone looks fine.' },
+        { key: 'large', name: 'Large steps, 2.5', set: { sig: 2.5 }, see: 'Some steps jump over the valley, so both hills get their share. The price: most steps are rejected.' },
+        { key: 'hmc', name: 'Hamiltonian', set: { sm: 'hmc' }, see: 'The slope leads the ball back down its own hill. It crosses only now and then, so the share on the right depends on luck.' }] },
+    { key: 'corr', name: 'Tied together', color: 'orange', notes: '', mode: 'mcmc', show: 'ess', set: { seed: 2 },
+      watch: 'Two unknowns that rise and fall together form a narrow, tilted ridge. Three samplers get 3,000 proposals each. Which samples are worth the most (ESS)?',
+      variants: [{ key: 'gibbs', name: 'Gibbs', set: { sm: 'gibbs' }, see: 'It accepts everything, but it moves only across or up and down. On a tilted ridge those moves are short.' },
+        { key: 'mh', name: 'Random steps', set: { sm: 'mh' }, see: 'Blind steps often leave the ridge and are rejected. The rest are short.' },
+        { key: 'hmc', name: 'Hamiltonian', set: { sm: 'hmc' }, see: 'It rolls along the ridge and is almost never rejected. But each proposal costs 21 slopes.' }] },
+    { key: 'leap', name: 'Hamiltonian steps', color: 'purple', notes: '', mode: 'mcmc', show: 'ess', set: { tg: 'banana', sm: 'hmc', seed: 4421 },
+      watch: 'Hamiltonian Monte Carlo on a curved ridge: 20 small steps per roll. Only the size ε of these steps changes. The result shows the ESS and the share of accepted rolls.',
+      variants: [{ key: 'small', name: 'Too small, 0.02', set: { eps: 0.02 }, see: 'Every roll is accepted, but the ball stops after a very short way. The samples resemble each other.' },
+        { key: 'good', name: 'Good, 0.2', set: { eps: 0.2 }, see: 'Long rolls along the bend, and nearly all of them are accepted.' },
+        { key: 'large', name: 'Too large, 0.8', set: { eps: 0.8 }, see: 'The steps overshoot, the energy explodes and every roll is rejected. The chain never leaves its start.' }] }
+  ];
+  const scenario = key => SCENARIOS.find(s => s.key === key) || null;
+  const scenarioSet = (s, i) => Object.assign({}, SCN_DEF[s.mode], s.set, s.variants[i || 0].set);
+  // the settings that count for a set of link parameters: the prior of the coin says nothing about a mean, and so on
+  const USES = { coin: ['um', 'a', 'b', 'p', 'lv', 'n'], normal: ['um', 'mu0', 'tau0', 'nsd', 'mu', 'lv', 'n'], gp: ['k', 'noise'], mh: ['sm', 'sig', 'n'], gibbs: ['sm', 'n'], hmc: ['sm', 'eps', 'L', 'n'], mala: ['sm', 'epsM', 'n'] };
+  const usesOf = o => ['mode', 'seed'].concat(o.mode === 'gp' ? ['gd'].concat(USES.gp, KPARAMS[o.k].map(q => (q === 'period' ? 'per' : q))) : o.mode === 'mcmc' ? ['tg'].concat(USES[o.sm]) : USES[o.um]);
+  // the observations the page's stream makes (draw1 in bayes.js): one generator per seed
+  function stream(o) { const r = rng(o.seed * 101 + 7); return Array.from({ length: o.n }, () => (o.um === 'normal' ? o.mu + o.nsd * r.normal() : r() < o.p ? 1 : 0)); }
+  // what the page shows for a set of link parameters
+  function fromLink(o) {
+    if (o.mode === 'gp') { const D = gpData(o.gd, o.seed), th = { amp: o.amp, ell: o.ell, period: o.per, slope: o.slope, bias: o.bias, noise: o.noise }; return { o, X: D.X, y: D.y, m: gpFit(D.X, D.y, o.k, th) }; }
+    if (o.mode === 'mcmc') {
+      const c = makeChain({ target: o.tg, sampler: o.sm, sigma: o.sig, eps: o.eps, L: o.L, epsM: o.epsM, seed: o.seed, maxRec: 5000 }); for (let i = 0; i < o.n; i++) c.step();
+      const S = c.samples.slice(-20000);
+      return { o, c, ess: [0, 1].map(d => ess(S.map(q => q[d]), 800)), acc: c.prop ? c.acc / c.prop : 0, right: c.samples.filter(q => q[0] > 0).length / c.samples.length };
+    }
+    const data = stream(o); return { o, data, q: o.um === 'normal' ? normalPosterior(o.mu0, o.tau0, o.nsd, data, o.lv) : coinPosterior(o.a, o.b, data, o.lv) };
+  }
+  // how far the mean curve lies from the true one where nothing was measured, right of 0.3 (root mean square)
+  function gpMiss(r) { const f = gpTruth(r.o.gd); let s = 0; const n = 41; for (let i = 0; i < n; i++) { const x = 0.3 + 0.8 * i / (n - 1); s += (r.m.mean(x) - f(x)) ** 2; } return Math.sqrt(s / n); }
+  const minus = (v, d) => v.toFixed(d).replace('-', '−');
+  function scnResult(s, r) {
+    if (s.show === 'mean') return 'mean ' + r.q.mean.toFixed(2);
+    if (s.show === 'width') return 'width ' + (r.q.ci[1] - r.q.ci[0]).toFixed(2);
+    if (s.show === 'weight') return 'prior counts ' + (100 * r.q.weightPrior).toFixed(0) + '%';
+    if (s.show === 'lml') return 'log p ' + minus(r.m.lml, 1);
+    if (s.show === 'off') return 'off by ' + gpMiss(r).toFixed(2);
+    if (s.show === 'right') return 'right side ' + (100 * r.right).toFixed(0) + '%';
+    return `ESS ${Math.round(Math.min(...r.ess))} · ${Math.round(100 * r.acc)}%`;
+  }
+  const RUNS = {};   // the run of version i, shared by the lab and the tutorial, so that each is computed once
+  const version = (key, i) => { const id = key + i; return RUNS[id] || (RUNS[id] = fromLink(scenarioSet(scenario(key), i))); };
+
   return { lnGamma, betaln, betainc, betaPdf, betaLogPdf, betaQuantile, betaBinomPmf, gammp, erf, normCdf, normPdf, normLogPdf, normQuantile, coinPosterior, normalPosterior,
     coinBayes, normalBayes, parseObs, guessOptions,
-    KERNELS, KPARAMS, BOUNDS, kernelParts, kfun, gpFit, gpLML, gpAscentStep, gpOptimize, gpGridPosterior, gpSamples, GP_PRESETS, gpData,
+    KERNELS, KPARAMS, BOUNDS, kernelParts, kfun, gpFit, gpLML, gpAscentStep, gpOptimize, gpGridPosterior, gpSamples, GP_PRESETS, gpData, gpTruth, gpMiss, SCN_DEF, SCENARIOS, scenario, scenarioSet, usesOf, stream, fromLink, scnResult, version,
     TARGETS, SAMPLERS, leapfrog, energy, makeChain, acceptTerms, autocorr, ess, marginal };
 });

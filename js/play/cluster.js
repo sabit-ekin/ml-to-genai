@@ -11,11 +11,10 @@
   'use strict';
   const M = window.PGM, A = window.PGA.cluster, T = PG.tex, F = PG.fmt, esc = PG.esc;
   const BOX = { x0: -1, x1: 1, y0: -1, y1: 1 };
-  const ORDER = ['kmeans', 'gmm', 'dbscan', 'agglo', 'meanshift', 'spectral'];
+  const ORDER = A.ORDER, USES = A.USES, NSTART = 10;
   const NAME = { kmeans: 'k-means', gmm: 'Gaussian mixture (EM)', dbscan: 'DBSCAN', agglo: 'Agglomerative clustering', meanshift: 'Mean shift', spectral: 'Spectral clustering' };
   const SHORT = { kmeans: 'k-means', gmm: 'Gaussian mixture', dbscan: 'DBSCAN', agglo: 'Agglomerative', meanshift: 'Mean shift', spectral: 'Spectral' };
   const LINK = { single: 'Single', complete: 'Complete', average: 'Average', ward: 'Ward' };
-  const USES = { kmeans: ['k', 'init'], gmm: ['k', 'ginit', 'reg'], dbscan: ['eps', 'mp'], agglo: ['link', 'k'], meanshift: ['bw'], spectral: ['g', 'k'] };
   const KMAX = 12, NMAX = 600;
   const num = (v, lo, hi, d) => { const x = +v; return v == null || v === '' || !isFinite(x) ? d : Math.min(hi, Math.max(lo, x)); };
   // palette names in the order of PG.col().P, so cluster c has the color --p-PAL[c % 8] in SVG and on the canvas
@@ -42,14 +41,18 @@
   PG.register('cluster', function (body, api) {
     const P = api.params;
     const HAS_DATA = !!(PG.data && window.PGA && window.PGA.data);   // the "Your data" kit (catalog uses: ['data'])
+    const S0 = A.scenario(P.sn);
     const st = {
       data: A.DATASETS[P.d] || P.d === 'draw' || (HAS_DATA && isExt(P.d)) ? P.d : 'blobs', n: Math.round(num(P.n, 30, 400, 240)), noise: num(P.noise, 0, 1, 0.3), seed: Math.round(num(P.seed, 1, 1e6, 1)),
       view: P.view === 'two' ? 'two' : 'one', A: ORDER.includes(P.m) ? P.m : 'kmeans', B: ORDER.includes(P.mb) ? P.mb : 'dbscan',
       p: {
-        k: Math.round(num(P.k, 1, KMAX, 3)), init: ['random', 'plusplus', 'click'].includes(P.init) ? P.init : 'plusplus', ginit: P.ginit === 'click' ? 'click' : 'plusplus',
+        k: Math.round(num(P.k, 1, KMAX, 3)), init: ['random', 'plusplus', 'click'].includes(P.init) ? P.init : 'plusplus', ginit: P.ginit === 'click' ? 'click' : 'plusplus', ns: +P.ns === NSTART ? NSTART : 1,
         reg: num(P.reg, 1e-6, 0.1, 1e-3), eps: num(P.eps, 0.02, 0.4, 0.1), mp: Math.round(num(P.mp, 1, 20, 5)), link: LINK[P.link] ? P.link : 'ward',
         bw: num(P.bw, 0.04, 0.6, 0.2), g: num(P.g, 1, 400, 40), side: P.side === 'elbow' ? 'elbow' : 'curve', ax: ['01', '12', '02'].includes(P.ax) ? P.ax : '01'
       },
+      rs: Math.round(num(P.rs, 0, 9999, 0)),   // presses of "New seeds" of method A, so a link repeats the same start
+      // the scenario and its version (an index; -1: changed by hand), null: free play; touched: centers moved or points edited by hand
+      scn: S0 ? S0.key : null, sv: S0 ? Math.max(0, S0.variants.findIndex(v => v.key === P.sv)) : -1, touched: false,
       mode: 'inspect', show: { regions: true, truth: false, traj: true },
       // the mode (tab bar), the Detective's point, the guess and the score
       mx: MODES.some(m => m[0] === P.mx) ? P.mx : 'classic', q: -1, guess: null, score: [0, 0], qn: 0
@@ -66,6 +69,7 @@
     const R = { A: null, B: null }, labs = { A: [], B: [] }, mets = { A: null, B: null };
     let dragI = -1, dragC = null, dragging = false, editing = false, lastPaint = null, cutDrag = false, epsDrag = false;
     let elbowCache = null, kdeCache = null, lastSave = '', inspT = 0;
+    let scBar = null, minis = { key: '', runs: [] }, miniT = 0;   // the scenario bar and the computed versions
     // while playing, the Inspector (and its MathJax) is refreshed at most every 120 ms
     const refreshInsp = () => { if (runner.playing()) { if (!inspT) inspT = setTimeout(() => { inspT = 0; insp.refresh(); }, 120); } else insp.refresh(); };
 
@@ -75,6 +79,7 @@
     // no scrolling inside: Classic keeps the stage in view; a mode lets the lab grow with its panel
     const grow = PG.grow(body, { stick: st.mx === 'classic' });
     const modeBar = PG.modes(body, MODES, st.mx, v => setMode(v));
+    buildScen();
     const gData = PG.ui.group(L.rail, 'Data');
     let prevData = st.data;
     const selData = PG.ui.select(gData, { label: 'Dataset', value: st.data, options: [], onChange: v => pickData(v) });
@@ -83,9 +88,9 @@
     selData.input.value = st.data;
     const srcCard = PG.el(gData, 'div', 'cu-src');
     if (HAS_DATA) PG.ui.buttons(gData, [{ label: 'Your data…', primary: true, title: 'Paste or upload a table, or open a real dataset', onClick: () => openData() }, { label: 'Download CSV', title: 'Save the points with their clusters as a table', onClick: () => exportCSV() }]);
-    const sN = PG.ui.slider(gData, { label: 'Points', min: 30, max: 400, step: 10, value: st.n, onChange: v => { st.n = v; newData(false); } });
-    const sNoise = PG.ui.slider(gData, { label: 'Noise (jitter)', min: 0, max: 1, step: 0.05, value: st.noise, fmt: v => v.toFixed(2), onChange: v => { st.noise = v; newData(false); } });
-    const bNew = PG.ui.buttons(gData, [{ label: 'New sample', onClick: () => { st.seed++; newData(false); } }]);
+    const sN = PG.ui.slider(gData, { label: 'Points', min: 30, max: 400, step: 10, value: st.n, onChange: v => { st.n = v; st.rs = 0; newData(false); } });
+    const sNoise = PG.ui.slider(gData, { label: 'Noise (jitter)', min: 0, max: 1, step: 0.05, value: st.noise, fmt: v => v.toFixed(2), onChange: v => { st.noise = v; st.rs = 0; newData(false); } });
+    const bNew = PG.ui.buttons(gData, [{ label: 'New sample', onClick: () => { st.seed++; st.rs = 0; newData(false); } }]);
     const segMode = PG.ui.seg(gData, { label: 'Clicking the plane', value: 'inspect', options: [['inspect', 'Inspect', 'Click to explain; drag a point or a center to move it'], ['paint', 'Paint', 'Click or drag to add points'], ['erase', 'Erase', 'Drag over points to remove them'], ['place', 'Place centers', 'Click to place the k-means centers or the Gaussian means yourself']], onChange: v => { st.mode = v; drawAll(); } });
     const gView = PG.ui.group(L.rail, 'View');
     const segView = PG.ui.seg(gView, { value: st.view, options: [['one', 'One method + linked view'], ['two', 'Compare two methods']], onChange: v => { st.view = v; insp.pin(null); if (v === 'two') newRun('B'); buildStage(); syncRail(); after(); } });
@@ -102,11 +107,12 @@
 
     if (!document.getElementById('cluster-style')) {
       const s = document.createElement('style'); s.id = 'cluster-style';
-      s.textContent = '.pg-stage.cu-one{grid-template-rows:minmax(0,1.65fr) minmax(0,1fr)}.pg-stage.cu-two{grid-template-columns:1fr 1fr}'
+      s.textContent = '.cu-lab .pg-stage{position:relative}'   // the drop target needs it; Classic's own rule (sticky) is stronger
+        + '.pg-stage.cu-one{grid-template-columns:minmax(0,1.38fr) minmax(0,1fr);grid-template-rows:minmax(0,1.65fr) minmax(0,1fr)}.pg-stage.cu-one>.cu-sidecv{grid-column:1/-1}.pg-stage.cu-two{grid-template-columns:1fr 1fr}'
         + '.cu-dot{color:var(--c);font:700 1em var(--ui);white-space:nowrap}.cu-bar{display:inline-block;height:.6em;background:var(--c);border-radius:2px;vertical-align:middle;margin-right:.3em}'
         + '.cu-two{border-top:2px solid var(--line);margin-top:.8em;padding-top:.5em}.cu-hi td,.cu-hi th{font-weight:700;color:var(--ink)}'
         // the rail keeps its height while a method steps: the status line and the note reserve their lines
-        + '.cu-lab .pg-runinfo{flex-basis:100%;min-height:2.5em}.cu-lab .pg-runinfo.cu-two-info{min-height:5em}.cu-metnote{min-height:2.9em}'
+        + '.cu-lab .pg-runinfo{flex-basis:100%;min-height:4.3em}.cu-lab .pg-runinfo.cu-two-info{min-height:5em}.cu-metnote{min-height:2.9em}'
         + '.cu-src{font-size:.86em;line-height:1.4;padding:.5em .6em;border:1px solid var(--line);border-radius:8px;background:var(--sunk);display:flex;flex-direction:column;gap:.3em}.cu-src[hidden]{display:none}.cu-src .pg-note{font-size:.95em}.cu-cite{font-size:.9em;color:var(--ink-2)}'
         // modes: one plane and the panel (beside it on a wide stage, under it otherwise); Showdown: two planes over the panel
         + '.pg-stage.cu-mix{grid-template-columns:minmax(0,1fr);grid-template-rows:22em auto;align-content:start}'
@@ -119,7 +125,7 @@
         + '.cu-tbl{border-collapse:collapse;font-size:.92em;margin:.2em 0 .3em}.cu-tbl th,.cu-tbl td{padding:.2em .6em;border-bottom:1px solid var(--line);text-align:right}.cu-tbl th:first-child{text-align:left;font-weight:600;color:var(--ink-2)}'
         + '.cu-gwrap{min-height:15em}.cu-empty{color:var(--ink-2);padding:2em 1em;text-align:center}'
         + '.pg-svg .cu-bt{fill:var(--ink-2);font:500 10.5px var(--mono)}.pg-svg .cu-cell{cursor:pointer}.pg-svg .cu-cell:hover rect{stroke:var(--ink);stroke-width:1.5}.pg-svg .cu-cell.on rect{stroke:var(--ink);stroke-width:2.6}'
-        + '@media (max-width:760px){.pg-stage.cu-one{grid-template-rows:auto auto}.pg-stage.cu-two{grid-template-columns:1fr}.pg-stage.cu-one .pg-cv+.pg-cv{min-height:62vw}'
+        + '@media (max-width:760px){.pg-stage.cu-one{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto}.pg-stage.cu-two{grid-template-columns:1fr}.pg-stage.cu-one .pg-cv+.pg-cv{min-height:62vw}.pg-stage.cu-one .pg-cv.cu-aside{min-height:80vw}.pg-lab.pg-grow.cu-lab .pg-insp{min-height:490px}'
         + '.pg-stage.cu-mix{grid-template-rows:84vw auto}.pg-stage.cu-sd{grid-template-columns:minmax(0,1fr);grid-template-rows:84vw 84vw auto}.pg-stage.cu-mix .pg-cv,.pg-stage.cu-sd .pg-cv{min-height:0}}';
       document.head.appendChild(s);
     }
@@ -128,7 +134,10 @@
     const cc = (c, C) => (c == null || c < 0 ? C.ink2 : C.P[c % 8]);
     const dotc = (c, C, label) => `<span class="cu-dot" style="--c:${cc(c, C)}">● ${label != null ? label : c + 1}</span>`;
     const lab = (slot, i) => { const l = labs[slot]; return l && l[i] != null ? l[i] : -1; };
-    const rngFor = r => M.rng(st.seed * 7919 + r.reseed * 104729 + (r.slot === 'B' ? 55 : 0) + ORDER.indexOf(r.key) * 13 + 1);
+    const rngFor = (r, sub) => A.startRng(st.seed, r.reseed, r.key, sub == null ? r.sub : sub, r.slot === 'B');
+    // "best of 10 starts": the run that is shown (and stepped) uses the start that ends best
+    const pickStart = r => { r.sub = 0; if (st.p.ns > 1 && X.length && (r.key === 'gmm' ? st.p.ginit : st.p.init) !== 'click') r.sub = A.bestStart(X, r.key, { k: kEff(), init: st.p.init, reg: st.p.reg, ns: st.p.ns }, t => rngFor(r, t)).sub; };
+    const nsNote = r => (st.p.ns > 1 && (r.key === 'gmm' ? st.p.ginit : st.p.init) !== 'click' ? ` · best of ${st.p.ns} starts` : '');
     const hasTruth = () => Yt.some(v => v != null);
     const kEff = () => Math.max(1, Math.min(st.p.k, X.length || 1));
 
@@ -175,23 +184,23 @@
     /* ---------- the six methods: reset / step / toEnd / labels / refresh / status ---------- */
     const METH = {
       kmeans: {
-        reset(r) { KM.reset(r, X, st.p.init); },
+        reset(r) { pickStart(r); KM.reset(r, X, st.p.init); },
         step: r => KM.step(r, X, kEff()),
         toEnd(r) { if (r.phase === 'place' && r.C.length < kEff() && st.p.init === 'click' && !r.C.length) return; KM.toEnd(r, X, kEff()); },
         labels: r => r.labels,
         refresh(r) { KM.refresh(r, X); },
-        status: r => r.phase === 'place' ? `${r.C.length} of ${kEff()} centers placed: click the plane` : r.phase === 'seed' ? `Seeding: ${r.C.length} of ${kEff()} centers chosen · next: pick a center` : r.phase === 'done' ? `Converged after ${r.iter} iterations` : `Iteration ${r.iter} · next: ${r.phase === 'assign' ? 'assign points' : 'move centers'}`
+        status: r => r.phase === 'place' ? `${r.C.length} of ${kEff()} centers placed: click the plane` : r.phase === 'seed' ? `Seeding: ${r.C.length} of ${kEff()} centers chosen · next: pick a center` : r.phase === 'done' ? `Converged after ${r.iter} iterations${nsNote(r)}` : `Iteration ${r.iter} · next: ${r.phase === 'assign' ? 'assign points' : 'move centers'}`
       },
       gmm: {
         reset(r) {
-          r.G = null; r.GE = null; r.R = null; r.hist = []; r.iter = 0; r.means = []; r.rng = rngFor(r); r.ll = NaN; r.mSince = false; r.mu0 = null;
+          pickStart(r); r.G = null; r.GE = null; r.R = null; r.hist = []; r.iter = 0; r.means = []; r.rng = rngFor(r); r.ll = NaN; r.mSince = false; r.mu0 = null;
           if (st.p.ginit === 'click' || !X.length) { r.phase = 'place'; return; }
           r.G = A.gmmInit(X, A.seed(X, kEff(), 'plusplus', r.rng).C); r.phase = 'E'; r.mu0 = r.G.mu.map(m => m.slice());
         },
         E(r) {
           const e = A.gmmE(X, r.G), prev = r.hist.length ? r.hist[r.hist.length - 1] : null;
           r.R = e.R; r.lp = e.lp; r.ll = e.ll; r.GE = r.G; r.hist.push(e.ll);
-          r.phase = prev != null && r.mSince && Math.abs(e.ll - prev) < 1e-5 * X.length ? 'done' : 'M'; r.mSince = false;
+          r.phase = prev != null && r.mSince && Math.abs(e.ll - prev) < A.EM_TOL * X.length ? 'done' : 'M'; r.mSince = false;
         },
         M(r) { r.prevG = r.G; r.G = A.gmmM(X, r.R, st.p.reg); r.iter++; r.phase = 'E'; r.mSince = true; },
         step(r) {
@@ -204,7 +213,7 @@
         toEnd(r) { if (r.phase === 'place' && !r.means.length) return; for (let t = 0; t < 1200 && METH.gmm.step(r); t++); },
         labels: r => (r.R ? r.R.map(g => M.argmax(g)) : null),
         refresh(r) { if (!X.length) { r.R = null; return; } if (r.G) { r.hist = []; r.mSince = false; METH.gmm.E(r); } },
-        status: r => r.phase === 'place' ? `${r.means.length} of ${kEff()} means placed: click the plane` : r.phase === 'done' ? `Converged after ${r.iter} EM iterations` : `Iteration ${r.iter} · next: ${r.phase === 'E' ? 'E-step (responsibilities)' : 'M-step (parameters)'}`
+        status: r => r.phase === 'place' ? `${r.means.length} of ${kEff()} means placed: click the plane` : r.phase === 'done' ? `Converged after ${r.iter} EM iterations${nsNote(r)}` : `Iteration ${r.iter} · next: ${r.phase === 'E' ? 'E-step (responsibilities)' : 'M-step (parameters)'}`
       },
       dbscan: {
         reset(r) { METH.dbscan.compute(r); r.shown = 0; },
@@ -220,11 +229,7 @@
         reset(r) { METH.agglo.compute(r); r.cut = X.length; },
         compute(r) {
           r.L = A.linkage(X, st.p.link); r.lay = A.dendroLayout(r.L); r.cutCache = null;
-          // a color per tree node that stays put while the cut moves: going down from the root, the larger part of every
-          // split keeps its color and the smaller part takes the next one, so k clusters always use colors 1..k
-          const n = X.length, col = new Int32Array(Math.max(1, 2 * n - 1)); let next = 1;
-          for (let s = n - 2; s >= 0; s--) { const z = r.L.Z[s], sa = z[0] < n ? 1 : r.L.Z[z[0] - n][3], sb = z[1] < n ? 1 : r.L.Z[z[1] - n][3]; const big = sa >= sb ? z[0] : z[1], small = big === z[0] ? z[1] : z[0]; col[big] = col[n + s]; col[small] = next++; }
-          r.col = col;
+          r.col = A.treeColors(r.L);   // a color per tree node that stays put while the cut moves
         },
         step(r) { if (r.cut <= 1) return false; r.cut--; return r.cut > kEff(); },
         toEnd(r) { r.cut = Math.min(X.length, kEff()); },
@@ -273,7 +278,7 @@
       METH[r.key].toEnd(r);
       if (st.mx === 'guess') for (let t = 0; t < 3000 && !doneOf(r); t++) METH[r.key].step(r);
     }
-    function newRun(slot) { const r = { slot, key: st[slot], reseed: 0 }; METH[r.key].reset(r); finish(r); R[slot] = r; }
+    function newRun(slot) { const r = { slot, key: st[slot], reseed: slot === 'A' ? st.rs : 0 }; METH[r.key].reset(r); finish(r); R[slot] = r; }
     const slots = () => (st.view === 'two' ? ['A', 'B'] : ['A']);
 
     /* ---------- data ---------- */
@@ -290,7 +295,7 @@
       else { const D = A.makeData(st.data, { n: st.n, noise: st.noise, seed: st.seed }); X = D.X; Yt = D.y ? D.y : X.map(() => null); SRC = X.map(() => -1); if (preset && D.k > 1) setK(D.k); }
       if (!isExt(st.data)) EXT = null;
       prevData = st.data; paintSrc(); extMsg = '';   // a message shows once, with the data it is about
-      insp.pin(null); ver++; elbowCache = null; kdeCache = null; st.q = -1; gq = null;
+      insp.pin(null); ver++; elbowCache = null; kdeCache = null; st.q = -1; gq = null; st.touched = false;
       ['A', 'B'].forEach(s => { if (s === 'A' || st.view === 'two' || R[s]) newRun(s); });
       after();
     }
@@ -320,7 +325,7 @@
     function pickData(v) {
       loading = '';
       if (v === 'own' && !(EXT && !EXT.meta.sample) && !PG.data.recall('cluster')) { selData.input.value = prevData; openData(); return; }
-      st.data = v; st.spec = null; newData(true);
+      st.data = v; st.spec = null; st.rs = 0; newData(true);
     }
     function openData(file) {
       if (!HAS_DATA) return;
@@ -355,6 +360,7 @@
     // the points changed (dragged, painted, erased). live: during a drag, only the fast methods follow
     function dataChanged(live) {
       ver++; elbowCache = null; if (!live) kdeCache = null;
+      if (st.scn) { st.scn = null; st.sv = -1; }   // other points: the scenario is over
       ['A', 'B'].forEach(s => {
         const r = R[s]; if (!r) return;
         if (live && (r.key === 'spectral' || r.key === 'meanshift' || (r.key === 'agglo' && X.length > 300))) return;
@@ -371,8 +377,63 @@
       for (const k of used) o[k] = st.p[k];
       if (st.A === 'kmeans' && st.view === 'one') o.side = st.p.side;
       if (st.A === 'spectral' && st.view === 'one') o.ax = st.p.ax;
+      if (o.ns === 1) delete o.ns;   // the default
+      if (st.rs && ['kmeans', 'gmm', 'spectral'].includes(st.A)) o.rs = st.rs;
+      matchScen(o);
+      if (st.scn) { o.sn = st.scn; if (st.sv >= 0) o.sv = curS().variants[st.sv].key; }
+      if (scBar) { scBar.paint(); paintResults(); }
       const js = JSON.stringify(o); if (js !== lastSave) { lastSave = js; api.save(o); }
     }
+
+    /* ---------- scenarios: ready-made settings with a few versions each; every version is computed at once, so the small
+       pictures beside the plane compare them (cluster-algo.js: SCENARIOS, fromLink) ---------- */
+    const DATAKEYS = ['d', 'n', 'noise', 'seed'], SCNKEYS = DATAKEYS.concat('m', [...new Set(Object.values(USES).flat())]);
+    const curS = () => A.scenario(st.scn);
+    function buildScen() {
+      scBar = PG.scenarios(body, {
+        list: A.SCENARIOS, state: () => ({ key: st.scn, v: st.sv }), pick: applyScen, leave: () => { st.scn = null; st.sv = -1; st.touched = false; after(); },
+        free: ['Every setting is yours. Or pick a scenario: it sets up the points and the method for one idea, with two to four versions to compare.', 'Changing a setting later never breaks anything: click the scenario again to get it back.'],
+        changed: 'You changed a setting. Compare your result with the versions above, or click one to go back to it.'
+      });
+    }
+    function matchScen(o) {
+      const s = curS(); if (!s) return;
+      const flat = Object.assign({}, o, { ns: o.ns || (USES[st.A].includes('ns') ? 1 : '') });
+      Object.values(USES).flat().forEach(k => { if (!USES[st.A].includes(k)) delete flat[k]; });   // Showdown: the settings of method B do not count
+      const m = PG.matchScenario(s, flat, { set: A.scenarioSet, data: DATAKEYS, keys: SCNKEYS, cur: st.sv });
+      if (m == null) { st.scn = null; st.sv = -1; } else st.sv = st.touched ? -1 : m;
+    }
+    function applyScen(key, vi) {
+      const s = A.scenario(key); if (!s) return;
+      const o = A.scenarioSet(s, vi), other = st.scn !== key || st.data !== o.d || st.n !== o.n || st.noise !== o.noise || st.seed !== o.seed || st.touched;
+      runner.stop();
+      if (st.scn !== key) { st.rs = 0; st.p.side = s.side || 'curve'; }   // the student's own seeds stay while they compare versions
+      Object.assign(st, { scn: key, sv: vi, touched: false, data: o.d, n: o.n, noise: o.noise, seed: o.seed, A: o.m, mode: 'inspect', guess: null, spec: null });
+      USES[o.m].forEach(k => (st.p[k] = o[k]));
+      loading = ''; extMsg = ''; EXT = null;
+      if (st.mx === 'classic' && st.view !== 'one') { st.view = 'one'; buildStage(); }
+      if (st.mx === 'showdown' && st.B === st.A) st.B = st.A === 'dbscan' ? 'kmeans' : 'dbscan';
+      selData.input.value = st.data; sN.set(st.n, true); sNoise.set(st.noise, true); segMode.set('inspect', true); segView.set('one', true);
+      syncRail(); insp.pin(null);
+      if (other) newData(false); else { slots().forEach(newRun); after(); }
+    }
+    // the runs behind the small pictures: one version at a time, so the page stays alive
+    function wantMinis() {
+      const s = curS(), key = s ? s.key + '|' + st.rs : '';
+      if (minis.key === key) return;
+      clearTimeout(miniT); minis = { key, runs: [] }; if (!s) return;
+      const go = i => { if (minis.key !== key || i >= s.variants.length) return; minis.runs[i] = A.fromLink(Object.assign({ rs: st.rs }, A.scenarioSet(s, i))); paintResults(); drawAside(); if (side) drawSide(); miniT = setTimeout(() => go(i + 1), 0); };
+      miniT = setTimeout(() => go(0), 0);
+    }
+    const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+    function resultText(s, q) {
+      if (!q) return '…';
+      if (s.show === 'J') return `inertia ${F(q.inertia, 1)}`;
+      if (s.show === 'ari') return `truth match ${F(Math.abs(q.ari) < 0.005 ? 0 : q.ari, 2)}`;
+      if (s.show === 'sil') return isFinite(q.sil) ? `silhouette ${F(q.sil, 2)}` : plural(q.clusters, 'cluster');
+      return q.noise ? `${q.clusters} cl · ${q.noise} noise` : plural(q.clusters, 'cluster');
+    }
+    function paintResults() { const s = curS(); if (s && scBar) scBar.results(i => (hidden() ? '?' : resultText(s, minis.runs[i]))); }
 
     /* ---------- after every change: labels, metrics, picture, Inspector ---------- */
     function after(live) {
@@ -397,7 +458,7 @@
       if (pn && ((pn.kind === 'cen' && (!R[pn.slot] || !centersOf(R[pn.slot])[pn.c])) || (pn.kind === 'pt' && !X[pn.id]) || (pn.kind === 'node' && !(R.A && R.A.key === 'agglo' && R.A.L.members[pn.id])))) insp.pin(null);
       // A and B side by side: their contingency table, pair counts and disagreements (A.agree)
       cmp = st.view === 'two' && labs.A.length === X.length && labs.B.length === X.length && X.length > 1 ? A.agree(labs.A, labs.B) : null;
-      metrics(); save(); drawAll(); refreshInsp(); renderMix();
+      metrics(); save(); wantMinis(); drawAll(); refreshInsp(); renderMix();
       if (runInfo) runInfo.classList.toggle('cu-two-info', st.view === 'two');
       runner.info(hidden() ? '' : slots().map(s => (st.view === 'two' ? s + ': ' : '') + (R[s] ? METH[R[s].key].status(R[s]) : '')).join('  |  '));
     }
@@ -410,14 +471,27 @@
       if (hidden()) met.set('–', '–', '–', '–', '–');
       else met.set(isFinite(m.inertia) ? F(m.inertia, 3) : '–', isFinite(m.ll) ? F(m.ll, 1) : '–', isFinite(m.sil.mean) ? F(m.sil.mean, 3) : '–',
         m.clusters ? String(m.clusters) + (m.noise && r.key === 'dbscan' ? ` +${m.noise}` : '') : '–', !hasTruth() ? 'no truth' : isFinite(m.ari) ? F(m.ari, 3) : '–');
-      let note = `${X.length} points. `;
-      if (r.key === 'dbscan') note += '"+n" counts noise points; the silhouette leaves them out and the adjusted Rand index (ARI) treats them as one more group. ';
-      if (r.key === 'gmm') note += 'Log-likelihood: Σ log p(xᵢ) at the last E-step. ';
+      let note = noteOf(r.key);
       if (st.view === 'two' && mets.B) {
         const b = mets.B;
         note += `Method B (${SHORT[st.B]}): ${b.clusters} clusters, silhouette ${F(b.sil.mean, 3)}, ARI vs truth ${hasTruth() ? F(b.ari, 3) : 'n/a'}. Agreement of A and B: ARI ${F(cmp ? cmp.ari : NaN, 3)}; ringed points sit in different clusters after matching each B cluster to the A cluster it overlaps most.`;
       }
-      metNote.textContent = note;
+      metNote.textContent = note; holdHeight();
+    }
+    const noteOf = key => `${X.length} points. ` + (key === 'dbscan' ? '"+n" counts noise points; the silhouette leaves them out and the adjusted Rand index (ARI) treats them as one more group. ' : key === 'gmm' ? 'Log-likelihood: Σ log p(xᵢ) at the last E-step. ' : '');
+    // the versions of a scenario may use different methods, with more or fewer settings: the note at the foot of the rail
+    // takes up the difference to the tallest one, so the lab keeps its height when the version changes
+    const held = { key: '', h: 0 }, high = e => e.getBoundingClientRect().height;
+    function holdHeight() {
+      const s = curS(), text = metNote.textContent; metNote.style.minHeight = '';
+      if (!s || !gA.offsetHeight) { held.key = ''; return; }
+      const key = [s.key, st.mx, st.view, st.p.init, gA.offsetWidth].join('|');
+      if (held.key !== key) {
+        const was = st.A; held.h = 0;
+        new Set(s.variants.map((_, i) => A.scenarioSet(s, i).m)).forEach(m => { st.A = m; methodControls('A'); metNote.textContent = noteOf(m); held.h = Math.max(held.h, high(gA) + high(metNote)); });
+        st.A = was; methodControls('A'); metNote.textContent = text; held.key = key;
+      }
+      metNote.style.minHeight = Math.max(0, held.h - high(gA)) + 'px';
     }
 
     /* ---------- rail: method controls ---------- */
@@ -428,16 +502,19 @@
       // two methods: each section gets the colored A/B badge and edge its plane carries
       const two = st.view === 'two';
       PG.ui.abHead(g, two ? slot : null, two ? 'Method ' + slot : 'Method', AB[slot]);
-      PG.ui.select(g, { label: 'Method', value: key, options: ORDER.map(k => [k, NAME[k]]), onChange: v => { st[slot] = v; insp.pin(null); newRun(slot); methodControls(slot); after(); } });
+      PG.ui.select(g, { label: 'Method', value: key, options: ORDER.map(k => [k, NAME[k]]), onChange: v => { st[slot] = v; if (slot === 'A') st.rs = 0; insp.pin(null); newRun(slot); methodControls(slot); after(); } });
       const kLabel = key === 'agglo' ? 'Clusters k (where the tree is cut)' : key === 'gmm' ? 'Components K' : 'Clusters k';
       if (USES[key].includes('k')) c.k = PG.ui.slider(g, { label: kLabel, min: 1, max: KMAX, value: st.p.k, onInput: v => setP('k', v, slot) });
+      const starts = what => PG.ui.seg(g, { label: 'Number of starts', value: st.p.ns, options: [[1, 'One'], [NSTART, 'Best of 10', `Run the method from ten different starts and keep the one with ${what}`]], onChange: v => setP('ns', +v, slot) });
       if (key === 'kmeans') {
         PG.ui.seg(g, { label: 'Starting centers', value: st.p.init, options: [['random', 'Random'], ['plusplus', 'k-means++', 'Each new center is drawn with probability ∝ D(x)², the squared distance to the nearest chosen center'], ['click', 'Click to place']], onChange: v => setP('init', v, slot) });
+        starts('the lowest inertia');
         PG.ui.buttons(g, (st.mx === 'guess' ? [] : [{ label: 'Assign points', title: 'Half-step 1: every point joins its nearest center', onClick: () => halfStep(slot, 'assign') }, { label: 'Move centers', title: 'Half-step 2: every center moves to the mean of its points', onClick: () => halfStep(slot, 'update') }]).concat([{ label: 'New seeds', onClick: () => reseed(slot) }]));
         if (st.view === 'one' && slot === 'A' && st.mx === 'classic') PG.ui.seg(g, { label: 'Linked view', value: st.p.side, options: [['curve', 'Inertia per half-step'], ['elbow', 'Elbow and silhouette vs k']], onChange: v => { st.p.side = v; save(); drawAll(); } });
       }
       if (key === 'gmm') {
         PG.ui.seg(g, { label: 'Starting means', value: st.p.ginit, options: [['plusplus', 'k-means++ seeds'], ['click', 'Click to place']], onChange: v => setP('ginit', v, slot) });
+        starts('the highest log-likelihood');
         logS(g, { label: 'Covariance floor (added to the diagonal)', lo: 1e-6, hi: 0.1, value: st.p.reg, fmt: v => v.toExponential(0), onChange: v => setP('reg', v, slot) });
         PG.ui.buttons(g, (st.mx === 'guess' ? [] : [{ label: 'E-step', title: 'Recompute the responsibilities from the current parameters', onClick: () => halfStep(slot, 'E') }, { label: 'M-step', title: 'Refit weights, means and covariances from the responsibilities', onClick: () => halfStep(slot, 'M') }]).concat([{ label: 'New seeds', onClick: () => reseed(slot) }]));
       }
@@ -480,7 +557,7 @@
       if (r.key === 'dbscan') { mth.refresh(r); return; }
       mth.reset(r); finish(r);
     }
-    function reseed(slot) { const r = R[slot]; if (!r) return; r.reseed++; METH[r.key].reset(r); finish(r); after(); }
+    function reseed(slot) { const r = R[slot]; if (!r) return; r.reseed++; if (slot === 'A') st.rs = r.reseed; st.touched = false; METH[r.key].reset(r); finish(r); after(); }
     function halfStep(slot, what) {
       const r = R[slot]; if (!r || !X.length) return;
       runner.stop();
@@ -500,7 +577,7 @@
     /* ---------- runner ---------- */
     const runner = PG.runner(gRun, {
       step: () => { let more = false; slots().forEach(s => { const r = R[s]; if (r && METH[r.key].step(r)) more = true; }); return more; },
-      reset: () => { slots().forEach(s => { const r = R[s]; if (r) METH[r.key].reset(r); }); },
+      reset: () => { st.touched = false; slots().forEach(s => { const r = R[s]; if (r) METH[r.key].reset(r); }); },
       toEnd: () => { slots().forEach(s => { const r = R[s]; if (r) METH[r.key].toEnd(r); }); },
       draw: () => after(),
       speeds: [['Slow', 0.06], ['Medium', 0.3], ['Fast', 4]], speed: 1,
@@ -509,21 +586,23 @@
     runInfo = gRun.querySelector('.pg-runinfo');
 
     /* ---------- stage: the plane(s) and the linked side view, or in a mode the plane(s) and the panel ---------- */
-    let cvs = [], side = null, hit = {}, offDrop = () => {};
+    let cvs = [], side = null, aside = null, hit = {}, ahit = null, offDrop = () => {};
     // a wide stage puts the panel beside the plane, a narrow one under it (by width only: the height follows the panel)
     const sideBySide = () => { if (diag && st.mx !== 'showdown') L.stage.classList.toggle('cu-side', L.stage.clientWidth > 860); };
     function buildStage() {
-      offDrop(); L.stage.innerHTML = ''; cvs = []; side = null; diag = null;
+      offDrop(); L.stage.innerHTML = ''; cvs = []; side = null; aside = null; diag = null;
       const mix = st.mx !== 'classic';
       L.stage.className = 'pg-stage ' + (!mix ? 'cu-' + st.view : st.mx === 'showdown' ? 'cu-sd' : 'cu-mix');
       slots().forEach(s => { const c = PG.canvas(L.stage, { label: 'The plane: points colored by cluster', drag: true }); cvs.push({ c, slot: s }); attachPlane(c, s); });
-      if (!mix && st.view === 'one') { side = PG.canvas(L.stage, { label: 'Linked view for the chosen method', drag: true }); attachSide(side); }
+      if (!mix && st.view === 'one') {
+        aside = PG.canvas(L.stage, { label: 'Free play: the silhouette of every point. In a scenario: the result of every version', cls: 'cu-aside' }); attachAside(aside);
+        side = PG.canvas(L.stage, { label: 'Linked view for the chosen method', drag: true, cls: 'cu-sidecv' }); attachSide(side);
+      }
       if (mix) { diag = PG.dpanel(L.stage, { onBox: id => boxClick(id), onHover: id => insp.hover(id ? { kind: 'box', id } : null) }); wireDiag(diag); sideBySide(); }
-      L.stage.style.position = 'relative';
       if (HAS_DATA) offDrop = PG.data.dropTarget(L.stage, f => openData(f));
     }
     const plv = c => { const f = c.fit(); return { f, v: PG.view(BOX, f.w, f.h, { equal: true, pad: 8 }) }; };
-    function drawAll() { cvs.forEach(o => drawPlane(o)); if (side) drawSide(); }
+    function drawAll() { cvs.forEach(o => drawPlane(o)); if (aside) drawAside(); if (side) drawSide(); }
     let dsoon = 0;
     const drawSoon = () => { cancelAnimationFrame(dsoon); dsoon = requestAnimationFrame(drawAll); };
 
@@ -631,7 +710,7 @@
           const done = METH.dbscan.done(r), role = r.res.role[i];
           if (c < 0 && done) { ctx.beginPath(); ctx.moveTo(px - 3.2, py - 3.2); ctx.lineTo(px + 3.2, py + 3.2); ctx.moveTo(px + 3.2, py - 3.2); ctx.lineTo(px - 3.2, py + 3.2); ctx.strokeStyle = C.ink2; ctx.lineWidth = 1.6; ctx.stroke(); return; }
           if (c < 0) { PG.marker(ctx, px, py, rad * 0.8, shape, null, PG.rgba(C.ink2, 0.55), 1.1); return; }
-          if (role === 'core') PG.marker(ctx, px, py, rad * 1.05, shape, cc(c, C), PG.rgba(C.surface, 0.9), 1);
+          if (role === 'core') PG.marker(ctx, px, py, rad * 1.05, shape, cc(c, C), c > 7 ? C.ink : PG.rgba(C.surface, 0.9), c > 7 ? 1.6 : 1);
           else PG.marker(ctx, px, py, rad * 0.85, shape, C.surface, cc(c, C), 2);
           return;
         }
@@ -639,7 +718,9 @@
         let fill;
         if (gmmMix) { const g = r.R[i]; let a = 0, b2 = 0, d = 0; g.forEach((q, k) => { a += q * gmmMix[k][0]; b2 += q * gmmMix[k][1]; d += q * gmmMix[k][2]; }); fill = `rgb(${a | 0},${b2 | 0},${d | 0})`; }
         else fill = c < 0 || (r.key === 'agglo' && r.sizes && r.sizes.get(c) === 1) ? PG.rgba(C.ink2, 0.6) : cc(c, C);
-        PG.marker(ctx, px, py, rad, shape, fill, PG.rgba(C.surface, 0.9), 1);
+        // eight colors: clusters 9 to 16 use them again with a dark edge
+        const again = c > 7 && !(r.key === 'agglo' && r.sizes && r.sizes.get(c) === 1);
+        PG.marker(ctx, px, py, rad, shape, fill, again ? C.ink : PG.rgba(C.surface, 0.9), again ? 1.6 : 1);
       });
       // overlays over the points
       if (!editing) {
@@ -747,16 +828,106 @@
       ctx.restore();
     }
 
+    /* ----- beside the plane: the versions of a scenario as small pictures, or the silhouette plot ----- */
+    const roundBox = (ctx, x, y, w, h, r) => { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); };
+    function drawAside() {
+      if (!aside || !aside.visible()) return;
+      const C = PG.col(), f = aside.fit(), ctx = f.ctx; ahit = null;
+      ctx.fillStyle = C.surface; ctx.fillRect(0, 0, f.w, f.h);
+      if (curS()) asideVersions(ctx, f.w, f.h, C, curS()); else asideSil(ctx, f.w, f.h, C);
+    }
+    // a small picture: the points in the colors of their clusters (× noise), the centers of k-means, the clouds of a mixture
+    function miniPlane(ctx, x0, y0, s, q, C) {
+      const at = p => [x0 + s * (p[0] + 1) / 2, y0 + s * (1 - p[1]) / 2], r = Math.max(1.4, s / 95);
+      ctx.save(); roundBox(ctx, x0, y0, s, s, 6); ctx.clip();
+      ctx.fillStyle = C.sunk; ctx.fillRect(x0, y0, s, s);
+      q.X.forEach((p, i) => {
+        const [px, py] = at(p), c = q.labels[i];
+        if (c < 0) { ctx.beginPath(); ctx.moveTo(px - r, py - r); ctx.lineTo(px + r, py + r); ctx.moveTo(px + r, py - r); ctx.lineTo(px - r, py + r); ctx.strokeStyle = C.ink2; ctx.lineWidth = 1.2; ctx.stroke(); return; }
+        ctx.beginPath(); ctx.arc(px, py, r, 0, 7); ctx.fillStyle = cc(c, C); ctx.fill(); if (c > 7) { ctx.strokeStyle = C.ink; ctx.lineWidth = 0.9; ctx.stroke(); }
+      });
+      if (q.G) q.G.mu.forEach((m, c) => { PG.ellipse(ctx, { X: a => at([a, 0])[0], Y: b => at([0, b])[1] }, m, q.G.S[c], 2); ctx.strokeStyle = cc(c, C); ctx.lineWidth = 1.8; ctx.stroke(); });
+      if (q.C) q.C.forEach((m, c) => { const [px, py] = at(m); ctx.beginPath(); ctx.arc(px, py, Math.max(3.6, s / 28), 0, 7); ctx.fillStyle = cc(c, C); ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = 1.8; ctx.stroke(); });
+      ctx.restore();
+    }
+    function asideVersions(ctx, w, h, C, s) {
+      const n = s.variants.length, top = 24, gap = 8, name = `700 11.5px ${C.font}`; let best = null;
+      PG.text(ctx, 'Compare the versions', 10, 13, { C, bold: true, size: 12.5 });
+      const wrap = (t, tw) => { const out = ['']; ctx.font = name; t.split(' ').forEach(q => { const l = out[out.length - 1]; if (l && ctx.measureText(l + ' ' + q).width > tw) out.push(q); else out[out.length - 1] = l ? l + ' ' + q : q; }); return out; };
+      // the arrangement (columns, text under or beside the picture) with the largest pictures whose results still fit
+      for (let nc = 1; nc <= n; nc++) {
+        const nr = Math.ceil(n / nc), cw = (w - 2 * gap - (nc - 1) * gap) / nc, ch = (h - top - gap - (nr - 1) * gap) / nr, nl = Math.max(...s.variants.map(v => wrap(v.name, cw - 12).length)), lab = 19 + 15 * nl;
+        if (cw < 100) continue;
+        const under = Math.min(cw, ch - lab), beside = Math.min(ch, cw - 116);
+        if (under > 0 && (!best || under > best.z + 4)) best = { z: under, b: false, nc, cw, ch: under + lab, nl };
+        if (beside > 0 && (!best || beside > best.z + 4)) best = { z: beside, b: true, nc, cw, ch: Math.min(ch, beside), nl };
+      }
+      if (!best) return;
+      const { z, b, nc, cw, ch, nl } = best, cells = [];
+      s.variants.forEach((v, i) => {
+        const x = gap + (i % nc) * (cw + gap), y = top + Math.floor(i / nc) * (ch + gap), q = minis.runs[i], on = i === st.sv, col = C[PG.SCN_COL[i]];
+        cells.push({ x, y, w: cw, h: ch, i });
+        roundBox(ctx, x, y, cw, ch, 8); ctx.fillStyle = on ? PG.rgba(col, 0.16) : C.surface; ctx.fill(); ctx.strokeStyle = on ? col : C.line; ctx.lineWidth = on ? 2.2 : 1; ctx.stroke();
+        const side1 = Math.max(20, z - 8), px = b ? x + 4 : x + (cw - side1) / 2, py = b ? y + (ch - side1) / 2 : y + 4;
+        if (q) miniPlane(ctx, px, py, side1, q, C); else PG.text(ctx, '…', px + side1 / 2, py + side1 / 2, { C, align: 'center', color: C.ink2 });
+        const tx = b ? px + side1 + 8 : x + 6, lines = wrap(v.name, b ? x + cw - tx - 4 : cw - 12), y0 = b ? y + ch / 2 - lines.length * 7.5 : y + ch - 9 - 15 * nl;
+        lines.forEach((t, j) => PG.text(ctx, t, tx, y0 + j * 15, { C, size: 11.5, bold: true }));
+        PG.text(ctx, resultText(s, q), tx, y0 + lines.length * 15, { C, size: 11, color: C.ink2 });
+      });
+      ahit = { kind: 'v', cells };
+    }
+    // the silhouette plot: one bar per point, grouped by cluster and sorted; long bars to the right are points that fit well
+    function asideSil(ctx, w, h, C) {
+      const l = labs.A, S = mets.A && mets.A.sil; PG.text(ctx, 'Silhouette of every point', 10, 13, { C, bold: true, size: 12.5 });
+      const say = t => t.forEach((q, i) => PG.text(ctx, q, w / 2, h / 2 + 16 * i, { C, align: 'center', color: C.ink2, size: 12 }));
+      if (editing || dragging) return say(['Release to update.']);
+      if (!S || !S.s || !isFinite(S.mean) || l.length !== X.length) return say(X.length ? ['It needs at least two clusters', 'and a finished run.'] : ['No points yet.']);
+      const ks = [...new Set(l.filter(v => v >= 0))].sort((a, b) => a - b), many = ks.length > 14;
+      const rows = ks.map(k => X.map((_, i) => i).filter(i => l[i] === k).sort((a, b) => S.s[b] - S.s[a])), nIn = rows.reduce((a, r) => a + r.length, 0), lo = Math.min(-0.1, Math.floor(Math.min(...rows.flat().map(i => S.s[i])) * 5) / 5);
+      const b = { x0: 26, x1: w - 12, y0: 40, y1: h - 34 }, gp = many ? 1 : 5, dy = (b.y1 - b.y0 - gp * (ks.length - 1)) / nIn, X0 = v => b.x0 + (b.x1 - b.x0) * (v - lo) / (1 - lo), sel = insp.active(), pos = [];
+      [0, 0.5, 1].concat(lo <= -0.5 ? [-0.5] : []).forEach(t => { const x = X0(t); ctx.beginPath(); ctx.moveTo(x, b.y0 - 4); ctx.lineTo(x, b.y1 + 3); ctx.strokeStyle = t === 0 ? C.ink2 : C.line; ctx.lineWidth = 1; ctx.stroke(); PG.text(ctx, String(t).replace('-', '\u2212'), x, b.y1 + 11, { C, size: 11, align: 'center', color: C.ink2 }); });
+      let y = b.y0;
+      rows.forEach((r, q) => {
+        const y0 = y; r.forEach(i => { const on = sel && sel.kind === 'pt' && sel.id === i; ctx.fillStyle = on ? C.ink : cc(ks[q], C); const x = X0(S.s[i]), xo = X0(0); ctx.fillRect(Math.min(x, xo), on ? y - 1 : y, Math.max(1, Math.abs(x - xo)), Math.max(on ? 3 : 0.6, dy * 0.86)); pos.push([y, i]); y += dy; });
+        if (!many && y - y0 > 9) PG.text(ctx, String(ks[q] + 1), 13, (y0 + y) / 2, { C, size: 11.5, bold: true, align: 'center', color: C.ink }); y += gp;
+      });
+      const xm = X0(S.mean); ctx.beginPath(); ctx.moveTo(xm, b.y0 - 5); ctx.lineTo(xm, b.y1); ctx.strokeStyle = C.ink; ctx.lineWidth = 1.8; ctx.setLineDash([5, 4]); ctx.stroke(); ctx.setLineDash([]);
+      PG.text(ctx, `mean ${F(S.mean, 2)}`, Math.min(xm, w - 40), b.y0 - 12, { C, size: 11.5, bold: true, align: 'center', halo: true });
+      PG.text(ctx, 'fits badly', X0(lo), h - 9, { C, size: 11, color: C.ink2 }); PG.text(ctx, 'fits its cluster →', b.x1 + 4, h - 9, { C, size: 11, align: 'right', color: C.ink2 });
+      ahit = { kind: 'sil', pos, dy, b };
+    }
+    function attachAside(c) {
+      const pick = p => {
+        if (!ahit) return null;
+        if (ahit.kind === 'v') { const q = ahit.cells.find(q => p.x >= q.x && p.x <= q.x + q.w && p.y >= q.y && p.y <= q.y + q.h); return q ? { v: q.i } : null; }
+        if (p.y < ahit.b.y0 - 2 || p.y > ahit.b.y1 + 2) return null;
+        let bst = null, bd = 6; ahit.pos.forEach(([y, i]) => { const d = Math.abs(y + ahit.dy / 2 - p.y); if (d < bd) { bd = d; bst = i; } }); return bst == null ? null : { pt: bst };
+      };
+      PG.pointer(c.el, {
+        click: p => { const q = pick(p); if (!q) return; if (q.v != null) applyScen(st.scn, q.v); else { insp.toggle({ kind: 'pt', id: q.pt }); drawAll(); } },
+        hover: p => { const q = pick(p); c.el.style.cursor = q ? 'pointer' : 'default'; insp.hover(q && q.pt != null ? { kind: 'pt', id: q.pt } : null); if (insp.pinned == null) drawSoon(); },
+        leave: () => { insp.hover(null); if (insp.pinned == null) drawSoon(); }
+      });
+      c.el.addEventListener('keydown', e => { const s = curS(), d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0; if (s && d) { e.preventDefault(); applyScen(s.key, (Math.max(0, st.sv) + d + s.variants.length) % s.variants.length); } });
+    }
+
     /* ----- linked side view ----- */
     function frame(ctx, w, h, C, title, sub) {
-      ctx.fillStyle = C.surface; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = C.surface; ctx.fillRect(0, 0, w, h); hintW = 0;
+      // a title may come as [long, short]: a narrow chart takes the short one
+      ctx.font = `700 12.5px ${C.font}`; if (Array.isArray(title)) title = ctx.measureText(title[0]).width + 20 <= w ? title[0] : title[1];
       PG.text(ctx, title, 10, 13, { C, bold: true, size: 12.5 });
       if (!sub) return;
-      // a narrow chart has no room for both on top: the legend moves to the bottom left, next to the x label
+      // a narrow chart has no room for both on top: the hint moves to the bottom left, next to the x label
       ctx.font = `700 12.5px ${C.font}`; const tw = ctx.measureText(title).width; ctx.font = `11px ${C.font}`;
       if (tw + ctx.measureText(sub).width + 30 <= w) PG.text(ctx, sub, w - 10, 13, { C, size: 11, align: 'right', color: C.ink2 });
-      else PG.text(ctx, sub, 10, h - 7, { C, size: 10.5, color: C.ink2 });
+      else { hintW = ctx.measureText(sub).width + 14; PG.text(ctx, sub, 10, h - 8, { C, size: 11, color: C.ink2 }); }
     }
+    let hintW = 0;   // the room the hint took next to the x label
+    // the label under the x axis: the first text that fits
+    function xLabel(ctx, w, h, C, ...ts) { ctx.font = `11px ${C.font}`; const t = ts.find(t => ctx.measureText(t).width + 24 + hintW <= w); if (t) PG.text(ctx, t, w - 14, h - 8, { C, size: 11, align: 'right', color: C.ink2 }); }
+    // ticks under the x axis at whole numbers from a to b
+    function xTicks(ctx, b, a, z, X0, C) { const span = z - a, step = [1, 2, 5, 10, 20, 50, 100, 200, 500].find(s => span / s <= (b.x1 - b.x0) / 48) || 500; for (let t = Math.ceil(a / step) * step; t <= z; t += step) { const x = X0(t); ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, b.y1); ctx.lineTo(x, b.y1 + 4); ctx.stroke(); PG.text(ctx, String(t), x, b.y1 + 11, { C, size: 11, align: 'center', color: C.ink2 }); } }
     function axesBox(ctx, b, C) { ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(b.x0, b.y0); ctx.lineTo(b.x0, b.y1); ctx.lineTo(b.x1, b.y1); ctx.stroke(); }
     function drawSide() {
       if (!side || !side.visible()) return;
@@ -764,7 +935,7 @@
       hit = { kind: null };
       if (!r) return;
       if (editing) { frame(ctx, w, h, C, 'Release to recompute the linked view', ''); return; }
-      const b = { x0: 46, x1: w - 14, y0: 24, y1: h - 22 };
+      const b = { x0: 50, x1: w - 14, y0: 34, y1: h - 34 };
       if (r.key === 'kmeans' && r.phase === 'seed' && r.probs && st.p.init !== 'click') return sideSeed(ctx, w, h, C, r, b);
       if (r.key === 'kmeans') return st.p.side === 'elbow' ? sideElbow(ctx, w, h, C, b) : sideCurve(ctx, w, h, C, r.hist, r.histKind, b, 'Inertia after each half-step', '● after assigning   ■ after moving centers', r);
       if (r.key === 'gmm') return sideCurve(ctx, w, h, C, r.hist, null, b, 'Log-likelihood Σ log p(xᵢ) at each E-step', 'EM never lowers it', r);
@@ -774,35 +945,50 @@
       if (r.key === 'spectral') return sideEmbed(ctx, w, h, C, r, b);
     }
     function yTicks(ctx, b, lo, hi, C, fmt) {
-      for (let q = 0; q <= 2; q++) { const val = lo + (hi - lo) * q / 2, y = b.y1 - (b.y1 - b.y0) * q / 2; PG.text(ctx, fmt(val), b.x0 - 5, y, { C, size: 10, align: 'right', color: C.ink2, mono: true }); ctx.strokeStyle = PG.rgba(C.line, 0.6); ctx.beginPath(); ctx.moveTo(b.x0, y); ctx.lineTo(b.x1, y); ctx.stroke(); }
+      for (let q = 0; q <= 2; q++) { const val = lo + (hi - lo) * q / 2, y = b.y1 - (b.y1 - b.y0) * q / 2; PG.text(ctx, fmt(val), b.x0 - 5, y, { C, size: 11, align: 'right', color: C.ink2, mono: true }); ctx.strokeStyle = PG.rgba(C.line, 0.6); ctx.beginPath(); ctx.moveTo(b.x0, y); ctx.lineTo(b.x1, y); ctx.stroke(); }
     }
     function sideCurve(ctx, w, h, C, hs, kinds, b, title, sub, r) {
       frame(ctx, w, h, C, title, sub);
       if (!hs || !hs.length) { PG.text(ctx, r.key === 'kmeans' ? 'Press Step: the curve starts at the first assignment.' : 'Press Step: the curve starts at the first E-step.', w / 2, h / 2, { C, align: 'center', color: C.ink2 }); return; }
-      let lo = Math.min(...hs), hi = Math.max(...hs); if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
-      const pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
-      axesBox(ctx, b, C); yTicks(ctx, b, lo, hi, C, v => F(v, Math.abs(hi) > 100 ? 0 : 2));
-      const X0 = i => b.x0 + 8 + (b.x1 - b.x0 - 16) * (hs.length === 1 ? 0.5 : i / (hs.length - 1)), Y0 = v => b.y1 - (b.y1 - b.y0) * (v - lo) / (hi - lo);
-      ctx.beginPath(); hs.forEach((v, i) => (i ? ctx.lineTo(X0(i), Y0(v)) : ctx.moveTo(X0(i), Y0(v)))); ctx.strokeStyle = C.blue; ctx.lineWidth = 2; ctx.stroke();
-      hs.forEach((v, i) => PG.marker(ctx, X0(i), Y0(v), hs.length > 60 ? 1.6 : 3.4, kinds ? (kinds[i] ? 1 : 0) : 0, kinds ? (kinds[i] ? C.orange : C.blue) : C.teal, null));
-      PG.text(ctx, F(hs[hs.length - 1], 3), Math.min(b.x1 - 4, X0(hs.length - 1)), Y0(hs[hs.length - 1]) - 10, { C, size: 11, bold: true, align: 'right', halo: true });
-      PG.text(ctx, kinds ? 'half-steps →' : 'EM iterations →', b.x1, h - 9, { C, size: 10.5, align: 'right', color: C.ink2 });
+      // in a scenario, the curves of the other versions with the same method stay in the chart, each in its version's color
+      const s = curS(), others = s ? s.variants.map((q, i) => ({ q, i, run: minis.runs[i] })).filter(o => o.i !== st.sv && o.run && o.run.hist && o.run.hist.length && A.scenarioSet(s, o.i).m === r.key) : [];
+      const all = others.reduce((a, o) => a.concat(o.run.hist), hs.slice()), len = Math.max(hs.length, ...others.map(o => o.run.hist.length)), own = s && st.sv >= 0 ? C[PG.SCN_COL[st.sv]] : null;
+      let lo = Math.min(...all), hi = Math.max(...all); if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
+      const pad = (hi - lo) * 0.08; lo -= pad; hi += pad; if (kinds) lo = Math.max(0, lo);
+      axesBox(ctx, b, C); yTicks(ctx, b, lo, hi, C, v => F(v, Math.abs(hi) > 100 ? 0 : 1));
+      const X0 = i => b.x0 + 10 + (b.x1 - b.x0 - 20) * (len === 1 ? 0.5 : i / (len - 1)), Y0 = v => b.y1 - (b.y1 - b.y0) * (v - lo) / (hi - lo);
+      xTicks(ctx, b, 1, len, t => X0(t - 1), C);
+      const line = (a, col, lw) => { ctx.beginPath(); a.forEach((v, i) => (i ? ctx.lineTo(X0(i), Y0(v)) : ctx.moveTo(X0(i), Y0(v)))); ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.lineJoin = 'round'; ctx.stroke(); };
+      others.forEach(o => { const a = o.run.hist, col = C[PG.SCN_COL[o.i]]; line(a, PG.rgba(col, 0.75), 2); PG.marker(ctx, X0(a.length - 1), Y0(a[a.length - 1]), 3.4, 0, col, null); });
+      line(hs, own || C.blue, 2.8);
+      hs.forEach((v, i) => PG.marker(ctx, X0(i), Y0(v), len > 60 ? 1.8 : 3.8, kinds && kinds[i] ? 1 : 0, own || (kinds ? (kinds[i] ? C.orange : C.blue) : C.teal), null));
+      const xe = X0(hs.length - 1), ye = Y0(hs[hs.length - 1]);
+      PG.text(ctx, F(hs[hs.length - 1], 2), M.clamp(xe, b.x0 + 46, b.x1 - 4), ye < b.y0 + 20 ? ye + 13 : ye - 12, { C, size: 11.5, bold: true, align: 'right', halo: true });
+      if (others.length) {
+        // names of the curves: top right while the curves fall, bottom right while they rise
+        const rows = (st.sv >= 0 ? [{ i: st.sv, q: s.variants[st.sv] }] : []).concat(others), y0 = kinds ? b.y0 + 8 : b.y1 - 8 - 15 * (rows.length - 1);
+        rows.forEach((o, j) => PG.text(ctx, '● ' + o.q.name, b.x1 - 4, y0 + 15 * j, { C, size: 11.5, bold: o.i === st.sv, align: 'right', halo: true, color: C[PG.SCN_COL[o.i]] }));
+      }
+      xLabel(ctx, w, h, C, kinds ? 'half-steps →' : 'EM iterations →');
     }
     function sideElbow(ctx, w, h, C, b) {
       frame(ctx, w, h, C, 'Elbow and silhouette for k = 1 … 10', 'click a k to use it');
       if (!X.length) return;
       if (!elbowCache || elbowCache.ver !== ver) { if (dragging) { PG.text(ctx, 'Drop the point to recompute.', w / 2, h / 2, { C, align: 'center', color: C.ink2 }); return; } elbowCache = { ver, rows: A.elbow(X, 10, st.seed, 3) }; }
       const rows = elbowCache.rows, imax = Math.max(...rows.map(q => q.inertia).filter(isFinite)) || 1;
-      axesBox(ctx, b, C);
+      // the two names stand above the chart, side by side or, on a phone, one under the other
+      const nI = '● inertia (left; best of 3 runs)', nS = '■ mean silhouette (right, 0 to 1)'; ctx.font = `11.5px ${C.font}`;
+      const wide = ctx.measureText(nI + nS).width + 40 <= w; b.y0 = wide ? 52 : 66; b.x1 = w - 34;
+      PG.text(ctx, nI, 10, 32, { C, size: 11.5, color: C.blue, bold: true }); PG.text(ctx, nS, wide ? ctx.measureText(nI).width * 1.12 + 26 : 10, wide ? 32 : 47, { C, size: 11.5, color: C.orange, bold: true });
+      axesBox(ctx, b, C); yTicks(ctx, b, 0, imax, C, v => F(v, imax > 100 ? 0 : 1)); [0, 0.5, 1].forEach(t => PG.text(ctx, String(t), b.x1 + 6, b.y1 - (b.y1 - b.y0) * t, { C, size: 11, color: C.orange, mono: true }));
       const X0 = k => b.x0 + (b.x1 - b.x0) * (k - 0.5) / rows.length, Yi = v => b.y1 - (b.y1 - b.y0) * v / imax, Ys = v => b.y1 - (b.y1 - b.y0) * Math.max(0, v);
       ctx.fillStyle = PG.rgba(C.gold, 0.25); const cw = (b.x1 - b.x0) / rows.length; if (st.p.k <= rows.length) ctx.fillRect(X0(st.p.k) - cw / 2, b.y0, cw, b.y1 - b.y0);
       ctx.beginPath(); rows.forEach((q, i) => { if (isFinite(q.inertia)) (i ? ctx.lineTo(X0(q.k), Yi(q.inertia)) : ctx.moveTo(X0(q.k), Yi(q.inertia))); }); ctx.strokeStyle = C.blue; ctx.lineWidth = 2.2; ctx.stroke();
       rows.forEach(q => { if (isFinite(q.inertia)) PG.marker(ctx, X0(q.k), Yi(q.inertia), 3.6, 0, C.blue, null); });
       ctx.beginPath(); let first = true; rows.forEach(q => { if (!isFinite(q.sil)) return; first ? ctx.moveTo(X0(q.k), Ys(q.sil)) : ctx.lineTo(X0(q.k), Ys(q.sil)); first = false; }); ctx.strokeStyle = C.orange; ctx.lineWidth = 2.2; ctx.stroke();
       rows.forEach(q => { if (isFinite(q.sil)) PG.marker(ctx, X0(q.k), Ys(q.sil), 3.6, 1, C.orange, null); });
-      rows.forEach(q => PG.text(ctx, String(q.k), X0(q.k), h - 10, { C, size: 10.5, align: 'center', color: q.k === st.p.k ? C.ink : C.ink2, bold: q.k === st.p.k }));
-      PG.text(ctx, '● inertia (best of 3 k-means++ runs)', b.x0 + 6, b.y0 + 8, { C, size: 10.5, color: C.blue }); PG.text(ctx, '■ mean silhouette (0 … 1)', b.x0 + 6, b.y0 + 22, { C, size: 10.5, color: C.orange });
-      PG.text(ctx, '1', b.x1 + 2, Ys(1), { C, size: 9.5, color: C.orange }); PG.text(ctx, F(imax, 1), b.x0 - 5, b.y0, { C, size: 10, align: 'right', color: C.blue, mono: true });
+      rows.forEach(q => PG.text(ctx, String(q.k), X0(q.k), b.y1 + 12, { C, size: 11, align: 'center', color: q.k === st.p.k ? C.ink : C.ink2, bold: q.k === st.p.k }));
+      xLabel(ctx, w, h, C, 'number of clusters k →');
       hit = { kind: 'elbow', X0, cw, n: rows.length, b };
     }
     function sideSeed(ctx, w, h, C, r, b) {
@@ -812,7 +998,7 @@
       axesBox(ctx, b, C); yTicks(ctx, b, 0, pm, C, v => F(v, 3));
       const bw = (b.x1 - b.x0) / ord.length, sel = insp.active();
       ord.forEach((i, q) => { const hh = (b.y1 - b.y0) * r.probs[i] / pm; ctx.fillStyle = sel && sel.kind === 'pt' && sel.id === i ? C.ink : PG.rgba(cc(r.C.length, C), 0.85); ctx.fillRect(b.x0 + q * bw + 0.5, b.y1 - hh, Math.max(1, bw - 1), hh); });
-      PG.text(ctx, `the ${ord.length} most likely points, largest first (halos on the plane show the same numbers)`, b.x1, h - 9, { C, size: 10.5, align: 'right', color: C.ink2 });
+      xLabel(ctx, w, h, C, `the ${ord.length} most likely points, largest first (halos on the plane show the same numbers)`, `the ${ord.length} most likely points`);
       hit = { kind: 'bars', ord, bw, b };
     }
     function sideKdist(ctx, w, h, C, r, b) {
@@ -830,7 +1016,8 @@
       PG.text(ctx, `ε = ${st.p.eps.toFixed(3)}: ${r.res.core.filter(Boolean).length} core points below the line`, b.x1 - 4, ye - 9, { C, size: 11, bold: true, align: 'right', halo: true, color: C.purple });
       const sel = insp.active();
       if (sel && sel.kind === 'pt' && r.rankOf[sel.id] != null) { const q = r.rankOf[sel.id]; ctx.beginPath(); ctx.arc(X0(q), Y0(kd[sel.id]), 6, 0, 7); ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.stroke(); }
-      PG.text(ctx, 'points, sorted by their distance to the k-th nearest point (the point itself counts) →', b.x1, h - 9, { C, size: 10.5, align: 'right', color: C.ink2 });
+      xTicks(ctx, b, 0, n, t => X0(t ? t - 1 : 0), C);
+      xLabel(ctx, w, h, C, 'points, sorted by their distance to the k-th nearest point (the point itself counts) →', 'points, sorted →');
       hit = { kind: 'kdist', X0, Y0, ymax, b, n };
     }
     function sideDendro(ctx, w, h, C, r, b) {
@@ -853,7 +1040,7 @@
       ctx.beginPath(); ctx.moveTo(b.x0, yc); ctx.lineTo(b.x1, yc); ctx.strokeStyle = C.purple; ctx.lineWidth = 2.4; ctx.setLineDash([7, 4]); ctx.stroke(); ctx.setLineDash([]);
       PG.text(ctx, `cut: ${r.cut} cluster${r.cut === 1 ? '' : 's'}`, b.x1 - 4, yc - 9, { C, size: 11, bold: true, align: 'right', halo: true, color: C.purple });
       if (sel && sel.kind === 'pt' && X[sel.id]) { const p = lay.x[sel.id]; ctx.beginPath(); ctx.moveTo(X0(p), b.y1 + 9); ctx.lineTo(X0(p) - 4, b.y1 + 15); ctx.lineTo(X0(p) + 4, b.y1 + 15); ctx.closePath(); ctx.fillStyle = C.ink; ctx.fill(); }
-      PG.text(ctx, 'merge height (linkage distance) ↑ · points in leaf order →', b.x1, h - 6, { C, size: 10, align: 'right', color: C.ink2 });
+      xLabel(ctx, w, h, C, 'merge height (linkage distance) ↑ · points in leaf order →', 'merge height ↑');
       hit = { kind: 'dendro', X0, Y0, hmax, b, n };
     }
     function sideShift(ctx, w, h, C, r, b) {
@@ -868,27 +1055,29 @@
       const yt = Y0(Math.log10(5e-4)); ctx.beginPath(); ctx.moveTo(b.x0, yt); ctx.lineTo(b.x1, yt); ctx.strokeStyle = C.ink2; ctx.setLineDash([3, 3]); ctx.lineWidth = 1; ctx.stroke(); ctx.setLineDash([]);
       PG.text(ctx, 'stop when every move < 5×10⁻⁴', b.x0 + 6, yt - 8, { C, size: 10.5, color: C.ink2 });
       if (tt > 0) { const x = X0(tt - 1); ctx.beginPath(); ctx.moveTo(x, b.y0); ctx.lineTo(x, b.y1); ctx.strokeStyle = C.purple; ctx.lineWidth = 1.5; ctx.stroke(); }
-      PG.text(ctx, `iterations → (${r.res.iters} in all)`, b.x1, h - 9, { C, size: 10.5, align: 'right', color: C.ink2 });
+      xTicks(ctx, b, 1, sh.length, t => X0(t - 1), C);
+      xLabel(ctx, w, h, C, `iterations → (${r.res.iters} in all)`);
     }
     function sideEmbed(ctx, w, h, C, r, b) {
       const k = r.emb.k, ax = k < 3 ? [0, Math.min(1, k - 1)] : st.p.ax.split('').map(Number), Y = r.emb.Y;
-      frame(ctx, w, h, C, `Where k-means runs: rows of the first ${k} eigenvectors, scaled to length 1`, `axes u${ax[0] + 1}, u${ax[1] + 1}`);
+      frame(ctx, w, h, C, [`Where k-means runs: rows of the first ${k} eigenvectors, scaled to length 1`, `Rows of the first ${k} eigenvectors`], `axes u${ax[0] + 1}, u${ax[1] + 1}`);
       if (!Y.length) return;
-      const bb = { x0: 10, x1: w * 0.68, y0: 24, y1: h - 10 }, s = Math.min(bb.x1 - bb.x0, bb.y1 - bb.y0) / 2.3, cx = (bb.x0 + bb.x1) / 2, cy = (bb.y0 + bb.y1) / 2;
+      const tight = w < 480, bb = { x0: 10, x1: w * (tight ? 0.54 : 0.66), y0: 24, y1: h - (tight ? 24 : 10) }, s = Math.min(bb.x1 - bb.x0, bb.y1 - bb.y0) / 2.3, cx = (bb.x0 + bb.x1) / 2, cy = (bb.y0 + bb.y1) / 2;
       const P2 = y => [cx + s * (y[ax[0]] || 0), cy - s * (y[ax[1]] || 0)];
       ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cx, cy, s, 0, 7); ctx.moveTo(cx - s * 1.1, cy); ctx.lineTo(cx + s * 1.1, cy); ctx.moveTo(cx, cy - s * 1.1); ctx.lineTo(cx, cy + s * 1.1); ctx.stroke();
       const l = labs.A, sel = insp.active();
       Y.forEach((y, i) => { const [px, py] = P2(y); ctx.beginPath(); ctx.arc(px, py, 3.2, 0, 7); ctx.fillStyle = l[i] >= 0 ? cc(l[i], C) : C.ink2; ctx.fill(); });
       r.km.C.forEach((c, j) => { const [px, py] = P2(c); crossAt(ctx, px, py, 7, cc(j, C), C); });
       if (sel && sel.kind === 'pt' && Y[sel.id]) { const [px, py] = P2(Y[sel.id]); ctx.beginPath(); ctx.arc(px, py, 8, 0, 7); ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.stroke(); }
-      if (k < 3) PG.text(ctx, k === 1 ? 'k = 1: a single axis' : 'k = 2: rows lie on the unit circle', bb.x0 + 4, h - 12, { C, size: 10.5, color: C.ink2 });
+      if (k < 3) PG.text(ctx, k === 1 ? 'k = 1: a single axis' : tight ? 'rows on the unit circle' : 'k = 2: rows lie on the unit circle', bb.x0 + 4, h - 12, { C, size: 11, color: C.ink2 });
       // eigenvalues of the normalized Laplacian: the first k are used; a gap after them means k clear clusters
-      const ev = r.emb.vals, ex0 = w * 0.72, ex1 = w - 12, ey0 = 44, ey1 = h - 30, bw2 = (ex1 - ex0) / Math.max(1, ev.length), emax = Math.max(1, ...ev);
-      PG.text(ctx, 'eigenvalues of L_sym', ex0, 32, { C, size: 10.5, bold: true, color: C.ink2 });
+      const ev = r.emb.vals, ex0 = w * (tight ? 0.62 : 0.7), ex1 = w - 14, ey0 = 58, ey1 = h - 42, bw2 = (ex1 - ex0) / Math.max(1, ev.length), emax = Math.max(0.02, ...ev);
+      PG.text(ctx, tight ? 'eigenvalues' : 'eigenvalues of L_sym, smallest first', ex0, 34, { C, size: 11, bold: true, color: C.ink2 });
+      PG.text(ctx, F(ev[ev.length - 1], 2), ex1, ey0 - 8 + (ey1 - ey0) * (1 - Math.max(0, ev[ev.length - 1]) / emax), { C, size: 11, align: 'right', color: C.ink2, mono: true });
       ctx.strokeStyle = C.line; ctx.beginPath(); ctx.moveTo(ex0, ey1); ctx.lineTo(ex1, ey1); ctx.stroke();
       ev.forEach((v, j) => { const hh = (ey1 - ey0) * Math.max(0, v) / emax; ctx.fillStyle = j < k ? C.teal : PG.rgba(C.ink2, 0.45); ctx.fillRect(ex0 + j * bw2 + 1, ey1 - Math.max(1.5, hh), Math.max(1, bw2 - 2), Math.max(1.5, hh)); });
-      PG.text(ctx, `λ₁ … λ${ev.length}`, ex0, ey1 + 11, { C, size: 10, color: C.ink2 });
-      PG.text(ctx, `gap λ${k + 1} − λ${k} = ${F((ev[k] != null ? ev[k] : NaN) - ev[k - 1], 3)}`, ex1, ey1 + 11, { C, size: 10, align: 'right', color: C.teal, bold: true });
+      PG.text(ctx, 'λ₁', ex0, ey1 + 11, { C, size: 11, color: C.ink2 }); PG.text(ctx, 'λ' + String(ev.length).replace(/\d/g, d => '₀₁₂₃₄₅₆₇₈₉'[d]), ex1, ey1 + 11, { C, size: 11, align: 'right', color: C.ink2 });
+      PG.text(ctx, `gap after λ${String(k).replace(/\d/g, d => '₀₁₂₃₄₅₆₇₈₉'[d])}: ${F((ev[k] != null ? ev[k] : NaN) - ev[k - 1], 3)}`, ex1, ey1 + 28, { C, size: 11, align: 'right', color: C.teal, bold: true });
       hit = { kind: 'embed', P2 };
     }
 
@@ -899,7 +1088,7 @@
     function addPoint(x) { if (X.length >= NMAX) return; X.push(x.slice()); Yt.push(null); SRC.push(-1); }
     function eraseAt(x) { for (let i = X.length - 1; i >= 0; i--) if (M.dist2(X[i], x) < 0.0036) { X.splice(i, 1); Yt.splice(i, 1); SRC.splice(i, 1); if (st.q === i) st.q = -1; else if (st.q > i) st.q--; } }
     function moveCenter(slot, j, x) {
-      const r = R[slot];
+      const r = R[slot]; st.touched = true;
       if (r.key === 'kmeans') { r.C[j] = x.slice(); r.prevC = null; if (r.C.length >= kEff()) { r.hist = []; r.histKind = []; r.labels = null; KM.assign(r, X); if (r.phase === 'done') r.phase = 'update'; } }
       else if (r.key === 'gmm') { if (r.G) { r.G.mu[j] = x.slice(); r.hist = []; METH.gmm.E(r); if (r.phase === 'done') r.phase = 'M'; } else r.means[j] = x.slice(); }
     }
@@ -1782,9 +1971,11 @@
     /* ---------- start ---------- */
     buildStage(); syncRail();
     newData(false);
-    const offR = PG.onResize(L.stage, () => { kdeCache = null; sideBySide(); drawAll(); }), offT = PG.onTheme(() => { kdeCache = null; drawAll(); renderMix(); });
+    const offR = PG.onResize(L.stage, () => { kdeCache = null; sideBySide(); holdHeight(); drawAll(); }), offT = PG.onTheme(() => { kdeCache = null; drawAll(); renderMix(); });
     api.about(`<h2>How to use this lab</h2>
-<ul><li><b>Pick a method.</b> Each one opens with its finished result. Press <b>Reset</b>, then <b>Step</b> or <b>Play</b>, to watch it happen: k-means and EM move in half-steps (you can also press "Assign points" / "Move centers" or "E-step" / "M-step" yourself), DBSCAN grows clusters one point at a time, agglomerative clustering merges one pair at a time, mean shift moves every point uphill, and spectral clustering runs k-means inside its eigenvector embedding.</li>
+<ul><li><b>Start with a scenario.</b> The bar above the lab holds eleven ready-made cases, from an unlucky start to a bad radius. Each has two to four versions. The small pictures beside the points show the result of every version, with its score: click one to open it. “Tutorial” opens the lesson that explains the idea, and “Free play” gives the lab back to you.</li>
+<li><b>Pick a method.</b> Each one opens with its finished result. Press <b>Reset</b>, then <b>Step</b> or <b>Play</b>, to watch it happen: k-means and EM move in half-steps (you can also press "Assign points" / "Move centers" or "E-step" / "M-step" yourself), DBSCAN grows clusters one point at a time, agglomerative clustering merges one pair at a time, mean shift moves every point uphill, and spectral clustering runs k-means inside its eigenvector embedding.</li>
+<li><b>See how well each point fits.</b> In Free play, the chart beside the plane is the silhouette plot: one bar per point, sorted inside its cluster. Long bars to the right fit well, bars to the left of 0 are closer to another cluster. Click a bar to find its point.</li>
 <li><b>Use the linked view</b> under the plane: the dendrogram (drag the cut line, hover a merge to ring its points), the k-distance plot (drag the ε line), the eigenvector embedding, the inertia or log-likelihood curve, or the elbow and silhouette chart for k-means (click a k).</li>
 <li><b>Inspect.</b> Hover or click any point, center or merge. The Inspector shows the rule and the numbers: distances to every center, responsibilities π N(x | μ, Σ) and their normalization, the ε-neighbor count, the linkage distance of the merge, the mean-shift step, or the eigenvector coordinates. Esc clears the pin.</li>
 <li><b>Edit the data.</b> Drag points or centers; choose Paint or Erase to add or remove points; "Place centers" lets you choose the starting centers yourself. Shapes can show the true groups, and the adjusted Rand index (ARI) scores a clustering against them (1 = identical, about 0 = chance).</li>
@@ -1792,8 +1983,10 @@
 <li><b>Modes</b> (the tabs above the lab). <b>Classic</b> is the lab described above. <b>Detective</b>: click a point and a block diagram shows why it sits in its cluster (its distances to every center, its responsibilities, the DBSCAN core test, the merges that grew its cluster, its mean-shift weights or its affinities), with the parts that add up and its silhouette. <b>Storyteller</b>: Replay or Step through the method one stage at a time; the block diagram lights the stage just done, with its real numbers, and the plane follows. <b>Showdown</b>: two methods on the same points, their contingency table, the adjusted Rand index worked out from pair counts, and the points they disagree on. <b>Guess first</b>: predict where a point ends up, whether DBSCAN makes it core, border or noise, how many modes mean shift finds, or whether two points share a cluster; the answer, the scores and the Inspector stay hidden until you answer, and the lab keeps your score.</li>
 <li><b>Your data.</b> Choose Iris flowers, Wine cultivars or Breast cancer diagnosis under Real data, or "Your data…" to open a CSV (comma-separated values) file of your own (or drop one on the plane). Pick two number columns, or let the lab take the first two principal components of many. A group column is optional: with one, the shapes show the true groups and the ARI scores the clusters against them. Your table stays in this browser; "Download CSV" saves the points with their clusters.</li></ul>
 <h2>Things to try</h2>
-<ul><li><b>Stretched blobs, k-means, k = 3, then Gaussian mixture.</b> Why does k-means cut across the cigars while the mixture follows them? Look at the Voronoi cells, then at the ellipses.</li>
-<li><b>Blobs, k-means with Random starting centers, k = 3.</b> Press "New seeds" several times and watch the inertia. Switch to k-means++, Reset, and Step through the seeding: where are the halos largest?</li>
+<ul><li><b>Scenario “No groups at all”.</b> Change k in the elbow chart. Is there a bend? Which method admits that there is nothing to find?</li>
+<li><b>Scenario “Dense and sparse”.</b> Drag the ε line and look for one radius that finds all three groups. What goes wrong first when you raise it, and what when you lower it?</li>
+<li><b>Stretched blobs, k-means, k = 3, then Gaussian mixture.</b> Why does k-means cut across the cigars while the mixture follows them? Look at the Voronoi cells, then at the ellipses.</li>
+<li><b>Blobs, k-means with Random starting centers, k = 3.</b> Press "New seeds" several times and watch the inertia. Then choose Best of 10 under Number of starts. Switch to k-means++, Reset, and Step through the seeding: where are the halos largest?</li>
 <li><b>Smiley, DBSCAN.</b> Drag the ε line in the k-distance plot from low to high. At which ε do the eyes and the mouth separate from the face, and when does everything merge into one cluster?</li>
 <li><b>Two moons, agglomerative, single versus Ward linkage, k = 2.</b> Which one follows the moons? Read the dendrogram heights, then click a point to see the merge distance worked out.</li>
 <li><b>Circles, spectral clustering, k = 2.</b> Lower γ until the rings mix. Watch the embedding and the eigenvalue gap: when the gap vanishes, the clustering fails.</li>
@@ -1801,7 +1994,7 @@
 <li><b>Gaussian mixture, Click to place</b> all K means inside one blob, set the covariance floor to 10⁻⁶ and step EM: watch the log-likelihood curve climb, never fall.</li></ul>
 <p>All the methods are written from scratch for this page and checked against scikit-learn, SciPy and NumPy: k-means centers and inertia, EM parameters and log-likelihoods, DBSCAN labels, merge heights for all four linkages, mean-shift fixed points, the Laplacian eigenvectors, silhouette scores and adjusted Rand indices all match. k-means++ here draws each seed once from D(x)² (scikit-learn also tries a few candidates and keeps the best).</p>
 <h2>What is simplified</h2>
-<p>All methods and scores use two numbers per point: two columns of a table, or its first two principal components. Groups that show only in other columns stay hidden. A table is cut to 400 random rows. Each method runs once from one start, and the lab does not keep the best of several runs. This matters most for the Gaussian mixture: on Stretched blobs with K = 3, the opening run finds the true groups, but 13 of the first 19 presses of New seeds end in a clearly worse fit. The elbow chart does keep the best of three runs, so its inertia can be lower than the tile.</p>
+<p>All methods and scores use two numbers per point: two columns of a table, or its first two principal components. Groups that show only in other columns stay hidden. A table is cut to 400 random rows. In Free play each method runs once from one start, unless you choose Best of 10 for k-means or the Gaussian mixture (scikit-learn also lets you choose the number of starts). One start matters most for the Gaussian mixture: on Stretched blobs with K = 3, the opening run finds the true groups, but 13 of the first 19 presses of New seeds end in a clearly worse fit. Spectral clustering always uses one start for its k-means step. The elbow chart does keep the best of three runs, so its inertia can be lower than the tile.</p>
 <p>The covariance floor is added after each M-step, so with a large floor the log-likelihood can fall a little. Mean shift uses a Gaussian kernel and scikit-learn a flat one, so the same bandwidth can give other clusters there.</p>
 <h2>References</h2>
 <ul><li>S. P. Lloyd, <a href="https://doi.org/10.1109/TIT.1982.1056489" target="_blank" rel="noopener">Least squares quantization in PCM</a>, IEEE Transactions on Information Theory, 1982. k-means.</li>
@@ -1813,6 +2006,6 @@
 <li>A. Y. Ng, M. I. Jordan and Y. Weiss, <a href="https://proceedings.neurips.cc/paper/2001/hash/801272ee79cfde7fa5960571fee36b9b-Abstract.html" target="_blank" rel="noopener">On spectral clustering: analysis and an algorithm</a>, Advances in Neural Information Processing Systems, 2001.</li>
 <li>L. Hubert and P. Arabie, <a href="https://doi.org/10.1007/BF01908075" target="_blank" rel="noopener">Comparing partitions</a>, Journal of Classification, 1985. The adjusted Rand index.</li>
 <li>P. J. Rousseeuw, <a href="https://doi.org/10.1016/0377-0427(87)90125-7" target="_blank" rel="noopener">Silhouettes: a graphical aid to the interpretation and validation of cluster analysis</a>, Journal of Computational and Applied Mathematics, 1987.</li></ul>`);
-    return { destroy() { offR(); offT(); stopStory(); offDrop(); modeBar.destroy(); runner.destroy(); insp.destroy(); cancelAnimationFrame(dsoon); clearTimeout(inspT); body.classList.remove('cu-lab'); } };
+    return { destroy() { offR(); offT(); stopStory(); offDrop(); clearTimeout(miniT); scBar.remove(); modeBar.destroy(); runner.destroy(); insp.destroy(); cancelAnimationFrame(dsoon); clearTimeout(inspT); body.classList.remove('cu-lab'); } };
   });
 })();

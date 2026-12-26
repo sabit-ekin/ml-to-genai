@@ -15,7 +15,8 @@
   const { rng, eigSym } = M;
 
   /* ---------- data sets ---------- */
-  const DATASETS = { roll: 'Swiss roll (3-D)', scurve: 'S-curve (3-D)', clusters3: 'Clusters (3-D)', clusters10: 'Clusters (10-D)', digits: 'Digits, 8 × 8 images (64-D)' };
+  const DATASETS = { roll: 'Swiss roll (3-D)', scurve: 'S-curve (3-D)', clusters3: 'Clusters (3-D)', clusters10: 'Clusters (10-D)', digits: 'Digits, 8 × 8 images (64-D)',
+    flat: 'Tilted flat sheet (10-D)', units: 'Plants in mixed units (5-D)', cloud: 'One cloud, no groups (10-D)', sizes: 'Wide and narrow group (10-D)', gaps: 'Two near, one far (10-D)' };
   // 5 x 7 glyphs of the digits 0-9
   const GLYPHS = [
     '01110 10001 10011 10101 11001 10001 01110', '00100 01100 10100 00100 00100 00100 11111',
@@ -83,6 +84,28 @@
       for (let c = 0; c < K; c++) C.push(Array.from({ length: 10 }, () => 3.2 * rc.normal()));
       for (let i = 0; i < n; i++) { const c = i % K; X.push(C[c].map(v => v + S[c] * r.normal())); labels.push(c); }
       return { name, X, d: 10, t: null, labels, K };
+    }
+    if (name === 'flat') {   // a flat sheet, 3 by 1, turned into ten dimensions, with a little noise
+      const rc = rng(41), ax = [0, 1].map(() => Array.from({ length: 10 }, () => rc.normal())), unit = v => { const l = Math.hypot(...v); return v.map(q => q / l); };
+      ax[0] = unit(ax[0]); const dp = ax[1].reduce((s, v, j) => s + v * ax[0][j], 0); ax[1] = unit(ax[1].map((v, j) => v - dp * ax[0][j]));
+      const t = [], sheet = [];
+      for (let i = 0; i < n; i++) { const u = r(), v = r(); t.push(u); sheet.push([12 * u, 4 * v]); X.push(ax[0].map((a, j) => 12 * u * a + 4 * v * ax[1][j] + 0.1 * r.normal())); }
+      return { name, X, d: 10, t, sheet, labels: null, K: 0 };
+    }
+    if (name === 'units') {   // the groups differ in three columns with small numbers; two columns with large numbers say nothing about them
+      const C = [[1.5, 0.4, 2.2], [4.2, 1.3, 2.9], [5.6, 2.1, 5.4]], S = [0.35, 0.18, 0.4], labels = [];
+      for (let i = 0; i < n; i++) { const c = i % 3; X.push(C[c].map((v, j) => v + S[j] * r.normal()).concat(620 + 90 * r.normal(), 240 + 55 * r.normal())); labels.push(c); }
+      return { name, X, d: 5, t: null, labels, K: 3, names: ['petal length (cm)', 'petal width (cm)', 'leaf width (cm)', 'height (mm)', 'soil water (g)'] };
+    }
+    if (name === 'cloud') {   // one Gaussian: no groups; the color is the rank of the first number
+      for (let i = 0; i < n; i++) X.push(Array.from({ length: 10 }, () => r.normal()));
+      const t = new Array(n); X.map((_, i) => i).sort((a, b) => X[a][0] - X[b][0]).forEach((i, q) => (t[i] = q / (n - 1)));
+      return { name, X, d: 10, t, labels: null, K: 0 };
+    }
+    if (name === 'sizes' || name === 'gaps') {   // groups on a line in ten dimensions: center on the line, spread
+      const G = name === 'sizes' ? [[-7, 0.4], [7, 2.4]] : [[0, 0.8], [8, 0.8], [40, 0.8]], dir = Array(10).fill(1 / Math.sqrt(10)), labels = [];
+      for (let i = 0; i < n; i++) { const c = i % G.length; X.push(dir.map(a => a * G[c][0] + G[c][1] * r.normal())); labels.push(c); }
+      return { name, X, d: 10, t: null, labels, K: G.length };
     }
     // digits
     const labels = [];
@@ -417,5 +440,139 @@
     return Object.keys(scores).filter(k => scores[k] >= best - t);
   }
 
-  return { DATASETS, makeData, rollAngle, view3, topTerms, pcaTerms, centerParts, mdsTerms, showdown, winners, rollArc, digitImage, GLYPHS, sqdist, sqManhattan, sqdist2, neighborOrder, knnLists, trustworthiness, neighborDiff, preservation, pca, lanczos, classicalMDS, knnGraph, componentsOf, connect, dijkstraAll, path, isomap, tsneP, tsneGrad, tsneKL, tsneInit, tsneStep, tsnePoint };
+  /* ---------- one run from the lab's settings, as dimred.js makes it (for the scenarios, the tutorial and the tests) ---------- */
+  const KT = 10, MAXIT = 1000, EXIT = 100;   // trustworthiness k, t-SNE iterations, early-exaggeration iterations
+  // every column with mean 0 and variance 1
+  function standardize(X) {
+    const n = X.length, d = X[0].length, mu = Array(d).fill(0), sd = Array(d).fill(0);
+    for (const x of X) for (let j = 0; j < d; j++) mu[j] += x[j] / n;
+    for (const x of X) for (let j = 0; j < d; j++) sd[j] += (x[j] - mu[j]) ** 2 / (n - 1);
+    return X.map(x => x.map((v, j) => (v - mu[j]) / (Math.sqrt(sd[j]) || 1)));
+  }
+  const startSeed = (seed, sr) => seed * 7 + 3 + 1009 * (sr || 0);   // start 0 is the one Reset repeats
+  // edges that jump between layers of a sheet: their ends are far apart on the flat sheet (known for the made-up sheets).
+  // Far = more than 2.5 times the edge's own length and more than 8% of the sheet's length, so noise is not counted
+  function shortcuts(sheet, adj) {
+    const out = []; if (!sheet) return out;
+    const s0 = sheet.map(q => q[0]), ext = Math.max(...s0) - Math.min(...s0);
+    adj.forEach((mp, i) => mp.forEach((w, j) => { if (j > i) { const s = Math.hypot(sheet[i][0] - sheet[j][0], sheet[i][1] - sheet[j][1]); if (s > 2.5 * w && s > 0.08 * ext) out.push([i, j]); } }));
+    return out;
+  }
+  // both scores of a map Y: trustworthiness (k = 10) and the share of the k nearest neighbors kept
+  function qualityOf(Y, ord, k) {
+    const n = Y.length, ek = knnLists(sqdist(Y), n, Math.max(KT, k)), okl = ek.map(l => l.slice(0, k));
+    return { trust: trustworthiness(ord.rank, n, ek.map(l => l.slice(0, KT)), KT), knn: okl, pres: preservation(ord.order.map(o => o.slice(0, k)), okl) };
+  }
+  // the data of a link: { D, D2, ord, pca } (X already standardized when std is on)
+  function dataOf(o) {
+    const D = makeData(o.d, { n: +o.n, noise: +o.noise, seed: +o.seed }); if (+o.std) D.X = standardize(D.X);
+    const D2 = sqdist(D.X); return { D, n: D.X.length, D2, ord: neighborOrder(D2, D.X.length), pca: pca(D.X) };
+  }
+  // flip each axis so it points the same way as the PCA axis (the sign of an eigenvector is arbitrary)
+  function align(Y, P) { for (let c = 0; c < 2; c++) { let s = 0; for (let i = 0; i < Y.length; i++) s += Y[i][c] * P[i][c]; if (s < 0) for (const y of Y) y[c] = -y[c]; } return Y; }
+  const pairsOf = Y => Array.from({ length: Y.length / 2 }, (_, i) => [Y[2 * i], Y[2 * i + 1]]);
+  // the map of a link in pieces: next(ms) works for about ms milliseconds and is true when the map is ready
+  function job(o, base) {
+    const B = base || dataOf(o), r = { B, m: o.m, Y: null }; let T = null;
+    const finish = Y => { r.Y = Y; r.q = qualityOf(Y, B.ord, +o.k || 10); return true; };
+    r.next = ms => {
+      if (r.Y) return true;
+      if (o.m === 'pca') return finish(B.pca.Y);
+      if (o.m === 'mds') { r.fit = classicalMDS(o.md === 'l1' ? sqManhattan(B.D.X) : B.D2, B.n, 2); return finish(align(r.fit.Y, B.pca.Y)); }
+      if (o.m === 'iso') { r.fit = isomap(B.D2, B.n, +o.ik); r.short = shortcuts(B.D.sheet, r.fit.adj); return finish(align(r.fit.Y, B.pca.Y)); }
+      const t0 = ms ? Date.now() : 0;
+      if (!T) { T = r.T = tsneP(B.D2, B.n, +o.perp); r.ts = tsneInit(B.n, { seed: startSeed(+o.seed, +o.sr), pca: o.init === 'pca' ? B.pca.Y : null }); }
+      while (r.ts.iter < MAXIT) { tsneStep(r.ts, T.P, { lr: +o.lr, exag: +o.ex, exagIters: EXIT }); if (ms && Date.now() - t0 >= ms) return false; }
+      return finish(pairsOf(r.ts.Y));
+    };
+    return r;
+  }
+  function fromLink(o, base) { const r = job(o, base); r.next(0); return r; }
+  // what a map says about groups. same: share of the 10 nearest map points from the point's own group;
+  // wide: root mean square distance to the group's center; gap: distances between the group centers
+  function groupFacts(Y, labels) {
+    const K = Math.max(...labels) + 1, mu = Array.from({ length: K }, () => Y[0].map(() => 0)), cnt = Array(K).fill(0);
+    Y.forEach((y, i) => { cnt[labels[i]]++; y.forEach((v, j) => (mu[labels[i]][j] += v)); }); mu.forEach((m, c) => m.forEach((_, j) => (m[j] /= cnt[c])));
+    const d2 = (a, b) => a.reduce((s, v, j) => s + (v - b[j]) ** 2, 0), wide = Array(K).fill(0); Y.forEach((y, i) => (wide[labels[i]] += d2(y, mu[labels[i]]) / cnt[labels[i]]));
+    const nb = knnLists(sqdist(Y), Y.length, KT); let same = 0; nb.forEach((l, i) => l.forEach(j => (same += labels[i] === labels[j] ? 1 : 0)));
+    return { same: same / (Y.length * KT), wide: wide.map(Math.sqrt), gap: (a, b) => Math.sqrt(d2(mu[a], mu[b])), mu };
+  }
+
+  /* ---------- scenarios: ready-made cases with a few versions each (the bar above the lab) ----------
+     d the data, set the settings all versions share, show what the result line says: kept (share of the 10 nearest
+     neighbors kept), same (share of map neighbors from the own group), var (variance kept), wide, gap */
+  const USES = { pca: ['rk'], mds: ['md'], iso: ['ik'], tsne: ['perp', 'lr', 'ex', 'init', 'sr'] };
+  const SCN_DEF = { n: 150, noise: 0.3, seed: 1, k: 10, ik: 8, perp: 30, lr: 100, ex: 12, init: 'random', rk: 2, md: 'l2', sr: 0, std: 0 };
+  const SCENARIOS = [
+    { key: 'roll', name: 'Rolled-up sheet', color: 'blue', notes: '5.7', d: 'roll', show: 'kept', set: { n: 300, noise: 0.2, ik: 6 },
+      watch: 'A flat sheet, rolled up in space. Which method can lay it flat again? The colors run along the sheet: on a good map they stay in order.',
+      variants: [{ key: 'pca', name: 'PCA', set: { m: 'pca' }, see: 'PCA only turns and flattens the cloud. The roll stays rolled up, and the two edges of the sheet land on top of each other.' },
+        { key: 'mds', name: 'Classical MDS', set: { m: 'mds' }, see: 'It keeps straight-line distances, and those cut through the air between the layers. The map is the same as with PCA.' },
+        { key: 'iso', name: 'Isomap', set: { m: 'iso' }, see: 'It measures distance along the sheet, so the sheet unrolls into a straight strip.' },
+        { key: 'tsne', name: 't-SNE', set: { m: 'tsne' }, see: 'It keeps the most neighbors of all four, but the strip comes out bent.' }] },
+    { key: 'flat', name: 'Flat after all', color: 'teal', notes: '5.6', d: 'flat', show: 'kept', set: {},
+      watch: 'Ten measurements per point, but the points lie on a flat sheet inside this space. Is a complicated method worth the trouble?',
+      variants: [{ key: 'pca', name: 'PCA', set: { m: 'pca' }, see: 'Two directions hold almost everything, and PCA finds them. It keeps the most neighbors, at once.' },
+        { key: 'iso', name: 'Isomap', set: { m: 'iso' }, see: 'Nearly the same map. The walk along the graph is a little longer than the straight line, so some neighbors change.' },
+        { key: 'tsne', name: 't-SNE', set: { m: 'tsne' }, see: 'It keeps fewer neighbors than PCA here, takes much longer, and its axes mean nothing.' }] },
+    { key: 'scale', name: 'Scale first', color: 'gold', notes: '5.6', d: 'units', show: 'same', set: { n: 200, m: 'pca' },
+      watch: 'Three kinds of plants, five measurements: some in centimeters, some in millimeters and grams. PCA looks for the largest numbers, whatever their unit.',
+      variants: [{ key: 'raw', name: 'As measured', set: { std: 0 }, see: 'Height in millimeters and water in grams have the largest numbers, so they fill the map. The three kinds are mixed.' },
+        { key: 'std', name: 'Standardized', set: { std: 1 }, see: 'Now every column has mean 0 and variance 1, so no unit decides alone. The three kinds come apart.' }] },
+    { key: 'dims', name: 'How many components?', color: 'green', notes: '5.6', d: 'digits', show: 'var', set: { n: 200, m: 'pca' },
+      watch: 'Each image has 64 numbers. PCA rebuilds it from only k of them. Compare the images in the small pictures, and the line in the chart at the bottom.',
+      variants: [{ key: 'k2', name: 'k = 2', set: { rk: 2 }, see: 'Two components are enough for a map, but the rebuilt digits are only blurs.' },
+        { key: 'k10', name: 'k = 10', set: { rk: 10 }, see: 'Most digits can be read again, from 10 numbers instead of 64.' },
+        { key: 'k30', name: 'k = 30', set: { rk: 30 }, see: 'Almost no difference to the original. The other 34 components are mostly noise.' }] },
+    { key: 'graph', name: 'Neighbors in the graph', color: 'purple', notes: '5.7', d: 'roll', show: 'kept', set: { n: 300, noise: 0.2, m: 'iso' },
+      watch: 'Isomap walks from neighbor to neighbor. How many neighbors should each point be linked to? Look at the net in the 3-D view.',
+      variants: [{ key: 'few', name: 'Too few: k = 3', set: { ik: 3 }, see: 'The net has holes, and it can even fall into pieces. The walks make detours, so the strip has gaps and fewer neighbors stay.' },
+        { key: 'good', name: 'Good: k = 6', set: { ik: 6 }, see: 'One net, and every link stays on the sheet. The strip is straight.' },
+        { key: 'many', name: 'Too many: k = 25', set: { ik: 25 }, see: 'Some links (red) jump to the next layer. These short circuits ruin the walks, and the sheet folds up.' }] },
+    { key: 'perp', name: 'Perplexity', color: 'orange', notes: '5.7', d: 'clusters10', show: 'kept', set: { m: 'tsne' },
+      watch: 'Five groups in ten dimensions. The perplexity says about how many neighbors each point counts. The same data can look very different.',
+      variants: [{ key: 'low', name: 'Too low: 2', set: { perp: 2 }, see: 'Every point holds on to two others, so the groups crumble into small clumps that mean nothing.' },
+        { key: 'mid', name: 'Good: 30', set: { perp: 30 }, see: 'About as many as the points of one group. Five groups, and the most neighbors kept.' },
+        { key: 'high', name: 'High: 45', set: { perp: 45 }, see: 'More neighbors than one group has points. The groups are still there, but fewer near neighbors stay.' }] },
+    { key: 'start', name: 'Another start', color: 'rose', notes: '5.7', d: 'clusters10', show: 'kept', set: { m: 'tsne', perp: 15 },
+      watch: 'Same data, same settings, another starting position. What stays the same on every map is worth believing. What moves is not.',
+      variants: [{ key: 'one', name: 'Random start 1', set: { sr: 0 }, see: 'Five groups. Remember which group lies next to which.' },
+        { key: 'two', name: 'Random start 2', set: { sr: 1 }, see: 'The same five groups, but in other places. The place of a group on the map means little.' },
+        { key: 'pca', name: 'Start from PCA', set: { init: 'pca' }, see: 'The start is no longer random, so the map is the same each time. It is still only one of many possible maps.' }] },
+    { key: 'cloud', name: 'No groups at all', color: 'slate', notes: '5.7', d: 'cloud', show: 'kept', set: {},
+      watch: 'One round cloud in ten dimensions, with no groups in it. Would you see groups on the map?',
+      variants: [{ key: 'pca', name: 'PCA', set: { m: 'pca' }, see: 'One cloud. That is the honest answer, although a flat picture cannot keep ten dimensions.' },
+        { key: 'low', name: 't-SNE, perp. 3', set: { m: 'tsne', perp: 3 }, see: 'Small clumps and chains appear. They are made by the low perplexity, not by the data.' },
+        { key: 'mid', name: 't-SNE, perp. 30', set: { m: 'tsne', perp: 30 }, see: 'The clumps are gone. Always try more than one perplexity before you report a group.' }] },
+    { key: 'sizes', name: 'Size means little', color: 'gold', notes: '5.7', d: 'sizes', show: 'wide', set: { n: 200 },
+      watch: 'In the data one group is six times as wide as the other. Can you see that on the map? The result says how many times as wide the wide group looks.',
+      variants: [{ key: 'pca', name: 'PCA', set: { m: 'pca' }, see: 'The widths are kept: a narrow group and a wide one.' },
+        { key: 'tsne', name: 't-SNE', set: { m: 'tsne' }, see: 'Both groups look equally wide. t-SNE gives every point its own ruler: short where points are dense, long where they are sparse.' }] },
+    { key: 'gaps', name: 'Gaps mean little', color: 'purple', notes: '5.7', d: 'gaps', show: 'gap', set: {},
+      watch: 'Three groups on a line. The gap from the second to the third is four times the gap from the first to the second. The result says how many times as large it is on the map.',
+      variants: [{ key: 'pca', name: 'PCA', set: { m: 'pca' }, see: 'The third group is far away, as in the data: about four times as far.' },
+        { key: 'low', name: 't-SNE, perp. 10', set: { m: 'tsne', perp: 10 }, see: 'All gaps look about the same. You cannot tell which group is the far one.' },
+        { key: 'high', name: 't-SNE, perp. 45', set: { m: 'tsne', perp: 45 }, see: 'A higher perplexity looks further, so the far group moves out a little. It is still much too close.' }] }
+  ];
+  const scenario = key => SCENARIOS.find(s => s.key === key);
+  // all link settings of version i
+  const scenarioSet = (s, i) => Object.assign({ d: s.d }, SCN_DEF, s.set, s.variants[i || 0].set);
+  // the run of version i, shared by the lab and the tutorial, so that each is computed once. next(ms) works on it for ms milliseconds
+  const RUNS = {}, BASES = {};
+  function version(key, i) {
+    const o = scenarioSet(scenario(key), i), b = [o.d, o.n, o.noise, o.seed, o.std].join(), id = [b, o.m, o.k, ...USES[o.m].filter(q => q !== 'rk').map(q => o[q])].join();
+    if (!RUNS[id]) { let j = null; const start = () => j || (j = job(o, BASES[b] || (BASES[b] = dataOf(o)))); RUNS[id] = { get run() { const q = start(); q.next(0); return q; }, get part() { return start(); }, next: ms => start().next(ms), get done() { return !!j && !!j.Y; } }; }
+    return RUNS[id];
+  }
+  // the result line of a version (16 characters at most)
+  function scnResult(s, r, rk) {
+    const g = () => groupFacts(r.Y, r.B.D.labels);
+    if (s.show === 'var') return (100 * r.B.pca.ratio.slice(0, rk).reduce((a, b) => a + b, 0)).toFixed(0) + '% of variance';
+    if (s.show === 'same') return 'same kind ' + (100 * g().same).toFixed(0) + '%';
+    if (s.show === 'wide') { const w = g().wide; return (w[1] / w[0]).toFixed(1) + '× as wide'; }
+    if (s.show === 'gap') { const f = g(); return 'far gap ' + (f.gap(1, 2) / f.gap(0, 1)).toFixed(1) + '×'; }
+    return 'kept ' + (100 * r.q.pres).toFixed(0) + '%';
+  }
+
+  return { USES, SCN_DEF, SCENARIOS, scenario, scenarioSet, scnResult, version, KT, MAXIT, EXIT, standardize, startSeed, shortcuts, qualityOf, dataOf, align, pairsOf, job, fromLink, groupFacts, DATASETS, makeData, rollAngle, view3, topTerms, pcaTerms, centerParts, mdsTerms, showdown, winners, rollArc, digitImage, GLYPHS, sqdist, sqManhattan, sqdist2, neighborOrder, knnLists, trustworthiness, neighborDiff, preservation, pca, lanczos, classicalMDS, knnGraph, componentsOf, connect, dijkstraAll, path, isomap, tsneP, tsneGrad, tsneKL, tsneInit, tsneStep, tsnePoint };
 });

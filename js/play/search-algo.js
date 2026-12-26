@@ -179,7 +179,7 @@
         if (S.G[v.s] === Infinity) { S.G[v.s] = d[side][v.s]; S.parent[v.s] = u; }
       }
       S.meet = meet; S.best = best; S.side = side;
-      S.maxCells = Math.max(S.maxCells, S.inFrontier().size);
+      S.maxCells = Math.max(S.maxCells, S.info[u].cellsAfter = S.inFrontier().size);
       return true;
     };
     return S;
@@ -406,5 +406,110 @@
     return { st, cur };
   }
 
-  return { SQ2, DIR4, DIR8, TERRAIN, neighbors, HEUR, hval, admissible, heap, ALGOS, create, run, costToGo, pathCost, slots, rank, peek, chain, costParts, compare, blank, placeEnds, mazeDFS, obstacles, rooms, field, terrain, GENS, generate, tree, minimaxValue, childOrder, alphabeta, replay };
+  /* ---------- the lab from its link parameters, and the scenarios ---------- */
+  const SIZES = { s: [21, 13], m: [31, 19], l: [41, 25] };
+  const TREES = { rn: [3, 2, 'Textbook 3 × 2 (Russell & Norvig)'], b2d3: [2, 3, 'Binary, depth 3'], b2d4: [2, 4, 'Binary, depth 4'], b3d3: [3, 3, 'Three-way, depth 3'] };
+  const RN = [3, 12, 8, 2, 4, 6, 14, 5, 2];
+  const randomLeaves = (key, seed) => { const [b, d] = TREES[key], r = M.rng(seed * 101 + 7); return Array.from({ length: Math.pow(b, d) }, () => Math.round(r() * 20)); };
+  // a maze as a link writes it: WxH~cells~start~goal, with x wall, m mud, w water, . open ground
+  const encodeGrid = g => `${g.W}x${g.H}~${g.cost.map(c => (c === 0 ? 'x' : c === 5 ? 'm' : c === 10 ? 'w' : '.')).join('')}~${g.start}~${g.goal}`;
+  function decodeGrid(s) {
+    try {
+      const [wh, cells, a, b] = s.split('~'), [W, H] = wh.split('x').map(Number);
+      if (!(W > 2 && H > 2 && W <= 60 && H <= 40 && cells.length === W * H)) return null;
+      const g = blank(W, H); g.cost = [...cells].map(ch => (ch === 'x' || ch === '#' ? 0 : ch === 'm' ? 5 : ch === 'w' ? 10 : 1)); g.start = +a; g.goal = +b;
+      if (!(g.start >= 0 && g.start < W * H && g.goal >= 0 && g.goal < W * H)) placeEnds(g);
+      return g;
+    } catch (e) { return null; }
+  }
+  // the maze of a set of link parameters: a drawn one (g), or the generator's
+  function gridOf(o) {
+    let g = o.g ? decodeGrid(o.g) : null;
+    if (!g) { const [W, H] = SIZES[o.size]; g = generate(o.gen, W, H, +o.seed); if (+o.terr && o.gen !== 'field') terrain(g, +o.seed, Math.round(W * H / 80)); }
+    g.diag = !!+o.diag; return g;
+  }
+  const SMALL = '10x6~' + '..........' + '..mmm.....' + '..mmm.....' + '......xxxx' + '.......m..' + '...x......' + '~20~49';   // the maze of the tutorial
+  const OPEN = '31x19~' + '.'.repeat(31 * 19) + '~' + (9 * 31 + 7) + '~' + (9 * 31 + 23);   // an open field, the start and the goal 16 moves apart
+  const SCN_DEF = {
+    path: { mode: 'path', gen: 'empty', size: 's', seed: 1, diag: 0, terr: 0, algo: 'bfs', h: 'manhattan', w: 1 },
+    game: { mode: 'game', tr: 'rn', gm: 'ab', ord: 'given', lv: RN.join(',') }
+  };
+  /* watch: what to look at; see: what each version shows (tested in test_search.py). show: the number in the result line.
+     fresh: "New maze" (or "Random leaves") keeps the scenario and gives every version the new one, so its texts must hold for any of them */
+  const SCENARIOS = [
+    { key: 'depth', name: 'Wide or deep', color: 'teal', mode: 'path', show: 'moves', set: { g: SMALL },
+      watch: 'One small maze, two waiting lines. Breadth-first search takes the cell that has waited longest, depth-first search the newest one. Which one finds the shorter way?',
+      variants: [{ key: 'bfs', name: 'Breadth-first', set: { algo: 'bfs' }, see: 'It spreads in rings around the start. When it takes the goal, no other path has fewer moves.' },
+        { key: 'dfs', name: 'Depth-first', set: { algo: 'dfs' }, see: 'It follows one trail. Here it needs fewer cells, but its path wanders: more than twice as many moves.' }] },
+    { key: 'ends', name: 'From both ends', color: 'green', mode: 'path', show: 'cells', set: { g: OPEN },
+      watch: 'An open field. A search that reaches twice as far covers about four times as many cells. So what if two searches start at the two ends and meet?',
+      variants: [{ key: 'one', name: 'From the start', set: { algo: 'bfs' }, see: 'Breadth-first search grows one area until it reaches the goal.' },
+        { key: 'two', name: 'From both ends', set: { algo: 'bibfs' }, see: 'Two smaller areas meet halfway. The path is just as short, with about a third fewer cells.' }] },
+    { key: 'mud', name: 'Mud has a price', color: 'gold', mode: 'path', show: 'cost', set: { g: SMALL },
+      watch: 'Open ground costs 1 and the dotted mud costs 5. One search counts the moves, the other counts what they cost.',
+      variants: [{ key: 'moves', name: 'Count moves', set: { algo: 'bfs' }, see: 'Breadth-first search finds the fewest moves, straight through the mud. That costs more than twice as much as needed.' },
+        { key: 'costs', name: 'Count costs', set: { algo: 'ucs' }, see: 'Uniform-cost search takes the cheapest cell first. It walks two moves more around the mud and pays less than half.' }] },
+    { key: 'trap', name: 'Greedy or careful', color: 'rose', mode: 'path', show: 'both', set: { g: SMALL },
+      watch: 'The same maze. What should decide which cell goes next: the cost so far, the estimated distance to the goal, or both?',
+      variants: [{ key: 'g', name: 'Cost so far', set: { algo: 'ucs' }, see: 'Uniform-cost search finds the cheapest path, but it looks in every direction: here it expands the whole maze.' },
+        { key: 'h', name: 'Distance left', set: { algo: 'greedy' }, see: 'Greedy search runs at the goal: few cells, but through the mud and into a dead end above the wall. Its path costs more than twice as much.' },
+        { key: 'f', name: 'Both: A*', set: { algo: 'astar' }, see: 'A* adds the two numbers. It finds the cheapest path with less than half of the cells.' }] },
+    { key: 'hint', name: 'A better estimate', color: 'blue', mode: 'path', show: 'cells', fresh: 1, set: { gen: 'rooms', size: 'm', seed: 3, algo: 'astar' },
+      watch: 'Rooms with doors, and A* with three estimates of the distance left. None of them is ever too high. Press “New maze” to try other rooms.',
+      variants: [{ key: 'zero', name: 'No estimate', set: { h: 'zero' }, see: 'Always zero. A* now works like uniform-cost search and looks at most of the maze.' },
+        { key: 'cheb', name: 'Longer side only', set: { h: 'chebyshev' }, see: 'Chebyshev counts the columns or the rows, whichever is more. That is often too low, but it already saves work.' },
+        { key: 'man', name: 'Both sides', set: { h: 'manhattan' }, see: 'Manhattan adds the columns and the rows: the highest of the three. The path costs the same, with the fewest cells.' }] },
+    { key: 'walls', name: 'When it hardly helps', color: 'purple', mode: 'path', show: 'share', set: { size: 'm', seed: 2, algo: 'astar' },
+      watch: 'A* with the same estimate on three maps. The result compares its cells with uniform-cost search, which uses no estimate.',
+      variants: [{ key: 'open', name: 'Open field', set: { gen: 'empty' }, see: 'Nothing is in the way, so the estimate is exactly right. A* walks straight to the goal.' },
+        { key: 'rooms', name: 'Rooms', set: { gen: 'rooms' }, see: 'A door can be on the wrong side of a room. The true way is longer than the estimate, and some rooms are searched for nothing.' },
+        { key: 'maze', name: 'Corridors', set: { gen: 'maze' }, see: 'The way winds back and forth, so the estimate says little. A* searches most of the maze.' }] },
+    { key: 'high', name: 'Estimate too high', color: 'orange', mode: 'path', show: 'over', fresh: 1, set: { gen: 'obstacles', size: 'm', seed: 6, diag: 1, algo: 'astar' },
+      watch: 'Now diagonal moves are allowed, and one costs √2, about 1.41. Manhattan counts such a step as 2, so it can say too much.',
+      variants: [{ key: 'zero', name: 'No estimate', set: { h: 'zero' }, see: 'The cheapest path, after a lot of work.' },
+        { key: 'oct', name: 'Octile', set: { h: 'octile' }, see: 'Made for diagonal moves and never too high. The cheapest path again, with fewer cells.' },
+        { key: 'man', name: 'Manhattan', set: { h: 'manhattan' }, see: 'Fewer cells still, but the promise is gone: the path can cost more than the cheapest one. The result shows how much more.' }] },
+    { key: 'hurry', name: 'In a hurry', color: 'slate', mode: 'path', show: 'cost', fresh: 1, set: { gen: 'field', size: 'm', seed: 3, algo: 'astar' },
+      watch: 'A lake, and A* that multiplies its estimate by a weight w. A larger weight trusts the estimate more and the cost so far less.',
+      variants: [{ key: 'w1', name: 'w = 1', set: { w: 1 }, see: 'Plain A*: it walks around the lake on the cheapest path.' },
+        { key: 'w2', name: 'w = 2', set: { w: 2 }, see: 'Fewer cells, and the path is as cheap as before or nearly so.' },
+        { key: 'w5', name: 'w = 5', set: { w: 5 }, see: 'Now it wades through the mud along the shore, and the path costs at least twice as much. The promise still holds: never more than 5 times the cheapest.' }] },
+    { key: 'game', name: 'Skip what cannot matter', color: 'orange', mode: 'game', show: 'leaves', fresh: 1, set: {},
+      watch: 'A small game: you (MAX) want a high score, your opponent (MIN) a low one. Both searches look for your best move in the same tree.',
+      variants: [{ key: 'mm', name: 'Minimax', set: { gm: 'mm' }, see: 'It reads every leaf, one after the other.' },
+        { key: 'ab', name: 'Alpha-beta', set: { gm: 'ab' }, see: 'It leaves a branch as soon as the branch cannot beat what you already have. The answer stays the same.' }] },
+    { key: 'order', name: 'Good moves first', color: 'green', mode: 'game', show: 'leaves', fresh: 1, set: { tr: 'b3d3', lv: randomLeaves('b3d3', 3).join(',') },
+      watch: 'Three moves per turn, three turns, 27 leaves. Alpha-beta looks at the moves in a different order each time. The answer is always the same.',
+      variants: [{ key: 'best', name: 'Best first', set: { ord: 'best' }, see: 'A strong move sets a high bar early, so more than half of the leaves are skipped.' },
+        { key: 'given', name: 'As drawn', set: { ord: 'given' }, see: 'Some good moves come late, so fewer leaves are skipped.' },
+        { key: 'worst', name: 'Worst first', set: { ord: 'worst' }, see: 'The bar rises only at the end. Every leaf is read, or nearly every one.' }] }
+  ];
+  const scenario = key => SCENARIOS.find(s => s.key === key) || null;
+  const scenarioSet = (s, i) => Object.assign({}, SCN_DEF[s.mode], s.set, s.variants[i || 0].set);
+  // the settings that count: a search without an estimate does not care which one is chosen, and only A* has a weight
+  const usesOf = o => (o.mode === 'game' ? ['mode', 'tr', 'gm', 'ord', 'lv'] : ['mode', 'diag', 'algo'].concat(o.g ? ['g'] : o.gen === 'empty' && !+o.terr ? ['gen', 'size', 'terr'] : ['gen', 'size', 'seed', 'terr'], o.algo === 'astar' ? ['h', 'w'] : o.algo === 'greedy' ? ['h'] : []));
+  // one version, not run yet: step it with stepRun. path: { o, g, S, opt, ref } (opt: the cheapest cost, ref: cells of uniform-cost search)
+  function makeRun(o, g0) {
+    if (o.mode === 'game') { const [b, d] = TREES[o.tr], T = tree(b, d, String(o.lv).split(',').map(Number)); return { o, T, AB: alphabeta(T, { prune: o.gm === 'ab', order: o.ord }), k: 0 }; }
+    const g = g0 || gridOf(o), u = run(g, 'ucs', {});
+    return { o, g, S: create(g, o.algo, { h: o.h, w: +o.w }), opt: u.found ? u.cost : NaN, ref: u.expanded };
+  }
+  const stepRun = R => (R.T ? (R.k < R.AB.events.length ? ++R.k < R.AB.events.length : false) : R.S.step());
+  const runDone = R => (R.T ? R.k >= R.AB.events.length : R.S.done), runNew = R => (R.T ? R.k === 0 : !R.S.done && R.S.expanded === 0);
+  function finishRun(R) { if (R.T) R.k = R.AB.events.length; else { let i = 0; while (R.S.step() && i++ < 1e6); } return R; }
+  const fromLink = o => finishRun(makeRun(o));
+  const leavesRead = R => (R.k >= R.AB.events.length ? R.AB.visitedLeaves.length : R.AB.events.slice(0, R.k).filter(e => e.type === 'leaf').length);
+  const num = v => (Math.abs(v - Math.round(v)) < 1e-9 ? String(Math.round(v)) : v.toFixed(1));
+  // the short line under a version
+  function scnResult(s, R) {
+    if (!R || runNew(R)) return 'not run yet';
+    if (R.T) return runDone(R) ? `${leavesRead(R)} of ${R.T.leaves.length} leaves` : `${leavesRead(R)} leaves …`;
+    const S = R.S; if (!S.done) return `${S.expanded} cells …`;
+    if (!S.found) return 'no path';
+    return s.show === 'moves' ? `${S.path.length - 1} moves` : s.show === 'cells' ? `${S.expanded} cells` : s.show === 'share' ? `${S.expanded} of ${R.ref} cells`
+      : s.show === 'over' ? `cost ${num(S.cost)}${S.cost > R.opt + 1e-9 ? ` (+${num(S.cost - R.opt)})` : ''}` : s.show === 'both' ? `${S.expanded} cells, cost ${num(S.cost)}` : `cost ${num(S.cost)}`;
+  }
+
+  return { SQ2, DIR4, DIR8, TERRAIN, neighbors, HEUR, hval, admissible, heap, ALGOS, create, run, costToGo, pathCost, slots, rank, peek, chain, costParts, compare, blank, placeEnds, mazeDFS, obstacles, rooms, field, terrain, GENS, generate, tree, minimaxValue, childOrder, alphabeta, replay,
+    SIZES, TREES, RN, SMALL, randomLeaves, encodeGrid, decodeGrid, gridOf, SCN_DEF, SCENARIOS, scenario, scenarioSet, usesOf, makeRun, stepRun, runDone, runNew, finishRun, fromLink, leavesRead, scnResult };
 });
