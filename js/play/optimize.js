@@ -1,6 +1,8 @@
 /* Optimizer arena (#play-optimize): seven optimizers race on famous loss surfaces, on a contour map or a
    rotatable 3-D surface, with a loss chart and a leaderboard. Click any step to see its update with the numbers;
    hover the map to read the gradient and curvature there. Paths come from optimize-algo.js (tested in node).
+   Scenarios (link parameters sn, sv): ready-made cases from optimize-algo.js; every version is computed at once, so the
+   small pictures, the loss chart and the bar follow the same step and can be compared.
    Modes (tab bar, link parameter mx): Classic (the race), Inside the update (one update as a block diagram with its
    numbers, and the parts that add up to the step), Step by step (the same update box by box), Guess the winner. */
 (function () {
@@ -8,7 +10,7 @@
   const M = window.PGM, A = window.PGA.optimize, T = PG.tex, F = PG.fmt, esc = PG.esc;
   const KEYS = ['gd', 'momentum', 'nesterov', 'adagrad', 'rmsprop', 'adam', 'newton'];
   const COLOR = { gd: 'slate', momentum: 'blue', nesterov: 'purple', adagrad: 'green', rmsprop: 'orange', adam: 'rose', newton: 'gold' };
-  const NOISE = { bowl: 1, rosenbrock: 20, beale: 5, himmelblau: 20, saddle: 0.5, rastrigin: 20, linreg: 0 };
+  const NOISE = A.NOISE, DASH = [[], [8, 4], [2, 4], [10, 3, 2, 3]];   // DASH: a line pattern per version, so color is not the only sign
   const RULE = {
     gd: '\\theta_k=\\theta_{k-1}-\\eta\\,g_k',
     momentum: 'v_k=\\mu v_{k-1}+g_k,\\quad \\theta_k=\\theta_{k-1}-\\eta\\,v_k',
@@ -54,13 +56,14 @@
       surf: A.SURF[P.s] ? P.s : 'bowl', kappa: +P.kappa || 10, theta: P.theta != null ? +P.theta : 0.5,
       N: +P.n || 150, t: 0, view: P.view === '3d' ? '3d' : '2d', noise: +P.noise || 0, batch: +P.batch || 8,
       on: new Set((P.on || 'gd,momentum,rmsprop,adam').split(',').filter(k => KEYS.includes(k))),
-      lr: {}, mu: P.mu != null ? +P.mu : 0.9, b1: P.b1 != null ? +P.b1 : 0.9, b2: P.b2 != null ? +P.b2 : 0.999, rho: P.rho != null ? +P.rho : 0.9,
+      lr: {}, mu: P.mu != null ? +P.mu : 0.9, b1: P.b1 != null ? +P.b1 : 0.9, b2: P.b2 != null ? +P.b2 : 0.999, rho: P.rho != null ? +P.rho : 0.9, sd: +P.sd || 7,
+      scn: A.scenario(P.sn) ? P.sn : null, sv: -1,   // the scenario and the version shown (−1: changed by hand)
       start: P.x0 != null && P.y0 != null ? [+P.x0, +P.y0] : null, yaw: -0.7, pitch: 0.95,
       // the mode, the optimizer looked inside (io), the box reached in Step by step (rev), the guess and the score
       mx: MODES.some(m => m[0] === P.mx) ? P.mx : 'classic', io: KEYS.includes(P.io) ? P.io : null, rev: -1, guess: null, score: [0, 0]
     };
     let S = A.surface(st.surf, { kappa: st.kappa, theta: st.theta }), paths = {}, fmin = 0, field = null, dragStart = false, rot = null;
-    let gen = 0, anMemo = null, panelSig = '', storyT = 0;   // gen: bumped whenever the paths are recomputed
+    let gen = 0, anMemo = null, panelSig = '', storyT = 0, vers = null, strip = null;   // gen: bumped whenever the paths are recomputed
 
     /* ---------- layout ---------- */
     const L = PG.layout(body);
@@ -74,7 +77,8 @@
         + '.op-hint{color:var(--ink-2);margin:0 0 .5em;line-height:1.45}.op-who{display:flex;flex-wrap:wrap;gap:.3em;margin:.1em 0 .45em}.op-who .btn{font-size:.85em;padding:.25em .7em}.op-who .btn[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c);background:color-mix(in srgb,var(--c) 14%,var(--surface))}'
         + '.op-bar{display:flex;gap:.4em;align-items:center;flex-wrap:wrap;margin:.1em 0 .5em;font-size:.9em;color:var(--ink-2)}.op-wf .pg-n rect{fill:color-mix(in srgb,var(--c) 42%,var(--surface))}.op-wf .pg-n.on rect{fill:color-mix(in srgb,var(--c) 72%,var(--surface))}.op-wrow{cursor:pointer}.op-dim{opacity:.22}'
         + '.op-gbox{min-height:20em}.op-gbox .pg-verdict{min-height:4.6em}.op-rank{width:100%;border-collapse:collapse;font-size:.92em}.op-rank th{text-align:left;color:var(--ink-2);font-weight:700;padding:.2em .35em;vertical-align:bottom}.op-rank td{padding:.2em .35em;border-top:1px solid var(--line);white-space:nowrap}.op-rank td.n{font-family:var(--mono)}.op-empty{color:var(--ink-2);padding:2em 1em;text-align:center}'
-        + '@media (max-width:760px){.pg-stage.op-stage,.pg-stage.op-stage.op-mix{grid-template-rows:auto}.op-left,.op-mix .op-left{grid-template-rows:auto auto}.pg-stage.op-stage .op-map{min-height:72vw}.op-side{grid-template-columns:1fr}.op-side .pg-cv{min-height:50vw}.op-gbox{min-height:27em}}';
+        + '.op-draw{margin-top:.5em}.op-scn .op-left{grid-template-rows:minmax(0,1fr) 16em}.op-scn .op-board{display:none}.op-scn .op-side{grid-template-columns:minmax(0,1fr) minmax(0,1.75fr)}.op-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.45em;min-width:0;min-height:0}.op-strip[data-n="4"]{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}.op-strip .pg-cv{cursor:pointer;min-height:0;border-bottom:4px solid var(--vc)}.op-strip .pg-cv.on{border-color:var(--vc);box-shadow:0 0 0 1px var(--vc)}'
+        + '@media (max-width:760px){.op-scn .op-left{grid-template-rows:auto auto}.op-scn .op-side{grid-template-columns:minmax(0,1fr)}.pg-stage.op-scn .op-strip .pg-cv{min-height:0;height:13em}.pg-stage.op-scn .op-strip[data-n="4"] .pg-cv{height:6.3em}.op-scn .op-strip{order:-1}.pg-lab.pg-grow .op-scn ~ .pg-insp{min-height:28em}.pg-stage.op-stage,.pg-stage.op-stage.op-mix{grid-template-rows:auto}.op-left,.op-mix .op-left{grid-template-rows:auto auto}.pg-stage.op-stage .op-map{min-height:72vw}.op-side{grid-template-columns:1fr}.op-side .pg-cv{min-height:50vw}.op-gbox{min-height:27em}}';
       document.head.appendChild(s);
     }
     const left = PG.el(L.stage, 'div', 'op-left');
@@ -82,13 +86,53 @@
     const side = PG.el(left, 'div', 'op-side');
     const chart = PG.canvas(side, { label: 'Loss against step for each optimizer', caption: 'Loss above the minimum, log scale' });
     const board = PG.el(side, 'div', 'op-board');
+    const modeBar = PG.modes(body, MODES, st.mx, v => setMode(v));
+
+    /* ---------- scenarios ---------- */
+    const curS = () => (st.scn ? A.scenario(st.scn) : null), scnOn = () => !!st.scn && st.mx === 'classic';
+    // the color of an optimizer: its own, or in a scenario the color of the version shown
+    const colOf = k => (st.scn && st.sv >= 0 && st.on.has(k) ? PG.SCN_COL[st.sv] : COLOR[k]);
+    const scBar = PG.scenarios(body, {
+      list: A.SCENARIOS, state: () => ({ key: st.scn, v: st.sv }), pick: applyScen, leave: () => { leaveScen(); rebuild(); },
+      free: ['Every setting is yours: race several optimizers at once. Or pick a scenario: it sets up one idea, with three or four versions to compare.', 'Changing a setting later never breaks anything: click the scenario again to get it back.']
+    });
+    // every version of the open scenario, run to the end (instant); a new random draw gives all of them the same new seed
+    function versions() { const S0 = curS(); if (!S0) return null; const id = st.scn + '|' + st.sd; if (!vers || vers.id !== id) vers = { id, R: S0.variants.map((_, i) => A.fromLink(Object.assign({}, A.scenarioSet(S0, i), S0.fresh ? { sd: st.sd } : {}))) }; return vers.R; }
+    function leaveScen() { st.scn = null; st.sv = -1; vers = null; gSx.style.minHeight = ''; }
+    // versions on different surfaces have different sliders: keep the room of the tallest, so nothing moves
+    function reserve(S0) {
+      gSx.style.minHeight = ''; const own = st.surf, all = [...new Set(S0.variants.map((_, i) => A.full(A.scenarioSet(S0, i)).s))]; if (all.length < 2) return;
+      const h = Math.max(...all.map(k => { st.surf = k; buildSurfaceControls(); return gSx.offsetHeight; })); st.surf = own; buildSurfaceControls(); gSx.style.minHeight = h + 'px';
+    }
+    function applyScen(key, i) {
+      const S0 = A.scenario(key); if (!S0) return;
+      const same = st.scn === key, t = st.t, at0 = same && t < st.N, o = A.scenarioSet(S0, i), q = A.full(o);
+      insp.hover(null); insp.pin(null); if (!same) { run.stop(); st.sd = 7; }
+      if (st.mx === 'guess') { st.mx = 'classic'; modeBar.set('classic'); grow.stick(true); }
+      Object.assign(st, { scn: key, sv: i, surf: q.s, N: q.n, on: new Set(q.on.split(',')), start: [q.x0, q.y0], noise: +q.noise || 0, batch: q.batch || st.batch, mu: q.mu === '' ? 0.9 : q.mu, b1: 0.9, b2: 0.999, rho: 0.9 });
+      if (q.kappa !== '') { st.kappa = q.kappa; st.theta = q.theta; }
+      selS.set(st.surf, true); sMu.set(st.mu, true); sB1.set(st.b1, true); sB2.set(st.b2, true); sRho.set(st.rho, true); sN.set(st.N, true);
+      buildSurfaceControls(); reserve(S0); q.rates.split(',').forEach(u => { const [k, v] = u.split(':'); if (+v !== S.lrs[k]) st.lr[k] = +v; }); optControls();
+      rebuild(true);
+      if (at0 || (same && focus())) { st.t = M.clamp(t, focus() ? 1 : 0, st.N); scrub.set(st.t, true); draw(); insp.refresh(); }   // another version at the same step
+    }
+    function buildStrip() {
+      const S0 = curS();
+      if (strip && (!scnOn() || strip.key !== st.scn)) { strip.el.remove(); strip = null; }
+      L.stage.classList.toggle('op-scn', scnOn());
+      if (!scnOn() || strip) return;
+      const el = PG.el(side, 'div', 'op-strip'); el.dataset.n = S0.variants.length;
+      strip = { el, key: st.scn, cv: S0.variants.map((v, i) => {
+        const c = PG.canvas(el, { label: `Version ${v.name} (press Enter to choose it)` }); c.wrap.style.setProperty('--vc', `var(--p-${PG.SCN_COL[i]})`);
+        PG.pointer(c.el, { click: () => applyScen(st.scn, i) }); c.el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); applyScen(st.scn, i); } });
+        return c; }) };
+    }
     // the panel of a mode: block diagram, the parts that add up, the replay buttons or the guess
     const panel = PG.dpanel(L.stage, { onBox: id => boxClick(id), onHover: id => insp.hover(id ? { kind: 'box', id } : null) });
     panel.classList.add('op-panel'); panel.removeAttribute('aria-live');   // the Inspector narrates; the panel redraws while playing
-    const modeBar = PG.modes(body, MODES, st.mx, v => setMode(v));
 
     const gS = PG.ui.group(L.rail, 'Surface');
-    PG.ui.select(gS, { label: 'Loss surface', value: st.surf, options: Object.entries(A.SURF).map(([k, s]) => [k, s.name]), onChange: v => { st.surf = v; st.start = null; buildSurfaceControls(); rebuild(true); } });
+    const selS = PG.ui.select(gS, { label: 'Loss surface', value: st.surf, options: Object.entries(A.SURF).map(([k, s]) => [k, s.name]), onChange: v => { st.surf = v; st.start = null; buildSurfaceControls(); rebuild(true); } });
     const gSx = PG.el(gS, 'div', 'pg-grp-in');
     const segView = PG.ui.seg(gS, { label: 'View', value: st.view, options: [['2d', 'Contour map'], ['3d', '3-D surface']], onChange: v => { st.view = v; save(); draw(); } });
     PG.ui.note(gS, 'Drag the start point (or Shift-click the map) to move it. In 3-D, drag to rotate.');
@@ -96,10 +140,10 @@
     const gO = PG.ui.group(L.rail, 'Optimizers');
     const optBox = PG.el(gO, 'div', '');
     const gH = PG.ui.group(L.rail, 'Settings shared by the optimizers');
-    PG.ui.slider(gH, { label: 'Momentum μ', min: 0, max: 0.99, step: 0.01, value: st.mu, fmt: v => v.toFixed(2), onInput: v => { st.mu = v; rebuild(); } });
-    PG.ui.slider(gH, { label: 'Adam β₁', min: 0, max: 0.99, step: 0.01, value: st.b1, fmt: v => v.toFixed(2), onInput: v => { st.b1 = v; rebuild(); } });
-    PG.ui.slider(gH, { label: 'Adam β₂', min: 0.9, max: 0.9999, step: 0.0001, value: st.b2, fmt: v => v.toFixed(4), onInput: v => { st.b2 = v; rebuild(); } });
-    PG.ui.slider(gH, { label: 'RMSProp ρ', min: 0, max: 0.999, step: 0.001, value: st.rho, fmt: v => v.toFixed(3), onInput: v => { st.rho = v; rebuild(); } });
+    const sMu = PG.ui.slider(gH, { label: 'Momentum μ', min: 0, max: 0.99, step: 0.01, value: st.mu, fmt: v => v.toFixed(2), onInput: v => { st.mu = v; rebuild(); } });
+    const sB1 = PG.ui.slider(gH, { label: 'Adam β₁', min: 0, max: 0.99, step: 0.01, value: st.b1, fmt: v => v.toFixed(2), onInput: v => { st.b1 = v; rebuild(); } });
+    const sB2 = PG.ui.slider(gH, { label: 'Adam β₂', min: 0.9, max: 0.9999, step: 0.0001, value: st.b2, fmt: v => v.toFixed(4), onInput: v => { st.b2 = v; rebuild(); } });
+    const sRho = PG.ui.slider(gH, { label: 'RMSProp ρ', min: 0, max: 0.999, step: 0.001, value: st.rho, fmt: v => v.toFixed(3), onInput: v => { st.rho = v; rebuild(); } });
     const sN = PG.ui.slider(gH, { label: 'Steps', min: 10, max: 1000, step: 10, value: st.N, onChange: v => { st.N = v; rebuild(true); } });
 
     const gR = PG.ui.group(L.rail, 'Run', { run: true });
@@ -118,13 +162,15 @@
       const C = PG.col();
       KEYS.forEach(k => {
         const row = PG.el(optBox, 'div', 'op-opt');
-        const chk = PG.ui.check(row, { label: `<span class="op-sw" style="--c:var(--p-${COLOR[k]})"></span> ${A.OPT[k].name}`, value: st.on.has(k), onChange: v => { v ? st.on.add(k) : st.on.delete(k); lrS.el.hidden = !v; rebuild(); } });
+        const chk = PG.ui.check(row, { label: `<span class="op-sw" style="--c:var(--p-${colOf(k)})" data-k="${k}"></span> ${A.OPT[k].name}`, value: st.on.has(k), onChange: v => { v ? st.on.add(k) : st.on.delete(k); lrS.el.hidden = !v; rebuild(); } });
         const def = S.lrs[k];
         const lrS = PG.ui.slider(row, { label: 'learning rate η', min: -40, max: 40, step: 1, value: st.lr[k] || def, map: v => +(def * Math.pow(10, v / 20)).toPrecision(2), unmap: v => Math.round(20 * Math.log10(v / def)), fmt: v => String(v), onInput: v => { st.lr[k] = v; rebuild(); } });
         lrS.el.hidden = !st.on.has(k);
         void chk; void C;
       });
     }
+    let bDraw = null;
+    const paintDraw = () => { if (bDraw) bDraw.disabled = !(st.scn && curS().fresh) && !(st.surf === 'linreg' ? st.batch < 40 : st.noise > 0); };   // nothing random: nothing to draw
     function buildSurfaceControls() {
       gSx.innerHTML = '';
       S = A.surface(st.surf, { kappa: st.kappa, theta: st.theta });
@@ -132,8 +178,9 @@
         PG.ui.slider(gSx, { label: 'Condition number κ', min: 0, max: 40, step: 1, value: st.kappa, map: v => +Math.pow(10, v / 20).toPrecision(2), unmap: v => Math.round(20 * Math.log10(v)), onInput: v => { st.kappa = v; S = A.surface('bowl', { kappa: v, theta: st.theta }); rebuild(true); } });
         PG.ui.slider(gSx, { label: 'Valley angle', min: 0, max: 3.14, step: 0.02, value: st.theta, fmt: v => Math.round(v * 180 / Math.PI) + '°', onInput: v => { st.theta = v; S = A.surface('bowl', { kappa: st.kappa, theta: v }); rebuild(true); } });
       }
-      if (st.surf === 'linreg') PG.ui.seg(gSx, { label: 'Batch size (40 = full gradient)', value: String(st.batch), options: [['1', '1'], ['4', '4'], ['8', '8'], ['16', '16'], ['40', '40']], onChange: v => { st.batch = +v; rebuild(); } });
-      else PG.ui.slider(gSx, { label: 'Gradient noise σ', min: 0, max: 1, step: 0.02, value: st.noise, fmt: v => F(v * NOISE[st.surf], 2), onInput: v => { st.noise = v; rebuild(); } });
+      if (st.surf === 'linreg') PG.ui.seg(gSx, { label: 'Batch size (40 = full gradient)', value: String(st.batch), options: [['1', '1'], ['4', '4'], ['8', '8'], ['16', '16'], ['40', '40']], onChange: v => { st.batch = +v; paintDraw(); rebuild(); } });
+      else PG.ui.slider(gSx, { label: 'Gradient noise σ', min: 0, max: 1, step: 0.02, value: st.noise, fmt: v => F(v * NOISE[st.surf], 2), onInput: v => { st.noise = v; paintDraw(); rebuild(); } });
+      bDraw = PG.ui.buttons(gSx, [{ label: 'New random draw', title: 'Draw other random numbers for the noise or the batches', onClick: () => { st.sd++; rebuild(); } }]).btns[0]; bDraw.parentNode.classList.add('op-draw'); paintDraw();
       st.lr = {};
       optControls();
     }
@@ -146,7 +193,7 @@
       if (!st.start) st.start = S.start.slice();
       const hp = { mu: st.mu, b1: st.b1, b2: st.b2, rho: st.rho, eps: 1e-8, damp: 1e-3 };
       paths = {};
-      st.on.forEach(k => { paths[k] = A.run(S, k, st.start, st.N, { lr: st.lr[k] || S.lrs[k], hp, noise: S.stochastic ? 0 : st.noise * NOISE[st.surf], batch: S.stochastic ? st.batch : 0, seed: 7 }); });
+      st.on.forEach(k => { paths[k] = A.run(S, k, st.start, st.N, { lr: st.lr[k] || S.lrs[k], hp, noise: S.stochastic ? 0 : st.noise * NOISE[st.surf], batch: S.stochastic ? st.batch : 0, seed: st.sd }); });
       fmin = Math.min(...S.minima.map(m => S.f(m[0], m[1])));
       gen++; anMemo = null; stopStory(); st.rev = -1;
       if (st.mx === 'guess' && st.guess != null) { st.guess = null; run.stop(); }   // a new race: guess again
@@ -154,7 +201,7 @@
       if (newField) field = null;
       st.t = newField ? (focus() ? Math.min(st.N, 8) : st.N) : Math.min(st.t, st.N);
       scrub.input.max = st.N; scrub.set(st.t, true);
-      layoutMode(); save(); draw(); board.innerHTML = st.mx === 'classic' ? boardHTML() : ''; insp.refresh();
+      save(); layoutMode(); draw(); insp.refresh();
     }
     function save() {
       const o = { s: st.surf, n: st.N, view: st.view, on: [...st.on].join(','), x0: +st.start[0].toFixed(3), y0: +st.start[1].toFixed(3) };
@@ -165,6 +212,12 @@
       if (focus() && st.io) o.io = st.io;
       const lrs = [...st.on].filter(k => st.lr[k] && st.lr[k] !== S.lrs[k]).map(k => `${k}:${st.lr[k]}`).join(',');   // only the rates the reader changed
       if (lrs) o.lrs = lrs;
+      if (st.sd !== 7 && (st.surf === 'linreg' ? st.batch < 40 : st.noise)) o.sd = st.sd;
+      if (st.scn) {   // which version of the scenario is this? Another surface ends the scenario
+        const v = A.matchVersion(curS(), o, st.sv);
+        if (v == null) leaveScen(); else { st.sv = v; o.sn = st.scn; if (v >= 0) o.sv = curS().variants[v].key; if (curS().fresh && st.sd !== 7) o.sd = st.sd; }
+      }
+      scBar.paint(); optBox.querySelectorAll('.op-sw').forEach(e => e.style.setProperty('--c', `var(--p-${colOf(e.dataset.k)})`));
       api.save(o);
     }
     const at = (k, t) => { const p = paths[k]; return p ? p[Math.min(t, p.length - 1)] : null; };
@@ -176,21 +229,23 @@
         return { k: r.k, f: r.f, dmin, status: r.div ? 'diverged' : r.hit >= 0 ? `within 10⁻³ at step ${r.hit}` : 'still going' };
       });
       // one line per optimizer, so seven fit without scrolling; a narrow board puts the distance under the loss
-      return `<table><tr><th>Optimizer</th><th>Loss at step ${st.t}<span class="op-dm2">distance to min.</span></th><th class="op-dm">Distance to min.</th><th>Status</th></tr>${rows.map(r => `<tr><td><i style="--c:var(--p-${COLOR[r.k]})"></i>${A.OPT[r.k].short}</td><td>${F(r.f, 4)}<span class="op-dm2">${F(r.dmin, 3)}</span></td><td class="op-dm">${F(r.dmin, 3)}</td><td style="font-family:var(--ui)">${r.status}</td></tr>`).join('')}</table>`;
+      return `<table><tr><th>Optimizer</th><th>Loss at step ${st.t}<span class="op-dm2">distance to min.</span></th><th class="op-dm">Distance to min.</th><th>Status</th></tr>${rows.map(r => `<tr><td><i style="--c:var(--p-${colOf(r.k)})"></i>${A.OPT[r.k].short}</td><td>${F(r.f, 4)}<span class="op-dm2">${F(r.dmin, 3)}</span></td><td class="op-dm">${F(r.dmin, 3)}</td><td style="font-family:var(--ui)">${r.status}</td></tr>`).join('')}</table>`;
     }
 
     /* ---------- the modes ---------- */
     function setMode(v) {
       stopStory(); run.stop();
+      if (v === 'guess' && st.scn) { leaveScen(); ['gd', 'momentum', 'rmsprop', 'adam'].forEach(k => st.on.add(k)); st.mx = v; optControls(); rebuild(); }   // a race needs several optimizers
       st.mx = v; st.rev = -1; st.guess = null; panelSig = '';
       modeBar.set(v); grow.stick(v === 'classic');
       if (focus() && (st.t < 1 || st.t >= st.N)) st.t = Math.min(st.N, 8);   // at the end every number is near zero
       scrub.set(st.t, true);
       layoutMode(); insp.hover(null); insp.pin(null);
-      save(); draw(); board.innerHTML = st.mx === 'classic' ? boardHTML() : ''; insp.refresh();
+      save(); draw(); insp.refresh();
     }
     function layoutMode() {
       const mix = st.mx !== 'classic';
+      buildStrip();
       L.stage.classList.toggle('op-mix', mix);
       L.stage.classList.toggle('op-wide', mix && L.stage.clientWidth > 1100);   // a wide stage puts the panel beside the map
       run.el.style.display = st.mx === 'story' ? 'none' : '';                    // Step by step has its own Play
@@ -289,7 +344,7 @@
       h += D.edge(R(4), ym, Lx(5), ym);
       const xa = BX[0] + BW / 2, xb = BX[5] + BW / 2, yl = 214;
       h += `<path class="pg-e" d="M${xa} ${YM + BH} V${yl - 8} Q${xa} ${yl} ${xa + 8} ${yl} H${xb - 8} Q${xb} ${yl} ${xb} ${yl - 8} V${YM + BH}"/>` + D.lab(320, yl + 16, 'θ after = θ before + Δθ', 's');
-      const col = COLOR[key];
+      const col = colOf(key);
       h += node('th0', BX[0], YM, 'slate') + node('g', BX[1], YM, 'teal');
       if (has.has('u1')) h += node('u1', BX[2], YT, 'purple');
       if (has.has('u2')) h += node('u2', BX[3], YT, 'purple');
@@ -308,7 +363,7 @@
     }
     const WH = 24 + 7 * 22 + 4;
     function waterfallSVG(a, o) {
-      const D = PG.dg({}), rows = wrows(a), nm = axes(), kind = a.parts.kind, pos = kind === 'scale', col = COLOR[a.key];
+      const D = PG.dg({}), rows = wrows(a), nm = axes(), kind = a.parts.kind, pos = kind === 'scale', col = colOf(a.key);
       const pan = [{ x0: 118, w: 170, vx: 352 }, { x0: 362, w: 170, vx: 636 }];
       let h = D.lab(108, 14, kind === 'eigen' ? 'part' : 'gradient from', 'h', 'end');
       pan.forEach((pn, i) => {
@@ -345,9 +400,9 @@
         const names = W.map(sh).join(' and '), top = R.rows[0], ok = W.includes(st.guess);
         const what = !W.length ? 'Nobody wins: every optimizer diverged.' : top.hit >= 0 ? `${names} ${W.length > 1 ? 'tie' : 'wins'}: within 10⁻³ of the lowest loss at step ${top.hit}.` : `Nobody got within 10⁻³ in ${st.N} steps; ${names} ${W.length > 1 ? 'end' : 'ends'} lowest.`;
         const verdict = mask ? '&nbsp;' : `${ok ? 'Right! ' : `Not this time (you picked ${sh(st.guess)}). `}${what} Score ${st.score[0]} of ${st.score[1]}. Move the start or change the surface for a new race.`;
-        return `<div class="pg-verdict" style="--c:var(--p-${mask ? 'slate' : ok ? 'green' : 'rose'})">${verdict}</div><table class="op-rank"><tr><th>#</th><th>Optimizer</th><th>Within 10⁻³</th><th>Loss at step ${st.N}</th></tr>${R.rows.map((r, i) => mask ? '<tr><td>–</td><td>–</td><td>–</td><td>–</td></tr>' : `<tr><td>${i + 1}</td><td><i style="--c:var(--p-${COLOR[r.k]})"></i>${sh(r.k)}</td><td>${r.div ? 'diverged' : r.hit >= 0 ? `at step ${r.hit}` : 'never'}</td><td class="n">${F(r.f, 4)}</td></tr>`).join('')}</table>`;
+        return `<div class="pg-verdict" style="--c:var(--p-${mask ? 'slate' : ok ? 'green' : 'rose'})">${verdict}</div><table class="op-rank"><tr><th>#</th><th>Optimizer</th><th>Within 10⁻³</th><th>Loss at step ${st.N}</th></tr>${R.rows.map((r, i) => mask ? '<tr><td>–</td><td>–</td><td>–</td><td>–</td></tr>' : `<tr><td>${i + 1}</td><td><i style="--c:var(--p-${colOf(r.k)})"></i>${sh(r.k)}</td><td>${r.div ? 'diverged' : r.hit >= 0 ? `at step ${r.hit}` : 'never'}</td><td class="n">${F(r.f, 4)}</td></tr>`).join('')}</table>`;
       };
-      if (st.guess == null) return `<div class="pg-gwrap op-gbox"><div class="pg-ghide" aria-hidden="true" inert>${answer(true)}</div>${PG.guessCard({ question: `Which optimizer wins the race over ${st.N} steps?`, options: [...st.on].map(k => [k, sh(k), COLOR[k]]), score: st.score })}</div>`;
+      if (st.guess == null) return `<div class="pg-gwrap op-gbox"><div class="pg-ghide" aria-hidden="true" inert>${answer(true)}</div>${PG.guessCard({ question: `Which optimizer wins the race over ${st.N} steps?`, options: [...st.on].map(k => [k, sh(k), colOf(k)]), score: st.score })}</div>`;
       return `<div class="op-gbox">${answer(false)}</div>`;
     }
     function renderPanel() {
@@ -360,7 +415,7 @@
       const a = anat();
       if (!a) { panel.innerHTML = h + `<p class="op-empty">${st.on.size ? 'This path has no updates.' : 'Switch on at least one optimizer.'}</p>`; return; }
       const n = paths[st.io].length - 1, s = SEQ[st.io], last = s.length - 1, o = { sel: sel && sel.kind === 'box' ? sel.id : null };
-      h += `<div class="op-who" role="group" aria-label="Optimizer to look inside">${[...st.on].map(k => `<button type="button" class="btn" data-io="${k}" aria-pressed="${k === st.io}" style="--c:var(--p-${COLOR[k]})"><i></i>${A.OPT[k].short}</button>`).join('')}</div>`;
+      h += `<div class="op-who" role="group" aria-label="Optimizer to look inside">${[...st.on].map(k => `<button type="button" class="btn" data-io="${k}" aria-pressed="${k === st.io}" style="--c:var(--p-${colOf(k)})"><i></i>${A.OPT[k].short}</button>`).join('')}</div>`;
       if (st.mx === 'story') {
         o.dim = new Set(s.slice(st.rev + 1)); o.cur = st.rev >= 0 ? s[st.rev] : null;
         h += `<div class="op-bar"><button type="button" class="btn primary" data-act="play">${storyT ? 'Pause' : 'Replay'}</button><button type="button" class="btn" data-act="back">‹ Step</button><button type="button" class="btn" data-act="fwd">Step ›</button><button type="button" class="btn" data-act="reset">Reset</button><span>update ${a.k} of ${n} · box ${st.rev + 1} of ${s.length}</span></div>`;
@@ -387,7 +442,8 @@
       const C = PG.col();
       if (st.view === '3d') draw3d(C); else draw2d(C);
       drawChart(C);
-      board.innerHTML = st.mx === 'classic' ? boardHTML() : '';
+      board.innerHTML = st.mx === 'classic' && !st.scn ? boardHTML() : '';
+      if (st.scn) { const V = versions(); scBar.results(i => A.scnResult(curS(), V[i], st.t)); if (strip && strip.key === st.scn) V.forEach((R, i) => drawMini(strip.cv[i], R, i, C)); }
       renderPanel();
     }
     // the paths in drawing order: in Inside and Step by step the one looked inside goes on top, the others faded
@@ -421,10 +477,17 @@
       ctx.stroke();
       // minima
       S.minima.forEach(m => { const px = v.X(m[0]), py = v.Y(m[1]); ctx.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 4 : 9, a = -Math.PI / 2 + i * Math.PI / 5; ctx.lineTo(px + r * Math.cos(a), py + r * Math.sin(a)); } ctx.closePath(); ctx.fillStyle = C.gold; ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = 1.2; ctx.stroke(); });
+      // the other versions of the scenario on the same surface, thin and with their own line pattern
+      if (scnOn()) versions().forEach((R, i) => {
+        if (i === st.sv || R.S.key !== S.key || (S.key === 'bowl' && (R.q.kappa !== st.kappa || R.q.theta !== st.theta))) return;
+        const b = S.box, n = Math.min(st.t, R.path.length - 1); ctx.save(); ctx.beginPath(); ctx.rect(v.X(b.x0), v.Y(b.y1), v.X(b.x1) - v.X(b.x0), v.Y(b.y0) - v.Y(b.y1)); ctx.clip(); ctx.beginPath();
+        for (let j = 0; j <= n; j++) { const [x, y] = R.path[j].x; j ? ctx.lineTo(v.X(x), v.Y(y)) : ctx.moveTo(v.X(x), v.Y(y)); if (x < b.x0 || x > b.x1 || y < b.y0 || y > b.y1) break; }   // a run that flies off is followed to the edge
+        ctx.setLineDash(DASH[i]); ctx.strokeStyle = PG.rgba(C.surface, 0.7); ctx.lineWidth = 3.4; ctx.stroke(); ctx.strokeStyle = PG.rgba(C[PG.SCN_COL[i]], 0.85); ctx.lineWidth = 1.7; ctx.stroke(); ctx.restore();
+      });
       // paths (none before the guess)
       const sel = insp.active(), tS = shownT();
       if (!hidden()) order().forEach(k => {
-        const p = paths[k], col = C[COLOR[k]], n = Math.min(tS, p.length - 1), clipX = x => M.clamp(x, -1e4, 1e4);
+        const p = paths[k], col = C[colOf(k)], n = Math.min(tS, p.length - 1), clipX = x => M.clamp(x, -1e4, 1e4);
         ctx.globalAlpha = fade(k);
         ctx.beginPath(); for (let i = 0; i <= n; i++) { const px = clipX(v.X(p[i].x[0])), py = clipX(v.Y(p[i].x[1])); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
         ctx.strokeStyle = PG.rgba(C.surface, 0.8); ctx.lineWidth = 4.5; ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = 2.2; ctx.stroke();
@@ -439,7 +502,7 @@
       PG.text(ctx, 'start', spx + 11, spy - 9, { C, size: 11.5, bold: true, halo: true });
       // the selected step: actual step vs the plain gradient step
       if (!focus() && !hidden() && sel && sel.kind === 'step' && paths[sel.opt] && paths[sel.opt][sel.k]) {
-        const q = paths[sel.opt][sel.k], prev = paths[sel.opt][sel.k - 1], col = C[COLOR[sel.opt]];
+        const q = paths[sel.opt][sel.k], prev = paths[sel.opt][sel.k - 1], col = C[colOf(sel.opt)];
         const a = prev.x, lr = q.info.lr, gs = [a[0] - lr * q.info.g[0], a[1] - lr * q.info.g[1]];
         ctx.setLineDash([5, 4]); PG.arrow(ctx, v.X(a[0]), v.Y(a[1]), v.X(gs[0]), v.Y(gs[1]), { color: C.ink, lw: 1.8, head: 8 }); ctx.setLineDash([]);
         PG.arrow(ctx, v.X(a[0]), v.Y(a[1]), v.X(q.x[0]), v.Y(q.x[1]), { color: col, lw: 3.2, head: 10 });
@@ -452,13 +515,19 @@
         PG.arrow(ctx, v.X(x[0]), v.Y(x[1]), v.X(x[0] - len * g[0] / gl), v.Y(x[1] - len * g[1] / gl), { color: C.ink, lw: 2.2, head: 8 });
         ctx.beginPath(); ctx.arc(v.X(x[0]), v.Y(x[1]), 4, 0, 7); ctx.fillStyle = C.ink; ctx.fill();
       }
-      const axl = axes();
-      PG.text(ctx, axl[0] + ' →', f.w - 12, f.h - 14, { C, size: 11, align: 'right', halo: true, color: C.ink2 });
-      PG.text(ctx, '↑ ' + axl[1], 12, 16, { C, size: 11, halo: true, color: C.ink2 });
+      // numbers along the edges, the names of the axes, and which color means a low or a high loss
+      const axl = axes(), b = S.box, stp = (b.x1 - b.x0) / (f.w < 420 ? 4 : 6), nice = [0.5, 1, 2, 5].find(q => q >= stp * 0.8) || 5, L0 = v.X(b.x0), R0 = v.X(b.x1), B0 = v.Y(b.y0), T0 = v.Y(b.y1), num = q => String(+q.toFixed(1)).replace('-', '−'), tk = { C, size: 11, halo: true, color: C.ink2, bold: true };
+      const near = (x, y) => Math.hypot(v.X(st.start[0]) - x, v.Y(st.start[1]) - y) < 22;   // no number under the start point
+      ctx.strokeStyle = C.ink2; ctx.lineWidth = 1.2;
+      for (let q = Math.ceil(b.x0 / nice) * nice; q <= b.x1 + 1e-9; q += nice) { const x = v.X(q); if (x < L0 + 26 || x > R0 - 34 || near(x, B0 - 13)) continue; ctx.beginPath(); ctx.moveTo(x, B0); ctx.lineTo(x, B0 - 5); ctx.stroke(); PG.text(ctx, num(q), x, B0 - 13, Object.assign({}, tk, { align: 'center' })); }
+      for (let q = Math.ceil(b.y0 / nice) * nice; q <= b.y1 + 1e-9; q += nice) { const y = v.Y(q); if (y < T0 + 30 || y > B0 - 26 || near(L0 + 13, y)) continue; ctx.beginPath(); ctx.moveTo(L0, y); ctx.lineTo(L0 + 5, y); ctx.stroke(); PG.text(ctx, num(q), L0 + 9, y, tk); }
+      PG.text(ctx, axl[0] + ' →', R0 - 8, B0 - 13, Object.assign({}, tk, { align: 'right', color: C.ink })); PG.text(ctx, '↑ ' + axl[1], L0 + 7, T0 + 13, Object.assign({}, tk, { color: C.ink }));
+      const kw = f.w < 420 ? 40 : 64, kx = R0 - kw - 40, ky = T0 + 8; ctx.fillStyle = PG.rgba(C.surface, 0.86); ctx.fillRect(kx - 66, ky - 3, kw + 101, 18); for (let i = 0; i < kw; i++) { ctx.fillStyle = ramp(i / kw, C); ctx.fillRect(kx + i, ky + 1, 1.3, 10); }
+      PG.text(ctx, 'loss: low', kx - 5, ky + 6, { C, size: 11, align: 'right', color: C.ink2, bold: true }); PG.text(ctx, 'high', kx + kw + 5, ky + 6, { C, size: 11, color: C.ink2, bold: true });
       if (hidden()) PG.text(ctx, 'The race is hidden until you guess.', f.w / 2, f.h - 14, { C, size: 12, bold: true, align: 'center', halo: true });
     }
     function drawUpdate(ctx, v, C, a) {
-      const s = SEQ[a.key], lit = id => st.mx === 'inside' || st.rev >= s.indexOf(id), col = C[COLOR[a.key]];
+      const s = SEQ[a.key], lit = id => st.mx === 'inside' || st.rev >= s.indexOf(id), col = C[colOf(a.key)];
       if (st.mx === 'story' && st.rev < 0) return;
       const P0 = [v.X(a.th0[0]), v.Y(a.th0[1])], P1 = [v.X(a.th1[0]), v.Y(a.th1[1])];
       ctx.beginPath(); ctx.arc(P0[0], P0[1], 9, 0, 7); ctx.strokeStyle = col; ctx.lineWidth = 2.4; ctx.stroke();
@@ -472,6 +541,38 @@
         PG.text(ctx, 'Δθ', P1[0] + 9, P1[1] + 10, { C, size: 11.5, bold: true, halo: true, color: col });
       }
       if (lit('th1')) { ctx.beginPath(); ctx.arc(P1[0], P1[1], 6, 0, 7); ctx.fillStyle = col; ctx.fill(); ctx.strokeStyle = C.surface; ctx.lineWidth = 2; ctx.stroke(); }
+    }
+
+    /* ---------- drawing: the small pictures of a scenario ---------- */
+    const minis = {};   // the surface of each picture, drawn once per size and theme
+    function miniLand(R, w, h, C) {
+      const B = R.S.box, s0 = R.path[0].x, near = R.S.minima.slice().sort((p, q) => Math.hypot(p[0] - s0[0], p[1] - s0[1]) - Math.hypot(q[0] - s0[0], q[1] - s0[1]))[0], a = near && Math.abs(near[0] - s0[0]) < (B.x1 - B.x0) * 0.8 ? Math.min(near[0], s0[0]) : B.x0, z1 = near && a !== B.x0 ? Math.max(near[0], s0[0]) : B.x1;
+      // a narrow picture shows only the part of the surface between the start and the nearest minimum, so it can be larger
+      const bw = Math.min(B.x1 - B.x0, Math.max((B.y1 - B.y0) * w / h, (z1 - a) * 1.3)), bx = M.clamp((a + z1) / 2 - bw / 2, B.x0, B.x1 - bw), b = { x0: bx, x1: bx + bw, y0: B.y0, y1: B.y1 };
+      const id = [R.S.key, R.q.kappa, R.q.theta, w, h, bx.toFixed(2), C.dark].join(); if (minis[id]) return minis[id];
+      const v = PG.view(b, w, h, { equal: true }), c = R.S.key === 'linreg' ? 0.05 : R.S.key === 'bowl' ? 0.01 : 0.1, z = (x, y) => Math.log(Math.max(0, R.S.f(x, y) - R.low) + c); let lo = Infinity, hi = -Infinity;
+      for (let i = 0; i <= 40; i++) for (let j = 0; j <= 40; j++) { const q = z(b.x0 + (b.x1 - b.x0) * i / 40, b.y0 + (b.y1 - b.y0) * j / 40); lo = Math.min(lo, q); hi = Math.max(hi, q); }
+      const cv = document.createElement('canvas'), k = 2; cv.width = Math.round(w * k); cv.height = Math.round(h * k); const x = cv.getContext('2d'); x.scale(k, k); x.beginPath(); x.rect(v.X(b.x0), v.Y(b.y1), v.X(b.x1) - v.X(b.x0), v.Y(b.y0) - v.Y(b.y1)); x.clip();
+      const t = (p, q) => (z(p, q) - lo) / (hi - lo), pal = Array.from({ length: 65 }, (_, i) => PG.rgb(ramp(i / 64, C))); PG.field(x, v, (p, q) => pal[Math.round(64 * M.clamp(t(p, q), 0, 1))], { res: 2 });
+      x.strokeStyle = PG.rgba(C.ink, 0.2); x.lineWidth = 0.8; for (let i = 1; i < 7; i++) PG.contour(x, v, t, i / 7, { step: 3 });
+      return (minis[id] = { cv, v });
+    }
+    function drawMini(c, R, i, C) {
+      c.wrap.classList.toggle('on', i === st.sv); if (!c.visible()) return;
+      const f = c.fit(), ctx = f.ctx, wide = f.w > 1.5 * f.h, res = A.scnResult(curS(), R, st.t), v0 = curS().variants[i], b = R.S.box, ar = (b.x1 - b.x0) / (b.y1 - b.y0), size = 11.5, T1 = (q, x, y, o) => PG.text(ctx, q, x, y, Object.assign({ C, size, bold: true }, o));
+      ctx.fillStyle = C.surface; ctx.fillRect(0, 0, f.w, f.h); ctx.font = `700 ${size}px ${C.font}`;
+      const wrap = (q, w) => { if (ctx.measureText(q).width <= w) return [q]; const a = q.split(' '); let k = a.length - 1; while (k > 1 && ctx.measureText(a.slice(0, k).join(' ')).width > w) k--; return [a.slice(0, k).join(' '), a.slice(k).join(' ')]; };
+      const name = wide ? [v0.name] : wrap(v0.name, f.w - 12), top = wide ? 22 : 38, bot = wide ? 6 : 36, pw = Math.floor(wide ? Math.min(f.w * 0.62, (f.h - top - bot) * ar) : f.w - 10), ph = Math.floor(wide ? f.h - top - bot : Math.min(f.h - top - bot, pw * 1.25)), y0 = wide ? top : top + (f.h - top - bot - ph) / 2, x0 = wide ? 7 : (f.w - pw) / 2;
+      name.forEach((q, j) => T1(q, 7, 12 + 14 * j));
+      if (pw < 20 || ph < 14) return;
+      const g = miniLand(R, pw, ph, C), v = g.v, n = Math.min(st.t, R.path.length - 1); ctx.drawImage(g.cv, x0, y0, pw, ph);
+      ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, pw, ph); ctx.clip(); ctx.translate(x0, y0); ctx.lineJoin = 'round';
+      const pt = q => [M.clamp(v.X(q.x[0]), -1e4, 1e4), M.clamp(v.Y(q.x[1]), -1e4, 1e4)], col = C[PG.SCN_COL[i]];
+      R.S.minima.forEach(m => { ctx.beginPath(); ctx.arc(v.X(m[0]), v.Y(m[1]), 3.4, 0, 7); ctx.fillStyle = C.gold; ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = 1; ctx.stroke(); });
+      ctx.beginPath(); for (let j = 0; j <= n; j++) ctx[j ? 'lineTo' : 'moveTo'](...pt(R.path[j])); ctx.strokeStyle = PG.rgba(C.surface, 0.85); ctx.lineWidth = 3.8; ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = 1.9; ctx.stroke();
+      [[pt(R.path[0]), C.surface, C.ink, 3.4], [pt(R.path[n]), col, C.surface, 4]].forEach(([q, a, e, z]) => { ctx.beginPath(); ctx.arc(q[0], q[1], z, 0, 7); ctx.fillStyle = a; ctx.fill(); ctx.strokeStyle = e; ctx.lineWidth = 1.4; ctx.stroke(); });
+      ctx.restore();
+      if (wide) wrap(res, f.w - pw - 20).forEach((q, j) => T1(q, x0 + pw + 8, y0 + ph / 2 - 7 + 15 * j, { color: C.ink2 })); else wrap(res, f.w - 12).forEach((q, j) => T1(q, 7, f.h - 25 + 14 * j, { color: C.ink2 }));
     }
 
     /* ---------- drawing: the 3-D surface ---------- */
@@ -500,7 +601,7 @@
       }
       const tS = shownT();
       if (!hidden()) order().forEach(k => {
-        const p = paths[k], col = C[COLOR[k]], m = Math.min(tS, p.length - 1);
+        const p = paths[k], col = C[colOf(k)], m = Math.min(tS, p.length - 1);
         ctx.globalAlpha = fade(k);
         ctx.beginPath();
         for (let i = 0; i <= m; i++) { const [u, w] = toUW(p[i].x[0], p[i].x[1]); if (Math.abs(u) > 0.6 || Math.abs(w) > 0.6) break; const q = pr(u, w, zOf(p[i].x[0], p[i].x[1], g) + 0.012); i ? ctx.lineTo(q.X, q.Y) : ctx.moveTo(q.X, q.Y); }
@@ -517,19 +618,28 @@
     let chartGeom = null;
     function drawChart(C) {
       if (!chart.visible()) return;
-      const f = chart.fit(), ctx = f.ctx, pad = { l: 44, r: 10, t: 24, b: 24 };
+      const f = chart.fit(), ctx = f.ctx, pad = { l: 46, r: 10, t: 30, b: 24 };
       ctx.fillStyle = C.surface; ctx.fillRect(0, 0, f.w, f.h);
       if (hidden()) { chartGeom = null; PG.text(ctx, 'The loss curves appear after your guess.', f.w / 2, f.h / 2, { C, size: 12, align: 'center', color: C.ink2 }); return; }
-      let lo = Infinity, hi = -Infinity;
-      st.on.forEach(k => paths[k].forEach(q => { if (isFinite(q.f)) { const v = Math.log10(gap(q.f)); lo = Math.min(lo, v); hi = Math.max(hi, v); } }));
+      // the curves: the optimizers that are switched on and, in a scenario, the other versions
+      const other = scnOn() ? versions().map((R, i) => ({ p: R.path, gap: q => Math.max(1e-12, q.f - R.low), col: C[PG.SCN_COL[i]], dash: DASH[i], lw: 1.8, a: 0.9, i })).filter(q => q.i !== st.sv) : [];
+      const curves = other.concat(order().map(k => ({ p: paths[k], gap: q => gap(q.f), col: C[colOf(k)], dash: [], lw: 2.4, a: fade(k) })));
+      let lo = Infinity, hi = -Infinity, first = -Infinity;
+      curves.forEach(c => { first = Math.max(first, Math.log10(c.gap(c.p[0]))); c.p.forEach(q => { if (isFinite(q.f)) { const v = Math.log10(c.gap(q)); lo = Math.min(lo, v); hi = Math.max(hi, v); } }); });
       if (!isFinite(lo)) return;
-      lo = Math.max(lo, hi - 14); if (hi - lo < 1) lo = hi - 1;
+      hi = Math.min(hi, first + 2); lo = Math.max(lo, -6); if (hi - lo < 1) lo = hi - 1;   // a run that flies off, or one at 0.000001, does not squeeze the others
       const X = i => pad.l + (f.w - pad.l - pad.r) * i / st.N, Y = v => pad.t + (f.h - pad.t - pad.b) * (hi - v) / (hi - lo);
       chartGeom = { X, pad, w: f.w };
-      ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.font = `600 10px ${C.font}`; ctx.fillStyle = C.ink2; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-      for (let e = Math.ceil(lo); e <= Math.floor(hi); e += Math.max(1, Math.ceil((hi - lo) / 6))) { ctx.beginPath(); ctx.moveTo(pad.l, Y(e)); ctx.lineTo(f.w - pad.r, Y(e)); ctx.stroke(); ctx.fillText('1e' + e, pad.l - 4, Y(e)); }
-      ctx.textAlign = 'center'; ctx.fillText('step', (pad.l + f.w - pad.r) / 2, f.h - 8); ctx.fillText('0', X(0), f.h - 8); ctx.fillText(String(st.N), X(st.N), f.h - 8);
-      order().forEach(k => { const p = paths[k]; ctx.globalAlpha = fade(k); ctx.beginPath(); p.forEach((q, i) => { if (!isFinite(q.f)) return; const yv = Y(M.clamp(Math.log10(gap(q.f)), lo, hi)); i ? ctx.lineTo(X(i), yv) : ctx.moveTo(X(i), yv); }); ctx.strokeStyle = C[COLOR[k]]; ctx.lineWidth = 2; ctx.stroke(); ctx.globalAlpha = 1; });
+      ctx.strokeStyle = C.line; ctx.lineWidth = 1;
+      const every = Math.max(1, Math.ceil((hi - lo) / Math.max(2, (f.h - pad.t - pad.b) / 22))), lab = e => (e >= -3 && e <= 3 ? String(+Math.pow(10, e).toFixed(3)) : '10' + String(e).replace(/[-0-9]/g, q => '⁻⁰¹²³⁴⁵⁶⁷⁸⁹'['-0123456789'.indexOf(q)])), tx = { C, size: 11, color: C.ink2, bold: true };
+      for (let e = Math.ceil(lo); e <= Math.floor(hi); e++) { if ((e + 3) % every) continue; ctx.beginPath(); ctx.moveTo(pad.l, Y(e)); ctx.lineTo(f.w - pad.r, Y(e)); ctx.stroke(); PG.text(ctx, lab(e), pad.l - 5, Y(e), Object.assign({}, tx, { align: 'right', size: e < -3 || e > 3 ? 13 : 11 })); }
+      const every2 = [10, 20, 25, 50, 100, 200, 250, 500, 1000].find(q => st.N / q <= (f.w < 260 ? 2.5 : 4.5)) || st.N, last = Math.floor(st.N / every2) * every2;
+      for (let n = 0; n <= st.N; n += every2) PG.text(ctx, String(n), X(n), f.h - 9, Object.assign({}, tx, { align: X(n) > f.w - 26 ? 'right' : 'center' }));
+      PG.text(ctx, 'step', X(last - every2 / 2) - (last === st.N ? 7 : 0), f.h - 9, Object.assign({}, tx, { align: 'center' }));
+      ctx.save(); ctx.beginPath(); ctx.rect(pad.l, pad.t - 1, f.w - pad.l - pad.r, f.h - pad.t - pad.b + 2); ctx.clip();
+      curves.forEach(c => { ctx.globalAlpha = c.a; ctx.beginPath(); c.p.forEach((q, i) => { if (!isFinite(q.f)) return; const yv = Y(M.clamp(Math.log10(c.gap(q)), lo - 1, hi + 1)); i ? ctx.lineTo(X(i), yv) : ctx.moveTo(X(i), yv); }); ctx.setLineDash(c.dash); ctx.strokeStyle = c.col; ctx.lineWidth = c.lw; ctx.stroke(); ctx.setLineDash([]); });
+      ctx.restore(); ctx.globalAlpha = 1;
+      if (lo < -3 && hi > -3) { ctx.strokeStyle = C.green; ctx.lineWidth = 1.6; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(pad.l, Y(-3)); ctx.lineTo(f.w - pad.r, Y(-3)); ctx.stroke(); ctx.setLineDash([]); PG.text(ctx, '“there”', f.w - pad.r - 3, Y(-3) - 8, { C, size: 11, bold: true, align: 'right', color: C.green, halo: true }); }
       const tL = focus() ? (curK() || st.t) : st.t;
       ctx.strokeStyle = C.ink; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(X(tL), pad.t); ctx.lineTo(X(tL), f.h - pad.b); ctx.stroke(); ctx.setLineDash([]);
     }
@@ -612,7 +722,7 @@
       rows.push(['effective rate per coordinate −Δθᵢ/gᵢ', `${F(ratio[0], 4)}, ${F(ratio[1], 4)}`]);
       if (I.batch) rows.push(['minibatch (point indices)', I.batch.join(', ')]);
       const body = `<p>${WHY[sel.opt]}</p><p>The dashed arrow is what plain gradient descent with this η would do; the colored arrow is the step this optimizer actually took.</p>` + (I.batch ? '<p>This step used the gradient of a random minibatch, not the full loss: that is why the path wobbles.</p>' : '') + (S.stochastic ? '' : st.noise ? '<p>Gradient noise is on: each gradient has Gaussian noise added.</p>' : '');
-      return { kicker: `${A.OPT[sel.opt].name} · step ${k} of ${p.length - 1}`, color: C[COLOR[sel.opt]], title: `How step ${k} was computed`, body, tex, rows, foot: 'Left and right arrow keys step through this path while the map has focus.' };
+      return { kicker: `${A.OPT[sel.opt].name} · step ${k} of ${p.length - 1}`, color: C[colOf(sel.opt)], title: `How step ${k} was computed`, body, tex, rows, foot: 'Left and right arrow keys step through this path while the map has focus.' };
     }
     function explainPoint(sel) {
       const x = sel.x, f = S.f(x[0], x[1]), g = S.g(x[0], x[1]), H = S.h(x[0], x[1]), ev = M.eigSym(H).values;
@@ -632,14 +742,14 @@
         if (st.on.size < 2) return { kicker: 'Guess the winner', title: 'Two or more racers', body: '<p>Switch on at least two optimizers under Optimizers.</p>' };
         if (hidden()) return { kicker: 'Guess the winner', title: 'Make your guess', body: '<p>The paths, the loss chart and the leaderboard stay hidden until you guess. You can still hover the map to read the slope and the curvature anywhere, and read each optimizer\'s learning rate in the settings.</p><p>Things to weigh: is the valley narrow (plain gradient descent zig-zags)? Do the slopes differ a lot in size (adaptive rates help)? Does the race start near a saddle or on a plateau?</p>', tex: [...st.on].flatMap(k => RULE[k]) };
         const R = A.rank(paths, fmin, st.N, { by: 'race' }), W = R.winners;
-        return { kicker: 'Guess the winner', title: W.length ? `${W.map(k => A.OPT[k].name).join(' and ')} ${W.length > 1 ? 'tie' : 'wins'}` : 'Nobody wins', color: W.length ? C[COLOR[W[0]]] : C.rose,
+        return { kicker: 'Guess the winner', title: W.length ? `${W.map(k => A.OPT[k].name).join(' and ')} ${W.length > 1 ? 'tie' : 'wins'}` : 'Nobody wins', color: W.length ? C[colOf(W[0])] : C.rose,
           body: `<p>${S.note}</p><p>The first optimizer whose loss comes within 10⁻³ of the lowest loss wins; if nobody gets there in ${st.N} steps, the lowest loss at the end wins. Click any dot on a path to see how that step was computed.</p>`,
           rows: R.rows.map((r, i) => [`${i + 1}. ${A.OPT[r.k].short}`, r.div ? 'diverged' : r.hit >= 0 ? `within 10⁻³ at step ${r.hit}` : `loss ${F(r.f, 4)} at step ${st.N}`]) };
       }
       const a = anat();
       if (!a) return { kicker: 'Inside the update', title: 'No optimizer', body: '<p>Switch on at least one optimizer under Optimizers.</p>' };
       const nt = a.key === 'newton', step = nt ? `-${T.n(a.lr, 3)}\\,u` : `-r\\odot u=-${vecT(a.r, 4)}\\odot${vecT(a.u)}`;
-      return { kicker: `${A.OPT[a.key].name} · update ${a.k} of ${paths[a.key].length - 1}`, color: C[COLOR[a.key]], title: 'Step = −rate × direction',
+      return { kicker: `${A.OPT[a.key].name} · update ${a.k} of ${paths[a.key].length - 1}`, color: C[colOf(a.key)], title: 'Step = −rate × direction',
         body: `<p>Every optimizer here does the same two things: it builds a <b>direction</b> u (the top lane of the diagram) and a <b>rate</b> r for each coordinate (the bottom lane), then steps Δθ = −r ⊙ u, where ⊙ multiplies coordinate by coordinate.${nt ? ' Newton\'s method builds its direction from the curvature, u = (H + λI)⁻¹ g, and its rate is η.' : ''}</p><p>${WHY[a.key]}</p>`,
         tex: [].concat(RULE[a.key], `\\Delta\\theta=${step}=${vecT(a.d, 4)}`),
         rows: [['loss before → after', `${F(a.f0, 5)} → ${F(a.f1, 5)}`], ['step length', F(a.len, 4)]],
@@ -648,7 +758,7 @@
     function boxCard(id) {
       const a = anat(); if (!a) return null;
       const key = a.key, C = PG.col(), k = a.k, hp = a.hp, mu = T.n(hp.mu, 2), sq = v => v.map(x => x * x);
-      const card = (what, title, body, tex, rows) => ({ kicker: `${A.OPT[key].name} · update ${k} · ${what}`, color: C[COLOR[key]], title, body: `<p>${body}</p>`, tex, rows });
+      const card = (what, title, body, tex, rows) => ({ kicker: `${A.OPT[key].name} · update ${k} · ${what}`, color: C[colOf(key)], title, body: `<p>${body}</p>`, tex, rows });
       if (id[0] === 'p') return partCard(a, id, card);
       if (!SEQ[key].includes(id)) return null;
       if (id === 'th0') return card('position', 'Where this update starts', `The parameters after ${k - 1} update${k === 2 ? '' : 's'}${k === 1 ? ' (the start point)' : ''}. The loss here is ${F(a.f0, 5)}.`, `\\theta_{${k - 1}}=${vecT(a.th0)}`);
@@ -711,24 +821,29 @@
 
     /* ---------- start ---------- */
     buildSurfaceControls();
+    if (st.scn && P.sv) st.sv = curS().variants.findIndex(v => v.key === P.sv);
     if (P.lrs) { P.lrs.split(',').forEach(t => { const [k, v] = t.split(':'); if (KEYS.includes(k) && +v > 0) st.lr[k] = +v; }); optControls(); }   // the sliders show the rates of the link
     rebuild(true);
     const offR = PG.onResize(L.stage, () => { L.stage.classList.toggle('op-wide', st.mx !== 'classic' && L.stage.clientWidth > 1100); draw(); }), offT = PG.onTheme(() => { field = field && Object.assign(field, { img: null }); draw(); });
     api.about(`<h2>How to use this lab</h2>
-<ul><li><b>Pick a surface</b> and the optimizers to race. Each has its own learning rate η (the slider under its name; the default is a reasonable first value for that surface).</li>
+<ul><li><b>Scenarios.</b> The bar at the top holds ten ready-made cases. Each one shows a single idea with three or four versions of the same run. The small pictures, the lines under the version names and the loss chart follow the same step, so you can compare them while they play. “There at step 53” means that the loss first came within 0.001 of the lowest one at that step. Click a small picture to open that version. Change anything you like; click the scenario again to get it back, or “Free play” for your own race.</li>
+<li><b>Pick a surface</b> and the optimizers to race. Each has its own learning rate η (the slider under its name; the default is a reasonable first value for that surface).</li>
 <li><b>Move the start</b> by dragging the white start marker, or Shift-click anywhere on the map. All paths recompute at once.</li>
-<li><b>Replay and scrub.</b> Play animates the race from step 0; the "Show up to step" slider, or a click on the loss chart, jumps to any step.</li>
+<li><b>Replay and scrub.</b> Play animates the race from step 0; the "Show up to step" slider, or a click on the loss chart, jumps to any step. The chart shows how far the loss is above its lowest value on a log scale, where each grid line is a fixed factor. The green dashed line marks 0.001, the limit for “there”.</li>
+<li><b>Random numbers.</b> With gradient noise or small batches, “New random draw” repeats the run with other random numbers.</li>
 <li><b>Inspect.</b> Click a dot on a path to pin that step: the Inspector shows the update with every number, and the map draws the actual step (colored arrow) next to what plain gradient descent would have done (dashed arrow). Hover the map for the gradient and the curvature (Hessian eigenvalues) at any point.</li>
 <li><b>3-D view.</b> Switch the view to see the same surface in perspective; drag to rotate.</li>
 <li><b>Modes.</b> The tabs above the lab pick a mode. <i>Classic</i> is the race. <i>Inside the update</i> opens one update of one optimizer as a block diagram with its real numbers: every optimizer builds a direction u and a rate r for each coordinate and steps Δθ = −r ⊙ u. The bars under the diagram show which past gradients the step is made of (for AdaGrad and RMSProp, which ones make up the scale s; for Newton's method, the two curvature directions), and they add up to the total. <i>Step by step</i> plays the same update one box at a time, in sync with the map. <i>Guess the winner</i> hides the race until you pick the optimizer you think will first get within 10⁻³ of the lowest loss; then the race plays and your score is kept. Click any box or bar for its math.</li></ul>
 <h2>Things to try</h2>
-<ul><li>Narrow valley, κ = 10, then κ = 40: why does gradient descent zig-zag in the narrow one, and which optimizer is least affected? Read the "largest stable rate 2/λ_max" on hover.</li>
-<li>Raise gradient descent's η a little at a time on the narrow valley until it diverges. Compare with 2/λ_max.</li>
-<li>Rosenbrock with 1000 steps: everyone finds the valley quickly; who gets to (1, 1)? Pin late Adam steps and compare m̂ and v̂.</li>
+<ul><li>Scenario “Narrow valleys”: why does gradient descent zig-zag in the narrow one? Then switch on the other optimizers: which is least affected? Read the "largest stable rate 2/λ_max" on hover.</li>
+<li>Scenario “How large a step?”: keep η = 0.3 and raise κ a little at a time. Where does the run start to diverge? Compare η with 2/λ_max.</li>
+<li>Scenario “A heavy ball”: which μ between 0.7 and 0.99 arrives in the fewest steps?</li>
+<li>Scenario “The long curved valley”: everyone finds the floor quickly; who gets to (1, 1)? Can another η bring momentum there too? Pin late Adam steps and compare m̂ and v̂.</li>
 <li>Himmelblau: drag the start around the middle. Which of the four minima does each optimizer pick, and why does momentum sometimes go to a different one?</li>
-<li>Saddle point with the start almost on the ridge: compare gradient descent with and without gradient noise.</li>
-<li>Linear regression loss: batch size 40 (full gradient) against batch size 1. Pin steps of the batch-1 path and see the random minibatch each step used.</li>
-<li>Rastrigin: every method stops in a local minimum. Move the start and see how the answer changes.</li>
+<li>Scenario “Stuck at the pass”: drag the start a tiny bit off the ridge. How long does plain gradient descent stay near the pass now?</li>
+<li>Scenario “A few points per step”: with batches of 1, lower η to 0.02. The path settles closer to the lowest point; what does it cost? Pin steps of the batch-1 path and see the random minibatch each step used.</li>
+<li>Scenario “Where you start”: move the start and see how the answer changes. Can you find another place that leads to loss 0?</li>
+<li>Scenario “The valley, turned”: move the valley angle from 0° to 90° with AdaGrad. At which angles is it better than plain gradient descent?</li>
 <li>Inside the update, momentum on the narrow valley: step through the first ten updates and watch the bars. The gradients across the valley flip sign and cancel; the ones along it pile up.</li>
 <li>Inside the update, Adam: compare the rate r at update 1 and at update 50. Why are Adam's first steps about η long whatever the gradient?</li></ul>
 <p>The update rules follow the PyTorch documentation, and the paths are checked against an independent NumPy implementation.</p>
@@ -743,6 +858,6 @@
 <li>J. Duchi, E. Hazan and Y. Singer, <a href="https://www.jmlr.org/papers/v12/duchi11a.html" target="_blank" rel="noopener">Adaptive subgradient methods for online learning and stochastic optimization</a>, Journal of Machine Learning Research, 2011. AdaGrad.</li>
 <li>T. Tieleman and G. Hinton, <a href="https://www.cs.toronto.edu/~tijmen/csc321/slides/lecture_slides_lec6.pdf" target="_blank" rel="noopener">Lecture 6 of Neural Networks for Machine Learning</a>, online course, 2012. RMSProp.</li>
 <li>D. P. Kingma and J. Ba, <a href="https://arxiv.org/abs/1412.6980" target="_blank" rel="noopener">Adam: a method for stochastic optimization</a>, International Conference on Learning Representations, 2015.</li></ul>`);
-    return { destroy() { run.destroy(); stopStory(); offR(); offT(); insp.destroy(); modeBar.destroy(); } };
+    return { destroy() { run.destroy(); stopStory(); offR(); offT(); insp.destroy(); modeBar.destroy(); scBar.remove(); } };
   });
 })();
