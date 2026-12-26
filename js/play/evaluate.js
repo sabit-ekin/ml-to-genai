@@ -453,7 +453,7 @@
     function guessCells() { const g = A.round(st.gq.A), n = dotN, o = dotOrder(g); let tp = 0, fn = 0, fp = 0, tn = 0; for (let i = 0; i < n; i++) { const k = o[i]; if (k === 0) tp++; else if (k === 1) fn++; else if (k === 2) fp++; else tn++; } return { tp, fn, fp, tn, prec: tp / (tp + fp), rec: tp / (tp + fn) }; }
     function drawCm() {
       const { c, ctx, w, h, C } = start('cm', [0, 0, 0, 0]), g = st.mx === 'guess', o = g ? guessCells() : nowA().o, W = g ? { P: 'Defective', N: 'Good', pos: 'defective', neg: 'good' } : words(), sel = insp.active();
-      const f = v => (g ? int(v) : per10k(v)), l = 74, t = 40, bars = g ? 2 : 3, bh = g ? 46 : 37, H = h - t - bars * bh - 12, cw = (w - l - 10) / 2, ch = H / 2, rects = [];
+      const f = v => (g ? int(v) : per10k(v)), l = 74, t = 40, bars = g ? 2 : 3, bh = g ? 46 : h < 250 ? 34 : 37, H = h - t - bars * bh - 12, cw = (w - l - 10) / 2, ch = H / 2, rects = [];
       title(ctx, C, g ? 'Parts inspected so far' : `Expected out of 10,000 ${words().case}`, 10, 13);
       PG.text(ctx, 'alarm', l + cw / 2, 31, { C, size: 11.5, align: 'center', color: C.ink2 }); PG.text(ctx, 'pass', l + 1.5 * cw, 31, { C, size: 11.5, align: 'center', color: C.ink2 });
       [['tp', 0, 0, C.orange, 'caught (TP)', 0], ['fn', 1, 0, C.orange, 'missed (FN)', 1], ['fp', 0, 1, C.teal, 'false alarm (FP)', 1], ['tn', 1, 1, C.teal, 'cleared (TN)', 0]].forEach(([id, i, j, col, lab, bad]) => {

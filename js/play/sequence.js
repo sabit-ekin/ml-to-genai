@@ -418,7 +418,7 @@
       const cw = (b.r - b.l) / n, xT = 30, xB = 60, hT = 66, hB = Math.round(hT + Math.max(60, Math.min(N.nh * 19, (H - 70) * 0.42))), ch = (hB - hT) / N.nh, gT = hB + 38, gB = H - 32, X = t => b.l + (t - 0.5) * cw;
       const lab = nm(R.o.cell) + (R.o.opt === 'sgd' || st.ka !== st.kb ? (R.o.C ? ', clipped' : ', not clipped') : '');
       PG.abBadge(ctx, w, 8, 14, col, lab, { C, size: 12.5 });
-      const says = `${V.p > 0.5 ? 'says +1' : 'says −1'} ${V.p > 0.5 === !!v.y ? '✓ right' : '✗ wrong'}`; PG.text(ctx, says, b.r, 14, { C, size: 12, bold: true, align: 'right', color: V.p > 0.5 === !!v.y ? C.good : C.warn });
+      const sg = V.p > 0.5 ? '+1' : '−1', ok = V.p > 0.5 === !!v.y ? '✓ right' : '✗ wrong'; PG.text(ctx, [`says ${sg} ${ok}`, `${sg} ${ok}`, ok], b.r, 14, { max: b.r - 42 - PG.wide(ctx, lab, 12.5, true, C), C, size: 12, bold: true, align: 'right', color: V.p > 0.5 === !!v.y ? C.good : C.warn });
       // the inputs: x_1 stands out, the distractors are gray
       const xm = (xT + xB) / 2, sx = 14 / Math.max(1, cfgA().s); line(ctx, [[b.l, xm], [b.r, xm]], C.line, 1); tick(ctx, C, 'x', b.l - 8, xm, 'right');
       for (let t = 1; t <= n; t++) { const q = v.x[t - 1], hh = q * sx; ctx.fillStyle = t === 1 ? C.gold : PG.rgba(C.slate, 0.55); ctx.fillRect(X(t) - cw * 0.36, Math.min(xm, xm - hh), cw * 0.72, Math.max(1, Math.abs(hh))); }
@@ -499,7 +499,7 @@
         };
         if (part === 'B') {
           const m = handRun(v.set.hc), X = t => b.l + 8 + (b.r - b.l - 14) * (t - 1) / 11, Y = q => (b.t + b.b) / 2 - (b.b - b.t) / 2 * q / 1.05, x0 = st.w === 'hand' && XB.length === 24 ? XB : A.handSeq().x;
-          [-1, 0, 1].forEach(q => { line(ctx, [[b.l, Y(q)], [b.r, Y(q)]], PG.rgba(C.line, 0.9), 1); if (!col) tick(ctx, C, String(q).replace('-', '−'), L0 - 8, Y(q), 'right'); });
+          [-1, 0, 1].forEach(q => { line(ctx, [[b.l, Y(q)], [b.r, Y(q)]], PG.rgba(C.line, 0.9), 1); if (!col && (q === 0 || b.b - b.t > 26)) tick(ctx, C, String(q).replace('-', '−'), L0 - 8, Y(q), 'right'); });
           for (let t = 1; t <= 12; t++) { const q = x0[2 * t - 2]; ctx.fillStyle = PG.rgba(C.slate, 0.32); ctx.fillRect(X(t) - 4, Math.min(Y(0), Y(q)), 8, Math.max(1, Math.abs(Y(q) - Y(0)))); if (x0[2 * t - 1] > 0.5) PG.text(ctx, '▼', X(t), b.t - 4, { C, size: 11, bold: true, align: 'center' }); }
           line(ctx, m.map((q, k) => [X(k + 1), Y(q)]), C.teal, 2.6); m.forEach((q, k) => PG.marker(ctx, X(k + 1), Y(q), 3.4, 0, C.teal)); PG.marker(ctx, X(st.t), Y(m[Math.min(12, st.t) - 1]), 5.5, 0, C.gold, C.ink, 1.6);
           PG.text(ctx, pw < 170 ? `${F(m[0], 2)} → ${F(m[5], 2)}` : `step 1: ${F(m[0], 2)}, step 6: ${F(m[5], 2)}`, x + 6, y + 31, { C, size: 11.5, bold: true, color: C.teal });

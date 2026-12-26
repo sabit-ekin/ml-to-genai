@@ -260,6 +260,8 @@
     if (o.halo) { ctx.lineWidth = 3.5; ctx.strokeStyle = PG.rgba(C.surface, 0.9); ctx.strokeText(s, x, y); }
     ctx.fillStyle = o.color || C.ink; ctx.fillText(s, x, y);
   };
+  // PG.wide(ctx, 'text', size, bold, C, mono): how many pixels a label takes, to keep two labels apart
+  PG.wide = (ctx, s, size, bold, C, mono) => { ctx.font = `${bold ? 700 : 600} ${Math.max(10.5, size)}px ${mono ? C.mono : C.font}`; return ctx.measureText(s).width; };
   // PG.abBadge(ctx, 'A', x, y, color, label): the round A/B badge the rail's method sections also carry, then a label
   PG.abBadge = (ctx, letter, x, y, color, label, o) => {
     o = o || {}; const C = o.C || PG.col(), r = o.r || 10;

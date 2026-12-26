@@ -232,8 +232,8 @@
           order(I).forEach(q => { const jump = [q.k === 'zo' || (key === 'g' && ['abs', 'quant', 'hinge'].includes(q.k))][0], brk = q.k === 'hinge' ? (st.y ? 1 : -1) : 0, run2 = [[], []]; for (let i = 0; i <= 320; i++) { const u = lo + (hi - lo) * i / 320, x = toZ(u); run2[jump && (onP ? u > 0.5 : u > brk) ? 1 : 0].push([X(u), Y(val(q, key, x))]); } run2.forEach(r => r.length && poly(ctx, r, q.on ? C[q.c] : PG.rgba(C[q.c], 0.75), q.on ? 3.8 : 2.4)); });
           poly(ctx, [[X(toX(x0())), b.y0], [X(toX(x0())), b.y1]], C.ink, 1.3, [5, 4]);
         });
-        order(I).forEach(q => { const x = paths[q.i][k], u = M.clamp(toX(x), lo, hi), v = val(q, key, x), px = X(u); if (v > y1 || v < y0) { const right = px < b.x1 - 120; PG.text(ctx, `${v > y1 ? '▲' : '▼'}\uFE0E ${q.name} ${F(v, 1)}`, px + (right ? 8 : -8), v > y1 ? b.y0 + 9 + 15 * q.i : b.y1 - 9 - 15 * q.i, { C, size: 12, bold: true, halo: true, color: C[q.c], align: right ? 'left' : 'right' }); } else dot(ctx, C, px, Y(v), q.on ? 7.5 : 6, C[q.c]); });
-        title(ctx, C, name); if (!cls) PG.text(ctx, 'truth', X(0) + 6, b.y0 + 9, { C, size: 11.5, bold: true, color: C.good, halo: true });
+        order(I).forEach(q => { const x = paths[q.i][k], u = M.clamp(toX(x), lo, hi), v = val(q, key, x), px = X(u); if (v > y1 || v < y0) { const right = px < b.x1 - 120; PG.text(ctx, `${v > y1 ? '▲' : '▼'}\uFE0E ${q.name} ${F(v, 1)}`, px + (right ? 8 : -8), v > y1 ? b.y0 + (cls ? 9 : 25) + 15 * q.i : b.y1 - 9 - 15 * q.i, { C, size: 12, bold: true, halo: true, color: C[q.c], align: right ? 'left' : 'right' }); } else dot(ctx, C, px, Y(v), q.on ? 7.5 : 6, C[q.c]); });
+        title(ctx, C, cls ? [name, name.split(':')[0]] : name, { max: f.w - 116 }); if (!cls) PG.text(ctx, 'truth', X(0) + 6, b.y0 + 9, { C, size: 11.5, bold: true, color: C.good, halo: true });
         else PG.text(ctx, onP ? `truth: p = ${st.y}` : `truth: class ${st.y ? 'B' : 'A'}`, f.w - 12, 15, { C, size: 11.5, bold: true, align: 'right', color: C.good });
         return { b, iu: p => toZ(M.clamp(lo + (hi - lo) * (p - b.x0) / (b.x1 - b.x0), lo, hi)) };
       };

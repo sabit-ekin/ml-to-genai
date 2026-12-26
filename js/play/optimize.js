@@ -535,21 +535,21 @@
       PG.text(ctx, axl[0] + ' →', R0 - 8, B0 - 13, Object.assign({}, tk, { align: 'right', color: C.ink })); PG.text(ctx, '↑ ' + axl[1], L0 + 7, T0 + 13, Object.assign({}, tk, { color: C.ink }));
       const kw = f.w < 420 ? 40 : 64, kx = R0 - kw - 40, ky = T0 + 8; ctx.fillStyle = PG.rgba(C.surface, 0.86); ctx.fillRect(kx - 66, ky - 3, kw + 101, 18); for (let i = 0; i < kw; i++) { ctx.fillStyle = ramp(i / kw, C); ctx.fillRect(kx + i, ky + 1, 1.3, 10); }
       PG.text(ctx, 'loss: low', kx - 5, ky + 6, { C, size: 11, align: 'right', color: C.ink2, bold: true }); PG.text(ctx, 'high', kx + kw + 5, ky + 6, { C, size: 11, color: C.ink2, bold: true });
-      if (hidden()) PG.text(ctx, 'The race is hidden until you guess.', f.w / 2, f.h - 14, { C, size: 12, bold: true, align: 'center', halo: true });
+      if (hidden()) PG.text(ctx, 'The race is hidden until you guess.', f.w / 2, B0 - 34, { C, size: 12, bold: true, align: 'center', halo: true });
     }
     function drawUpdate(ctx, v, C, a) {
       const s = SEQ[a.key], lit = id => st.mx === 'inside' || st.rev >= s.indexOf(id), col = C[colOf(a.key)];
       if (st.mx === 'story' && st.rev < 0) return;
-      const P0 = [v.X(a.th0[0]), v.Y(a.th0[1])], P1 = [v.X(a.th1[0]), v.Y(a.th1[1])];
+      const P0 = [v.X(a.th0[0]), v.Y(a.th0[1])], P1 = [v.X(a.th1[0]), v.Y(a.th1[1])]; let gLow = false;   // the lower arrow end has its name below, the other one above
       ctx.beginPath(); ctx.arc(P0[0], P0[1], 9, 0, 7); ctx.strokeStyle = col; ctx.lineWidth = 2.4; ctx.stroke();
       if (lit('g')) {
         const gs = [v.X(a.th0[0] - a.lr * a.g[0]), v.Y(a.th0[1] - a.lr * a.g[1])];
         ctx.setLineDash([5, 4]); PG.arrow(ctx, P0[0], P0[1], gs[0], gs[1], { color: C.ink, lw: 1.8, head: 8 }); ctx.setLineDash([]);
-        PG.text(ctx, '−ηg', gs[0] + 8, gs[1] - 8, { C, size: 11.5, bold: true, halo: true });
+        gLow = gs[1] > P1[1]; PG.text(ctx, '−ηg', gs[0] + 8, gs[1] + (gLow ? 12 : -8), { C, size: 11.5, bold: true, halo: true });
       }
       if (lit('step')) {
         PG.arrow(ctx, P0[0], P0[1], P1[0], P1[1], { color: col, lw: 3.2, head: 10 });
-        PG.text(ctx, 'Δθ', P1[0] + 9, P1[1] + 10, { C, size: 11.5, bold: true, halo: true, color: col });
+        PG.text(ctx, 'Δθ', P1[0] + 9, P1[1] + (gLow ? -10 : 12), { C, size: 11.5, bold: true, halo: true, color: col });
       }
       if (lit('th1')) { ctx.beginPath(); ctx.arc(P1[0], P1[1], 6, 0, 7); ctx.fillStyle = col; ctx.fill(); ctx.strokeStyle = C.surface; ctx.lineWidth = 2; ctx.stroke(); }
     }
@@ -640,14 +640,15 @@
       const k = Math.max(1, focus() ? curK() || st.t : st.t), v = me.at(k - 1);   // step k uses the rate after k − 1 updates
       ctx.strokeStyle = C.ink; ctx.lineWidth = 1.6; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(X(k), pad.t); ctx.lineTo(X(k), f.h - pad.b); ctx.stroke(); ctx.setLineDash([]);
       ctx.beginPath(); ctx.arc(X(k), Y(v), 4.5, 0, 7); ctx.fillStyle = me.col; ctx.fill(); ctx.strokeStyle = C.surface; ctx.lineWidth = 1.5; ctx.stroke();
-      PG.text(ctx, `step ${k}: ${num(v)}`, f.w - pad.r, 13, Object.assign({}, tx, { align: 'right', color: C.ink, size: 12 }));
+      const cap = rate.wrap.querySelector('.pg-cap');
+      PG.text(ctx, [`step ${k}: ${num(v)}`, num(v)], f.w - pad.r, 13, Object.assign({}, tx, { align: 'right', color: C.ink, size: 12, max: f.w - pad.r - (cap ? cap.offsetLeft + cap.offsetWidth + 4 : 4) }));
     }
 
     /* ---------- the loss chart ---------- */
     let chartGeom = null;
     function drawChart(C) {
       if (!chart.visible()) return;
-      const f = chart.fit(), ctx = f.ctx, pad = { l: 46, r: 10, t: 30, b: 24 };
+      const cap = chart.wrap.querySelector('.pg-cap'), f = chart.fit(), ctx = f.ctx, pad = { l: 46, r: 10, t: Math.max(30, cap ? cap.offsetTop + cap.offsetHeight + 8 : 0), b: 24 };   // below a caption of two lines
       ctx.fillStyle = C.surface; ctx.fillRect(0, 0, f.w, f.h);
       if (hidden()) { chartGeom = null; PG.text(ctx, 'The loss curves appear after your guess.', f.w / 2, f.h / 2, { C, size: 12, align: 'center', color: C.ink2 }); return; }
       // the curves: the optimizers that are switched on and, in a scenario, the other versions

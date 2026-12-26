@@ -430,7 +430,7 @@
     /* ---------- Part A pictures ---------- */
     function rangeOf(mo) { const [a0, a1] = mo.ax, m = mo.ev.codes.map(c => Math.max(Math.abs(c.mu[a0]), Math.abs(c.mu[a1]))).sort((a, b) => a - b), q = m[Math.floor(0.985 * m.length)]; return RANGES.find(r => r >= q * 1.02) || RANGES[RANGES.length - 1]; }
     function drawMap() {
-      const { c, ctx, w, h, C } = start(0), m = model(), top = 40, Rg = Math.max(rangeOf(m), 3), v = PG.view({ x0: -Rg, x1: Rg, y0: -Rg, y1: Rg }, w, h - top, { equal: true, pad: 4 }), act = insp.active(), wide = w > 345, big2 = st.cn > 2;
+      const { c, ctx, w, h, C } = start(0), m = model(), top = 40, Rg = Math.max(rangeOf(m), 3), v = PG.view({ x0: -Rg, x1: Rg, y0: -Rg, y1: Rg }, w, h - top, { equal: true, pad: 9 }), act = insp.active(), wide = w > 345, big2 = st.cn > 2;
       PG.text(ctx, `${w > 330 ? 'Codes of 200 held-out digits' : '200 held-out codes'}, ${netName()}`, 9, 14, { C, size: 12.5, bold: true });
       PG.text(ctx, big2 ? `${wide ? 'the two most used of' : ''} ${st.cn} numbers: ${m.ax[0] + 1} (across) and ${m.ax[1] + 1} (up)`.trim() : `${st.ae ? 'each digit is one point' : wide ? 'each drawn at its mean μ' : 'at their means μ'} · ${TOUCH ? 'drag the cross or tap' : wide ? 'drag anywhere to decode' : 'drag to decode'}`, 9, 30, { C, size: 11.5, color: C.ink2 });
       const pt = w > 345 ? 'prior, 86% inside' : 'prior', px = w - 9 - tw(ctx, C, pt, 11); PG.text(ctx, pt, px, 14, { C, size: 11, color: C.ink2 }); line(ctx, [[px - 22, 14], [px - 4, 14]], C.ink2, 1.3, [5, 4]);

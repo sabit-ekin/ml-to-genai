@@ -584,7 +584,7 @@
     function axes(ctx, v, C, xl, main) {
       ctx.strokeStyle = C.line; ctx.lineWidth = 1;
       const ext = EXT && main;
-      for (const t of [-1, -0.5, 0, 0.5, 1]) { ctx.beginPath(); ctx.moveTo(v.X(t), 0); ctx.lineTo(v.X(t), v.h); ctx.globalAlpha = t === 0 ? 0.9 : 0.4; ctx.stroke(); ctx.globalAlpha = 1; if (!ext) PG.text(ctx, String(t), v.X(t) + 3, v.h - 8, { C, size: 10, color: C.ink2 }); }
+      for (const t of [-1, -0.5, 0, 0.5, 1]) { ctx.beginPath(); ctx.moveTo(v.X(t), 0); ctx.lineTo(v.X(t), v.h); ctx.globalAlpha = t === 0 ? 0.9 : 0.4; ctx.stroke(); ctx.globalAlpha = 1; const lf = xl && v.X(t) > v.w - 28; if (!ext) PG.text(ctx, String(t), v.X(t) + (lf ? -3 : 3), v.h - 8, { C, size: 10, align: lf ? 'right' : 'left', color: C.ink2 }); }
       if (ext) {
         const ax = EXT.built.axes, o = { C, size: 10.5, halo: true, color: C.ink2 };
         for (const s of [-0.9, 0.9]) PG.text(ctx, tick(ax[0], s), v.X(s), v.h - 8, Object.assign({}, o, { align: 'center' }));
@@ -699,8 +699,9 @@
       if (st.show.truth && hasTruth()) { PG.text(ctx, '- - true curve f(x)', 10, ly, { C, size: 11, halo: true, color: cmp ? C.ink : C.green }); ly += 15; }
       if (train && !hf && !mix && slots.includes('A')) PG.text(ctx, '- - ' + (st.view === 'one' ? '' : 'A ') + 'fully trained', 10, ly, { C, size: 11, halo: true, color: slotCol('A', C) });
       if (cmp && !mix && st.panel === 'bv' && cache.bv) { PG.text(ctx, `- - average of the ${st.R} thin curves`, 10, ly, { C, size: 11, halo: true, color: slotCol('A', C) }); }
-      const noteY = cmp && w < 560 ? h - 30 : 14;   // on phones the legend of a scenario needs the top
-      if (lev) PG.text(ctx, 'point size = leverage' + (cook ? ' · red ring: Cook\'s D > 4/n' : ''), w - 8, noteY, { C, size: 10.5, halo: true, align: 'right', color: C.ink2 });
+      const noteY = cmp && w < 560 ? h - (!sHi.el.hidden && st.hi < 1 ? 46 : 30) : 14;   // on phones the legend of a scenario needs the top
+      const notes = cook ? ['point size = leverage · red ring: Cook\'s D > 4/n', 'size = leverage · red ring: Cook\'s D > 4/n', 'red ring: Cook\'s D > 4/n'] : ['point size = leverage'];
+      if (lev) PG.text(ctx, notes, w - 8, noteY, { max: w - 16 - (noteY === 14 && !cmp && !hf ? 14 + PG.wide(ctx, (st.view === 'one' ? '' : slots[0] + ' · ') + short(st.hp[slots[0]]), 12.5, true, C) : 0), C, size: 10.5, halo: true, align: 'right', color: C.ink2 });
       if (hw) PG.text(ctx, 'faded points = down-weighted by Huber', w - 8, noteY, { C, size: 10.5, halo: true, align: 'right', color: C.ink2 });
       if (m0 && m0.err) PG.text(ctx, m0.err, w / 2, h / 2, { C, align: 'center', size: 13, halo: true, color: C.ink2 });
       o.v = v;
@@ -769,7 +770,7 @@
           const k = mA.beta.length, mx = Math.max(1e-9, ...mA.beta.map(Math.abs)), bw = (w - 30) / k, sel = insp.active(), sj = sel && sel.kind === 'coef' ? sel.id : -1;
           const y0 = h / 2; panel.pv = { bars: true, bw, k };
           ctx.strokeStyle = C.ink2; ctx.beginPath(); ctx.moveTo(10, y0); ctx.lineTo(w - 10, y0); ctx.stroke();
-          mA.beta.forEach((b, j) => { const hh = (h / 2 - 26) * b / mx; ctx.fillStyle = PG.rgba(C.P[(j + 2) % 8], j === sj ? 1 : 0.8); ctx.fillRect(15 + j * bw + bw * 0.15, Math.min(y0, y0 - hh), bw * 0.7, Math.abs(hh)); PG.text(ctx, mA.names[j], 15 + j * bw + bw / 2, b >= 0 ? y0 + 10 : y0 - 10, { C, size: 10, align: 'center', color: C.ink2 }); });
+          mA.beta.forEach((b, j) => { const hh = (h / 2 - 26) * b / mx; ctx.fillStyle = PG.rgba(C.P[(j + 2) % 8], j === sj ? 1 : 0.8); ctx.fillRect(15 + j * bw + bw * 0.15, Math.min(y0, y0 - hh), bw * 0.7, Math.abs(hh)); if (bw > 24 || j % 2 === 0) PG.text(ctx, mA.names[j], 15 + j * bw + bw / 2, b >= 0 ? y0 + 10 : y0 - 10, { C, size: 10, align: 'center', color: C.ink2 }); });
           const cf = `tandardized coefficients of ${A.METHODS[mA.method].name.toLowerCase()}`;
           PG.text(ctx, [`S${cf} (click a bar). Pick ridge, lasso or elastic net to see a path.`, `S${cf} (click a bar)`, `S${cf}`], 10, 13, { C, size: 11, halo: true, color: C.ink2 });
           return;

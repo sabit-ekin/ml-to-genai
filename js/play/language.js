@@ -689,7 +689,8 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
       for (const v of ticks(top, 4)) { ctx.strokeStyle = PG.rgba(C.line, 0.7); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0, Y(v)); ctx.lineTo(x1, Y(v)); ctx.stroke(); PG.text(ctx, String(v), x0 - 5, Y(v), { C, size: 11, align: 'right', color: C.ink2 }); }
       for (const v of ticks(vtop, 4)) PG.text(ctx, String(v), x1 + 5, YV(v), { C, size: 11, color: C.purple });
       ctx.strokeStyle = C.ink2; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0, y1); ctx.lineTo(x1, y1); ctx.lineTo(x1, y0); ctx.stroke();
-      const jt = ticks(Mx, 4); jt.forEach((v, i) => PG.text(ctx, i === jt.length - 1 ? `${v} merges` : String(v), X(v), y1 + 13, { C, size: 11, align: i === jt.length - 1 && X(v) > x1 - 30 ? 'right' : 'center', color: C.ink2 }));
+      const jt = ticks(Mx, 4); const jl = jt[jt.length - 1], jr = X(jl) > x1 - 30, j0 = X(jl) - PG.wide(ctx, `${jl} merges`, 11, false, C) / (jr ? 1 : 2);   // j0: where the last label starts
+      jt.forEach(v => { if (v !== jl && X(v) + 16 > j0) return; PG.text(ctx, v === jl ? `${v} merges` : String(v), X(v), y1 + 13, { C, size: 11, align: v === jl && jr ? 'right' : 'center', color: C.ink2 }); });
       const hline = (v, col, lab, below) => { ctx.strokeStyle = col; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(x0, Y(v)); ctx.lineTo(x1, Y(v)); ctx.stroke(); ctx.setLineDash([]); PG.text(ctx, lab, x1 - 6, Y(v) + (below ? 11 : -9), { C, size: 11, color: col, halo: true, bold: true, align: 'right' }); };
       hline(bpe.nChars, C.slate, `all letters: ${bpe.nChars} tokens`);
       hline(bpe.nChunks, C.orange, `whole words: ${bpe.nChunks} tokens, list of ${bpe.nWordTypes}`, true);

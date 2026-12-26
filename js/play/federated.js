@@ -306,7 +306,7 @@
     function mark(ctx, x, y, r, sh, fill, stroke, lw) { if (sh < 3) { PG.marker(ctx, x, y, r, sh, fill, stroke, lw); return; } ctx.beginPath(); ctx.moveTo(x, y - r * 1.25); ctx.lineTo(x + r * 1.25, y); ctx.lineTo(x, y + r * 1.25); ctx.lineTo(x - r * 1.25, y); ctx.closePath(); if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 1.4; ctx.stroke(); } }
     const star = (ctx, x, y, r, fill, stroke) => { ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.45 : r; ctx[i ? 'lineTo' : 'moveTo'](x + q * Math.cos(a), y + q * Math.sin(a)); } ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); ctx.strokeStyle = stroke; ctx.lineWidth = 1.2; ctx.stroke(); };
     const start = j => { const c = cv[j], f = c.fit(); f.ctx.clearRect(0, 0, f.w, f.h); return { c, ctx: f.ctx, w: f.w, h: f.h, C: PG.col() }; };
-    const title = (ctx, C, s) => PG.text(ctx, s, 9, 14, { C, size: 12, bold: true });
+    const title = (ctx, C, s, max) => PG.text(ctx, s, 9, 14, { C, size: 12, bold: true, max });
     const COL = (C, ab) => (ab === 'A' ? C.blue : C.purple);
     const BOX = { x0: -2.75, x1: 2.75, y0: -2.75, y1: 2.75 };
     // the class a network gives to every place, as a small picture; kept with the weights, so each is computed once per size and theme
@@ -348,7 +348,7 @@
     }
     function drawClients(j) {
       const { c, ctx, w, h, C } = start(j), H = run[st.sh].hist[rA], sel = insp.active(), one = w > 2.6 * h, col = solo() ? liveCol(C) : COL(C, st.sh), who = solo() ? (st.sv >= 0 ? `“${curS().variants[st.sv].name}”` : 'your run') : `run ${st.sh}`, top = 26, per = one ? 8 : 4, cw = (w - 10) / per, ch = (h - top - 4) / (one ? 1 : 2), s = Math.min(cw - 8, ch - 20), rects = [];
-      title(ctx, C, w > 330 ? (rA ? `The clients of ${who} after their local steps` : 'The clients and their points') : `Clients of ${who}`);
+      title(ctx, C, w > 330 ? (rA ? [`The clients of ${who} after their local steps`, `The clients of ${who} after local steps`, `The clients of ${who}`] : 'The clients and their points') : `Clients of ${who}`, w - 84);
       if (w > 250) PG.text(ctx, rA ? `round ${rA}` : 'round 0', w - 8, 14, { C, size: 11, align: 'right', color: C.ink2 });
       D.clients.forEach((q, k) => {
         const x0 = 5 + (k % per) * cw, y0 = top + Math.floor(k / per) * ch, x = x0 + (cw - s) / 2, y1 = y0 + (ch - 20 - s) / 2, y = y1 + 16, i = H.S.indexOf(k), on = i >= 0, v = inBox(x, y, s), me = sel && sel.kind === 'cl8' && sel.i === k;
@@ -362,8 +362,8 @@
     }
     function drawCurve(j) {
       const kb = st.x === 'kb', x1 = kb ? Math.max(run.A.hist[RA].kb, run.B.hist[RA].kb) : RA;
-      const g = chart(j, { x0: 0, x1, y0: 0.2, y1: 1, yt: [0.2, 0.4, 0.6, 0.8, 1].map(v => [v, v.toFixed(1)]), xt: [0, x1 / 2, x1], xname: kb ? 'kB sent' : 'rounds', title: 'Accuracy on new points', kind: kb ? 'kb' : 'rd' }), { c, ctx, C, X, Y, b } = g;
-      legend(g, 34, [['A', C.blue, NAME[st.a.A.alg]], ['B', C.purple, NAME[st.a.B.alg]]].concat(g.w > 290 ? [[null, C.gold, 'pooled', [2, 4]]] : [], g.w > 350 ? [[null, C.slate, 'alone', [6, 3]]] : []));
+      const g = chart(j, { x0: 0, x1, y0: 0.2, y1: 1, yt: [0.2, 0.4, 0.6, 0.8, 1].map(v => [v, v.toFixed(1)]), xt: [0, x1 / 2, x1], xname: kb ? 'kB sent' : 'rounds', title: g0(j) > 260 ? 'Accuracy on new points' : 'Accuracy', kind: kb ? 'kb' : 'rd' }), { c, ctx, C, X, Y, b } = g;
+      legend(g, g.w > 260 ? 34 : 39, [['A', C.blue, NAME[st.a.A.alg]], ['B', C.purple, NAME[st.a.B.alg]]].concat(g.w > 290 ? [[null, C.gold, 'pooled', [2, 4]]] : [], g.w > 350 ? [[null, C.slate, 'alone', [6, 3]]] : []));
       line(ctx, [[b.l, Y(ref.pool.acc)], [b.r, Y(ref.pool.acc)]], C.gold, 3, [2, 5]); line(ctx, [[b.l, Y(ref.alone.hist[RA].acc)], [b.r, Y(ref.alone.hist[RA].acc)]], C.slate, 1.8, [6, 3]);
       [['B', D11, 1], ['A', [], 0]].forEach(([s, dash, sh]) => { const p = run[s].hist.slice(0, rA + 1).map((q, i) => [X(kb ? q.kb : i), Y(q.acc)]); line(ctx, p, COL(C, s), 2.3, dash); const e = p[p.length - 1]; mark(ctx, e[0], e[1], 4.6, sh, COL(C, s), C.surface, 1.4); });
       cursor(g, 'rd', s => s.r); cursor(g, 'kb', s => s.kb);
@@ -498,7 +498,7 @@
         const q = L.find(v => v.i === (i < s0.variants.length ? i : 4)), x = (i % cols) * cw + (cw - s) / 2, y = 26 + Math.floor(i / cols) * ch + 18, v = inBox(x, y, s), name = q ? q.name : s0.variants[i].name;
         mark(ctx, x + 6, y - 9, 4.6, q ? q.sh : i, q ? C[q.col] : C.surface, q ? null : C.line); PG.text(ctx, name, x + 15, y - 9, { C, size: 11.5, bold: !!q, color: q ? C.ink : C.ink2 });
         if (!q) { ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = C.line; ctx.lineWidth = 1.4; rbox(ctx, x, y, s, s, 9); ctx.stroke(); ctx.restore(); PG.text(ctx, 'not run yet', x + s / 2, y + s / 2, { C, size: 11.5, align: 'center', color: C.ink2 }); continue; }
-        const H = at(q), T0 = q.live ? D.test : drawn(dataKey(q.q)).D.test; PG.text(ctx, pct(H.acc, s > 120 ? 1 : 0), x + s, y - 9, { C, size: 11.5, mono: true, align: 'right' });
+        const H = at(q), T0 = q.live ? D.test : drawn(dataKey(q.q)).D.test; const at1 = pct(H.acc, s > 120 ? 1 : 0); PG.text(ctx, at1, Math.max(x + s, Math.min(((i % cols) + 1) * cw - 4, x + 24 + PG.wide(ctx, name, 11.5, true, C) + PG.wide(ctx, at1, 11.5, true, C, true))), y - 9, { C, size: 11.5, mono: true, align: 'right' });
         ctx.save(); rbox(ctx, x, y, s, s, 9); ctx.clip(); ctx.imageSmoothingEnabled = true; ctx.drawImage(regions(H.w, 90, C), x, y, s, s);
         T0.X.forEach((p, k) => { if (k % 5) return; const ok = A.netClass(H.w, p) === T0.y[k]; PG.marker(ctx, v.X(p[0]), v.Y(p[1]), 2.3, T0.y[k], C[CLS[T0.y[k]]], ok ? C.surface : C.ink, ok ? 0.6 : 1.4); });
         if (sel && sel.kind === 'pt') { ctx.beginPath(); ctx.arc(v.X(sel.x), v.Y(sel.y), 6, 0, 7); ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.stroke(); }
@@ -838,7 +838,7 @@
     }
     function sdCurve(j) {
       const kb = st.x === 'kb', H = k => sdOf(k).hist, x1 = kb ? Math.max(...A.ALL.map(k => H(k)[RA].kb)) : RA;
-      const g = chart(j, { x0: 0, x1, y0: 0.2, y1: 1, yt: [0.2, 0.4, 0.6, 0.8, 1].map(v => [v, v.toFixed(1)]), xt: [0, x1 / 2, x1], xname: kb ? 'kB sent' : 'rounds', title: 'Accuracy on new points', kind: kb ? 'kb' : 'rd', ks: A.ALL }), { c, ctx, C, X, Y, b } = g;
+      const g = chart(j, { x0: 0, x1, y0: 0.2, y1: 1, yt: [0.2, 0.4, 0.6, 0.8, 1].map(v => [v, v.toFixed(1)]), xt: [0, x1 / 2, x1], xname: kb ? 'kB sent' : 'rounds', title: g0(j) > 260 ? 'Accuracy on new points' : 'Accuracy', kind: kb ? 'kb' : 'rd', ks: A.ALL }), { c, ctx, C, X, Y, b } = g;
       sdLegend(g, 34, A.ALL); line(ctx, [[b.l, Y(ref.pool.acc)], [b.r, Y(ref.pool.acc)]], C.gold, 3, [2, 5]); PG.text(ctx, g.w > 300 ? 'all data in one place' : 'pooled', b.l + 4, Y(ref.pool.acc) + 11, { C, size: 11, color: C.ink2, halo: true });
       sdLines(g, A.ALL, k => H(k).slice(0, rA + 1).map((q, i) => [X(kb ? q.kb : i), Y(q.acc)])); cursor(g, 'rd', s => s.r); cursor(g, 'kb', s => s.kb);
       c.el.setAttribute('aria-label', `Accuracy on new points against ${kb ? 'the traffic in kilobytes' : 'the rounds'} for the four methods. After round ${rA}: ${A.ALL.map(k => `${ALG[k]} ${F(H(k)[rA].acc, 3)}`).join(', ')}. Pooled data ${F(ref.pool.acc, 3)}. Arrow keys move along the axis.`);
