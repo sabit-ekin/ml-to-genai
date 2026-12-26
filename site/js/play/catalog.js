@@ -681,7 +681,7 @@
 
     { slug: 'vaegan', ready: true, topic: 'generative', title: 'VAE and GAN lab', algos: ['generative'], scripts: ['js/play/vaegan-digits.js'],
       tagline: 'See codes collapse and a generator forget clusters.',
-      blurb: 'Train a variational autoencoder (VAE) on small digits, change β and walk through its latent space. Then train two generative adversarial networks (GANs) side by side and count the clusters each one covers.',
+      blurb: 'Train a variational autoencoder (VAE) on small digits, change β and walk through its latent space. Then train two generative adversarial networks (GANs) side by side and count the clusters each one covers. Eight scenarios compare networks, code sizes, losses and learning rates.',
       methods: ['VAE latent space', 'beta-VAE', 'latent interpolation', 'GAN losses', 'mode collapse'],
       notes: ['12.2', '12.3'],
       thumb: TH.vaegan() },
