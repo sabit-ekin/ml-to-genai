@@ -41,6 +41,14 @@
       o += `<rect class="pop" style="--i:18" x="74" y="8" width="30" height="13" rx="6.5" fill="${s('purple')}" stroke="${v('purple')}"/>` + tx(89, 17.4, '0.82', 7.5, v('purple'), 'text-anchor="middle" font-weight="700"');
       return B('blue', o);
     },
+    activation: () => {
+      const f = [[z => 1 / (1 + Math.exp(-2.2 * z)), 'blue'], [z => Math.tanh(1.6 * z), 'teal'], [z => Math.max(0, z), 'orange']], X = z => 80 + 24 * z, Y = a => 58 - 26 * a, pts = g => { const p = []; for (let z = -3.1; z <= 3.1; z += 0.1) { const y = Y(g(z)); if (y > 5) p.push([X(z), y]); } return p; };
+      let o = `<rect x="6" y="0" width="50" height="96" fill="${v('rose')}" fill-opacity=".09"/><path d="M4 58H156M80 4V92" stroke="${v('slate')}" stroke-opacity=".55" fill="none"/>`;
+      f.forEach(([g, c]) => (o += draw(pd(pts(g)), c, 3.4)));
+      o += `<path d="M108 6V90" stroke="${v('slate')}" stroke-width="1.4" stroke-dasharray="3 3" fill="none"/>`;
+      f.forEach(([g, c], i) => (o += dot(108, Y(g(28 / 24)), 4.4, c, 3 + i)));
+      return B('blue', o + tx(12, 16, 'f(z)', 12, v('slate'), 'font-weight="700"'));
+    },
     optimize: () => {
       let o = '';
       [50, 40, 31, 23, 15, 8].forEach(r => (o += `<ellipse cx="110" cy="56" rx="${r * 1.6}" ry="${r}" fill="${v('teal')}" fill-opacity=".1" stroke="${v('teal')}" stroke-opacity=".45"/>`));
@@ -507,6 +515,13 @@
       notes: ['6.2', '6.3', '7.1', '7.2', '7.3', '7.4', '7.5', '7.6', '7.7', '8.1'],
       thumb: TH.neural() },
 
+    { slug: 'activation', ready: true, topic: 'deep', title: 'Activation function lab',
+      tagline: 'See what each activation function does to a neuron, a curve and thirty layers.',
+      blurb: 'Compare ten activation functions, from the step and the sigmoid to ReLU, GELU and SiLU (Swish), and drag along them to read the output and the slope. Then see what the choice does: add up a few neurons until they draw a curve, bring a dead ReLU back to life, send a gradient through thirty layers, center the outputs for the next neuron, and turn scores into probabilities with sigmoid, softmax and a temperature. Eleven ready-made scenarios have versions to compare.',
+      methods: ['linear and step', 'sigmoid', 'tanh', 'ReLU', 'leaky ReLU', 'ELU', 'GELU', 'SiLU (Swish)', 'softplus', 'softmax with temperature', 'dead ReLU', 'saturation', 'starting weights'],
+      notes: ['6.3', '6.2', '6.4', '7.4', '7.5'],
+      thumb: TH.activation() },
+
     { slug: 'classify', ready: true, topic: 'supervised', title: 'Classifier studio', uses: ['data', 'classify-views'],
       tagline: 'Compare ten classifiers on the same points and see why each one decides.',
       blurb: 'Draw two or three classes, or bring your own table, then compare ten classifiers on the same points. Click any point or any place on the plane and the Inspector shows exactly why the model decided as it did; five explain modes add a block diagram of each method, the evidence behind a prediction, a step-by-step replay, a map of the methods, a two-method showdown and a guessing game.',
@@ -688,6 +703,6 @@
   ];
   // labs with a tutorial under them (js/play/<slug>-tutorial.js, laid out by tutorial.js): listed here once it is finished and
   // passes tools/check_tutorials.py
-  const TUTORIALS = ['cluster', 'classify', 'optimize', 'neural', 'dimred', 'rl', 'search', 'generative', 'cnn', 'language', 'attention', 'gpt', 'regression', 'bayes', 'pinn', 'explain', 'calibrate', 'evaluate', 'privacy', 'rag', 'sequence', 'agents', 'fairness', 'graph', 'vaegan', 'federated'];
+  const TUTORIALS = ['cluster', 'classify', 'optimize', 'neural', 'activation', 'dimred', 'rl', 'search', 'generative', 'cnn', 'language', 'attention', 'gpt', 'regression', 'bayes', 'pinn', 'explain', 'calibrate', 'evaluate', 'privacy', 'rag', 'sequence', 'agents', 'fairness', 'graph', 'vaegan', 'federated'];
   window.PG_CATALOG.forEach(c => (c.tutorial = TUTORIALS.includes(c.slug)));
 })();
