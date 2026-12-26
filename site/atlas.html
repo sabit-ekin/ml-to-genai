@@ -437,21 +437,25 @@ button { font: inherit; color: inherit; }
   .panel { height: 36em; }
   .lst { columns: 1; }
 }
-/* the AI landscape tab: the frame of the course's interactive figures (.bench) and its palette helpers, copied from site/index.html */
-.ls-h { margin: 4px 0 0; font: 600 21px/1.2 var(--head); letter-spacing: .03em; color: var(--ink); }
+/* the AI landscape tab: the frame of the course's interactive figures (.bench) and its palette helpers, copied from site/index.html.
+   The frame and its controls have the selected color (--iv…, on body, where design.js puts the picked color); the map inside keeps its own. */
+body { --iv: var(--maroon-ink); --iv-fill: var(--maroon); --iv-soft: var(--maroon-soft); }
+.ls-h { margin: 4px 0 0; font: 600 21px/1.2 var(--head); letter-spacing: .03em; color: var(--maroon-ink); }
 #v-landscape { font-size: 16px; }
 .p-blue { --pc: var(--p-blue); --ps: var(--p-blue-soft); } .p-teal { --pc: var(--p-teal); --ps: var(--p-teal-soft); }
 .p-gold { --pc: var(--p-gold); --ps: var(--p-gold-soft); } .p-green { --pc: var(--p-green); --ps: var(--p-green-soft); }
 .p-purple { --pc: var(--p-purple); --ps: var(--p-purple-soft); } .p-orange { --pc: var(--p-orange); --ps: var(--p-orange-soft); }
 .p-rose { --pc: var(--p-rose); --ps: var(--p-rose-soft); } .p-slate { --pc: var(--p-slate); --ps: var(--p-slate-soft); }
 .p-maroon { --pc: var(--maroon-ink); --ps: var(--maroon-soft); }
-.bench { position: relative; max-width: 1100px; background: var(--surface); border: 2px solid var(--p-blue); border-radius: 12px; margin: 2.1em 0 1em; }
-.bench::before { content: "Interactive"; position: absolute; top: -1.62em; left: .9em; display: block; padding: .32em .75em .32em 2.1em; border-radius: 6px 6px 0 0; background: var(--p-blue); color: var(--surface); font: 700 .68em/1.2 var(--ui); letter-spacing: .1em; text-transform: uppercase; pointer-events: none; }
-.bench::after { content: ""; position: absolute; top: -.95em; left: 1em; width: .85em; height: .85em; background: var(--surface); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 11V5.5a1.5 1.5 0 0 1 3 0V11m0-1.5a1.5 1.5 0 0 1 3 0V12m0-1a1.5 1.5 0 0 1 3 0v4.5c0 3-2.2 5.5-5.5 5.5h-.8c-1.9 0-3.3-.8-4.4-2.3L4.5 15a1.6 1.6 0 0 1 2.4-2l2.1 1.8' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 11V5.5a1.5 1.5 0 0 1 3 0V11m0-1.5a1.5 1.5 0 0 1 3 0V12m0-1a1.5 1.5 0 0 1 3 0v4.5c0 3-2.2 5.5-5.5 5.5h-.8c-1.9 0-3.3-.8-4.4-2.3L4.5 15a1.6 1.6 0 0 1 2.4-2l2.1 1.8' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; pointer-events: none; }
-.bench-h { display: flex; justify-content: space-between; align-items: center; gap: .6em; flex-wrap: wrap; padding: .6em .9em .5em; color: var(--p-blue); }
-.bench-h b { font: 600 .85em var(--head); letter-spacing: .1em; text-transform: uppercase; color: var(--p-blue); }
+.bench { position: relative; max-width: 1100px; background: var(--surface); border: 2px solid var(--iv); border-radius: 12px; margin: 2.1em 0 1em; }
+.bench::before { content: "Interactive"; position: absolute; top: -1.62em; left: .9em; display: block; padding: .32em .75em .32em 2.1em; border-radius: 6px 6px 0 0; background: var(--iv-fill); color: var(--on-maroon); font: 700 .68em/1.2 var(--ui); letter-spacing: .1em; text-transform: uppercase; pointer-events: none; }
+.bench::after { content: ""; position: absolute; top: -.95em; left: 1em; width: .85em; height: .85em; background: var(--on-maroon); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 11V5.5a1.5 1.5 0 0 1 3 0V11m0-1.5a1.5 1.5 0 0 1 3 0V12m0-1a1.5 1.5 0 0 1 3 0v4.5c0 3-2.2 5.5-5.5 5.5h-.8c-1.9 0-3.3-.8-4.4-2.3L4.5 15a1.6 1.6 0 0 1 2.4-2l2.1 1.8' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 11V5.5a1.5 1.5 0 0 1 3 0V11m0-1.5a1.5 1.5 0 0 1 3 0V12m0-1a1.5 1.5 0 0 1 3 0v4.5c0 3-2.2 5.5-5.5 5.5h-.8c-1.9 0-3.3-.8-4.4-2.3L4.5 15a1.6 1.6 0 0 1 2.4-2l2.1 1.8' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; pointer-events: none; }
+.bench-h { display: flex; justify-content: space-between; align-items: center; gap: .6em; flex-wrap: wrap; padding: .6em .9em .5em; color: var(--iv); }
+.bench-h b { font: 600 .85em var(--head); letter-spacing: .1em; text-transform: uppercase; color: var(--iv); }
 .bench > :not(.bench-h) { background: var(--surface); margin: 0 .5em .5em; border-radius: 8px; }
-.bench .btn.primary { background: var(--p-blue); border-color: var(--p-blue); color: var(--surface); }
+.bench .btn.primary { background: var(--iv-fill); border-color: var(--iv-fill); color: var(--on-maroon); }
+.bench .btn.primary:hover:not(:disabled) { filter: brightness(1.25); }
+.bench .btn:hover:not(:disabled) { border-color: var(--iv); }
 .bench .btns { display: flex; gap: .4em; }
 .bench .mini { font: 700 .74em var(--ui); letter-spacing: .02em; color: var(--ink-2); }
 #v-landscape .bench { max-width: 1240px; }
@@ -554,7 +558,7 @@ button { font: inherit; color: inherit; }
 <script src="js/course-plan.js?v=3"></script>
 <script src="js/icons-data.js?v=3"></script>
 <script src="js/atlas-data.js?v=5"></script>
-<script src="js/atlas.js?v=7"></script>
+<script src="js/atlas.js?v=8"></script>
 <script src="js/feedback.js?v=3"></script>
 <script>if (window.Feedback) { Feedback.attachPage(document.querySelector('.at-tools'), { id: 'page:atlas', title: 'AI Atlas', where: () => {
   // the area or concept on screen, for a comment's location
