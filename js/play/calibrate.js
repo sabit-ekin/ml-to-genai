@@ -86,7 +86,7 @@
       playLabel: 'Fit', stepLabel: 'Step', speeds: [['Slow', 0.25], ['Normal', 1], ['Fast', 4]], speed: 1,
       step: () => {
         if (st.mx === 'guess' && st.guess == null) { guessNudge(); return false; }
-        if (allDone()) { if (!st.scn || st.mx === 'guess') return false; resetFits(); }   // a scenario opens fitted: Fit shows the steps
+        if (allDone()) { if (!st.scn || st.mx === 'guess') return false; resetFits(true); }   // a scenario opens fitted: Fit shows the steps
         stepA(); return !allDone();
       },
       reset: () => { resetFits(); refreshA(); },
@@ -215,8 +215,8 @@
       else { const k = KINDS.includes(st.dA) ? st.dA : 'over'; const D = A.drawA(k, st.nv, st.ds); VA = D.V; TA = D.T; }
       nllCache = null; resetFits(); guessReset(); syncA(); refreshA();
     }
-    function resetFits() {
-      runA.stop();
+    function resetFits(go) {   // go: Fit is running and goes on from the start
+      if (!go) runA.stop();
       st.T = 1; st.Tm = 0; sT.set(1, true);
       fits = { T: A.tempInit(1), P: A.plattInit(), I: A.isoInit(VA.z.map(A.sig), VA.y), base: VA.y.reduce((s, v) => s + v, 0) / VA.y.length };
       EA = null;
