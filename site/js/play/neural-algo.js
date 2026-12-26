@@ -247,7 +247,8 @@
 
   /* ---------- the trainer: data, network, optimizer, minibatches, history ---------- */
   // cfg: { X, y, isTest, task, feats, hidden, act, init, seed, opt, lr, batch, l2, drop } and, all off when left out:
-  // norm ('layer'), clip (largest gradient norm), sched (a key of SCHEDS) with schedE (its length in epochs)
+  // norm ('layer'), clip (largest gradient norm), sched (a key of SCHEDS) with schedE (its length in epochs),
+  // augment (how far training points are moved at random, each time they are used), patience (early stopping, in epochs)
   function trainer(cfg) {
     const T = { cfg: Object.assign({}, cfg) };
     T.F = cfg.X.map(x => features(x, cfg.feats));
@@ -255,26 +256,38 @@
     T.test = cfg.X.map((_, i) => i).filter(i => cfg.isTest[i]);
     T.net = createNet({ nIn: cfg.feats.length, hidden: cfg.hidden, act: cfg.act, init: cfg.init, seed: cfg.seed, task: cfg.task, norm: cfg.norm });
     T.opt = optInit(T.net, cfg.opt);
-    T.shuf = rng((cfg.seed || 1) * 104729 + 1); T.drng = rng((cfg.seed || 1) * 1299709 + 3);
+    T.shuf = rng((cfg.seed || 1) * 104729 + 1); T.drng = rng((cfg.seed || 1) * 1299709 + 3); T.arng = rng((cfg.seed || 1) * 15485863 + 5);
+    T.best = null; T.stopped = null; T.from = 0;   // early stopping: the best network so far, the stop, the epoch from which it waits
     T.iter = 0; T.epoch = 0; T.pos = 0; T.order = T.shuf.shuffle(T.train.slice()); T.last = null; T.hist = []; T.diverged = false;
     T.steps = [];   // one entry per step: { e: epochs so far (a fraction), loss: of its batch, norm: ‖g‖ before clipping, lr }
     const sub = idx => [idx.map(i => T.F[i]), idx.map(i => cfg.y[i])];
     T.losses = () => { const [Ft, Yt] = sub(T.train), [Fv, Yv] = sub(T.test); return { train: dataLoss(T.net, Ft, Yt), test: Fv.length ? dataLoss(T.net, Fv, Yv) : NaN }; };
     T.scores = () => { const f = cfg.task === 'reg' ? r2 : accuracy, [Ft, Yt] = sub(T.train), [Fv, Yv] = sub(T.test); return { train: f(T.net, Ft, Yt), test: Fv.length ? f(T.net, Fv, Yv) : NaN }; };
-    T.record = () => { const s = T.losses(); T.hist.push({ epoch: T.epoch, iter: T.iter, train: s.train, test: s.test }); if (T.hist.length > 1200) T.hist = T.hist.filter((_, k) => k % 2 === 0 || k === T.hist.length - 1); };
+    T.record = () => { const s = T.losses(); T.hist.push({ epoch: T.epoch, iter: T.iter, train: s.train, test: s.test }); watch(); if (T.hist.length > 1200) T.hist = T.hist.filter((_, k) => k % 2 === 0 || k === T.hist.length - 1); };
     // settings that do not need a new network: lr, batch, l2, drop, opt (a new optimizer starts with empty state)
     T.set = o => { if (o.opt && o.opt !== T.cfg.opt) T.opt = optInit(T.net, o.opt); Object.assign(T.cfg, o); };
     T.batchSize = () => Math.max(1, Math.min(T.cfg.batch || 10, T.train.length));
     T.perEpoch = () => T.train.length / T.batchSize();   // steps per epoch (may be a fraction)
     T.lrNow = () => lrAt(T.cfg.sched, T.cfg.lr, T.iter, (T.cfg.schedE || 40) * T.perEpoch());
+    // data augmentation: a new copy of training point i, moved by a normal random number (spread `augment`) in both directions; same label
+    // (the newest copy of every point is kept in T.copies, for the picture)
+    T.copies = {}; T.jitter = i => { const s = T.cfg.augment; return (T.copies[i] = cfg.X[i].map(v => v + s * T.arng.normal())); };
+    // early stopping: keep the network of the epoch with the lowest test loss. After `patience` epochs without a new low, go back to it
+    const watch = () => { const h = T.hist[T.hist.length - 1]; if (T.cfg.patience > 0 && isFinite(h.test) && (!T.best || h.test < T.best.test)) T.best = { epoch: h.epoch, test: h.test, W: T.net.W.map(Wl => Wl && Wl.map(r => r.slice())), b: T.net.b.map(q => q && q.slice()) }; };
+    const stopNow = () => {
+      if (!(T.cfg.patience > 0) || !T.best || T.epoch - Math.max(T.best.epoch, T.from) < T.cfg.patience) return false;
+      T.net.W = T.best.W.map(Wl => Wl && Wl.map(r => r.slice())); T.net.b = T.best.b.map(q => q && q.slice());
+      T.opt = optInit(T.net, T.cfg.opt); T.stopped = { at: T.epoch, best: T.best.epoch }; return true;
+    };
     T.step = () => {
       if (!T.train.length) return false;
+      if (T.stopped) { T.stopped = null; T.from = T.epoch; }   // going on after a stop: the waiting starts again
       const B = T.batchSize(), idx = [];
       for (let k = 0; k < B; k++) {
         if (T.pos >= T.order.length) { T.pos = 0; T.epoch++; T.order = T.shuf.shuffle(T.train.slice()); T.record(); }
         idx.push(T.order[T.pos++]);
       }
-      const [Fb, Yb] = sub(idx);
+      const Fb = T.cfg.augment > 0 ? idx.map(i => features(T.jitter(i), cfg.feats)) : idx.map(i => T.F[i]), Yb = idx.map(i => cfg.y[i]);
       const G = batchGrad(T.net, Fb, Yb, { l2: T.cfg.l2, drop: T.cfg.drop, rng: T.drng });
       G.norm = gradNorm(G.g, G.gb); G.scale = clipScale(G.norm, T.cfg.clip);
       const k = G.scale, lr = T.lrNow();
@@ -284,6 +297,7 @@
       if (T.steps.length > 6000) T.steps = T.steps.filter((_, q) => q % 2 === 0 || q === T.steps.length - 1);
       if (T.pos >= T.order.length) { T.pos = 0; T.epoch++; T.order = T.shuf.shuffle(T.train.slice()); T.record(); }
       if (!isFinite(G.loss) || T.net.W.some(Wl => Wl && Wl.some(r => r.some(v => !isFinite(v))))) { T.diverged = true; return false; }
+      if (stopNow()) return false;
       return true;
     };
     T.record();
@@ -388,7 +402,7 @@
      set / variants[].set = link parameters of the lab on top of SCN_DEF. E = epochs behind “Compare all” (none: no comparison),
      cmp = which loss is compared, log = the loss chart opens on a log scale, stop = Play stops after that many epochs.
      Every claim is checked over several starting weights in tools/play_tests/test_neural.py. */
-  const SCN_DEF = { task: 'cls', d: 'circles', n: 200, noise: 0.15, test: 0.3, seed: 9, ws: 1, f: 'x1,x2', h: '4-4', act: 'tanh', init: 'xavier', opt: 'sgd', lr: 0.1, bs: 10, l2: 0, drop: 0, nm: 'none', cl: 0, sd: 'none', se: 60 };
+  const SCN_DEF = { task: 'cls', d: 'circles', n: 200, noise: 0.15, test: 0.3, seed: 9, ws: 1, f: 'x1,x2', h: '4-4', act: 'tanh', init: 'xavier', opt: 'sgd', lr: 0.1, bs: 10, l2: 0, drop: 0, nm: 'none', cl: 0, sd: 'none', se: 60, au: 0, es: 0 };
   const NOISY = { d: 'overlap', noise: 0.3, n: 100, test: 0.5, seed: 3, h: '8-8', act: 'relu', init: 'he', opt: 'adam', lr: 0.01 };
   const SCENARIOS = [
     { key: 'backprop', name: 'Backpropagation', color: 'rose', notes: '7.1', bp: true, set: { h: '3-3', ws: 151, lr: 0.3 },
@@ -405,7 +419,13 @@
       watch: 'A large network and only 50 noisy training points. Watch the dashed test loss: it falls, turns and rises while the training loss keeps falling.',
       variants: [{ key: 'big', name: 'Overfits', set: {}, see: 'The boundary bends around single points. The gap between the curves is the overfitting.' },
         { key: 'l2', name: 'Fix: L2 penalty', set: { l2: 0.01 }, see: 'Large weights now cost something, so the boundary stays simple and the test loss stays low.' },
-        { key: 'drop', name: 'Fix: dropout', set: { drop: 0.3 }, see: 'Neurons are switched off at random during training. The test loss rises later and less.' }] },
+        { key: 'small', name: 'Fix: 2 neurons', set: { h: '2' }, see: 'Too few neurons to follow single points. The training loss stays higher, and the test loss stays low.' }] },
+    { key: 'regul', name: 'Regularization', color: 'purple', notes: '8.1', E: 300, cmp: 'test', set: NOISY,
+      watch: 'The network that overfits, and three ways to help it without making it smaller. Compare the test losses.',
+      variants: [{ key: 'none', name: 'Nothing', set: {}, see: 'The test loss turns after about 20 epochs and keeps rising.' },
+        { key: 'drop', name: 'Dropout', set: { drop: 0.3 }, see: 'Neurons are switched off at random during training. The test loss rises later and less.' },
+        { key: 'stop', name: 'Early stopping', set: { es: 10 }, see: 'No new lowest test loss for 10 epochs: training stops and goes back to the best network.' },
+        { key: 'aug', name: 'Augmentation', set: { au: 0.2 }, see: 'Each point is moved a little every time it is used (the faint marks), so it cannot be learned by heart.' }] },
     { key: 'epochs', name: 'Epochs', color: 'teal', notes: '7.3', set: NOISY,
       watch: 'An epoch is one pass over the training points. Press Play: each version stops by itself after its number of epochs.',
       variants: [{ key: 'few', name: '4 epochs', stop: 4, set: {}, see: 'Too early: both losses are still falling.' },
@@ -460,7 +480,7 @@
   // a trainer for link parameters (made-up data only): what the page builds for the same link
   function fromLink(o) {
     const s = Object.assign({}, SCN_DEF, o), D = makeData({ task: s.task, data: s.d, n: +s.n, noise: +s.noise, seed: +s.seed, testFrac: +s.test });
-    return trainer({ X: D.X, y: D.y, isTest: D.isTest, task: s.task, feats: s.f.split(','), hidden: s.h === 'none' ? [] : String(s.h).split('-').map(Number), act: s.act, init: s.init, seed: +s.ws, opt: s.opt, lr: +s.lr, batch: s.bs === 'all' ? 1e9 : +s.bs, l2: +s.l2 || 0, drop: +s.drop || 0, norm: s.nm, clip: +s.cl || 0, sched: s.sd, schedE: +s.se });
+    return trainer({ X: D.X, y: D.y, isTest: D.isTest, task: s.task, feats: s.f.split(','), hidden: s.h === 'none' ? [] : String(s.h).split('-').map(Number), act: s.act, init: s.init, seed: +s.ws, opt: s.opt, lr: +s.lr, batch: s.bs === 'all' ? 1e9 : +s.bs, l2: +s.l2 || 0, drop: +s.drop || 0, norm: s.nm, clip: +s.cl || 0, sched: s.sd, schedE: +s.se, augment: +s.au || 0, patience: +s.es || 0 });
   }
   const paramCount = sizes => { let s = 0; for (let l = 1; l < sizes.length; l++) s += sizes[l] * (sizes[l - 1] + 1); return s; };
 

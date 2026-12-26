@@ -412,6 +412,43 @@ out = {recs, lrs, sch: A.SCH, nrm: A.gradNorm([null, [[3, 0], [0, 4]]], [null, [
     assert 8 <= top <= 11 and abs(w.max() - 0.1) < 1e-12 and np.all(np.diff(w[:top + 1]) > 0) and np.all(np.diff(w[top:]) <= 1e-15), "warm-up rises for a tenth, then falls"
 
 
+def test_early_stopping_returns_the_best_network_and_can_go_on(js):
+    """The run is the plain run up to the stop; the stop comes after exactly `patience` epochs without a new low, brings
+    the weights of the best epoch back, and training can go on (the waiting starts again)."""
+    r = js("""const s = A.scenario('regul'), o = A.scenarioSet(s, 2), go = (T, n) => { let k = 0; while (k < n && T.step()) k++; return k; };
+const S = A.fromLink(o); go(S, 1e5); const P = A.fromLink(Object.assign({}, o, {es: 0})); while (P.epoch < S.stopped.at) P.step();
+// a batch may run over the end of an epoch (48 points, batches of 10): the network of the epoch is the one before that step
+const B = A.fromLink(Object.assign({}, o, {es: 0})); let before = null; while (B.epoch < S.stopped.best) { before = JSON.parse(JSON.stringify({W: B.net.W, b: B.net.b})); B.step(); }
+out = JSON.parse(JSON.stringify({stopped: S.stopped, hist: S.hist, plain: P.hist, W: S.net.W.slice(1), bW: before.W.slice(1), b: S.net.b.slice(1), bb: before.b.slice(1), loss: S.losses().test}));   // (a copy: the run goes on)
+const n = go(S, 1e5); out.more = {n, at: S.stopped.at, first: out.stopped.at};
+const N = A.fromLink(Object.assign({}, o, {test: 0})); out.noTest = go(N, 400);""")
+    test = [h["test"] for h in r["hist"]]
+    best, at = r["stopped"]["best"], r["stopped"]["at"]
+    assert r["hist"] == r["plain"] and at - best == 10 and test[best] == min(test) and len(test) == at + 1
+    for a, b in list(zip(r["W"], r["bW"])) + list(zip(r["b"], r["bb"])):
+        close(np.array(a), np.array(b), 1e-15, "weights of the best epoch")
+    close(r["loss"], test[best], 1e-15, "loss after the stop")
+    assert r["more"]["n"] > 0 and r["more"]["at"] >= r["more"]["first"] + 10
+    assert r["noTest"] == 400, "without held-out points early stopping never stops"
+
+
+def test_augmentation_moves_training_points_only(js):
+    """Copies are the point plus normal noise of the chosen size; the data, the test points and the losses keep the real
+    points; the batch gradient is the plain gradient at the moved points; 0 changes nothing."""
+    r = js("""const s = A.scenario('regul'), o = A.scenarioSet(s, 3), T = A.fromLink(o), i = T.train[0], X0 = JSON.stringify(T.cfg.X);
+const q = Array.from({length: 40000}, () => T.jitter(i)); out = {x: T.cfg.X[i], q: [0, 1].map(d => { const v = q.map(c => c[d]), m = v.reduce((a, b) => a + b) / v.length; return [m, Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / v.length)]; })};
+const G = A.fromLink(o), net0 = JSON.parse(JSON.stringify(G.net)), l0 = G.losses(); G.step(); const idx = G.last.idx;
+const H = A.batchGrad(net0, idx.map(k => A.features(G.copies[k], G.cfg.feats)), idx.map(k => G.cfg.y[k]), {l2: 0, drop: 0});
+out.g = G.last.g.slice(1); out.h = H.g.slice(1); for (let k = 0; k < 200; k++) G.step();
+out.keys = Object.keys(G.copies).map(Number); out.train = G.train; out.same = JSON.stringify(G.cfg.X) === X0;
+const z = A.fromLink(Object.assign({}, o, {au: 0})), p = A.fromLink(A.scenarioSet(s, 0)); for (let k = 0; k < 100; k++) { z.step(); p.step(); } out.zero = JSON.stringify(z.net.W) === JSON.stringify(p.net.W);""")
+    for d in (0, 1):
+        assert abs(r["q"][d][0] - r["x"][d]) < 0.005 and abs(r["q"][d][1] - 0.2) < 0.005
+    for a, b in zip(r["g"], r["h"]):
+        close(np.array(a), np.array(b), 1e-14, "gradient at the moved points")
+    assert sorted(r["keys"]) == sorted(r["train"]) and r["same"] and r["zero"]
+
+
 def test_every_scenario_shows_what_its_name_says(js):
     """Each version runs from its own starting weights and five others; medians decide, so that no text depends on one
     lucky draw. The scenario's own draw is checked too, since that is what a student sees first."""
@@ -424,9 +461,11 @@ A.SCENARIOS.forEach(s => { out[s.key] = {}; if (s.bp) return; s.variants.forEach
     return {train: isFinite(L.train) ? L.train : 1e300, test: isFinite(L.test) ? L.test : 1e300, best: Math.min(...H.map(q => isFinite(q.test) ? q.test : 1e300)), h, d, rough, noise, div: T.diverged, it: T.iter}; });
   out[s.key][v.key] = {own: R[0], train: med(R.map(q => q.train)), test: med(R.map(q => q.test)), best: med(R.map(q => q.best)), rough: med(R.map(q => q.rough)), noise: med(R.map(q => q.noise)), h: R.map(q => q.h), div: R.filter(q => q.div).length, it: Math.max(...R.map(q => q.it))}; }); });""")
     for who in (lambda q, k: q[k], lambda q, k: q["own"][k]):
+        g = r["regul"]
         u, o, e, b, l, v, x, i, n, p, s = (r[k] for k in ["under", "over", "epochs", "batch", "lr", "vanish", "explode", "init", "norm", "opt", "sched"])
         assert who(u["none"], "train") > 0.4 and who(u["two"], "train") > 0.3 and who(u["fix"], "train") < 0.02
-        assert who(o["big"], "test") > 2 * who(o["big"], "best") and who(o["l2"], "test") < 0.55 and who(o["l2"], "test") < who(o["drop"], "test") < who(o["big"], "test")
+        assert who(o["big"], "test") > 2 * who(o["big"], "best") and who(o["l2"], "test") < 0.55 and who(o["small"], "test") < 0.55 and who(o["small"], "train") > who(o["big"], "train")
+        assert who(g["none"], "test") > 2 * who(g["none"], "best") and who(g["drop"], "test") < 0.75 * who(g["none"], "test") and max(who(g["stop"], "test"), who(g["aug"], "test")) < 0.56
         assert who(e["few"], "train") > who(e["right"], "train") > who(e["many"], "train") and who(e["right"], "test") < min(who(e["few"], "test"), who(e["many"], "test"))
         assert who(b["one"], "train") < who(b["all"], "train") and who(b["mini"], "train") < who(b["all"], "train") and who(b["one"], "noise") > 1.5 * who(b["mini"], "noise") > 3 * who(b["all"], "noise")
         assert who(l["low"], "train") > 0.6 and who(l["good"], "train") < 0.05 and who(l["high"], "rough") > 5 * who(l["good"], "rough")
