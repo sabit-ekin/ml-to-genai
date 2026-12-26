@@ -11,8 +11,8 @@
   const SHORT = { logreg: 'Logistic regression', knn: 'k-NN', gnb: 'Naive Bayes', lda: 'LDA', qda: 'QDA', tree: 'Decision tree', forest: 'Random forest', ada: 'AdaBoost', gboost: 'Gradient boosting', svm: 'SVM' };
   // hyperparameters of each model: [key, label, type, default, options]
   const HP = {
-    logreg: [['degree', 'Polynomial degree', 'int', 1, [1, 6]], ['lambda', 'L2 penalty λ', 'log', 0.001, [1e-5, 1]]],
-    knn: [['k', 'Neighbors k', 'int', 7, [1, 41]], ['weights', 'Votes', 'seg', 'uniform', [['uniform', 'Equal'], ['distance', '1 / distance']]], ['metric', 'Distance', 'seg', 'euclid', [['euclid', 'Euclidean'], ['manhattan', 'Manhattan']]]],
+    logreg: [['degree', 'Polynomial degree', 'int', 1, [1, 6]], ['lambda', 'L2 penalty λ', 'log', 0.001, [1e-5, 1]], ['balance', 'Class weights', 'seg', 'none', [['none', 'Equal'], ['balanced', 'Balanced']]]],
+    knn: [['k', 'Neighbors k', 'int', 7, [1, 41]], ['weights', 'Votes', 'seg', 'uniform', [['uniform', 'Equal'], ['distance', '1 / distance']]], ['metric', 'Distance', 'seg', 'euclid', [['euclid', 'Euclidean'], ['manhattan', 'Manhattan']]], ['unit', 'Numbers of x₁', 'seg', 'same', [['same', 'As drawn'], ['mm', '× 10'], ['std', 'Standardize']]]],
     gnb: [], lda: [],
     qda: [['reg', 'Shrinkage r', 'num', 0.01, [0, 0.6, 0.01]]],
     tree: [['maxDepth', 'Maximum depth', 'int', 4, [1, 12]], ['minLeaf', 'Minimum points per leaf', 'int', 1, [1, 20]], ['criterion', 'Impurity', 'seg', 'gini', [['gini', 'Gini'], ['entropy', 'Entropy']]]],
@@ -41,19 +41,22 @@
   ];
   const isExt = d => d === 'own' || SAMPLES.some(s => s.id === d);
   const hpDefaults = m => Object.fromEntries(HP[m].map(h => [h[0], h[3]]));
-  const fitParams = (m, p) => { const q = Object.assign({}, p); if (m === 'forest') q.maxFeatures = +q.maxFeatures; return q; };
+  const fitParams = A.fitParams;
 
   PG.register('classify', function (body, api) {
     const P = api.params;
     const st = {
-      data: M.DATASETS[P.d] || P.d === 'draw' || isExt(P.d) ? P.d : 'moons', n: +P.n || 120, noise: P.noise != null ? +P.noise : 0.2, seed: +P.seed || 1,
+      data: M.DATASETS[P.d] || P.d === 'draw' || isExt(P.d) ? P.d : 'moons', n: +P.n || 120, noise: P.noise != null ? +P.noise : 0.2, seed: +P.seed || 1, share: P.share && +P.share < 50 ? Math.max(5, +P.share) : 50,
       view: ['one', 'two', 'all'].includes(P.view) ? P.view : 'one', A: ORDER.includes(P.m) ? P.m : 'svm', B: ORDER.includes(P.mb) ? P.mb : 'tree',
       hp: { A: hpDefaults(ORDER.includes(P.m) ? P.m : 'svm'), B: hpDefaults(ORDER.includes(P.mb) ? P.mb : 'tree') },
       hold: P.hold === '1', mode: 'inspect', addCls: 0,
       show: { conf: true, line: true, inner: true },
       // the explain mode (Classic: the plane and the Inspector only) and its place ◆, replay step, guess and score
-      mix: MIXES.some(x => x[0] === P.mx) ? P.mx : 'classic', q: [0.15, 0.1], rev: -1, guess: null, score: [0, 0], dis: 0
+      mix: MIXES.some(x => x[0] === P.mx) ? P.mx : 'classic', q: [0.15, 0.1], rev: -1, guess: null, score: [0, 0], dis: 0,
+      // the scenario and its version (-1: a setting was changed by hand)
+      scn: A.scenario(P.sn) ? P.sn : null, sv: -1
     };
+    if (st.scn) st.sv = A.scenario(st.scn).variants.findIndex(v => v.key === P.sv);
     if (st.mix !== 'classic') st.view = 'one';
     for (const s of ['A', 'B']) for (const h of HP[st[s]]) { const v = P[s.toLowerCase() + '_' + h[0]]; if (v != null) st.hp[s][h[0]] = h[2] === 'seg' ? v : +v; }
     let X = [], Y = [], K = 2, isTest = [], fit = { A: null, B: null }, all = {}, dragI = -1, dragging = false;
@@ -74,12 +77,14 @@
     PG.ui.buttons(gData, [{ label: 'Your data…', primary: true, title: 'Paste or upload a table, or open a real dataset', onClick: () => openData() }, { label: 'Download CSV', title: 'Save the points on the plane as a table', onClick: () => exportCSV() }]);
     const sN = PG.ui.slider(gData, { label: 'Points', min: 20, max: 300, step: 10, value: st.n, onChange: v => { st.n = v; newData(); } });
     const sNoise = PG.ui.slider(gData, { label: 'Noise', min: 0, max: 0.6, step: 0.02, value: st.noise, fmt: v => v.toFixed(2), onChange: v => { st.noise = v; newData(); } });
+    const sShare = PG.ui.slider(gData, { label: 'Share of class B', min: 5, max: 50, step: 5, value: st.share, fmt: v => v + '%', onChange: v => { st.share = v; newData(); } });
     const bNew = PG.ui.buttons(gData, [{ label: 'New sample', onClick: () => { st.seed++; newData(); } }]);
     const chkHold = PG.ui.check(gData, { label: 'Hold out 30% as test points', value: st.hold, onChange: v => { st.hold = v; split(); refit(); } });
     const segMode = PG.ui.seg(gData, { label: 'Clicking the plane', value: 'inspect', options: [['inspect', 'Inspect', 'Click to explain, drag a point to move it'], ['0', '+ ● A', 'Add a point of class A'], ['1', '+ ■ B', 'Add a point of class B'], ['2', '+ ▲ C', 'Add a point of class C'], ['erase', 'Erase', 'Remove the point you click']], onChange: v => { st.mode = v; } });
 
     // the explain modes as a tab bar above the lab
     const modeBar = PG.modes(body, MIXES, st.mix, v => setMix(v));
+    let scBar = null, VER = null, sweep = null, swT = 0, strip = null;   // scenarios: the bar, every version fitted and scored, the curve, the pictures under the plane
     const gView = PG.ui.group(L.rail, 'View');
     const segView = PG.ui.seg(gView, { value: st.view, options: [['one', 'One model'], ['two', 'Compare two'], ['all', 'All ten']], onChange: v => { st.view = v; insp.pin(null); buildStage(); syncRail(); refit(); } });
     const mixOn = () => st.mix !== 'classic';
@@ -135,7 +140,7 @@
       gTrain.hidden = mixOn() || st.view !== 'one' || !fit.A || !!fit.A.err;
       trainRun.el.hidden = !steps; trainNote.textContent = TRAIN_NOTE[key] || '';
       if (!steps) return;
-      if (!train) { trainRun.info(`Fully trained: ${A.trainSteps(fit.A).total} ${A.trainSteps(fit.A).unit.toLowerCase()}s. Press Train to watch it learn.`); return; }
+      if (!train) { trainRun.info(`Fully trained: ${A.trainSteps(fit.A).total} ${A.trainSteps(fit.A).unit.replace(/^[A-Z](?=[a-z]+$)/, c => c.toLowerCase())}s. Press Train to watch it learn.`); return; }
       const k = upTo();
       trainRun.info(k === 0 ? 'Before training' : `${train.unit} ${k} of ${train.total}` + (k >= train.total ? ' · fully trained' : ''));
     }
@@ -173,7 +178,7 @@
     // a wide stage puts the panel beside the plane, a tall one under it
     const sideBySide = () => { if (diag) L.stage.classList.toggle('cl-side', L.stage.clientWidth > 860); };   // by width only: the height follows the panel
     function buildStage() {
-      L.stage.innerHTML = ''; cvs = []; diag = null;
+      L.stage.innerHTML = ''; cvs = []; diag = null; strip = null;
       L.stage.className = 'pg-stage cl-' + st.view;
       if (mixOn()) {
         // one plane, and beside or under it the panel with the diagram, the evidence, the map or the guess
@@ -191,6 +196,7 @@
         const slots = st.view === 'two' ? ['A', 'B'] : ['A'];
         slots.forEach(s => { const c = PG.canvas(L.stage, { label: 'The plane with the training points and the decision regions', drag: true }); cvs.push({ c, slot: s }); });
       }
+      if (withStrip()) buildStrip();
       cvs.forEach(o => attach(o));
     }
     if (!document.getElementById('cl-style')) {
@@ -204,19 +210,152 @@
         + '.cl-gwrap{position:relative}.cl-ghide{visibility:hidden}.cl-gwrap .cl-guess{position:absolute;inset:0 0 auto 0}.cl-guess{text-align:center;padding:1.2em .5em}.cl-guess .btn{font-size:1em;padding:.5em 1.4em;margin:.3em;border:2px solid var(--c);color:var(--c);background:var(--surface)}.cl-guess .btn:hover{background:color-mix(in srgb,var(--c) 12%,var(--surface))}'
         + '.cl-empty{color:var(--ink-2);padding:2em 1em;text-align:center}'
         + '@media (max-width:760px){.pg-stage.cl-mixs{grid-template-rows:84vw auto}.pg-stage.cl-mixs .pg-cv{min-height:0}}'
+        + '.pg-stage.cl-scn{grid-template-rows:minmax(0,1fr) auto}.cl-strip{display:flex;gap:.6em;min-width:0}.cl-vb{flex:0 0 auto;width:10.4em;display:flex;flex-direction:column;gap:.3em;padding:.35em .35em .4em;border:1.5px solid var(--line);border-bottom:4px solid var(--c);border-radius:8px;background:var(--surface);color:var(--ink);font:600 .8em/1.2 var(--ui);text-align:left;cursor:pointer}.cl-vb:hover{border-color:var(--c)}.cl-vb[aria-pressed="true"]{border-color:var(--c);box-shadow:0 0 0 1.5px var(--c)}.cl-vb .pg-cv{width:100%;aspect-ratio:1;min-height:0!important;border-radius:5px}.cl-vb span{display:block}.cl-vb span b{display:inline-grid;place-items:center;width:1.5em;height:1.5em;border-radius:50%;background:var(--c);color:var(--surface);font-size:.95em}.cl-ch{flex:1 1 0;min-width:0}@media (max-width:760px){.cl-strip{flex-wrap:wrap}.cl-vb{flex:1 1 0;width:0}.pg-stage .cl-strip .cl-ch{flex:1 1 100%;min-height:15em}}'
         + PG.clviews.CSS;
       document.head.appendChild(s);
+    }
+
+    /* ---------- scenarios: ready-made cases, every version fitted to the same points and scored on the same new points ---------- */
+    const curS = () => A.scenario(st.scn), withStrip = () => !!st.scn && !mixOn() && st.view === 'one', shortName = v => v.name.replace(/^[^:]*: /, '');
+    const DATAKEYS = ['d', 'n', 'noise', 'share', 'hold'];   // not the seed: "New sample" keeps the scenario, and shows whether its claim holds again
+    const SETKEYS = [...new Set(ORDER.flatMap(m => Object.keys(A.HPDEF[m])))].map(k => 'a_' + k);
+    const pct = v => (100 * v).toFixed(0) + '%';
+    const RES = { loss: r => `log loss ${F(r.loss, 2)}`, rare: r => `finds ${pct(r.foundB / r.nB)} of B`, acc: r => `new points ${pct(r.test)}` };
+    function buildScen() {
+      scBar = PG.scenarios(body, {
+        list: A.SCENARIOS, state: () => ({ key: st.scn, v: st.sv }), pick: applyScen, leave: () => { endScen(); syncRail(); refit(); },
+        free: ['Every setting is yours. Or pick a scenario: it sets up points and a method for one idea, with two or three versions side by side.', 'Changing a setting later never breaks anything: click a version again to get it back.'],
+        changed: 'You changed a setting. The chart below the plane marks where you are now; click a version above to go back to it.'
+      });
+    }
+    function paintScen() {
+      if (!scBar) return; scBar.paint();
+      const s = curS(); if (s && VER) scBar.results(i => (VER[i].r ? RES[s.by || 'acc'](VER[i].r) : 'not fitted'));
+    }
+    function endScen() {
+      if (!st.scn) return;
+      st.scn = null; st.sv = -1; VER = null; sweep = null; clearTimeout(swT);
+      [gTrain, gA, metNote, L.insp].forEach(e => { e.style.minHeight = ''; });
+      buildStage(); paintScen();
+    }
+    function applyScen(key, vi) {
+      const s = A.scenario(key); if (!s) return;
+      const o = A.scenarioSet(s, vi), stay = st.scn === key;   // another version of the same scenario keeps the points, also the ones you moved
+      trainRun.stop(); loading = ''; extMsg = '';
+      Object.assign(st, { scn: key, sv: vi, A: o.m, guess: null }); st.hp.A = A.hpOf(o);
+      if (st.view === 'all') st.view = 'one'; else if (!stay && !mixOn()) st.view = 'one';
+      segView.set(st.view, true); insp.pin(null);
+      if (!stay) {
+        Object.assign(st, { data: o.d, n: o.n, noise: o.noise, seed: o.seed, share: +o.share || 50, hold: !!o.hold, spec: null }); EXT = null; VER = null;
+        selData.input.value = o.d; sN.set(o.n, true); sNoise.set(o.noise, true); sShare.set(st.share, true); chkHold.set(st.hold, true);
+      }
+      if (!stay || !!strip !== withStrip()) buildStage();
+      syncRail(); if (stay) refit(); else { newData(); reserve(); }
+    }
+    // which version do the settings match? Other data: the scenario is over
+    function matchScen(o) {
+      const s = curS(); if (!s) return;
+      const m = PG.matchScenario(s, o, { set: A.scenarioSet, data: DATAKEYS, keys: DATAKEYS.concat('m', SETKEYS), cur: st.sv });
+      if (m == null) endScen(); else { st.sv = m; o.sn = s.key; if (m >= 0) o.sv = s.variants[m].key; }
+    }
+    function runVersions() {
+      const s = curS(), ids = trainIdx(), Xt = ids.map(i => X[i]), Yt = ids.map(i => Y[i]), N = A.fresh({ d: st.data, noise: st.noise, seed: st.seed, share: st.share });
+      VER = s.variants.map((v, i) => { const o = A.scenarioSet(s, i), m = fitOne(o.m, A.hpOf(o)); return { m, o, r: m.err ? null : A.scoresOf(m, Xt, Yt, N.X, N.y), cache: null }; }); VER.N = N;
+      clearTimeout(swT); sweep = null;
+      if (s.sweep && !VER[0].m.err) {   // the curve in small pieces, so that the page stays alive
+        const xs = s.sweep[1], pts = (sweep = []);
+        const go = () => { const t0 = performance.now(); while (pts.length < xs.length && performance.now() - t0 < 20) pts.push(A.sweepAt(s, xs[pts.length], Xt, Yt, VER[0].m.Kt, N)); if (pts.length < xs.length) swT = setTimeout(go, 0); else drawStrip(); };
+        swT = setTimeout(go, 0);
+      }
+    }
+    // the rail (on phones also the dock and the Inspector) keeps one height for all versions of a scenario
+    function reserve() {
+      const els = [gTrain, gA, metNote], phone = matchMedia('(max-width: 760px)').matches;
+      if (!st.scn || !VER || !L.stage.offsetParent) return;
+      const A0 = st.A, hp0 = st.hp.A, f0 = fit.A, top = els.map(() => 0), show = () => { modelControls('A'); trainUI(); metrics(); };
+      els.forEach(e => { e.style.minHeight = ''; });
+      VER.forEach(q => { st.A = q.o.m; st.hp.A = A.hpOf(q.o); fit.A = q.m; show(); els.forEach((e, i) => { top[i] = Math.max(top[i], Math.ceil(e.getBoundingClientRect().height)); }); });
+      st.A = A0; st.hp.A = hp0; fit.A = f0; show();
+      els.forEach((e, i) => { e.style.minHeight = top[i] + 'px'; });
+      L.insp.style.minHeight = phone ? '33em' : '';
+    }
+    // under the plane: a small plane per version, and a chart that compares them
+    function buildStrip() {
+      const s = curS(); L.stage.classList.add('cl-scn');
+      const el = PG.el(L.stage, 'div', 'cl-strip');
+      const vs = s.variants.map((v, i) => {
+        const b = PG.el(el, 'button', 'cl-vb'); b.type = 'button'; b.style.setProperty('--c', `var(--p-${PG.SCN_COL[i]})`); b.title = `Show “${v.name}” on the large plane`;
+        const c = PG.canvas(b, { label: `The regions of version ${i + 1}, ${v.name}`, passive: true }); PG.el(b, 'span', '', `<b>${i + 1}</b> ${esc(shortName(v))}`);
+        b.addEventListener('click', () => applyScen(s.key, i)); return { b, c };
+      });
+      strip = { vs, chart: PG.canvas(el, { cls: 'cl-ch', label: 'Scores of the versions on the training points and on new points', passive: true }) };
+    }
+    function drawStrip(C) {
+      if (!strip || !strip.chart.visible() || !VER) return;
+      C = C || PG.col();
+      strip.vs.forEach(({ b, c }, i) => {
+        const q = VER[i], f = c.fit(), v = PG.view(BOX, f.w, f.h, { equal: true, pad: 2 }), ctx = f.ctx;
+        b.setAttribute('aria-pressed', String(i === st.sv)); paintField(ctx, q, v, C, 4);
+        if (!q.m.err) q.m.ids.forEach(k => PG.marker(ctx, v.X(X[k][0]), v.Y(X[k][1]), X.length > 200 ? 1.5 : 2, Y[k], C.cls[Y[k]], PG.rgba(C.surface, 0.85), 0.6));
+      });
+      const { ctx, w, h } = strip.chart.fit(); ctx.fillStyle = C.surface; ctx.fillRect(0, 0, w, h);
+      if (curS().sweep) drawSweep(ctx, w, h, C); else drawBars(ctx, w, h, C);
+    }
+    const axes = (ctx, w, h, C, y0, y1, step, fmt) => {
+      const b = { l: 42, r: w - 12, t: 30, b: h - 36 }, Y_ = v => b.b - (v - y0) / (y1 - y0) * (b.b - b.t);
+      for (let t = y0; t <= y1 + 1e-9; t += step) { ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(b.l, Y_(t)); ctx.lineTo(b.r, Y_(t)); ctx.stroke(); PG.text(ctx, fmt(t), b.l - 6, Y_(t), { C, size: 11, align: 'right', color: C.ink2 }); }
+      return Object.assign(b, { Y: Y_ });
+    };
+    // training (dashed) and new points (solid) as the setting changes; every version sits on the curve with its number
+    function drawSweep(ctx, w, h, C) {
+      const s = curS(), [key, xs, name, log] = s.sweep, loss = s.by === 'loss', T_ = r => (loss ? r.lossT : r.train), V_ = r => (loss ? r.loss : r.test);
+      if (!sweep || sweep.length < xs.length) { PG.text(ctx, 'Working out the curve…', w / 2, h / 2, { C, align: 'center', color: C.ink2 }); return; }
+      const all = sweep.concat(VER.map(q => q.r)).flatMap(r => [T_(r), V_(r)]), lo = loss ? 0 : Math.max(0, Math.floor(Math.min(...all) * 5) / 5), hi = loss ? Math.max(0.5, Math.ceil(Math.max(...all) * 2) / 2) : 1;
+      const b = axes(ctx, w, h, C, lo, hi, loss ? (hi > 1.5 ? 0.5 : 0.25) : hi - lo > 0.45 ? 0.2 : 0.1, t => (loss ? t.toFixed(hi > 1.5 ? 1 : 2) : pct(t)));
+      const u = log ? Math.log : x => x, X_ = x => b.l + 8 + (u(x) - u(xs[0])) / (u(xs[xs.length - 1]) - u(xs[0])) * (b.r - b.l - 16);
+      const line = (g, col, dash, lw) => { ctx.beginPath(); sweep.forEach((r, i) => ctx[i ? 'lineTo' : 'moveTo'](X_(r.x), b.Y(g(r)))); ctx.setLineDash(dash); ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.stroke(); ctx.setLineDash([]); };
+      line(T_, C.ink2, [5, 4], 2); line(V_, C.ink, [], 2.6);
+      let lx = b.l; const leg = (t, col, dash, lw) => { ctx.setLineDash(dash); ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(lx, 14); ctx.lineTo(lx + 20, 14); ctx.stroke(); ctx.setLineDash([]); PG.text(ctx, t, lx + 25, 14, { C, size: 11 }); ctx.font = `600 11px ${C.font}`; lx += 37 + ctx.measureText(t).width; };
+      leg((loss ? 'log loss, ' : '') + 'training', C.ink2, [5, 4], 2); leg('new points', C.ink, [], 2.6);
+      PG.text(ctx, name, (b.l + b.r) / 2, h - 9, { C, size: 11.5, bold: true, align: 'center' });
+      const onCurve = q => q.o.m === s.set.m, used = [];
+      VER.forEach((q, i) => {   // a version of another method has no place on this axis: a level line
+        if (!q.r) return; const col = C[PG.SCN_COL[i]], y = b.Y(V_(q.r));
+        if (onCurve(q)) { const x = q.o['a_' + key], px = X_(x); PG.text(ctx, String(x), px, b.b + 11, { C, size: 11, align: 'center', color: C.ink2 }); used.push(px); badge(ctx, i, px, y, C); }
+        else { ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash([2, 4]); ctx.beginPath(); ctx.moveTo(b.l, y); ctx.lineTo(b.r, y); ctx.stroke(); ctx.setLineDash([]); badge(ctx, i, b.l + 14, y, C); }
+      });
+      [xs[0], xs[xs.length - 1]].forEach(x => { if (used.every(p => Math.abs(p - X_(x)) > 24)) PG.text(ctx, String(x), X_(x), b.b + 11, { C, size: 11, align: 'center', color: C.ink2 }); });
+      if (st.sv < 0 && st.A === s.set.m && !train && fit.A && !fit.A.err) {   // a setting changed by hand
+        const x = st.hp.A[key], px = Math.max(b.l + 8, Math.min(b.r - 8, X_(x))), r = A.scoresOf(fit.A, [], [], VER.N.X, VER.N.y); ctx.strokeStyle = C.maroon; ctx.lineWidth = 1.6; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(px, b.t); ctx.lineTo(px, b.b); ctx.stroke(); ctx.setLineDash([]);
+        PG.marker(ctx, px, b.Y(Math.max(lo, Math.min(hi, V_(r)))), 5, 0, C.maroon, C.surface, 2); PG.text(ctx, 'now', px, b.t - 5, { C, size: 11, bold: true, align: 'center', color: C.maroon, halo: true });
+      }
+    }
+    const badge = (ctx, i, x, y, C) => { ctx.beginPath(); ctx.arc(x, y, i === st.sv ? 10 : 8.5, 0, 7); ctx.fillStyle = C[PG.SCN_COL[i]]; ctx.fill(); ctx.strokeStyle = i === st.sv ? C.ink : C.surface; ctx.lineWidth = 2; ctx.stroke(); PG.text(ctx, String(i + 1), x, y + 0.5, { C, bold: true, size: 11.5, align: 'center', color: C.surface }); };
+    // no single setting to follow: bars. A rare class: what is found of each class, one bar per version. Otherwise per version training (pale) and new points
+    function drawBars(ctx, w, h, C) {
+      const rare = curS().by === 'rare', b = axes(ctx, w, h, C, 0, 1, 0.25, pct), R = VER.map(q => q.r); if (R.some(r => !r)) return;
+      const G = rare ? [['all points', r => r.test], ['A found', r => r.foundA / r.nA], ['B found', r => r.foundB / r.nB]].map(([t, g]) => [t, R.map((r, i) => [g(r), i, 1])])
+        : R.map((r, i) => [String(i + 1), [[r.train, i, 0.4], [r.test, i, 1]]]);
+      const gw = (b.r - b.l) / G.length, bw = Math.min(34, gw * 0.4);
+      G.forEach(([t, L_], g) => {
+        const cx = b.l + gw * (g + 0.5);
+        L_.forEach(([v, i, a], j) => { const x = cx + (j - L_.length / 2) * bw + 1.5, y = b.Y(v), col = C[PG.SCN_COL[i]]; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, bw - 3, b.b - y, [4, 4, 0, 0]) : ctx.rect(x, y, bw - 3, b.b - y); ctx.fillStyle = PG.rgba(col, a); ctx.fill(); if (a < 1) { ctx.strokeStyle = col; ctx.lineWidth = 1.4; ctx.stroke(); } PG.text(ctx, pct(v), x + (bw - 3) / 2, y - 8, { C, size: 11, bold: a === 1, align: 'center', halo: true }); });
+        if (rare) PG.text(ctx, t, cx, h - 22, { C, size: 11.5, bold: true, align: 'center' }); else badge(ctx, g, cx, h - 22, C);
+      });
+      PG.text(ctx, rare ? 'Right on 1,000 new points, by version' : 'Right: training (pale), new points (full)', b.l, 11, { C, size: 11 });
+      if (rare) R.forEach((_, i) => badge(ctx, i, b.r - 34 + 22 * i, 12, C));
     }
 
     /* ---------- data ---------- */
     function newData() {
       const ext = isExt(st.data);
-      sN.el.hidden = sNoise.el.hidden = bNew.el.hidden = ext;
+      sN.el.hidden = sNoise.el.hidden = bNew.el.hidden = ext; VER = null;
       if (ext && (!EXT || (EXT.meta.sample || 'own') !== st.data)) { X = []; Y = []; SRC = []; loadExt(); }
       else if (ext) { X = EXT.built.X.map(p => p.slice()); Y = EXT.built.y.slice(); SRC = EXT.built.rows.slice(); K = EXT.built.classes.length; }
       else if (st.data === 'draw') { X = []; Y = []; SRC = []; K = 2; }
-      else { const D = M.data2d(st.data, { n: st.n, noise: st.noise, seed: st.seed }); X = D.X; Y = D.y; K = D.k; SRC = X.map(() => -1); }
+      else { const D = A.makeData({ d: st.data, n: st.n, noise: st.noise, seed: st.seed, share: st.share }); X = D.X; Y = D.y; K = D.k; SRC = X.map(() => -1); }
       if (!ext) EXT = null;
+      sShare.el.hidden = ext || st.data === 'draw' || K > 2;   // only made-up shapes with two classes
       prevData = st.data; paintSrc(); extMsg = ''; st.guess = null;   // a message shows once, with the data it is about
       split(); save(); refit();
     }
@@ -273,15 +412,16 @@
 <div class="pg-note">x₁: ${esc(b.axes[0].name)}<br>x₂: ${esc(b.axes[1].name)}</div>` + (extMsg ? `<p class="pg-note">${esc(extMsg)}</p>` : '');
     }
     function split() {
-      const r = M.rng(st.seed * 31 + 7);
-      isTest = X.map(() => st.hold && r() < 0.3);
+      isTest = A.splitTest(X.length, st.seed, st.hold); VER = null;
     }
     const trainIdx = () => X.map((_, i) => i).filter(i => !isTest[i]);
     function save() {
       const ext = isExt(st.data), o = { d: st.data, n: ext ? '' : st.n, noise: ext ? '' : st.noise, seed: ext ? '' : st.seed, view: st.view, m: st.A, hold: st.hold ? 1 : '' };
       if (ext && st.data !== 'own' && st.spec) Object.assign(o, { fl: st.spec.label, fx: st.spec.x, fy: st.spec.x === 'pca' ? '' : st.spec.y, sc: st.spec.scale || '', kc: (st.spec.keep || []).join('|') });
       for (const [k, v] of Object.entries(st.hp.A)) o['a_' + k] = v;
+      if (st.share < 50 && !ext) o.share = st.share;
       if (st.mix !== 'classic') o.mx = st.mix;
+      matchScen(o);
       if (twoModels()) { o.mb = st.B; for (const [k, v] of Object.entries(st.hp.B)) o['b_' + k] = v; }
       api.save(o);
     }
@@ -310,15 +450,16 @@
       else { fit.A = fitOne(st.A, train ? Object.assign({}, st.hp.A, { upTo: upTo() }) : st.hp.A); fit.B = twoModels() ? fitOne(st.B, st.hp.B) : null; }
       trainUI();
       cvs.forEach(o => (o.cache = null)); oB.cache = null;
+      if (st.scn && !VER && !dragging) runVersions();
       if (mixOn()) {
         stopStory(); st.rev = Math.min(st.rev, -1);
         if (!dragging) mapFits = null;   // the map's ten fits wait for the end of a drag
         const s = insp.pinned;   // a box that no longer exists (fewer neighbors, an earlier stop) falls back to the decision
         if (s && s.kind === 'box') { const m = s.slot === 'B' ? fit.B : fit.A; if (!m || m.err || !PG.clviews.has(m, st.q, s.id)) insp.pin(null); }
       }
-      save(); metrics(); draw(); renderMix(); insp.refresh();
+      save(); metrics(); paintScen(); draw(); renderMix(); insp.refresh();
     }
-    const modelOf = o => (o.slot ? fit[o.slot] : all[o.key]);
+    const modelOf = o => o.m || (o.slot ? fit[o.slot] : all[o.key]);
     function metrics() {
       const m = fit.A;
       if (!m || m.err) { met.set('–', '–', '–'); metAB.hidden = true; metNote.textContent = m ? m.err : ''; return; }
@@ -342,6 +483,7 @@
       if (m.kind === 'logreg') note += `${m.names.length} features, ${m.iters} Newton steps. `;
       if (m.kind === 'svm') note += 'Log loss needs probabilities; an SVM gives scores.';
       if (twoModels() && fit.B && !fit.B.err && !fit.A.err) { const dis = X.filter((x) => A.predict(fit.A, x) !== A.predict(fit.B, x)).length; note += ` The two models disagree on ${dis} of ${X.length} points (ringed).`; }
+      if (st.scn && VER) { const r = A.scoresOf(m, m.ids.map(i => X[i]), m.ids.map(i => Y[i]), VER.N.X, VER.N.y); note += ` On 1,000 new points of this shape: ${(100 * r.test).toFixed(1)}% right. The test accuracy above rests on only ${te.length} points, so it jumps about more.`; }
       metNote.textContent = note;
     }
 
@@ -440,8 +582,9 @@
         const nb = m.neighbors(q), far = nb[nb.length - 1].d;
         nb.forEach(t => { const x = Xt[t.i]; ctx.beginPath(); ctx.moveTo(v.X(q[0]), v.Y(q[1])); ctx.lineTo(v.X(x[0]), v.Y(x[1])); ctx.strokeStyle = PG.rgba(C.cls[Y[m.ids[t.i]]], 0.9); ctx.lineWidth = 1.6; ctx.stroke(); });
         ctx.beginPath();
-        if (m.metric === 'manhattan') { ctx.moveTo(v.X(q[0] - far), v.Y(q[1])); ctx.lineTo(v.X(q[0]), v.Y(q[1] + far)); ctx.lineTo(v.X(q[0] + far), v.Y(q[1])); ctx.lineTo(v.X(q[0]), v.Y(q[1] - far)); ctx.closePath(); }
-        else ctx.arc(v.X(q[0]), v.Y(q[1]), far * v.sx, 0, 7);
+        const fx = far / m.unit[0], fy = far / m.unit[1];   // all places at the distance of the last neighbor: with other units a circle becomes an ellipse
+        if (m.metric === 'manhattan') { ctx.moveTo(v.X(q[0] - fx), v.Y(q[1])); ctx.lineTo(v.X(q[0]), v.Y(q[1] + fy)); ctx.lineTo(v.X(q[0] + fx), v.Y(q[1])); ctx.lineTo(v.X(q[0]), v.Y(q[1] - fy)); ctx.closePath(); }
+        else ctx.ellipse(v.X(q[0]), v.Y(q[1]), fx * v.sx, fy * v.sy, 0, 0, 7);
         ctx.strokeStyle = C.purple; ctx.lineWidth = 1.6; ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]);
       }
       if (m.kind === 'logreg' && m.degree === 1 && m.Kt === 2 && st.show.inner) {
@@ -522,10 +665,12 @@
         else if (st.mix === 'story' && m && !m.err) drawStory(ctx, v, C, m, q);
         else if (st.view !== 'all') drawInner(ctx, v, C, m, q);
         if (EXT && st.view !== 'all') drawAxes(ctx, v, C);
+        else if (st.view !== 'all') { const o = { C, size: 12, bold: true, halo: true, color: C.ink2 }; PG.text(ctx, 'x₁', v.X(1) - 14, v.Y(-1) - 11, o); PG.text(ctx, 'x₂', v.X(-1) + 6, v.Y(1) + (st.view === 'two' || strip ? 34 : 13), o); }
         drawPoints(ctx, v, C, o, st.view === 'all' ? 2.6 : 4.6);
         if (mix) drawDiamond(ctx, v, C, q);
         else if (q && sel.kind === 'q') drawQuery(ctx, v, C, q);
         if (m && m.err) PG.text(ctx, m.err, v.w / 2, v.h / 2, { C, align: 'center', size: 13, halo: true, color: C.ink2 });
+        if (strip && st.sv >= 0) { const s = curS(); const nm = s.variants[st.sv].name, p = nm.split(': '), side = v.X(-1) > 90 && p.length > 1; PG.abBadge(ctx, String(st.sv + 1), 8, 16, C[PG.SCN_COL[st.sv]], side ? p[0] + ':' : nm, { C }); if (side) PG.text(ctx, p[1], 34, 33, { C, size: 12, bold: true, halo: true }); }
         if (st.view === 'two') PG.abBadge(ctx, o.slot, 8, 16, o.slot === 'A' ? C.slate : C.purple, 'Model ' + o.slot + ' · ' + SHORT[st[o.slot]], { C });
         if (st.view === 'all' && m && !m.err) {
           const te = X.map((_, i) => i).filter(i => isTest[i]);
@@ -533,6 +678,7 @@
           PG.text(ctx, (100 * acc).toFixed(0) + '% ' + (te.length ? 'test' : 'train'), v.w - 6, v.h - 10, { C, align: 'right', bold: true, size: 11, halo: true, color: C.ink });
         }
       });
+      drawStrip(C);
     }
     const repaintAll = () => { cvs.forEach(o => (o.cache = null)); draw(); };
 
@@ -564,13 +710,13 @@
           if (i < 0) return false; dragI = i; return true;
         },
         drag: p => { if (dragQ) { moveQ(toData(p).x, true); return; } if (dragI < 0) return; dragging = true; const t = toData(p); X[dragI] = t.x; SRC[dragI] = -1; refitSoon(); },
-        up: () => { if (dragQ) { dragQ = false; moveQ(st.q); return; } if (dragging) { dragging = false; const i = dragI; dragI = -1; refit(); if (!mixOn()) insp.pin({ kind: 'pt', id: i }); } dragI = -1; },
+        up: () => { if (dragQ) { dragQ = false; moveQ(st.q); return; } if (dragging) { dragging = false; VER = null; const i = dragI; dragI = -1; refit(); if (!mixOn()) insp.pin({ kind: 'pt', id: i }); } dragI = -1; },
         click: p => {
           const t = toData(p); if (!t.inside) return;
           if (st.mode === 'inspect' && mixOn()) { const i = nearest(p, 9); if (i >= 0) moveQ(X[i].slice()); }
           else if (st.mode === 'inspect') { const i = nearest(p, 9); insp.toggle(i >= 0 ? { kind: 'pt', id: i } : { kind: 'q', id: t.x.map(a => a.toFixed(3)).join(','), x: t.x }); draw(); }
-          else if (st.mode === 'erase') { const i = nearest(p, 12); if (i >= 0) { X.splice(i, 1); Y.splice(i, 1); SRC.splice(i, 1); isTest.splice(i, 1); insp.pin(null); refit(); } }
-          else { X.push(t.x); Y.push(+st.mode); SRC.push(-1); isTest.push(false); refit(); }
+          else if (st.mode === 'erase') { const i = nearest(p, 12); if (i >= 0) { X.splice(i, 1); Y.splice(i, 1); SRC.splice(i, 1); isTest.splice(i, 1); insp.pin(null); VER = null; refit(); } }
+          else { X.push(t.x); Y.push(+st.mode); SRC.push(-1); isTest.push(false); VER = null; refit(); }
         },
         hover: p => { if (st.mode !== 'inspect') return; if (mixOn()) { el.style.cursor = nearest(p, 9) >= 0 ? 'grab' : 'crosshair'; return; } const i = nearest(p, 9); const t = toData(p); insp.hover(i >= 0 ? { kind: 'pt', id: i } : t.inside ? { kind: 'q', id: t.x.map(a => a.toFixed(2)).join(','), x: t.x } : null); el.style.cursor = i >= 0 ? 'grab' : 'crosshair'; if (insp.pinned == null) drawSoon(); },
         leave: () => { if (mixOn()) return; insp.hover(null); drawSoon(); }
@@ -726,7 +872,7 @@
       if (m.kind === 'knn') {
         const nb = e.neighbors, cnt = M.zeros(Kt); nb.forEach(t => (cnt[t.c] += t.w));
         const tot = cnt.reduce((a, b) => a + b, 0);
-        return { body: head + `<p>The ${m.k} nearest training points (lines on the plane, inside the dashed ${m.metric === 'manhattan' ? 'diamond' : 'circle'}) vote${m.weights === 'distance' ? ', each weighted by 1 / distance' : ''}.</p>`,
+        return { body: head + `<p>The ${m.k} nearest training points (lines on the plane, inside the dashed ${m.metric === 'manhattan' ? 'diamond' : m.units === 'same' ? 'circle' : 'ellipse'}) vote${m.weights === 'distance' ? ', each weighted by 1 / distance' : ''}.${m.units === 'mm' ? ' The distances use 10 · x₁: a small step sideways counts like a large step up.' : m.units === 'std' ? ` The distances use x₁ / ${F(1 / m.unit[0], 2)} and x₂ / ${F(1 / m.unit[1], 2)}, the standard deviations of the training points.` : ''}</p>`,
           tex: `p(c\\mid\\mathbf x)=${m.weights === 'distance' ? '\\frac{\\sum_{i\\in N_k,\\,y_i=c} 1/d_i}{\\sum_{i\\in N_k}1/d_i}' : '\\frac{\\#\\{i\\in N_k: y_i=c\\}}{k}'}:\\ ${cnt.map((v, c) => `${CLS[c]}=${m.weights === 'distance' ? T.n(v / tot) : v + '/' + m.k}`).join(',\\ ')}`,
           rows: [['neighbor (class)', 'distance']].concat(nb.slice(0, 12).map((t, r) => [`${r + 1}. ${dotc(t.c, C)} #${m.ids[t.i]}`, F(t.d, 3)])).concat(nb.length > 12 ? [['…', `${nb.length - 12} more`]] : []) };
       }
@@ -841,27 +987,32 @@
     });
 
     /* ---------- start ---------- */
-    buildStage(); syncRail(); newData();
+    buildScen(); buildStage(); syncRail(); newData(); reserve();
     L.stage.style.position = 'relative';
     const offDrop = PG.data.dropTarget(L.stage, f => openData(f));
-    const offR = PG.onResize(L.stage, () => { sideBySide(); repaintAll(); }), offT = PG.onTheme(() => { repaintAll(); renderMix(); });
+    let lastW = 0;
+    const offR = PG.onResize(L.stage, () => { sideBySide(); if (L.stage.clientWidth !== lastW) { lastW = L.stage.clientWidth; reserve(); } repaintAll(); }), offT = PG.onTheme(() => { repaintAll(); renderMix(); });
     api.about(`<h2>How to use this lab</h2>
 <ul><li><b>Inspect.</b> Hover anywhere to preview; click a point or an empty place to pin it. The Inspector shows the numbers behind that prediction for the chosen model; Esc clears the pin. With the keyboard, focus the plane and use the arrow keys to move the pinned place.</li>
 <li><b>Edit the data.</b> Drag any point to move it and watch every boundary react. Choose "+ A", "+ B" or "+ C" to add points of a class, or Erase to remove them. "Draw your own" starts from an empty plane.</li>
 <li><b>Compare.</b> "Compare two" fits two models on the same points and rings every point where they disagree; pin one of those to read both explanations side by side. "All ten" shows every model with its default settings.</li>
+<li><b>Scenarios.</b> The bar above the lab opens ready-made cases, such as a k that is too small or a tree that is too deep, with two or three versions. The small planes under the large one show all versions on the same points, and the chart compares them. The percentage under each version is its score on 1,000 new points of the same shape. “New sample” draws other points and keeps the scenario, so you can see whether the lesson holds again.</li>
 <li><b>Explain modes.</b> The tabs above the lab pick a mode: "Classic" is the plane and the Inspector. The other modes add a panel about one place ◆ (click or drag on the plane to move it): <i>Detective</i> shows the method's block diagram and the evidence that adds up to its verdict; <i>Storyteller</i> replays the prediction step by step; <i>Explorer</i> maps the ten methods and how they are related; <i>Showdown</i> puts a rival method (Model B) on the same plane and shades where the two disagree; <i>Guess first</i> hides the answer until you guess. Click any box or bar for its math in the Inspector.</li>
 <li><b>Your data.</b> “Your data…” opens a table: choose a .csv file, drop it on the plane, paste it, or start from a real dataset (iris flowers, wine, breast cancer). Pick the class column and two number columns, or let principal component analysis (PCA) squeeze many columns into two. The table is read in your browser and never uploaded; “Download CSV” saves the points as they are now.</li>
 <li><b>Test honestly.</b> Tick "Hold out 30%" to keep some points (hollow) out of training, so the test accuracy measures generalization.</li></ul>
 <h2>Things to try</h2>
 <ul><li>Circles with logistic regression of degree 1, then 2: why does adding the squares \\(x_1^2, x_2^2\\) make a circle possible?</li>
 <li>Overlapping blobs with k-NN, k = 1 then k = 41, with test points held out. Which k has the better test accuracy, and why does k = 1 always get 100% on the training points?</li>
-<li>SVM with the RBF kernel on moons: raise γ to 100, then lower C to 0.01. Watch the number of support vectors and the dashed margin.</li>
+<li>Open the scenario “Deep tree” and press “New sample” several times. How often does the deep tree beat the two fixes on new points?</li>
+<li>Open “A rare class” and move “Share of class B” from 10% to 50%. (The scenario ends; the settings stay.) When do balanced weights stop mattering?</li>
+<li>In “SVM penalty C”, drag one point of class A deep into class B and compare the three versions. Which one ignores it?</li>
 <li>Compare a decision tree of depth 12 with a random forest of 100 trees, then drag one point across the boundary. Which model changes more?</li>
 <li>LDA against QDA on three blobs: when do the straight boundaries of LDA cost accuracy?</li>
 <li>Gradient boosting with 1 round, then 5, then 150: pin a point and read the curve in the Inspector.</li></ul>
 <p>All ten models are written from scratch for this page and checked against scikit-learn: their probabilities (for the SVM, its scores) match to many decimal places on the same data.</p>
 <h2>What is simplified</h2>
 <p>Every model sees only two numbers per point: two columns of a table, or its first two principal components. A table is cut to at most three classes and 300 rows, and rows with a missing value are skipped. The axes are scaled, and the principal components computed, from all points before any are held out. In a real project the test points must stay out of that step.</p>
+<p>The scenarios score each version on 1,000 fresh points that the lab makes up on the spot, from the same shape and with the same noise. With real data nobody can do that: you would compare the versions with cross-validation instead. “Numbers of x₁: × 10” only changes the distances of k-NN; the plane keeps its old units.</p>
 <p>The Log loss tile is measured on the training points, also when there is a test set. The SVM gives scores, not probabilities, so its shading only shows the size of the score. The forest starts with ${HP.forest[0][3]} trees and gradient boosting with ${HP.gboost[0][3]} rounds; scikit-learn uses 100 for both.</p>
 <h2>References</h2>
 <ul><li>T. Hastie, R. Tibshirani and J. Friedman, <a href="https://hastie.su.domains/ElemStatLearn/" target="_blank" rel="noopener">The Elements of Statistical Learning</a>, Springer, 2nd ed., 2009. Most of these methods in one book.</li>
@@ -872,6 +1023,6 @@
 <li>Y. Freund and R. E. Schapire, <a href="https://doi.org/10.1006/jcss.1997.1504" target="_blank" rel="noopener">A decision-theoretic generalization of on-line learning and an application to boosting</a>, Journal of Computer and System Sciences, 1997. AdaBoost.</li>
 <li>L. Breiman, <a href="https://doi.org/10.1023/A:1010933404324" target="_blank" rel="noopener">Random forests</a>, Machine Learning, 2001.</li>
 <li>J. H. Friedman, <a href="https://doi.org/10.1214/aos/1013203451" target="_blank" rel="noopener">Greedy function approximation: a gradient boosting machine</a>, Annals of Statistics, 2001.</li></ul>`);
-    return { destroy() { offR(); offT(); offDrop(); insp.destroy(); stopStory(); modeBar.destroy(); cancelAnimationFrame(soon); cancelAnimationFrame(dsoon); cancelAnimationFrame(msoon); } };
+    return { destroy() { offR(); offT(); offDrop(); insp.destroy(); stopStory(); modeBar.destroy(); if (scBar) scBar.remove(); clearTimeout(swT); cancelAnimationFrame(soon); cancelAnimationFrame(dsoon); cancelAnimationFrame(msoon); } };
   });
 })();

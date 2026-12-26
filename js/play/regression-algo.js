@@ -28,10 +28,11 @@
   // standard deviation of the noise at x (the growing-noise preset gets louder to the right)
   const noiseSd = (preset, x, noise) => (preset === 'hetero' ? noise * (0.15 + 0.85 * (x + 1)) : noise);
   const xRange = preset => (preset === 'leverage' ? [-1, 0.3] : [-1, 1]);
-  // o: { n, noise, seed, clean (true: only f + Gaussian noise, no outliers or extra point), xs (fixed inputs) }
+  // o: { n, noise, seed, clean (true: only f + Gaussian noise, no outliers or extra point), xs (fixed inputs),
+  //      hi (< 1: points only up to that x, so the rest of the plot has no data; not for the high-leverage preset) }
   function makeData(preset, o) {
     o = o || {};
-    const n = o.n || 40, noise = o.noise == null ? 0.25 : o.noise, r = rng(o.seed || 1), [a, b] = xRange(preset), x = [], y = [];
+    const n = o.n || 40, noise = o.noise == null ? 0.25 : o.noise, r = rng(o.seed || 1), [a, b0] = xRange(preset), b = +o.hi && +o.hi < 1 && preset !== 'leverage' ? +o.hi : b0, x = [], y = [];
     const special = !o.clean && (preset === 'outliers' || preset === 'leverage');
     const nOut = preset === 'outliers' && special ? Math.max(2, Math.round(0.08 * n)) : preset === 'leverage' && special ? 1 : 0;
     for (let i = 0; i < n - nOut; i++) {
@@ -314,12 +315,12 @@
   }
 
   /* ---------- bias and variance: refit on many training sets drawn from the true curve ---------- */
-  // o: { n, noise, R, seed, grid, fixedX, keepSets }. Training sets use the clean process: f(x) + Gaussian noise.
+  // o: { n, noise, R, seed, grid, fixedX, keepSets, hi }. Training sets use the clean process: f(x) + Gaussian noise.
   function biasVariance(preset, p, o) {
     const R = o.R || 50, grid = o.grid, G = grid.length, preds = [], sets = [];
-    const xs = o.fixedX ? makeData(preset, { n: o.n, noise: 0, seed: o.seed, clean: true }).x : null;
+    const xs = o.fixedX ? makeData(preset, { n: o.n, noise: 0, seed: o.seed, clean: true, hi: o.hi }).x : null;
     for (let r = 0; r < R; r++) {
-      const D = makeData(preset, { n: o.n, noise: o.noise, seed: (o.seed || 1) * 7919 + r + 1, clean: true, xs });
+      const D = makeData(preset, { n: o.n, noise: o.noise, seed: (o.seed || 1) * 7919 + r + 1, clean: true, xs, hi: o.hi });
       if (o.keepSets) sets.push(D);
       try { const m = fit(D.x, D.y, Object.assign({}, p, { maxIt: p.maxIt || 400, tol: p.tol || 1e-8 })); preds.push(grid.map(m.predict)); }
       catch (e) { preds.push(grid.map(() => NaN)); }
@@ -409,5 +410,68 @@
     return { err, tol, ok: err <= tol };
   }
 
-  return { PRESETS, trueF, noiseSd, xRange, makeData, featureMap, standardize, lstsq, quadR, cdSolve, huberSolve, huberObjective, bestSigma, fitLinear, fitKNN, fitTree, METHODS, fit, mse, LAM_RANGE, lambdaGrid, coefPath, biasVariance, complexitySpec, folds, cvMSE, complexityCurve, parts, influence, gap, guessScore, trainSteps, gdSetup, gdRun, GD_MAX };
+  /* ---------- scenarios: ready-made cases with versions to compare (the bar above the lab, the tutorial, the tests) ----------
+     set: link parameters all versions share (d, n, noise, seed, hi: the data; panel: the lower panel); a version adds its
+     method and settings (a_*), sometimes its own n. The text of every version is checked in tools/play_tests/test_regression.py. */
+  const HP = { method: 'ols', basis: 'poly', degree: 1, centers: 8, width: 0.25, lambda: 0.01, rho: 0.5, epsilon: 1.35, alpha: 1e-4, k: 5, weights: 'uniform', maxDepth: 3, minLeaf: 1 };
+  const used = h => ['method'].concat(METHODS[h.method].linear ? ['basis'].concat(h.basis === 'rbf' ? ['centers', 'width'] : ['degree']) : [], ['ridge', 'lasso', 'enet'].includes(h.method) ? ['lambda'] : [],
+    h.method === 'enet' ? ['rho'] : [], h.method === 'huber' ? ['epsilon', 'alpha'] : [], h.method === 'knn' ? ['k', 'weights'] : [], h.method === 'tree' ? ['maxDepth', 'minLeaf'] : []);
+  const SCENARIOS = [
+    { key: 'degree', name: 'Which degree?', color: 'teal', notes: '4.12', set: { d: 'sine', n: 15, noise: 0.2, seed: 2, panel: 'cx' },
+      watch: 'Fifteen points around a sine wave, and three polynomials. The chart below shows the error for every degree: look where training and fresh test part.',
+      variants: [{ key: 'one', name: 'Too simple: 1', set: { a_degree: 1 }, see: 'A straight line cannot bend. The error is large on the training points and on new points.' },
+        { key: 'good', name: 'Good: 3', set: { a_degree: 3 }, see: 'Enough freedom for one hill and one valley, and no more. Close to the true curve (dashed).' },
+        { key: 'wild', name: 'Too flexible: 12', set: { a_degree: 12 }, see: 'The smallest training error of the three, and yet a much larger error on new points than degree 3.' }] },
+    { key: 'shrink', name: 'Calm it down', color: 'purple', notes: '4.6', set: { d: 'sine', n: 15, noise: 0.2, seed: 2, panel: 'coef', a_degree: 12 },
+      watch: 'Degree 12 again, on the same points. This time all twelve powers of x stay, but large weights cost something.',
+      variants: [{ key: 'none', name: 'No penalty', set: {}, see: 'Huge weights that nearly cancel each other. Between the points the curve swings.' },
+        { key: 'ridge', name: 'Fix: ridge', set: { a_method: 'ridge', a_lambda: 0.016 }, see: 'All twelve weights are small now, and none is exactly 0. The curve is calm.' },
+        { key: 'lasso', name: 'Fix: lasso', set: { a_method: 'lasso', a_lambda: 0.016 }, see: 'Most weights are exactly 0. A few powers of x are enough.' }] },
+    { key: 'outlier', name: 'Outliers', color: 'rose', notes: '4.1', set: { d: 'outliers', n: 30, noise: 0.1, seed: 2, panel: 'resid' },
+      watch: 'Two points follow another rule. They lie far below the line of the others.',
+      variants: [{ key: 'ols', name: 'Bends: least squares', set: {}, see: 'Squared errors make two large misses count a lot, so the line tilts toward them.' },
+        { key: 'huber', name: 'Fix: Huber', set: { a_method: 'huber' }, see: 'Points far from the line count less (they fade). The line follows the other 28 points.' }] },
+    { key: 'lonely', name: 'A lonely point', color: 'blue', notes: '4.1', set: { d: 'leverage', n: 30, noise: 0.2, seed: 2, panel: 'resid' },
+      watch: 'One point sits alone on the right, well below the true line (dashed). How much may a single point decide?',
+      variants: [{ key: 'ols', name: 'Tilts: least squares', set: {}, see: 'The large dot has high leverage: far from the middle, one point turns the whole line.' },
+        { key: 'huber', name: 'Better: Huber', set: { a_method: 'huber' }, see: 'The lonely point counts less, and the line comes closer to the true one.' },
+        { key: 'loose', name: 'Huber, ε = 3', set: { a_method: 'huber', a_epsilon: 3 }, see: 'With a larger ε fewer residuals are “too large”. The line moves back toward least squares.' }] },
+    { key: 'jump', name: 'A jump', color: 'orange', notes: '4.8', set: { d: 'step', n: 40, noise: 0.1, seed: 3, panel: 'resid' },
+      watch: 'The true curve jumps. Which method can jump, too?',
+      variants: [{ key: 'poly', name: 'Wiggles: degree 9', set: { a_degree: 9 }, see: 'A polynomial is smooth, so it cannot jump. It swings on both sides instead.' },
+        { key: 'tree', name: 'Fits: a tree', set: { a_method: 'tree', a_maxDepth: 1 }, see: 'One cut and two flat pieces: exactly the shape of the truth.' },
+        { key: 'knn', name: 'Softens: k-NN', set: { a_method: 'knn', a_k: 5 }, see: 'k-nearest neighbors (k-NN) averages 5 points. Near the jump it mixes both sides and makes a ramp.' }] },
+    { key: 'split', name: 'Bias and variance', color: 'gold', notes: '4.12', by: 'bv', set: { d: 'sine', n: 30, noise: 0.2, seed: 2, panel: 'bv', a_method: 'knn' },
+      watch: 'The lab repeats the experiment with 50 new samples (thin lines). Is the average off, or do the lines scatter? The bars add it up.',
+      variants: [{ key: 'one', name: 'Variance: k = 1', set: { a_k: 1 }, see: 'The average is close to the true curve, but every sample gives another answer.' },
+        { key: 'mid', name: 'Balance: k = 5', set: { a_k: 5 }, see: 'A little bias, much less variance: the smallest total of the three.' },
+        { key: 'many', name: 'Bias: k = 15', set: { a_k: 15 }, see: 'The lines lie close together, and together they miss the hill and the valley.' }] },
+    { key: 'more', name: 'More points', color: 'green', notes: '4.12', set: { d: 'sine', noise: 0.2, seed: 7, panel: 'bv', a_degree: 9 },
+      watch: 'The same flexible curve, degree 9, with more and more points. Watch training and test in the chart on the right.',
+      variants: [{ key: 'few', name: '15 points', set: { n: 15 }, see: 'Nine powers of x and 15 points: the curve chases the noise.' },
+        { key: 'mid', name: '40 points', set: { n: 40 }, see: 'The noise begins to average out. The thin lines scatter much less.' },
+        { key: 'many', name: '150 points', set: { n: 150 }, see: 'Training and test error meet close to the noise. The degree did not change.' }] },
+    { key: 'extra', name: 'Beyond the data', color: 'slate', notes: '4.1', set: { d: 'linear', n: 30, noise: 0.1, seed: 3, hi: 0.2, panel: 'resid' },
+      watch: 'All points lie to the left of x = 0.2, and there the three curves almost agree. Now read them at x = 1.',
+      variants: [{ key: 'line', name: 'Line', set: {}, see: 'It goes straight on. That is right here, only because the truth happens to be a line.' },
+        { key: 'poly', name: 'Degree 5', set: { a_degree: 5 }, see: 'Good among the points. A little farther to the right it leaves the chart.' },
+        { key: 'tree', name: 'Tree', set: { a_method: 'tree', a_maxDepth: 3 }, see: 'It repeats its last step forever. A tree cannot go above or below what it has seen.' }] }
+  ];
+  const scenario = k => SCENARIOS.find(s => s.key === k) || null;
+  // version i of scenario s as link parameters, with every setting its method uses
+  function scenarioSet(s, i) {
+    const o = Object.assign({ d: 'linear', n: 30, noise: 0.2, seed: 1, hi: '', view: 'one', panel: 'resid' }, s.set, s.variants[i].set), out = {}, h = hpOf(o);
+    Object.keys(o).forEach(k => { if (!k.startsWith('a_') && o[k] !== '') out[k] = o[k]; });
+    used(h).forEach(k => { out['a_' + k] = h[k]; });
+    return out;
+  }
+  function hpOf(o) { const h = Object.assign({}, HP); Object.keys(HP).forEach(k => { const v = o['a_' + k]; if (v != null && v !== '') h[k] = typeof HP[k] === 'number' ? +v : v; }); return h; }
+  const dataOf = o => makeData(o.d, { n: +o.n, noise: +o.noise, seed: +o.seed, hi: o.hi });
+  // the lab's fresh test points: 300 draws from the true curve over the whole range, also where the training points stop
+  const testOf = (d, noise) => makeData(d, { n: 300, noise, seed: 99991, clean: true });
+  const fitPar = h => Object.assign({}, h, { maxIt: h.method === 'lasso' || h.method === 'enet' ? 20000 : 1500, tol: 1e-10 });
+  // the average over x of noise, bias² and variance (the bars of "Bias and variance")
+  const bvMean = b => { const m = a => a.reduce((s, v) => s + v, 0) / a.length; return { noise: m(b.noise), bias2: m(b.bias2), var: m(b.var) }; };
+
+  return { HP, used, SCENARIOS, scenario, scenarioSet, hpOf, dataOf, testOf, fitPar, bvMean, PRESETS, trueF, noiseSd, xRange, makeData, featureMap, standardize, lstsq, quadR, cdSolve, huberSolve, huberObjective, bestSigma, fitLinear, fitKNN, fitTree, METHODS, fit, mse, LAM_RANGE, lambdaGrid, coefPath, biasVariance, complexitySpec, folds, cvMSE, complexityCurve, parts, influence, gap, guessScore, trainSteps, gdSetup, gdRun, GD_MAX };
 });
