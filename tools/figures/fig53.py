@@ -200,8 +200,8 @@ def flow():
     g += f'<g class="p-slate">{arrow(460, 49, cx - hw - 2, 49, "ps", 2)}</g>' + dia
     yes = box(484, 124, 150, 78, 'p-green', 'kmeans', '4. Grow', ['a new cluster: add all', 'points reachable from p'])
     yes = f'<g class="p-green">{arrow(cx, cy + hh + 2, cx, 122, "ps", 2)}' + bold(cx + 8, 110, 'yes', 'sm pt') + '</g>' + yes
-    no = box(322, 124, 140, 78, 'p-rose', 'anom', 'Noise, for now', ['it may still turn', 'out to be a border'])
-    no = f'<g class="p-rose">{arrow(cx - 40, cy + 22, 420, 122, "ps", 2)}' + bold(470, 98, 'no', 'sm pt', 'end') + '</g>' + no
+    no = box(322, 124, 140, 78, 'p-rose', 'anom', 'Noise, for now', ['it may still turn', 'out to be a border']).replace('font-weight:700">Noise', 'font-weight:700;font-size:13px">Noise')   # fits its box
+    no = f'<g class="p-rose">{arrow(cx - 40, cy + 22, 420, 122, "ps", 2)}' + bold(452, 96, 'no', 'sm pt', 'end') + '</g>' + no
     g += f'<g class="f">{yes}{no}</g>'
     loop = '<g class="p-gold"><path class="ps" d="M559,204 V224 H232 V92" style="stroke-width:2;fill:none"/><path class="ps" d="M392,204 V224" style="stroke-width:2"/>'
     loop += '<path class="pd" d="M232,90 l-6,10 h12 z"/>' + bold(300, 240, 'repeat while unvisited points remain', 'sm pt', 'middle') + '</g>'

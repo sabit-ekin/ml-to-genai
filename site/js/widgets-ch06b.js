@@ -66,7 +66,7 @@
 .c6b-fig svg { display: block; width: 100%; height: auto; max-height: 15em; }
 .c6b-fig svg text { font-family: var(--ui); }
 .c6b-keys { display: grid; grid-template-columns: repeat(5, 1fr); gap: .45em; padding: .2em .6em .5em; background: none !important; }
-.c6b-key { border: 1.5px solid var(--c); background: var(--cs); border-radius: .6em; padding: .45em .5em; text-align: center; font-size: .82em; line-height: 1.3; transition: opacity .35s; }
+.c6b-key { border: 1.5px solid var(--c); background: var(--surface); border-radius: .6em; padding: .45em .5em; text-align: center; font-size: .82em; line-height: 1.3; transition: opacity .35s; }
 .c6b-key b { display: block; color: var(--c); }
 .c6b-key span { display: block; color: var(--ink-2); font-size: .9em; margin-top: .15em; }
 .c6b-key i { font-style: normal; color: var(--c); }

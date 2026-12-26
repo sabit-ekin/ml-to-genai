@@ -52,15 +52,15 @@
 .c1b-msg { font: 400 .86em/1.5 var(--ui); background: var(--sunk); border-radius: 8px; padding: .55em .75em; min-height: 3.1em; }
 .c1b-msg b { color: var(--ink); }
 .c1-agent svg { width: 100%; height: auto; display: block; max-height: 15em; }
-.c1-agent .nd rect { stroke-width: 1.6; transition: stroke-width .2s, filter .2s; }
+.c1-agent .nd rect { fill: var(--surface); stroke-width: 1.6; transition: stroke-width .2s, filter .2s; }
 .c1-agent .nd text { font: 700 13px var(--ui); fill: var(--ink); pointer-events: none; }
 .c1-agent .nd text.s { font: 500 11px var(--ui); fill: var(--ink-2); }
-.c1-agent .nd.on rect { stroke-width: 3.6; }
+.c1-agent .nd.on rect { fill: var(--ps); stroke-width: 3.6; }
 .c1-agent .ed { fill: none; stroke: var(--line); stroke-width: 2.2; transition: stroke .2s; }
 .c1-agent .ed.on { stroke: var(--pc); stroke-width: 3.4; }
 .c1-agent .dot { fill: var(--pc); }
 .c1-trace { list-style: none; margin: 0; padding: 0; display: grid; gap: .3em; font: 400 .8em/1.4 var(--mono); max-height: 11.5em; overflow-y: auto; }
-.c1-trace li { padding: .3em .55em; border-radius: 6px; border-left: 4px solid var(--pc); background: var(--ps); opacity: .35; }
+.c1-trace li { padding: .3em .55em; border-radius: 6px; border-left: 4px solid var(--pc); opacity: .35; }
 .c1-trace li.done { opacity: 1; }
 .c1-trace li b { font: 700 .92em var(--ui); color: var(--pc); margin-right: .4em; text-transform: uppercase; letter-spacing: .05em; }
 html.slides .c1-trace { max-height: 9.5em; }
@@ -184,7 +184,7 @@ html.slides .c1-trace { max-height: 9.5em; }
       { n: ['llm'], e: ['mem-llm'], c: 'p-purple', k: 'think', m: 'I have the month and the plot. The goal is met, so stop calling tools.' },
       { n: ['ans'], e: ['llm-ans'], c: 'p-green', k: 'answer', m: 'July had the most sales. The plot is attached. (The file and its numbers are made up for this demo.)' }
     ];
-    const nodes = Object.entries(N).map(([k, v]) => `<g class="nd ${v.c}" data-n="${k}"><rect class="pf" x="${v.x}" y="${v.y}" width="${v.w}" height="${v.h}" rx="10" style="fill:var(--ps);stroke:var(--pc)"/><text x="${v.x + v.w / 2}" y="${v.y + v.h / 2 - 2}" text-anchor="middle">${v.t}</text><text class="s" x="${v.x + v.w / 2}" y="${v.y + v.h / 2 + 15}" text-anchor="middle">${v.s}</text></g>`).join('');
+    const nodes = Object.entries(N).map(([k, v]) => `<g class="nd ${v.c}" data-n="${k}"><rect x="${v.x}" y="${v.y}" width="${v.w}" height="${v.h}" rx="10" style="stroke:var(--pc)"/><text x="${v.x + v.w / 2}" y="${v.y + v.h / 2 - 2}" text-anchor="middle">${v.t}</text><text class="s" x="${v.x + v.w / 2}" y="${v.y + v.h / 2 + 15}" text-anchor="middle">${v.s}</text></g>`).join('');
     const edges = Object.entries(E).map(([k, d]) => `<path class="ed" data-e="${k}" d="${d}" marker-end="url(#c1am${uid + 1})"/>`).join('');
     const mid = 'c1am' + (++uid);
     el.innerHTML = `
