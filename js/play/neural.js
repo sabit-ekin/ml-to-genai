@@ -13,7 +13,7 @@
   const L2V = [0, 1e-5, 3e-5, 1e-4, 3e-4, 1e-3, 3e-3, 0.01, 0.03, 0.1];
   const LRS = [1e-4, 3e-4, 1e-3, 3e-3, 0.01, 0.03, 0.1, 0.3, 1, 3];
   const CLIPS = [0, 0.5, 1, 2, 5, 10, 20];   // largest gradient norm; 0 = no clipping
-  const SCN_COL = ['blue', 'orange', 'green', 'purple'];   // the curves of a scenario's versions (teal and rose are the live run)
+  const SCN_COL = PG.SCN_COL;   // the curves of a scenario's versions (teal and rose are the live run)
   const KEEP_COL = ['purple', 'orange', 'blue', 'green'];
   const nearest = (arr, v) => arr.reduce((b, x) => (Math.abs(Math.log(x) - Math.log(v)) < Math.abs(Math.log(b) - Math.log(v)) ? x : b), arr[0]);
   const SUP = n => String(n).split('').map(c => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+c]).join('');
@@ -47,19 +47,9 @@
       // the pictures use the height of the window (the panel on the left is longer still), so the loss chart is large enough to read
       + '@media (min-width:761px){.pg-lab.pg-grow.nn-lab{--pg-h:max(38em,min(calc(100vh - 17.5em),56em))}}'
       // small buttons on the loss chart
+      + '.nn-off{opacity:.45}'
       + '.nn-ex{display:block;min-height:3.2em;margin-top:.35em;font-weight:600;color:var(--ink)}'
       + '.nn-lt{position:absolute;top:.35em;right:.4em;display:flex;gap:.25em}.nn-lt button{font:600 .74em/1.1 var(--ui);padding:.35em .6em;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--ink);cursor:pointer}.nn-lt button:hover{border-color:var(--iv)}.nn-lt button[aria-pressed="true"]{background:var(--iv-fill);border-color:var(--iv-fill);color:var(--on-maroon)}.nn-lt button[hidden]{display:none}'
-      // the scenario bar above the lab: names, then the versions of the chosen one. All cards share one grid cell, so the height never changes
-      + '.nn-scn{border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:.6em .8em .7em;margin:.7em .8em 0;font-size:15px}'
-      + '.nn-scl{display:flex;flex-wrap:wrap;gap:.3em;align-items:center}.nn-scl>b{font:600 .74em var(--head);letter-spacing:.12em;text-transform:uppercase;color:var(--maroon-ink);margin-right:.2em}'
-      + '.nn-scl button{font:600 .8em/1.15 var(--ui);padding:.42em .5em;border:1px solid var(--line);border-left:4px solid var(--c);border-radius:6px;background:var(--surface);color:var(--ink);cursor:pointer}.nn-scl button:hover{background:color-mix(in srgb,var(--c) 10%,var(--surface))}.nn-scl button[aria-pressed="true"]{background:color-mix(in srgb,var(--c) 20%,var(--surface));border-color:var(--c);box-shadow:0 0 0 1px var(--c)}'
-      + '.nn-scl select{display:none;flex:1 1 12em;min-width:0;font:600 1em var(--ui);padding:.45em .5em;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)}'
-      + '.nn-scs{display:grid;margin-top:.55em}.nn-scs>div{grid-area:1/1;visibility:hidden}.nn-scs>div.on{visibility:visible}'
-      + '.nn-scs p{margin:0 0 .5em;font:400 .93em/1.45 var(--ui);color:var(--ink)}.nn-scs p.nn-see{margin:.5em 0 0;color:var(--ink-2)}.nn-see>span{display:block;grid-area:1/1;visibility:hidden}.nn-scs>div.on .nn-see>span.on{visibility:visible}p.nn-see{display:grid}'
-      + '@media (min-width:1000px){.nn-scs>div[data-c]:not([data-c=""]){display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:1.4em;align-items:start;align-content:start}.nn-scs>div .nn-vs{grid-area:1/1/3/2;flex-wrap:nowrap}.nn-scs>div>p{grid-column:2}.nn-scs>div>p.nn-see{margin:0}.nn-scs>div>p:first-child{margin:0 0 .25em}}'
-      + '.nn-vs{display:flex;flex-wrap:wrap;gap:.4em;align-items:stretch}.nn-vs .nn-v{display:flex;flex-direction:column;justify-content:space-between;gap:.15em;text-align:left;font:600 .88em/1.2 var(--ui);padding:.4em .65em;min-width:8.1em;border:1.5px solid var(--line);border-bottom:4px solid var(--c);border-radius:7px;background:var(--surface);color:var(--ink);cursor:pointer}.nn-v small{min-width:16ch;white-space:nowrap;font:600 .82em var(--mono);color:var(--ink-2)}.nn-v:hover{border-color:var(--c)}.nn-v[aria-pressed="true"]{background:color-mix(in srgb,var(--c) 16%,var(--surface));border-color:var(--c)}'
-      + '.nn-vs .btn{padding:.45em .8em;font-size:.86em;align-self:center}'
-      + '@media (max-width:760px){.nn-v small{min-width:0;white-space:normal}.nn-scn{margin:.6em .5em 0;padding:.6em}.nn-scl button{display:none}.nn-scl select{display:block}.nn-vs .nn-v{min-width:0;flex:1 1 7.5em}}'
       + '.nn-feats{display:grid;grid-template-columns:1fr 1fr;gap:.35em .6em}'
       + '.nn-arch{display:flex;align-items:center;gap:.4em;flex-wrap:wrap;font:600 .85em var(--ui)}.nn-arch b{font:700 1em var(--mono);color:var(--p-blue)}'
       + '.nn-arch .btn{padding:.3em .6em;font-size:.85em}.nn-warn{color:var(--warn);font-weight:700}'
@@ -205,9 +195,9 @@
     const sDrop = PG.ui.slider(gOpt, { label: 'Dropout rate p', min: 0, max: 0.6, step: 0.05, value: st.drop, fmt: v => (v ? v.toFixed(2) : 'off'), onInput: v => { st.drop = v; TR.set({ drop: v }); changed(); } });
 
     const sClip = PG.ui.slider(gOpt, { label: 'Clip gradients at length', min: 0, max: CLIPS.length - 1, step: 1, value: st.clip, map: k => CLIPS[k], unmap: v => CLIPS.indexOf(v), fmt: v => (v ? String(v) : 'off'), onInput: v => { st.clip = v; TR.set({ clip: v }); changed(); } });
-    const sSched = PG.ui.select(gOpt, { label: 'Learning-rate schedule', value: st.sched, options: Object.entries(A.SCHEDS), onChange: v => { st.sched = v; TR.set({ sched: v }); sSe.el.hidden = v === 'none'; changed(); } });
+    const sSched = PG.ui.select(gOpt, { label: 'Learning-rate schedule', value: st.sched, options: Object.entries(A.SCHEDS), onChange: v => { st.sched = v; TR.set({ sched: v }); sSe.el.classList.toggle('nn-off', v === 'none'); sSe.el.inert = v === 'none'; changed(); } });
     const sSe = PG.ui.slider(gOpt, { label: 'Schedule length (epochs)', min: 10, max: 200, step: 10, value: st.schedE, onInput: v => { st.schedE = v; TR.set({ schedE: v }); changed(); } });
-    sSe.el.hidden = st.sched === 'none';
+    sSe.el.classList.toggle('nn-off', st.sched === 'none'); sSe.el.inert = st.sched === 'none';
 
     // backprop step-through
     const gBp = PG.ui.group(L.rail, 'Backpropagation, one example');
@@ -223,52 +213,33 @@
     let kept = [], keptN = 0, cmpT = 0, lossX = null, scBar = null;
     const curS = () => A.scenario(st.scn), curV = () => { const s = curS(); return s && st.sv >= 0 ? s.variants[st.sv] : null; };
     const metric = () => { const s = curS(); return s && (s.cmp === 'test' || s.stop || s.key === 'epochs') ? 'test' : 'train'; };
-    const DATAKEYS = ['task', 'd', 'n', 'noise', 'test', 'seed'], flat = v => (v == null || v === 'none' || v === 0 || v === '0' ? '' : String(v));
+    const DATAKEYS = ['task', 'd', 'n', 'noise', 'test', 'seed'];
     const dataKey = () => [st.task, st.data, st.n, st.noise, st.test, st.seed, isExt(st.data) ? JSON.stringify(st.spec) : ''].join('|');
     const shortName = v => v.name.replace(/^(Fix|Vanishes): /, '').replace(/ \(.*\)$/, '');
     function buildScen() {
-      const bar = document.createElement('section'); bar.className = 'nn-scn'; bar.setAttribute('aria-label', 'Scenarios');
-      const all = A.SCENARIOS, col = c => `style="--c:var(--p-${c})"`;
-      bar.innerHTML = `<div class="nn-scl"><b>Scenarios</b><button type="button" data-s="" ${col('slate')}>Free play</button>${all.map(s => `<button type="button" data-s="${s.key}" ${col(s.color)}>${esc(s.name)}</button>`).join('')}<select aria-label="Scenario"><option value="">Free play</option>${all.map(s => `<option value="${s.key}">${esc(s.name)}</option>`).join('')}</select></div>`
-        + `<div class="nn-scs"><div data-c=""><p>Every setting is yours. Or pick a scenario: it sets up the network, the data and the training for one idea, with two to four versions to compare.</p><p class="nn-see"><span class="on">Changing a setting later never breaks anything: click the scenario again to get it back.</span></p></div>`
-        + all.map(s => `<div data-c="${s.key}"><p>${esc(s.watch)} <a href="#lecture-${s.notes.replace('.', '-')}">Notes ${s.notes}</a></p><div class="nn-vs" role="group" aria-label="Versions">${s.variants.map((v, i) => `<button type="button" class="nn-v" data-v="${i}" ${col(SCN_COL[i])}>${esc(v.name)}${s.bp ? '' : '<small>&nbsp;</small>'}</button>`).join('')}${s.E ? `<button type="button" class="btn" data-a="cmp" title="Train every version for ${s.E} epochs and draw the curves together">Compare all</button>` : ''}${s.bp ? '<button type="button" class="btn" data-a="back">◀&#xFE0E; Back</button><button type="button" class="btn primary" data-a="next">Next ▶&#xFE0E;</button>' : ''}</div><p class="nn-see">${s.variants.map((v, i) => `<span data-w="${i}">${esc(v.see)}</span>`).join('')}<span data-w="-1">You changed a setting. Train, and compare with the versions above; click one to go back to it.</span></p></div>`).join('') + '</div>';
-      body.parentNode.insertBefore(bar, body);
-      bar.addEventListener('click', e => {
-        const b = e.target.closest('button'); if (!b) return;
-        if (b.dataset.s != null) { if (b.dataset.s) applyScen(b.dataset.s, 0); else leaveScen(); }
-        else if (b.dataset.v != null) applyScen(st.scn, +b.dataset.v);
-        else if (b.dataset.a === 'cmp') compareAll();
-        else if (b.dataset.a) { if (mixOn()) { modeBar.set('classic'); setMix('classic'); } bpGo(b.dataset.a === 'next' ? 1 : -1); }
+      scBar = PG.scenarios(body, {
+        list: A.SCENARIOS, state: () => ({ key: st.scn, v: st.sv }), pick: applyScen, leave: leaveScen, compare: s => s.E ? `Train every version for ${s.E} epochs and draw the curves together` : '', onCompare: compareAll,
+        free: ['Every setting is yours. Or pick a scenario: it sets up the network, the data and the training for one idea, with two to four versions to compare.', 'Changing a setting later never breaks anything: click the scenario again to get it back.'],
+        changed: 'You changed a setting. Train, and compare with the versions above; click one to go back to it.',
+        onStep: d => { if (mixOn()) { modeBar.set('classic'); setMix('classic'); } bpGo(d); }
       });
-      bar.querySelector('select').addEventListener('change', e => (e.target.value ? applyScen(e.target.value, 0) : leaveScen()));
-      scBar = bar;
     }
-    function paintScen() {
-      if (!scBar) return;
-      const k = st.scn || '';
-      scBar.querySelectorAll('[data-s]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.s === k)));
-      scBar.querySelector('select').value = k;
-      scBar.querySelectorAll('[data-c]').forEach(c => { const on = c.dataset.c === k; c.classList.toggle('on', on); c.toggleAttribute('inert', !on); });
-      const card = scBar.querySelector(`[data-c="${k}"]`); if (!k) return;
-      card.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.v === st.sv)));
-      card.querySelectorAll('[data-w]').forEach(w => { const on = +w.dataset.w === st.sv; w.classList.toggle('on', on); w.setAttribute('aria-hidden', String(!on)); });
-      paintResults();
-    }
+    function paintScen() { if (scBar) { scBar.paint(); paintResults(); } }
     // the small number under each version: its loss, live for the one that trains now
     function paintResults() {
       const s = curS(); if (!s || !scBar || s.bp) return;
       const m = metric();
-      scBar.querySelectorAll(`[data-c="${s.key}"] [data-v]`).forEach(b => {
-        const i = +b.dataset.v, k = kept.find(q => q.id === 'v' + i), live = TR && TR._tag === i && TR.iter > 0;
+      scBar.results(i => {
+        const k = kept.find(q => q.id === 'v' + i), live = TR && TR._tag === i && TR.iter > 0;
         const v = live ? (TR.diverged ? NaN : TR.losses()[m]) : k ? k.end[m] : null;
-        b.querySelector('small').textContent = v == null ? 'not trained yet' : `${m} loss ${!isFinite(v) ? 'NaN' : v >= 1e4 ? v.toExponential(0).replace('e+', 'e') : F(v, 3)}`;
+        return v == null ? 'not trained yet' : `${m} loss ${!isFinite(v) ? 'NaN' : v >= 1e4 ? v.toExponential(0).replace('e+', 'e') : F(v, 3)}`;
       });
     }
     const record = (T, id, name, color) => ({ id, name, color, ws: st.wseed, dk: dataKey(), hist: T.hist.slice(), steps: T.hist.length < 4 ? T.steps.slice() : null, end: T.diverged ? { train: NaN, test: NaN } : T.losses() });
     const keepRun = (T, i) => { const s = curS(); kept = kept.filter(k => k.id !== 'v' + i).concat([record(T, 'v' + i, shortName(s.variants[i]), SCN_COL[i])]); };
     // leaving a version: its curve stays in the chart
     function keepCurrent() { if (TR && TR._tag != null && TR._tag >= 0 && TR.iter > 0 && curS()) keepRun(TR, TR._tag); }
-    function stopCompare() { clearTimeout(cmpT); cmpT = 0; if (scBar) scBar.querySelectorAll('[data-a="cmp"]').forEach(b => { b.disabled = false; b.textContent = 'Compare all'; }); }
+    function stopCompare() { clearTimeout(cmpT); cmpT = 0; if (scBar) scBar.busy(''); }
     function leaveScen() { stopCompare(); st.scn = null; st.sv = -1; kept = kept.filter(k => k.id[0] === 'k'); if (TR) TR._tag = null; runner.stop(); save(); drawAll(); }
     function applyScen(key, vi) {
       const s = A.scenario(key); if (!s) return;
@@ -290,21 +261,19 @@
       A.FEATURES.forEach((f, k) => featChecks[k].set(st.feats.includes(f.key), true));
       sAct.set(st.act, true); sInit.set(st.init, true); cNorm.set(st.norm === 'layer', true);
       sOpt.set(st.opt, true); sLr.set(st.lr, true); sBs.set(st.batch, true); sL2.set(st.l2, true); sDrop.set(st.drop, true);
-      sClip.set(st.clip, true); sSched.set(st.sched, true); sSe.set(st.schedE, true); sSe.el.hidden = st.sched === 'none';
+      sClip.set(st.clip, true); sSched.set(st.sched, true); sSe.set(st.schedE, true); sSe.el.classList.toggle('nn-off', st.sched === 'none'); sSe.el.inert = st.sched === 'none';
     }
     // which version do the settings match? Other data: the scenario is over (its curves would compare different points)
     function matchScen(o) {
       const s = curS(); if (!s) return;
-      const same = (set, ks) => ks.every(k => flat(o[k]) === flat(set[k])), rest = Object.keys(A.SCN_DEF).filter(k => k !== 'ws' && !DATAKEYS.includes(k) && !(k === 'se' && st.sched === 'none'));
-      if (!same(A.scenarioSet(s, 0), DATAKEYS)) { st.scn = null; st.sv = -1; kept = []; stopCompare(); return; }
-      const order = (st.sv >= 0 ? [st.sv] : []).concat(s.variants.map((_, i) => i));
-      const hit = order.find(i => same(A.scenarioSet(s, i), rest)); st.sv = hit == null ? -1 : hit;
+      const m = PG.matchScenario(s, o, { set: A.scenarioSet, data: DATAKEYS, keys: Object.keys(A.SCN_DEF).filter(k => k !== 'ws' && !(k === 'se' && st.sched === 'none')), cur: st.sv });
+      if (m == null) { st.scn = null; st.sv = -1; kept = []; stopCompare(); } else st.sv = m;
     }
     // train every version from the same start and draw the curves together, in small pieces so the page stays alive
     function compareAll() {
       const s = curS(); if (!s || !s.E || cmpT) return;
       runner.stop(); kept = []; if (st.sv < 0) { applyScen(s.key, 0); kept = []; } else rebuild();
-      const b = scBar.querySelector(`[data-c="${s.key}"] [data-a="cmp"]`); b.disabled = true; b.textContent = 'Training…';
+      scBar.busy('Training…');
       let i = 0, T = null, left = 0;
       const go = () => {
         if (!T) { T = A.fromLink(Object.assign({}, A.scenarioSet(s, i), { ws: st.wseed })); left = Math.round(s.E * T.perEpoch()); }
@@ -1015,7 +984,7 @@
       runner.info(`step ${TR.iter}`); paintResults();
       const V = curV(), G = TR.last;
       metNote.innerHTML = V && V.stop && TR._passed && TR.epoch === V.stop && !TR.diverged ? `<b>Stopped after ${V.stop} epochs.</b> Compare the two losses, then choose another version. Play goes on from here.` : TR.diverged ? '<span class="nn-warn">The weights became infinite (the loss is NaN). Lower the learning rate, clip the gradients or choose other starting weights, then press Reset.</span>'
-        : `${TR.train.length} training and ${TR.test.length} test points; a batch of ${TR.batchSize()} means ${TR.train.length % TR.batchSize() ? 'about ' : ''}${+(TR.train.length / TR.batchSize()).toFixed(1)} steps per epoch.` + (st.task === 'reg' ? ' R² (coefficient of determination): 1 is a perfect fit, 0 is no better than predicting the mean.' : '') + (st.sched !== 'none' || st.clip ? `<span class="nn-ex">${st.sched !== 'none' ? `η is now ${F(TR.lrNow(), 4)}. ` : ''}${st.clip ? (G ? `Gradient length ${G.norm >= 1e4 ? G.norm.toExponential(0).replace('e+', 'e') : F(G.norm, 1)}, ${G.scale < 1 ? `clipped to ${st.clip}` : 'not clipped'}.` : `Gradients longer than ${st.clip} are clipped.`) : ''}</span>` : '');   // its own lines, always the same height
+        : `${TR.train.length} training and ${TR.test.length} test points; a batch of ${TR.batchSize()} means ${TR.train.length % TR.batchSize() ? 'about ' : ''}${+(TR.train.length / TR.batchSize()).toFixed(1)} steps per epoch.` + (st.task === 'reg' ? ' R² (coefficient of determination): 1 is a perfect fit, 0 is no better than predicting the mean.' : '') + `<span class="nn-ex">${st.sched !== 'none' ? `η is now ${F(TR.lrNow(), 4)}. ` : `η stays at ${st.lr}. `}${st.clip ? (G ? `Gradient length ${G.norm >= 1e4 ? G.norm.toExponential(0).replace('e+', 'e') : F(G.norm, 1)}, ${G.scale < 1 ? `clipped to ${st.clip}` : 'not clipped'}.` : `Gradients longer than ${st.clip} are clipped.`) : 'No clipping.'}</span>`;   // its own lines, always the same height
     }
     let pauseT = 0;
     function drawPics() { if (!TR) return; drawNet(); drawMap(); drawLoss(); drawGrad(); if (mixOn()) mixSoon(); }
