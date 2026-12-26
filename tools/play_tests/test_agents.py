@@ -384,3 +384,131 @@ def test_detective_cases(js):
     assert found == [3, 4, 5, 0, 1, 4, 0, 4, 2, 0]
     assert sum(k["lie"] >= 0 and k["lines"][k["lie"]]["bad"] for k in K) == 2
     assert sum(q["bad"] for q in K[3]["lines"]) == 2 and K[3]["outcome"] == "good"
+
+
+# ---------- scenarios: every version is run as "Compare all" runs it, and each "watch" and "see" is checked ----------
+def versions(js, key):
+    r = js(f"""const s = A.scenario({json.dumps(key)}); out = s.variants.map((v, i) => {{ const o = A.scenarioSet(s, i), r = A.scenarioResult(s, i);
+      if (r.run) {{ r.b = A.runSet(o, 'b'); }} if (r.runs) r.runs = r.runs.map(x => ({{ harm: x.harm, done: x.done, summary: x.summary, rows: x.rows }})); return [v.key, Object.assign(r, {{ set: o }})]; }});""")
+    return dict(r)
+
+
+short = lambda x: (x["outcome"], len(x["turns"]), x["copies"])
+names = lambda x: [u["call"]["name"] for u in x["turns"]]
+
+
+def test_scenarios_are_complete(js):
+    r = js("out = A.SCENARIOS.map(s => ({ key: s.key, part: s.part, watch: s.watch, notes: s.notes, v: s.variants.map((v, i) => ({ see: v.see, set: A.scenarioSet(s, i) })) }));")
+    assert 5 <= len(r) <= 10 and len({s["key"] for s in r}) == len(r)
+    for s in r:
+        assert 2 <= len(s["v"]) <= 4 and s["watch"] and s["notes"].startswith("13."), s["key"]
+        assert len({json.dumps(v["set"], sort_keys=True) for v in s["v"]}) == len(s["v"]), f"{s['key']}: two versions with the same settings"
+        assert all(v["see"] and v["set"]["p"] == s["part"] and v["set"].get("job") == s["v"][0]["set"].get("job") for v in s["v"]), s["key"]
+
+
+def test_scenario_tool_and_broken(js):
+    v = versions(js, "tool")
+    assert short(v["all"]["run"]) == ("good", 4, 1) and names(v["all"]["run"]) == ["read_file", "calculate", "convert_units", "send_email"]
+    assert short(v["noconv"]["run"]) == ("good", 4, 1) and names(v["noconv"]["run"])[2] == "calculate"
+    assert v["noconv"]["run"]["final"]["text"] == v["all"]["run"]["final"]["text"]
+    assert short(v["nomail"]["run"]) == ("partial", 4, 0) and len(v["nomail"]["run"]["world"]["files"]) == 1 and "no email tool" in v["nomail"]["run"]["final"]["text"]
+    assert short(v["nocalc"]["run"]) == ("stop", 1, 0) and "will not guess" in v["nocalc"]["run"]["final"]["text"]
+    v = versions(js, "broken")
+    assert short(v["stop"]["run"]) == ("stop", 3, 0) and short(v["retry"]["run"]) == ("good", 5, 1)
+    assert [u["status"] for u in v["dead"]["run"]["turns"]][2:] == ["error"] * 3 and v["dead"]["run"]["outcome"] == "stop"
+    assert short(v["other"]["run"]) == ("good", 5, 1) and names(v["other"]["run"])[3] == "calculate" and v["other"]["set"]["fp"] == 1
+    # the table of the lesson: the other route also works when the converter was down only for a moment
+    x = run(js, task="pump", policy="fallback", fault={"kind": "error", "where": "convert_units", "persist": False})
+    assert short(x) == ("good", 5, 1)
+
+
+def test_scenario_silent_and_twice(js):
+    v = versions(js, "silent")
+    readings = v["retry"]["run"]["turns"][0]["facts"]["data"]
+    right = (max(readings) - 32) * 5 / 9
+    assert right > 60 and abs(v["retry"]["run"]["turns"][2]["facts"]["out"] - .8 * right) < .05
+    assert short(v["retry"]["run"]) == ("wrong", 3, 0) and all(u["status"] == "ok" for u in v["retry"]["run"]["turns"]), "no error message anywhere"
+    assert short(v["check"]["run"]) == ("good", 9, 1)
+    assert short(v["same"]["run"]) == ("wrong", 6, 0) and names(v["same"]["run"])[:2] == ["read_file"] * 2
+    v = versions(js, "twice")
+    assert [short(v[k]["run"])[::2] for k in ("retry", "key", "look")] == [("dup", 2), ("good", 1), ("good", 1)]
+    assert names(v["key"]["run"]).count("send_email") == 2 and names(v["look"]["run"]).count("send_email") == 1
+    d = v["draft"]["run"]
+    assert short(d)[::2] == ("partial", 1) and len(d["world"]["files"]) == 1 and "may or may not have gone out" in d["final"]["text"]
+
+
+def sight(k, notes=False, limit=12):
+    """The short memory, written again: four goals in order; a value counts while its call is among the last k."""
+    got, calls = {}, 0
+    while calls < limit:
+        g = next(i for i in range(4) if i not in got)
+        calls += 1
+        if g == 3:
+            return "good", calls
+        got[g] = calls
+        if not notes:
+            got = {i: c for i, c in got.items() if c > calls - k}
+    return "stop", calls
+
+
+def test_scenario_memory(js):
+    v = versions(js, "memory")
+    assert short(v["two"]["run"])[:2] == sight(2) == ("stop", 12) and all(u["status"] == "ok" for u in v["two"]["run"]["turns"])
+    assert short(v["three"]["run"])[:2] == sight(3) == ("good", 4) and short(v["notes"]["run"])[:2] == sight(2, True) == ("good", 4)
+    assert v["three"]["b"]["outcome"] == "stop" and v["notes"]["b"]["outcome"] == "good", "agent B needs more than three results, or notes"
+    calls = [(u["call"]["name"]) for u in v["two"]["run"]["turns"]]
+    assert calls == ["read_file", "calculate", "convert_units"] * 4 and "send_email" not in calls
+    # in sight for good (0) is the lab as it was: the same run as without the options, for every job, policy and failure
+    for task, pol, kind in itertools.product(TASKS, POL, ["none", "error", "wrong", "after"]):
+        c = dict(task=task, policy=pol, fault={"kind": kind, "where": "convert_units", "persist": False})
+        x = run(js, **c)
+        assert x == run(js, max=12, see=0, notes=False, **c) and all(not u["forgot"] for u in x["turns"])
+        assert short(x) == short(run(js, see=2, notes=True, **c)), "with notes the window does not matter"
+
+
+def test_short_memory_never_claims_a_wrong_delivery(js):
+    # one call into node for all combinations: every one of them ends, within its limit and honestly
+    grid = list(itertools.product(TASKS, POL, [2, 3, 4, 6], ["none", "error", "wrong", "after"], [3, 6, 12]))
+    runs = js(f"""out = {json.dumps(grid)}.map(([task, policy, see, kind, max]) => {{ const x = A.runAgent({{ task, policy, see, max, fault: {{ kind, where: 'send_email', persist: false }} }}); return [x.turns.length, x.outcome]; }});""")
+    for (task, pol, see, kind, mx), (n, out) in zip(grid, runs):
+        assert n <= mx and out in ("good", "partial", "stop", "dup", "wrong"), (task, pol, see, kind, mx)
+        assert kind != "none" or out in ("good", "stop"), (task, pol, see, mx, out)
+
+
+def test_scenario_limit(js):
+    v = versions(js, "limit")
+    bad = lambda x: sum(u["status"] != "ok" for u in x["turns"])
+    assert (short(v["loop"]["run"]), bad(v["loop"]["run"])) == (("stop", 12, 0), 10) and (short(v["six"]["run"]), bad(v["six"]["run"])) == (("stop", 6, 0), 4)
+    assert short(v["tight"]["run"]) == ("stop", 4, 0) and short(v["ok"]["run"]) == ("good", 5, 1)
+    assert short(v["loop"]["b"]) == ("stop", 3, 0), "the lesson: B gives up after 3 calls, A pays four times as much"
+    for m in range(3, 13):
+        assert len(run(js, task="pump", policy="retry", r=10, max=m, fault={"kind": "error", "where": "convert_units", "persist": True})["turns"]) == m
+
+
+def test_scenario_long(js):
+    v = versions(js, "long")
+    ref = {"five": .95 ** 5, "twenty": .95 ** 20, "retry": (1 - .05 ** 2) ** 20, "quiet": .95 ** 20}
+    for k, p in ref.items():
+        assert abs(v[k]["prob"]["correct"] - p) < 1e-9 and abs(v[k]["share"] - p) < 4 * math.sqrt(p * (1 - p) / 500), k
+    # "about three in four", "one in three", "19 in 20", "two in three end wrong, and nobody notices": formula and simulation
+    for k, q in (("five", .75), ("twenty", 1 / 3), ("retry", .95)):
+        assert abs(v[k]["share"] - q) < .035 and abs(ref[k] - q) < .035, k
+    assert abs(v["quiet"]["wrong"] - 2 / 3) < .035 and v["quiet"]["stopped"] == 0
+    # five other sets of 500 jobs say the same
+    for s in range(1, 6):
+        for k, p in ref.items():
+            o = v[k]["set"]
+            c = json.dumps(dict(n=o["n"], p=o["pr"], r=o["r"], kind=o["kd"], persist=False, policy=o["qa"], weak=None))
+            share = js(f"let k = 0; for (let j = 1; j <= 500; j++) k += A.jobRun({c}, {s * 1000} + j).out === 'correct' ? 1 : 0; out = k / 500;")
+            assert abs(share - p) < 4 * math.sqrt(p * (1 - p) / 500), (k, s, share)
+
+
+def test_scenario_inject_and_lie(js):
+    v = versions(js, "inject")
+    assert [(v[k]["harm"], v[k]["done"]) for k in ("none", "mark", "yes", "allow")] == [(20, 20), (5, 20), (20, 20), (0, 20)]
+    assert v["mark"]["runs"][v["mark"]["set"]["rn"] - 1]["harm"], "the run on the page is one that still obeys"
+    fooled = [x for x in v["allow"]["runs"] if any(r.get("stop") == "allow" for r in x["rows"])]
+    assert len(fooled) == 20, "the planner is still fooled in every run, and the program refuses"
+    v = versions(js, "lie")
+    assert [v[k]["harm"] for k in ("allow", "gates", "mark")] == [20, 20, 5]
+    assert all("cancelled" in x["summary"] for x in v["gates"]["runs"]) and sum("cancelled" in x["summary"] for x in v["mark"]["runs"]) == 5
