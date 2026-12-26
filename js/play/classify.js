@@ -272,10 +272,10 @@
     function reserve() {
       const els = [gTrain, gA, metNote], phone = matchMedia('(max-width: 760px)').matches;
       if (!st.scn || !VER || !L.stage.offsetParent) return;
-      const A0 = st.A, hp0 = st.hp.A, f0 = fit.A, top = els.map(() => 0), show = () => { modelControls('A'); trainUI(); metrics(); };
+      const A0 = st.A, hp0 = st.hp.A, f0 = fit.A, top = els.map(() => 0), show = () => { modelControls('A'); trainUI(); metrics('1000'); };   // room for the longest time
       els.forEach(e => { e.style.minHeight = ''; });
       VER.forEach(q => { st.A = q.o.m; st.hp.A = A.hpOf(q.o); fit.A = q.m; show(); els.forEach((e, i) => { top[i] = Math.max(top[i], Math.ceil(e.getBoundingClientRect().height)); }); });
-      st.A = A0; st.hp.A = hp0; fit.A = f0; show();
+      st.A = A0; st.hp.A = hp0; fit.A = f0; show(); metrics();
       els.forEach((e, i) => { e.style.minHeight = top[i] + 'px'; });
       L.insp.style.minHeight = phone ? '33em' : '';
     }
@@ -460,7 +460,7 @@
       save(); metrics(); paintScen(); draw(); renderMix(); insp.refresh();
     }
     const modelOf = o => o.m || (o.slot ? fit[o.slot] : all[o.key]);
-    function metrics() {
+    function metrics(ms) {   // ms: a time to write instead of the measured one (reserve)
       const m = fit.A;
       if (!m || m.err) { met.set('–', '–', '–'); metAB.hidden = true; metNote.textContent = m ? m.err : ''; return; }
       const te = X.map((_, i) => i).filter(i => isTest[i]);
@@ -477,7 +477,7 @@
         const n = m.ids.length, row = (k, col, s, mm) => `<tr><th><span class="pg-abb" style="--abc:var(--p-${col})" aria-hidden="true">${k}</span> ${mm && !mm.err ? esc(SHORT[mm.key] || A.MODELS[mm.key].name) : 'not fitted'}</th>${(s || ['–', '–', '–']).map(v => `<td>${v}</td>`).join('')}</tr>`;
         metAB.innerHTML = `<table><caption>Both models: train on the same ${n} points${te.length ? `, test on the ${te.length} held out` : ' (no test set: tick “Hold out 30% as test points” to get one)'}</caption><tr><th></th><th>Train</th><th>Test</th><th>Log loss</th></tr>${row('A', 'slate', sA, m)}${row('B', 'purple', scores(fit.B), fit.B)}</table>`;
       }
-      let note = `${twoModels() ? 'Model A: ' : ''}fitted in ${m.ms < 1 ? '<1' : m.ms.toFixed(0)} ms. `;
+      let note = `${twoModels() ? 'Model A: ' : ''}fitted in ${ms || (m.ms < 1 ? '<1' : m.ms.toFixed(0))} ms. `;
       if (m.kind === 'svm') { const nsv = new Set(m.pairs.flatMap(p => p.sv.map(t => t.i))).size; note += `${nsv} support vectors. ` + (m.pairs.every(p => p.converged) ? '' : 'The solver stopped before full convergence. '); }
       if (m.kind === 'tree') note += `Depth ${m.depth}, ${m.leaves} leaves. `;
       if (m.kind === 'logreg') note += `${m.names.length} features, ${m.iters} Newton steps. `;

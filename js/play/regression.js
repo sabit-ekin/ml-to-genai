@@ -416,7 +416,7 @@
     }
     let testSet = null;
     const getTest = () => { if (!testSet || testSet.key !== truthPreset() + st.noise) testSet = Object.assign(A.makeData(truthPreset(), { n: 300, noise: st.noise, seed: 99991, clean: true }), { key: truthPreset() + st.noise }); return testSet; };
-    function metrics(full) {
+    function metrics(full, ms) {   // ms: a time to write instead of the measured one (reserve)
       const m = fit.A;
       if (!m || m.err) { met.set('–', '–', '–'); metAB.hidden = true; metNote.textContent = m ? m.err : ''; return; }
       const ext = isExt(st.preset), truth = hasTruth(), ts = truth ? getTest() : null;
@@ -435,7 +435,7 @@
         const row = (k, col, s, mm) => `<tr><th><span class="pg-abb" style="--abc:var(--p-${col})" aria-hidden="true">${k}</span> ${mm && !mm.err ? esc(A.METHODS[mm.method].name) : 'not fitted'}</th>${(s || ['–', '–', '–']).map(v => `<td>${v}</td>`).join('')}</tr>`;
         metAB.innerHTML = `<table><caption>Both models, scored on the same points</caption><tr><th></th><th>Train</th><th>5-fold CV</th><th>Test</th></tr>${row('A', 'blue', sA, m)}${row('B', 'orange', sB, fit.B)}</table>`;
       }
-      let note = `${st.view === 'one' ? '' : 'Model A: '}${A.METHODS[m.method].name}, fitted in ${m.ms < 1 ? '<1' : m.ms.toFixed(0)} ms. Effective degrees of freedom ${F(m.df, 1)}. `;
+      let note = `${st.view === 'one' ? '' : 'Model A: '}${A.METHODS[m.method].name}, fitted in ${ms || (m.ms < 1 ? '<1' : m.ms.toFixed(0))} ms. Effective degrees of freedom ${F(m.df, 1)}. `;
       if (m.converged === false) note += 'The solver stopped at its iteration cap before full convergence; the fit shown is close but not exact. ';
       if (m.minNorm) note += 'More features than points: the least-squares answer is not unique, so the minimum-norm one is shown. ';
       if (m.method === 'lasso' || m.method === 'enet') note += `${m.nonzero} of ${m.p} coefficients are nonzero. `;
@@ -500,7 +500,7 @@
     function reserve() {
       const els = [gTrain, gA, metNote], phone = matchMedia('(max-width: 760px)').matches;
       if (!st.scn || !VER || !L.stage.offsetParent) return;
-      const hp0 = st.hp.A, f0 = fit.A, top = els.map(() => 0), show = () => { modelControls('A'); trainUI(); metrics(false); };
+      const hp0 = st.hp.A, f0 = fit.A, top = els.map(() => 0), show = () => { modelControls('A'); trainUI(); metrics(false, '1000'); };   // room for the longest time
       els.forEach(e => { e.style.minHeight = ''; });
       VER.forEach(q => { if (q.m.err) return; st.hp.A = A.hpOf(q.o); fit.A = q.m; show(); els.forEach((e, i) => { top[i] = Math.max(top[i], Math.ceil(e.getBoundingClientRect().height)); }); });
       st.hp.A = hp0; fit.A = f0; modelControls('A'); trainUI(); metrics(true);
