@@ -11,6 +11,7 @@ way, with the formula and the current numbers. `classify.js` is the reference la
 | `js/play/<slug>-algo.js` | the algorithms, **pure** (no DOM, no `window`), UMD like `classify-algo.js`: in node `module.exports`, in the browser `window.PGA.<slug>`. Builds on `pgmath.js` (`window.PGM`). |
 | `js/play/<slug>.js` | the page: `PG.register('<slug>', (body, api) => { …; return { destroy() {} }; })` |
 | `tools/play_tests/test_<slug>.py` | checks of the algorithms against closed forms, NumPy, SciPy or scikit-learn; run with `uv run tools/check_playgrounds.py <slug>` |
+| `tools/check_designer_torch.py` | builds the designer lab's PyTorch code and compares shapes and weight counts; run with `uv run tools/check_designer_torch.py` (it needs PyTorch, so it is not part of the checks above) |
 
 app.js loads `pgmath.js`, `core.js`, `<slug>-algo.js`, `<slug>.js` in that order, then calls the mount function.
 `body` is the empty working area inside the blue "Interactive" frame. `api.params` holds the settings from the link
