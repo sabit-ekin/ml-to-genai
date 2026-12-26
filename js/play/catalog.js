@@ -667,7 +667,7 @@
 
     { slug: 'fairness', ready: true, topic: 'supervised', title: 'Fairness and bias lab', uses: ['data'], scripts: ['js/widgets-ch01.js'],
       tagline: 'One threshold or one per group: see which error rates match and which cannot.',
-      blurb: 'Set thresholds for two groups, compare their error rates, find the most accurate rule under demographic parity, equal opportunity or equalized odds, and see why equal error rates can still mean unequal precision. Bring your own labels, scores and groups.',
+      blurb: 'Set thresholds for two groups, compare their error rates, find the most accurate rule under demographic parity, equal opportunity or equalized odds, and see why equal error rates can still mean unequal precision. Ten scenarios put their versions side by side. Bring your own labels, scores and groups.',
       methods: ['per-group error rates', 'demographic parity', 'equal opportunity', 'equalized odds', 'group thresholds'],
       notes: ['1.4', '4.4'],
       thumb: TH.fairness() },
