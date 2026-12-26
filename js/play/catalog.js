@@ -653,7 +653,7 @@
 
     { slug: 'sequence', ready: true, topic: 'deep', title: 'Sequence models lab', uses: ['data'],
       tagline: 'Unroll an RNN, LSTM or GRU step by step and watch its gates and gradients.',
-      blurb: 'Unroll a recurrent neural network (RNN), a long short-term memory (LSTM) or a gated recurrent unit (GRU) step by step; watch the gates and the gradient norms; and train on a memory task, a sine wave or your own series.',
+      blurb: 'Unroll a recurrent neural network (RNN), a long short-term memory (LSTM) or a gated recurrent unit (GRU) step by step; watch the gates and the gradient norms; and train on a memory task, a sine wave or your own series. Nine scenarios, from fading memory and exploding gradients to forecasting far ahead, show their versions side by side.',
       methods: ['recurrent neural network (RNN)', 'LSTM', 'GRU', 'gates', 'vanishing and exploding gradients', 'gradient clipping', 'backpropagation through time', 'time-series forecasting'],
       notes: ['9.2', '7.4', '9.7'],
       thumb: TH.sequence() },
