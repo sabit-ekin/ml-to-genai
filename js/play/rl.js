@@ -90,6 +90,7 @@
         + '.pg-stage.rl-mixs.rl-side .rl-left{position:sticky;top:var(--pg-top);height:min(calc(100vh - 54px - 1.6em),36em);grid-template-rows:minmax(0,1fr) 13em}'
         + '.rl-mixd .pg-gwrap{min-height:15em}.rl-bar2{display:flex;gap:.4em;align-items:center;flex-wrap:wrap;margin:.1em 0 .3em;font-size:.9em;color:var(--ink-2)}.rl-cap{min-height:4.4em;margin:.2em 0 .4em;font-size:.92em;line-height:1.45}.rl-mixd .pg-verdict.rl-vs{min-height:5.6em}'
         + '.rl-wr{cursor:pointer}.rl-wr .rl-hit{fill:transparent}.rl-wr:hover .rl-hit{fill:color-mix(in srgb,var(--ink) 7%,transparent)}.rl-wr.on .rl-hit{fill:color-mix(in srgb,var(--p-purple) 16%,transparent)}.rl-wr.dim{opacity:.18}.rl-wz{stroke:var(--ink-2);stroke-dasharray:3 3;opacity:.6}.rl-wc{stroke:var(--ink-2);opacity:.5}'
+        + '@media (max-width:520px){:root{--rl-ar:3/4}}'      // the tutorial's double pictures are taller on phones
         + '@media (max-width:760px){.pg-stage.rl-stage{grid-template-rows:none}.pg-stage.rl-stage.rl-two{grid-template-columns:minmax(0,1fr)}.pg-stage.rl-stage .pg-cv.rl-curve{min-height:16em}'
         + '.rl-left,.rl-left.rl-two{grid-template-columns:minmax(0,1fr);grid-template-rows:none}.pg-stage .rl-left .pg-cv{min-height:72vw}.pg-stage .rl-left .pg-cv.rl-curve{min-height:16em}}';
       document.head.appendChild(s);
