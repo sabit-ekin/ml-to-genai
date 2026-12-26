@@ -263,7 +263,7 @@
       </div>`;
     const svg = el.querySelector('svg'), $ = s => el.querySelector(s);
     const ys = (k, top, bot) => k === 1 ? [(top + bot) / 2] : Array.from({ length: k }, (_, i) => top + i * (bot - top) / (k - 1));
-    const node = (x, y, label, cls, w) => `<g class="${cls}"><rect x="${x - w / 2}" y="${y - 10}" width="${w}" height="20" rx="6" style="fill:var(--ps);stroke:var(--pc);stroke-width:1.4"/><text class="nm" x="${x}" y="${y + 3.6}" text-anchor="middle">${label}</text></g>`;
+    const node = (x, y, label, cls, w) => `<g class="${cls}"><rect x="${x - w / 2}" y="${y - 10}" width="${w}" height="20" rx="6" style="fill:var(--surface);stroke:var(--pc);stroke-width:1.4"/><text class="nm" x="${x}" y="${y + 3.6}" text-anchor="middle">${label}</text></g>`;
     function draw() {
       const c = connectors(n, m);
       const top = 62, bot = 286;
@@ -279,7 +279,7 @@
       sy.forEach(b => { s += `<line class="ln" x1="${hx + 24}" y1="${hy}" x2="558" y2="${b}" style="stroke:var(--p-teal);opacity:.85"/>`; });
       ay.forEach((a, i) => { s += node(368, a, APPS[i], 'p-blue', 80); });
       sy.forEach((b, j) => { s += node(596, b, SERV[j], 'p-green', 76); });
-      s += `<g class="p-teal"><rect x="${hx - 24}" y="${hy - 26}" width="48" height="52" rx="10" style="fill:var(--ps);stroke:var(--pc);stroke-width:2.2"/><text class="h" x="${hx}" y="${hy + 4.5}" text-anchor="middle" style="fill:var(--pc)">MCP</text></g>`;
+      s += `<g class="p-teal"><rect x="${hx - 24}" y="${hy - 26}" width="48" height="52" rx="10" style="fill:var(--surface);stroke:var(--pc);stroke-width:2.2"/><text class="h" x="${hx}" y="${hy + 4.5}" text-anchor="middle" style="fill:var(--pc)">MCP</text></g>`;
       svg.innerHTML = s;
       $('[data-m=c]').textContent = c.custom; $('[data-m=p]').textContent = c.mcp;
       $('[data-m=s]').textContent = c.saved > 0 ? c.saved : 'none';

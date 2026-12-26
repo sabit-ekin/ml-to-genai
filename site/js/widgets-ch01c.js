@@ -280,7 +280,7 @@ html.slides .bench .c1-al svg.fig { max-height: 19em; }
 .c1-art .msg.c { background: var(--p-orange-soft); color: var(--ink); border-left: 3px solid var(--p-orange); max-width: 92%; }
 .c1-art .msg b { font-weight: 700; }
 .c1-art .hide { opacity: 0; }
-.c1-art .pane { position: relative; border: 1.6px solid var(--p-purple); border-radius: 10px; background: var(--p-purple-soft); display: grid; grid-template-rows: auto 1fr; overflow: hidden; min-height: 15em; }
+.c1-art .pane { position: relative; border: 1.6px solid var(--p-purple); border-radius: 10px; background: var(--surface); display: grid; grid-template-rows: auto 1fr; overflow: hidden; min-height: 15em; }
 .c1-art .bar2 { display: flex; align-items: center; gap: .5em; padding: .35em .6em; border-bottom: 1px solid color-mix(in srgb, var(--p-purple) 35%, transparent); font: 700 .78em var(--ui); color: var(--p-purple); }
 .c1-art .bar2 .sp { flex: 1; }
 .c1-art .bar2 .shr { font: 600 .95em var(--ui); border: 1px solid var(--p-purple); border-radius: 6px; padding: .1em .5em; background: var(--surface); color: var(--p-purple); transition: box-shadow .3s; }
