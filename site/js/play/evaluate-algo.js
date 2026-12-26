@@ -17,7 +17,10 @@
    Part B, polynomial degree on y = sin(2πx) + noise (C9: sample, polyFit, kfold):
      dataB, foldFit, cvSummary, oneSE; bvInit / bvAdd (one fresh training set at a time) / bvAt (grid averages and each x)
      picks(...)             the degree cross-validation picks for one shuffle of the folds after another
-   Part C, C9.trainer on noisy moons: netData, netRun, netTest, surface. */
+     rowsB, foldsRows       a table in which every row appears twice, with or without the twins in one fold (a leak)
+   Part C, C9.trainer on noisy moons: netData, netRun, netTest, surface.
+   Scenarios: SCENARIOS, scenario(key), scenarioSet(s, i) (its link), full(link) (all settings), measure(settings) (the
+     numbers that compare the versions; the page, the tutorial and the tests use the same function). */
 (function (root, factory) {
   const node = typeof module !== 'undefined' && module.exports;
   const A = node ? factory(require('../widgets-ch04c.js'), require('./pgmath.js')) : factory(root.C9, root.PGM);
@@ -198,5 +201,86 @@
     return { bestIt: R.bestIt, best: R.best, last: R.va[R.va.length - 1], ratio: R.va[R.va.length - 1] / R.best, acc0: a.acc, acc1: b.acc, te0: a.loss, te1: b.loss };
   };
   A.accBucket = d => (d < -0.1 ? 'fell' : Math.abs(d) <= 0.05 ? 'same' : 'mid');
+
+  /* ---------------- Part B: rows that appear twice ---------------- */
+  // dp 0: the n points as they are; 1: every point is in the table twice (rows i and i + n) and the folds do not know it;
+  // 2: the same table, but both copies always go into the same fold
+  A.rowsB = function (D, dp) { if (!+dp) return D; const two = v => Float64Array.from([...v, ...v]); return { n: 2 * D.n, base: D.n, sigma: D.sigma, x: two(D.x), y: two(D.y) }; };
+  A.foldsRows = (R, k, seed, dp) => (+dp === 2 ? A.foldsB(R.base, k, seed).map(f => f.concat(f.map(i => i + R.base))) : A.foldsB(R.n, k, seed));
+
+  /* ---------------- scenarios ---------------- */
+  // the lab's settings under their names in the link; a scenario version names only what differs
+  A.DEF = { p: 'A', d: 'made', sa: 5, t: 0.5, pi: 0.1, m: 'A', c: 'roc', fn: 10, fp: 1, w: 'cv', n: 24, sg: 0.3, sd: 8, k: 5, fs: 1, g: 3, x: 45, te: 0, one: 0, dp: 0, r: 0.4, wd: 0, es: 1, pa: 150, nt: 60, nz: 0.3, sc: 1 };
+  // set: the case; variants[i].set: what the version changes; keys: the settings that decide which version is on the screen
+  // (others, such as the ROC or PR view, the seeds or the degree you look at, may change without leaving the version)
+  A.SCENARIOS = [
+    { key: 'thr', name: 'Move the threshold', color: 'orange', notes: '4.4', set: {}, keys: ['t', 'pi', 'm'],
+      watch: 'One model, three thresholds. One part in ten is defective. Which mistakes do you accept?',
+      variants: [
+        { key: 'low', name: 'Low: t = 0.3', set: { t: 0.3 }, see: 'Most defective parts are caught, but the list of alarms is full of good parts.' },
+        { key: 'mid', name: 'Middle: t = 0.5', set: {}, see: 'Fewer false alarms, and a few more defective parts slip through.' },
+        { key: 'high', name: 'High: t = 0.7', set: { t: 0.7 }, see: 'An alarm is now real more often, but about half of the defective parts or more pass.' }] },
+    { key: 'rare', name: 'Accuracy misleads', color: 'rose', notes: '4.14', set: { pi: 0.01 }, keys: ['t', 'pi', 'm'],
+      watch: 'Only 1 part in 100 is defective. Which of these three would you use, and which one has the best accuracy?',
+      variants: [
+        { key: 'never', name: 'Never an alarm', set: { t: 1 }, see: 'It is right for 99% of the parts and finds none of the defective ones.' },
+        { key: 'one', name: 'Model A', set: {}, see: 'It finds about two of three defective parts. Its accuracy is much lower.' },
+        { key: 'three', name: 'Model B', set: { m: 'B' }, see: 'It finds more than model A with a similar number of false alarms or fewer, and is still less “accurate” than doing nothing.' }] },
+    { key: 'cost', name: 'Price of a miss', color: 'gold', notes: '4.4', set: { pi: 0.02 }, keys: ['t', 'pi', 'm', 'fn', 'fp'],
+      watch: 'A miss costs 10, a false alarm 1, and 2 parts in 100 are defective. Where should the threshold be?',
+      variants: [
+        { key: 'rule', name: 'Rule: 1/(1 + 10)', set: { t: 0.091 }, see: 'The rule trusts the scores as probabilities. The model learned from parts of which half were defective, so they are far too high here.' },
+        { key: 'half', name: 'Habit: 0.5', set: {}, see: 'Better, but nobody checked whether 0.5 fits these prices.' },
+        { key: 'shift', name: 'Rule, corrected', set: { t: 0.831 }, see: 'The rule again, after correcting the odds from 50% to 2% defective. It costs the least of the three.' }] },
+    { key: 'views', name: 'Two views of a model', color: 'purple', notes: '4.4', set: { m: 'B', c: 'pr' }, keys: ['pi', 'm'],
+      watch: 'The same model where defects are common, less common and rare. The precision-recall (PR) curve moves. Switch to ROC: that curve does not.',
+      variants: [
+        { key: 'half', name: 'Half defective', set: { pi: 0.5 }, see: 'The curve stays high: most alarms are real.' },
+        { key: 'tenth', name: '1 in 10', set: {}, see: 'The same scores, but more good parts per defective one. The precision falls.' },
+        { key: 'hundredth', name: '1 in 100', set: { pi: 0.01 }, see: 'Now most alarms are false, unless the threshold is very high. The area under the ROC curve is still the same.' }] },
+    { key: 'split', name: 'One split is luck', color: 'teal', notes: '4.5', set: { p: 'B' }, keys: ['n', 'sg', 'k', 'one', 'dp'], ghosts: true,
+      watch: 'Which degree wins? The gray curves show other shuffles of the same 24 points. The chart below counts the winners of 20 shuffles.',
+      variants: [
+        { key: 'one', name: 'One split', set: { one: 1 }, see: 'Five held-out points decide everything. Another shuffle, another winner.' },
+        { key: 'five', name: '5 folds', set: {}, see: 'Every point is held out once. Up to degree 5 the curves lie closer together, and so do the winners.' },
+        { key: 'loo', name: 'Leave one out', set: { k: 24 }, see: 'Every point is a fold of its own, so shuffling changes nothing. That costs 24 fits per degree.' }] },
+    { key: 'leak', name: 'Copied rows', color: 'rose', notes: '4.14', set: { p: 'B', te: 1 }, keys: ['n', 'sg', 'k', 'one', 'dp'],
+      watch: 'By accident every row is in the table twice. Compare what cross-validation says (blue) with the true error (red, dashed).',
+      variants: [
+        { key: 'clean', name: 'No copies', set: {}, see: 'The honest number: each point is judged by curves that never saw it.' },
+        { key: 'leak', name: 'Copies in any fold', set: { dp: 1 }, see: 'A leak: the twin of a held-out point helps to fit the curve. The error looks lower than it is, and a wilder curve can win.' },
+        { key: 'group', name: 'Fix: keep twins together', set: { dp: 2 }, see: 'Both copies go into the same fold. The number is honest again.' }] },
+    { key: 'flex', name: 'Bias and variance', color: 'blue', notes: '4.12', set: { p: 'B', w: 'bv' }, keys: ['n', 'sg', 'g'],
+      watch: 'Sixty training sets, one curve for each. Is the average (gold) off the truth, or do the curves scatter?',
+      variants: [
+        { key: 'stiff', name: 'Too stiff: 1', set: { g: 1 }, see: 'All lines agree and all are wrong: high bias, low variance.' },
+        { key: 'good', name: 'Good: 3', set: {}, see: 'The average follows the truth and the curves stay together.' },
+        { key: 'wild', name: 'Too bendy: 10', set: { g: 10 }, see: 'The average is right, but each single curve swings: low bias, high variance.' }] },
+    { key: 'net', name: 'Stop overfitting', color: 'green', notes: '8.1', set: { p: 'C' }, keys: ['r', 'wd', 'es', 'pa', 'nt', 'nz'],
+      watch: 'Network A has no brake and learns its 60 points by heart. Four ways to hold network B back.',
+      variants: [
+        { key: 'es', name: 'Stop early', set: { r: 0 }, see: 'Training ends when the validation loss has not improved for 150 steps.' },
+        { key: 'drop', name: 'Dropout', set: { es: 0 }, see: 'In every step 40% of the units are switched off at random.' },
+        { key: 'wd', name: 'Weight decay', set: { r: 0, wd: 0.1, es: 0 }, see: 'Every step pulls the weights a little toward zero.' },
+        { key: 'both', name: 'Stop early + dropout', set: {}, see: 'Two brakes at the same time.' }] }];
+  A.scenario = k => A.SCENARIOS.find(s => s.key === k);
+  // the link of version i: only what differs from the defaults
+  A.scenarioSet = function (s, i) { const o = Object.assign({}, s.set, s.variants[i].set), r = {}; Object.keys(o).forEach(k => { if (String(o[k]) !== String(A.DEF[k])) r[k] = o[k]; }); return r; };
+  // a link (missing settings are the defaults) → all settings
+  A.full = function (link) { const r = Object.assign({}, A.DEF); Object.keys(r).forEach(k => { if (link[k] != null && link[k] !== '') r[k] = typeof r[k] === 'number' ? +link[k] : String(link[k]); }); return r; };
+  A.netOpt = f => ({ rate: +f.r, wd: +f.wd, early: !!+f.es, patience: +f.pa });
+  // the numbers that compare the versions; f = all settings. Part C trains, so the page does it in pieces: pass the finished run
+  A.measure = function (f, run) {
+    if (f.p === 'A') {
+      const d = A.makeA(f.sa), c = A.curve(d.y, f.m === 'B' ? d.sB : d.sA), r = A.rates(c, f.t), o = A.outcome(r.tpr, r.fpr, f.pi, f.fn, f.fp);
+      return { acc: o.acc, rec: o.rec, prec: o.prec, f1: o.f1, cost: 1e4 * o.cost, missed: 1e4 * o.fn, falseAlarms: 1e4 * o.fp, auc: A.auc(c), ap: A.ap(c, f.pi) };
+    }
+    if (f.p === 'C') { const D = A.netData(f.sc, f.nt, f.nz), R = run || A.netRun(D, A.netOpt(f)).step(A.MAXIT), t = A.netTest(R.net, D); return { loss: t.loss, acc: t.acc }; }
+    if (f.w === 'bv') { const S = A.bvInit(f.n, f.sg, f.bs || 7); while (S.K < 60) A.bvAdd(S); return A.bvStats(S, f.g); }
+    const D = A.dataB(f.n, f.sg, f.sd), R = A.rowsB(D, f.dp), T = A.truthErrors(D);
+    const cv = seed => { const F = A.foldsRows(R, f.k, seed, f.dp), rows = A.cvSummary((f.one ? F.slice(0, 1) : F).map(q => A.foldFit(R, q).map(v => v.score))); return Object.assign({ rows }, A.oneSE(rows)); };
+    const a = cv(f.fs), loo = f.k === R.n && !f.one, all = [a]; while (all.length < 20) all.push(loo ? a : cv(f.fs + all.length));
+    return { best: a.best, cv: a.rows[a.best].mean, truth: T[a.best].test, curves: all.map(q => q.rows.map(r => r.mean)), picks: all.map(q => q.best) };
+  };
   return A;
 });
