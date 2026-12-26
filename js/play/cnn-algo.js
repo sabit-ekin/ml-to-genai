@@ -109,15 +109,15 @@
     identity: { name: 'Identity', k: [[0, 0, 0], [0, 1, 0], [0, 0, 0]], what: 'copies the center pixel: the output equals the input' },
     box: { name: 'Box blur 3×3', k: grid(3, 3, 1 / 9), what: 'averages the nine pixels: a blur' },
     box5: { name: 'Box blur 5×5', k: grid(5, 5, 1 / 25), what: 'averages 25 pixels: a stronger blur' },
-    gauss: { name: 'Gaussian blur 3×3', k: [[1, 2, 1], [2, 4, 2], [1, 2, 1]].map(r => r.map(v => v / 16)), what: 'a weighted average, heavier in the middle: a smooth blur' },
-    gauss5: { name: 'Gaussian blur 5×5', k: G5, what: 'a wider weighted average (binomial weights)' },
-    sharpen: { name: 'Sharpen', k: [[0, -1, 0], [-1, 5, -1], [0, -1, 0]], what: 'the pixel plus its difference from its neighbors: edges get crisper' },
+    gauss: { name: 'Gaussian blur 3×3', k: [[1, 2, 1], [2, 4, 2], [1, 2, 1]].map(r => r.map(v => v / 16)), what: 'takes a weighted average, heavier in the middle: a smooth blur' },
+    gauss5: { name: 'Gaussian blur 5×5', k: G5, what: 'takes a wider weighted average (binomial weights)' },
+    sharpen: { name: 'Sharpen', k: [[0, -1, 0], [-1, 5, -1], [0, -1, 0]], what: 'adds to the pixel its difference from its neighbors: edges get crisper' },
     sobelx: { name: 'Sobel x (vertical edges)', k: [[-1, 0, 1], [-2, 0, 2], [-1, 0, 1]], what: 'subtracts the left side from the right side: positive where the numbers grow to the right' },
     sobely: { name: 'Sobel y (horizontal edges)', k: [[-1, -2, -1], [0, 0, 0], [1, 2, 1]], what: 'subtracts the top from the bottom: positive where the numbers grow downward' },
-    prewitt: { name: 'Prewitt x', k: [[-1, 0, 1], [-1, 0, 1], [-1, 0, 1]], what: 'right minus left with equal weights: like Sobel x without the center emphasis' },
-    laplace: { name: 'Laplacian', k: [[0, 1, 0], [1, -4, 1], [0, 1, 0]], what: 'the neighbors minus four times the center: responds to spots and thin lines, zero on flat areas and ramps' },
-    emboss: { name: 'Emboss', k: [[-2, -1, 0], [-1, 1, 1], [0, 1, 2]], what: 'a diagonal difference plus the pixel: looks like light from the top left' },
-    outline: { name: 'Outline', k: [[-1, -1, -1], [-1, 8, -1], [-1, -1, -1]], what: 'eight times the center minus its neighbors: every edge lights up' }
+    prewitt: { name: 'Prewitt x', k: [[-1, 0, 1], [-1, 0, 1], [-1, 0, 1]], what: 'subtracts left from right with equal weights: like Sobel x without the center emphasis' },
+    laplace: { name: 'Laplacian', k: [[0, 1, 0], [1, -4, 1], [0, 1, 0]], what: 'subtracts four times the center from the sum of its neighbors: responds to spots and thin lines, zero on flat areas and ramps' },
+    emboss: { name: 'Emboss', k: [[-2, -1, 0], [-1, 1, 1], [0, 1, 2]], what: 'adds a diagonal difference to the pixel: looks like light from the top left' },
+    outline: { name: 'Outline', k: [[-1, -1, -1], [-1, 8, -1], [-1, -1, -1]], what: 'subtracts the eight neighbors from eight times the center: every edge lights up' }
   };
 
   /* ---------- procedural images (28 × 28, values in [0, 1]) ---------- */
