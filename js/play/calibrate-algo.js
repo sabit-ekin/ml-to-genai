@@ -13,9 +13,12 @@
                                    isoPredict (flat inside a block, straight lines between blocks, clipped at the ends,
                                    as scikit-learn's IsotonicRegression(out_of_bounds='clip'))
      prepareA(labels, values)      your table → { z, y } or { error }
+     base:        always the share of class 1 among the validation examples (calibrated, but useless)
    Part B, split conformal regression, on section 8.3's model (c8callib: makeReg, trainModel, conformalQuantile):
      kOf(n, alpha), quantile(scores, alpha) (the ceil((n + 1)(1 − α))-th smallest), runB(...) one split, secSplit,
-     prepareB(xs, ys, asPred) / ownSplit for your table. */
+     prepareB(xs, ys, asPred) / ownSplit for your table; secSplit(n, s, dr) can draw the test points from another source.
+   Scenarios: SCENARIOS, scenario(key), scenarioSet(s, i) (its link), full(link) (all settings), measure(settings) (the
+     numbers that compare the versions; the page, the tutorial and the tests use the same function). */
 (function (root, factory) {
   const node = typeof module !== 'undefined' && module.exports;
   let L;
@@ -55,6 +58,8 @@
     return { z, y };
   };
   A.VAL_SEED = 11; A.TEST_SEED = 99; A.N_TEST = 2000;
+  // the validation and the test set of draw ds (0: the one the lab opens with)
+  A.drawA = (kind, nv, ds) => ({ V: A.makeA(kind, nv, A.VAL_SEED + 1000 * (ds || 0)), T: A.makeA(kind, A.N_TEST, A.TEST_SEED + 1000 * (ds || 0)) });
 
   /* ---------------- Part A: scores ---------------- */
   // bins: [{ lo, hi, n, conf (mean p), frac (fraction of 1s), idx }]; ECE = Σ n_b / n · |frac_b − conf_b|
@@ -181,13 +186,15 @@
 
   /* ---------------- Part A: applying a calibration map ---------------- */
   // fits = { T: β state, P: Platt state, I: isotonic state (fitted on σ(z) of the validation set) }
-  A.METHODS = { none: 'No calibration', temp: 'Temperature scaling', platt: 'Platt scaling', iso: 'Isotonic regression' };
+  A.METHODS = { none: 'No calibration', temp: 'Temperature scaling', platt: 'Platt scaling', iso: 'Isotonic regression', base: 'Always the average' };
   A.mapper = function (method, fits) {
     if (method === 'temp') { const b = fits.T.beta; return z => sig(b * z); }
     if (method === 'platt') { const a = fits.P.a, b = fits.P.b; return z => sig(a * z + b); }
     if (method === 'iso') { const S = fits.I, f = A.isoValues(S); return z => A.isoPredict(S, sig(z), f); }
+    if (method === 'base') return () => fits.base;
     return z => sig(z);
   };
+  A.fitAll = (V, T0) => ({ T: T0 ? A.tempInit(T0) : A.fitT(V.z, V.y), P: A.fitPlatt(V.z, V.y), I: A.fitIso(V.z.map(sig), V.y), base: V.y.reduce((s, v) => s + v, 0) / V.y.length });
   A.apply = (method, fits, z) => { const g = A.mapper(method, fits); return z.map(g); };
 
   /* ---------------- Part A: your table ---------------- */
@@ -231,7 +238,10 @@
   // drawn exactly as c8callib.conformalRun draws it: nCal calibration points (seed 1000 + s) and 300 test points (5000 + s)
   let SEC = null;
   A.secModel = () => SEC || (SEC = Object.assign(L.trainModel(1), { mid: 5, lo: 0, hi: 10 }));
-  A.secSplit = (nCal, s) => ({ cal: L.makeReg(nCal, 1000 + s), test: L.makeReg(A.N_TEST_B, 5000 + s) });
+  // dr 0: all points from the same source; 1: the test points have only x above X_NEW; 2: the calibration points too
+  A.X_NEW = 6;
+  const newSource = (n, seed) => { const D = L.makeReg(6 * n + 60, seed), at = []; D.X.forEach((x, i) => { if (x > A.X_NEW && at.length < n) at.push(i); }); return { X: at.map(i => D.X[i]), Y: at.map(i => D.Y[i]) }; };
+  A.secSplit = (nCal, s, dr) => ({ cal: +dr === 2 ? newSource(nCal, 1000 + s) : L.makeReg(nCal, 1000 + s), test: +dr ? newSource(A.N_TEST_B, 5000 + s) : L.makeReg(A.N_TEST_B, 5000 + s) });
   /* one split: model { mu, sig, mid } ; mode 'abs' (same width) or 'scaled' (width ∝ σ̂(x)).
      Returns { n, k, q, scores (sorted), cal: [{x, y, s}], pts: [{x, y, ok, half}], cov, covL, covR, width } */
   A.runB = function (model, split, alpha, mode) {
@@ -295,6 +305,82 @@
   };
   // the share of a list of coverages below a level, and the guess-first buckets
   A.shareBelow = (covs, level) => (covs.length ? covs.filter(c => c < level - 1e-12).length / covs.length : NaN);
+  /* ---------------- scenarios ---------------- */
+  // the lab's settings under their names in the link; a scenario version names only what differs. T: a temperature set by hand (0: fitted)
+  A.DEF = { p: 'A', d: 'over', ds: 0, nv: 500, M: 10, bn: 'width', ma: 'temp', mb: 'iso', raw: 1, T: 0, dB: 'sec', al: 0.1, nc: 100, sc: 'both', dr: 0 };
+  const FA = ['d', 'nv', 'M', 'bn', 'ma', 'T'], FB = ['dB', 'al', 'nc', 'sc', 'dr'];
+  A.SCENARIOS = [
+    { key: 'sure', name: 'Too sure', color: 'blue', notes: '8.3', set: { mb: 'none', raw: 0 }, keys: FA,
+      watch: 'This network says 95% too easily. Compare the blue bars with the dashed diagonal: a bar that ends on it is an honest promise.',
+      variants: [
+        { key: 'raw', name: 'As it is', set: { ma: 'none' }, see: 'On the right, class 1 comes less often than promised. On the left, more often.' },
+        { key: 'fit', name: 'Fitted temperature', set: {}, see: 'One number, fitted on the validation examples, brings the bars to the diagonal.' },
+        { key: 'soft', name: 'Too much: T = 5', set: { T: 5 }, see: 'Now the model is too timid: its promises crowd around 0.5, and the bars leave the diagonal the other way.' }] },
+    { key: 'lean', name: 'Leans to one class', color: 'purple', notes: '8.3', set: { d: 'shift', mb: 'none', raw: 0 }, keys: FA,
+      watch: 'This model is too sure and also promises class 1 too often. Which map can move the middle?',
+      variants: [
+        { key: 'raw', name: 'As it is', set: { ma: 'none' }, see: 'Most bars end below the diagonal: class 1 comes less often than promised.' },
+        { key: 'temp', name: 'Temperature', set: {}, see: 'It softens, but a raw 0.5 stays 0.5. The model still leans to class 1.' },
+        { key: 'platt', name: 'Platt scaling', set: { ma: 'platt' }, see: 'A second number shifts the curve. The bars reach the diagonal, and more answers are right.' }] },
+    { key: 'odd', name: 'An odd shape', color: 'rose', notes: '8.3', set: { d: 'warp', nv: 2000, mb: 'none', raw: 0 }, keys: FA,
+      watch: 'Here the true chance (green, in the maps plot) is not an S-curve. Which map can follow it?',
+      variants: [
+        { key: 'temp', name: 'Temperature', set: {}, see: 'One number cannot bend the curve. It stays far from the green line.' },
+        { key: 'platt', name: 'Platt scaling', set: { ma: 'platt' }, see: 'Much closer, but an S-curve has to end near 0, and the true chance never falls below 0.1.' },
+        { key: 'iso', name: 'Isotonic', set: { ma: 'iso' }, see: 'The staircase takes any rising shape. It follows the green line best.' }] },
+    { key: 'few', name: 'Few examples', color: 'gold', notes: '8.3', set: { d: 'under', nv: 50, mb: 'none', raw: 0 }, keys: FA,
+      watch: 'Only 50 validation examples to fit the map. Watch the log loss, the price of a sure and wrong answer.',
+      variants: [
+        { key: 'iso', name: 'Isotonic, 50', set: { ma: 'iso' }, see: 'A few wide steps, drawn by luck. The log loss is worse than with no map at all.' },
+        { key: 'temp', name: 'Temperature, 50', set: {}, see: 'One number is easy to fit, even with 50 examples. The log loss falls.' },
+        { key: 'many', name: 'Isotonic, 2,000', set: { ma: 'iso', nv: 2000 }, see: 'With enough examples the staircase becomes fine and works, too.' }] },
+    { key: 'lazy', name: 'Honest but useless', color: 'orange', notes: '8.3', set: { mb: 'none', raw: 0 }, keys: FA,
+      watch: 'One of these says the same number for every example. Can the calibration error (ECE) tell?',
+      variants: [
+        { key: 'raw', name: 'As it is', set: { ma: 'none' }, see: 'Too sure, but it does tell the examples apart: about 70% of its answers are right.' },
+        { key: 'fit', name: 'Temperature', set: {}, see: 'Honest and useful: a low calibration error, and the lowest log loss.' },
+        { key: 'base', name: 'Always the average', set: { ma: 'base' }, see: 'A single dot near the diagonal, so the ECE is low. But the log loss is the worst of the three: the promise carries no news.' }] },
+    { key: 'bins', name: 'How many bins?', color: 'teal', notes: '8.3', set: { mb: 'none', raw: 0 }, keys: FA,
+      watch: 'The same model, map and test examples. Only the bins of the diagram change. Does the ECE stay the same?',
+      variants: [
+        { key: 'm3', name: '3 bins', set: { M: 3 }, see: 'Wide bins average gaps away, so the ECE looks small.' },
+        { key: 'm10', name: '10 bins', set: {}, see: 'A common choice. Always say how many bins you used.' },
+        { key: 'm25', name: '25 bins', set: { M: 25 }, see: 'Narrow bins hold few examples and jump by luck. The ECE is higher, though nothing got worse.' }] },
+    { key: 'npts', name: 'How many points?', color: 'green', notes: '8.3', set: { p: 'B', sc: 'abs' }, keys: FB,
+      watch: 'The band should hold 90% of new points. How much does the hit rate jump from one draw of points to the next?',
+      variants: [
+        { key: 'n5', name: 'n = 5', set: { nc: 5 }, see: 'Too few points to promise 90%. The only safe band is infinite: it holds everything and says nothing.' },
+        { key: 'n20', name: 'n = 20', set: { nc: 20 }, see: 'The average is right, but a single band can hold 80% or 98%.' },
+        { key: 'n200', name: 'n = 200', set: { nc: 200 }, see: 'The same average, with much less luck in a single band.' }] },
+    { key: 'width', name: 'One width or two?', color: 'purple', notes: '8.3', set: { p: 'B', nc: 200 }, keys: FB,
+      watch: 'The noise grows from left to right. Both bands hold about 90% on average. Where are the misses (rose squares)?',
+      variants: [
+        { key: 'same', name: 'Same width', set: { sc: 'abs' }, see: 'Too wide on the left, too narrow on the right: nearly all misses are in the right half.' },
+        { key: 'scaled', name: 'Scaled width', set: { sc: 'scaled' }, see: 'Narrow where the model is good, wide where it is not. Both halves get about 90%, with a narrower band on average.' }] },
+    { key: 'drift', name: 'The data change', color: 'rose', notes: '8.3', set: { p: 'B', nc: 200, sc: 'abs' }, keys: FB,
+      watch: 'The promise needs new points from the same source as the calibration points. What if only large x arrive?',
+      variants: [
+        { key: 'same', name: 'Same source', set: {}, see: 'All is as assumed: about 90% of the new points are inside.' },
+        { key: 'new', name: 'Only x above 6', set: { dr: 1 }, see: 'The band is the same, but the new points are the noisy ones. The hit rate falls to about 80%, and nothing warns you.' },
+        { key: 'again', name: 'Fix: calibrate again', set: { dr: 2 }, see: 'New calibration points from the new source give a wider band. The promise holds again.' }] }];
+  A.scenario = k => A.SCENARIOS.find(s => s.key === k);
+  // the link of version i: only what differs from the defaults
+  A.scenarioSet = function (s, i) { const o = Object.assign({}, s.set, s.variants[i].set), r = {}; Object.keys(o).forEach(k => { if (String(o[k]) !== String(A.DEF[k])) r[k] = o[k]; }); return r; };
+  // a link (missing settings are the defaults) → all settings
+  A.full = function (link) { const r = Object.assign({}, A.DEF); Object.keys(r).forEach(k => { if (link[k] != null && link[k] !== '') r[k] = typeof r[k] === 'number' ? +link[k] : String(link[k]); }); return r; };
+  A.SPL = 200;                       // splits behind the numbers of a version in Part B
+  A.GRID = Array.from({ length: 99 }, (_, i) => (i + 1) / 100);
+  // the numbers that compare the versions; f = all settings, s0 = the first split of Part B (default 0)
+  A.measure = function (f, s0) {
+    if (f.p === 'A') {
+      const D = A.drawA(f.d, f.nv, f.ds), F = A.fitAll(D.V, +f.T), g = A.mapper(f.ma, F), m = A.metrics(D.T.z.map(g), D.T.y, f.M, f.bn);
+      return { ece: m.ece, ll: m.logloss, acc: m.acc, brier: m.brier, T: 1 / F.T.beta, map: A.GRID.map(p => g(A.logit(p))) };
+    }
+    const mode = f.sc === 'scaled' ? 'scaled' : 'abs', R = [], M_ = A.secModel(), mean = k => R.reduce((s, r) => s + r[k], 0) / R.length;
+    for (let s = 0; s < A.SPL; s++) R.push(A.runB(M_, A.secSplit(f.nc, (s0 || 0) + s, f.dr), f.al, mode));
+    const c = R.map(r => r.cov), o = c.slice().sort((a, b) => a - b);
+    return { covs: c, cov: mean('cov'), lo: o[Math.floor(0.05 * A.SPL)], hi: o[Math.ceil(0.95 * A.SPL) - 1], width: mean('width'), covL: mean('covL'), covR: mean('covR'), q: R[0].q, mode };
+  };
   A.bucket = sh => (sh < 0.15 ? 'none' : sh < 0.35 ? 'quarter' : sh < 0.65 ? 'half' : 'most');
   return A;
 });
