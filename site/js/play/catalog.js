@@ -544,7 +544,7 @@
 
     { slug: 'search', ready: true, topic: 'rl', title: 'Search and planning lab',
       tagline: 'Draw a maze and race five search algorithms, A* included, to the goal.',
-      blurb: 'Draw a maze, place weights and mud, and race breadth-first, depth-first, uniform-cost, greedy best-first and A* search. Edit the heuristic and watch the frontier change; click a cell to see its f = g + h. A game-tree mode shows minimax and alpha-beta pruning. Four modes explain why each cell is expanded, replay the search step by step, race two searches on one maze and ask you to guess the next cell.',
+      blurb: 'Draw a maze, place weights and mud, and race breadth-first, depth-first, uniform-cost, greedy best-first and A* search. Edit the heuristic and watch the frontier change; click a cell to see its f = g + h. Ten scenarios compare two or three versions of one idea side by side. A game-tree mode shows minimax and alpha-beta pruning. Four modes explain why each cell is expanded, replay the search step by step, race two searches on one maze and ask you to guess the next cell.',
       methods: ['breadth-first search', 'depth-first search', 'uniform-cost search', 'greedy best-first', 'A*', 'weighted A*', 'bidirectional BFS', 'minimax', 'alpha-beta pruning'],
       notes: ['1.1'],
       thumb: TH.search() },
