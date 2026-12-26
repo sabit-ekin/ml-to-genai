@@ -1304,8 +1304,9 @@
       drawMap(ctx, sd.fire.cls, P3.x, P3.y, cs, v => fcol[v]);
       ctx.strokeStyle = C.ink2; ctx.strokeRect(P3.x, P3.y, mw * cs, mh * cs);
       PG.text(ctx, titles[2], P3.x, P3.y - 10, { C, bold: true, size: 12 });
-      let lx = P3.x; const ly = P3.y + mh * cs + 12;
-      [[C.blue, 'A only'], [C.orange, 'B only'], [C.purple, 'both']].forEach(([c, t]) => { ctx.fillStyle = c; ctx.fillRect(lx, ly - 5, 10, 10); PG.text(ctx, t, lx + 13, ly, { C, size: 10.5, color: C.ink2 }); ctx.font = `600 10.5px ${C.font}`; lx += 22 + ctx.measureText(t).width; });
+      const keys = [[C.blue, 'A only'], [C.orange, 'B only'], [C.purple, 'both']], ly = P3.y + mh * cs + 12;
+      ctx.font = `600 10.5px ${C.font}`; let lx = Math.min(P3.x, w + 4 - keys.reduce((s, [, t]) => s + 22 + ctx.measureText(t).width, 0));   // wider than a small map: starts further left
+      keys.forEach(([c, t]) => { ctx.fillStyle = c; ctx.fillRect(lx, ly - 5, 10, 10); PG.text(ctx, t, lx + 13, ly, { C, size: 10.5, color: C.ink2 }); ctx.font = `600 10.5px ${C.font}`; lx += 22 + ctx.measureText(t).width; });
       // the window of pixel q on the input, and q on the three maps
       const [i, j] = st.q, k = kLen(), p = curPad(), span = st.d * (k - 1) + 1, r0 = i * st.s - p, c0 = j * st.s - p;
       const ra = clamp(r0, 0, N), rb = clamp(r0 + span, 0, N), ca = clamp(c0, 0, N), cb = clamp(c0 + span, 0, N);
@@ -1334,7 +1335,7 @@
       } else {
         ctx.fillStyle = C.sunk; ctx.fillRect(x2, y, S, S);
         PG.text(ctx, '?', x2 + S / 2, y + S / 2, { C, bold: true, size: Math.min(64, S * 0.4), align: 'center', color: C.ink2 });
-        PG.text(ctx, 'Its feature map: guess first', x2, y - 11, { C, bold: true, size: 12 });
+        PG.text(ctx, ['Its feature map: guess first', 'Feature map: guess first'], x2, y - 11, { C, bold: true, size: 12 });
       }
       ctx.strokeStyle = C.ink2; ctx.strokeRect(x2, y, S, S);
     }

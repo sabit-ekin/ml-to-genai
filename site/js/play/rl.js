@@ -541,7 +541,7 @@
       chartTools.querySelectorAll('[data-c]').forEach(b => { const w = b.dataset.c; if (w === 'thin') { b.hidden = dp || win === 1; b.setAttribute('aria-pressed', String(st.thin)); } if (w === 'len') { b.hidden = dp; b.setAttribute('aria-pressed', String(len)); } if (w === 'dpv') { b.hidden = !dp; b.setAttribute('aria-pressed', String(start)); } if (w === 'clear') b.hidden = !kept.length || cmpOn(); if (w === 'keep') { b.hidden = cmpOn(); b.disabled = !started(live()); } });
       ctx.fillStyle = C.surface; ctx.fillRect(0, 0, f.w, f.h);
       let x1 = f.w - 14; const x0 = 50, y0 = 58, y1 = f.h - 30, mid = [(x0 + f.w - 14) / 2, (y0 + y1) / 2], title = (t, sub) => { PG.text(ctx, t, 10, small ? 42 : 15, { C, size: 12.5, bold: true }); if (sub && !small) PG.text(ctx, sub, 10, 36, { C, size: 11.5, color: C.ink2 }); };
-      const none = t => PG.text(ctx, t, mid[0], mid[1], { C, align: 'center', size: 13, color: C.ink2 });
+      const none = t => PG.text(ctx, [t, t.split(': ')[0]], mid[0], mid[1], { C, align: 'center', size: 13, color: C.ink2 });
       curve.X = null;
       // policy iteration with exact evaluation has no sweeps to measure: bars with the number of arrows that turned
       if (exact && !start) {

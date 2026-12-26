@@ -540,7 +540,7 @@
       }
       if (axes) {
         const { mu, ax, len } = axes, o = P3(mu), cols = [C.blue, C.orange, C.slate];
-        for (let j = 0; j < 3; j++) { if (!(len[j] > 0)) continue; const e = P3(mu.map((v, t) => v + len[j] * ax[j][t])); PG.arrow(ctx, o[0], o[1], e[0], e[1], { color: cols[j], lw: j === 2 ? 2 : 3, head: 9 }); PG.text(ctx, 'PC' + (j + 1), e[0] + 6, e[1] - 6, { C, bold: true, size: 11.5, color: cols[j], halo: true }); }
+        for (let j = 0; j < 3; j++) { if (!(len[j] > 0)) continue; const e = P3(mu.map((v, t) => v + len[j] * ax[j][t])); PG.arrow(ctx, o[0], o[1], e[0], e[1], { color: cols[j], lw: j === 2 ? 2 : 3, head: 9 }); PG.text(ctx, 'PC' + (j + 1), e[0] + 6, e[1] - 6, { C, bold: true, size: 11.5, color: cols[j], halo: true, inside: true }); }
       }
       // the mean μ, from the Storyteller's "center" stage on (Detective too)
       if (m === 'pca' && mixOn() && st.mix !== 'guess' && sOn('mu')) {
@@ -681,7 +681,7 @@
           if (where === 'three') { ctx.beginPath(); ctx.moveTo(xi, yi); ctx.lineTo(xj, yj); ctx.strokeStyle = C.ink2; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]); ctx.stroke(); ctx.setLineDash([]); }
           if (path) { ctx.beginPath(); path.forEach((p, t) => { const [x, y] = at(p); t ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.strokeStyle = C.purple; ctx.lineWidth = 3.2; ctx.stroke(); }
           ctx.beginPath(); ctx.arc(xj, yj, 7.5, 0, 7); ctx.fillStyle = PG.rgba(C.purple, 0.25); ctx.fill(); ctx.strokeStyle = C.purple; ctx.lineWidth = 2.2; ctx.stroke();
-          PG.text(ctx, a.j != null ? 'second point' : 'longest detour', xj + 10, yj - 10, { C, size: 10.5, bold: true, color: C.purple, halo: true });
+          PG.text(ctx, a.j != null ? 'second point' : 'longest detour', xj + 10, yj - 10, { C, size: 10.5, bold: true, color: C.purple, halo: true, flip: 10 });
         }
       }
       if (m === 'pca' && where === 'three' && p3 && sOn('z')) { const hp = p3.P3(proj2(i, pcaAxes3())); ctx.beginPath(); ctx.moveTo(xi, yi); ctx.lineTo(hp[0], hp[1]); ctx.strokeStyle = C.purple; ctx.lineWidth = 2.4; ctx.stroke(); ctx.beginPath(); ctx.arc(hp[0], hp[1], 3.5, 0, 7); ctx.fillStyle = C.purple; ctx.fill(); }
@@ -713,8 +713,8 @@
       ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); if (half) { ctx.moveTo(half + 0.5, 8); ctx.lineTo(half + 0.5, h - 8); } else { ctx.moveTo(8, h / 2 + 0.5); ctx.lineTo(w - 8, h / 2 + 0.5); } ctx.stroke();
     }
     let detBoxes = {};
-    // `short` is used where the full title would run into the next chart
-    const title = (ctx, C, b, s, short) => PG.text(ctx, short && s.length * 6.1 > b[2] - 16 ? short : s, b[0] + 10, b[1] + 12, { C, size: 11, bold: true, color: C.ink2 });
+    // the shorter wordings are for where the full title would run into the next chart
+    const title = (ctx, C, b, ...s) => PG.text(ctx, s, b[0] + 10, b[1] + 12, { C, size: 11, bold: true, color: C.ink2, max: b[2] - 12 });
     function scree(ctx, C, b) {
       const kmax = Math.min(D.d, 12), x0 = b[0] + 38, x1 = b[0] + b[2] - 12, y0 = b[1] + 24, y1 = b[1] + b[3] - 20, bw = (x1 - x0) / kmax;
       title(ctx, C, b, 'Variance explained by each component (bars) and in total (line)', 'Variance: each (bars), total (line)');
@@ -795,18 +795,18 @@
     function shepard(ctx, C, b, m) {
       const f = m === 'iso' ? (i, j) => isoF.G[i * N + j] : (i, j) => Math.sqrt(mdsF.DD[i * N + j]);
       const which = m === 'iso' ? 'geodesic distance' : (st.md === 'l1' ? 'Manhattan distance' : 'distance in the data');
-      title(ctx, C, b, `Shepard diagram: 2-D distance against ${which}`);
+      title(ctx, C, b, `Shepard diagram: 2-D distance against ${which}`, `Shepard diagram: 2-D against ${which.replace(' distance', '')}`, 'Shepard diagram');
       pairScatter(ctx, C, b, m + ':' + (m === 'iso' ? isoF.ver : mdsF.ver), f, embD(m), which, 'distance in 2-D', true);
       if (m === 'iso') PG.text(ctx, `residual variance 1 − R² = ${isoF.resVar.toFixed(3)}`, b[0] + b[2] - 14, b[1] + 32, { C, size: 10.5, align: 'right', color: C.ink2, halo: true });
     }
     function geoScatter(ctx, C, b) {
-      title(ctx, C, b, 'Geodesic (along the graph) against straight-line distance');
+      title(ctx, C, b, 'Geodesic (along the graph) against straight-line distance', 'Geodesic against straight-line distance');
       pairScatter(ctx, C, b, 'geo:' + isoF.ver, (i, j) => Math.sqrt(D2[i * N + j]), (i, j) => isoF.G[i * N + j], 'straight-line distance', 'geodesic', true);
     }
     function spectrum(ctx, C, b) {
       const r = mdsF.ritz, top = r.slice(0, 6), bot = r.slice(Math.max(6, r.length - 4)).filter(v => v < -1e-9 * Math.abs(r[0]));
       const vals = top.concat(bot), mx = Math.max(...vals.map(Math.abs)), x0 = b[0] + 16, x1 = b[0] + b[2] - 12, ym = b[1] + b[3] / 2 + 6, hh = b[3] / 2 - 26, bw = (x1 - x0) / Math.max(1, vals.length);
-      title(ctx, C, b, bot.length ? 'Eigenvalues of B: largest and most negative (Lanczos estimates)' : 'Largest eigenvalues of B = −½ J D² J');
+      title(ctx, C, b, ...bot.length ? ['Eigenvalues of B: largest and most negative (Lanczos estimates)', 'Eigenvalues of B: largest, most negative'] : ['Largest eigenvalues of B = −½ J D² J']);
       ctx.strokeStyle = C.line; ctx.beginPath(); ctx.moveTo(x0, ym + 0.5); ctx.lineTo(x1, ym + 0.5); ctx.stroke();
       vals.forEach((v, t) => { const hgt = hh * Math.abs(v) / mx, x = x0 + t * bw; ctx.fillStyle = v < 0 ? C.rose : t < 2 ? [C.blue, C.orange][t] : PG.rgba(C.slate, 0.55); ctx.fillRect(x + 3, v >= 0 ? ym - hgt : ym, bw - 6, hgt); PG.text(ctx, F(v, 1), x + bw / 2, v >= 0 ? ym - hgt - 7 : ym + hgt + 8, { C, size: 10.5, align: 'center', color: C.ink2 }); });
       if (bot.length) PG.text(ctx, 'negative: not Euclidean', x1, b[1] + b[3] - 8, { C, size: 10.5, bold: true, align: 'right', color: C.rose });
@@ -835,7 +835,7 @@
       const s = TP.sigma, lo = Math.min(...s), hi = Math.max(...s), nb = 24, cnt = new Array(nb).fill(0), span = Math.max(1e-12, hi - lo);
       s.forEach(v => cnt[Math.min(nb - 1, Math.floor(nb * (v - lo) / span))]++);
       const x0 = b[0] + 14, x1 = b[0] + b[2] - 12, y0 = b[1] + 26, y1 = b[1] + b[3] - 20, bw = (x1 - x0) / nb, cm = Math.max(...cnt);
-      title(ctx, C, b, `Gaussian width σᵢ of each point for perplexity ${TP.perplexity}`);
+      title(ctx, C, b, `Gaussian width σᵢ of each point for perplexity ${TP.perplexity}`, `Gaussian width σᵢ of each point`);
       cnt.forEach((c, t) => { const hh = (y1 - y0) * c / cm; ctx.fillStyle = PG.rgba(C.teal, 0.75); ctx.fillRect(x0 + t * bw + 1, y1 - hh, bw - 2, hh); });
       ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0, y1 + 0.5); ctx.lineTo(x1, y1 + 0.5); ctx.stroke();
       PG.text(ctx, F(lo, 2), x0, y1 + 11, { C, size: 10.5, color: C.ink2 }); PG.text(ctx, 'width σᵢ (bars: points)', (x0 + x1) / 2, y1 + 11, { C, size: 10.5, align: 'center', color: C.ink2 }); PG.text(ctx, F(hi, 2), x1, y1 + 11, { C, size: 10.5, align: 'right', color: C.ink2 });

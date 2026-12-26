@@ -463,7 +463,7 @@
       ctx.restore();
       const Tn = Math.max(0.1, Math.min(10, 1 / fits.T.beta)), on = sel && sel.kind === 'T';
       PG.marker(ctx, X(Tn), Math.max(b.t, Y(A.nllT(VA.z, VA.y, Tn))), on ? 6.5 : 5.5, 0, C.orange, on ? C.ink : C.surface, on ? 2.4 : 1.4);
-      PG.text(ctx, `validation log loss (test dashed) · T = ${F(1 / fits.T.beta, 2)}`, b.l + 4, 13, { C, size: 11, bold: true, color: C.ink2 });
+      PG.text(ctx, [`validation log loss (test dashed) · T = ${F(1 / fits.T.beta, 2)}`, `log loss (test dashed) · T = ${F(1 / fits.T.beta, 2)}`], 10, 13, { C, size: 11, bold: true, color: C.ink2 });
       PG.text(ctx, 'temperature T (log scale) →', b.r, b.b + 21, { C, size: 11, align: 'right', color: C.ink2 });
       c.map = { X, Y, b };
       c.el.setAttribute('aria-label', `Validation log loss against the temperature T, with the test log loss dashed; the current T is ${F(1 / fits.T.beta, 2)} and the Newton steps of the fit are marked. Arrow keys change T.`);

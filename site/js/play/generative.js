@@ -51,7 +51,7 @@
       + '.gn-cell{--c:var(--p-slate);display:flex;flex-direction:column;min-width:0;text-align:left;font:400 .78em/1.3 var(--ui);color:var(--ink-2);background:var(--surface);border:1.5px solid var(--line);border-top:4px solid var(--c);border-radius:7px;padding:.2em .4em .3em;height:14.2em;overflow:hidden}button.gn-cell{cursor:pointer}button.gn-cell:hover{background:color-mix(in srgb,var(--c) 8%,var(--surface))}'
       + '.gn-cell.on{border-color:var(--c);box-shadow:0 0 0 1px var(--c)}.gn-cell canvas{width:100%;height:9.2em;display:block}.gn-cell b{color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gn-cell i{font:700 1em/1.25 var(--ui);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gn-cell span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
       + '.gn-cell.gn-none{border-style:dashed;justify-content:center;text-align:center;padding:.5em;line-height:1.4}'
-      + '.gn-ct{position:absolute;top:.3em;right:.35em;display:flex;gap:.2em}.gn-ct[hidden]{display:none}.gn-ct button{font:600 .74em/1.1 var(--ui);padding:.35em .5em;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--ink);cursor:pointer}.gn-ct button[aria-pressed="true"]{background:var(--maroon);border-color:var(--maroon);color:#fff}'
+      + '.pg-cv .pg-cap.gn-low{top:2.25em}.gn-ct{position:absolute;top:.3em;right:.35em;display:flex;gap:.2em}.gn-ct[hidden]{display:none}.gn-ct button{font:600 .74em/1.1 var(--ui);padding:.35em .5em;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--ink);cursor:pointer}.gn-ct button[aria-pressed="true"]{background:var(--maroon);border-color:var(--maroon);color:#fff}'
       + '.gn-stage .gn-main{grid-row:1/3}.gn-bar{display:inline-block;height:.6em;background:var(--c);border-radius:2px;vertical-align:middle;margin-right:.3em}'
       + '.gn-sw{display:inline-block;width:.75em;height:.75em;border-radius:50%;background:var(--c);vertical-align:-.05em;margin-right:.25em}'
       + '.gn-warn{color:var(--p-rose);font-weight:700}'
@@ -597,7 +597,7 @@
       // labels
       const lab = m === 'diff' ? `${st.proc === 'rev' ? 'Reverse' : 'Forward'} · t = ${curT(st.k)} / ${st.T} · √ᾱ = ${F(Math.sqrt(curAb()), 3)}` : m === 'gan' ? 'Teal: judged real · rose: fake · dashed: D = 0.5' : m === 'kde' ? `KDE density, h = ${F(st.h, 3)}` : m === 'gmm' ? `K = ${gmm ? gmm.means.length : 0}, EM iteration ${gmmIt}` : `VAE samples${st.dnoise ? ' (decoder mean + noise)' : ' (decoder means)'}`;
       PG.text(ctx, lab, 10, 14, { C, size: 12, bold: true, halo: true });
-      if (m === 'diff' && st.score === 'oracle' && st.proc === 'rev') PG.text(ctx, 'Exact oracle: the score of the training points themselves', 10, 31, { C, size: 11, halo: true, color: C.rose });
+      if (m === 'diff' && st.score === 'oracle' && st.proc === 'rev') PG.text(ctx, ['Exact oracle: the score of the training points themselves', 'Exact oracle: the score of the training points', 'Exact oracle'], 10, 31, { C, size: 11, halo: true, color: C.rose });
       if (!X.length) PG.text(ctx, loading ? `Loading ${loading}…` : st.target === 'draw' ? 'Choose Paint, then drag here to draw training points' : 'No training points', f.w / 2, f.h / 2, { C, align: 'center', size: 13, halo: true, color: C.ink2 });
       drawTop(); drawChart();
     }
@@ -761,7 +761,8 @@
     const thin = (h, key, n) => { const step = Math.max(1, Math.floor(h.length / (n || 300))), sm = smooth(h.map(e => e[key]), 0.95), out = []; for (let i = 0; i < h.length; i += step) out.push([h[i].it, sm[i]]); return out; };
     function drawChart() {
       if (!cvBot.visible()) return;
-      const C = PG.col(), f = cvBot.fit(), ctx = f.ctx, m = st.method, W = f.w, H = f.h, top = 28, s = curS();
+      const C = PG.col(), f = cvBot.fit(), ctx = f.ctx, m = st.method, W = f.w, H = f.h, s = curS(), low = !!s && W < 290, top = low ? 46 : 28;
+      capBot.classList.toggle('gn-low', low);   // no room for the title beside the two buttons: under them
       ctx.fillStyle = C.surface; ctx.fillRect(0, 0, W, H);
       const bx = { x: 0, y: top, w: W, h: H - top };
       let cap = '';
@@ -975,7 +976,10 @@
       if (st.sv < 0 && gen.length && metCache && st.k >= (res && st.method === 'diff' ? res.ts.length - 1 : 0)) rows.push({ name: 'Yours', r: mine(s), col: C.slate });
       const n = s.bars.length, unit = (bx.h - 4) / (n * (rows.length + 1.25)), bh = Math.min(20, unit), size = Math.max(11, Math.min(12.5, bh * 0.66));
       ctx.font = `700 ${size}px ${C.font}`;
-      const nameW = Math.min(bx.w * 0.5, Math.max(...rows.map(r => ctx.measureText(r.name).width)) + 14), x0 = bx.x + nameW, x1 = bx.w - 52;
+      // no room for the names beside the bars: their first words, where these tell the rows apart ("Smoothed formula" → "Smoothed")
+      const wide = () => Math.max(...rows.map(r => ctx.measureText(r.name).width)) + 14, first = rows.map(r => r.name.split(' ')[0]);
+      if (wide() > bx.w * 0.5 && new Set(first).size === first.length && first.every(t => t.length > 3)) rows.forEach((r, i) => { r.name = first[i]; });
+      const nameW = Math.min(bx.w * 0.5, wide()), x0 = bx.x + nameW, x1 = bx.w - 52;
       let y = bx.y + 2;
       s.bars.forEach(k => {
         const M_ = A.MEASURES[k], ys = yard[k], vals = rows.map(r => (r.r ? r.r[k] : NaN)), top = M_.max || (M_.unit === '%' ? 1 : 1.05 * Math.max(1e-9, ...vals.filter(isFinite), isFinite(ys) ? ys : 0));
