@@ -302,3 +302,133 @@ const pt = A.tsnePoint(T, s.Y, 60, 7, 1); out = {rows: pt.rows, Y: Array.from(s.
     close([x["qc"] for x in rows], [q[x["j"]] for x in rows], 1e-14, "q(j|i) of point 7")
     close([x["pc"] for x in rows], [r["cond"][7 * 60 + x["j"]] for x in rows], 1e-15, "p(j|i) of point 7")
     assert all(rows[t]["pc"] >= rows[t + 1]["pc"] for t in range(len(rows) - 1)), "neighbors with the largest p first"
+
+
+# ---------- scenarios: the bar above the lab. Every claim of a "watch" or "see" text, for its own sample and five others ----------
+SEEDS = [None, 11, 12, 13, 14, 15]
+
+
+def runs(js, *keys):
+    """{scenario/version: [one result per sample]}"""
+    return js(f"""out = {{}};
+for (const key of {list(keys)!r}) {{ const s = A.scenario(key); const base = {{}};
+  s.variants.forEach((v, i) => {{ out[key + '/' + v.key] = {['null' if s is None else s for s in SEEDS]!r}.map(sd => {{ const o = A.scenarioSet(s, i); if (sd !== 'null') o.seed = sd;
+    const b = sd + '/' + o.std, r = A.fromLink(o, base[b] || (base[b] = A.dataOf(o))), D = r.B.D, g = D.labels ? A.groupFacts(r.Y, D.labels) : null, x = D.labels ? A.groupFacts(D.X, D.labels) : null, K = g ? g.wide.length : 0;
+    const gaps = f => {{ const L = []; for (let a = 0; a < K; a++) for (let b = a + 1; b < K; b++) L.push(f.gap(a, b)); return L; }};
+    return {{ kept: r.q.pres, trust: r.q.trust, Y: r.Y, t: D.t || null, lab: D.labels || null, comps: r.B.pca.comps.slice(0, 2), ratio: r.B.pca.ratio, sheet: D.sheet || null, same: g && g.same, wide: g && g.wide, xwide: x && x.wide, gaps: g && gaps(g), xgaps: x && gaps(x),
+      pieces: r.fit && r.fit.pieces, short: r.short ? r.short.length : 0, kl: r.ts && r.ts.kl, line: A.scnResult(s, r, o.rk) }}; }}); }}); }}""")
+
+
+def every(R, key, ok, what):
+    for sd, q in zip(SEEDS, R[key]):
+        assert ok(q), f"scenario {key}, sample {sd or 'its own'}: not true that {what} ({q['line']}, kept {q['kept']:.2f})"
+        assert len(q["line"]) <= 16, f"{key}: result line too long: {q['line']}"
+
+
+def along(q):
+    """correlation of the long map axis with the place along the sheet"""
+    return abs(np.corrcoef(np.array(q["Y"])[:, 0], q["t"])[0, 1])
+
+
+def clumpy(q):
+    """median distance to the nearest point over that to the tenth: about 0.25 to 0.35 in an even cloud, small when points sit in tiny clumps"""
+    d = np.median(NearestNeighbors(n_neighbors=11).fit(np.array(q["Y"])).kneighbors(np.array(q["Y"]))[0], axis=0); return d[1] / d[10]
+
+
+def apart(q):
+    """the smallest gap between two groups, in units of the widest group"""
+    return min(q["gaps"]) / max(q["wide"])
+
+
+def test_scenario_settings(js):
+    r = js("""out = A.SCENARIOS.map(s => ({k: s.key, v: s.variants.map((v, i) => A.scenarioSet(s, i))}));""")
+    assert 5 <= len(r) <= 12
+    for s in r:
+        assert 2 <= len(s["v"]) <= 4 and len({str(v) for v in s["v"]}) == len(s["v"]), s["k"]
+        assert all(set(v) == {"d", "n", "noise", "seed", "k", "ik", "perp", "lr", "ex", "init", "rk", "md", "sr", "std", "m"} for v in s["v"]), s["k"]
+
+
+def test_scenarios_roll_and_flat(js):
+    R = runs(js, "roll", "flat")
+    for a, b in zip(R["roll/pca"], R["roll/mds"]):
+        close(np.abs(a["Y"]), np.abs(b["Y"]), 1e-5, "MDS draws the PCA map")
+    every(R, "roll/pca", lambda q: q["kept"] < 0.5 and along(q) < 0.6, "the roll stays rolled up")
+    every(R, "roll/iso", lambda q: q["kept"] > 0.7 and along(q) > 0.99 and q["short"] == 0, "the sheet unrolls into a straight strip")
+    every(R, "roll/tsne", lambda q: q["kept"] > 0.78 and along(q) < 0.95, "t-SNE keeps the neighbors in a bent strip")
+    for i, p in zip(R["roll/iso"], R["roll/tsne"]):
+        assert p["kept"] > i["kept"], "t-SNE keeps more neighbors than Isomap"
+    every(R, "flat/pca", lambda q: q["kept"] > 0.93 and sum(q["ratio"][:2]) > 0.98, "two directions hold almost everything")
+    for p, i, t in zip(R["flat/pca"], R["flat/iso"], R["flat/tsne"]):
+        assert p["kept"] > max(i["kept"], t["kept"]) + 0.05 and along(i) > 0.99
+
+
+def test_scenarios_scale_and_components(js):
+    R = runs(js, "scale", "dims")
+    every(R, "scale/raw", lambda q: q["same"] < 0.4 and np.abs(np.array(q["comps"])[:, 3:]).max(axis=1).min() > 0.95, "height and soil water fill the map, the kinds are mixed")
+    every(R, "scale/std", lambda q: q["same"] > 0.95 and np.abs(q["comps"][0][:3]).min() > 0.5, "the three kinds come apart, PC1 mixes the three small measurements")
+    share = lambda q, k: sum(q["ratio"][:k])
+    every(R, "dims/k2", lambda q: share(q, 2) < 0.35, "two components hold little")
+    every(R, "dims/k10", lambda q: 0.7 < share(q, 10) < 0.85, "ten hold most")
+    every(R, "dims/k30", lambda q: share(q, 30) > 0.95, "thirty hold almost all")
+
+
+def test_scenarios_graph(js):
+    R = runs(js, "graph")
+    for f, g, m in zip(R["graph/few"], R["graph/good"], R["graph/many"]):
+        assert g["kept"] > f["kept"] + 0.08 and f["kept"] > m["kept"], "k = 6 keeps the most neighbors"
+        assert g["pieces"] == 1 and g["short"] == 0 and along(g) > 0.99
+        assert m["short"] > 20 and along(m) < 0.7, "the sheet folds up"
+    assert R["graph/few"][0]["pieces"] > 1
+
+
+def test_scenarios_perplexity_and_start(js):
+    R = runs(js, "perp", "start")
+    for a, b, c in zip(R["perp/low"], R["perp/mid"], R["perp/high"]):
+        assert b["kept"] > c["kept"] > a["kept"], "perplexity 30 keeps the most neighbors"
+        assert a["kl"] > b["kl"] > c["kl"], "C falls with the perplexity"
+        assert clumpy(a) < 0.7 * min(clumpy(b), clumpy(c)) and min(apart(b), apart(c)) > 3 and min(b["same"], c["same"]) > 0.98, "small clumps at 2 only, five groups at 30 and 45"
+    for a, b, c in zip(R["start/one"], R["start/two"], R["start/pca"]):
+        assert min(a["same"], b["same"], c["same"]) > 0.98 and min(apart(a), apart(b)) > 2, "the same five groups"
+        assert max(a["kept"], b["kept"], c["kept"]) - min(a["kept"], b["kept"], c["kept"]) < 0.04, "equally good"
+        assert np.corrcoef(a["gaps"], b["gaps"])[0, 1] < 0.8, "in other places"
+
+
+def test_scenarios_what_a_map_does_not_say(js):
+    R = runs(js, "cloud", "sizes", "gaps")
+    every(R, "cloud/pca", lambda q: q["kept"] < 0.3, "a flat picture cannot keep ten dimensions")
+    for lo, mid in zip(R["cloud/low"], R["cloud/mid"]):
+        assert clumpy(lo) < 0.7 * clumpy(mid) and clumpy(mid) > 0.24, f"clumps at low perplexity only: {clumpy(lo)} against {clumpy(mid)}"
+    ratio = lambda w: w[1] / w[0]
+    every(R, "sizes/pca", lambda q: 5 < ratio(q["wide"]) < 8 and 5.5 < ratio(q["xwide"]) < 6.7, "about six times as wide")
+    every(R, "sizes/tsne", lambda q: 0.85 < ratio(q["wide"]) < 1.15, "equally wide")
+    far = lambda g: g[2] / g[0]   # gaps are listed as 1-2, 1-3, 2-3
+    every(R, "gaps/pca", lambda q: 3.7 < far(q["gaps"]) < 4.3 and 3.7 < far(q["xgaps"]) < 4.3, "four times as far")
+    every(R, "gaps/low", lambda q: 0.8 < far(q["gaps"]) < 1.25, "all gaps alike")
+    for a, b in zip(R["gaps/low"], R["gaps/high"]):
+        assert far(a["gaps"]) < far(b["gaps"]) < 2.2, "a little further, still much too close"
+
+
+def test_standardize_scores_and_group_facts(js):
+    from sklearn.preprocessing import StandardScaler
+    r = js("""const o = A.scenarioSet(A.scenario('scale'), 1), D = A.makeData('units', o), X = D.X.map(x => x.slice()), Z = A.standardize(D.X), b = A.dataOf(o), g = A.groupFacts(b.pca.Y, D.labels);
+out = {X, Z, BX: b.D.X, Y: b.pca.Y, lab: D.labels, wide: g.wide, gap: g.gap(0, 2), same: g.same, q: A.qualityOf(b.pca.Y, b.ord, 10)};""")
+    X, Y, lab = np.array(r["X"]), np.array(r["Y"]), np.array(r["lab"])
+    Z = StandardScaler().fit_transform(X)
+    scale = np.mean(np.array(r["Z"]).std(axis=0))   # variance 1 with n or with n - 1 in the formula: only the scale differs
+    assert abs(scale - 1) < 0.01
+    close(np.array(r["Z"]) / scale, Z, 1e-9, "standardized columns"); close(r["BX"], r["Z"], 1e-12, "dataOf standardizes")
+    mu = np.array([Y[lab == c].mean(axis=0) for c in range(3)])
+    close(r["wide"], [np.sqrt(((Y[lab == c] - mu[c]) ** 2).sum(axis=1).mean()) for c in range(3)], 1e-9, "width of a group")
+    assert abs(r["gap"] - np.linalg.norm(mu[0] - mu[2])) < 1e-9
+    nb = NearestNeighbors(n_neighbors=11).fit(Y).kneighbors(Y, return_distance=False)[:, 1:]
+    assert abs(r["same"] - np.mean(lab[nb] == lab[:, None])) < 1e-12
+    assert abs(r["q"]["trust"] - trustworthiness(np.array(r["Z"]), Y, n_neighbors=10)) < 1e-12
+
+
+def test_runs_in_pieces_equal_one_run(js):
+    r = js("""const s = A.scenario('perp'), o = A.scenarioSet(s, 1), a = A.fromLink(o), j = A.job(o); while (!j.next(3));
+const D = A.makeData(o.d, o), n = D.X.length, P = A.tsneP(A.sqdist(D.X), n, 30), t = A.tsneInit(n, {seed: o.seed * 7 + 3 + 1009 * o.sr}); while (t.iter < 1000) A.tsneStep(t, P.P, {lr: 100, exag: 12, exagIters: 100});
+const V = A.version('perp', 1); out = {a: a.Y, b: j.Y, c: A.pairsOf(t.Y), d: V.run.Y, shared: A.version('perp', 1) === V, done: V.done};""")
+    for k in "bcd":
+        close(r["a"], r[k], 1e-12, "same map, however it is computed")
+    assert r["shared"] and r["done"]

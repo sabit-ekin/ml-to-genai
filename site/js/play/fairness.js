@@ -7,6 +7,8 @@
    Part C, Why not all: the same TPR and FPR in both groups, different base rates, so different precision. Run draws people.
    Modes (link parameter mx): Classic; Inside the math (block diagram with Replay); Detective (one score,
      group A or B, all five rules of Part B side by side; it has no parts); Guess first.
+   Scenarios (link parameters sn, sv): ready-made settings with three or four versions (fairness-algo.js). A board on top keeps
+     the rates of every version seen; the ROC, search and precision plots show the other versions as numbered gray marks.
    Your data (Parts A and B): a 0/1 outcome, a score and a group column.
    Channels: group A = blue, circle, solid line; group B = purple, square, dashed line. Positive outcome = orange,
    negative = teal, mistakes = hatched. */
@@ -48,7 +50,19 @@
       + '.fa-guess{min-height:22em}.fa-guess .pg-guess{padding:.4em}.fa-verdict{text-align:center;margin:.3em 0 0;min-height:5.6em}'
       + '.fa-guess .btn:disabled{opacity:.5;cursor:default}.fa-guess .btn[aria-pressed=true]{opacity:1;background:color-mix(in srgb,var(--c) 18%,var(--surface));font-weight:700}'
       + '.fa-verdict b.ok{color:var(--good)}.fa-verdict b.no{color:var(--warn)}'
-      + '@media (max-width:760px){.pg-stage.fa-stage,.pg-stage.fa-stage.fa-B,.pg-stage.fa-mix{grid-template-columns:minmax(0,1fr);grid-template-rows:auto}'
+      + '.pg-stage.fa-stage.fa-sc{grid-template-rows:auto minmax(0,1.08fr) minmax(0,1fr)}.pg-stage.fa-stage.fa-B.fa-sc{grid-template-rows:auto minmax(0,1fr) auto}'
+      + '.fa-board{grid-column:1/-1;order:-2;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:.45em .6em .5em}@media (min-width:761px){.pg-lab.pg-grow.pg-stick .pg-stage.fa-sc{position:relative;top:auto;height:calc(var(--pg-h) + 14em)}}'
+      + '.fa-hd,.fa-bv{display:grid;grid-template-columns:minmax(0,1.35fr) repeat(var(--n),minmax(0,1fr));gap:.9em;align-items:center;box-sizing:border-box;width:100%;font:600 .8em/1.25 var(--ui)}'
+      + '.fa-hd{padding:0 .6em 0 calc(.6em + 5px);color:var(--ink-2);margin-bottom:.3em;min-height:2.5em;align-items:end}.fa-hd b{color:var(--ink)}'
+      + '.fa-bv{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:minmax(0,1.35fr) repeat(var(--n),minmax(0,1fr));gap:.9em;align-items:center;width:100%;height:3.2em;padding:0 .6em;border-left:5px solid var(--c);border-radius:6px;font:600 .8em/1.25 var(--ui);color:var(--ink)}.fa-bv+.fa-bv{margin-top:.2em}'
+      + '.fa-bv:hover{background:color-mix(in srgb,var(--c) 9%,var(--surface))}.fa-bv.on{background:color-mix(in srgb,var(--c) 15%,var(--surface));box-shadow:inset 0 0 0 1.5px var(--c)}.fa-bv:focus-visible{outline:2px solid var(--p-blue);outline-offset:1px}'
+      + '.fa-bv .nr{display:inline-block;min-width:1.5em;margin-right:.5em;border-radius:.4em;text-align:center;background:color-mix(in srgb,var(--c) 22%,var(--surface))}.fa-bv .wt{grid-column:2/-1;font-weight:500;color:var(--ink-2)}'
+      + '.fa-db{display:block}.fa-db i{display:block;position:relative;height:1.15em;margin:0 .45em}.fa-db i::before{content:"";position:absolute;left:-.45em;right:-.45em;top:calc(50% - 2px);height:4px;border-radius:2px;background:color-mix(in srgb,var(--p-slate) 20%,var(--surface))}'
+      + '.fa-db s{position:absolute;top:calc(50% - 2.5px);height:5px;background:var(--p-rose)}.fa-db u{position:absolute;top:50%;width:.8em;height:.8em;margin:-.4em 0 0 -.4em;box-sizing:border-box;background:var(--p-purple);border-radius:.12em;box-shadow:0 0 0 1.5px var(--surface)}.fa-db u.a{background:var(--p-blue);border-radius:50%}.fa-db.same u.b{width:1.15em;height:1.15em;margin:-.575em 0 0 -.575em}'
+      + '.fa-db b{display:block;text-align:center;font:600 .95em/1.2 var(--mono);white-space:nowrap}.fa-db b.ok{color:var(--good)}'
+      + '@media (max-width:760px){.fa-hd,.fa-bv{grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:.1em .45em;font-size:.74em}.fa-hd>:first-child,.fa-bv>:first-child{grid-column:1/-1}.fa-bv{height:5.4em;align-content:center}.fa-bv .wt{grid-column:1/-1;height:2.4em}.fa-hd{min-height:0}.fa-board{padding:.4em}}'
+      + '@media (max-width:760px){.fa-lab .pg-stage.fa-B.fa-sc~.pg-insp,.fa-lab:has(.fa-B.fa-sc) .pg-insp{min-height:41em}}'
+      + '@media (max-width:760px){.pg-stage.fa-stage.fa-sc,.pg-stage.fa-stage.fa-B.fa-sc{grid-template-rows:auto}.pg-stage.fa-stage,.pg-stage.fa-stage.fa-B,.pg-stage.fa-mix{grid-template-columns:minmax(0,1fr);grid-template-rows:auto}'
       + '.pg-stage.fa-stage>.pg-cv,.pg-stage.fa-mix>.pg-cv{min-height:0;height:80vw}.pg-stage.fa-stage>.pg-cv.fa-tall,.pg-stage.fa-mix>.pg-cv.fa-tall{height:104vw}'
       + '.fa-tw{padding:.3em}.fa-tab{font-size:.78em}.fa-tab th,.fa-tab td{padding:.4em .15em}.pg-stage.fa-mix:not(.fa-g)>.pg-dpanel{min-height:19.5em}.pg-stage.fa-mix.fa-det>.pg-cv{height:88vw}.fa-dh{min-height:2.8em}.fa-say{min-height:10.5em}.fa-guess{min-height:32em}.fa-verdict{min-height:11em}}';
     document.head.appendChild(s);
@@ -69,6 +83,9 @@
     };
     if (st.lk) st.tb = st.ta;
     st.s = num(Q.s, -1e9, 1e9, 0.55); st.back = null; let walk = -1;            // Detective: the score, the part to return to, the Run step
+    st.scn = null; st.sv = -1; st.shown = {};      // the scenario, its version (-1: settings changed by hand) and the versions seen so far
+    { const s0 = A.scenario(Q.sn); if (s0 && s0.part === st.part && st.d === 'made') { st.scn = s0.key; st.sv = s0.variants.findIndex(v => v.key === Q.sv); } }
+    let scBar = null;
     const detOn = () => st.mx === 'detective'; if (detOn()) { st.back = st.part; st.part = 'B'; }
     let dead = false, playT = 0, replayT = 0, EXT = null, extMsg = '', thrMsg = '';
     let cur = null, GG = null, dom = { lo: 0, hi: 1 }, sols = {}, trs = {}, hp = {};     // groups, guessing groups, score axis, solutions, search curves, hull points
@@ -134,7 +151,7 @@
     const lvA = PG.ui.select(gData, { label: 'Group A is', value: '', options: [], onChange: v => pickLevel('ga', +v) }), lvB = PG.ui.select(gData, { label: 'Group B is', value: '', options: [], onChange: v => pickLevel('gb', +v) });
     const src = PG.el(gData, 'div', 'fa-src');
     slG.sh = grpSl(gData, 'sh', 'Group B’s share of all applicants', 0.05, 0.95, 0.05, p0);
-    PG.ui.buttons(gData, (HAS_DATA ? [{ label: 'Your data…', primary: true, title: 'Paste or upload a table with a 0/1 outcome, a score and a group', onClick: () => openData() }] : []).concat([{ label: 'Reset the groups', title: 'Back to the numbers of this scenario', onClick: () => { if (own()) return; setScen(st.sc); } }]));
+    PG.ui.buttons(gData, (HAS_DATA ? [{ label: 'Your data…', primary: true, title: 'Paste or upload a table with a 0/1 outcome, a score and a group', onClick: () => openData() }] : []).concat([{ label: 'Reset the groups', title: 'Back to the numbers of this source', onClick: () => { if (own()) return; setScen(st.sc); } }]));
 
     /* Part C */
     const gRunC = PG.ui.group(L.rail, 'Run · draw applicants', { run: true });
@@ -161,6 +178,54 @@
       PG.ui.retitle(gRunA, g ? 'Run · move B’s threshold' : 'Run · sweep the threshold');
     }
 
+    /* ---------- scenarios: ready-made settings with a few versions; the board keeps the rates of every version seen ---------- */
+    const scNow = () => (st.scn ? A.scenario(st.scn) : null), RES = {}, part = () => st.back || st.part;
+    const resOf = (s, i) => RES[s.key + i] || (RES[s.key + i] = A.scenarioResult(s, i));
+    const params = () => (part() === 'C' ? { p: 'C', d: 'made', qa: st.qa, qb: st.qb, tp: st.tp, fp: st.fp } : { p: part(), d: own() ? st.d : 'made', sc: st.sc, pa: st.pa, pb: st.pb, da: st.da, db: st.db, sh: st.sh, cr: st.cr, lk: st.lk ? 1 : 0, ta: st.ta, tb: st.lk ? st.ta : st.tb });
+    function resText(s, i) {
+      if (guessing()) return 'guess first'; if (!st.shown[s.key + i]) return 'not run yet';
+      const r = resOf(s, i), g = r.gap;
+      return { tpr: () => `TPR gap ${pts(g.tpr)}`, max: () => `max gap ${pts(Math.max(g.sel, g.tpr, g.fpr), 0)}`, ppv: () => `prec. gap ${pts(g.ppv, 0)}`, accB: () => `B ${pct(r.b.acc, 0)} right`, acc: () => `${pct(r.acc)} right`, both: () => `gap ${pts(Math.max(g.tpr, g.fpr), 0)}, ${pct(r.acc, 0)}` }[s.res]();
+    }
+    const board = document.createElement('div'); board.className = 'fa-board'; board.hidden = true;
+    // one rate on a line from 0 to 100%: circle = A, square = B, and the gap between them
+    function dumb(a, b, txt) {
+      const x = 100 * a, y = 100 * b, eq = Math.abs(a - b) < 5e-4;
+      return `<span class="fa-db${eq ? ' same' : ''}" title="A ${pct(a)}, B ${pct(b)}"><i><s style="left:${Math.min(x, y)}%;width:${Math.abs(x - y)}%"></s><u class="b" style="left:${y}%"></u><u class="a" style="left:${x}%"></u></i><b${!txt && eq ? ' class="ok"' : ''}>${txt || (eq ? 'equal ✓' : `gap ${pts(Math.abs(a - b))}`)}</b></span>`;
+    }
+    // Guess first hides the board, because it would give the answer away; Detective has its own table
+    const boardOn = () => !!scNow() && (st.mx === 'classic' || st.mx === 'pipe');
+    function paintBoard() {
+      const s = scNow(), on = boardOn(); board.hidden = !on; L.stage.classList.toggle('fa-sc', on); if (!on) return;
+      const C_ = s.part === 'C'; board.style.setProperty('--n', C_ ? 4 : 5);
+      const h = `<div class="fa-hd"><b>● A and ■ B, from 0 to 100%</b><span>Selection rate</span><span>TPR</span><span>FPR</span><span>Precision</span>${C_ ? '' : '<span>Accuracy</span>'}</div>` + s.variants.map((v, i) => {
+        const seen = st.shown[s.key + i], r = seen && resOf(s, i);
+        return `<button type="button" class="fa-bv${i === st.sv ? ' on' : ''}" data-sv="${i}" style="--c:${C0(PG.SCN_COL[i])}"><span><span class="nr">${i + 1}</span>${esc(v.name)}</span>${seen ? A.KEYS.map(k => dumb(r.a[k], r.b[k])).join('') + (C_ ? '' : dumb(r.a.acc, r.b.acc, pct(r.acc))) : '<span class="wt">Click to see this version.</span>'}</button>`;
+      }).join('');
+      if (board._h !== h) { const f = board.contains(document.activeElement) ? document.activeElement.dataset.sv : null; board._h = h; board.innerHTML = h; if (f != null) board.querySelector(`[data-sv="${f}"]`).focus({ preventScroll: true }); }
+    }
+    board.addEventListener('click', e => { const b = e.target.closest('[data-sv]'); if (b) applyScen(st.scn, +b.dataset.sv); });
+    function paintScen() { const s = scNow(); if (s && st.sv >= 0 && !guessing()) st.shown[s.key + st.sv] = 1; if (scBar) { scBar.paint(); if (s) scBar.results(i => resText(s, i)); } paintBoard(); }
+    function applyScen(key, i) {
+      const s = A.scenario(key); if (!s) return; const o = A.scenarioSet(s, i), here = part() === s.part && !!cv && st.d === 'made';
+      leaveQ(); stopAll(); insp.pin(null); st.scn = key; st.sv = i; st.d = 'made'; EXT = null; thrMsg = ''; extMsg = ''; sweep = -1; run = -1;
+      if (s.part === 'C') { ['qa', 'qb', 'tp', 'fp'].forEach(k => { st[k] = o[k]; slC[k].set(o[k], true); }); if (detOn()) { st.mx = 'classic'; modeBar.set('classic'); grow.stick(true); st.back = null; } st.part = 'C'; }
+      else { ['sc', 'pa', 'pb', 'da', 'db', 'sh'].forEach(k => { st[k] = o[k]; }); if (s.part === 'B') { st.cr = o.cr; selCr.set(o.cr, true); } else { st.lk = !!o.lk; st.ta = o.ta; st.tb = o.tb; } if (detOn()) st.back = s.part; else st.part = s.part; }
+      if (here && !guessing()) { if (st.part === 'C') { nP = CAP; buildC(); } else { buildG(); syncA(); } save(); refresh(); }
+      else { if (!guessing()) buildG(); syncA(); syncPart(); open(); save(); }
+    }
+    function leaveScen() { st.scn = null; st.sv = -1; save(); syncA(); drawAll(); }
+    // which version do the settings match? Another part or a table ends the scenario
+    function matchScen() {
+      const s = scNow(); if (!s) return;
+      const m = PG.matchScenario(s, params(), { set: A.scenarioSet, keys: A.scenarioKeys(s), data: ['p', 'd'], cur: st.sv });
+      if (m == null) { st.scn = null; st.sv = -1; } else st.sv = m;
+    }
+    function compareAll() { const s = scNow(); if (!s) return; if (guessing() || detOn()) setMix('classic'); s.variants.forEach((_, i) => { st.shown[s.key + i] = 1; }); if (st.sv < 0) applyScen(st.scn, 0); else { paintScen(); drawAll(); } }
+    // the other versions seen so far, for the plots: [{ i, q (settings), r (result) }]
+    const others = () => { const s = scNow(); return !s || st.mx !== 'classic' ? [] : s.variants.map((v, i) => ({ i, q: A.scenarioSet(s, i) })).filter(z => z.i !== st.sv && st.shown[s.key + z.i]).map(z => Object.assign(z, { r: resOf(s, z.i) })); };
+    const nrTag = (ctx, C, i, x, y) => PG.text(ctx, String(i + 1), x, y, { C, size: 11, bold: true, align: 'center', halo: true, color: C.ink2 });
+
     /* ---------- stage ---------- */
     let cv = {}, diag = null, tab = null, offs = [];
     const LAY = { A: [['dens', 1], ['bars', 0], ['roc', 0]], B: [['plane', 0], ['search', 0]], C: [['mos', 1], ['bars', 0], ['ppv', 0]], D: [['lanes', 0], ['near', 0]] };
@@ -168,8 +233,9 @@
     const DRAW = { dens: drawDens, bars: drawBars, roc: drawRoc, plane: drawPlane, search: drawSearch, mos: drawMos, ppv: drawPpv, lanes: drawLanes, near: drawNear };
     function buildStage() {
       offs.forEach(f => f()); offs = [];
-      [...L.stage.children].forEach(c => { if (!c.classList.contains('pgd-ov')) c.remove(); });
+      [...L.stage.children].forEach(c => { if (!c.classList.contains('pgd-ov') && c !== board) c.remove(); });
       L.stage.className = 'pg-stage ' + (st.mx === 'classic' ? 'fa-stage fa-' + st.part : 'fa-mix' + (guessing() ? ' fa-g' : detOn() ? ' fa-det' : ''));
+      L.stage.appendChild(board); paintBoard();
       cv = {}; tab = null; diag = null;
       LAY[detOn() ? 'D' : st.part].forEach(([key, wide]) => {
         const c = cv[key] = PG.canvas(L.stage, { label: NAME[key], cls: (wide ? 'fa-wide fa-tall' : ''), drag: detOn() || (key === 'dens' && !guessing()) });
@@ -235,7 +301,8 @@
     const clampT = t => (Number.isNaN(t) ? (dom.lo + dom.hi) / 2 : Math.max(dom.lo, Math.min(dom.hi, t)));
     function setScen(k) { const S = A.SCEN[k]; stopSweep(); run = -1; st.sc = k; st.d = 'made'; EXT = null; st.pa = S.A.base; st.pb = S.B.base; st.da = S.A.d; st.db = S.B.d; st.sh = S.B.share; st.ta = st.tb = 0.5; st.s = 0.55; st.lk = true; thrMsg = ''; insp.pin(null); buildG(); syncA(); save(); refresh(); }
     function syncA() {
-      segLk.set(st.lk ? '1' : '0', true); sTb.el.hidden = st.lk; sTa.el.querySelector('label').textContent = st.lk ? 'Threshold, both groups' : 'Threshold, group A';
+      segLk.set(st.lk ? '1' : '0', true); sTb.el.hidden = st.lk && !st.scn; sTb.el.style.visibility = st.lk ? 'hidden' : '';      // in a scenario the slider keeps its place, so the page keeps its height
+      sTa.el.querySelector('label').textContent = st.lk ? 'Threshold, both groups' : 'Threshold, group A';
       sTa.set(st.ta, true); sTb.set(st.tb, true); Object.keys(slG).forEach(k => slG[k].set(st[k], true)); selD.set(own() ? st.d : st.sc, true);
       if (own()) [[lvA, st.ga], [lvB, st.gb]].forEach(([s, v]) => { s.input.innerHTML = EXT.prep.levels.map((l, i) => `<option value="${i}">${esc(l.name)} (${l.n} rows)</option>`).join(''); s.set(String(v), true); });
       paintSrc(); syncGroups();
@@ -284,6 +351,8 @@
       const o = []; for (let i = 0; i <= KS; i++) { if (c === 'free') { const r = A.at(c, G().A, G().B, i / KS); o.push([r.acc, r.a.acc, r.b.acc]); } else o.push([A.accAt(c, G().A, G().B, i / KS)]); }
       return (trs[c] = o);
     }
+    const GTR = {};                                            // the search curves of the other versions of a scenario
+    const traceOf = z => { const k = st.scn + z.i; if (!GTR[k]) { const g = A.scenarioGroups(z.q); GTR[k] = Array.from({ length: KS + 1 }, (_, i) => [A.accAt(z.q.cr, g.A, g.B, i / KS)]); } return GTR[k]; };
     const hiddenB = () => guessing() && st.guess == null;      // before the guess: the most accurate single threshold is shown
     const nowB = () => (hiddenB() ? sol('one') : run < 0 ? sol() : A.at(crit(), G().A, G().B, Math.min(KS, run) / KS));
     function setCrit(c) { runB.stop(); run = -1; st.cr = c; selCr.set(c, true); save(); refreshB(); }
@@ -426,7 +495,7 @@
     const title = (ctx, C, s, x, y) => PG.text(ctx, s, x, y, { C, size: 12, bold: true, color: C.ink });
     const measure = (ctx, C, s, size, bold) => { ctx.font = `${bold ? 700 : 600} ${size}px ${C.font}`; return ctx.measureText(s).width; };
     const hatch = (ctx, x0, y0, x1, y1, color, gap) => { ctx.strokeStyle = color; ctx.lineWidth = 1.2; ctx.beginPath(); const H = y1 - y0; for (let x = x0 - H - (x0 - H) % (gap || 7); x < x1; x += gap || 7) { ctx.moveTo(x, y1); ctx.lineTo(x + H, y0); } ctx.stroke(); };
-    const box = (ctx, x, y, w, h, color, a, hat, on, C) => { ctx.save(); ctx.fillStyle = PG.rgba(color, a); ctx.fillRect(x, y, w, h); if (hat && w > 0 && h > 0) { ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip(); hatch(ctx, x, y, x + w, y + h, PG.rgba(color, 0.5)); } ctx.restore(); ctx.strokeStyle = on ? C.ink : color; ctx.lineWidth = on ? 2.6 : 1.2; ctx.strokeRect(x, y, w, h); };
+    const box = (ctx, x, y, w, h, color, a, hat, on, C, rad) => { const path = () => { ctx.beginPath(); if (rad && ctx.roundRect) ctx.roundRect(x, y, w, h, rad); else ctx.rect(x, y, w, h); }; ctx.save(); path(); ctx.fillStyle = PG.rgba(color, a); ctx.fill(); if (hat && w > 0 && h > 0) { path(); ctx.clip(); hatch(ctx, x, y, x + w, y + h, PG.rgba(color, 0.5)); } ctx.restore(); ctx.strokeStyle = on ? C.ink : color; ctx.lineWidth = on ? 2.6 : 1.2; path(); ctx.stroke(); };
     const gcol = (C, g) => (g === 'A' ? C.blue : C.purple), gdash = g => (g === 'A' ? [] : [7, 4]);
     const badge = (ctx, C, g, x, y, label, size) => PG.abBadge(ctx, g, x, y, gcol(C, g), label, { C, r: 9, size: size || 12 });
     const fitTxt = (ctx, C, list, room, size, bold) => list.find(s => measure(ctx, C, s, size, bold) <= room) || list[list.length - 1];
@@ -470,7 +539,7 @@
         PG.text(ctx, W0.ap, mx + cw / 2, y0 + 9, { C, size: 11, align: 'center', color: C.ink2 }); PG.text(ctx, small ? 'not' : W0.dn, mx + 1.5 * cw, y0 + 9, { C, size: 11, align: 'center', color: C.ink2 });
         [['tp', 0, 0, C.orange, 0], ['fn', 1, 0, C.orange, 1], ['fp', 0, 1, C.teal, 1], ['tn', 1, 1, C.teal, 0]].forEach(([id, i, j, col, bad]) => {
           const x = mx + i * cw + 1.5, y = my + j * ch + 1.5, tot = j ? 1 - q.base : q.base, onc = sel && sel.kind === 'cell' && sel.id === g + id;
-          box(ctx, x, y, cw - 3, ch - 3, col, 0.07 + 0.38 * (tot > 0 ? q[id] / tot : 0), bad, onc, C);
+          box(ctx, x, y, cw - 3, ch - 3, col, 0.07 + 0.38 * (tot > 0 ? q[id] / tot : 0), bad, onc, C, 6);
           PG.text(ctx, int(N * q[id]), x + 7, y + (ch - 3) / 2, { C, size: 14, bold: true, halo: true }); PG.text(ctx, id.toUpperCase(), x + cw - 9, y + (ch - 3) / 2, { C, size: 11, align: 'right', color: C.ink, halo: true });
           cells.push({ id: g + id, g, k: id, x, y, w: cw - 3, h: ch - 3 });
         });
@@ -493,9 +562,10 @@
         [['A', a, 'a'], ['B', b, 'b']].forEach(([g, v, z], j) => {
           const yy = y + 18 + j * (bh + 2.5), col = gcol(C, g);
           PG.marker(ctx, 19, yy + bh / 2, 4.5, j, col);
-          ctx.fillStyle = PG.rgba(C.slate, 0.1); ctx.fillRect(l, yy, bw, bh);
+          const bar = ww => { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(l, yy, ww, bh, Math.min(4, ww / 2)); else ctx.rect(l, yy, ww, bh); };
+          ctx.fillStyle = PG.rgba(C.slate, 0.1); bar(bw); ctx.fill();
           if (unk) { PG.text(ctx, '?', l + 6, yy + bh / 2, { C, size: 11, bold: true }); }
-          else if (isFinite(v)) { ctx.fillStyle = PG.rgba(col, j ? 0.35 : 0.6); ctx.fillRect(l, yy, bw * v, bh); if (v > 0) { ctx.save(); ctx.setLineDash(j ? [4, 2.5] : []); ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.strokeRect(l, yy, bw * v, bh); ctx.restore(); } }
+          else if (isFinite(v)) { if (v > 0) { bar(bw * v); ctx.fillStyle = PG.rgba(col, j ? 0.35 : 0.6); ctx.fill(); ctx.save(); ctx.setLineDash(j ? [4, 2.5] : []); ctx.strokeStyle = col; ctx.lineWidth = 1.5; bar(bw * v); ctx.stroke(); ctx.restore(); } }
           if (cnt && isFinite(cnt[z][k]) && (!guessing() || st.guess != null)) { const x = l + bw * cnt[z][k], m = yy + bh / 2; ctx.beginPath(); ctx.moveTo(x, m - 5.5); ctx.lineTo(x + 5, m); ctx.lineTo(x, m + 5.5); ctx.lineTo(x - 5, m); ctx.closePath(); ctx.fillStyle = C.gold; ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = 1.2; ctx.stroke(); }
           PG.text(ctx, unk ? '?' : pct(v), w - 8, yy + bh / 2, { C, size: 11.5, bold: true, align: 'right' });
         });
@@ -522,6 +592,7 @@
         if (sweep >= 0) { ctx.globalAlpha = 0.25; line(ctx, p, col, 1.6, gdash(g)); ctx.globalAlpha = 1; const f = g === 'A' ? r.a.fpr : r.b.fpr, t0 = g === 'A' ? r.a.tpr : r.b.tpr; line(ctx, p.filter(z => z[0] <= X(f) + 0.01 && z[1] >= Y(t0) - 0.01).concat([[X(f), Y(t0)]]), col, 2.8, gdash(g)); } else line(ctx, p, col, 2.4, gdash(g));
       });
       const pt = { A: [X(r.a.fpr), Y(r.a.tpr)], B: [X(r.b.fpr), Y(r.b.tpr)] };
+      if (sweep < 0) others().forEach(z => ['a', 'b'].forEach((k, j) => { const x = X(z.r[k].fpr), y = Y(z.r[k].tpr), P = pt['AB'[j]]; if (Math.hypot(x - P[0], y - P[1]) < 4) return; PG.marker(ctx, x, y, 4.5, j, C.surface, gcol(C, 'AB'[j]), 1.8); nrTag(ctx, C, z.i, x + 11, y + 10); }));
       if (isFinite(pt.A[0] + pt.A[1] + pt.B[0] + pt.B[1])) line(ctx, [pt.A, pt.B], C.ink2, 1.3, [2, 3]);
       ['B', 'A'].forEach(g => { if (!isFinite(pt[g][0] + pt[g][1])) return; const on = sel && (sel.kind === 'roc' || sel.kind === 'thr') && sel.g === g; PG.marker(ctx, pt[g][0], pt[g][1], on ? 7.5 : 6, g === 'A' ? 0 : 1, gcol(C, g), on ? C.ink : C.surface, on ? 2.4 : 1.5); marks.push({ g, x: pt[g][0], y: pt[g][1] }); });
       let y = Y(0) - 32; ['A', 'B'].forEach(g => { if (!A.usable(G()[g])) return; const s = `area ${F(A.auc(G()[g]), 2)}`; badge(ctx, C, g, b.r - 28 - measure(ctx, C, s, 11.5, true) - 4, y, s, 11.5); y += 21; });
@@ -541,6 +612,7 @@
       const fs = [...new Set(hA.concat(hB).map(p => p[0]).concat(Array.from({ length: 51 }, (_, i) => i / 50)))].sort((x, y) => x - y), edge = [[0, 0]].concat(fs.map(f => [f, Math.min(topAt(hA, f), topAt(hB, f))]));
       ctx.save(); ctx.beginPath(); edge.forEach(([f, t], i) => (i ? ctx.lineTo(X(f), Y(t)) : ctx.moveTo(X(f), Y(t)))); ctx.closePath(); ctx.fillStyle = PG.rgba(C.green, onR ? 0.3 : cr === 'odds' ? 0.2 : 0.1); ctx.fill(); ctx.clip(); hatch(ctx, b.l, b.t, b.r, b.b, PG.rgba(C.green, cr === 'odds' || onR ? 0.4 : 0.2), 10); ctx.restore();
       line(ctx, [[X(0), Y(0)], [X(1), Y(1)]], C.ink2, 1.2, [4, 4]);
+      if (run < 0) others().filter(z => Math.abs(z.q.db - st.db) > 1e-9).forEach(z => { const g = A.scenarioGroups(z.q).B, p = A.hullPts(g).map(v => [X(v[0]), Y(v[1])]), off = v => Math.abs((v[0] - b.l) / (b.r - b.l) + (b.b - v[1]) / (b.b - b.t) - 1), m = p.reduce((q, v) => (off(v) < off(q) ? v : q)); line(ctx, p, PG.rgba(C.purple, 0.6), 1.4, [2, 3]); nrTag(ctx, C, z.i, m[0] + 9, m[1] + 9); });
       ['B', 'A'].forEach(g => { if (G()[g].kind === 'table') { ctx.globalAlpha = 0.45; line(ctx, curvePts(g).map(p => [X(p[0]), Y(p[1])]), gcol(C, g), 1.2); ctx.globalAlpha = 1; } line(ctx, (g === 'A' ? hA : hB).map(p => [X(p[0]), Y(p[1])]), gcol(C, g), 2.3, gdash(g)); });
       ctx.save(); ctx.beginPath(); ctx.rect(b.l, b.t, b.r - b.l, b.b - b.t); ctx.clip();
       // what the criterion keeps equal, drawn as lines
@@ -565,7 +637,7 @@
       const { c, ctx, w, h, C, b } = start('search', [40, 12, 26, 34]); c.map = null;
       title(ctx, C, 'Accuracy along the search', 10, 13);
       if (!okB()) { noB(ctx, C, w, h); return; }
-      const cr = crit(), tr = trace(), s = sol(), free = cr === 'free', all = [].concat(...tr.map(v => (free ? v.slice(1) : v))).concat(free ? [s.a.acc, s.b.acc] : [s.acc]), ref = sol('free').acc;
+      const cr = crit(), tr = trace(), s = sol(), free = cr === 'free', ghosts = free || run >= 0 ? [] : others().filter(z => z.q.cr === cr).map(z => Object.assign(z, { tr: traceOf(z) })), all = [].concat(...tr.map(v => (free ? v.slice(1) : v))).concat(free ? [s.a.acc, s.b.acc] : [s.acc], ...ghosts.map(z => [].concat(...z.tr))), ref = sol('free').acc;
       let lo = Math.min(...all), hi = Math.max(...all, free ? 0 : ref); const p = 0.06 * (hi - lo || 0.1); lo = Math.max(0, lo - p); hi += 1.6 * p;      // headroom: the reference label sits above its line
       const X = u => b.l + (b.r - b.l) * u, Y = v => b.b - (b.b - b.t) * (v - lo) / (hi - lo);
       const thrAx = cr === 'one' || free, nx = thrAx ? nice(dom.lo, dom.hi) : nice(0, 1), ny = nice(100 * lo, 100 * hi);
@@ -574,13 +646,14 @@
       line(ctx, [[b.l, b.t], [b.l, b.b], [b.r, b.b]], C.line, 1.2);
       const kk = hiddenB() ? -1 : run < 0 ? KS : Math.min(KS, run);
       if (!free && !hiddenB()) { line(ctx, [[b.l, Y(ref)], [b.r, Y(ref)]], C.green, 1.4, [6, 4]); PG.text(ctx, fitTxt(ctx, C, [`best threshold per group: ${pct(ref)}`, `per group: ${pct(ref)}`], b.r - b.l - 8, 11), b.r - 3, Y(ref) + (Y(ref) - b.t < 14 ? 9 : -8), { C, size: 11, align: 'right', color: C.green, halo: true }); }
+      ghosts.forEach(z => { line(ctx, z.tr.map((v, k) => [X(k / KS), Y(v[0])]), C.slate, 1.6, [2, 3]); PG.marker(ctx, X(z.r.u), Y(z.r.acc), 4.5, 2, C.surface, C.slate, 1.8); nrTag(ctx, C, z.i, X(z.r.u), Y(z.r.acc) + 13); });
       const series = free ? [[1, C.blue, [], 0, s.u, s.a.acc], [2, C.purple, [7, 4], 1, s.uB, s.b.acc]] : [[0, C.rose, [], null, s.u, s.acc]];
       series.forEach(([i, col, dash, sh, ub, vb]) => {
         const P = tr.map((v, k) => [X(k / KS), Y(v[i])]);
         if (kk >= 0) line(ctx, P.slice(0, kk + 1), col, 2.6, dash);
         if (run >= 0 && kk < KS) { ctx.globalAlpha = 0.18; line(ctx, P.slice(kk), col, 1.6, dash); ctx.globalAlpha = 1; }
         if (hiddenB()) return;
-        if (run < 0) { PG.marker(ctx, X(ub), Y(vb), 6.5, sh == null ? 2 : sh, col, C.ink, 1.8); PG.text(ctx, `best ${pct(vb)}`, Math.max(b.l + 34, Math.min(b.r - 34, X(ub))), (free ? Y(vb) - b.t > 22 : Y(vb) - Y(ref) > (Y(ref) - b.t < 14 ? 44 : 26)) ? Y(vb) - 16 : Y(vb) + 20, { C, size: 11.5, bold: true, align: 'center', halo: true }); }
+        if (run < 0) { PG.marker(ctx, X(ub), Y(vb), 6.5, sh == null ? 2 : sh, col, C.ink, 1.8); if (ghosts.length) PG.text(ctx, `best ${pct(vb)}`, X(ub) - 15, Y(vb) + 13, { C, size: 11.5, bold: true, align: 'right', halo: true }); else PG.text(ctx, `best ${pct(vb)}`, Math.max(b.l + 34, Math.min(b.r - 34, X(ub))), (free ? Y(vb) - b.t > 22 : Y(vb) - Y(ref) > (Y(ref) - b.t < 14 ? 44 : 26)) ? Y(vb) - 16 : Y(vb) + 20, { C, size: 11.5, bold: true, align: 'center', halo: true }); }
         else { let m = 0; for (let k = 1; k <= kk; k++) if (tr[k][i] > tr[m][i]) m = k; PG.marker(ctx, X(m / KS), Y(tr[m][i]), 5, 2, C.surface, col, 2); PG.marker(ctx, X(kk / KS), Y(tr[kk][i]), 5.5, 0, col, C.ink, 1.6); }
       });
       if (hiddenB()) PG.text(ctx, 'starts after your guess', (b.l + b.r) / 2, (b.t + b.b) / 2, { C, size: 12, align: 'center', color: C.ink2 });
@@ -618,6 +691,10 @@
       if (guessing() && !shownC()) { PG.text(ctx, 'shown after your guess', (b.l + b.r) / 2, (b.t + b.b) / 2, { C, size: 12, align: 'center', color: C.ink2 }); return; }
       line(ctx, [[X(0), Y(0)], [X(1), Y(1)]], C.ink2, 1.2, [4, 4]); PG.text(ctx, 'if TPR = FPR', X(0.42), Y(0.28), { C, size: 11, color: C.ink2, halo: true });
       for (let i = 1; i < 200; i++) { const v = A.ppv(i / 200, P.tp, P.fp); if (isFinite(v)) p.push([X(i / 200), Y(v)]); }
+      others().forEach(z => {      // other error rates: their curve; the same error rates: their points on this one
+        const f = v => A.ppv(v, z.q.tp, z.q.fp), newC = z.q.tp !== P.tp || z.q.fp !== P.fp, q = []; if (newC) { for (let i = 1; i < 200; i++) q.push([X(i / 200), Y(f(i / 200))]); line(ctx, q, C.slate, 1.6, [2, 3]); nrTag(ctx, C, z.i, X(0.1) + 4, Math.max(b.t + 26, Y(f(0.1)) - 9)); }
+        [z.q.qa, z.q.qb].forEach((v, j) => { PG.marker(ctx, X(v), Y(f(v)), 4.5, j, C.surface, gcol(C, 'AB'[j]), 1.8); if (!newC) nrTag(ctx, C, z.i, X(v) + 11, Y(f(v)) + 10); });
+      });
       if (p.length) line(ctx, p, C.rose, 2.6); else PG.text(ctx, 'nobody approved: 0/0', X(0.5), Y(0.5), { C, size: 12, align: 'center', color: C.warn, halo: true });
       [['A', P.qa], ['B', P.qb]].forEach(([g, pi], j) => { const v = A.ppv(pi, P.tp, P.fp); if (!isFinite(v)) return; line(ctx, [[X(pi), Y(0)], [X(pi), Y(v)], [X(0), Y(v)]], gcol(C, g), 1.4, [3, 3]); const on = sel && sel.kind === 'pi' && sel.id === g; PG.marker(ctx, X(pi), Y(v), on ? 7.5 : 6, j, gcol(C, g), on ? C.ink : C.surface, on ? 2.4 : 1.5); });
       if (sel && sel.kind === 'pi' && sel.id === 'at') { const v = A.ppv(sel.p, P.tp, P.fp); if (isFinite(v)) PG.marker(ctx, X(sel.p), Y(v), 4.5, 0, C.rose, C.ink, 1.6); }
@@ -896,12 +973,19 @@
 
     /* ---------- link ---------- */
     function save() {
+      matchScen(); const sn = scNow();
       const d = (v, def) => (v === def ? null : v), S = A.SCEN[st.sc], m = !own(), n = (v, def) => (Math.abs(v - def) < 1e-9 ? null : +v.toFixed(4));
       api.save({ p: d(st.back || st.part, 'A'), s: detOn() && Math.abs(st.s - 0.55) > 1e-9 ? +st.s.toPrecision(6) : null, mx: d(st.mx, 'classic'), sc: d(st.sc, 'sec'), pa: m ? n(st.pa, S.A.base) : null, pb: m ? n(st.pb, S.B.base) : null, da: m ? n(st.da, S.A.d) : null, db: m ? n(st.db, S.B.d) : null, sh: m ? n(st.sh, S.B.share) : null,
-        lk: st.lk ? null : 0, ta: m ? n(st.ta, 0.5) : +st.ta.toPrecision(12), tb: st.lk ? null : +st.tb.toPrecision(12), cr: d(st.cr, 'odds'), qa: d(st.qa, 0.2), qb: d(st.qb, 0.8), tp: d(st.tp, 0.8), fp: d(st.fp, 0.2), sd: d(st.sd, 1), d: m ? null : st.d, ga: m ? null : d(st.ga, 0), gb: m ? null : d(st.gb, 1) });
+        lk: st.lk ? null : 0, ta: m ? n(st.ta, 0.5) : +st.ta.toPrecision(12), tb: st.lk ? null : +st.tb.toPrecision(12), cr: d(st.cr, 'odds'), qa: d(st.qa, 0.2), qb: d(st.qb, 0.8), tp: d(st.tp, 0.8), fp: d(st.fp, 0.2), sd: d(st.sd, 1), d: m ? null : st.d, ga: m ? null : d(st.ga, 0), gb: m ? null : d(st.gb, 1), sn: st.scn, sv: sn && st.sv >= 0 ? sn.variants[st.sv].key : null });
+      paintScen();
     }
 
     /* ---------- start ---------- */
+    scBar = PG.scenarios(body, {
+      list: A.SCENARIOS, state: () => ({ key: st.scn, v: st.sv }), pick: applyScen, leave: leaveScen, compare: () => 'Show the rates of all versions below each other', onCompare: compareAll,
+      free: ['Every setting is yours. Or pick a scenario: it sets up one question about two made-up groups, with three or four versions to compare.', 'The first three move thresholds (Part A), the next five look for the best rule (Part B), the last two show why not everything can be equal (Part C).'],
+      changed: 'You changed a setting. The versions above are still there: click one to go back to it.'
+    });
     const wantD = st.d; st.d = 'made';
     syncA(); syncPart(); open(); if (wantD === 'made') save();
     if (wantD === 'own') { const m = PG.data.recall('fairness'); if (!(m && m.text && useTable(m, null, true))) { extMsg = 'Your own table is not part of the link and was not remembered in this browser, so the lab opened the made-up loan case.'; paintSrc(); } }
@@ -909,13 +993,15 @@
     const offR = PG.onResize(L.stage, () => drawAll()), offT = PG.onTheme(() => { drawAll(); insp.refresh(); });
 
     api.about(`<h2>How to use this lab</h2>
-<ul><li><b>Part A, thresholds.</b> Drag the threshold line. Both groups face the same threshold until you choose <i>One per group</i>. The boxes on the right are the confusion matrices, the bars compare the rates, the receiver operating characteristic (ROC) curves show every threshold at once. <i>Sweep</i> moves the threshold from high to low and draws both curves.</li>
+<ul><li><b>Scenarios.</b> The bar at the top holds ten ready-made questions, each with three or four versions. Click a version to load its settings, or <i>Compare all</i> to see the rates of every version on one board. In the plots, the hollow marks with a number belong to the other versions. <i>Tutorial</i> opens the lesson about it. In Free play every setting is yours.</li>
+<li><b>Part A, thresholds.</b> Drag the threshold line. Both groups face the same threshold until you choose <i>One per group</i>. The boxes on the right are the confusion matrices, the bars compare the rates, the receiver operating characteristic (ROC) curves show every threshold at once. <i>Sweep</i> moves the threshold from high to low and draws both curves.</li>
 <li><b>Part B, criteria.</b> Choose what must be equal, or click a row of the table. The lab finds the most accurate rule that keeps it equal. <i>Search</i> walks through the candidates. The green region of the ROC plane is what both groups can reach.</li>
 <li><b>Part C, why not all at once.</b> Both groups have the same error rates. Slide the base rates and watch the precision. <i>Draw</i> adds made-up people one by one.</li>
 <li><b>Detective.</b> One person has a score. The table shows what each rule of Part B decides if that person is in group A, and if they are in group B. Drag the score, or press <i>Walk</i>.</li>
 ${HAS_DATA ? '<li><b>Your data (Parts A and B).</b> A comma-separated values (CSV) table with an outcome (0 or 1), a score and a group column. It is read in your browser and never uploaded.</li>' : ''}</ul>
 <h2>Things to try</h2>
-<ul><li>Part A: at the shared threshold 0.5, press <i>Equal TPR</i>. The false positive rate of group B jumps from 23.8% to 48.6%. Then press <i>Equal FPR</i>: overall accuracy rises to 83.7%, and 48.6% of group B’s applicants who would repay are denied.</li>
+<ul><li>Scenario “A small group”: press <i>Compare all</i>. The overall accuracy rises from 83% to 89% while B’s falls from 83% to 76%. An average can look better and better for a group that is treated worse.</li>
+<li>Part A: at the shared threshold 0.5, press <i>Equal TPR</i>. The false positive rate of group B jumps from 23.8% to 48.6%. Then press <i>Equal FPR</i>: overall accuracy rises to 83.7%, and 48.6% of group B’s applicants who would repay are denied.</li>
 <li>Part A: slide the separation d of group B up to 2.5, the value of group A. At 0.5 the gaps in the true and false positive rates shrink to about 1 point. Better information does what no threshold could.</li>
 <li>Part B: compare the rows of the table. The best threshold per group is the most accurate rule and has the largest gap in the true positive rate, about 40 points. Equalized odds costs 8 to 9 points of accuracy, and group A’s accuracy pays for it.</li>
 <li>Part B: choose the source with the same score curves. One threshold now satisfies equalized odds and equal opportunity for free. Demographic parity does not come free: the true positive rates end up about 30 points apart.</li>

@@ -334,3 +334,89 @@ out.push({x: D.x, y: D.y, knn: A.trainSteps(A.fit(D.x, D.y, {method: 'knn', k: 5
     close(rid["half"], b, 1e-6, "ridge halfway through gradient descent")
     assert r[-1]["knn"] is None, "k-NN has nothing to train"
     assert r[-1]["bad"]["total"] == 300 and not r[-1]["bad"]["reached"], "degree 9: gradient descent runs out of steps"
+
+
+SCN = """const G = Array.from({length: 101}, (_, i) => -1 + i / 50), S = {};
+A.SCENARIOS.filter(s => WHICH.includes(s.key)).forEach(s => { S[s.key] = {}; s.variants.forEach((v, i) => { S[s.key][v.key] = [0, ...Array.from({length: 12}, (_, k) => k + 1)].map(seed => {
+  const o = A.scenarioSet(s, i); if (seed) o.seed = seed; const D = A.dataOf(o), h = A.hpOf(o), m = A.fit(D.x, D.y, A.fitPar(h)), T = A.testOf(o.d, o.noise);
+  const b = o.panel === 'bv' ? A.bvMean(A.biasVariance(o.d, h, {n: o.n, noise: o.noise, R: 50, seed: o.seed, grid: G})) : null;
+  return {train: A.mse(m, D.x, D.y), test: A.mse(m, T.x, T.y), slope: m.beta ? m.beta[0] / m.sd[0] : null, nz: m.nonzero, big: m.beta ? Math.max(...m.beta.map(Math.abs)) : 0, w: m.weights && m.weights.length ? Array.from(m.weights) : null, bv: b, at0: m.predict(0), at1: m.predict(1), last: m.predict(Math.max(...D.x)), max: Math.max(...D.x), leaves: m.leaves ? m.leaves.length : 0, thr: m.root ? m.root.threshold : null, lev: m.lev ? m.lev.map((v, i) => [v, D.x[i]]).sort((a, b) => b[0] - a[0])[0][1] : null}; }); }); }); out = S;"""
+
+
+def _scn(js, *which):
+    S = js(f"const WHICH = {list(which)!r}; {SCN}")
+    med = lambda k, v, f: float(np.median([q[f] for q in S[k][v]]))
+    own = lambda k, v, f: S[k][v][0][f]
+    return S, med, own
+
+
+def test_scenario_degree_and_penalty(js):
+    S, med, own = _scn(js, "degree", "shrink")
+    for g in (med, own):
+        assert g("degree", "one", "train") > 0.1 and g("degree", "one", "test") > 0.1
+        assert g("degree", "good", "test") < 0.08
+        assert g("degree", "wild", "train") < g("degree", "good", "train") < g("degree", "one", "train")
+        assert g("degree", "wild", "test") > 3 * g("degree", "good", "test")
+        assert g("shrink", "none", "big") > 100 and g("shrink", "ridge", "big") < 2 and g("shrink", "lasso", "nz") <= 5
+        assert max(g("shrink", "ridge", "test"), g("shrink", "lasso", "test")) < 0.5 * g("shrink", "none", "test")
+    for a, b in zip(S["degree"]["wild"], S["degree"]["good"]):
+        assert a["test"] > b["test"] and a["train"] < b["train"]
+    assert all(q["nz"] == 12 for q in S["shrink"]["ridge"]) and all(q["nz"] <= 5 for q in S["shrink"]["lasso"])
+
+
+def test_scenario_outliers_and_lonely_point(js):
+    S, med, own = _scn(js, "outlier", "lonely")
+    for a, b in zip(S["outlier"]["ols"], S["outlier"]["huber"]):
+        assert a["test"] > b["test"] and abs(b["slope"] - 0.7) < abs(a["slope"] - 0.7) + 0.06
+        assert max(b["w"][-2:]) < 0.5 and min(b["w"][:-2]) > max(b["w"][-2:]), "the two outliers count least"
+    better = 0
+    for a, b, c in zip(S["lonely"]["ols"], S["lonely"]["huber"], S["lonely"]["loose"]):
+        assert a["lev"] == 0.95, "the lonely point has the highest leverage"
+        assert a["slope"] < 0.7 and b["slope"] > a["slope"] and b["w"][-1] < 1
+        assert abs(c["slope"] - a["slope"]) < abs(c["slope"] - b["slope"]), "ε = 3 moves the line back toward least squares"
+        better += b["test"] < a["test"]
+    assert better >= 11 and own("lonely", "huber", "test") < own("lonely", "ols", "test")
+
+
+def test_scenario_jump_and_beyond_the_data(js):
+    S, med, own = _scn(js, "jump", "extra")
+    for g in (med, own):
+        assert g("jump", "tree", "test") < g("jump", "knn", "test") < g("jump", "poly", "test")
+        assert g("extra", "line", "test") < 0.02 < g("extra", "tree", "test") and g("extra", "poly", "test") > 3
+        assert max(g("extra", v, "train") for v in ("line", "poly", "tree")) < 0.02
+    assert all(q["leaves"] == 2 and 0 < q["thr"] < 0.25 for q in S["jump"]["tree"])
+    assert all(q["at1"] == q["last"] for q in S["extra"]["tree"]), "a tree repeats its last step"
+    assert all(q["max"] <= 0.2 for v in S["extra"].values() for q in v)
+    q = [S["extra"][v][0] for v in ("line", "poly", "tree")]
+    assert max(p["at0"] for p in q) - min(p["at0"] for p in q) < 0.15 and abs(q[1]["at1"]) > 1.75, "agree among the points, leaves the chart"
+
+
+def test_scenario_bias_variance_and_more_points(js):
+    S, med, own = _scn(js, "split", "more")
+    tot = lambda b: b["noise"] + b["bias2"] + b["var"]
+    for a, b, c in zip(*(S["split"][v] for v in ("one", "mid", "many"))):
+        a, b, c = a["bv"], b["bv"], c["bv"]
+        assert a["bias2"] < 0.1 * a["var"] and b["var"] < 0.6 * a["var"] and c["bias2"] > 1.5 * c["var"]
+        assert a["bias2"] < b["bias2"] < c["bias2"] and tot(b) < min(tot(a), tot(c))
+    for g in (med, own):
+        assert g("more", "few", "test") > 5 > 0.3 > g("more", "mid", "test") > g("more", "many", "test")
+        assert g("more", "few", "train") < g("more", "mid", "train") <= g("more", "many", "train") + 0.003
+        assert abs(g("more", "many", "test") - 0.04) < 0.01 and abs(g("more", "many", "train") - 0.04) < 0.01, "both close to the noise 0.2²"
+    for a, b, c in zip(*(S["more"][v] for v in ("few", "mid", "many"))):
+        assert a["bv"]["var"] > b["bv"]["var"] > c["bv"]["var"]
+
+
+def test_points_only_up_to_x(js):
+    """hi < 1 rescales the inputs to [-1, hi] and leaves the noise draws alone; hi = 1 or none is the old data."""
+    r = js("""const o = {n: 40, noise: 0.2, seed: 5}, a = A.makeData('sine', o), b = A.makeData('sine', Object.assign({hi: 0.2}, o)), c = A.makeData('sine', Object.assign({hi: 1}, o));
+out = {a, b, c, f: b.x.map(x => A.trueF('sine', x)), fa: a.x.map(x => A.trueF('sine', x)), lev: JSON.stringify(A.makeData('leverage', o)) === JSON.stringify(A.makeData('leverage', Object.assign({hi: 0.2}, o)))};""")
+    assert r["a"] == r["c"] and r["lev"]
+    xa, xb = np.array(r["a"]["x"]), np.array(r["b"]["x"])
+    assert np.allclose(xb, -1 + 1.2 * (xa + 1) / 2) and xb.max() <= 0.2
+    assert np.allclose(np.array(r["b"]["y"]) - r["f"], np.array(r["a"]["y"]) - r["fa"])
+
+
+def test_bias_variance_mean_against_numpy(js):
+    r = js("""const G = [-0.5, 0, 0.5], h = Object.assign({}, A.HP, {method: 'knn', k: 5}), b = A.biasVariance('sine', h, {n: 30, noise: 0.2, R: 50, seed: 2, grid: G}); out = {P: b.preds, f: G.map(x => A.trueF('sine', x)), m: A.bvMean(b)};""")
+    P, f = np.array(r["P"]), np.array(r["f"])
+    assert abs(r["m"]["bias2"] - np.mean((P.mean(0) - f) ** 2)) < 1e-12 and abs(r["m"]["var"] - P.var(0).mean()) < 1e-12 and abs(r["m"]["noise"] - 0.04) < 1e-12

@@ -7,7 +7,8 @@
    Part C, DP-SGD: logistic regression trained plain (A) and privately (B) on the same batches; per-example gradients, the
      ε of a Rényi accountant after each step, and a loss-threshold membership test on both models.
    Modes (link parameter mx): Classic; Inside the math (block diagram with Replay); Guess first.
-   Parts B and C open on a finished run, Part A after 100 releases. */
+   Parts B and C open on a finished run, Part A after 100 releases (or fewer, when a run is set to stop earlier: k).
+   Scenarios (sn, sv) are ready-made settings for Parts A and C, kept in privacy-algo.js. */
 (function () {
   'use strict';
   const A = window.PGA.privacy, L7 = A.L, esc = PG.esc, F = PG.fmt, T = PG.tex.n;
@@ -17,8 +18,8 @@
     ['guess', 'Guess first', 'Make a guess, then the lab runs and shows whether you were right.']
   ];
   const EPS = [0.1, 0.2, 0.3, 0.5, 0.7, 1, 1.5, 2, 3, 4, 5, 7, 10], SIG = [0, 0.5, 0.7, 1, 1.5, 2, 3, 4, 6, 8];
-  const QS = [0.05, 0.1, 0.15, 0.2, 0.3, 0.5, 1], CS = [0.1, 0.2, 0.3, 0.5, 0.7, 1, 1.5, 2], NS = [100, 200, 400, 800];
-  const KMAX = 1000, KOPEN = 100, ROUNDS = 40, TC = A.SET.T, EV = 5;
+  const QS = [0.05, 0.1, 0.15, 0.2, 0.3, 0.5, 1], CS = [0.1, 0.2, 0.3, 0.5, 0.7, 1, 1.5, 2], NS = [100, 200, 400, 800], KS = [1, 2, 3, 5, 10, 20, 50, 100, 200, 500, 1000];
+  const KMAX = 1000, KOPEN = A.KOPEN, ROUNDS = 40, TC = A.SET.T, EV = 5;
   const CLC = ['orange', 'teal', 'gold', 'green'];
   const C0 = n => `var(--p-${n})`, int = v => Math.round(v).toLocaleString('en-US');
   const pct = (v, d) => (isFinite(v) ? (100 * v).toFixed(d == null ? 0 : d) + '%' : '–');
@@ -40,10 +41,18 @@
       + '.pg-note.pv-n2{min-height:2.9em}.pg-note.pv-n3{min-height:4.4em}.pg-note.pv-n4{min-height:5.8em}'
       + '.pv-warn{border-left:4px solid var(--p-rose);padding-left:.6em}'
       + '.pv-lab .pg-runinfo{flex-basis:100%;min-height:1.5em}'
+      + '.pg-stage.pv-stage.pv-sc{grid-template-rows:auto minmax(0,1.2fr) minmax(0,1fr)}.pg-stage.pv-stage.pv-sc.pv-a{grid-template-rows:auto 6.6em minmax(0,1.5fr) minmax(0,1fr)}'
+      + '.pv-board{grid-column:1/-1;order:-2;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:.45em .6em .5em}@media (min-width:761px){.pg-lab.pg-grow.pg-stick .pg-stage.pv-sc{position:relative;top:auto;height:calc(var(--pg-h) + 13.5em)}}'
+      + '.pv-hd{display:grid;gap:.8em;padding:0 .5em 0 calc(.5em + 5px);font:600 .8em/1.25 var(--ui);color:var(--ink-2);margin-bottom:.3em;min-height:2.5em;align-items:end}.pv-hd b{color:var(--ink)}'
+      + '.pv-bv{all:unset;box-sizing:border-box;cursor:pointer;display:grid;gap:.8em;align-items:center;width:100%;height:3.1em;padding:0 .5em;border-left:5px solid var(--c);border-radius:6px;font:600 .8em/1.25 var(--ui);color:var(--ink)}.pv-bv+.pv-bv{margin-top:.2em}.pv-bv:hover{background:color-mix(in srgb,var(--c) 9%,var(--surface))}.pv-bv.on{background:color-mix(in srgb,var(--c) 15%,var(--surface));box-shadow:inset 0 0 0 1.5px var(--c)}.pv-bv:focus-visible{outline:2px solid var(--p-blue);outline-offset:1px}'
+      + '.pv-hd,.pv-bv{grid-template-columns:minmax(0,9.6em) minmax(0,1fr) minmax(0,14em)}.pv-c .pv-hd,.pv-c .pv-bv{grid-template-columns:minmax(0,9.6em) minmax(0,1fr) minmax(0,1fr) 5.2em}'
+      + '.pv-bv small{display:block;font:500 .95em/1.25 var(--ui);color:var(--ink-2)}.pv-bv svg{display:block;width:100%;height:2.7em}.pv-bv .wt{color:var(--ink-2);font-weight:500}'
+      + '.pv-me{display:grid;grid-template-columns:minmax(0,1fr) 3.1em;gap:.5em;align-items:center}.pv-me>i{position:relative;height:1.35em;border-radius:.4em;background:var(--sunk);overflow:hidden}.pv-me>i>s{position:absolute;inset:0 auto 0 0;box-sizing:border-box;border:1.5px solid var(--k);border-radius:.4em;background:color-mix(in srgb,var(--k) 42%,var(--surface))}.pv-me.ha>i>s{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--k) 55%,var(--surface)) 0 3px,var(--surface) 3px 7px)}.pv-me>i>u{position:absolute;top:0;bottom:0;width:0;border-left:2.5px dotted var(--ink)}.pv-me>b{font-variant-numeric:tabular-nums}'
       + '.pv-guess{min-height:19em}.pv-guess .pg-guess{padding:.4em}.pv-verdict{text-align:center;margin:.3em 0 0;min-height:4.4em}'
       + '.pv-guess .btn:disabled{opacity:.5;cursor:default}.pv-guess .btn[aria-pressed=true]{opacity:1;background:color-mix(in srgb,var(--c) 18%,var(--surface));font-weight:700}'
       + '.pv-verdict b.ok{color:var(--good)}.pv-verdict b.no{color:var(--warn)}'
-      + '@media (max-width:760px){.pv-bar>span{flex-basis:100%}.pg-stage.pv-stage,.pg-stage.pv-stage.pv-a,.pg-stage.pv-mix{grid-template-columns:minmax(0,1fr);grid-template-rows:auto}.pg-stage.pv-stage>.pg-cv,.pg-stage.pv-mix>.pg-cv{min-height:0;height:82vw}'
+      + '@media (max-width:760px){.pg-stage.pv-stage.pv-sc,.pg-stage.pv-stage.pv-sc.pv-a{grid-template-rows:auto}.pv-hd{display:block;min-height:3.9em;padding-left:.2em}.pv-hd>*{display:block}.pv-bv,.pv-c .pv-bv{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);height:6.2em;gap:.1em .7em;align-content:center}.pv-c .pv-bv{height:5.2em}.pv-c .pv-bv>:first-child{grid-area:1/1}.pv-c .pv-bv>.re{grid-area:1/2}.pv-c .pv-bv>.pv-me:nth-child(2){grid-area:2/1}.pv-c .pv-bv>.pv-me:nth-child(3){grid-area:2/2}.pv-c .pv-hd>:last-child{display:none}.pv-a .pv-bv svg{grid-column:1/-1}.pv-a .pv-bv>:nth-child(2){grid-column:1/-1;grid-row:2}.pv-bv>.re{text-align:right}'
+      + '.pv-bar>span{flex-basis:100%}.pg-stage.pv-stage,.pg-stage.pv-stage.pv-a,.pg-stage.pv-mix{grid-template-columns:minmax(0,1fr);grid-template-rows:auto}.pg-stage.pv-stage>.pg-cv,.pg-stage.pv-mix>.pg-cv{min-height:0;height:82vw}'
       + '.pg-stage.pv-stage>.pg-cv.pv-strip,.pg-stage.pv-mix>.pg-cv.pv-strip{height:10.4em}.pg-stage.pv-mix>.pg-dpanel{min-height:19.5em}.pv-guess{min-height:27em}.pv-verdict{min-height:9em}}';
     document.head.appendChild(s);
   }
@@ -55,12 +64,14 @@
     const near = (v, list, d) => { const x = num(v, -1e9, 1e9, d); return list.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a)); };
     const st = {
       part: ['A', 'B', 'C'].includes(Q.p) ? Q.p : 'A', mx: MIXES.some(m => m[0] === Q.mx) ? Q.mx : 'classic',
-      eps: near(Q.e, EPS, 1), dA: whole(Q.d, 2, 8, 5), who: whole(Q.who, 0, A.PEOPLE.length - 1, 0), real: Q.in !== '0', sa: whole(Q.sa, 1, 999, 4),
+      eps: near(Q.e, EPS, 1), dA: whole(Q.d, 2, 8, 5), who: whole(Q.who, 0, A.PEOPLE.length - 1, 0), real: Q.in !== '0', sa: whole(Q.sa, 1, 999, 4), kn: near(Q.k, KS, KMAX),
       h: Math.round(num(Q.h, 0, 1, 1) * 10) / 10, ea: near(Q.ea, A.STEPS, 1), eb: near(Q.eb, A.STEPS, 100), wa: Q.wa !== '0', wb: Q.wb !== '0', sh: Q.sh === 'A' ? 'A' : 'B', cur: Q.cv === 'acc' ? 'acc' : 'gap',
       n: near(Q.n, NS, A.SET.n), q: near(Q.q, QS, A.SET.q), sg: near(Q.sg, SIG, A.SET.sigma), C: near(Q.C, CS, A.SET.C), dC: whole(Q.dc, 3, 8, 4), sc: whole(Q.sc, 1, 999, 1), mv: Q.mv === 'loss' ? 'loss' : 'roc',
+      scn: null, sv: -1, shown: {},   // the scenario, its version (-1: settings changed by hand) and the versions seen so far
       rev: -1, guess: null, gObj: null, scored: false, score: { A: [0, 0], B: [0, 0], C: [0, 0] }, gq: { A: 0, B: 0, C: 0 }
     };
-    let dead = false, playT = 0, replayT = 0;
+    { const s0 = A.scenario(Q.sn); if (s0 && s0.part === st.part) { st.scn = s0.key; st.sv = s0.variants.findIndex(v => v.key === Q.sv); } }
+    let scBar = null, dead = false, playT = 0, replayT = 0;
     let U = null, Z = null, RA = null, k = KOPEN;                       // Part A: uniforms, normal quantiles, releases, releases shown
     let S = null, FA = null, FB = null, rd = ROUNDS, planeC = null;     // Part B: setup, the two runs, round shown, cached loss grid
     let D = null, P = null, K = null, t = TC, evC = {}, luck = 0, luckN = 0;   // Part C: data, runs, accountant, step shown, cached results
@@ -77,14 +88,16 @@
 
     /* Part A */
     const gRunA = PG.ui.group(L.rail, 'Run · release again and again', { run: true });
-    const capA = () => (st.mx === 'guess' ? 100 : KMAX);
+    const capA = () => (st.mx === 'guess' ? 100 : st.kn), openA = () => Math.min(KOPEN, capA());
     const runA = PG.runner(gRunA, { playLabel: 'Release', speeds: [['Slow', 0.1], ['Normal', 1], ['Fast', 6]], speed: 1,
-      step: guard(() => { if (k >= capA()) k = 0; k++; return k < capA(); }), reset: () => { k = 0; }, toEnd: guard(() => { k = st.mx === 'guess' || k < 100 ? 100 : KMAX; }),
+      step: guard(() => { if (k >= capA()) k = 0; k++; return k < capA(); }), reset: () => { k = 0; }, toEnd: guard(() => { k = k < openA() ? openA() : capA(); }),
       draw: () => { refreshA(); if (st.mx === 'guess' && k >= 100) reveal(); }, visible: vis });
     const metA = PG.ui.metrics(gRunA, ['Releases k', 'Budget k·ε', 'Noise left A', 'Noise left B']);
     const gEps = PG.ui.group(L.rail, 'Privacy budget per release');
-    sl(gEps, 'Epsilon ε', EPS, st.eps, v => { st.eps = v; changedA(); }, null, true);
-    PG.ui.slider(gEps, { label: 'Delta δ (Gaussian only)', min: 2, max: 8, value: st.dA, fmt: dTxt, onInput: v => { st.dA = v; changedA(); } });
+    const ctl = {};   // the controls a scenario sets, by link key
+    ctl.e = sl(gEps, 'Epsilon ε', EPS, st.eps, v => { st.eps = v; changedA(); }, null, true);
+    ctl.d = PG.ui.slider(gEps, { label: 'Delta δ (Gaussian only)', min: 2, max: 8, value: st.dA, fmt: dTxt, onInput: v => { st.dA = v; changedA(); } });
+    ctl.k = sl(gEps, 'Stop after releases', KS, st.kn, v => { st.kn = v; k = openA(); changedA(); }, int);
     const noteE = PG.ui.note(gEps, '', 'pv-n2');
     const gA = PG.ui.group(L.rail, 'Laplace noise', { ab: 'A', color: 'blue' }), noteA = PG.ui.note(gA, '', 'pv-n2');
     const gB = PG.ui.group(L.rail, 'Gaussian noise', { ab: 'B', color: 'purple' }), noteB = PG.ui.note(gB, '', 'pv-n2');
@@ -122,13 +135,13 @@
     const metC = PG.ui.metrics(gRunC, ['ε spent (B)', 'Attack edge A', 'Attack edge B', 'By luck']);
     const gCA = PG.ui.group(L.rail, 'Plain training', { ab: 'A', color: 'blue' }), noteCA = PG.ui.note(gCA, '', 'pv-n2');
     const gCB = PG.ui.group(L.rail, 'Private training', { ab: 'B', color: 'purple' });
-    sl(gCB, 'Noise multiplier σ', SIG, st.sg, v => { st.sg = v; changedC(); });
-    sl(gCB, 'Clipping length C', CS, st.C, v => { st.C = v; changedC(); });
+    ctl.sg = sl(gCB, 'Noise multiplier σ', SIG, st.sg, v => { st.sg = v; changedC(); });
+    ctl.C = sl(gCB, 'Clipping length C', CS, st.C, v => { st.C = v; changedC(); });
     const noteCB = PG.ui.note(gCB, '', 'pv-n2');
     const gCS = PG.ui.group(L.rail, 'Data and accounting');
-    sl(gCS, 'Made-up people in training n', NS, st.n, v => { st.n = v; dataC(); changedC(); });
-    sl(gCS, 'Sampling rate q', QS, st.q, v => { st.q = v; changedC(); });
-    PG.ui.slider(gCS, { label: 'Delta δ', min: 3, max: 8, value: st.dC, fmt: dTxt, onChange: v => { st.dC = v; changedC(); } });
+    ctl.n = sl(gCS, 'Made-up people in training n', NS, st.n, v => { st.n = v; dataC(); changedC(); });
+    ctl.q = sl(gCS, 'Sampling rate q', QS, st.q, v => { st.q = v; changedC(); });
+    ctl.dc = PG.ui.slider(gCS, { label: 'Delta δ', min: 3, max: 8, value: st.dC, fmt: dTxt, onChange: v => { st.dC = v; changedC(); } });
     PG.ui.buttons(gCS, [{ label: 'New people', title: 'Draw other made-up people and train both models again', onClick: () => { st.sc = st.sc % 999 + 1; dataC(); changedC(); } }]);
     PG.ui.note(gCS, 'ε is an upper bound for one run. Tuning on private data costs budget too.', 'pv-n2');
 
@@ -193,7 +206,7 @@
     const refresh = () => ({ A: refreshA, B: refreshB, C: refreshC }[st.part])();
     function ensure() { if (st.part === 'A' && !RA) { seedA(); buildA(); } if (st.part === 'B' && !FA) buildB(); if (st.part === 'C' && !P) { dataC(); buildC(); } }
     const toStart = () => { if (st.part === 'A') k = 0; else if (st.part === 'B') rd = 0; else t = 0; };
-    const toOpen = () => { if (st.part === 'A') k = KOPEN; else if (st.part === 'B') rd = ROUNDS; else t = TC; };
+    const toOpen = () => { if (st.part === 'A') k = openA(); else if (st.part === 'B') rd = ROUNDS; else t = TC; };
     const finished = () => (st.part === 'A' ? k >= 100 : st.part === 'B' ? rd >= ROUNDS : t >= TC);
 
     /* ---------- part and mode ---------- */
@@ -208,7 +221,61 @@
       syncPart(); buildStage(); insp.pin(null); save(); refresh(); paintDiag();
     }
 
+    /* ---------- scenarios: ready-made settings with a few versions; the board keeps the result of every version seen ---------- */
+    const curS = () => (st.scn ? A.scenario(st.scn) : null), sid = (s, i) => [s.key, i, s.part === 'A' ? st.sa : st.sc].join(':'), RES = {}, SK = { e: 'eps', d: 'dA', who: 'who', k: 'kn', n: 'n', q: 'q', sg: 'sg', C: 'C', dc: 'dC', mv: 'mv' };
+    const resOf = (s, i) => RES[sid(s, i)] || (RES[sid(s, i)] = A.scenarioResult(s, i, { sa: st.sa, sc: st.sc }));
+    const params = () => ({ p: st.part, e: st.eps, d: st.dA, who: st.who, in: st.real ? 1 : 0, k: st.kn, n: st.n, q: st.q, sg: st.sg, C: st.C, dc: st.dC });
+    function resText(s, i) {
+      if (st.mx === 'guess') return 'guess first'; if (!st.shown[s.key + i]) return 'not run yet';
+      const r = resOf(s, i); if (r.part === 'A') return s.key !== 'many' ? `noise ±${F(r.mech === 'gauss' ? r.sd : r.left, r.left < 10 ? 2 : 1)}` : `±${F(r.left, r.left < 10 ? 2 : 1)}, max ${r.limit > 0.995 ? '~100%' : pct(r.limit)}`;
+      return s.key === 'attack' ? `edge ${F(r.edge, 2)}` : s.key === 'clip' || s.key === 'people' ? `${pct(r.acc)} right` : `${pct(r.acc)}, ε ${eTxt(r.eps)}`;
+    }
+    // a small picture of the published number (or of the average of k): with Ana filled, without Ana dashed
+    function bells(r) {
+      const x0 = r.mech === 'gauss' ? -9.5 : -0.5, x1 = 11 - x0, W = 400, H = 40, f = (x, c) => (r.mech === 'gauss' ? A.density('gauss', r.scale, x, c) : A.meanDensity(r.scale, r.k, x, c)), top = f(6, 6) * 1.08;
+      const cur = c => { const p = []; for (let i = 0; i <= 200; i++) p.push(x0 + (x1 - x0) * i / 200); p.push(c); p.sort((a, b) => a - b); return p.map(x => `${(W * (x - x0) / (x1 - x0)).toFixed(1)},${(H - 1 - (H - 3) * f(x, c) / top).toFixed(1)}`).join(' '); };
+      return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><polygon points="0,${H} ${cur(6)} ${W},${H}" fill="var(--p-teal)" fill-opacity=".22"/><polyline points="${cur(6)}" fill="none" stroke="var(--p-teal)" stroke-width="2" vector-effect="non-scaling-stroke"/><polyline points="${cur(5)}" fill="none" stroke="var(--p-orange)" stroke-width="2" stroke-dasharray="6 4" vector-effect="non-scaling-stroke"/></svg>`;
+    }
+    const meter = (v, max, tick, color, txt, cls) => `<span class="pv-me ${cls || ''}" style="--k:${C0(color)}"><i><s style="width:${Math.min(100, 100 * v / max)}%"></s><u style="left:${Math.min(99, 100 * tick / max)}%"></u></i><b>${txt}</b></span>`;
+    function boardRow(s, v, i) {
+      const on = st.shown[s.key + i], wt = '<span class="wt">Click to see this version.</span>'; let h = wt + (s.part === 'A' ? '<span></span>' : '<span></span><span></span>');
+      if (on) {
+        const r = resOf(s, i);
+        if (r.part === 'A') h = `${bells(r)}<span class="re"><b>noise ±${F(r.mech === 'gauss' ? r.sd : r.left, 2)}${r.k > 1 && r.mech === 'lap' ? ' in the average' : ''}</b><small>${r.mech === 'gauss' ? `Laplace: ±${F(Math.SQRT2 / r.eps, 2)}` : `attacker ${sure(r.sure)} sure${r.limit > 0.999 ? '' : `, limit ${sure(r.limit)}`}`}</small></span>`;
+        else h = meter(r.acc, 1, r.plain.acc, 'teal', pct(r.acc)) + meter(r.edge, 0.6, chance(A.scenarioSet(s, i).n), 'rose', F(r.edge, 2), 'ha') + `<span class="re">ε ${eTxt(r.eps)}</span>`;
+      }
+      return `<button type="button" class="pv-bv${i === st.sv ? ' on' : ''}" data-sv="${i}" style="--c:${C0(PG.SCN_COL[i])}"><span>${esc(v.name)}</span>${h}</button>`;
+    }
+    const LUCK = {}, chance = n => LUCK[n] || (LUCK[n] = A.chanceAdv(n, A.SET.m, 120, 1));   // the attacker's edge by luck alone
+    const board = document.createElement('div'); board.className = 'pv-board'; board.hidden = true;
+    // Guess first hides the board: it would give the answer away
+    function paintBoard() {
+      const s = curS(), on = !!s && st.mx !== 'guess'; board.hidden = !on; L.stage.classList.toggle('pv-sc', on); if (!on) return;
+      board.classList.toggle('pv-c', s.part === 'C');
+      const hd = s.part === 'A' ? `<b>${s.mech === 'gauss' ? 'One release of B' : 'All versions'}</b><span>${s.mech === 'gauss' ? 'Teal: with Ana. Orange, dashed: without Ana.' : 'The published number, or the average. Teal: with Ana. Dashed: without.'}</span><span>${s.mech === 'gauss' ? 'Standard deviation' : 'Laplace noise (A)'}</span>`
+        : '<b>Private model (B)</b><span>Right on new people. Dots: plain training.</span><span>The attacker’s edge. Dots: by luck.</span><span>Budget</span>';
+      const h = `<div class="pv-hd">${hd}</div>` + s.variants.map((v, i) => boardRow(s, v, i)).join(''); if (board.dataset.h !== h) { board.innerHTML = h; board.dataset.h = h; }
+    }
+    board.addEventListener('click', e => { const b = e.target.closest('[data-sv]'); if (b) applyScen(st.scn, +b.dataset.sv); });
+    function paintScen() { const s = curS(); if (s && st.sv >= 0 && st.mx !== 'guess') st.shown[s.key + st.sv] = 1; if (scBar) { scBar.paint(); if (s) scBar.results(i => resText(s, i)); } paintBoard(); }
+    function applyScen(key, i) {
+      const s = A.scenario(key); if (!s) return; const o = A.scenarioSet(s, i);
+      stopAll(); Object.keys(SK).forEach(q => { if (o[q] != null) { st[SK[q]] = o[q]; if (ctl[q]) ctl[q].set(o[q], true); } }); if (s.part === 'A') st.real = true;
+      st.scn = key; st.sv = i; const same = st.part === s.part && cv.length; st.part = s.part;
+      if (s.part === 'A') { if (!U) seedA(); buildA(); selWho.set(String(st.who), true); segReal.set('in', true); } else { if (!D || D.n !== st.n) dataC(); buildC(); }
+      if (same && st.mx !== 'guess') { toOpen(); st.rev = -1; if (segMv) segMv.set(st.mv, true); insp.pin(null); save(); refresh(); paintDiag(); } else enter();
+    }
+    function leaveScen() { st.scn = null; st.sv = -1; save(); drawAll(); }
+    // which version do the settings match? Another part ends the scenario
+    function matchScen() {
+      const s = curS(); if (!s) return;
+      const m = PG.matchScenario(s, params(), { set: A.scenarioSet, keys: A.scenarioKeys(s), data: ['p'], cur: st.sv });
+      if (m == null) { st.scn = null; st.sv = -1; } else st.sv = m;
+    }
+    function compareAll() { const s = curS(); if (!s) return; if (st.mx === 'guess') setMix('classic'); s.variants.forEach((_, i) => { st.shown[s.key + i] = 1; }); if (st.sv < 0) applyScen(st.scn, 0); else paintScen(); }
+
     /* ---------- stage ---------- */
+    let segMv = null;
     let cv = [], diag = null, offs = [];
     const DEFS = {
       A: [['The made-up table', 'pv-wide pv-strip', drawTable], ['Laplace releases', '', () => drawDist(1, 'A')], ['Gaussian releases', '', () => drawDist(2, 'B')], ['The attacker’s average', '', drawAvg], ['Noise and budget against the number of releases', '', drawBud]],
@@ -219,10 +286,11 @@
       offs.forEach(f => f()); offs = [];
       [...L.stage.children].forEach(c => c.remove());
       L.stage.className = 'pg-stage ' + (st.mx === 'classic' ? 'pv-stage' : 'pv-mix') + (st.part === 'A' ? ' pv-a' : '');
+      L.stage.appendChild(board); paintBoard();
       cv = DEFS[st.part].map(d => PG.canvas(L.stage, { label: d[0], cls: d[1] }));
-      const sw = (c, val, opts, on) => PG.ui.seg(c.wrap, { label: '', value: val, options: opts, onChange: on }).el.classList.add('pv-sw');
+      const sw = (c, val, opts, on) => { const g = PG.ui.seg(c.wrap, { label: '', value: val, options: opts, onChange: on }); g.el.classList.add('pv-sw'); return g; };
       if (st.part === 'B') sw(cv[3], st.cur, [['gap', 'Loss'], ['acc', 'Accuracy']], v => { st.cur = v; save(); drawAll(); insp.refresh(); });
-      if (st.part === 'C') sw(cv[1], st.mv, [['roc', 'Curve'], ['loss', 'Losses']], v => { st.mv = v; save(); insp.pin(null); drawAll(); });
+      segMv = null; if (st.part === 'C') segMv = sw(cv[1], st.mv, [['roc', 'Curve'], ['loss', 'Losses']], v => { st.mv = v; save(); insp.pin(null); drawAll(); });
       diag = null;
       if (st.mx !== 'classic') {
         diag = PG.dpanel(L.stage, { onBox: id => onBox(id), onHover: id => { if (st.mx === 'pipe') insp.hover(id && id.startsWith('pv') ? { kind: 'box', id: id.slice(2) } : null); } });
@@ -241,6 +309,7 @@
     const axes = (ctx, C, b) => line(ctx, [[b.l, b.t], [b.l, b.b], [b.r, b.b]], C.line, 1);
     const tw = (ctx, C, s, size) => { ctx.font = `600 ${size}px ${C.font}`; return ctx.measureText(s).width; };
     function hatch(ctx, x, y, w, h, color) { if (w <= 0 || h <= 0) return; ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip(); ctx.strokeStyle = color; ctx.lineWidth = 1; ctx.beginPath(); for (let u = x - h; u < x + w; u += 5) { ctx.moveTo(u, y + h); ctx.lineTo(u + h, y); } ctx.stroke(); ctx.restore(); }
+    const rbox = (ctx, x, y, w, h, r) => { const q = Math.max(0, Math.min(r, w / 2, h / 2)); ctx.beginPath(); ctx.moveTo(x + q, y); ctx.arcTo(x + w, y, x + w, y + h, q); ctx.arcTo(x + w, y + h, x, y + h, q); ctx.arcTo(x, y + h, x, y, q); ctx.arcTo(x, y, x + w, y, q); ctx.closePath(); };
     const niceStep = r => { const p = Math.pow(10, Math.floor(Math.log10(r))); return [1, 2, 5, 10].map(m => m * p).find(s => r / s <= 1.0001) || 10 * p; };
     function mark(ctx, x, y, r, sh, fill, stroke, lw) { if (sh < 3) { PG.marker(ctx, x, y, r, sh, fill, stroke, lw); return; } ctx.beginPath(); ctx.moveTo(x, y - r * 1.25); ctx.lineTo(x + r * 1.25, y); ctx.lineTo(x, y + r * 1.25); ctx.lineTo(x - r * 1.25, y); ctx.closePath(); if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 1.4; ctx.stroke(); } }
     const star = (ctx, x, y, r, fill, stroke) => { ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.45 : r; ctx[i ? 'lineTo' : 'moveTo'](x + q * Math.cos(a), y + q * Math.sin(a)); } ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); ctx.strokeStyle = stroke; ctx.lineWidth = 1.2; ctx.stroke(); };
@@ -256,7 +325,7 @@
       A.PEOPLE.forEach((p, i) => {
         const x = 8 + (i % per) * cw, y = top + Math.floor(i / per) * (chh + 5), me = i === st.who, on = me || (sel && sel.kind === 'per' && sel.i === i), gone = me && !st.real;
         ctx.fillStyle = p[1] ? PG.rgba(C.slate, 0.2) : C.surface; ctx.strokeStyle = me ? C.ink : C.line; ctx.lineWidth = me ? 2.4 : on ? 2 : 1;
-        ctx.save(); if (gone) { ctx.setLineDash([4, 3]); ctx.fillStyle = C.surface; } ctx.beginPath(); ctx.rect(x + 2, y, cw - 4, chh); ctx.fill(); ctx.stroke(); ctx.restore();
+        ctx.save(); if (gone) { ctx.setLineDash([4, 3]); ctx.fillStyle = C.surface; } rbox(ctx, x + 2, y, cw - 4, chh, 6); ctx.fill(); ctx.stroke(); ctx.restore();
         PG.text(ctx, p[0], low ? x + 9 : x + cw / 2, y + chh * (low ? 0.53 : 0.32), { C, size: 12, bold: me, align: low ? 'left' : 'center', color: gone ? C.ink2 : C.ink });
         PG.text(ctx, gone ? (low || cw < 56 ? 'out' : 'left out') : p[1] ? 'yes' : 'no', low ? x + cw - 9 : x + cw / 2, y + chh * (low ? 0.53 : 0.72), { C, size: 12, bold: !!p[1], align: low ? 'right' : 'center', color: p[1] && !gone ? C.ink : C.ink2 });
         cells.push([x, y, cw, chh, i]);
@@ -388,7 +457,7 @@
         const y = top + i * rh, bh = Math.min(22, rh * 0.66), yb = y + (rh - bh) / 2, wd = mx * n / Math.max(...S.sizes), w1 = wd * S.ones[i] / n, col = C[CLC[i]], on = sel && sel.kind === 'cl' && sel.i === i;
         if (on) { ctx.fillStyle = PG.rgba(C.ink, 0.07); ctx.fillRect(3, y + 1, w - 6, rh - 2); }
         mark(ctx, 18, y + rh / 2, 8.5, i, col); PG.text(ctx, String(i + 1), 18, y + rh / 2 + (i === 2 ? 1.5 : 0.5), { C, size: 11, bold: true, align: 'center', color: C.surface });
-        ctx.fillStyle = PG.rgba(col, 0.75); ctx.fillRect(bx, yb, w1, bh); hatch(ctx, bx + w1, yb, wd - w1, bh, col); ctx.strokeStyle = col; ctx.lineWidth = on ? 2.4 : 1.2; ctx.strokeRect(bx, yb, wd, bh);
+        ctx.save(); rbox(ctx, bx, yb, wd, bh, 5); ctx.clip(); ctx.fillStyle = PG.rgba(col, 0.75); ctx.fillRect(bx, yb, w1, bh); hatch(ctx, bx + w1, yb, wd - w1, bh, col); ctx.restore(); ctx.strokeStyle = col; ctx.lineWidth = on ? 2.4 : 1.2; rbox(ctx, bx, yb, wd, bh, 5); ctx.stroke();
         PG.text(ctx, `${n}`, bx + wd + 6, y + rh / 2, { C, size: 11.5, bold: true });
         PG.text(ctx, `${pct(R.lam[i])} · ${H.alone ? F(H.alone[i], 2) : '–'}`, w - 10, y + rh / 2, { C, size: 12, mono: true, align: 'right' }); rects.push([0, y, w, rh, { kind: 'cl', id: 'cl' + i, i }]);
       });
@@ -418,7 +487,7 @@
     const gradsNow = () => { const i = Math.max(0, t - 1); if (!gradC || gradC.P !== P || gradC.i !== i) gradC = { P, i, G: A.gradsAt(D, P.B, i), z: P.B.noise[i] }; return gradC; };
     function drawGrads() {
       const { c, ctx, w, h, C } = start(0), q = gradsNow(), sel = insp.active(), bw = Math.min(98, w * 0.3), pw = w - bw - 6, hit = [];
-      const R = 1.32, s = Math.min(pw / (2 * R * 0.94), (h - 58) / (2 * R * 0.92)), ox = pw * 0.44, oy = 48 + (h - 56) / 2, X = x => ox + x * s, Y = y => oy - y * s;
+      const R = Math.max(1.32, 1.1 * st.C), s = Math.min(pw / (2 * R * 0.94), (h - 58) / (2 * R * 0.92)), ox = pw * 0.44, oy = 48 + (h - 56) / 2, X = x => ox + x * s, Y = y => oy - y * s;
       PG.text(ctx, w > 300 ? `Step ${q.i + 1} of run B: one arrow per person` : `Run B, step ${q.i + 1}`, 9, 14, { C, size: 12, bold: true });
       let lx = 9; [[C.teal, 'kept', []], [C.orange, 'cut to C', []]].forEach(([col, n]) => { line(ctx, [[lx, 32], [lx + 16, 32]], col, 2.4); PG.text(ctx, n, lx + 20, 32, { C, size: 11, color: C.ink2 }); lx += 32 + tw(ctx, C, n, 11); }); if (w > 300) { line(ctx, [[lx, 32], [lx + 16, 32]], C.slate, 1.4, [2, 3]); PG.text(ctx, 'before', lx + 20, 32, { C, size: 11, color: C.ink2 }); }
       ctx.save(); ctx.beginPath(); ctx.rect(2, 42, pw - 2, h - 44); ctx.clip();
@@ -467,7 +536,7 @@
     function drawAcc() {
       const g = xySeries(2, { xmax: TC, y0: 0.4, y1: 1.02, ticks: [0.4, 0.6, 0.8, 1], fmt: v => pct(v), xname: 'steps', title: 'Share classified correctly', kind: 'st' }), { ctx, C, X, Y, b, w } = g, s = evalSteps();
       PG.text(ctx, w > 300 ? 'thick: new people · thin: training people' : 'thick: new people', 9, 33, { C, size: 11, color: C.ink2 }); line(ctx, [[b.l, Y(0.5)], [b.r, Y(0.5)]], C.ink2, 1, [2, 4]); PG.text(ctx, 'coin flip', b.r - 2, Y(0.5) + 8, { C, size: 11, align: 'right', color: C.ink2 });
-      [['B', C.purple, D11, 1], ['A', C.blue, [], 0]].forEach(([k2, col, dash, sh]) => { ['mem', 'non'].forEach(m => { const p = s.map(i => [X(i), Y(evalC(i)[k2].E[m].acc)]); line(ctx, p, col, m === 'non' ? 3 : 1.2, dash); const q = p[p.length - 1]; mark(ctx, q[0], q[1], m === 'non' ? 5 : 3.2, sh, m === 'non' ? col : C.surface, m === 'non' ? C.surface : col, 1.4); }); });
+      [['B', C.purple, D11, 1], ['A', C.blue, [], 0]].forEach(([k2, col, dash, sh]) => { ['mem', 'non'].forEach(m => { const p = s.map(i => [X(i), Y(evalC(i)[k2].E[m].acc)]); line(ctx, p, col, m === 'non' ? 3 : 1.6, dash); const q = p[p.length - 1]; mark(ctx, q[0], q[1], m === 'non' ? 5 : 3.2, sh, m === 'non' ? col : C.surface, m === 'non' ? C.surface : col, 1.4); }); });
       cursorT(ctx, C, b, X); const e = evalC(t);
       g.c.el.setAttribute('aria-label', `Accuracy over the training steps. At step ${t}: plain ${pct(e.A.E.mem.acc)} on training people and ${pct(e.A.E.non.acc)} on new people; private ${pct(e.B.E.mem.acc)} and ${pct(e.B.E.non.acc)}. Arrow keys move along the steps.`);
     }
@@ -704,23 +773,32 @@
 
     /* ---------- link ---------- */
     function save() {
-      const S0 = A.SET, df = (v, d) => (v === d ? null : v);
-      api.save({ p: df(st.part, 'A'), mx: df(st.mx, 'classic'), e: df(st.eps, 1), d: df(st.dA, 5), who: df(st.who, 0), in: st.real ? null : 0, sa: df(st.sa, 4),
+      matchScen(); const S0 = A.SET, df = (v, d) => (v === d ? null : v), sc = curS();
+      api.save({ p: df(st.part, 'A'), mx: df(st.mx, 'classic'), e: df(st.eps, 1), d: df(st.dA, 5), who: df(st.who, 0), in: st.real ? null : 0, sa: df(st.sa, 4), k: df(st.kn, KMAX),
         h: df(st.h, 1), ea: df(st.ea, 1), eb: df(st.eb, 100), wa: st.wa ? null : 0, wb: st.wb ? null : 0, sh: df(st.sh, 'B'), cv: df(st.cur, 'gap'),
-        n: df(st.n, S0.n), q: df(st.q, S0.q), sg: df(st.sg, S0.sigma), C: df(st.C, S0.C), dc: df(st.dC, 4), sc: df(st.sc, 1), mv: df(st.mv, 'roc') });
+        n: df(st.n, S0.n), q: df(st.q, S0.q), sg: df(st.sg, S0.sigma), C: df(st.C, S0.C), dc: df(st.dC, 4), sc: df(st.sc, 1), mv: df(st.mv, 'roc'), sn: st.scn, sv: sc && st.sv >= 0 ? sc.variants[st.sv].key : null });
+      paintScen();
     }
 
     /* ---------- start ---------- */
+    scBar = PG.scenarios(body, {
+      list: A.SCENARIOS, state: () => ({ key: st.scn, v: st.sv }), pick: applyScen, leave: leaveScen, compare: () => 'Show the results of all versions below each other', onCompare: compareAll,
+      free: ['Every setting is yours. Or pick a scenario: it sets up one question about privacy, with three or four versions to compare.', 'The first four publish a count (Part A), the last four train a model (Part C). For federated training, open the Federated learning lab.'],
+      changed: 'You changed a setting. The versions above are still there: click one to go back to it.'
+    });
     enter();
     const offR = PG.onResize(L.stage, () => drawAll()), offT = PG.onTheme(() => drawAll());
     void noteLeak;
 
     api.about(`<h2>How to use this lab</h2>
-<ul><li><b>Part A, noise and the budget.</b> Choose ε and press <i>Release</i>. Each release adds fresh noise to the same count, once for the table with one person and once for the table without. Click any output to see how much more likely it is under one table. Below, an attacker averages the releases while the budget adds up.</li>
+<ul><li><b>Scenarios.</b> The bar at the top holds eight ready-made questions, each with three or four versions. Click a version to load its settings, or <i>Compare all</i> to see every result on one board. <i>Tutorial</i> opens the lesson about it. Free play gives you all settings.</li>
+<li><b>Part A, noise and the budget.</b> Choose ε and press <i>Release</i>. Each release adds fresh noise to the same count, once for the table with one person and once for the table without. Click any output to see how much more likely it is under one table. Below, an attacker averages the releases while the budget adds up.</li>
 <li><b>Part B, federated averaging (FedAvg).</b> Set how different the clients are and how many local steps runs A and B take, then press <i>Train</i>. Click a record on the map to see what its gradient gives away. For more clients, other methods, traffic and secure sums, open the <a href="#play-federated">Federated learning lab</a>.</li>
 <li><b>Part C, private training.</b> Run A trains plainly, run B with differentially private stochastic gradient descent (DP-SGD): clip each person’s gradient, add noise. Read the accuracy, the budget ε, and how well an attacker can tell who was in the training data.</li></ul>
 <h2>Things to try</h2>
-<ul><li>Part A: halve ε. Both kinds of noise get larger, and Laplace noise exactly doubles.</li>
+<ul><li>Scenario “Ask again and again”: press <i>New random numbers</i> a few times. After 10 answers the attacker is sometimes wrong, after 100 almost never.</li>
+<li>Scenario “Where to clip?”: choose <i>C = 0.2</i>, then set σ to 4. ε falls to 3.0, and the model gets worse.</li>
+<li>Part A: halve ε. Both kinds of noise get larger, and Laplace noise exactly doubles.</li>
 <li>Part A: click far to the right in both plots. The Laplace ratio stops at e<sup>ε</sup>; the Gaussian ratio keeps growing.</li>
 <li>Part A: choose Ben, who answered no. Both curves coincide, yet the noise stays the same: it covers the worst case.</li>
 <li>Part B: at h = 1, compare 1 and 100 local steps. The client drift is 0.18 against 2.62, and the loss of run B stays 0.029 above pooled training. At h = 0, 100 steps cost almost nothing.</li>
@@ -740,6 +818,6 @@
 <li>R. Shokri, M. Stronati, C. Song, V. Shmatikov, <a href="https://arxiv.org/abs/1610.05820">Membership inference attacks against machine learning models</a>, IEEE Symposium on Security and Privacy 2017.</li>
 <li>S. Yeom, I. Giacomelli, M. Fredrikson, S. Jha, Privacy risk in machine learning: analyzing the connection to overfitting, IEEE Computer Security Foundations Symposium 2018 (the loss-threshold attack).</li></ul>`);
 
-    return { destroy() { dead = true; body.classList.remove('pv-lab'); stopAll(); offR(); offT(); offs.forEach(f => f()); insp.destroy(); modeBar.destroy(); } };
+    return { destroy() { dead = true; body.classList.remove('pv-lab'); stopAll(); offR(); offT(); offs.forEach(f => f()); insp.destroy(); scBar.remove(); modeBar.destroy(); } };
   });
 })();

@@ -378,5 +378,124 @@ A small model trained on a small text repeats what it has seen. A large model tr
     return { ids: beams[0].ids, score: beams[0].score, levels, path, finals: beams };
   }
 
-  return { CORPORA, MAX_TEXT, normalize, chunks, trainBPE, encode, mergeSeq, ngram, explainProb, prob, dist, perplexity, corpusSeq, rank, transform, sampleIndex, uniforms, generate, beam, pipeline, guessOptions };
+  /* ---------- two measures of a written text ---------- */
+  // true where a token ends a run of four tokens that came before (the same measure as in the Inside a GPT lab)
+  function repeatMarks(ids) {
+    const seen = new Set();
+    return ids.map((_, i) => { if (i < 3) return false; const k = ids.slice(i - 3, i + 1).join(), old = seen.has(k); seen.add(k); return old; });
+  }
+  const repeated = ids => (ids.length > 3 ? repeatMarks(ids).filter(Boolean).length / (ids.length - 3) : 0);
+  // the share of the letters of a text that lie in a run of L letters or more which stands in the training text, too
+  function copied(train, text, L) {
+    const m = new Uint8Array(text.length);
+    for (let i = 0; i + L <= text.length; i++) if (train.includes(text.slice(i, i + L))) m.fill(1, i, i + L);
+    return text.length ? m.reduce((s, v) => s + v, 0) / text.length : 0;
+  }
+  // the words written after the prompt, each with ok = "a word of the training text"; the last one may be unfinished and is left out
+  const knownWords = cs => new Set(chunks(cs.seq.slice(0, cs.split).map(cs.tok).join('')).map(w => w.trim()));
+  function writtenWords(known, prompt, written) {
+    const out = []; let at = 0;
+    chunks(prompt + written).forEach(c => { const w = c.trim(); at += c.length; if (at > prompt.length) out.push({ text: c.slice(-Math.min(c.length, at - prompt.length)), word: /[a-z]/.test(w), ok: known.has(w) }); });
+    return out.slice(0, -1);
+  }
+  const realShare = L => { const w = L.filter(x => x.word); return w.length ? w.filter(x => x.ok).length / w.length : 0; };
+
+  /* ---------- the ready-made scenarios (one source for the page, the tutorial and the tests) ----------
+     set / variants[].set = settings of the lab, named as in its link, on top of SCN_DEF: part, c = the text, j = merges,
+     s = the sentence to cut, u, n, sm, k, d = the model, p = the prompt, len, seed, e = the setting being edited, and for A and B
+     (a…, b…) m = method, b = beam width, t = temperature, k = top-k, p = top-p, mp = min-p, r = penalty. keys = the settings that
+     make a version, data = the ones that end the scenario when they change. res = the small number under each version.
+     Setting A is the same in all versions of a scenario; setting B is the one that differs.
+     Every claim is checked in tools/play_tests/test_language.py, for five random starts where setting B samples. */
+  const SCN_DEF = { part: 'dec', c: 'rhymes', j: 185, s: 'The mouse ran up the clock.', u: 'bpe', n: 2, sm: 'abs', k: 0.1, d: 0.75, p: 'this is the', len: 60, seed: 14, e: 'B',
+    am: 'greedy', ab: 3, at: 1, ak: 0, ap: 1, amp: 0, ar: 1, bm: 'sample', bb: 3, bt: 1, bk: 0, bp: 1, bmp: 0, br: 1 };
+  const SCENARIOS = [
+    { key: 'pieces', name: 'Letters or words', color: 'blue', notes: '11.1', res: 'tokens', keys: ['j'], data: ['c'], set: { part: 'tok' },
+      watch: 'The same rhymes, cut in three ways. Each merge glues the most frequent pair into one token. Look at the colored text, and at the chart: how long is the text, how long is the list of tokens?',
+      variants: [{ key: 'none', name: 'No merges', set: { j: 0 }, see: 'Every letter is a token. The list is tiny, but the text is very long.' },
+        { key: 'some', name: '50 merges', set: { j: 50 }, see: 'Frequent words such as “the”, “house” and “jack” are one token now. The text has become almost half as long.' },
+        { key: 'all', name: 'All 185 merges', set: { j: 185 }, see: 'Frequent words are one token, rare ones still fall into pieces. The text is less than a third as long, but the list is much longer.' }] },
+    { key: 'words', name: 'New words', color: 'teal', notes: '11.1', res: 'cut', keys: ['s'], data: ['c'], set: { part: 'tok' },
+      watch: 'The tokenizer has read only the rhymes. What does it do with a new sentence? Look at “Your sentence” at the bottom.',
+      variants: [{ key: 'known', name: 'Known words', set: { s: 'The mouse ran up the clock.' }, see: 'Words of the rhymes are one token each. Only the first “the” falls apart: at the start of a text it has no space in front.' },
+        { key: 'new', name: 'A new word', set: { s: 'The mouse was jumping over the clock.' }, see: 'The rhymes have no “jumping”. No problem: it is built from three known pieces.' },
+        { key: 'signs', name: 'New signs', set: { s: 'The mouse ate 25 apples.' }, see: 'The rhymes have no digits, so 2 and 5 are unknown (red). Pieces help with new words, not with new signs.' }] },
+    { key: 'order', name: 'How far back?', color: 'purple', notes: '11.7', res: 'pp', keys: ['n'], data: ['c'], set: { part: 'lm', u: 'char' },
+      watch: 'The model predicts the next letter from the last n − 1 letters. The number is the perplexity on hidden text: lower is better. In the chart, compare the two lines.',
+      variants: [{ key: 'short', name: 'Too short: n = 1', set: { n: 1 }, see: 'It looks at nothing, so it always expects the same letters. Both lines are high.' },
+        { key: 'good', name: 'Good: n = 2', set: { n: 2 }, see: 'One letter of memory. On the hidden text, this is the best of the four.' },
+        { key: 'long', name: 'Too long: n = 4', set: { n: 4 }, see: 'Almost perfect on the text it has read, worse on the hidden text. It has learned the rhymes by heart: this is overfitting.' }] },
+    { key: 'unseen', name: 'Never seen before', color: 'gold', notes: '11.7', res: 'pp', keys: ['sm', 'k', 'd'], data: ['c'], set: { part: 'lm' },
+      watch: 'Most pairs of tokens never occur in a small text. How much chance should they get? The number is the perplexity on hidden text. The selected token follows a token that it never followed before.',
+      variants: [{ key: 'little', name: 'Almost nothing', set: { sm: 'addk', k: 0.001 }, see: 'Add only 0.001 to every count. Each new pair is a huge surprise, and the hidden text is full of new pairs.' },
+        { key: 'much', name: 'Too much', set: { sm: 'addk', k: 1 }, see: 'Add 1 to every count. New pairs are fine now, but what the model did learn is almost washed out: look how flat the bars are.' },
+        { key: 'back', name: 'Ask shorter context', set: { sm: 'abs', d: 0.75 }, see: 'Discounting: take a little from every seen pair, and share it out by how frequent each token is. The best of the three.' }] },
+    { key: 'memory', name: 'Letter by letter', color: 'green', notes: '11.7', res: 'real', keys: ['n'], data: ['c', 'p'], set: { u: 'char', len: 120, am: 'sample', at: 0.5 },
+      watch: 'The model writes one letter at a time and looks back n − 1 letters. Read setting B. The number is the share of real words, words that occur in the rhymes.',
+      variants: [{ key: 'n1', name: 'n = 1', set: { n: 1 }, see: 'Frequent letters in any order. Hardly ever a word.' },
+        { key: 'n2', name: 'n = 2', set: { n: 2 }, see: 'Pairs of letters look right, so you can almost say it. Words are still rare.' },
+        { key: 'n3', name: 'n = 3', set: { n: 3 }, see: 'Short words appear. Longer ones start well and end wrong.' },
+        { key: 'n4', name: 'n = 4', set: { n: 4 }, see: 'Mostly real words, with a memory of three letters. But more than half of the text is copied from the rhymes, in runs of 8 letters or more.' }] },
+    { key: 'search', name: 'Look ahead', color: 'orange', notes: '11.9', res: 'score', keys: ['bm', 'bb'], data: ['c', 'p'], set: { len: 5, bm: 'beam', bb: 2 },
+      watch: 'Setting A is greedy: always the likeliest next token. Setting B is beam search: it keeps the best B texts alive. The number is the total score of its text. Closer to 0 is likelier.',
+      variants: [{ key: 'b1', name: 'Beam B = 1', set: { bb: 1 }, see: 'One text only: this is greedy again, and it writes the same.' },
+        { key: 'b2', name: 'Beam B = 2', set: { bb: 2 }, see: 'The second choice, “lay”, pays off later. B finds a likelier text than greedy. Follow the purple path.' },
+        { key: 'b8', name: 'Beam B = 8', set: { bb: 8 }, see: 'Four times the work of B = 2, and the same text. A wider search does not always find more.' }] },
+    { key: 'loop', name: 'Round in circles', color: 'rose', notes: '11.9', res: 'loop', keys: ['bm', 'bb', 'bt', 'bk', 'bp', 'bmp', 'br'], data: ['c', 'p'], set: {},
+      watch: 'Setting A is greedy, and it says the same thing again and again. Which setting B helps? The number is the share of B that repeats four tokens in a row.',
+      variants: [{ key: 'beam', name: 'Beam search', set: { bm: 'beam', bb: 5 }, see: 'No help. The likeliest text it finds is the same phrase again and again.' },
+        { key: 'penalty', name: 'A penalty', set: { bm: 'greedy', br: 1.5 }, see: 'Used tokens become less likely. That breaks the first rounds, but later almost every word is used, and it starts again.' },
+        { key: 'chance', name: 'Some chance', set: { bt: 0.8, bp: 0.9 }, see: 'Sampling with T = 0.8 and top-p 0.9. A little chance leads out of the circle, at the price of a broken word now and then.' }] },
+    { key: 'temp', name: 'Temperature', color: 'orange', notes: '11.9', res: 'real', keys: ['bm', 'bt', 'bk', 'bp', 'bmp', 'br'], data: ['c', 'p'], set: { am: 'sample', at: 0.5 },
+      watch: 'Setting A samples with T = 0.5. Setting B uses the same random numbers with another temperature T. The number is the share of real words in B.',
+      variants: [{ key: 'cold', name: 'Cold: T = 0.1', set: { bt: 0.1 }, see: 'Only real words, but the likeliest token nearly always wins. The text goes in circles.' },
+        { key: 'one', name: 'As learned: T = 1', set: { bt: 1 }, see: 'The chances as the model learned them. Livelier, but at least one word in ten is broken.' },
+        { key: 'hot', name: 'Hot: T = 2', set: { bt: 2 }, see: 'Unlikely tokens get a large share. More than 4 of 10 words do not exist.' }] },
+    { key: 'cuts', name: 'Cut the tail', color: 'purple', notes: '11.9', res: 'kept', keys: ['bm', 'bt', 'bk', 'bp', 'bmp', 'br'], data: ['c', 'p'], set: { p: 'this is the house that jack built. this is the', len: 40, am: 'sample' },
+      watch: 'Setting A may draw any of the 188 tokens. Setting B first cuts the unlikely ones. How many stay? Click tokens in B: after “the” many fit, after “house” only “that”.',
+      variants: [{ key: 'k', name: 'Top-k: k = 8', set: { bk: 8 }, see: 'Always eight. After “the” that is strict. After “house” it lets in seven that hardly ever follow.' },
+        { key: 'p', name: 'Top-p: p = 0.85', set: { bp: 0.85 }, see: 'Keep tokens until they hold 85% together. One is enough when the model is sure. It takes dozens when it is not.' },
+        { key: 'm', name: 'Min-p: 0.5', set: { bmp: 0.5 }, see: 'Keep what has at least half the chance of the best token. The limit moves with the best one, so a few stay at most.' },
+        { key: 'all', name: 'All, and a penalty', set: { br: 1.2, bk: 8, bp: 0.85, bmp: 0.5 }, see: 'Four tools in a row, as in the tutorial. In real use one cut is usually enough.' }] }
+  ];
+  const scenario = key => SCENARIOS.find(s => s.key === key) || null;
+  const scenarioSet = (s, i) => Object.assign({}, SCN_DEF, s.set, (s.variants[i] || s.variants[0]).set);
+  // the tokenizers and models of a ready-made text, trained once
+  const kept = new Map(), once = (key, f) => { if (!kept.has(key)) kept.set(key, f()); return kept.get(key); };
+  function scenarioModel(o) {
+    const bpe = once('b' + o.c, () => trainBPE(CORPORA.find(c => c.id === o.c).text, { maxMerges: 400 })), j = o.u === 'char' ? 0 : +o.j;
+    const cs = once(['c', o.c, j].join(), () => corpusSeq(bpe, j)), lm = once(['l', o.c, j, o.n].join(), () => ngram(cs.seq, +o.n, cs.V, cs.split));
+    return { bpe, cs, lm, sm: o.sm === 'addk' ? { type: 'addk', k: +o.k } : { type: 'abs', d: +o.d }, known: () => once(['w', o.c, j].join(), () => knownWords(cs)) };
+  }
+  // the hidden token that costs most when a new pair gets almost nothing; it is selected in all versions of “Never seen before”
+  function unseenPos(o) {
+    const m = scenarioModel(o), e = perplexity(m.lm, m.cs.seq, m.cs.split, m.cs.seq.length, { type: 'addk', k: 0.001 });
+    return m.cs.split + e.p.reduce((b, p, i) => (p < e.p[b] ? i : b), 0);
+  }
+  // the text that setting 'a' or 'b' of o writes: ids, with steps (greedy, sampling) or beam
+  function scenarioText(o, side) {
+    const m = scenarioModel(o), g = k => o[side + k], P = encode(m.cs.tk, o.p, m.cs.J).ids;
+    if (g('m') === 'beam') { const b = beam(m.lm, m.sm, P, +g('b'), +o.len); return { ids: b.ids, beam: b, score: b.score }; }
+    const r = generate(m.lm, m.sm, P, { method: g('m'), T: +g('t'), topk: +g('k'), topp: +g('p'), minp: +g('mp'), rep: +g('r') }, uniforms(+o.seed, +o.len), +o.len);
+    return { ids: r.ids, steps: r.steps, score: r.steps.reduce((s, x) => s + Math.log(x.praw), 0) };
+  }
+  // what a version shows, with the settings o of the version
+  function scenarioResult(s, o) {
+    const m = scenarioModel(o), cs = m.cs;
+    if (s.res === 'tokens') return { tokens: m.bpe.tokensAt[o.j], vocab: m.bpe.vsize[o.j], chars: m.bpe.nChars, first: m.bpe.chunks.slice(0, 7).flatMap((w, i) => m.bpe.segAt(m.bpe.order[i], o.j)) };
+    if (s.res === 'cut') { const e = encode(m.bpe, o.s, o.j, true); return { ids: e.ids, unknown: e.unknown }; }
+    if (s.res === 'pp') {
+      const pp = (a, b) => perplexity(m.lm, cs.seq, a, b, m.sm), h = pp(cs.split, cs.seq.length), r = { held: h.pp, train: pp(0, cs.split).pp };
+      if (s.key === 'unseen') { const i = unseenPos(o); Object.assign(r, { pos: i, ctx: cs.seq[i - 1], tok: cs.seq[i], p: h.p[i - cs.split], top: Math.max(...dist(m.lm, [cs.seq[i - 1]], m.sm)) }); }
+      return r;
+    }
+    const w = scenarioText(o, 'b'), text = w.ids.map(cs.tok).join('');
+    if (s.res === 'score') return { ids: w.ids, text, score: w.score };
+    if (s.res === 'loop') return { ids: w.ids, text, marks: repeatMarks(w.ids), share: repeated(w.ids) };
+    if (s.res === 'kept') { const k = w.steps.map(x => x.tr.nKeep); return { ids: w.ids, text, kept: k, lo: Math.min(...k), hi: Math.max(...k) }; }
+    const L = writtenWords(m.known(), normalize(o.p), text); return { ids: w.ids, text, words: L, share: realShare(L), repeat: repeated(w.ids) };
+  }
+
+  return { CORPORA, MAX_TEXT, normalize, chunks, trainBPE, encode, mergeSeq, ngram, explainProb, prob, dist, perplexity, corpusSeq, rank, transform, sampleIndex, uniforms, generate, beam, pipeline, guessOptions,
+    repeatMarks, repeated, copied, knownWords, writtenWords, realShare, SCN_DEF, SCENARIOS, scenario, scenarioSet, scenarioModel, scenarioText, scenarioResult, unseenPos };
 });

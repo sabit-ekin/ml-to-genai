@@ -1,5 +1,5 @@
 """Diffusion and generative lab (site/js/play/generative-algo.js) against closed forms, NumPy, SciPy and scikit-learn 1.4."""
-import warnings
+import json, os, subprocess, warnings
 import numpy as np
 from scipy.special import logsumexp
 from scipy.spatial.distance import cdist
@@ -331,3 +331,148 @@ out = {qs, finals: res.final, again: A.guessOptions(res.final, 17, 101, 0.5), fe
         assert D.min() >= 0.5, f"options are at least 0.5 apart on the ring: {D.min():.3f}"
     assert r["again"]["ids"] == r["qs"][1]["ids"], "the same seed gives the same question"
     assert len(r["few"]["ids"]) == 3 and r["few"]["ids"][r["few"]["answer"]] == 1, "with three particles there are three options"
+
+
+# ---------- the scenarios: what their texts say, for five random starts (the page opens seed 1) ----------
+SCN = """const FIVE = [1, 2, 3, 4, 5], pick = r => ({ E: r.E, copies: r.copies, off: r.off, inside: r.inside, modes: r.modes, ll: r.ll, miss: r.miss, far: r.far, len: r.len });
+const S = (key, i, seed) => { A.SCN_DEF.seed = seed; return A.scenarioResult(A.scenario(key), i); }, all = (key, n) => FIVE.map(q => Array.from({ length: n }, (_, i) => pick(S(key, i, q))));
+"""
+
+
+def table(js, key, n):
+    return js(SCN + f"out = all('{key}', {n});")
+
+
+def test_scenarios_are_well_formed(js):
+    r = js("out = { L: A.SCENARIOS, D: A.SCN_DEF, none: A.scenario('nope'), M: Object.keys(A.MEASURES), S: A.SCENARIOS.map(s => s.variants.map((_, i) => A.scenarioSet(s, i))) };")
+    assert len(r["L"]) == 9 and len({s["key"] for s in r["L"]}) == 9 and r["none"] is None and r["D"]["seed"] == 1
+    for s, sets in zip(r["L"], r["S"]):
+        assert 2 <= len(s["variants"]) <= 4 and len({v["key"] for v in s["variants"]}) == len(s["variants"]) and s["watch"] and all(v["see"] for v in s["variants"])
+        assert s["main"] in r["M"] and set(s["bars"]) <= set(r["M"]), s["key"]
+        assert len({repr(sorted(a.items())) for a in sets}) == len(sets), f"{s['key']}: all versions differ"
+        for a in sets:                       # the versions share the points and the start, and use only settings the lab has
+            assert set(a) == set(r["D"]) and all(a[k] == sets[0][k] for k in ("t", "n", "seed")), s["key"]
+
+
+def test_scenario_copy(js):
+    for tiny, fair, huge in table(js, "copy", 3):
+        assert 0.36 < tiny["copies"] < 0.45, "a tiny nudge: about 4 in 10 are near copies"
+        assert fair["copies"] < 0.05 and huge["copies"] < 0.02, "a fair and a huge nudge: few copies"
+        assert tiny["off"] < fair["off"] < huge["off"] and huge["off"] > 0.15, "the larger the nudge, the farther from the lines of the face"
+    # lesson 1 prints the scores of seed 1 only. The blur does not score worse for every start: with seed 4 it scores
+    # better than the fair nudge (0.031 against 0.037), so no text may say that it always does.
+    tiny, fair, huge = table(js, "copy", 3)[0]
+    assert huge["E"] > 1.9 * fair["E"] and abs(tiny["E"] - fair["E"]) < 0.002, "seed 1: the blur scores worst, and the tiny nudge scores almost as well as the fair one"
+    y = js("out = [1, 2, 3, 4, 5].map(q => { A.SCN_DEF.seed = q; const y = A.yardstick(A.scenarioSet(A.scenario('copy'), 1)); return y.copies; });")
+    f = [r[1]["copies"] for r in table(js, "copy", 3)]
+    assert all(a <= b + 1e-12 for a, b in zip(f, y)), f"no more near copies than fresh points of the true face: {f} vs {y}"
+
+
+def test_scenario_clouds(js):
+    T = table(js, "clouds", 3)
+    for one, three, eight in T:
+        assert one["inside"] < 0.12 and three["inside"] < 0.3 and one["inside"] < three["inside"] < eight["inside"]
+    assert T[0][2]["inside"] > 0.97, "with the start of the page nearly all points land in a group"
+    assert [round(r[2]["inside"], 2) for r in T].count(0.85) == 1 and sum(r[2]["inside"] < 0.95 for r in T) == 1, "one unlucky start in five: 85%"
+
+
+def test_clouds_against_sklearn_and_closed_form(js):
+    r = js("""const D = A.dataOf(A.scenarioSet(A.scenario('clouds'), 2)); out = { X: D.X, Y: D.Xe, F: Array.from({ length: 12 }, (_, k) => { const f = A.gmmFit(D.X, k + 1, 1); return { g: f.g, tr: f.ll, te: A.gmmLogLik(D.Xe, f.g) }; }) };""")
+    X, Y, one = np.array(r["X"]), np.array(r["Y"]), r["F"][0]["g"]
+    close(one["means"][0], X.mean(0), 1e-9, "one cloud: its center is the average of the points")
+    close(one["covs"][0], np.cov(X.T, bias=True) + 1e-6 * np.eye(2), 1e-9, "one cloud: its spread is that of the points")
+    for K in (1, 3, 8, 12):
+        g = r["F"][K - 1]["g"]
+        m = GaussianMixture(K, covariance_type="full")
+        m.weights_, m.means_, m.covariances_ = np.array(g["weights"]), np.array(g["means"]), np.array(g["covs"])
+        m.precisions_cholesky_ = np.array([np.linalg.cholesky(np.linalg.inv(c)) for c in m.covariances_])
+        close([r["F"][K - 1]["tr"], r["F"][K - 1]["te"]], [m.score(X), m.score(Y)], 1e-9, f"K = {K}: log-likelihood per point against scikit-learn")
+    te, tr = [f["te"] for f in r["F"]], [f["tr"] for f in r["F"]]
+    assert int(np.argmax(te)) + 1 == 8 and tr[11] > tr[7] and te[11] < te[7], "lesson 3: fresh points choose 8 clouds, training points want more"
+
+
+def test_scenario_collapse(js):
+    for fast, equal, judge in table(js, "collapse", 3):
+        assert fast["modes"] <= 3, f"the fast generator misses most groups: {fast['modes']}"
+        assert equal["modes"] > fast["modes"], "equal rates reach more groups"
+        assert judge["modes"] == 8, f"the fast discriminator reaches all groups: {judge['modes']}"
+
+
+def test_scenario_pull(js):
+    for weak, mid, strong in table(js, "pull", 3):
+        assert weak["miss"] < mid["miss"] < strong["miss"], "the stronger the pull, the more the copies miss"
+        assert weak["E"] > 1.8 * mid["E"] and weak["E"] > strong["E"], "the weak pull has the worst new points"
+
+
+def test_scenario_schedule(js):
+    for lin5, cos5, lin50 in table(js, "schedule", 3):
+        assert lin5["inside"] < 0.2 and cos5["inside"] > 0.5 and lin50["inside"] > 0.85
+        assert lin5["E"] > 3 * cos5["E"]
+
+
+def test_scenario_steps(js):
+    for one, five, ten, fifty in table(js, "steps", 4):
+        assert one["inside"] == 0 and one["E"] > 1, "one step: nobody reaches a group"
+        assert 0.5 < five["inside"] < 0.7 and 0.85 < ten["inside"] < 0.95 and abs(fifty["inside"] - ten["inside"]) < 0.05
+    r = js(SCN + "out = FIVE.map(q => { const x = S('steps', 0, q); return { G: x.G, X: A.dataOf(A.scenarioSet(A.scenario('steps'), 0)).X }; });")
+    for q in r:
+        d = np.linalg.norm(np.array(q["G"]) - np.array(q["X"]).mean(0), axis=1)
+        assert d.max() < 0.05, f"one step lands on the average of the training points: {d.max():.3f}"
+
+
+def test_scenario_fresh(js):
+    for ddpm, ddim in table(js, "fresh", 2):
+        assert 0.85 < ddpm["far"] < 0.97 and ddim["far"] == 0 and ddpm["len"] > 20 * ddim["len"]
+    r = js(SCN + "out = [0, 1].map(i => { const x = S('fresh', i, 1); return { P: x.run.path, Q: x.run2.path, G: x.G, G2: x.G2, far: x.far, len: x.len }; });")
+    for q, name in zip(r, ("DDPM", "DDIM")):
+        P, Q = np.array(q["P"]), np.array(q["Q"])
+        close(q["len"], np.linalg.norm(np.diff(P, axis=0), axis=2).sum(0).mean(), 1e-9, f"{name}: average length of a path")
+        close(q["far"], (np.linalg.norm(P[-1] - Q[-1], axis=1) > 0.25).mean(), 1e-12, f"{name}: share that lands elsewhere")
+        close(P[0], Q[0], 1e-15, f"{name}: both runs start at the same places")
+    close(r[1]["P"], r[1]["Q"], 1e-15, "DDIM: the second run is the same run")
+
+
+def test_scenario_heart(js):
+    for exact, soft, net in table(js, "heart", 3):
+        assert exact["copies"] > 0.2 and exact["inside"] > 0.95, "the exact formula: at least 1 in 5 is a near copy"
+        assert soft["copies"] < 0.05 and soft["inside"] > 0.85, "smoothed: hardly any copies, clear groups"
+        assert net["copies"] < 0.05 and net["inside"] < 0.5, "the small network: hardly any copies, more than half outside"
+
+
+def test_scenario_methods(js):
+    for gmm, gan, vae, diff in table(js, "methods", 4):
+        assert gmm["inside"] > 0.8 and diff["inside"] > 0.85 and vae["inside"] < 0.5 and gan["inside"] < 0.8
+        assert min(gmm["inside"], diff["inside"]) > max(gan["inside"], vae["inside"])
+        assert gan["modes"] == 8, f"the fakes reach all groups: {gan['modes']}"
+
+
+def test_measures_against_numpy(js):
+    r = js(SCN + """const s = A.scenario('copy'), set = A.scenarioSet(s, 1), D = A.dataOf(set), k = A.scenarioResult(s, 1), v = A.scenario('pull'), vs = A.scenarioSet(v, 1), VD = A.dataOf(vs), net = A.netOf(vs);
+for (let i = 0; i < 60; i++) A.trainOne(vs, VD, net);
+out = { X: D.X, Xe: D.Xe, dense: D.dense, G: k.G, m: pick(k), VX: VD.X, R: VD.X.map(x => net.decode(net.encode(x).mu)), miss: A.vaeMiss(net, VD.X) };""")
+    X, G, Xe = np.array(r["X"]), np.array(r["G"]), np.array(r["Xe"])
+    close(r["m"]["copies"], (cdist(G, X).min(1) < 0.01).mean(), 1e-12, "near copies")
+    close(r["m"]["off"], cdist(G, np.array(r["dense"])).min(1).mean(), 1e-12, "distance to the true shape")
+    close(r["m"]["E"], 2 * cdist(G, Xe).mean() - cdist(G, G).mean() - cdist(Xe, Xe).mean(), 1e-12, "energy distance")
+    close(r["miss"], np.linalg.norm(np.array(r["VX"]) - np.array(r["R"]), axis=1).mean(), 1e-12, "how far the copies miss")
+
+
+def test_more_judge_steps_help(js):
+    # "Things to try": the fast generator with five discriminator steps per round reaches more groups
+    r = js("""out = [1, 2, 3, 4, 5].map(q => [1, 5].map(kd => { const s = Object.assign(A.scenarioSet(A.scenario('collapse'), 0), { kd, seed: q }), D = A.dataOf(s), g = A.netOf(s); for (let i = 0; i < 1500; i++) A.trainOne(s, D, g); return A.measure(s, D, g).modes; }));""")
+    assert all(b > a + 2 for a, b in r), r
+
+
+def test_pack_and_unpack(js):
+    r = js("const P = A.target('ring', 200, 3).concat([[-6.48, 6.47], [-99, 99], [0, 0]]); out = { P, Q: A.unpack(A.pack(P)), n: A.pack(P).length };")
+    close(r["Q"], np.clip(r["P"], -6.48, 6.47), 0.00501, "packed points come back, rounded to 0.01")
+    assert r["n"] == 4 * len(r["P"])
+
+
+def test_saved_runs_of_the_tutorial(js):
+    # the pictures of the tutorial's long training runs: train them again and compare with the saved file
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    new = json.loads(subprocess.run(["node", os.path.join(root, "tools", "make_generative_runs.js"), "--print"], capture_output=True, text=True, check=True, timeout=120).stdout)
+    text = open(os.path.join(root, "site", "js", "play", "generative-runs.js"), encoding="utf-8").read()
+    old = json.loads(text[text.index("generativeRuns = ") + len("generativeRuns = "):].rstrip().rstrip(";"))
+    assert new == old, "generative-runs.js is out of date: node tools/make_generative_runs.js"

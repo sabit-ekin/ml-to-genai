@@ -273,3 +273,109 @@ def test_no_nan_at_slider_ends(js):
       for (const h of [0, 1]) for (const E of A.STEPS) {{ const q = A.fedRun(A.fedSetup(h), E, false, 40).hist[40]; [q.acc, q.gap, q.drift, q.dist].forEach(v => ok('fed', v)); }}
       out = bad;""")
     assert r == [], r
+
+
+# ---------- scenarios ----------
+def test_average_of_laplace_releases(js):
+    """The density of the average of k Laplace draws: against the characteristic function, and k = 1 against the plain density."""
+    x = np.linspace(-6, 9, 31)
+    for k, b in ((1, 2.0), (2, 2.0), (5, 5.0), (10, 10.0), (100, 2.0)):
+        got = np.array(js(f"out = {json.dumps(x.tolist())}.map(x => A.meanDensity({b}, {k}, x, 1.5))"))
+        assert np.all(np.isfinite(got))
+        if k == 1:
+            assert np.allclose(got, stats.laplace.pdf(x, 1.5, b), rtol=1e-12)
+            continue
+        hi = 60 * k / b if k == 2 else 40 * np.sqrt(k) / b
+        lim = 4000 * k / b if k == 2 else hi
+        t = np.linspace(0, lim, 400001)
+        phi = (1 + (b * t / k) ** 2) ** -k
+        ref = np.array([integrate.simpson(np.cos(t * (q - 1.5)) * phi, x=t) / np.pi for q in x])
+        assert np.allclose(got, ref, atol=2e-6), (k, np.abs(got - ref).max())
+
+
+def test_scenarios_are_complete(js):
+    r = js("out = A.SCENARIOS.map(s => ({ key: s.key, part: s.part, watch: s.watch, notes: s.notes, keys: A.scenarioKeys(s), v: s.variants.map((v, i) => ({ see: v.see, set: A.scenarioSet(s, i) })) }));")
+    assert 5 <= len(r) <= 10 and len({s["key"] for s in r}) == len(r)
+    KS = [1, 2, 3, 5, 10, 20, 50, 100, 200, 500, 1000]
+    lists = {"e": EPS, "sg": SIG, "k": KS, "C": [0.1, 0.2, 0.3, 0.5, 0.7, 1, 1.5, 2], "n": [100, 200, 400, 800], "q": [0.05, 0.1, 0.15, 0.2, 0.3, 0.5, 1]}
+    for s in r:
+        assert 2 <= len(s["v"]) <= 4 and s["watch"] and s["notes"] == "7.8", s["key"]
+        assert len({json.dumps([v["set"][k] for k in s["keys"]]) for v in s["v"]}) == len(s["v"]), f"{s['key']}: two versions with the same settings"
+        for v in s["v"]:
+            assert v["see"] and v["set"]["p"] == s["part"]
+            assert all(v["set"][k] in li for k, li in lists.items() if k in v["set"]), f"{s['key']}: a value that the slider does not have"
+
+
+def scen(js, part, seeds):
+    key = "sa" if part == "A" else "sc"
+    return js(f"""out = {{}}; A.SCENARIOS.filter(s => s.part === '{part}').forEach(s => {{ out[s.key] = {{}};
+      s.variants.forEach((v, i) => {{ out[s.key][v.key] = {json.dumps(seeds)}.map(q => {{ const r = A.scenarioResult(s, i, {{ {key}: q }}); if (r.eps === Infinity) r.eps = 1e99; return r; }}); }}); }});""")
+
+
+def test_scenarios_of_part_a(js):
+    r = scen(js, "A", [4, 1, 2, 3, 5])
+    one = lambda key, v, f: r[key][v][0][f]
+    # noise and the limit of an attacker are closed forms; one release always lands on the limit or on its mirror image
+    for key in ("eps", "many", "split"):
+        for v, L in r[key].items():
+            for q in L:
+                assert abs(q["left"] - np.sqrt(2 / q["k"]) / q["eps"]) < 1e-12 and abs(q["limit"] - expit(q["k"] * q["eps"])) < 1e-12
+                assert 1 - q["limit"] - 1e-12 <= q["sure"] <= q["limit"] + 1e-12, (key, v)
+    assert one("eps", "tiny", "sd") > 2 * 6 and round(one("eps", "one", "limit"), 2) == 0.73 and round(one("eps", "half", "limit"), 2) == 0.62
+    assert one("eps", "big", "limit") > 0.99 and one("eps", "big", "sd") < 0.3
+    assert [one("many", v, "spent") for v in ("k1", "k10", "k100")] == [0.5, 5, 50]
+    assert abs(one("many", "k1", "left") / one("many", "k10", "left") - 3.16) < 0.01
+    sure = np.array(js("const s = A.scenario('many'); out = Array.from({ length: 200 }, (_, i) => A.scenarioResult(s, 2, { sa: i + 1 }).sure)"))
+    print(f"        100 answers at ε = 0.5: over 95% sure in {np.mean(sure > 0.95):.0%} of 200 runs")
+    assert np.mean(sure > 0.95) > 0.9 and all(q["sure"] > 0.9 for q in r["many"]["k100"])      # the text says “in most runs”
+    assert all(abs(r["split"][v][0]["spent"] - 1) < 1e-12 for v in r["split"])
+    left = [one("split", v, "left") for v in ("s1", "s2", "s5", "s10")]
+    assert left == sorted(left) and abs(left[3] / left[0] - np.sqrt(10)) < 1e-9
+    s = [one("delta", v, "sd") for v in ("d2", "d5", "d8")]
+    assert 1.9 < s[1] / s[0] < 2.1 and 1.3 < s[2] / s[1] < 1.4
+    # the share of releases in the striped zones, where e^ε is broken, falls with δ
+    out = [stats.norm.sf(0.5 / q + q) + stats.norm.sf(q - 0.5 / q) for q in s]
+    print("        releases in the striped zones:", np.round(out, 7))
+    assert out[0] > 0.03 and out[1] < 1e-3 and out[2] < 1e-6
+    # lesson 5: ten different questions for one budget, Laplace against Gaussian noise
+    g = js("out = A.gaussSigma(1, 1e-5)") * np.sqrt(10)
+    assert g < np.sqrt(2) * 10 and js("out = A.gaussSigma(1, 1e-5)") > np.sqrt(2)
+
+
+def test_scenarios_of_part_c(js):
+    r = scen(js, "C", [1, 2, 3, 4, 5])
+    m = {k: {v: {f: np.array([q[f] for q in L]) for f in ("eps", "acc", "edge")} | {"pa": np.array([q["plain"]["acc"] for q in L]), "pe": np.array([q["plain"]["edge"] for q in L])} for v, L in d.items()} for k, d in r.items()}
+    for k, d in m.items():
+        print(f"        {k}:", {v: (np.round(q["acc"], 2).tolist(), np.round(q["edge"], 2).tolist()) for v, q in d.items()})
+    n = m["noise"]
+    assert n["n0"]["eps"][0] > 1e90 and np.round([n[v]["eps"][0] for v in ("n1", "n2", "n4")], 1).tolist() == [19.2, 6.8, 3.0]
+    assert np.all(np.abs(n["n0"]["acc"] - n["n0"]["pa"]) < 0.02)
+    for a, b in (("n0", "n1"), ("n1", "n2"), ("n2", "n4")):
+        assert np.all(n[a]["acc"] > n[b]["acc"] + 0.03) and np.all(n[a]["edge"] > n[b]["edge"])
+    assert np.all(n["n4"]["acc"] < 0.68)
+    c = m["clip"]
+    assert len({round(c[v]["eps"][0], 9) for v in c}) == 1
+    assert np.all(np.abs(c["c1"]["acc"] - 0.5) < 0.05) and np.all(c["c2"]["acc"] > c["c5"]["acc"]) and np.all(c["c5"]["acc"] > c["c20"]["acc"])
+    a = m["attack"]
+    assert np.all(np.abs(a["none"]["edge"] - a["none"]["pe"]) < 1e-9), "C = 2 cuts nothing and σ = 0 adds nothing: plain training"
+    assert np.all(np.abs(a["cut"]["edge"] - a["none"]["edge"]) < 0.02) and np.all(a["none"]["edge"] > 0.35)
+    assert np.all(a["some"]["edge"] < a["cut"]["edge"] - 0.1) and np.all(a["some"]["edge"] > 0.12) and np.all(a["strong"]["edge"] < a["some"]["edge"]) and np.all(a["strong"]["edge"] < 0.15)
+    assert np.all(a["strong"]["acc"] < 0.62)
+    p = m["people"]
+    assert len({round(p[v]["eps"][0], 9) for v in p}) == 1
+    for x, y in (("p1", "p2"), ("p2", "p4"), ("p4", "p8")):
+        assert np.all(p[x]["acc"] < p[y]["acc"])
+    assert np.all(p["p4"]["pa"] - p["p4"]["acc"] < 0.05) and np.all(p["p8"]["pa"] - p["p8"]["acc"] < 0.03) and np.all(p["p4"]["edge"] < p["p2"]["edge"]) and np.all(p["p8"]["edge"] < 0.13)
+
+
+def test_scenario_claims_about_clipping(js):
+    """How many gradients are cut, and how long the noise is; the numbers of the lessons “Where to clip” and “More people”."""
+    r = js("""const D = A.makeC(100, 1); out = {}; for (const C of [0.1, 0.2, 0.3, 0.5, 0.7, 1, 1.5, 2]) { const R = A.dpRun(D, { lr: 4, T: 150, q: 0.2, sigma: 2, C, seed: 1, priv: true }); let cut = 0, n = 0;
+      for (let t = 0; t < 150; t++) A.gradsAt(D, R, t).forEach(g => { n++; cut += g.k < 1; }); out[C] = [cut / n, R.noise.reduce((s, z) => s + z.len, 0) / 150, A.evalAt(D, R.W[150]).non.acc]; }""")
+    print("        cut, noise length, accuracy:", {k: np.round(v, 2).tolist() for k, v in r.items()})
+    cut = {float(k): v[0] for k, v in r.items()}
+    assert cut[0.1] > 0.8 and 0.5 < cut[0.2] < cut[0.1] and cut[0.5] < cut[0.2] and cut[2.0] == 0
+    acc = {float(k): v[2] for k, v in r.items()}
+    assert max(acc, key=acc.get) == 0.2
+    for k, v in r.items():
+        assert abs(v[1] / (2 * float(k) * np.sqrt(201)) - 1) < 0.02

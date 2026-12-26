@@ -65,6 +65,11 @@
   const ariOf = (d, m, alt) => A.ari(data(d).y, run(d, m, alt).labels);
   const silOf = (d, m) => A.silhouette(data(d).X, run(d, m).labels).mean;
 
+  // the scenarios of the lab: version v of scenario k, run exactly as the page runs it, and the settings that open it
+  const vi = (k, v) => A.scenario(k).variants.findIndex(q => q.key === v);
+  const SC = (k, v) => once(`sc${k}/${v}`, () => A.fromLink(A.scenarioSet(A.scenario(k), vi(k, v))));
+  const open = (k, v) => Object.assign({ view: 'one' }, A.scenarioSet(A.scenario(k), vi(k, v)), A.scenario(k).side ? { side: A.scenario(k).side } : {}, { sn: k, sv: v });
+
   /* ---------- drawing ---------- */
   const cc = (c, C) => (c == null || c < 0 ? C.ink2 : C.P[c % 8]);
   const view = (w, h) => PG.view(BOX, w, h, { equal: true, pad: 3 });
@@ -85,6 +90,15 @@
   // a picture = (ctx, w, h, C) => draw; plain result of method m on dataset d
   const result = (d, m, alt) => (ctx, w, h, C) => { const v = view(w, h); dots(ctx, v, data(d).X, run(d, m, alt).labels, C); };
   const raw = d => (ctx, w, h, C) => dots(ctx, view(w, h), data(d).X, null, C);
+  // one version of a scenario: its points, the centers of k-means (with their regions) or the clouds of a mixture
+  const pic = (r, more) => (ctx, w, h, C) => {
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, w, h); ctx.clip(); const v = view(w, h);
+    if (r.C) cells(ctx, v, r.C, C);
+    dots(ctx, v, r.X, r.labels, C);
+    if (r.G) r.G.mu.forEach((m, c) => { PG.ellipse(ctx, v, m, r.G.S[c], 2); ctx.strokeStyle = cc(c, C); ctx.lineWidth = 2.2; ctx.stroke(); });
+    if (r.C) r.C.forEach((m, c) => center(ctx, v.X(m[0]), v.Y(m[1]), cc(c, C), C, cs(v)));
+    if (more) more(ctx, v, C); ctx.restore();
+  };
 
   /* ---------- text and marks ---------- */
   const f2 = v => F(Math.abs(v) < 0.005 ? 0 : v, 2).replace('-', '\u2212'), f3 = v => F(v, 3), rd = (v, n) => Math.round(v * 10 ** n) / 10 ** n, same = (a, b, n) => Math.abs(rd(a, n) - rd(b, n)) < 1e-9;
@@ -107,6 +121,7 @@
   // rounded numbers on the page give the rounded result on the page, so a reader can check it by hand.
   const clip = (ctx, w, h, f) => { ctx.save(); ctx.beginPath(); ctx.rect(0, 0, w, h); ctx.clip(); f(); ctx.restore(); };
   const colorAt = (r, id) => r.col[A.cutTree(r.L, r.k, r.lay.order).top[r.L.members[id][0]]];
+  const no = id => T.lessons.findIndex(l => l.id === id) + 1;   // lesson numbers in the texts
   const STEPS = {
     kmeans() {
       const X = data('blobs').X, r = run('blobs', 'kmeans'), h = r.hist[0], K = h.from, D = X.map(x => K.map(m => M.dist2(x, m))), srt = d => d.slice().sort((a, b) => a - b);
@@ -231,13 +246,87 @@
           draw: (ctx, wd, h, C) => { const v = view(wd, h); dots(ctx, v, X, r.labels, C); mark(ctx, v, C); },
           n: [`After redrawing, the ringed point is ${N(f2(dist(Y[i], Y[a])))} from <b>a</b> and ${N(f2(dist(Y[i], Y[b])))} from <b>b</b>.`, 'That is easy for k-means: two rings, two clusters.'] }] };
     },
+    /* ----- the lessons about one difficulty each: the runs of the lab's scenarios ----- */
+    unlucky() {
+      const r = SC('start', 'random'), b = SC('start', 'best'), X = r.X, y = r.y, k = 8;
+      const own = Array.from({ length: k }, (_, g) => r.C0.filter(c => y[X.findIndex(x => M.dist2(x, c) === 0)] === g).length), none = own.filter(v => !v).length, two = own.filter(v => v > 1).length;
+      const all = once('starts', () => ['random', 'plusplus'].map(init => A.bestStart(X, 'kmeans', { k, init, reg: REG, ns: 10 }, t => A.startRng(1, 0, 'kmeans', t)).all)), ok = a => a.filter(v => v < b.inertia * 1.05).length;
+      const c1 = b.C0[0], P = A.seedProbs(X, [c1], 'plusplus'), home = y[X.findIndex(x => M.dist2(x, c1) === 0)], out = P.reduce((s, p, i) => s + (y[i] !== home ? p : 0), 0), pm = Math.max(...P);
+      const shared = r.C.map((_, c) => new Set(y.filter((g, i) => r.labels[i] === c)).size).filter(v => v > 1).length;
+      return { own, all, out, list: [
+        { t: 'Bad luck', d: 'Draw eight points at random and use them as starting centers.', alt: 'Eight starting centers, some groups with two and some with none', tex: '\\mu_1,\\ \\dots,\\ \\mu_8\\ \\text{at random}',
+          draw: (ctx, w, h, C) => { const v = view(w, h); dots(ctx, v, X, null, C, { alpha: 0.55 }); r.C0.forEach((m, c) => center(ctx, v.X(m[0]), v.Y(m[1]), cc(c, C), C, cs(v))); },
+          n: [`${two === 1 ? 'One group starts' : `${two} groups start`} with two centers or more, and ${none === 1 ? 'one group' : `${none} groups`} with none.`] },
+        { t: 'Stuck', d: 'k-means runs until nothing changes. A spare center cannot jump over to where it is needed.', alt: 'The final clusters: one center between two groups', tex: `J=${F(r.inertia, 2)}`, draw: pic(r),
+          n: [`${shared === 1 ? 'One center serves' : `${shared} centers serve`} two groups or more.`, `The best result we know has J = ${N(f2(b.inertia))}.`] },
+        { t: 'Spread out', d: '<b>k-means++</b> draws one center at a time. Far points (large dots) have a high chance to be next.', alt: 'The first center and the chance of every point to be the second one', tex: 'P(x_i)=\\frac{D(x_i)^2}{\\sum_j D(x_j)^2}',
+          draw: (ctx, w, h, C) => { const v = view(w, h); X.forEach((x, i) => { ctx.beginPath(); ctx.arc(v.X(x[0]), v.Y(x[1]), 1 + 4.5 * Math.sqrt(P[i] / pm), 0, 7); ctx.fillStyle = PG.rgba(C.orange, 0.65); ctx.fill(); }); center(ctx, v.X(c1[0]), v.Y(c1[1]), C.blue, C, cs(v)); },
+          n: ['\\(D(x_i)\\) is the distance to the nearest center so far.', `The second center falls in another group with a chance of ${N(F(100 * out, 1) + '%')}.`] },
+        { t: 'Repeat', d: 'Run ten starts, and keep the one with the lowest inertia.', alt: 'The inertia of ten random and ten k-means++ starts', tex: '\\min\\,(J^{(1)},\\ \\dots,\\ J^{(10)})',
+          draw: (ctx, w, h, C) => { const mx = Math.max(...all.flat()) * 1.08, x0 = 26, X0 = v => x0 + (w - x0 - 8) * v / mx; PG.text(ctx, '0', x0, h - 8, { C, size: 11, align: 'center', color: C.ink2 }); PG.text(ctx, 'inertia J →', w - 6, h - 8, { C, size: 11, align: 'right', color: C.ink2 }); ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0, 4); ctx.lineTo(x0, h - 18); ctx.lineTo(w - 4, h - 18); ctx.stroke();
+            all.forEach((a, q) => { const y0 = q ? h * 0.56 : h * 0.12, hh = h * 0.32; PG.text(ctx, q ? 'k-means++' : 'random', x0 + 4, y0 - 7, { C, size: 11.5, bold: true, color: q ? C.orange : C.blue }); a.forEach((v, i) => { ctx.beginPath(); ctx.arc(X0(v), y0 + 6 + (hh - 12) * i / 9, 3.6, 0, 7); ctx.fillStyle = q ? C.orange : C.blue; ctx.fill(); }); }); },
+          n: [`All eight groups found: ${N(`${ok(all[0])} of 10`)} random starts and ${N(`${ok(all[1])} of 10`)} with k-means++.`] }] };
+    },
+    howmany() {
+      const E = once('five', () => A.elbow(SC('k', 'few').X, 8, SEED, 3)), three = ['few', 'right', 'many'].map(v => SC('k', v)), u = SC('none', 'km'), d = three.map(r => r.C.length), num = r => `J = ${N(f2(r.inertia))}, mean silhouette ${N(f2(r.sil))}.`;
+      return { E, list: [
+        { t: 'Try several k', d: 'The inertia (blue) always falls. The mean silhouette (orange) has a top.', alt: 'Inertia and silhouette for k from 1 to 8', tex: 'k=1,\\ 2,\\ \\dots,\\ 8',
+          draw: (ctx, w, h, C) => { const x0 = 12, x1 = w - 12, y0 = 26, y1 = h - 22, X0 = k => x0 + (x1 - x0) * (k - 0.5) / 8, Yi = v => y1 - (y1 - y0) * v / E[0].inertia, Ys = v => y1 - (y1 - y0) * v, cw = (x1 - x0) / 8;
+            ctx.fillStyle = PG.rgba(C.gold, 0.28); ctx.fillRect(X0(5) - cw / 2, y0, cw, y1 - y0); ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0, y1); ctx.lineTo(x1, y1); ctx.stroke();
+            [[E.map(e => [X0(e.k), Yi(e.inertia)]), C.blue], [E.slice(1).map(e => [X0(e.k), Ys(e.sil)]), C.orange]].forEach(([a, col]) => { ctx.beginPath(); a.forEach((q, i) => (i ? ctx.lineTo(...q) : ctx.moveTo(...q))); ctx.strokeStyle = col; ctx.lineWidth = 2.6; ctx.stroke(); a.forEach(q => { ctx.beginPath(); ctx.arc(q[0], q[1], 3.2, 0, 7); ctx.fillStyle = col; ctx.fill(); }); });
+            E.forEach(e => PG.text(ctx, String(e.k), X0(e.k), h - 10, { C, size: 11.5, align: 'center', bold: e.k === 5, color: e.k === 5 ? C.ink : C.ink2 })); PG.text(ctx, '● inertia', x0, 11, { C, size: 11.5, bold: true, color: C.blue }); PG.text(ctx, '● silhouette', x1, 11, { C, size: 11.5, bold: true, align: 'right', color: C.orange }); },
+          n: [`From k = 4 to 5 the inertia still falls by ${N(f2(E[3].inertia - E[4].inertia))}, from 5 to 6 only by ${N(f2(E[4].inertia - E[5].inertia))}. This bend is called the <b>elbow</b>.`] },
+        { t: 'Too few', d: 'Neighbors that differ share one center.', alt: 'Five groups in three clusters', tex: `k=${d[0]}`, draw: pic(three[0]), n: [num(three[0])] },
+        { t: 'Right', d: 'One center for every group.', alt: 'Five groups in five clusters', tex: `k=${d[1]}`, draw: pic(three[1]), n: [num(three[1])] },
+        { t: 'Too many', d: 'Round groups are cut into pieces.', alt: 'Five groups in eight clusters', tex: `k=${d[2]}`, draw: pic(three[2]), n: [num(three[2])] },
+        { t: 'Nothing there', d: 'Points without any groups. k-means cuts them anyway.', alt: 'Evenly spread points cut into four pieces', tex: 'k=4', draw: pic(u), n: [num(u), 'Tidy pieces are no proof of groups.'] }] };
+    },
+    limits() {
+      const a = SC('spread', 'km'), g = SC('spread', 'gmm'), l = SC('long', 'km'), lb = SC('long', 'best'), o = SC('outliers', 'km'), od = SC('outliers', 'db'), X = a.X;
+      // a point of the wide group that k-means gives to the narrow one, and whose rounded distances give the same answer
+      const wide = M.argmax([0, 1].map(k => X.reduce((s, x, i) => s + (a.y[i] === k ? M.dist2(x, M.meanVec(X.filter((_, j) => a.y[j] === k))) : 0), 0))), cN = M.argmax([0, 1].map(c => a.labels.filter((v, i) => v === c && a.y[i] !== wide).length)), cW = 1 - cN, D = i => a.C.map(m => dist(X[i], m));
+      const i = pickBest(X.length, i => a.y[i] === wide && a.labels[i] === cN && rd(D(i)[cW], 2) - rd(D(i)[cN], 2) > 0.03, i => Math.abs(X[i][1] - a.C[cN][1]) + Math.abs(D(i)[cW] - D(i)[cN])), d = D(i), wrong = a.y.filter((v, j) => v === wide && a.labels[j] === cN).length;
+      const far = o.y.map((v, j) => j).filter(j => o.y[j] === 2), alone = M.argmax([0, 1].map(c => far.filter(j => o.labels[j] === c).length)), size = o.labels.filter(v => v === alone).length;
+      return { i, wrong, far: far.length, size, list: [
+        { t: 'Unequal spread', d: 'The border runs halfway between the centers, even if one group is much wider.', alt: 'A wide and a narrow group, with points of the wide one in the wrong cluster', tex: '\\lVert x-\\mu_n\\rVert<\\lVert x-\\mu_w\\rVert',
+          draw: pic(a, (ctx, v, C) => { a.C.forEach((m, c) => seg(ctx, v, X[i], m, cc(c, C), 2.2, c === cN ? null : [5, 4])); ring(ctx, v, X[i], C); }),
+          n: [`The ringed point belongs to the wide group, but the narrow center is closer: ${N(f2(d[cN]))} against ${N(f2(d[cW]))}.`, `${wrong} points of the wide group are lost this way.`] },
+        { t: 'Long groups', d: 'A round region cannot follow a long, tilted group.', alt: 'Three long groups cut across by k-means', tex: '\\lVert x-\\mu_k\\rVert\\ \\text{ignores the shape}', draw: pic(l), n: [`Match with the true groups: ${N(f2(l.ari))} (1 is perfect, 0 is chance).`] },
+        { t: 'Outliers', d: 'Squared distances make far points count a lot, so they can win a center for themselves.', alt: 'One center sits on a few far points and the two groups share the other', tex: 'J=\\sum_i\\lVert x_i-\\mu_{c_i}\\rVert^2', draw: pic(o), n: [`One center serves only ${size} of the ${o.X.length} points. The two real groups share the other.`] },
+        { t: 'Fix: clouds', d: 'A <b>Gaussian mixture</b> gives every group its own width and tilt.', alt: 'Three long clouds on the three long groups', tex: '\\mathcal N(x\\mid\\mu_k,\\Sigma_k)', draw: pic(lb), n: [`Long groups: ${N(f2(l.ari))} becomes ${N(f2(lb.ari))}, with the best of ten starts.`, `Wide and narrow: ${N(f2(a.ari))} becomes ${N(f2(g.ari))}.`] },
+        { t: 'Fix: noise', d: '<b>DBSCAN</b> may leave points out of every cluster.', alt: 'Two groups, and the far points as crosses', tex: '\\text{few neighbors}\\Rightarrow\\text{noise}', draw: pic(od), n: [`Outliers: ${N(f2(o.ari))} becomes ${N(f2(od.ari))}. ${od.noise} points are noise (×).`] }] };
+    },
+    radius() {
+      const v3 = ['small', 'good', 'large'].map(v => SC('eps', v)), X = v3[0].X, kd = A.kDistance(X, 5).sort((p, q) => q - p), e = v3.map(r => +r.s.eps), under = e.map(q => kd.filter(v => v <= q).length), ds = SC('dens', 'small'), dl = SC('dens', 'large'), kq = A.kDistance(ds.X, 5), med = g => { const a = kq.filter((_, i) => ds.y[i] === g).sort((p, q) => p - q); return a[a.length >> 1]; }, m = [0, 1, 2].map(med);
+      return { m, under, list: [
+        { t: 'Look at gaps', d: 'For every point: how far is its 5th nearest point, itself included? Sort these distances.', alt: 'The sorted distances with three possible values of the radius', tex: '\\text{core}\\iff d_5(x_i)\\le\\varepsilon',
+          draw: (ctx, w, h, C) => { const mx = 0.4, x0 = 8, x1 = w - 8, y0 = 8, y1 = h - 20, Y = q => y1 - (y1 - y0) * q / mx; ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0, y1); ctx.lineTo(x1, y1); ctx.stroke();
+            e.forEach((q, j) => { const col = C[PG.SCN_COL[j]]; ctx.beginPath(); ctx.moveTo(x0, Y(q)); ctx.lineTo(x1, Y(q)); ctx.setLineDash([6, 4]); ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke(); ctx.setLineDash([]); PG.text(ctx, `ε = ${f2(q)}`, x1, Y(q) - 9, { C, size: 11.5, bold: true, align: 'right', color: col, halo: true }); });
+            ctx.beginPath(); kd.forEach((q, j) => { const x = x0 + (x1 - x0) * j / (kd.length - 1); j ? ctx.lineTo(x, Y(q)) : ctx.moveTo(x, Y(q)); }); ctx.strokeStyle = C.ink; ctx.lineWidth = 2.6; ctx.stroke(); PG.text(ctx, 'points, sorted →', x1, h - 9, { C, size: 11, align: 'right', color: C.ink2 }); },
+          n: [`Core points: ${e.map((q, j) => `${N(under[j])} for ε = ${f2(q)}`).join(', ')}, of ${X.length}.`] },
+        { t: 'Too small', d: 'The circles do not reach the next point, so the moons break.', alt: 'The moons in many small pieces', tex: `\\varepsilon=${f2(e[0])}`, draw: pic(v3[0]), n: [`${v3[0].clusters} clusters, and ${v3[0].noise} points are noise.`] },
+        { t: 'Good', d: 'Just above the flat part of the curve.', alt: 'Two moons in two colors', tex: `\\varepsilon=${f2(e[1])}`, draw: pic(v3[1]), n: [`${v3[1].clusters} clusters, ${v3[1].noise ? v3[1].noise : 'no'} noise.`] },
+        { t: 'Too large', d: 'The circles reach over the gap between the moons.', alt: 'Both moons in one color', tex: `\\varepsilon=${f2(e[2])}`, draw: pic(v3[2]), n: [v3[2].clusters === 1 ? 'One cluster: everything is connected.' : `${v3[2].clusters} clusters.`] },
+        { t: 'Two densities', d: 'Dense groups need a small ε, a sparse group a large one. No single ε fits both.', alt: 'A dense pair of groups and a sparse group that is mostly noise', tex: `\\varepsilon=${f2(+ds.s.eps)}`, draw: pic(ds), n: [`Typical 5th distance: ${N(f3(m[0]))} and ${N(f3(m[1]))} in the dense groups, ${N(f3(m[2]))} in the sparse one.`, `With ε = ${f2(+dl.s.eps)} the two dense groups become one.`] }] };
+    },
+    chain() {
+      const [s, a, w] = ['single', 'average', 'ward'].map(v => SC('chain', v)), X = s.X, half = [0, 1].map(k => w.labels.map((_, i) => i).filter(i => (w.labels[i] === w.labels[0] ? 0 : 1) === k)), D = m => A.linkDist(X, half[0], half[1], m), near = D('single'), sizes = r => [...new Set(r.labels)].map(c => r.labels.filter(v => v === c).length).sort((p, q) => q - p), S = [s, a, w].map(sizes);
+      const two = (ctx, v, C) => dots(ctx, v, X, w.labels.map(c => (c === w.labels[0] ? 0 : 1)), C);
+      return { S, near, list: [
+        { t: 'The question', d: 'How far apart are these two clusters? A thin line of points runs between them.', alt: 'Two groups, a thin line of points and the closest pair', tex: 'd(A,B)=\\ ?',
+          draw: (ctx, wd, h, C) => { const v = view(wd, h); two(ctx, v, C); seg(ctx, v, X[near.pair[0]], X[near.pair[1]], C.ink, 3); near.pair.forEach(i => ring(ctx, v, X[i], C, 5)); },
+          n: [`Closest pair (ringed): ${N(f2(near.d))}. Mean of all pairs: ${N(f2(D('average').d))}. Farthest pair: ${N(f2(D('complete').d))}.`] },
+        { t: 'Single', d: 'Only the closest pair counts. The line ties the groups together: <b>chaining</b>.', alt: 'Almost all points in one cluster', tex: '\\min_{a\\in A,\\,b\\in B}\\lVert a-b\\rVert', draw: pic(s), n: [`Two clusters with ${N(S[0][0])} and ${N(S[0][1])} point${S[0][1] === 1 ? '' : 's'}. Match with the true groups: ${N(f2(s.ari))}.`] },
+        { t: 'Average', d: 'The mean over all pairs. A few points in between hardly change it.', alt: 'The two groups in two colors', tex: '\\frac{1}{|A|\\,|B|}\\sum_{a,\\,b}\\lVert a-b\\rVert', draw: pic(a), n: [`${N(S[1][0])} and ${N(S[1][1])} points. Match: ${N(f2(a.ari))}.`] },
+        { t: 'Ward', d: 'Join the two clusters that raise the inertia least.', alt: 'The two groups in two colors', tex: '\\sqrt{\\frac{2\\,|A|\\,|B|}{|A|+|B|}}\\,\\lVert\\mu_A-\\mu_B\\rVert', draw: pic(w), n: [`${N(S[2][0])} and ${N(S[2][1])} points. Match: ${N(f2(w.ari))}.`] }] };
+    },
     real() {
       const D = data('iris'), X = D.X, r = irisK(3), G = groupsOf(r), rank = G.slice().sort((a, b) => a.len - b.len), size = ['Small', 'Medium', 'Large'], odd = X.map((_, i) => i).filter(i => D.y[i] !== G[r.labels[i]].kind), len = D.cm.map(c => c[0]), lo = Math.min(...len), hi = Math.max(...len);
       const i = pickBest(X.length, i => same(1.8 * (len[i] - lo) / (hi - lo) - 0.9, X[i][0], 6), i => Math.abs(len[i] - 5)), scene = f => (ctx, w, h, C) => { f(ctx, view(w, h), C, w); names(ctx, w, h, C); };
       return { i, G, mixed: odd.length, loop: { from: 2, to: 3, ask: 'Do the groups make sense?', back: 'No: change the method or the setting', on: 'yes' }, list: [
         { t: 'Prepare', d: 'Choose measurements that matter, and stretch both to the same range, so neither decides alone.', alt: 'The flowers as gray points', tex: "x'=1.8\\,\\frac{x-\\min}{\\max-\\min}-0.9", draw: scene((ctx, v, C) => { dots(ctx, v, X, null, C, { alpha: 0.6 }); ring(ctx, v, X[i], C); }),
           n: [`Petals are ${N(F(lo, 1))} to ${N(F(hi, 1))} cm long. The ringed flower: ${W(`1.8 · (${F(len[i], 1)} − ${F(lo, 1)}) / (${F(hi, 1)} − ${F(lo, 1)}) − 0.9 = ${f2(X[i][0])}`)}`] },
-        { t: 'Pick a setting', d: 'Try several k and compare the mean silhouette (lesson 8).', alt: 'The flowers in two clusters', tex: '\\bar s=\\frac1n\\sum_i s_i', draw: scene((ctx, v, C) => dots(ctx, v, X, irisK(2).labels, C)),
+        { t: 'Pick a setting', d: 'Try several k and compare the mean silhouette (lesson ' + no('choose') + ').', alt: 'The flowers in two clusters', tex: '\\bar s=\\frac1n\\sum_i s_i', draw: scene((ctx, v, C) => dots(ctx, v, X, irisK(2).labels, C)),
           n: [`k = 2 (shown): ${N(f2(irisSil(2)))}, k = 3: ${N(f2(irisSil(3)))}, k = 4: ${N(f2(irisSil(4)))}.`, 'It prefers 2: small petals and the rest. But 3 is a useful finer split.'] },
         { t: 'Cluster and name', d: 'Run k-means, then describe each group in the original units.', alt: 'The flowers in three clusters with their centers', tex: '\\text{mean length}\\times\\text{mean width}', draw: scene((ctx, v, C) => { dots(ctx, v, X, r.labels, C, { alpha: 0.6 }); r.C.forEach((q, k) => center(ctx, v.X(q[0]), v.Y(q[1]), cc(k, C), C, cs(v))); }),
           n: rank.map((g, q) => `${dot(g.c)}: ${g.n} flowers, ${N(`${F(g.len, 1)} × ${F(g.wid, 1)}`)} cm. <b>${size[q]} petals.</b>`) },
@@ -274,7 +363,7 @@
   const T = {
     title: 'Clustering, from zero',
     lead: 'No labels, no notes needed. The pictures are real runs, and every button opens the same run in the lab above.',
-    lab: s => s.m,   // the lab's settings → which lesson fits them
+    lab: s => { const l = s.sn && T.lessons.find(l => (l.scn || []).includes(s.sn)); return l ? l.id : s.m; },   // the lab's settings → which lesson fits them
     lessons: [
       { id: 'start', short: 'Start here', title: 'What clustering does', color: 'slate',
         def: '<b>Clustering</b> means sorting things into groups of similar ones without being told the groups. It is a kind of <b>unsupervised learning</b>: learning from data that has no labels.',
@@ -283,21 +372,56 @@
         film: () => [[raw('moons'), '<b>The points.</b> No labels, just positions.'], [result('moons', 'kmeans'), '<b>k-means</b> cuts them into two halves around two centers.'], [result('moons', 'dbscan'), '<b>DBSCAN</b> follows the two dense curves.']],
         set: preset('moons', 'kmeans', { view: 'two', mb: 'dbscan', eps: SETS.moons.eps, mp: 5 }),
         watch: 'One set of points, two answers. Points with a ring are where the methods disagree. Click one and read the Inspector.',
-        ask: ['Why is there no accuracy score?', () => 'Accuracy compares answers with true labels, and here there are none. Cluster 1 and cluster 2 are only names: swap them and the grouping is the same. The made-up shapes in this lab do know their true groups, so the lab can score a grouping in another way (lesson 8).'] },
+        ask: ['Why is there no accuracy score?', () => 'Accuracy compares answers with true labels, and here there are none. Cluster 1 and cluster 2 are only names: swap them and the grouping is the same. The made-up shapes in this lab do know their true groups, so the lab can score a grouping in another way (lesson ' + no('choose') + ').'] },
 
       { id: 'kmeans', short: 'k-means', title: 'k-means', color: COLOR.kmeans, choose: '<b>k</b>, the number of clusters',
         def: '<b>k-means</b> splits the points into k clusters and tries to keep every point close to the mean of its cluster. You choose the number k.',
         idea: 'Give every cluster a <b>center</b>. A point belongs to the nearest one. Two simple steps, assign and move, take turns until nothing changes.',
         sym: '\\(x_i\\) is point number \\(i\\), \\(c_i\\) its cluster, \\(\\mu_k\\) the center of cluster \\(k\\) and \\(n_k\\) its number of points. The bars \\(\\lVert\\cdot\\rVert\\) mean distance, and arg min means “the k with the smallest value”. \\(J\\) is the <b>inertia</b>: all squared distances to the centers, added up. No step can make it larger.',
-        good: 'round groups of similar size; very fast', bad: 'long or curved groups, outliers, an unlucky start',
+        good: 'round groups of similar size; very fast', bad: () => `long or curved groups and outliers (lesson ${no('limits')}), an unlucky start (lesson ${no('unlucky')})`,
         set: preset('blobs', 'kmeans'), run: 'Slow', watch: 'Colors change, then centers move, in turns. The inertia curve below the points never goes up.',
-        ask: ['Can other starting centers give another result?', () => 'Yes. k-means stops when it cannot improve, and that may not be the best answer. Press New seeds a few times and keep the run with the lowest inertia.'] },
+        ask: ['Can other starting centers give another result?', () => 'Yes. k-means stops when it cannot improve, and that may not be the best answer. The next lesson shows how that happens and what to do.'] },
+
+      { id: 'unlucky', scn: ['start'], short: 'Unlucky start', title: 'An unlucky start', color: 'rose',
+        def: 'A <b>local minimum</b> is a result that no single step can improve, although a better one exists. k-means can end in one, and where the centers <b>start</b> decides it.',
+        idea: 'Eight clear groups, eight centers. If two centers start in the same group, another group has none. Two habits help: <b>spread the starts</b>, and <b>try several</b>.',
+        sym: '\\(D(x_i)\\) is the distance from point \\(i\\) to the nearest center chosen so far, and \\(P(x_i)\\) the chance that this point is drawn next. \\(J\\) is the inertia, and \\(J^{(1)}\\) the inertia of the first run.',
+        facts: () => { const N100 = once('starts60', () => ['random', 'plusplus'].map(init => A.bestStart(SC('start', 'best').X, 'kmeans', { k: 8, init, reg: REG, ns: 60 }, t => A.startRng(1, 0, 'kmeans', t)).all.filter(v => v < SC('start', 'best').inertia * 1.05).length)); return [['You choose', 'the <b>starting centers</b> (Random or k-means++) and the <b>number of starts</b>'],
+          ['How to pick', 'k-means++ and about 10 starts is a good habit. It costs ten times the work, and k-means is fast.'],
+          ['In numbers', `Of 60 starts on these points, ${N(N100[0])} random ones and ${N(N100[1])} with k-means++ found all eight groups.`, 'g'],
+          ['Watch out', 'The lowest inertia is the best of the runs you made. It does not say that k is right (next lesson).', 'b']]; },
+        set: open('start', 'random'), run: 'Slow',
+        watch: 'The scenario “Unlucky start” is open. Press Reset, then Play. Then press New seeds a few times: the inertia jumps between a few values. Compare with “Fix: best of 10”.',
+        ask: ['Why does k-means not move the spare center to the lonely group?', () => 'A center only moves to the mean of its own points. The lonely group belongs to a center that is already in balance between two groups, and nothing pulls the spare one over. Every small step would make the inertia larger first.'] },
+
+      { id: 'howmany', scn: ['k', 'none'], short: 'How many clusters?', title: 'How many clusters, or none at all?', color: 'gold',
+        def: '<b>Choosing k</b> means trying several numbers of clusters and comparing the results. The inertia alone cannot decide, because it falls with every extra center.',
+        idea: 'Look for the k where the inertia <b>stops falling fast</b> and the silhouette is <b>highest</b>. And stay suspicious: k-means gives k clusters even when there are no groups.',
+        sym: '\\(k\\) is the number of clusters and \\(J\\) the inertia. The <b>silhouette</b> of a point compares the distance to its own cluster with the distance to the next one: near 1 is good, near 0 means between two clusters. The lesson “Is it good, and which method?” near the end works one out.',
+        facts: () => { const u = once('flat', () => A.elbow(SC('none', 'km').X, 8, SEED, 3)), E = STEPS.howmany().E, top = a => a.slice(1).reduce((x, y) => (y.sil > x.sil ? y : x)); return [['How to pick k', 'Bend of the inertia, top of the silhouette, and a look at the picture. If they disagree, ask which k is useful for your question.'],
+          ['Good sign', `a clear top: here the best mean silhouette is ${N(f2(top(E).sil))}, at k = ${top(E).k}`, 'g'],
+          ['Bad sign', `no bend, and a low, flat silhouette: on the points without groups the best is only ${N(f2(top(u).sil))}`, 'b'],
+          ['Another check', 'Take a new sample. Real groups stay; accidental pieces move.']]; },
+        set: open('k', 'few'),
+        watch: 'The scenario “How many clusters?” is open. Click other values of k in the chart below the points. Then open the scenario “No groups at all” and do the same.',
+        ask: ['What would the inertia be if every point had its own center?', () => 'Zero: every point would sit on its center. It would be a perfect score and a useless result. That is why the inertia alone cannot choose k.'] },
+
+      { id: 'limits', scn: ['spread', 'outliers', 'long'], short: 'Where k-means fails', title: 'Where k-means goes wrong', color: 'orange',
+        def: 'Every method has <b>assumptions</b>, things it takes for granted. k-means assumes round groups of about the same width, and that every point belongs to some group.',
+        idea: 'Break an assumption, and k-means still answers with confidence. Three examples, and the two methods of the next lessons that repair them.',
+        sym: '\\(\\mu_n\\) and \\(\\mu_w\\) are the centers of the narrow and the wide group in step 1. \\(\\mathcal N\\) is a bell-shaped cloud with its own center \\(\\mu_k\\) and shape \\(\\Sigma_k\\). The match with the true groups is the adjusted Rand index (ARI).',
+        facts: () => { const t = SC('outliers', 'three'); return [['How to notice', 'Plot the points with their clusters. A border that cuts through a dense area is a warning.', 'g'],
+          ['More clusters?', `For the outliers, k = 3 repairs the two groups (match ${N(f2(t.ari))}). But now the outliers look like a group of their own, and with one more far point you may need k = 4.`],
+          ['Scale first', 'Groups can also look long because one measurement has larger numbers. Put all measurements on a similar scale before you start.']]; },
+        set: open('spread', 'km'),
+        watch: 'The scenario “Unequal spread” is open. Click “Fix: Gaussian mixture” and compare the border. Then try the scenarios “Long groups” and “Outliers”.',
+        ask: ['Should outliers simply be deleted?', () => 'Look at them first. An outlier can be a typing error, or the most interesting point of the table, such as a fraud. Marking it as noise keeps it visible without letting it move the clusters.'] },
 
       { id: 'gmm', short: 'Gaussian mixture', title: 'Gaussian mixture (EM)', color: COLOR.gmm, choose: '<b>K</b>, the number of clouds',
         def: 'A <b>Gaussian mixture</b> describes the data as K bell-shaped clouds (Gaussians) added together, and gives every point a probability for each cloud. The recipe that fits the clouds is called expectation–maximization (EM).',
         idea: 'Every cluster is a <b>soft cloud</b> that can stretch and tilt. A point may belong partly to several clouds.',
         sym: 'A cloud has a weight \\(\\pi_k\\), a center \\(\\mu_k\\) and a shape \\(\\Sigma_k\\) (its spread and tilt); \\(\\mathcal N\\) is its height at the point. \\(\\gamma_{ik}\\) is the <b>responsibility</b>: the share of point \\(i\\) that cloud \\(k\\) claims. The shares of a point add up to 1.',
-        good: 'stretched or overlapping groups; gives probabilities', bad: 'curved groups; an unlucky start',
+        good: 'stretched or overlapping groups; gives probabilities', bad: 'curved groups; an unlucky start, so run it several times (Number of starts, Best of 10)',
         set: preset('aniso', 'gmm'), run: 'Medium', watch: 'Three round clouds turn into three long ones. Then press Reset and Step once: points between two clouds are shared. Click one to see its shares.',
         ask: ['What does k-means leave out, compared with this?', () => `The shares and the shapes: in k-means a point belongs to one cluster only, and only the distance to the center counts. On these stretched groups the match with the true groups (1 is perfect) is ${f2(ariOf('aniso', 'gmm'))} here and ${f2(ariOf('aniso', 'kmeans'))} for k-means.`] },
 
@@ -305,32 +429,56 @@
         def: '<b>DBSCAN</b> (density-based spatial clustering of applications with noise) builds clusters where many points are packed close together, and calls the lonely points <b>noise</b>.',
         idea: 'A cluster is a <b>crowd</b>, in any shape. It grows from neighbor to neighbor and stops where the crowd ends.',
         sym: '\\(|\\{\\dots\\}|\\) counts the points in the circle, the point itself included. <b>Core</b> points build the cluster. <b>Border</b> points join, but do not pass it on. The rest is <b>noise</b>.',
-        good: 'any shape without gaps; finds the number of clusters; marks outliers', bad: 'groups of different density: one ε cannot fit them all',
+        good: 'any shape without gaps; finds the number of clusters; marks outliers', bad: () => `groups of different density: one ε cannot fit them all (lesson ${no('radius')})`,
         set: preset('aniso', 'dbscan'), run: 'Medium', watch: 'The cluster spreads from neighbor to neighbor. When it is done, drag the ε line in the chart below the points.',
         ask: ['What if ε is too large, or too small?', () => 'Too large: the circles reach across the gaps and the groups merge into one. Too small: the groups break into pieces and many points become noise.'] },
+
+      { id: 'radius', scn: ['eps', 'dens'], short: 'The radius ε', title: 'The right radius for DBSCAN', color: 'teal',
+        def: 'The <b>radius ε</b> decides what counts as close. It is the one setting of DBSCAN that needs care, and a small change can merge or break clusters.',
+        idea: 'Measure the usual gap between neighbors, and choose ε a little above it. That works when all groups are <b>equally dense</b>. If they are not, no single radius is right.',
+        sym: '\\(d_5(x_i)\\) is the distance from point \\(i\\) to its 5th nearest point, itself included, because minPts is 5. The symbol \\(\\iff\\) means “exactly when”.',
+        facts: () => { const g = SC('dens', 'gmm'), l = SC('dens', 'large'); return [['You choose', '<b>ε</b> (and minPts, usually 5 in a plane)'],
+          ['How to pick', 'Take the bend of the sorted curve: above the long flat part, below the steep end on the left.'],
+          ['Two densities', `Use a method without a radius. A Gaussian mixture with 3 clouds matches the true groups with ${N(f2(g.ari))}; DBSCAN with the large ε reaches ${N(f2(l.ari))}.`, 'g'],
+          ['Struggles with', 'tables with many columns: there, all distances become similar, and no radius separates near from far', 'b']]; },
+        set: open('eps', 'small'),
+        watch: 'The scenario “The radius ε” is open. Drag the ε line in the chart below the points slowly up, and watch the pieces join. Then open “Dense and sparse” and look for one ε that fits all three groups.',
+        ask: ['DBSCAN found one large cluster. Does that mean there are no groups?', () => 'Not yet. Lower ε first: the circles may just be too large. If the cluster only crumbles into noise and never splits into clear parts, then there are probably no separate groups.'] },
 
       { id: 'agglo', short: 'Agglomerative', title: 'Agglomerative clustering', color: COLOR.agglo, choose: 'the <b>linkage</b>, and where to cut (<b>k</b>)',
         def: '<b>Agglomerative clustering</b> works from the bottom up: it starts with every point alone and keeps <b>joining the two closest clusters</b>. It is a kind of hierarchical clustering, which means clusters inside clusters.',
         idea: 'The joins form a tree, the <b>dendrogram</b>. Cut it low for many small clusters, or high for a few large ones.',
         sym: '\\(d(A,B)\\) is the <b>linkage</b>: how far apart two clusters \\(A\\) and \\(B\\) are. Shown here is <b>single</b> linkage, the distance of the closest pair. Complete: the farthest pair. Average: the mean over all pairs. Ward: join the two that raise the inertia least.',
-        good: 'groups inside groups; seeing every scale at once', bad: 'large tables (slow); a join is never undone',
+        good: 'groups inside groups; seeing every scale at once', bad: 'large tables (slow); a join is never undone; chains (next lesson)',
         set: preset('moons', 'agglo'), run: 'Medium', watch: 'Small clusters join into larger ones while the tree below grows. Then drag the dashed cut line.',
         ask: ['What does Ward linkage do with the moons?', () => `Ward likes compact, round clusters, so it cuts across the moons. The match with the true groups falls from ${f2(ariOf('moons', 'agglo'))} with single linkage to ${f2(ariOf('moons', 'agglo', { link: 'ward' }))}.`] },
 
-      { id: 'meanshift', short: 'Mean shift', title: 'Mean shift', color: COLOR.meanshift, choose: '<b>h</b>, the width of the window',
+      { id: 'chain', scn: ['chain'], short: 'Linkage and chains', title: 'Linkage, and how chains form', color: 'purple',
+        def: 'The <b>linkage</b> is the rule that turns many point-to-point distances into one distance between two clusters. The same points with another linkage can give another tree.',
+        idea: 'With <b>single</b> linkage, a few points in a row are a bridge: cluster after cluster is tied on. This is <b>chaining</b>. It ruins compact groups, and it is exactly what rings and moons need.',
+        sym: '\\(A\\) and \\(B\\) are two clusters, \\(a\\) and \\(b\\) points in them, \\(|A|\\) is the number of points in \\(A\\), and \\(\\mu_A\\) their mean.',
+        facts: () => [['You choose', 'the <b>linkage</b>'],
+          ['Compact groups', `Ward or average. Here they match the true groups with ${N(f2(SC('chain', 'ward').ari))} and ${N(f2(SC('chain', 'average').ari))}.`, 'g'],
+          ['Rings and curves', `Single, if the space between the groups is empty. On the two rings it reaches ${N(f2(SC('curve', 'single').ari))}.`, 'g'],
+          ['Warning sign', 'one huge cluster and a few single points: that is chaining', 'b']],
+        set: open('chain', 'single'), run: 'Medium',
+        watch: 'The scenario “Linkage and chains” is open. Press Reset, then Play, and watch one cluster swallow the points one by one. Then click “Ward linkage” and compare the two trees.',
+        ask: ['Could you save single linkage by asking for more clusters?', () => { const { y, L } = SC('chain', 'single'), c = once('chaincut', () => { for (let k = 2; k <= 30; k++) { const l = A.cutTree(L, k).top, v = A.ari(y, l); if (v > 0.5) return { k, v, tiny: [...new Set(l)].filter(t => l.filter(q => q === t).length <= 5).length }; } return null; }); return c ? `Only late. Up to k = ${c.k - 1} the match stays near 0, because the extra clusters are stray points at the edge. At k = ${c.k} the bridge finally breaks and the match jumps to ${N(f2(c.v))}, but ${c.tiny} of the ${c.k} clusters have five points or fewer.` : 'Not here: even with 30 clusters the extra ones are stray points at the edge.'; }] },
+
+      { id: 'meanshift', scn: ['bw'], short: 'Mean shift', title: 'Mean shift', color: COLOR.meanshift, choose: '<b>h</b>, the width of the window',
         def: '<b>Mean shift</b> finds the places where the points are densest, called peaks, and makes one cluster per peak.',
         idea: 'See the points as a landscape with <b>hills</b> where they are dense. Every point walks uphill, and points that reach the same peak belong together.',
         sym: '\\(z\\) is a walker; the points \\(x_i\\) stay where they are. \\(w_i\\) is the weight of point \\(i\\), and \\(h\\) is the <b>bandwidth</b>. A peak is called a <b>mode</b>.',
         good: 'finding the number of clusters by itself', bad: 'rings and long curves; the answer depends on h',
-        set: preset('blobs', 'meanshift'), run: 'Medium', watch: 'Every point climbs to a peak. The number of peaks is the number of clusters.',
+        set: open('bw', 'good'), run: 'Medium', watch: 'Every point climbs to a peak. The number of peaks is the number of clusters.',
         ask: ['What happens with a smaller h, or a larger one?', () => { const n = h => run('blobs', 'meanshift', { bw: h }).modes.length; return `A narrow window can turn small bumps into hills, and a wide one can melt hills together. On these points h = 0.08 gives ${n(0.08)} clusters, h = 0.2 gives ${n(0.2)} and h = 0.4 gives ${n(0.4)}.`; }] },
 
-      { id: 'spectral', short: 'Spectral', title: 'Spectral clustering', color: COLOR.spectral, choose: '<b>k</b>, and <b>γ</b>, how fast links fade',
+      { id: 'spectral', scn: ['curve'], short: 'Spectral', title: 'Spectral clustering', color: COLOR.spectral, choose: '<b>k</b>, and <b>γ</b>, how fast links fade',
         def: '<b>Spectral clustering</b> treats the points as a network of links, and finds the parts of the network that hold together. The name comes from the spectrum, the eigenvalues of a matrix.',
         idea: '<b>Being connected</b> matters more than being near a center. Link the points, redraw them so that strongly linked ones land together, then run k-means on the new picture.',
         sym: '\\(w_{ij}\\) is the link between two different points, and \\(W\\) the table of all links. \\(D\\) (a diagonal table) holds the total link strength of every point, and \\(I\\) has ones on its diagonal. The \\(k\\) <b>eigenvectors</b> \\(u\\) are the ones with the smallest eigenvalues \\(\\lambda\\): think of them as patterns that barely change between linked points. \\(u_i\\) collects their values at point \\(i\\).',
         good: 'rings, moons and other connected shapes', bad: 'large tables (slow); a γ that does not fit',
-        set: preset('circles', 'spectral'), run: 'Slow', watch: 'The chart below shows the redrawn points: k-means works there, and the colors appear in the plane.',
+        set: open('curve', 'spectral'), run: 'Slow', watch: 'The chart below shows the redrawn points: k-means works there, and the colors appear in the plane.',
         ask: ['Why not run k-means on the rings directly?', () => `Both rings have the same middle, so the nearest center says nothing about the ring. The match with the true groups is ${f2(Math.abs(ariOf('circles', 'kmeans')) < 0.005 ? 0 : ariOf('circles', 'kmeans'))} for k-means and ${f2(ariOf('circles', 'spectral'))} for spectral clustering.`] },
 
       { id: 'choose', short: 'Judge and choose', title: 'Is it good, and which method?', color: 'gold',
@@ -359,12 +507,12 @@
         watch: 'Real flowers, k = 3. Click one to see its distances, or tick “Shapes show the true groups” to see the species. For your own table, press “Your data…”.',
         ask: ['Without the species names, how would you know that 3 is right?', () => `You would not know for sure. The silhouette alone says 2, because two of the species overlap. Clustering suggests groups; whether they are useful is for you to check, with knowledge or data the method did not use.`] }
     ],
-    words: [['cluster', 'a group of points the method puts together'], ['center (centroid)', 'the mean of the points of a cluster'], ['inertia', 'the sum of squared distances from the points to their centers'], ['k-means++', 'a way to pick starting centers that are spread out'], ['converged', 'nothing changes any more, so the method has stopped'], ['half-step', 'half of a k-means round: assign the points, or move the centers'], ['Voronoi cell', 'all places closer to one center than to any other; the shaded regions of k-means'], ['component', 'one cloud of a Gaussian mixture'], ['responsibility', 'the share of a point that one cloud claims'], ['log-likelihood', 'how well the clouds explain the points; higher is better'], ['covariance floor', 'a small number that keeps a cloud from shrinking to a line or a point'], ['core point', 'a point with enough neighbors within ε'], ['ε-disk', 'the circle of radius ε around a point'], ['noise', 'points that belong to no cluster'], ['eigenvector', 'a direction that a table of numbers (a matrix) only stretches; the eigenvalue says how much'], ['affinity', 'the strength of the link between two points'], ['Laplacian', 'the table L that spectral clustering builds from all the links'], ['embedding', 'the redrawn points of spectral clustering'], ['principal components', 'new axes that keep as much of the spread as possible; for tables with many columns'], ['density', 'how closely the points are packed around a place'], ['contingency table', 'a table that counts how many points two groupings share, group by group'], ['linkage', 'the rule for the distance between two clusters'], ['dendrogram', 'the tree of all joins'], ['mode', 'a peak of the density'], ['kernel', 'the rule that turns a distance into a weight'], ['trajectory', 'the path a walker takes to its peak'], ['silhouette', 'a score from −1 to 1 that needs no true groups'], ['adjusted Rand index (ARI)', 'the match of two groupings; 1 is identical, about 0 is chance'], ['outlier', 'a point far from all others']]
+    words: [['cluster', 'a group of points the method puts together'], ['center (centroid)', 'the mean of the points of a cluster'], ['inertia', 'the sum of squared distances from the points to their centers'], ['k-means++', 'a way to pick starting centers that are spread out'], ['local minimum', 'a result that no small step can improve, although a better one exists'], ['elbow', 'the bend where the inertia stops falling fast'], ['converged', 'nothing changes any more, so the method has stopped'], ['half-step', 'half of a k-means round: assign the points, or move the centers'], ['Voronoi cell', 'all places closer to one center than to any other; the shaded regions of k-means'], ['component', 'one cloud of a Gaussian mixture'], ['responsibility', 'the share of a point that one cloud claims'], ['log-likelihood', 'how well the clouds explain the points; higher is better'], ['covariance floor', 'a small number that keeps a cloud from shrinking to a line or a point'], ['core point', 'a point with enough neighbors within ε'], ['ε-disk', 'the circle of radius ε around a point'], ['noise', 'points that belong to no cluster'], ['eigenvector', 'a direction that a table of numbers (a matrix) only stretches; the eigenvalue says how much'], ['affinity', 'the strength of the link between two points'], ['Laplacian', 'the table L that spectral clustering builds from all the links'], ['embedding', 'the redrawn points of spectral clustering'], ['principal components', 'new axes that keep as much of the spread as possible; for tables with many columns'], ['density', 'how closely the points are packed around a place'], ['contingency table', 'a table that counts how many points two groupings share, group by group'], ['linkage', 'the rule for the distance between two clusters'], ['dendrogram', 'the tree of all joins'], ['chaining', 'single linkage ties clusters together along a row of points'], ['mode', 'a peak of the density'], ['kernel', 'the rule that turns a distance into a weight'], ['trajectory', 'the path a walker takes to its peak'], ['silhouette', 'a score from −1 to 1 that needs no true groups'], ['adjusted Rand index (ARI)', 'the match of two groupings; 1 is identical, about 0 is chance'], ['outlier', 'a point far from all others']]
   };
   T.lessons.forEach(l => { l.steps = STEPS[l.id]; l.pick = PICK[l.id]; if (l.table) l.work = SCORE; });
   // the runs behind the pictures, in small pieces (tutorial.js computes them while the page is idle)
   T.warm = Object.keys(SETS).flatMap(d => ORDER.map(m => () => run(d, m)))
-    .concat(() => irisSil(4), ELBOW, [2, 3, 4].map(k => () => BIC(k)), [0.08, 0.15, 0.3, 0.4].map(h => () => peaks(h)), () => run('moons', 'agglo', { link: 'ward' }), Object.keys(PICK).map(k => () => PICK[k]()), Object.keys(STEPS).map(k => () => STEPS[k]()), SCORE);
-  T._check = { ariOf, silOf, preset, SETS, ORDER, run, STEPS, SCORE, PICK };   // for the tests
+    .concat(...A.SCENARIOS.map(s => s.variants.map(v => () => SC(s.key, v.key))), () => irisSil(4), ELBOW, [2, 3, 4].map(k => () => BIC(k)), [0.08, 0.15, 0.3, 0.4].map(h => () => peaks(h)), () => run('moons', 'agglo', { link: 'ward' }), Object.keys(PICK).map(k => () => PICK[k]()), Object.keys(STEPS).map(k => () => STEPS[k]()), T.lessons.filter(l => typeof l.facts === 'function').map(l => () => l.facts()), SCORE);
+  T._check = { ariOf, silOf, preset, SETS, ORDER, run, STEPS, SCORE, PICK, SC, open };   // for the tests
   (window.PG_TUT = window.PG_TUT || {}).cluster = T;
 })();

@@ -456,3 +456,143 @@ out = {json.dumps(pairs)}.flatMap(([a, b, w]) => [6, 40, 1e9].map(k => {{
             assert cmp["both"] + cmp["aOnly"] == ea and cmp["both"] + cmp["bOnly"] == eb, f"{name}: the bars do not add up to the expansions"
             k = next((i for i, (x, y) in enumerate(zip(sa, sb)) if x != y), -1)
             assert cmp["split"] == k and (k < 0 or (cmp["a"] == sa[k] and cmp["b"] == sb[k])), f"{name}: first difference {cmp['split']}, want {k}"
+
+
+# ---------- the scenarios: what every text claims, against the Python searches above and SciPy ----------
+RUNNER = """
+const num = x => (x === Infinity ? null : x);
+const run = (key, i, seed) => { const o = A.scenarioSet(A.scenario(key), i); if (seed) o.seed = seed; const R = A.fromLink(o);
+  return { o, g: R.g, seq: R.S.seq, found: R.S.found, path: R.S.path, cost: R.S.cost, cells: R.S.expanded, opt: R.opt, ref: R.ref, line: A.scnResult(A.scenario(key), R) }; };
+const seeds = (key, S) => S.map(s => A.scenario(key).variants.map((_, i) => run(key, i, s)));
+"""
+MANY = list(range(1, 31))
+
+
+def mud(R, c=5):
+    return sum(R["g"]["cost"][s] == c for s in R["path"][1:])
+
+
+def best(g):
+    return dijkstra(graph(g), indices=g["start"])[g["goal"]]
+
+
+def test_scenario_settings(js):
+    r = js("""out = A.SCENARIOS.map(s => ({ k: s.key, v: s.variants.map((v, i) => { const o = A.scenarioSet(s, i), R = A.makeRun(o), blank = A.scnResult(s, R); let n = 0; while (!A.runDone(R) && n++ < 1e5) A.stepRun(R); const F = A.fromLink(o);
+  return { key: v.key, see: v.see, o, uses: A.usesOf(o), blank, line: A.scnResult(s, R), same: JSON.stringify(R.S ? [R.S.seq, R.S.path] : R.k) === JSON.stringify(F.S ? [F.S.seq, F.S.path] : F.k), grid: !o.g || A.encodeGrid(A.decodeGrid(o.g)) === o.g }; }) }));""")
+    assert 5 <= len(r) <= 12
+    for s in r:
+        assert 2 <= len(s["v"]) <= 4
+        seen = set()
+        for v in s["v"]:
+            assert all(k in v["o"] for k in v["uses"]), f"{s['k']}: a setting is missing"
+            assert v["blank"] == "not run yet" and len(v["line"]) <= 17, f"{s['k']}: '{v['line']}'"
+            assert v["same"], f"{s['k']}/{v['key']}: stepping and running to the end differ"
+            assert v["grid"], f"{s['k']}: the maze changes on its way through a link"
+            seen.add(str([v["o"][k] for k in v["uses"]]))
+        assert len(seen) == len(s["v"]), f"{s['k']}: two versions are the same"
+
+
+def test_scenarios_match_the_python_searches(js):
+    for key in ["depth", "ends", "mud", "trap", "hint", "walls", "high", "hurry"]:
+        for R in js(RUNNER + f"out = A.scenario({key!r}).variants.map((_, i) => run({key!r}, i));"):
+            g, o = R["g"], R["o"]
+            check_path(g, R["path"], R["cost"], key)
+            assert abs(R["opt"] - best(g)) < 1e-9
+            if o["algo"] != "bibfs":
+                ref = py_search(g, o["algo"], o["h"], o["w"])
+                assert ref["seq"] == R["seq"], f"{key}: another order than the Python search"
+            assert R["ref"] == len(py_search(g, "ucs")["seq"])
+
+
+def test_scenario_wide_or_deep_and_mud(js):
+    b, d = js(RUNNER + "out = [0, 1].map(i => run('depth', i));")
+    fewest = shortest_path(graph(b["g"]), unweighted=True, indices=b["g"]["start"])[b["g"]["goal"]]
+    assert len(b["path"]) - 1 == fewest, "breadth-first: no other path has fewer moves"
+    assert len(d["path"]) - 1 > 2 * fewest and d["cells"] < b["cells"], "depth-first: more than twice the moves, fewer cells"
+    m, c = js(RUNNER + "out = [0, 1].map(i => run('mud', i));")
+    assert mud(m) > 0 and mud(c) == 0 and m["cost"] > 2 * c["cost"], "through the mud: more than twice the price"
+    assert len(c["path"]) == len(m["path"]) + 2 and abs(c["cost"] - best(c["g"])) < 1e-9, "two moves more, the cheapest path"
+
+
+def test_scenario_both_ends(js):
+    one, two = js(RUNNER + "out = [0, 1].map(i => run('ends', i));")
+    assert len(one["path"]) == len(two["path"]) and 0.6 < two["cells"] / one["cells"] < 0.7, "as short, about a third fewer cells"
+    # the lesson's formula: 1 + 2k(k + 1) cells within k moves on a field without edges
+    r = js("const g = A.blank(41, 40); g.start = 20 * 41 + 20; g.goal = 0; const S = A.run(g, 'bfs'); out = [2, 8, 16].map(k => S.seq.filter(s => S.info[s].depth <= k).length);")
+    assert r == [1 + 2 * k * (k + 1) for k in (2, 8, 16)] and 3.5 < r[2] / r[1] < 4.2, "twice as far, about four times as many cells"
+
+
+def test_scenario_greedy_or_careful(js):
+    u, h, a = js(RUNNER + "out = [0, 1, 2].map(i => run('trap', i));")
+    assert u["cells"] == sum(c > 0 for c in u["g"]["cost"]), "uniform cost expands the whole maze"
+    assert h["cells"] < u["cells"] / 2 and h["cost"] > 2 * u["cost"] and mud(h) > 0, "greedy: few cells, dear path through the mud"
+    W = h["g"]["W"]
+    assert 2 * W + W - 1 in h["seq"] and 2 * W + W - 1 not in h["path"], "greedy visits the dead end above the wall"
+    assert a["cost"] == u["cost"] and a["cells"] < u["cells"] / 2, "A*: the cheapest path with less than half of the cells"
+
+
+def test_scenario_better_estimate(js):
+    for z, c, m in js(RUNNER + f"out = seeds('hint', {MANY});"):
+        assert z["cost"] == c["cost"] == m["cost"] == best(z["g"]), "all three find a cheapest path"
+        assert z["cells"] > c["cells"] > m["cells"], "a higher estimate, fewer cells"
+        assert z["cells"] > 0.6 * sum(v > 0 for v in z["g"]["cost"]), "no estimate: most of the maze"
+
+
+def test_scenario_when_it_hardly_helps(js):
+    o, r, m = js(RUNNER + "out = [0, 1, 2].map(i => run('walls', i));")
+    assert o["cells"] == len(o["path"]), "open field: every cell expanded lies on the path"
+    assert o["cells"] / o["ref"] < r["cells"] / r["ref"] < 0.5 < m["cells"] / m["ref"], "corridors: most of the maze"
+    S = js(RUNNER + f"out = seeds('walls', {MANY}).map(L => L.map(R => R.cells / R.ref));")
+    a = np.mean(S, axis=0)
+    assert a[0] < 0.1 < a[1] < a[2], f"on average over 30 mazes too: {a}"
+
+
+def test_scenario_estimate_too_high(js):
+    r = js(RUNNER + f"out = seeds('high', {MANY});")
+    first = js(RUNNER + "out = [0, 1, 2].map(i => run('high', i));")
+    assert first[2]["cost"] > first[1]["cost"] + 1, "the maze of the scenario: Manhattan pays more"
+    ok = 0
+    for z, o, m in r:
+        if not z["found"]:
+            continue
+        ok += 1
+        assert abs(z["cost"] - best(z["g"])) < 1e-9 and abs(o["cost"] - z["cost"]) < 1e-9 and m["cost"] >= z["cost"] - 1e-9
+        assert z["cells"] > o["cells"] > m["cells"], "fewer cells still"
+    assert ok >= 15
+    # "New maze" skips the mazes without a way: it never has to look far
+    f = js("const o = A.scenarioSet(A.scenario('high'), 0); out = Array.from({ length: 120 }, (_, s) => A.run(A.gridOf(Object.assign({}, o, { seed: s + 1 })), 'bfs').found);")
+    gap = worst = 0
+    for v in f:
+        gap = 0 if v else gap + 1
+        worst = max(worst, gap)
+    assert worst < 50
+
+
+def test_scenario_in_a_hurry(js):
+    for a, b, c in js(RUNNER + f"out = seeds('hurry', {MANY});"):
+        opt = best(a["g"])
+        assert a["cost"] == opt and mud(a) == mud(a, 10) == 0, "w = 1 walks around the lake"
+        assert b["cells"] < a["cells"] and b["cost"] <= 1.1 * opt, "w = 2: fewer cells, as cheap or nearly so"
+        assert 2 * opt <= c["cost"] <= 5 * opt and mud(c) > 10 and mud(c, 10) == 0, "w = 5: through the mud, not the water"
+    r = js("const s = A.scenario('hurry'); out = [1, 1.5, 2, 3, 4, 5].map(w => { const R = A.fromLink(Object.assign({}, A.scenarioSet(s, 0), { w })); return [R.S.expanded, R.S.cost]; });")
+    assert len({c for _, c in r[:5]}) == 1 and r[5][1] > r[0][1], "the lesson: the cheapest up to w = 4"
+    assert r[5][0] > r[3][0], "the lesson: w = 5 expands more cells than w = 3"
+
+
+def test_scenario_game_trees(js):
+    r = js("""const leaves = (k, tr) => [A.scenarioSet(A.scenario(k), 0).lv.split(',').map(Number)].concat(Array.from({ length: 200 }, (_, i) => A.randomLeaves(tr, i + 1)));
+const go = (k, tr) => leaves(k, tr).map(lv => ({ lv, v: A.scenario(k).variants.map((_, i) => { const R = A.fromLink(Object.assign({}, A.scenarioSet(A.scenario(k), i), { lv: lv.join(',') })); return [R.AB.value, A.leavesRead(R)]; }) }));
+out = { game: go('game', 'rn'), order: go('order', 'b3d3') };""")
+    for i, q in enumerate(r["game"]):
+        (v0, n0), (v1, n1) = q["v"]
+        ref = ab_ref(q["lv"], 3, 2)
+        assert v0 == v1 == ref[2] and n0 == 9 and n1 == len(ref[1]) and (i or n1 == 7)
+    worst = []
+    for i, q in enumerate(r["order"]):
+        for (v, n), o in zip(q["v"], ["best", "given", "worst"]):
+            ref = ab_ref(q["lv"], 3, 3, o)
+            assert v == ref[2] and n == len(ref[1]), "the same answer and the same leaves as the Python search"
+        b, g, w = (n for _, n in q["v"])
+        assert b == 11 and b <= g <= w and g < 27, "best first: 11 of 27"
+        worst.append(w)
+    assert worst[0] == 27 and np.mean(worst) > 26, "worst first: every leaf, or nearly every one"

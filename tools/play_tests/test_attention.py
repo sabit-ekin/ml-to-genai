@@ -518,3 +518,118 @@ out = {{cfg: m.cfg, w: m.exportWeights(), tgt, sA: st(fA), sB: st(fB), sC: st(fC
         assert p["changed"] == int((pa != pb).sum()), f"{key}: changed predictions"
         assert p["scored"] == int(sc.sum()), f"{key}: scored positions"
         assert p["rightA"] == int((pa == tgt)[sc].sum()) and p["rightB"] == int((pb == tgt)[sc].sum()), f"{key}: right predictions"
+
+
+def test_compare_targets_and_next_pattern(js):
+    """The task Compare the neighbors, and the head pattern "next position" that only this task uses."""
+    r = js("""const set = A.makeSet('compare', 7, 60, M.rng(4)), tr = A.Trainer({task: 'compare', T: 6, d: 16, H: 2}, {seed: 3, lr: 0.01, nEval: 20});
+for (let k = 0; k < 40; k++) tr.step();
+const hp = A.headPatterns(tr.m, tr.evalSet)[0], other = A.headPatterns(A.createModel({task: 'reverse', T: 6, d: 16}, 1), A.makeSet('reverse', 6, 5, M.rng(1)))[0];
+out = {set, ends: A.TASKS.compare.outLabels(6), next: hp.map(h => h.next), prev: hp.map(h => h.prev), other: other.map(h => h.best),
+  rows: tr.evalSet.map(b => ({y: b.y, att: tr.m.forward(b.x).layers[0].att.map(a => Array.from(a))}))};""")
+    assert r["ends"] == ["<", "=", ">"]
+    for b in r["set"]:
+        x = np.array(b["x"])
+        assert b["y"][0] == b["y"][-1] == -1 and b["y"][1:-1] == (np.sign(x[:-2] - x[2:]) + 1).tolist()
+    for h in range(2):
+        A_ = [np.array(q["att"][h]).reshape(6, 6) for q in r["rows"]]
+        close(r["next"][h], np.mean([[a[i, i + 1] for i in range(1, 5)] for a in A_]), 1e-12, "share on the next position")
+        close(r["prev"][h], np.mean([[a[i, i - 1] for i in range(1, 5)] for a in A_]), 1e-12, "share on the previous position")
+    assert "next" not in r["other"], "the pattern names of the other tasks stay as they were"
+
+
+def test_trained_without_scaling_and_attention_off(js):
+    """cfg.noScale: a plain forward() leaves the division out, in training too (gradient against finite differences), and
+    noScale: false puts it back. o.noAtt: the attention sublayers hand back zeros."""
+    r = js("""const tr = A.Trainer({task: 'sort', T: 6, d: 16, H: 2, L: 2, noScale: true}, {seed: 2, lr: 0.01, batch: 8}), m = tr.m, x = [3, 1, 4, 1, 5, 9];
+for (let k = 0; k < 12; k++) tr.step();
+const L = f => Array.from(f.logits), batch = A.makeSet('sort', 6, 3, M.rng(8)), eps = 1e-5, g = [];
+m.lossAndGrad(batch); const G = Object.fromEntries(['L0.Wq', 'L1.Wk', 'tok'].map(k => [k, m.by[k].g.slice()]));
+for (const k of ['L0.Wq', 'L1.Wk', 'tok']) for (const q of [0, 7, 30]) { const w = m.by[k].w, w0 = w[q]; w[q] = w0 + eps; const a = m.loss(batch); w[q] = w0 - eps; const b = m.loss(batch); w[q] = w0; g.push([G[k][q], (a - b) / (2 * eps)]); }
+const save = ['L0.Wo', 'L0.bo', 'L1.Wo', 'L1.bo'].map(k => m.by[k].w), keep = save.map(w => w.slice()), na = L(m.forward(x, {noAtt: true}));
+out = {cfg: m.cfg, w: m.exportWeights(), plain: L(m.forward(x)), div: L(m.forward(x, {noScale: false})), na, g};
+save.forEach(w => w.fill(0)); out.zeroed = L(m.forward(x)); save.forEach((w, k) => w.set(keep[k]));""")
+    x = [3, 1, 4, 1, 5, 9]
+    close(np.array(r["plain"]).reshape(6, -1), np_forward(r["w"], r["cfg"], x, no_scale=True)[1], 1e-10, "trained without the division")
+    close(np.array(r["div"]).reshape(6, -1), np_forward(r["w"], r["cfg"], x)[1], 1e-10, "the division put back")
+    close(r["na"], r["zeroed"], 1e-12, "attention off = W_O and b_O set to zero")
+    for a, b in r["g"]:
+        assert abs(a - b) < 1e-7 * max(1, abs(b)) + 1e-7, f"gradient without scaling: {a} vs {b}"
+
+
+def test_link_defaults_change_nothing(js):
+    """fromLink builds the same run as the page did before the scenarios existed."""
+    r = js("""const a = A.Trainer({task: 'reverse', T: 6, d: 32, H: 2, L: 1, mlp: 2, pos: 'learned', causal: false}, {seed: 1, lr: 0.003, batch: 32, nEval: 100}),
+  b = A.fromLink({task: 'reverse', n: 6, L: 1, H: 2, d: 32, mlp: 2, pos: 'learned', mask: '0', sc: '', lr: 0.003, seed: 1});
+for (let k = 0; k < 20; k++) { a.step(); b.step(); } out = [a.m.exportWeights(), b.m.exportWeights(), a.record(), b.record()];""")
+    assert r[0] == r[1] and r[2] == r[3]
+
+
+def scen(js, key, extra="{}", seeds=(0, 11, 12, 13, 14)):
+    """Every version of a scenario from its own random start and four others, trained as "Compare all" does."""
+    return js(f"""const s = A.scenario({json.dumps(key)}); out = {{}};
+s.variants.forEach((v, i) => {{ out[v.key] = {list(seeds)}.map(q => {{ const o = A.scenarioSet(s, i); if (q) o.seed = q; const tr = A.fromLink(o), x = [...o.x].map(Number), f0 = tr.m.forward(x);
+  while (tr.m.steps() < s.E) tr.step(); tr.record(); const p = A.headPatterns(tr.m, tr.evalSet.slice(0, 60))[0], f = tr.m.forward(x);
+  return Object.assign({{r: A.scenarioResult(s, tr, x), h: p}}, ({extra}));
+}}); }});""")
+
+
+def test_scenario_word_order(js):
+    r = scen(js, "places")
+    assert all(0.28 < q["r"]["acc"] < 0.40 and min(h["uniformity"] for h in q["h"]) > 0.75 for q in r["none"]), "without places: about a third, pale maps"
+    for k in ("learned", "sin"):
+        assert all(q["r"]["acc"] > 0.97 and max(h["mirror"] for h in q["h"]) > 0.85 for q in r[k]), k
+    long = js("""out = [0, 11].map(q => { const o = A.scenarioSet(A.scenario('places'), 0); if (q) o.seed = q; const tr = A.fromLink(o); while (tr.m.steps() < 1000) tr.step(); return tr.record().acc; });""")
+    assert all(a < 0.42 for a in long), f"however long you train: {long}"
+
+
+def test_scenario_mask(js):
+    r = scen(js, "mask", "{pos: [0, 1, 2, 3, 4, 5].map(i => tr.evalSet.filter(b => M.argmax(tr.m.forward(b.x).probs[i]) === b.y[i]).length / tr.evalSet.length)}")
+    assert all(q["r"]["acc"] > 0.97 for q in r["all"] + r["fits"])
+    assert all(max(q["pos"][:3]) < 0.3 and min(q["pos"][3:]) > 0.95 for q in r["mask"]), "the first three guess, the last three are right"
+
+
+def test_scenario_cheating(js):
+    r = scen(js, "peek")
+    says = [q["r"]["says"] for q in r["open"]]
+    assert says[0] == 2, "the opening start peeks"
+    assert set(says) == {2, 9}, f"some starts look ahead, others look back: {says}"
+    assert all(q["r"]["says"] == 9 for q in r["mask"]) and all(q["r"]["acc"] > 0.97 for q in r["open"] + r["mask"])
+
+
+def test_scenario_place_or_content(js):
+    r = scen(js, "look", """{top: ['495768', '273618', '805142'].map(t => { const g = tr.m.forward([...t].map(Number)), h = p.reduce((b, q) => (q.bestScore > b.bestScore ? q : b)).h; return [0, 1, 2, 3, 4, 5].map(i => M.argmax(Array.from(g.layers[0].att[h].subarray(i * 6, i * 6 + 6)))); })}""")
+    assert all(q["r"]["head"] == "mirror" and q["r"]["share"] > 0.9 for q in r["place"])
+    assert all(q["r"]["head"] == "source" and q["r"]["share"] > 0.75 for q in r["content"])
+    assert all(q["r"]["head"] == "back" and q["r"]["share"] > 0.9 for q in r["back"])
+    for q in r["place"]:
+        assert all(t == [5, 4, 3, 2, 1, 0] for t in q["top"]), "the same line for every input"
+    for q in r["content"]:
+        for t, x in zip(q["top"], ["495768", "273618", "805142"]):
+            want = [x.index(max(x[: i + 1])) for i in range(6)]
+            assert sum(a == b for a, b in zip(t, want)) >= 5, f"the largest digit so far in {x}: {t}"
+
+
+def test_scenario_heads(js):
+    r = scen(js, "heads", "{par: tr.m.nParams()}", seeds=(0, 11, 12, 13, 14))
+    one = [q["r"]["acc"] for q in r["one"]]
+    assert all(0.67 < a < 0.83 for a in one), f"one head: about 70 to 80%: {one}"
+    assert all(max(q["h"][0]["prev"], q["h"][0]["next"]) > 0.5 for q in r["one"]), "it looks mostly at one neighbor"
+    two = [q["r"]["acc"] for q in r["two"]]
+    assert min(two) > 0.9 and sorted(two)[2] > 0.97 and all(q["r"]["acc"] > 0.97 for q in r["four"])
+    assert all({h["best"] for h in q["h"]} == {"prev", "next"} for q in r["two"]), "one head per neighbor"
+    assert len({q["par"] for k in r for q in r[k]}) == 1, "the same number of weights"
+
+
+def test_scenario_scaling(js):
+    r = scen(js, "scale", "{top: [0, 1, 2, 3, 4, 5].map(i => Math.max(...f0.layers[0].att[0].subarray(i * 6, i * 6 + 6)))}")
+    for a, b in zip(r["off"], r["on"]):
+        assert b["r"]["acc"] > a["r"]["acc"] + 0.15, "the division gets much further in the same steps"
+        assert np.mean(a["top"]) > np.mean(b["top"]) + 0.15 and max(a["top"]) > 0.95, f"sharper before training: {a['top']} {b['top']}"
+        assert sum(v < 0.75 for v in b["top"]) >= 4, f"most rows share their weight: {b['top']}"
+
+
+def test_scenario_map_or_reason(js):
+    r = scen(js, "why")
+    assert all(q["r"]["acc"] > 0.97 for k in r for q in r[k]), "all three learned their task"
+    assert all(q["r"]["off"] < 0.15 for q in r["reverse"]) and all(0.3 < q["r"]["off"] < 0.6 for q in r["max"]) and all(q["r"]["off"] > 0.97 for q in r["copy"])

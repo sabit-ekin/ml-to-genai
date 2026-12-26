@@ -212,3 +212,136 @@ def test_default_views_of_the_page(js):
     # 32 layers: the length of an arrow follows √d̃, it is not the same for every node
     # (d̃ runs only from 3 to 5 on this graph, so the lengths may differ by at most √(5/3) − 1 = 29%)
     assert np.ptp(r["ratio"]) < 0.03 * np.mean(r["ratio"]) and np.ptp(r["len"]) > 0.2 * np.mean(r["len"]), r
+
+
+# ---------- the scenarios: every number in their texts and in the lessons that belong to them ----------
+def texts(js):
+    """scenario key -> version key -> (its settings, its text)"""
+    r = js("out = A.SCENARIOS.map(s => ({ key: s.key, notes: s.notes, v: s.variants.map((v, i) => ({ key: v.key, name: v.name, see: v.see, o: A.settings(A.scenarioSet(s, i)) })) }));")
+    return {s["key"]: {v["key"]: (v["o"], v["see"], v["name"]) for v in s["v"]} for s in r}
+
+
+def test_settings_and_scenarios(js):
+    t = texts(js)
+    assert len(t) == 10 and all(2 <= len(v) <= 4 for v in t.values())
+    for k, v in t.items():
+        assert len({json.dumps(o, sort_keys=True) for o, _, _ in v.values()}) == len(v), k + ": two versions are the same"
+        assert all(len(n) <= 16 for _, _, n in v.values()), k
+    r = js("""out = { d: A.settings({}), bad: A.settings({ p: 'x', g: '__proto__', k: 'constructor', t: '99', L: '-3', d: 'q', mu: '7', sg: 'x', nl: '0', dg: '1e9', sd: '', gc: 'toString', rs: 'z', al: '3', l: 'NaN' }), al: A.settings({ al: '0.33', mu: '0.26' }), many: A.MANY, epochs: A.EPOCHS }; const D = A.makeB({}); out.B = { mu: D.edges.length, nl: D.train / 2 };""")
+    # the page opens as before: Part A on the irregular graph with target 4 (counted from 1), Part B at 10% mixing with seed 4, Part C at 32 layers
+    assert r["d"] == {"part": "A", "gk": "mix", "tg": r["d"]["tg"], "kind": "gcn", "self": True, "L": 3, "bk": "two", "mu": 0.1, "sig": 0.6, "nl": 4, "deg": 4, "sd": 4, "ck": "two", "res": "input", "al": 0.2, "l": 32}
+    assert r["d"]["tg"] == js("out = A.GRAPHS.mix.target;") and r["B"] == {"mu": 120, "nl": 4}
+    b = r["bad"]
+    assert (b["part"], b["gk"], b["kind"], b["tg"], b["L"], b["bk"], b["mu"], b["sig"], b["nl"], b["deg"], b["sd"], b["ck"], b["res"], b["al"], b["l"]) == ("A", "mix", "gcn", 6, 1, "two", 1, 0.6, 1, 8, 4, "two", "input", 0.9, 32), b
+    assert r["al"]["al"] == 0.35 and r["al"]["mu"] == 0.3 and r["many"] == 20
+
+
+def test_scenarios_of_part_a(js):
+    t = texts(js)
+    star, chain = [[0, i] for i in range(1, 6)], [[i, i + 1] for i in range(7)]
+    run = lambda o: np.array(js(f"const g = A.load('{o['gk']}'); out = A.layers(A.matrix('{o['kind']}', g.pos.length, g.edges, {str(o['self']).lower()}), g.x, {max(o['L'], 6)});"))
+    # three rules on a hub that holds 0 with five leaves that hold 1: by hand
+    want = {"gcn": 5 / np.sqrt(12), "mean": 5 / 6, "sage": 0.5}
+    for k, (o, see, _) in t["rule"].items():
+        assert o["gk"] == "star" and abs(run(o)[1][o["tg"]] - want[k]) < 1e-12 and f"{want[k]:.3f}" in see, k
+    assert abs(1 / np.sqrt(12) - 0.289) < 5e-4
+    # self-loops, against NumPy: without them a swap forever, with them the difference is multiplied by −1/3 per layer and ends at 10/16
+    Adj = np.zeros((6, 6)); Adj[0, 1:] = Adj[1:, 0] = 1
+    for k, self in (("no", 0), ("yes", 1)):
+        W = Adj + self * np.eye(6); W /= W.sum(1, keepdims=True); h = np.array([0, 1, 1, 1, 1, 1.0]); H = [h]
+        for _ in range(6): h = W @ h; H.append(h)
+        assert np.allclose(run(t["loops"][k][0]), H)
+        d = [q[0] - q[1] for q in H]
+        assert np.allclose(np.divide(d[1:], d[:-1]), -1 / 3 if self else -1)
+        if self: assert abs(H[6][0] - 0.625) < 0.01 and abs(H[6][1] - 0.625) < 0.01 and np.allclose(np.linalg.matrix_power(W, 80) @ H[0], 0.625)
+    # one edge per layer, against powers of Â: the first layer with a value is the distance to node 1, and node 8 needs four layers to node 4
+    S = ahat(8, chain); x = np.array([1, 0, 0, 0, 0, 0, 0, -1.0])
+    for k, (o, _, _) in t["reach"].items():
+        H = run(o); i = o["tg"]; assert i == int(k[1]) - 1
+        assert np.allclose(H, [np.linalg.matrix_power(S, l) @ x for l in range(7)])
+        assert all(H[l][i] == 0 for l in range(i)) and H[i][i] > 0 and all(H[l][i] > 0 for l in range(i, 7))
+        assert o["gk"] == "chain" and o["L"] == 6
+    from_8 = [np.linalg.matrix_power(S, l)[3, 7] for l in range(6)]
+    assert from_8[:4] == [0, 0, 0, 0] and from_8[4] > 0
+    # the lesson's question: a triangle ends the swapping without self-loops, a row of nodes does not
+    swap = lambda e, n: js(f"out = A.layers(A.matrix('mean', {n}, {e}, false), {[1] + [0] * (n - 1)}, 201).slice(-2);")
+    assert np.allclose(*swap([[0, 1], [1, 2], [2, 0], [2, 3]], 4)) and not np.allclose(*swap([[0, 1], [1, 2]], 3))
+
+
+def test_scenarios_of_part_c(js):
+    t = texts(js)
+    G = js("out = {}; for (const k of ['star', 'mix', 'two']) { const g = A.load(k); out[k] = { n: g.pos.length, e: g.edges, X: A.featC(g, A.GRAPHS[k].X2), rate: A.eigs(g).rate }; }")
+
+    def runs(ck, l, res="none", al=0):                     # NumPy: layers, energy and mean cosine
+        S, X = ahat(G[ck]["n"], G[ck]["e"]), np.array(G[ck]["X"]); H = X.copy(); E, C, R = [], [], []
+        for k in range(l + 1):
+            if k: H = (1 - al) * S @ H + (al * X if res == "input" else al * H if res == "prev" else 0)
+            U = H / np.linalg.norm(H, axis=1, keepdims=True); iu = np.triu_indices(len(H), 1)
+            E.append(np.trace(H.T @ (np.eye(len(S)) - S) @ H) / (H ** 2).sum()); C.append((U @ U.T)[iu].mean()); R.append(H.copy())
+        return E, C, R
+    E, C, R = runs("two", 32)
+    for k, (o, see, _) in t["deep"].items():
+        assert o["ck"] == "two" and o["l"] == int(k[1:]) and f"{C[o['l']]:.2f}" in see, (k, C[o["l"]])
+    assert f"{C[0]:.2f}" == "0.62"
+    ang = np.degrees(np.arctan2(R[32][:, 1], R[32][:, 0])); gap = ang[5:].mean() - ang[:5].mean()      # “only about 10 degrees”
+    assert 8 < gap < 12 and R[2][:5, 0].min() > R[2][:5, 1].max() and (R[2][5:, 1] > R[2][5:, 0]).all(), gap
+    first = [runs("two", l)[2][-1] for l in (40, 60)]
+    assert all(np.degrees(np.arctan2(q[:, 1], q[:, 0])).ptp() < ang.ptp() for q in first)
+    # residual connections on the irregular graph
+    for k, (o, see, _) in t["skip"].items():
+        e = runs("mix", 400, o["res"], o["al"])[0]
+        assert o["ck"] == "mix" and o["l"] == 32
+        if k == "none": assert e[32] / e[0] < 1e-6 and o["al"] == 0
+        if k == "last": assert 1e-6 < e[32] < 1e-4 and e[400] < 1e-15 and o["al"] == 0.5 and all(np.diff(e[:60]) < 0)
+        if k == "input": assert f"{e[32]:.3f}" == "0.028" and abs(e[400] - e[32]) < 1e-6 and o["al"] == 0.2
+    # shrink factors by numpy.linalg.eigvalsh, and the distance to the end state from layer to layer
+    rate = lambda n, e: max(abs(v) for v in np.linalg.eigvalsh(ahat(n, e)) if v < 1 - 1e-9)
+    for k, w in (("star", 0.5), ("mix", 0.74), ("two", 0.94)):
+        g = G[k]; r = rate(g["n"], g["e"]); assert abs(r - g["rate"]) < 1e-9 and abs(r - w) < 0.006, (k, r)
+        H = runs(k, 200)[2]; d = [np.linalg.norm(h - H[200]) for h in H[:20]]
+        assert t["shape"][k][0]["ck"] == k and t["shape"][k][0]["l"] == 8 and abs(d[8] / d[7] - w) < 0.012, (k, d[8] / d[7])
+    assert runs("two", 8)[0][8] / runs("star", 8)[0][8] > 2000
+    # the lesson “Hubs and bridges”: without the bridge, and with a second one
+    e = G["two"]["e"]
+    assert abs(rate(10, [q for q in e if q != [4, 9]]) - 0.5) < 1e-9 and len(e) == 15 and abs(rate(10, e + [[2, 5]]) - 0.8645) < 5e-5
+
+
+def test_scenarios_of_part_b(js):
+    # both networks on the graphs with seeds 1 to 20, as the page trains them; the texts quote the means in whole percent
+    import re
+    from concurrent.futures import ThreadPoolExecutor
+    t = texts(js)
+    jobs = {(k, v): o for k in ("mix", "labels", "signal", "degree") for v, (o, _, _) in t[k].items()}
+    conf = {q: json.dumps([o[z] for z in ("bk", "mu", "sig", "nl", "deg")]) for q, o in jobs.items()}
+
+    def one(c):
+        r = js(f"const [kind, mu, sig, nl, deg] = {c}; out = [[], []]; for (let s = 1; s <= A.MANY; s++) {{ const q = A.sweepOne({{ kind, sig, nl, deg }}, mu, s); out[0].push(q.gcn); out[1].push(q.mlp); }}")
+        return np.array(r)
+    todo = sorted(set(conf.values()))
+    with ThreadPoolExecutor(3) as ex:
+        res = dict(zip(todo, ex.map(one, todo)))
+    m = {q: res[c] for q, c in conf.items()}
+    pc = lambda a: f"{100 * a.mean():.0f}%"
+    for (k, v), (g, b) in m.items():
+        see = t[k][v][1]
+        print("   ", k, v, pc(g), pc(b), "wins", int((g > b).sum()), "range", round(g.min(), 2), round(g.max(), 2))
+        assert pc(g) in see and (pc(b) in see or (k, v) == ("degree", "d8")), (k, v, pc(g), pc(b), see)
+    assert pc(m["degree", "d8"][1]) == "60%" and all(np.array_equal(m["degree", v][1], m["degree", "d4"][1]) for v in ("d2", "d8"))   # B never sees an edge
+    assert np.array_equal(m["mix", "m10"][1], m["mix", "m100"][1])
+    g = lambda k, v: m[k, v][0]
+    assert f"{100 * g('labels', 'l1').min():.0f}%" == "40%" and f"{100 * g('labels', 'l1').max():.0f}%" == "98%"
+    assert f"{100 * g('labels', 'l4').min():.0f}%" == "69%" and g("labels", "l10").min() >= 0.8
+    # clear winners win on most graphs, not only on average
+    win = lambda k, v: int((m[k, v][0] > m[k, v][1]).sum())
+    assert win("mix", "m10") >= 18 and win("mix", "m100") >= 16 and win("mix", "m50") <= 9 and win("mix", "three") <= 6 and win("signal", "s0") >= 14
+
+
+def test_lesson_on_votes(js):
+    # the share on the right side of the middle when d neighbors of the same class are averaged in: Φ(s √(d + 1)), by simulation and by SciPy
+    from scipy.stats import norm
+    rng = np.random.default_rng(0)
+    for d in (0, 2, 4, 8):
+        x = 0.6 + rng.normal(size=(200000, d + 1)).mean(1)
+        assert abs((x > 0).mean() - norm.cdf(0.6 * np.sqrt(d + 1))) < 0.004
+    r = js("const D = A.makeB({ kind: 'two', sig: 0.6, seed: 4 }), seen = [new Set([7])]; for (let l = 0; l < 4; l++) { const q = new Set(seen[l]); seen[l].forEach(u => A.neighbors(D, u).forEach(v => q.add(v))); seen.push(q); } let m = [0, 0], n = 0; for (let s = 1; s <= 60; s++) { const q = A.makeB({ kind: 'two', sig: 0.6, seed: s }); q.X.forEach((x, i) => { const c = q.y[i] ? 1 : -1; m[0] += c * x[0]; m[1] += c * x[1]; n++; }); } out = { seen: seen.map(s => s.size), m: m.map(v => v / n) };")
+    assert r["seen"] == [1, 5, 21, 46, 59] and abs(np.hypot(*r["m"]) - 0.6) < 0.03, r       # the reach of node 8, and the distance of a center from 0

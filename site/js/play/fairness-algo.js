@@ -23,7 +23,8 @@
      ppv, npv, people     Part C: same error rates, different base rates
      differ(polA, polB, lo, hi)   Detective: the score ranges where the group changes the decision
      near(g, s, k)        Detective: the share of positives at score s (normal scores), or among the k closest rows of a table
-     prepare, csv         your table and the made-up ones */
+     prepare, csv         your table and the made-up ones
+     SCENARIOS (settings by link parameter), scenario(key), scenarioSet(s, i), scenarioKeys(s), scenarioGroups(q), scenarioResult(s, i) */
 (function (root, factory) {
   const node = typeof module !== 'undefined' && module.exports;
   let L;
@@ -309,6 +310,72 @@
     if (which === 'service') { add(320, 'plant 1', 0.3, 7, 12.5, 2.8, true); add(240, 'plant 2', 0.5, 8.5, 11.5, 3.1, true); r.shuffle(rows); return 'plant,urgency_score,needed_repair\n' + rows.map(q => q.join(',')).join('\n') + '\n'; }
     add(420, 'North', 0.55, 0.36, 0.66, 0.13); add(300, 'South', 0.35, 0.42, 0.58, 0.14); add(130, 'West', 0.45, 0.4, 0.62, 0.13); r.shuffle(rows);
     return 'branch,model_score,repaid\n' + rows.map(q => q.join(',')).join('\n') + '\n';
+  };
+  /* ---------------- scenarios: ready-made settings with a few versions; the keys are the lab's link parameters ---------------- */
+  A.SCENARIOS = [
+    { key: 'one', name: 'One line for all', color: 'blue', part: 'A', notes: '1.4', res: 'tpr', watch: 'Everyone faces the same threshold. Is there a place for it where both groups get the same rates?', base: {}, variants: [
+      { key: 'low', name: 'Low, 0.4', set: { ta: 0.4 }, see: 'Few wrong denials, many wrong approvals. The false positive rates (FPR) are 16 points apart.' },
+      { key: 'mid', name: 'Middle, 0.5', set: { ta: 0.5 }, see: 'Both kinds of mistakes hit B more often. The true positive rates (TPR) are 18 points apart.' },
+      { key: 'high', name: 'High, 0.6', set: { ta: 0.6 }, see: 'Few wrong approvals, many wrong denials. The true positive rates are now 22 points apart.' }] },
+    { key: 'move', name: 'Move B’s line', color: 'teal', part: 'A', notes: '1.4', res: 'max', watch: 'A keeps its threshold of 0.5. Only B’s moves, until one rate is equal in both groups. What happens to the others?', base: {}, variants: [
+      { key: 'same', name: 'Same line', set: {}, see: 'One threshold for both, and no rate is equal.' },
+      { key: 'tpr', name: 'Equal TPR', set: { lk: 0, tb: 0.405 }, see: 'People who would repay have the same chance now. The false positive rates are 38 points apart.' },
+      { key: 'fpr', name: 'Equal FPR', set: { lk: 0, tb: 0.575 }, see: 'Wrong approvals are equally common now. The true positive rates are 38 points apart.' },
+      { key: 'sel', name: 'Equal selection', set: { lk: 0, tb: 0.4499 }, see: 'Half of each group is approved. The false positive rates are 26 points apart.' }] },
+    { key: 'base', name: 'Same curves', color: 'orange', part: 'A', notes: '1.4', res: 'ppv', watch: 'The score works equally well in both groups. Only the share who would repay gets smaller in B. Which rates notice?', base: { sc: 'same' }, variants: [
+      { key: 'b50', name: '50% in B', set: { pb: 0.5 }, see: 'The groups are alike in every way: no gap anywhere.' },
+      { key: 'b35', name: '35% in B', set: { pb: 0.35 }, see: 'The error rates still match. But 82% of B’s approved would repay, against 89% in A.' },
+      { key: 'b20', name: '20% in B', set: { pb: 0.2 }, see: 'The error rates still match. Now only 68% of B’s approved would repay.' }] },
+    { key: 'info', name: 'Less known about B', color: 'purple', part: 'B', notes: '1.4', res: 'accB', watch: 'Same base rate, one threshold. But the scores say less and less about B: the separation d falls. Who gets the mistakes?', base: { sc: 'equal', cr: 'one' }, variants: [
+      { key: 'd25', name: 'd = 2.5, as in A', set: { db: 2.5 }, see: 'The score is equally good in both groups, and all gaps are small.' },
+      { key: 'd19', name: 'd = 1.9', set: { db: 1.9 }, see: '83% of the decisions about B are right, against 89% in A.' },
+      { key: 'd13', name: 'd = 1.3', set: { db: 1.3 }, see: 'Now 74%. B gets more wrong denials and more wrong approvals.' },
+      { key: 'd07', name: 'd = 0.7', set: { db: 0.7 }, see: 'The score hardly tells B’s applicants apart: 64% right. For A nothing has changed.' }] },
+    { key: 'small', name: 'A small group', color: 'slate', part: 'B', notes: '1.4', res: 'accB', watch: 'One threshold, placed where the fewest mistakes are made in total. The groups would need different ones. Whose is it?', base: { pb: 0.2, cr: 'one' }, variants: [
+      { key: 's80', name: 'B is 80%', set: { sh: 0.8 }, see: 'The line is at 0.59, near B’s own best place, 0.64.' },
+      { key: 's50', name: 'B is 50%', set: { sh: 0.5 }, see: 'A compromise at 0.55. Neither group has its best line.' },
+      { key: 's20', name: 'B is 20%', set: { sh: 0.2 }, see: 'The line moves to 0.52, close to A’s best place, 0.5. B gets worse decisions.' },
+      { key: 's05', name: 'B is 5%', set: { sh: 0.05 }, see: 'B hardly counts in the total. Its accuracy is 76%, and 83% would be possible.' }] },
+    { key: 'price', name: 'What to make equal?', color: 'rose', part: 'B', notes: '1.4', res: 'acc', watch: 'For each demand the lab finds the most accurate rule. What does it cost, and which gaps stay open?', base: {}, variants: [
+      { key: 'free', name: 'Nothing', set: { cr: 'free' }, see: 'Each group gets its own best threshold. The true positive rates are 40 points apart.' },
+      { key: 'dp', name: 'Selection', set: { cr: 'dp' }, see: 'Demographic parity: the same share is approved. It costs 3 points of accuracy.' },
+      { key: 'eo', name: 'TPR', set: { cr: 'eo' }, see: 'Equal opportunity: the same chance for all who would repay. It costs 4 points.' },
+      { key: 'odds', name: 'TPR and FPR', set: {}, see: 'Equalized odds: both error rates match. It costs 9 points, and part of A is decided by lot.' }] },
+    { key: 'share', name: 'Equal shares', color: 'gold', part: 'B', notes: '1.4', res: 'tpr', watch: 'The score works equally well in both groups, and the same share of each must be approved. In B fewer and fewer would repay.', base: { sc: 'same', cr: 'dp' }, variants: [
+      { key: 'b50', name: '50% in B', set: { pb: 0.5 }, see: 'The base rates are equal, so one threshold does it. All gaps are 0.' },
+      { key: 'b35', name: '35% in B', set: { pb: 0.35 }, see: 'A needs a higher line than B. Of those who would repay, 79% are approved in A and 93% in B.' },
+      { key: 'b20', name: '20% in B', set: { pb: 0.2 }, see: 'Now 64% in A and 94% in B. Accuracy falls to 83%; one threshold would reach 90%.' }] },
+    { key: 'close', name: 'Close the gap', color: 'green', part: 'B', notes: '1.4', res: 'both', watch: 'Three ways to bring the error rates of the two groups together. The result shows the larger gap of TPR and FPR, and the accuracy.', base: {}, variants: [
+      { key: 'one', name: 'One threshold', set: { cr: 'one' }, see: 'The start: the most accurate single threshold.' },
+      { key: 'eo', name: 'Two thresholds', set: { cr: 'eo' }, see: 'The TPR gap is closed, but the FPR gap has doubled.' },
+      { key: 'odds', name: 'A lottery', set: {}, see: 'Both gaps are closed, because A’s decisions got worse.' },
+      { key: 'info', name: 'Better scores', set: { cr: 'one', db: 2.5 }, see: 'Better information about B. Both gaps nearly close, and accuracy goes up.' }] },
+    { key: 'clash', name: 'Same mistakes', color: 'rose', part: 'C', notes: '1.4', res: 'ppv', watch: 'Both groups get exactly the same error rates. Only their base rates move apart. What is an approval worth in each group?', base: {}, variants: [
+      { key: 'r50', name: '50% and 50%', set: { qa: 0.5, qb: 0.5 }, see: 'Same base rates: everything matches. In both groups 80% of the approved would repay.' },
+      { key: 'r40', name: '40% and 60%', set: { qa: 0.4, qb: 0.6 }, see: 'The error rates still match, the precision does not: 73% in A, 86% in B.' },
+      { key: 'r20', name: '20% and 80%', set: {}, see: 'In A an approval is right half of the time, in B 94% of the time.' }] },
+    { key: 'model', name: 'A better model', color: 'teal', part: 'C', notes: '1.4', res: 'ppv', watch: 'Base rates of 20% and 80%, and the same error rates in both groups. Does the precision gap go away when the model gets better?', base: {}, variants: [
+      { key: 'm80', name: 'TPR 80, FPR 20', set: {}, see: 'The start. In A half of the approved would repay, in B 94%: a gap of 44 points.' },
+      { key: 'm90', name: 'TPR 90, FPR 10', set: { tp: 0.9, fp: 0.1 }, see: 'Half as many mistakes, and still a gap of 28 points.' },
+      { key: 'm95', name: 'TPR 95, FPR 5', set: { tp: 0.95, fp: 0.05 }, see: 'A very good model, and still a gap of 16 points.' },
+      { key: 'm0', name: 'TPR 80, FPR 0', set: { fp: 0 }, see: 'With no false approvals every approval is right, in both groups. The gap is gone.' }] }
+  ];
+  A.scenario = key => A.SCENARIOS.find(s => s.key === key) || null;
+  // all settings of version i, named as the link parameters; the groups' numbers come from the source sc
+  A.scenarioSet = function (s, i) {
+    const v = Object.assign({}, s.base, s.variants[i].set);
+    if (s.part === 'C') return Object.assign({ p: 'C', d: 'made', qa: 0.2, qb: 0.8, tp: 0.8, fp: 0.2 }, v);
+    const S = A.SCEN[v.sc || 'sec'], g = Object.assign({ p: s.part, d: 'made', sc: 'sec', pa: S.A.base, pb: S.B.base, da: S.A.d, db: S.B.d, sh: S.B.share }, v);
+    if (s.part === 'B') return Object.assign({ cr: 'odds' }, g);
+    const o = Object.assign({ lk: 1, ta: 0.5 }, g); if (o.lk) o.tb = o.ta; return o;
+  };
+  A.scenarioKeys = s => (s.part === 'C' ? ['qa', 'qb', 'tp', 'fp'] : ['sc', 'pa', 'pb', 'da', 'db', 'sh'].concat(s.part === 'B' ? ['cr'] : ['lk', 'ta', 'tb']));
+  A.scenarioGroups = function (q) { const S = A.SCEN[q.sc]; return { A: A.norm({ mid: S.A.mid, sd: S.A.sd, d: q.da, base: q.pa, share: 1 - q.sh }), B: A.norm({ mid: S.B.mid, sd: S.B.sd, d: q.db, base: q.pb, share: q.sh }) }; };
+  // the rates of both groups in version i, their gaps, and the overall accuracy (Parts A and B)
+  A.scenarioResult = function (s, i) {
+    const q = A.scenarioSet(s, i);
+    if (s.part === 'C') { const a = A.full({ base: q.qa }, q.tp, q.fp), b = A.full({ base: q.qb }, q.tp, q.fp), gap = {}; A.KEYS.forEach(k => (gap[k] = Math.abs(a[k] - b[k]))); return { a, b, gap }; }
+    const g = A.scenarioGroups(q); return s.part === 'B' ? A.solve(q.cr, g.A, g.B) : A.result(g.A, g.B, A.cut(q.ta), A.cut(q.tb));
   };
   return A;
 });

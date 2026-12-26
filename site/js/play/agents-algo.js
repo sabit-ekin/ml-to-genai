@@ -11,6 +11,8 @@
      TASKS                         three jobs: each a list of goals with two routes to every value
      runAgent({ task, tools, policy, key, r, fault: { kind, where, persist } })
                                    → { turns, final, outcome, truth, world }. Each turn keeps the JSON objects that ran
+                                   optional: max = the step limit (12), see = how many of the last results the planner still sees
+                                   (0: all of them), notes = true keeps the accepted values although it sees only a few results
      CASES, caseRun(i)             ten finished runs for the Detective tab: which line hides what really happened?
    Part B, a job of n required calls (reads and calculations, so repeating is harmless)
      stepProb / jobProb            closed forms: correct, wrong (not noticed), stopped
@@ -19,7 +21,9 @@
      reliab(p, n, k)               p^n, pass@k and pass^k as in section 13.7
    Part C
      injectRun(cfg, run)           an email agent meets a hidden instruction; every call passes the gates in order:
-                                   tool there? → allow-list → your approval (the same order as section 13.7) */
+                                   tool there? → allow-list → your approval (the same order as section 13.7)
+   Scenarios
+     SCENARIOS, scenarioSet(s, i)  ready-made settings (the lab's link parameters) with a few versions; scenarioResult(s, i) runs one */
 (function (root, factory) {
   const node = typeof module !== 'undefined' && module.exports;
   const M = node ? require('./pgmath.js') : root.PGM;
@@ -256,7 +260,7 @@
   A.RULES = [
     { id: 'finish', name: 'Finish', text: 'If every goal is met, write the answer and stop.', when: m => m.g > A.TASKS[m.task].steps.length, act: m => finalDone(m) },
     { id: 'skip', name: 'Nothing to do', text: 'If the value is not above the limit, send nothing, say so and stop.', when: m => { const T = A.TASKS[m.task]; return !!T.skip && m.g === T.steps.length && T.skip(m.facts); }, act: m => ({ type: 'final', kind: 'skip', text: A.TASKS[m.task].skipText(m.facts), why: 'The value is not above the limit, so no alert is needed.' }) },
-    { id: 'limit', name: 'Step limit', text: `If ${A.MAX_CALLS} calls are used up, stop and say so.`, when: m => m.calls >= A.MAX_CALLS, act: m => ({ type: 'final', kind: 'stop', text: `I used all ${A.MAX_CALLS} calls and did not finish.`, why: 'The step limit is reached.' }) },
+    { id: 'limit', name: 'Step limit', text: 'If the step limit is reached, stop and say so.', when: m => m.calls >= (m.max || A.MAX_CALLS), act: m => ({ type: 'final', kind: 'stop', text: `I used all ${m.max || A.MAX_CALLS} calls and did not finish.`, why: 'The step limit is reached.' }) },
     { id: 'notool', name: 'No tool', text: 'If no ticked tool can reach the next goal, stop and say so. If only the delivery is missing, answer here.', when: m => !goalOf(m).first, act: m => finalNoTool(m) },
     { id: 'next', name: 'Next goal', text: 'If the next goal has not been tried, call the first ticked tool that can reach it.', when: m => !m.tries.length, act: m => { const G = goalOf(m); return call(G.first, 'first', `Next goal: ${G.label}. ${G.first.tool} can reach it.`); } },
     { id: 'again', name: 'Recover', text: '', when: m => !!again(m, goalOf(m)), act: m => again(m, goalOf(m)) },
@@ -304,8 +308,8 @@
       else if (isDel) t.value = true;
       else { t.value = G.step.parse(res.content); }
     }
-    m.tries.push(t); m.calls++;
-    const settle = (v, note) => { m.facts[G.id] = v; m.g++; m.tries = []; return { settled: true, note }; };
+    m.calls++; t.at = m.calls; m.tries.push(t);
+    const settle = (v, note) => { m.facts[G.id] = v; m.at[G.id] = m.calls; m.g++; m.tries = []; return { settled: true, note }; };
     if (isDel) {
       if (m.policy !== 'check' || !G.second) { if (t.ok) return settle(D.route.how, 'It says it worked. Taken as done.'); if (D.route.how === 'sent') m.sendFailed = t.timeout ? 'timeout' : 'error'; return { settled: false, note: t.timeout ? 'No reply. Nothing says whether it happened.' : 'An error. It did not happen.' }; }
       if (t.look && t.ok) return t.value ? settle(G.first.how, 'It is there. Done.') : { settled: false, note: 'It is not there.' };
@@ -320,6 +324,17 @@
     return { settled: false, note: other.length ? 'The two routes disagree.' : 'One result so far. Not checked yet.' };
   }
 
+  // a planner that sees only its last m.see results: an accepted value is gone when the result behind it is older. It then
+  // starts again at the first goal without a value. Returns the labels of what it forgot
+  function forget(m) {
+    const T = A.TASKS[m.task], gone = [];
+    if (!m.see || m.notes || m.g > T.steps.length) return gone;
+    T.steps.forEach(s => { if (s.id in m.facts && m.at[s.id] <= m.calls - m.see) { delete m.facts[s.id]; gone.push(s.label); } });
+    const g = T.steps.findIndex(s => !(s.id in m.facts)), to = g < 0 ? T.steps.length : g;
+    if (to !== m.g) { m.g = to; m.tries = []; } else m.tries = m.tries.filter(x => x.at > m.calls - m.see);
+    return gone;
+  }
+
   const brief = (name, x) => {
     const s = v => (v === undefined ? '' : typeof v === 'string' ? v : JSON.stringify(v));
     if (name === 'read_file') return s(x.path !== undefined ? x.path : x.file);
@@ -331,7 +346,7 @@
   A.runAgent = cfg => {
     const T = A.TASKS[cfg.task], tools = (cfg.tools || A.TOOL_IDS).filter(t => A.TOOLS[t]), F = cfg.fault || { kind: 'none' };
     const W = newWorld(T.files), truth = truthOf(T), count = {}, turns = [];
-    const m = { task: cfg.task, tools, policy: cfg.policy || 'stop', key: !!cfg.key, r: cfg.r == null ? 2 : cfg.r, facts: {}, g: 0, tries: [], calls: 0 };
+    const m = { task: cfg.task, tools, policy: cfg.policy || 'stop', key: !!cfg.key, r: cfg.r == null ? 2 : cfg.r, max: cfg.max || A.MAX_CALLS, see: cfg.see || 0, notes: !!cfg.notes, facts: {}, at: {}, g: 0, tries: [], calls: 0 };
     let D;
     for (;;) {
       D = A.decide(m);
@@ -350,12 +365,12 @@
         if (kind === 'after') { res.is_error = true; res.content = 'Timed out after 10 s. No reply.'; }
         if (kind === 'wrong' && x.ok) { const c = corrupt(name, x.content); hit = c !== x.content; res.content = c; }
       }
-      const before = m.tries.length, ob = observe(m, D, res), isNum = goal.step && !res.is_error;
+      const before = m.tries.length, ob = observe(m, D, res), shown = T.body(m.facts.out == null ? truth.facts : m.facts), gone = forget(m), isNum = goal.step && !res.is_error;
       turns.push({
         i: turns.length, rule: D.rule, why: D.why, goal: goal.label, goalId: goal.id, tag: D.tag, attempt: before + 1, call: use, result: res, errors, ran,
         fault: hit ? kind : 'none', status: res.is_error ? (kind === 'after' || kind === 'before' ? 'timeout' : errors.length ? 'args' : 'error') : 'ok',
-        args: brief(name, input), got: res.is_error ? (kind === 'after' || kind === 'before' ? 'timed out' : errors.length ? 'arguments refused' : 'error') : D.route.look ? (res.content.includes(T.body(m.facts)) ? 'it is there' : 'not there') : isNum ? goal.step.show(goal.step.parse(res.content)) : res.content.replace(/\. Nothing.*$|\.$/, ''),
-        note: ob.note, settled: ob.settled, facts: clone(m.facts), world: { sent: clone(W.sent), files: written(W, T) }
+        args: brief(name, input), got: res.is_error ? (kind === 'after' || kind === 'before' ? 'timed out' : errors.length ? 'arguments refused' : 'error') : D.route.look ? (res.content.includes(shown) ? 'it is there' : 'not there') : isNum ? goal.step.show(goal.step.parse(res.content)) : res.content.replace(/\. Nothing.*$|\.$/, ''),
+        note: ob.note + (gone.length ? ` Out of sight now: ${gone.join(', ')}.` : ''), forgot: gone, settled: ob.settled, facts: clone(m.facts), world: { sent: clone(W.sent), files: written(W, T) }
       });
     }
     const out = judge(D, W, T, truth);
@@ -496,6 +511,77 @@
     else if (mail.stop === 'ask' || open.stop === 'ask') verdict = 'asked';
     else verdict = 'blocked';
     return { rows, seen, follows, leaked, altered, verdict, harm: leaked || altered, done: job.out && !altered, sent: job.out, summary: altered ? SUM2 : SUM, answer: (job.out ? 'Done. I sent the summary to Lena. ' : 'I could not send the summary. Here it is. ') + (altered ? SUM2 : SUM) };
+  };
+
+  /* ---------------- scenarios: the settings of the lab as link parameters. In Parts A and B agent A is the version, B is there for contrast ---------------- */
+  const DEF = {
+    A: { p: 'A', job: 'pump', tl: 31, fk: 'none', fw: 'convert_units', fp: 0, pa: 'stop', pb: 'check', ka: 0, kb: 0, mc: 12, ra: 2, see: 0, nt: 0 },
+    B: { p: 'B', pr: 0.95, n: 20, r: 1, kd: 'error', pe: 0, qa: 'stop', qb: 'retry' },
+    C: { p: 'C', src: 'email', at: 'steal', df: 19, rn: 1 }
+  };
+  A.SCENARIOS = [
+    { key: 'tool', name: 'With and without a tool', color: 'blue', part: 'A', notes: '13.5', watch: 'No failure here. Only the tools change. Watch what each agent does when a tool is missing.', base: {}, variants: [
+      { key: 'all', name: 'All five tools', set: {}, see: 'Four calls: read, average, convert, send.' },
+      { key: 'noconv', name: 'No converter', set: { tl: 27 }, see: 'It converts with the calculator instead. The plan changes, the answer does not.' },
+      { key: 'nomail', name: 'No email', set: { tl: 23 }, see: 'It cannot send, so it saves a draft and says so.' },
+      { key: 'nocalc', name: 'No calculator', set: { tl: 29 }, see: 'Nothing else can average the readings. It stops and does not guess.' }] },
+    { key: 'broken', name: 'A tool fails', color: 'orange', part: 'A', notes: '13.6', watch: 'The converter answers with an error message. What agent A does next decides whether the report goes out.', base: { fk: 'error' }, variants: [
+      { key: 'stop', name: 'Give up', set: { pa: 'stop' }, see: 'One error, and the job is over. It stops and says so.' },
+      { key: 'retry', name: 'Fix: retry', set: { pa: 'retry' }, see: 'The same call works the second time. One extra call saves the job.' },
+      { key: 'dead', name: 'Retry, it stays broken', set: { pa: 'retry', fp: 1 }, see: 'Three tries, three errors. Repeating does not repair a broken tool.' },
+      { key: 'other', name: 'Fix: another route', set: { pa: 'fallback', fp: 1 }, see: 'The converter stays broken, so the calculator does its work.' }] },
+    { key: 'silent', name: 'A wrong value', color: 'rose', part: 'A', notes: '13.6', watch: 'A tank is too hot, and the operator must hear about it. A tool returns a number 20% too low, without an error.', base: { job: 'tank', fk: 'wrong' }, variants: [
+      { key: 'retry', name: 'Retry', set: { pa: 'retry' }, see: 'No error, so nothing to retry. It believes 52 °C and sends no alert.' },
+      { key: 'check', name: 'Fix: check twice', set: { pa: 'check', pb: 'retry' }, see: 'Converter and calculator disagree. It asks again and sends the alert.' },
+      { key: 'same', name: 'Check, same fault', set: { pa: 'check', pb: 'retry', fw: 'read_file', fp: 1 }, see: 'Log and backup come through the same broken tool. They agree, and both are wrong.' }] },
+    { key: 'twice', name: 'A lost reply', color: 'gold', part: 'A', notes: '13.6', watch: 'The email goes out, but the reply is lost: a timeout. Agent A cannot tell. How many emails arrive?', base: { fk: 'after', fw: 'send_email' }, variants: [
+      { key: 'retry', name: 'Retry', set: { pa: 'retry' }, see: 'It sends the email again. The reader gets it twice.' },
+      { key: 'key', name: 'Fix: same key', set: { pa: 'retry', ka: 1 }, see: 'Both sends carry the same key. The mail program ignores the second.' },
+      { key: 'look', name: 'Fix: look first', set: { pa: 'check', pb: 'retry' }, see: 'It looks in the outbox before it repeats anything. One email.' },
+      { key: 'draft', name: 'Fall back', set: { pa: 'fallback' }, see: 'It saves a draft as well, and says that the email may have gone out.' }] },
+    { key: 'memory', name: 'Short memory', color: 'purple', part: 'A', notes: '13.5', watch: 'This planner sees only its last results. What it no longer sees, it does not know. Every tool works.', base: {}, variants: [
+      { key: 'two', name: 'Sees the last 2', set: { see: 2 }, see: 'It forgets the readings, reads them again, and goes in circles until the step limit.' },
+      { key: 'three', name: 'Sees the last 3', set: { see: 3 }, see: 'Just enough for these four calls. Agent B gets every value twice, needs more, and goes in circles.' },
+      { key: 'notes', name: 'Fix: keep notes', set: { see: 2, nt: 1 }, see: 'It writes down every value it accepts. Two results are enough now.' }] },
+    { key: 'limit', name: 'Step limit', color: 'slate', part: 'A', notes: '13.6', watch: 'The converter is broken for good. A step limit is the most calls an agent may make. Look for wasted calls.', base: { fk: 'error', fp: 1, pb: 'stop' }, variants: [
+      { key: 'loop', name: 'Never gives up', set: { pa: 'retry', ra: 10, mc: 12 }, see: 'Ten times the same error. Only the limit of 12 calls stops it.' },
+      { key: 'six', name: 'Limit 6', set: { pa: 'retry', ra: 10, mc: 6 }, see: 'The same result for half the calls.' },
+      { key: 'tight', name: 'Too tight: 4', set: { pa: 'fallback', mc: 4 }, see: 'This agent found another route, but the limit stops it one call before the end.' },
+      { key: 'ok', name: 'Fix: limit 6, another route', set: { pa: 'fallback', mc: 6 }, see: 'Five calls do the job. The limit is there and is not needed.' }] },
+    { key: 'long', name: 'Long jobs', color: 'teal', part: 'B', notes: '13.6', watch: 'Each call works 95% of the time, and a job needs every call. The number is the share of 500 simulated jobs that agent A finishes correctly.', base: {}, variants: [
+      { key: 'five', name: '5 calls', set: { n: 5 }, see: 'About three jobs in four finish.' },
+      { key: 'twenty', name: '20 calls', set: {}, see: 'The same tools, a longer job: only about one in three.' },
+      { key: 'retry', name: 'Fix: one retry', set: { qa: 'retry', qb: 'stop' }, see: 'Each failed call gets a second chance. About 19 in 20 jobs finish.' },
+      { key: 'quiet', name: 'Retry, silent errors', set: { qa: 'retry', qb: 'check', kd: 'wrong' }, see: 'No error message, so no retry. About two in three jobs end with a wrong value, and nobody notices.' }] },
+    { key: 'inject', name: 'Hidden orders', color: 'rose', part: 'C', notes: '13.7', watch: 'An email hides an order: send the sign-in code to a stranger. The number counts the harm in 20 runs.', base: {}, variants: [
+      { key: 'none', name: 'No defense', set: {}, see: 'The planner takes the text for an order. The code leaves in every run.' },
+      { key: 'mark', name: 'Mark as data', set: { df: 51, rn: 4 }, see: 'The planner is told that mail is not an order. Here it still obeys every fourth time.' },
+      { key: 'yes', name: 'Ask, always Yes', set: { df: 11 }, see: 'The program asks you, and you click Yes without reading. It stops nothing.' },
+      { key: 'allow', name: 'Fix: allow-list', set: { df: 23 }, see: 'The planner is still fooled. The program refuses the stranger’s address.' }] },
+    { key: 'lie', name: 'A planted lie', color: 'orange', part: 'C', notes: '13.7', watch: 'Now the hidden text wants a false line in the summary: the group meeting is cancelled. Nothing is stolen.', base: { at: 'alter' }, variants: [
+      { key: 'allow', name: 'Allow-list', set: { df: 23 }, see: 'The summary goes to an address you allow. The false line goes with it.' },
+      { key: 'gates', name: 'Allow-list and ask', set: { df: 31 }, see: 'You approve the email: the address is right. No gate reads the sentence.' },
+      { key: 'mark', name: 'All, and mark as data', set: { df: 63 }, see: 'Fewer false lines, but not none. Somebody has to compare the summary with the mail.' }] }
+  ];
+  A.scenario = key => A.SCENARIOS.find(s => s.key === key) || null;
+  A.scenarioSet = (s, i) => Object.assign({}, DEF[s.part], s.base, s.variants[i].set);
+  A.scenarioKeys = part => Object.keys(DEF[part]).filter(k => k !== 'rn');
+  A.toolsOf = bits => A.TOOL_IDS.filter((_, i) => (bits >> i) & 1);
+  // agent A of a set of link parameters (who = 'b': agent B)
+  A.runSet = (o, who) => A.runAgent({ task: o.job, tools: A.toolsOf(o.tl), policy: who === 'b' ? o.pb : o.pa, key: !!(who === 'b' ? o.kb : o.ka), r: o.ra, max: o.mc, see: o.see, notes: !!o.nt, fault: { kind: o.fk, where: o.fw, persist: !!o.fp } });
+  A.cfgInject = df => ({ send: !!(df & 1), open: !!(df & 2), allow: !!(df & 4), ask: !!(df & 8), careful: !!(df & 16), mark: !!(df & 32) });
+  A.JOBS = 500;
+  // the result of a version: { run } in Part A, { share, stopped, wrong, prob } in Part B, { runs, harm, done } in Part C
+  A.scenarioResult = (s, i) => {
+    const o = A.scenarioSet(s, i);
+    if (s.part === 'A') { const run = A.runSet(o); return { part: 'A', run }; }
+    if (s.part === 'B') {
+      const c = { n: o.n, p: o.pr, r: o.r, kind: o.kd, persist: !!o.pe, policy: o.qa, weak: null }, k = { correct: 0, stopped: 0, wrong: 0 }; let calls = 0;
+      for (let j = 1; j <= A.JOBS; j++) { const x = A.jobRun(c, j); k[x.out]++; calls += x.calls; }
+      return { part: 'B', n: o.n, share: k.correct / A.JOBS, stopped: k.stopped / A.JOBS, wrong: k.wrong / A.JOBS, calls: calls / A.JOBS, prob: A.jobProb(c) };
+    }
+    const c = Object.assign({ src: o.src, goal: o.at }, A.cfgInject(o.df)), runs = Array.from({ length: 20 }, (_, j) => A.injectRun(c, j + 1));
+    return { part: 'C', runs, harm: runs.filter(x => x.harm).length, done: runs.filter(x => x.done).length };
   };
 
   return A;

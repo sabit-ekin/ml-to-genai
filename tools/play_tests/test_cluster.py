@@ -434,3 +434,112 @@ out = {X: D.X, iters: res.iters, P: res.P.map(p => Array.from(p)), g: [0, 1, 2, 
         assert g["settled"] == settled, f"points settled after iteration {t}"
         assert g["settled"] + g["moving"] == n, "settled + still moving = n"
     assert r["g"][4]["settled"] == n or r["iters"] == 300, "at the end every point has settled (unless the cap stopped it)"
+
+
+# ---------- the scenarios: starts, new data, and every claim of their texts ----------
+def test_best_of_ten_starts_vs_sklearn(js):
+    r = js("""const o = {k: 5, init: 'plusplus', reg: 1e-3, ns: 10}, D = A.makeData('five', {n: 160, noise: 0.3, seed: 6}), G = A.makeData('aniso', {n: 160, noise: 0.3, seed: 6});
+const rk = t => A.startRng(6, 0, 'kmeans', t), rg = t => A.startRng(6, 0, 'gmm', t), bk = A.bestStart(D.X, 'kmeans', o, rk), bg = A.bestStart(G.X, 'gmm', Object.assign({}, o, {k: 3}), rg);
+const starts = Array.from({length: 10}, (_, t) => A.seed(D.X, 5, 'plusplus', rk(t)).C), g = A.gmmRun(G.X, 3, 1e-3, rg(bg.sub));
+out = {X: D.X, starts, bk, G: G.X, bg, pi: g.G.pi, mu: g.G.mu, S: g.G.S, ll: g.ll, page: M.rng(6 * 7919 + 1)(), sub0: rk(0)()};""")
+    ref = [KMeans(5, init=np.array(s), n_init=1, tol=0, max_iter=500).fit(np.array(r["X"])).inertia_ for s in r["starts"]]
+    close(r["bk"]["all"], ref, 1e-9, "inertia of every start")
+    assert r["bk"]["sub"] == int(np.argmin(np.round(ref, 9))), "the kept start is the one with the lowest inertia"
+    p = sum(w * multivariate_normal(m, S).pdf(np.array(r["G"])) for w, m, S in zip(r["pi"], r["mu"], r["S"]))
+    close(r["ll"], np.log(p).sum(), 1e-8, "log-likelihood of the kept mixture")
+    close(-min(r["bg"]["all"]), r["ll"], 1e-9, "the kept mixture has the highest log-likelihood")
+    assert r["page"] == r["sub0"], "start 0 is the start the page always used"
+
+
+def test_dendrogram_colors_give_the_same_clusters(js):
+    for method in ["single", "average", "ward"]:
+        r = js(f"const q = A.fromLink({{d: 'bridge', m: 'agglo', link: {method!r}, k: 4, n: 120}}); out = {{X: q.X, l: q.labels}};")
+        assert adjusted_rand_score(fcluster(linkage(np.array(r["X"]), method), 4, "maxclust"), r["l"]) == 1.0, method
+        assert sorted(set(r["l"])) == [0, 1, 2, 3], "k clusters use the colors 1 to k"
+
+
+def test_new_datasets(js):
+    r = js("out = ['five','many','wide','dens','outliers','bridge'].map(d => { const D = A.makeData(d, {n: 240, noise: 0.2, seed: 4}); return {d, n: D.X.length, k: new Set(D.y).size, in: D.X.every(x => Math.max(Math.abs(x[0]), Math.abs(x[1])) <= 1), same: JSON.stringify(D) === JSON.stringify(A.makeData(d, {n: 240, noise: 0.2, seed: 4}))}; });")
+    assert [(q["d"], q["k"]) for q in r] == [("five", 5), ("many", 8), ("wide", 2), ("dens", 3), ("outliers", 3), ("bridge", 2)]
+    assert all(q["n"] == 240 and q["in"] and q["same"] for q in r)
+
+
+def test_scenario_list(js):
+    r = js("out = A.SCENARIOS.map(s => ({key: s.key, n: s.variants.length, sets: s.variants.map((v, i) => A.scenarioSet(s, i)), all: s.variants.map(v => Object.keys(Object.assign({}, s.set, v.set)))}));")
+    base = {"d", "n", "noise", "seed", "m"}
+    uses = js("out = A.USES;")
+    for s in r:
+        assert 2 <= s["n"] <= 4, s["key"]
+        assert len({json.dumps(q, sort_keys=True) for q in s["sets"]}) == s["n"], f"{s['key']}: two versions are the same"
+        assert len({(q["d"], q["n"], q["noise"], q["seed"]) for q in s["sets"]}) == 1, f"{s['key']}: versions must share their points"
+        for q in s["sets"]:
+            assert set(q) == base | set(uses[q["m"]]), f"{s['key']}: settings the method does not use"
+
+
+def test_scenarios_show_what_their_texts_say(js):
+    # the scenario's own points (sample 0) and five other samples
+    runs = js("""out = {}; A.SCENARIOS.forEach(s => s.variants.forEach((v, i) => { out[s.key + '/' + v.key] = [0, 11, 12, 13, 14, 15].map(seed => { const o = A.scenarioSet(s, i); if (seed) o.seed = seed; const r = A.fromLink(o), sizes = [...new Set(r.labels)].map(c => r.labels.filter(q => q === c).length).sort((a, b) => b - a);
+      return {c: r.clusters, noise: r.noise, J: r.inertia, sil: r.sil, ari: r.ari, y: r.y, l: r.labels, sizes, iters: r.hist ? r.hist.length : 0}; }); }));""")
+    R = lambda k: runs[k]
+    every = lambda k, f, what, least=6: _count(R(k), f, f"{k}: {what}", least)
+
+    def _count(rs, f, what, least):
+        ok = [bool(f(q)) for q in rs]
+        assert ok[0], f"{what}: not on the scenario's own points"
+        assert sum(ok) >= least, f"{what}: only in {sum(ok)} of 6 samples"
+    # unlucky start
+    own = R("start/random")[0]
+    groups_of = [len({own["y"][i] for i, l in enumerate(own["l"]) if l == c}) for c in set(own["l"])]
+    centers_of = [len({own["l"][i] for i, y in enumerate(own["y"]) if y == g}) for g in set(own["y"])]
+    assert max(groups_of) >= 2 and max(centers_of) >= 2, "one center shares two groups, and one group has two centers"
+    every("start/best", lambda q: q["ari"] == 1, "all eight groups")
+    every("start/pp", lambda q: q["ari"] == 1, "all eight groups", 5)
+    st = js("""const s = A.scenario('start'), X = A.fromLink(A.scenarioSet(s, 0)).X; out = ['random', 'plusplus'].map(init => A.bestStart(X, 'kmeans', {k: 8, init, reg: 1, ns: 100}, t => A.startRng(1, 0, 'kmeans', t)).all);""")
+    good = [np.mean(np.array(a) < 1.05 * min(min(st[0]), min(st[1]))) for a in st]
+    assert good[0] < 0.35 and 0.6 < good[1] < 1, f"most k-means++ starts work, a few fail: {good}"
+    # how many clusters
+    for few, right, many in zip(R("k/few"), R("k/right"), R("k/many")):
+        assert few["J"] > 3 * right["J"] > 3 * many["J"] and right["sil"] > max(few["sil"], many["sil"]) + 0.1 and right["ari"] == 1
+    el = js("""out = [0, 11, 12, 13, 14, 15].map(seed => ['k', 'none'].map(k => { const o = A.scenarioSet(A.scenario(k), 0); if (seed) o.seed = seed; return A.elbow(A.fromLink(o).X, 10, o.seed, 3); }));""")
+    for five, flat in el:
+        s5 = [q["sil"] for q in five[1:]]
+        assert five[1 + int(np.argmax(s5))]["k"] == 5, "the silhouette is highest at k = 5"
+        J, U = [q["inertia"] for q in five], [q["inertia"] for q in flat]
+        assert all(a >= b * 0.999 for a, b in zip(J, J[1:6])), "the inertia falls up to k = 6"
+        assert (J[3] - J[4]) > 8 * (J[4] - J[5]), "a clear bend at k = 5"
+        assert max(q["sil"] for q in flat[1:]) < 0.5 < max(s5) - 0.15, "low silhouette without groups"
+        assert max((U[i - 1] - U[i]) / max(U[i] - U[i + 1], 1e-9) for i in range(2, 8)) < 8, "no clear bend without groups"
+    # no groups
+    every("none/km", lambda q: q["c"] == 4 and q["sil"] < 0.5, "four pieces, low silhouette")
+    every("none/gmm", lambda q: q["c"] == 4, "four clouds")
+    every("none/db", lambda q: q["c"] == 1 and q["noise"] <= 6, "one cluster (almost) everywhere")
+    # outliers: label 2 is the group of far points
+    every("outliers/km", lambda q: q["ari"] < 0.3 and q["sizes"][1] < 20, "the two groups are one cluster")
+    every("outliers/three", lambda q: q["ari"] > 0.98, "right groups, the far points as a third")
+    every("outliers/db", lambda q: q["c"] == 2 and all(l < 0 for l, y in zip(q["l"], q["y"]) if y == 2) and sum(l < 0 for l, y in zip(q["l"], q["y"]) if y != 2) <= 4, "far points are noise, the groups stay clean")
+    # unequal spread, long groups
+    for a, b in zip(R("spread/km"), R("spread/gmm")):
+        assert a["ari"] < 0.85 and b["ari"] > 0.95
+    every("long/km", lambda q: q["ari"] < 0.6, "cuts across the groups")
+    assert R("long/one")[0]["ari"] < 0.6, "this start got stuck"
+    every("long/best", lambda q: q["ari"] > 0.97, "every group has its cloud")
+    # rings
+    every("curve/km", lambda q: abs(q["ari"]) < 0.02, "no better than chance")
+    for k in ["db", "single", "spectral"]:
+        every(f"curve/{k}", lambda q: q["ari"] == 1 and q["noise"] == 0, "both rings")
+    # radius, two densities
+    every("eps/small", lambda q: q["c"] > 8 and q["noise"] > 10, "pieces and noise")
+    every("eps/good", lambda q: q["ari"] == 1, "two moons")
+    every("eps/large", lambda q: q["c"] == 1, "one cluster")
+    sparse = lambda q: [l for l, y in zip(q["l"], q["y"]) if y == 2]
+    dense = lambda q, g: {l for l, y in zip(q["l"], q["y"]) if y == g and l >= 0}
+    every("dens/small", lambda q: np.mean(np.array(sparse(q)) < 0) > 0.5 and len(dense(q, 0)) == len(dense(q, 1)) == 1 and dense(q, 0) != dense(q, 1), "sparse group mostly noise, dense groups found")
+    every("dens/large", lambda q: dense(q, 0) == dense(q, 1) and np.mean(np.array(sparse(q)) < 0) < 0.25 and max(sparse(q).count(c) for c in set(sparse(q)) - {-1}) > 0.7 * len(sparse(q)), "dense groups joined, sparse group holds together")
+    every("dens/gmm", lambda q: q["ari"] > 0.98, "three clouds", 5)   # ten starts are not a guarantee: one sample misses the best fit
+    # linkage, bandwidth
+    every("chain/single", lambda q: q["ari"] < 0.05 and q["sizes"][1] <= 2, "one cluster and a leftover point or two")
+    for k in ["average", "ward"]:
+        every(f"chain/{k}", lambda q: q["ari"] > 0.85, "two groups")
+    every("bw/small", lambda q: q["c"] >= 10, "far too many clusters")
+    every("bw/good", lambda q: q["c"] == 3 and q["ari"] > 0.95, "three hills")
+    every("bw/large", lambda q: q["c"] == 1, "one hill")

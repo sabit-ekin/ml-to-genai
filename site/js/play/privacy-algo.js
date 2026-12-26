@@ -13,7 +13,8 @@
    Part B, federated averaging on section 7.8's data and rounds (c7pvlib: fedData, fedTest, fedRound, central, drift).
      fedSetup(h), fedRun(setup, steps, weighted, rounds), invert(g) (one record read back from its own gradient)
    Part C, DP-SGD on logistic regression with more weights than the data can pin down.
-     dpData(o), dpRun(data, o), gradsAt(data, run, t), logRho(alpha, q, sigma), accountant(q, sigma, delta), roc(...) */
+     dpData(o), dpRun(data, o), gradsAt(data, run, t), logRho(alpha, q, sigma), accountant(q, sigma, delta), roc(...)
+   Scenarios: SCENARIOS (settings by link key), scenario(key), scenarioSet(s, i), scenarioKeys(s), scenarioResult(s, i, seeds). */
 (function (root, factory) {
   const node = typeof module !== 'undefined' && module.exports;
   let L;
@@ -73,6 +74,13 @@
   // K uniforms for the table with the person and K for the table without: the same ones drive both mechanisms
   A.uniforms = function (K, seed) { const r = M.rng(seed), w = [], o = []; const u = () => { let v = 0; while (v <= 1e-12 || v >= 1 - 1e-12) v = r(); return v; }; for (let i = 0; i < K; i++) { w.push(u()); o.push(u()); } return { with: w, without: o }; };
   A.running = function (xs) { let s = 0; return xs.map((x, i) => (s += x) / (i + 1)); };
+  // the density at x of the average of k Laplace releases with scale b around c. The sum of k draws is the difference of two
+  // Gamma(k) variables, which gives e^(−|s|) / Γ(k)² · Σ_j C(k−1, j) |s|^j Γ(2k−1−j) / 2^(2k−1−j)
+  A.meanDensity = function (b, k, x, c) {
+    const s = Math.abs(x - c) * k / b, ls = Math.log(s), lf = [0]; for (let i = 1; i < 2 * k; i++) lf.push(lf[i - 1] + Math.log(i));   // lf[i] = log i!
+    const t = []; for (let j = 0; j < k; j++) if (s > 0 || !j) t.push(lf[k - 1] - lf[j] - lf[k - 1 - j] + (j ? j * ls : 0) + lf[2 * k - 2 - j] - (2 * k - 1 - j) * Math.LN2);
+    return Math.exp(M.logsumexp(t) - s - 2 * lf[k - 1]) * k / b;
+  };
   // the attacker who starts at 50:50 and multiplies the likelihood ratios of the releases seen so far
   A.posterior = llr => (llr > 0 ? 1 / (1 + Math.exp(-llr)) : Math.exp(llr) / (1 + Math.exp(llr)));
 
@@ -177,5 +185,64 @@
   A.epsBucket = ratio => (ratio < 1.5 ? 'little' : ratio <= 2.5 ? 'double' : 'more');
   // what the best threshold scores by luck alone: members and non-members with the same loss distribution
   A.chanceAdv = function (P, N, reps, seed) { const r = M.rng(seed), out = []; for (let k = 0; k < reps; k++) { const a = [], b = []; for (let i = 0; i < P; i++) a.push(r()); for (let i = 0; i < N; i++) b.push(r()); out.push(A.roc(a, b).adv); } return M.mean(out); };
+
+  /* ---------------- scenarios: ready-made settings with a few versions; the keys are the lab's link parameters ---------------- */
+  A.KOPEN = 100;                                                     // Part A opens after 100 releases, or fewer when a run is shorter (k)
+  const DEF = A.DEF = { A: { p: 'A', e: 1, d: 5, who: 0, in: 1, k: 1000 }, C: { p: 'C', n: 100, q: 0.2, sg: 2, C: 0.5, dc: 4, mv: 'roc' } };
+  A.SCENARIOS = [
+    { key: 'eps', name: 'How much noise?', color: 'blue', part: 'A', notes: '7.8', mech: 'lap', free: ['k'], watch: 'One answer is published. A small ε means a lot of noise, and little to learn about Ana. Look at how far the two curves overlap.', base: { k: 1 }, variants: [
+      { key: 'tiny', name: 'ε = 0.1', set: { e: 0.1 }, see: 'The noise is far larger than the count. Nobody learns anything, and the answer is useless.' },
+      { key: 'half', name: 'ε = 0.5', set: { e: 0.5 }, see: 'A rough number. A 50:50 guess about Ana becomes 62% at most.' },
+      { key: 'one', name: 'ε = 1', set: { e: 1 }, see: 'The answer is usable. The attacker can get to 73% at most.' },
+      { key: 'big', name: 'ε = 5', set: { e: 5 }, see: 'Almost exact, and it can almost give Ana away.' }] },
+    { key: 'many', name: 'Ask again and again', color: 'rose', part: 'A', notes: '7.8', mech: 'lap', watch: 'The same question, with fresh noise every time. The attacker averages the answers, and the budget adds up.', base: { e: 0.5 }, variants: [
+      { key: 'k1', name: '1 answer', set: { k: 1 }, see: 'One noisy number. The budget spent is 0.5.' },
+      { key: 'k10', name: '10 answers', set: { k: 10 }, see: 'The noise in the average is three times smaller. The budget is 5 already.' },
+      { key: 'k100', name: '100 answers', set: { k: 100 }, see: 'The noise averages out, and in most runs Ana is found out. The budget is 50: no protection left.' }] },
+    { key: 'split', name: 'Split one budget', color: 'gold', part: 'A', notes: '7.8', mech: 'lap', watch: 'A total budget of 1 for the same count: one good answer, or several poorer ones?', base: {}, variants: [
+      { key: 's1', name: '1 answer, ε = 1', set: { e: 1, k: 1 }, see: 'The whole budget in one answer: the least noise.' },
+      { key: 's2', name: '2 answers, ε = 0.5', set: { e: 0.5, k: 2 }, see: 'Even the average of both is noisier than the one good answer.' },
+      { key: 's5', name: '5 answers, ε = 0.2', set: { e: 0.2, k: 5 }, see: 'Each answer costs little and says little.' },
+      { key: 's10', name: '10 answers, ε = 0.1', set: { e: 0.1, k: 10 }, see: 'The average has three times the noise of one good answer, at the same price.' }] },
+    { key: 'delta', name: 'How small is δ?', color: 'purple', part: 'A', notes: '7.8', mech: 'gauss', watch: 'Gaussian noise may break the bound, with a probability set by δ. A smaller δ needs more noise. Look at the plot “Gaussian”, on the right.', base: {}, variants: [
+      { key: 'd2', name: 'δ = 0.01', set: { d: 2 }, see: 'Little noise, and the striped zones, where the bound fails, are easy to reach.' },
+      { key: 'd5', name: 'δ = 10⁻⁵', set: { d: 5 }, see: 'Twice the noise. The striped zones move out to where few releases land.' },
+      { key: 'd8', name: 'δ = 10⁻⁸', set: { d: 8 }, see: 'δ is a thousand times smaller again, for only a third more noise.' }] },
+    { key: 'noise', name: 'The price of noise', color: 'orange', part: 'C', notes: '7.8', watch: 'Private training adds noise to every step. More noise means a smaller ε, and a model that is right less often.', base: {}, variants: [
+      { key: 'n0', name: 'No noise', set: { sg: 0 }, see: 'As good as plain training, but ε is infinite: no promise at all.' },
+      { key: 'n1', name: 'Noise σ = 1', set: { sg: 1 }, see: 'Some accuracy is gone, and ε is 19: a promise on paper only.' },
+      { key: 'n2', name: 'Noise σ = 2', set: { sg: 2 }, see: 'ε falls to 6.8. New people are classified worse.' },
+      { key: 'n4', name: 'Noise σ = 4', set: { sg: 4 }, see: 'ε is 3.0. With only 100 people, little is left of the model.' }] },
+    { key: 'clip', name: 'Where to clip?', color: 'teal', part: 'C', notes: '7.8', watch: 'The noise grows with the clipping length C. Too short, and the gradients say nothing. Too long, and the noise drowns them. ε is the same in all four.', base: {}, variants: [
+      { key: 'c1', name: 'C = 0.1', set: { C: 0.1 }, see: 'Most gradients are cut to the same tiny length. The model learns next to nothing.' },
+      { key: 'c2', name: 'C = 0.2', set: { C: 0.2 }, see: 'Many are cut, but the noise is small as well. The best of the four.' },
+      { key: 'c5', name: 'C = 0.5', set: { C: 0.5 }, see: 'Fewer cuts and more noise. A little worse.' },
+      { key: 'c20', name: 'C = 2', set: { C: 2 }, see: 'Nothing is cut, and the noise is ten times that of C = 0.2.' }] },
+    { key: 'attack', name: 'Who was in the data?', color: 'green', part: 'C', notes: '7.8', watch: 'An attacker sees how wrong the model is about a person, and guesses who was in the training data. Which protection stops this?', base: { mv: 'loss' }, variants: [
+      { key: 'none', name: 'No protection', set: { sg: 0, C: 2 }, see: 'The loss of members is far lower than that of new people. The attacker’s edge is large.' },
+      { key: 'cut', name: 'Clipping only', set: { sg: 0 }, see: 'Clipping alone changes nothing. The members still stand out.' },
+      { key: 'some', name: 'Noise σ = 2', set: { sg: 2 }, see: 'The members stand out less, but the attacker still has an edge.' },
+      { key: 'strong', name: 'Noise σ = 8', set: { sg: 8 }, see: 'The edge is close to luck. The price is a model that is little better than a coin.' }] },
+    { key: 'people', name: 'More people', color: 'slate', part: 'C', notes: '7.8', watch: 'The noise is the same, whether 100 or 800 people train the model. Each step divides it by the size of the batch.', base: {}, variants: [
+      { key: 'p1', name: '100 people', set: { n: 100 }, see: 'The noise is large next to what 20 people per step can say.' },
+      { key: 'p2', name: '200 people', set: { n: 200 }, see: 'Same noise, same ε, twice the signal.' },
+      { key: 'p4', name: '400 people', set: { n: 400 }, see: 'The private model is close to the plain one, and the attack is weaker.' },
+      { key: 'p8', name: '800 people', set: { n: 800 }, see: 'Privacy costs almost nothing here. The attacker is left with little more than luck.' }] }
+  ];
+  A.scenario = key => A.SCENARIOS.find(s => s.key === key) || null;
+  A.scenarioSet = (s, i) => Object.assign({}, DEF[s.part], s.base, s.variants[i].set);
+  // the settings that tell the versions apart from other settings; the random numbers and the view (mv) are free
+  A.scenarioKeys = s => Object.keys(DEF[s.part]).filter(k => k !== 'mv' && !(s.free || []).includes(k));
+  // what the lab shows for version i when it opens; o = { sa, sc }: the random numbers of Part A and of Part C
+  A.scenarioResult = function (s, i, o) {
+    const q = A.scenarioSet(s, i), seeds = Object.assign({ sa: 4, sc: 1 }, o);
+    if (s.part === 'A') {
+      const c = A.counts(q.who), delta = Math.pow(10, -q.d), scale = A.scaleOf(s.mech, q.e, delta), sd = A.sdOf(s.mech, scale), k = Math.min(A.KOPEN, q.k), U = A.uniforms(k, seeds.sa).with; let l = 0;
+      U.forEach(u => (l += A.logRatio(s.mech, scale, A.release(s.mech, scale, c.with, u), c.with, c.without)));
+      return { part: 'A', mech: s.mech, eps: q.e, k, scale, sd, left: sd / Math.sqrt(k), spent: k * q.e, sure: A.posterior(l), limit: A.posterior(k * q.e) };   // limit: the most a Laplace attacker can reach
+    }
+    const D = A.makeC(q.n, seeds.sc), P = A.pairC(D, { q: q.q, sigma: q.sg, C: q.C, seed: seeds.sc }), a = A.attack(D, P.A.W[A.SET.T]), b = A.attack(D, P.B.W[A.SET.T]);
+    return { part: 'C', eps: A.accountant(q.q, q.sg, Math.pow(10, -q.dc)).at(A.SET.T).eps, acc: b.E.non.acc, edge: b.R.adv, plain: { acc: a.E.non.acc, edge: a.R.adv } };
+  };
   return A;
 });

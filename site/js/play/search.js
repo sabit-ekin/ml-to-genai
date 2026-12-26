@@ -22,11 +22,9 @@
   const SOLO = ['bfs', 'dfs', 'ucs', 'greedy', 'astar'];   // one frontier: the searches Detective, Storyteller and Guess first explain
   const ARROW = ['↑', '→', '↓', '←', '↗\uFE0E', '↘\uFE0E', '↙\uFE0E', '↖\uFE0E'];   // \uFE0E: iOS would draw these four as emoji
   const KEYN = al => (al === 'ucs' ? 'g' : al === 'greedy' ? 'h' : al === 'astar' ? 'f' : null);
-  const SIZES = { s: [21, 13], m: [31, 19], l: [41, 25] };
+  const SIZES = A.SIZES, TREES = A.TREES, RN = A.RN;
   const SHORT = { bfs: 'Breadth-first', dfs: 'Depth-first', ucs: 'Uniform cost', greedy: 'Greedy best-first', astar: 'A*', wastar: 'Weighted A*', bibfs: 'Bidirectional BFS' };
   const RACE = ['bfs', 'dfs', 'ucs', 'greedy', 'astar', 'wastar', 'bibfs'];
-  const TREES = { rn: [3, 2, 'Textbook 3 × 2 (Russell & Norvig)'], b2d3: [2, 3, 'Binary, depth 3'], b2d4: [2, 4, 'Binary, depth 4'], b3d3: [3, 3, 'Three-way, depth 3'] };
-  const RN = [3, 12, 8, 2, 4, 6, 14, 5, 2];
   const HN = { manhattan: 'Manhattan', euclid: 'Euclidean', chebyshev: 'Chebyshev', octile: 'octile', zero: 'zero' };
   const inf = v => (v === Infinity ? '+∞' : v === -Infinity ? '−∞' : F(v, 0));
   const tinf = v => (v === Infinity ? '+\\infty' : v === -Infinity ? '-\\infty' : String(v));
@@ -42,8 +40,12 @@
       // the mode, the Showdown pair, the Detective's cell (−1: the newest expansion), the Storyteller's stage,
       // and Guess first: the pick (null: not yet), what was hidden (gk), the score and the keyboard cursor
       mx: MIXES.some(x => x[0] === P.mx) && P.mode !== 'game' ? P.mx : 'classic', sa: RACE.includes(P.sa) ? P.sa : 'ucs', sb: RACE.includes(P.sb) ? P.sb : 'astar',
-      dc: -1, ss: -1, guess: null, gk: null, gmsg: '', score: [0, 0], gcur: -1
+      dc: -1, ss: -1, guess: null, gk: null, gmsg: '', score: [0, 0], gcur: -1,
+      scn: A.scenario(P.sn) ? P.sn : null, sv: -1   // the open scenario and which of its versions the settings are (-1: changed by hand)
     };
+    const curS = () => A.scenario(st.scn), stripOn = () => !!st.scn && st.mx === 'classic';
+    if (st.scn && curS().mode !== st.mode) st.scn = null;
+    if (st.scn) st.sv = curS().variants.findIndex(v => v.key === P.sv);
     if (!st.racers.length) st.racers = ['bfs', 'astar'];
     if (st.sa === st.sb) st.sb = st.sa === 'astar' ? 'ucs' : 'astar';
     if (st.mx !== 'classic' && st.mx !== 'showdown' && !SOLO.includes(st.algo)) st.algo = 'bfs';
@@ -56,7 +58,7 @@
     let T0 = null, AB = null, kEv = 0;
 
     /* ---------- layout ---------- */
-    const L = PG.layout(body);
+    const L = PG.layout(body); body.classList.add('se-lab');
     const grow = PG.grow(body, { stick: st.mx === 'classic' });   // no scrolling inside; a mode's panel grows in the page flow
     const modeBar = PG.modes(body, MIXES, st.mx, v => setMix(v));
     if (!document.getElementById('search-style')) {
@@ -64,18 +66,89 @@
       s.textContent = '.pg-stage.se-race2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.pg-stage.se-race3,.pg-stage.se-race4{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr)}'
         + '.se-alg,.se-h,.se-run,.se-run2{display:flex;flex-direction:column;gap:.55em}.se-alg:empty,.se-h:empty{display:none}.se-chips{display:grid;grid-template-columns:1fr 1fr;gap:.2em .6em}.se-star{color:var(--p-purple);font-weight:700}.se-yes{color:var(--good);font-weight:700}.se-no{color:var(--warn);font-weight:700}.se-why{border-left:3px solid var(--p-purple);padding:.1em 0 .1em .6em;margin:.4em 0}'
         + '.se-run[hidden],.se-chips[hidden]{display:none}.se-mnote{min-height:5.8em}'
+        // Classic: the picture, and under it the progress of one search, or every version of the open scenario side by side
+        + '.pg-stage.se-one{grid-template-rows:minmax(0,1fr) 11.5em}.pg-stage.se-scn{grid-template-rows:minmax(0,1fr) 15em}.pg-stage.se-one .pg-cv,.pg-stage.se-scn .pg-cv{min-height:0}'
+        + '.se-run .pg-runinfo:empty::before{content:"done";visibility:hidden}'   // its room is kept, so finishing a search moves nothing
+        + '.se-strip{display:grid;grid-template-columns:repeat(var(--nv,3),minmax(0,1fr));gap:.5em;min-width:0;min-height:0}.se-strip .pg-cv{cursor:pointer;border-bottom:4px solid var(--vc)}.se-strip .pg-cv.on{border-color:var(--vc);box-shadow:0 0 0 1px var(--vc)}'
         + '.pg-stage.se-mx{grid-template-rows:auto auto;align-content:start}.pg-stage.se-mx .pg-cv{max-height:30em}'
         + '.se-bar{display:flex;gap:.4em;align-items:center;flex-wrap:wrap;margin:.1em 0 .5em;font-size:.9em;color:var(--ink-2)}.se-bar>span{flex-basis:100%}'
         // the verdict keeps room for two lines and the guess area a fixed minimum, so revealing or stepping never moves the page
         + '.se-vd.pg-verdict{font-weight:500;box-sizing:content-box;min-height:2.8em}.se-gw{min-height:17em}'
         + '.se-empty{fill:none;stroke:var(--line);stroke-dasharray:4 3}.pg-n.se-off{opacity:.5}.se-track{fill:none;stroke:var(--line)}.se-seg{opacity:.85}'
         + '.se-leg{display:flex;flex-wrap:wrap;gap:.25em 1em;font-size:.85em;color:var(--ink-2);margin:.1em 0 .4em}.se-leg i{display:inline-block;width:.9em;height:.9em;border-radius:2px;background:var(--c);vertical-align:-.12em;margin-right:.3em}.se-leg i.ln{height:.25em;vertical-align:.2em;width:1.3em}'
-        + '@media (max-width:760px){.pg-stage.se-race2,.pg-stage.se-race3,.pg-stage.se-race4{grid-template-columns:minmax(0,1fr);grid-template-rows:none}.pg-stage.se-race2 .pg-cv,.pg-stage.se-race3 .pg-cv,.pg-stage.se-race4 .pg-cv{min-height:62vw}.pg-stage.se-mx .pg-cv{min-height:0}}';
+        + '@media (max-width:760px){.pg-stage.se-one,.pg-stage.se-scn{grid-template-rows:none}.pg-stage.se-one>.se-main,.pg-stage.se-scn>.se-main{height:66vw}.pg-stage.se-one>.se-trace{height:52vw}.pg-stage.se-scn>.se-main.se-game{height:84vw}.se-strip{gap:.35em}.se-strip .pg-cv{height:44vw}.pg-lab.pg-grow.se-lab .se-scn ~ .pg-insp{min-height:36.5em}.pg-stage.se-race2,.pg-stage.se-race3,.pg-stage.se-race4{grid-template-columns:minmax(0,1fr);grid-template-rows:none}.pg-stage.se-race2 .pg-cv,.pg-stage.se-race3 .pg-cv,.pg-stage.se-race4 .pg-cv{min-height:62vw}.pg-stage.se-mx .pg-cv{min-height:0}}';
       document.head.appendChild(s);
     }
     const gMode = PG.ui.group(L.rail, '', { lead: true });
     const gRun = PG.ui.group(L.rail, 'Run', { run: true });
     const segLab = PG.ui.seg(gMode, { label: 'Lab', value: st.mode, options: [['path', 'Path search on a grid'], ['game', 'Game tree: minimax and alpha-beta']], onChange: v => { st.mode = v; modeUI(); insp.pin(null); } });
+    /* ---------- scenarios: ready-made cases, each with two or three versions to compare (search-algo.js: SCENARIOS) ----------
+       vers.R[i] is version i as it stands: a search (or a game tree) that has not started, is half done or is finished. The main
+       picture shows the chosen version; the strip under it shows all of them. */
+    let vers = null, comparing = false, algH = 0;
+    const scBar = PG.scenarios(body, {
+      list: A.SCENARIOS, state: () => ({ key: st.scn, v: st.sv }), pick: (key, v) => applyScen(key, v), leave: () => { leaveScen(); refreshRun(); },
+      compare: s => (s.mode === 'game' ? 'Play every version at the same time, one event each per turn' : 'Run every version at the same time, the same number of cells each'), onCompare: compareAll,
+      free: ['Every setting is yours. Or pick a scenario: it sets up the maze and the search for one idea, with two or three versions to compare.', 'Changing a setting later never breaks anything: click the scenario again to get it back.'],
+      changed: 'You changed something. Compare your picture with the versions above, or click one to go back to it.'
+    });
+    // version i's settings; where the scenario lets you draw another maze (or other leaves), all its versions get yours
+    function verSet(s, i) { const o = A.scenarioSet(s, i); if (s.fresh && s.mode === st.mode) { if (s.mode === 'game') { if (st.leaves && st.leaves.length === String(o.lv).split(',').length) o.lv = st.leaves.join(','); } else o.seed = st.seed; } return o; }
+    // which version of the open scenario are the settings now? Another maze or tree: the scenario is over
+    function matchVer() {
+      const s = curS(); if (!s) return;
+      const o = params(), used = q => { const u = {}; A.usesOf(q).concat('race').forEach(k => (u[k] = q[k])); return u; }, sets = s.variants.map((_, i) => verSet(s, i));
+      const oneMap = s.mode === 'game' || new Set(sets.map(q => q.gen)).size === 1;   // else the versions differ in their maze
+      const data = s.mode === 'game' ? ['mode', 'tr', 'lv'] : ['mode', 'race', 'terr', 'g', 'size'].concat(oneMap ? ['gen', 'seed'] : []);
+      const v = PG.matchScenario(s, used(o), { set: (s, i) => used(verSet(s, i)), data, keys: [...new Set(data.concat(A.usesOf(o), ...sets.map(A.usesOf)))], cur: st.sv });
+      if (v == null) { leaveScen(); return; }
+      st.sv = v;
+      const id = JSON.stringify([s.key, sets]);
+      if (!vers || vers.id !== id) { const old = vers && vers.key === s.key ? vers.R : []; vers = { id, key: s.key, R: sets.map((q, i) => { const R = A.makeRun(q); return st.mode === 'game' && old[i] && A.runDone(old[i]) ? A.finishRun(R) : R; }) }; }
+    }
+    const curR = () => (vers && st.scn && st.sv >= 0 ? vers.R[st.sv] : null);
+    function leaveScen() { st.scn = null; st.sv = -1; vers = null; endCompare(); gAlg.style.minHeight = ''; scBar.paint(); }
+    function endCompare() { if (comparing) { comparing = false; scBar.busy(''); } }
+    function applyScen(key, vi) {
+      const s = A.scenario(key); if (!s) return;
+      const same = st.scn === key && st.mode === s.mode, o = same ? verSet(s, vi) : A.scenarioSet(s, vi);
+      const going = comparing && same;   // choosing another version while all of them run: the comparison goes on
+      if (runner) runner.stop(); endCompare(); stopStory();
+      if (!same) vers = null;
+      st.scn = key; st.sv = vi; mode0 = null; algo0 = null;
+      if (st.mx !== 'classic' && (s.mode === 'game' || (st.mx !== 'showdown' && !SOLO.includes(o.algo)))) { insp.hover(null); insp.pin(null); st.mx = 'classic'; modeBar.set('classic'); grow.stick(true); }   // the other tabs follow one path search
+      const wasMode = st.mode; st.mode = s.mode; segLab.set(st.mode, true); finishedBefore = false;
+      if (s.mode === 'game') { st.tree = o.tr; st.gm = o.gm; st.ord = o.ord; st.leaves = String(o.lv).split(',').map(Number); selTree.set(st.tree, true); segGm.set(st.gm, true); segOrd.set(st.ord, true); }
+      else {
+        Object.assign(st, { gen: o.gen, size: o.size, seed: +o.seed, terr: !!+o.terr, diag: !!+o.diag, algo: o.algo, h: o.h, w: +o.w, race: false });
+        selGen.set(st.gen, true); segSize.set(st.size, true); chkTerr.set(st.terr, true); segMoves.set(st.diag ? '8' : '4', true); chkRace.set(false, true);
+        const al = [...new Set(s.variants.map((_, i) => A.scenarioSet(s, i).algo))]; if (al.length > 1) [st.sa, st.sb] = al.slice(-2);   // what Showdown compares
+        g = A.gridOf(o); edited = !!o.g;
+      }
+      insp.pin(null); modeShow();
+      if (wasMode !== st.mode || !runner) makeRunner();
+      if (s.mode === 'game') { newTree(true); syncLeaf(); } else { if (!same) holdAlg(); algUI(); resetRuns(true); }
+      if (going && !vers.R.every(A.runDone)) { comparing = true; scBar.busy('Comparing…'); runner.play(); }
+    }
+    // the Algorithm controls of the versions differ (a heuristic, a weight): keep room for the tallest, so the lab never changes height
+    function holdAlg() {
+      const s = curS(); if (!s || s.mode !== 'path' || gAlg.hidden) return;
+      const was = [st.algo, st.h, st.w]; gAlg.style.minHeight = ''; algH = 0;
+      s.variants.forEach((_, i) => { const o = A.scenarioSet(s, i); st.algo = o.algo; st.h = o.h; st.w = +o.w; algUI(); algH = Math.max(algH, gAlg.getBoundingClientRect().height); });
+      [st.algo, st.h, st.w] = was; algUI(); gAlg.style.minHeight = Math.ceil(algH) + 'px';
+    }
+    function compareAll() {
+      if (!st.scn) return;
+      if (st.mx !== 'classic') setMix('classic');
+      if (!st.scn) return;
+      if (st.sv < 0) applyScen(st.scn, 0);
+      runner.stop(); vers.R = vers.R.map(R => A.makeRun(R.o, R.g)); bindVer();
+      comparing = true; scBar.busy('Comparing…'); insp.pin(null); frame(true); runner.play();
+      if (!runner.playing()) frame(true);   // reduced motion: everything is finished at once
+    }
+    // the main picture shows the chosen version itself, not a copy
+    function bindVer() { const R = curR(); if (!R) return; if (R.T) { T0 = R.T; AB = R.AB; kEv = R.k; } else if (runs.length === 1) runs[0].S = R.S; }
+    function refreshRun() { if (st.mode === 'path') resetRuns(); else newTree(true); }
     // a mode explains path search: picking one from the game tree switches the lab back to the grid
     function setMix(v) {
       stopStory();
@@ -95,11 +168,11 @@
 
     // path mode
     const gMaze = PG.ui.group(L.rail, 'Maze');
-    PG.ui.select(gMaze, { label: 'Generator', value: st.gen, options: Object.entries(A.GENS), onChange: v => { st.gen = v; newGrid(); } });
-    PG.ui.seg(gMaze, { label: 'Size', value: st.size, options: [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']], onChange: v => { st.size = v; newGrid(); } });
-    PG.ui.check(gMaze, { label: 'Sprinkle mud (cost 5) and water (cost 10)', value: st.terr, onChange: v => { st.terr = v; newGrid(); } });
-    PG.ui.buttons(gMaze, [{ label: 'New maze', onClick: () => { st.seed++; newGrid(); } }, { label: 'Clear search', onClick: () => { finishedBefore = false; resetRuns(); } }]);
-    PG.ui.seg(gMaze, { label: 'Moves', value: st.diag ? '8' : '4', options: [['4', '4 directions'], ['8', '8 (diagonal costs ×√2)']], onChange: v => { st.diag = v === '8'; g.diag = st.diag; algUI(); afterEdit(true); } });
+    const selGen = PG.ui.select(gMaze, { label: 'Generator', value: st.gen, options: Object.entries(A.GENS), onChange: v => { st.gen = v; newGrid(); } });
+    const segSize = PG.ui.seg(gMaze, { label: 'Size', value: st.size, options: [['s', 'Small'], ['m', 'Medium'], ['l', 'Large']], onChange: v => { st.size = v; newGrid(); } });
+    const chkTerr = PG.ui.check(gMaze, { label: 'Sprinkle mud (cost 5) and water (cost 10)', value: st.terr, onChange: v => { st.terr = v; newGrid(); } });
+    PG.ui.buttons(gMaze, [{ label: 'New maze', onClick: () => { st.seed++; if (st.scn && curS().fresh) for (let i = 0; i < 50 && !A.run(A.gridOf(verSet(curS(), 0)), 'bfs').found; i++) st.seed++; newGrid(); } }, { label: 'Clear search', onClick: () => { finishedBefore = false; resetRuns(); } }]);
+    const segMoves = PG.ui.seg(gMaze, { label: 'Moves', value: st.diag ? '8' : '4', options: [['4', '4 directions'], ['8', '8 (diagonal costs ×√2)']], onChange: v => { st.diag = v === '8'; g.diag = st.diag; algUI(); afterEdit(true); } });
     PG.ui.seg(gMaze, { label: 'Clicking the grid', value: 'inspect', options: [['inspect', 'Inspect', 'Hover or click to explain; drag the start or goal'], ['wall', 'Wall', 'Paint or erase walls'], ['mud', 'Mud', 'Paint mud (cost 5)'], ['water', 'Water', 'Paint water (cost 10)'], ['erase', 'Erase', 'Back to open ground (cost 1)'], ['start', 'Start'], ['goal', 'Goal']], onChange: v => { st.tool = v; } });
     PG.ui.legend(gMaze, [['var(--p-green)', 'start'], ['var(--p-rose)', 'goal'], ['color-mix(in srgb, var(--p-gold) 45%, var(--surface))', 'mud ×5', 1], ['color-mix(in srgb, var(--p-blue) 45%, var(--surface))', 'water ×10', 1], ['var(--p-teal)', 'explored', 1], ['var(--p-gold)', 'frontier'], ['var(--p-orange)', 'path', 'l']]);
 
@@ -114,8 +187,8 @@
     const gTree = PG.ui.group(L.rail, 'Game tree');
     const selTree = PG.ui.select(gTree, { label: 'Tree', value: st.tree, options: Object.entries(TREES).map(([k, v]) => [k, v[2]]), onChange: v => { st.tree = v; st.leaves = null; newTree(); } });
     PG.ui.buttons(gTree, [{ label: 'Random leaves', onClick: () => { st.tseed++; st.leaves = randomLeaves(); newTree(true); } }, { label: 'Textbook values', title: 'Russell & Norvig 3 × 2 tree', onClick: () => { st.tree = 'rn'; selTree.set('rn', true); st.leaves = RN.slice(); newTree(true); } }]);
-    PG.ui.seg(gTree, { label: 'Search', value: st.gm, options: [['mm', 'Minimax'], ['ab', 'Alpha-beta pruning']], onChange: v => { st.gm = v; newTree(true); } });
-    PG.ui.seg(gTree, { label: 'Move ordering', value: st.ord, options: [['given', 'As drawn'], ['best', 'Best first', 'Search the best child first (ideal ordering, using the true values)'], ['worst', 'Worst first']], onChange: v => { st.ord = v; newTree(true); } });
+    const segGm = PG.ui.seg(gTree, { label: 'Search', value: st.gm, options: [['mm', 'Minimax'], ['ab', 'Alpha-beta pruning']], onChange: v => { st.gm = v; newTree(true); } });
+    const segOrd = PG.ui.seg(gTree, { label: 'Move ordering', value: st.ord, options: [['given', 'As drawn'], ['best', 'Best first', 'Search the best child first (ideal ordering, using the true values)'], ['worst', 'Worst first']], onChange: v => { st.ord = v; newTree(true); } });
     const sLeaf = PG.ui.slider(gTree, { label: 'Value of the selected leaf', min: -20, max: 20, step: 1, value: 0, onInput: v => { const s = insp.pinned; if (s && s.kind === 'node' && T0.nodes[s.id] && !T0.nodes[s.id].kids.length) { st.leaves[T0.nodes[s.id].leaf] = v; newTree(false, true); } } });
     const leafNote = PG.ui.note(gTree, 'Click a leaf (square) to pin it, then set its value here.');
     const runBox2 = PG.el(gRun, 'div', 'se-run2');
@@ -154,10 +227,10 @@
       const mu = multi();
       if (mu ? keysNow().includes('wastar') : st.algo === 'astar') PG.ui.slider(hBox, { label: mu ? 'Weight w (weighted A*)' : 'Weight w (1 = plain A*)', min: 1, max: 5, step: 0.1, value: mu ? st.ww : st.w, fmt: v => v.toFixed(1), onChange: v => { if (multi()) st.ww = v; else st.w = v; afterEdit(true); } });
     }
+    function modeShow() { const path = st.mode === 'path'; gMaze.hidden = gAlg.hidden = !path; gTree.hidden = path; gMode.hidden = mixOn(); }
     function modeUI() {
       const path = st.mode === 'path';
-      gMaze.hidden = gAlg.hidden = !path; gTree.hidden = path; gMode.hidden = mixOn();
-      makeRunner(); buildStage();
+      modeShow(); makeRunner(); buildStage();
       if (path) { if (!g) newGrid(); else { algUI(); resetRuns(); } } else newTree(true, backTo && !!T0);
       save();
     }
@@ -171,23 +244,25 @@
       runBox2.hidden = st.mode === 'path'; gRun.hidden = runBox.hidden && runBox2.hidden;
       const vis = () => cvs.length && cvs[0].c.visible();
       runner = st.mode === 'path'
-        ? PG.runner(runBox, { step: pathStep, reset: () => { finishedBefore = false; resetRuns(); }, draw: frame, toEnd: () => { runs.forEach(r => { let i = 0; while (r.S.step() && i++ < 1e6); }); }, visible: vis, speeds: [['Slow', 0.12], ['Normal', 0.5], ['Fast', 4], ['Max', 60]], speed: 1, stepLabel: 'Expand one' })
-        : PG.runner(runBox2, { step: () => { if (kEv >= AB.events.length) return false; kEv++; return kEv < AB.events.length; }, reset: () => { kEv = 0; }, draw: frame, toEnd: () => { kEv = AB.events.length; }, visible: vis, speeds: [['Slow', 0.04], ['Normal', 0.12], ['Fast', 0.6]], speed: 1, stepLabel: 'Next event' });
+        ? PG.runner(runBox, { step: pathStep, reset: () => { endCompare(); finishedBefore = false; resetRuns(); }, draw: frame, toEnd: () => { if (comparing) vers.R.forEach(A.finishRun); else runs.forEach(r => { let i = 0; while (r.S.step() && i++ < 1e6); }); }, visible: vis, speeds: [['Slow', 0.12], ['Normal', 0.5], ['Fast', 4], ['Max', 60]], speed: 1, stepLabel: 'Expand one' })
+        : PG.runner(runBox2, { step: () => { if (comparing) { const more = vers.R.map(A.stepRun).some(Boolean); kEv = curR().k; return more; } if (kEv >= AB.events.length) return false; kEv++; return kEv < AB.events.length; }, reset: () => { endCompare(); kEv = 0; }, draw: frame, toEnd: () => { if (comparing) vers.R.forEach(A.finishRun); kEv = AB.events.length; }, visible: vis, speeds: [['Slow', 0.04], ['Normal', 0.12], ['Fast', 0.6]], speed: 1, stepLabel: 'Next event' });
     }
 
     /* ---------- path search state ---------- */
     function specOf(k) { if (k === 'wastar') return { algo: 'astar', h: st.h, w: st.ww }; if (k === 'astar') return { algo: 'astar', h: st.h, w: multi() ? 1 : st.w }; return { algo: k, h: st.h, w: 1 }; }
     function newGrid() {
-      const [W, H] = SIZES[st.size];
-      g = A.generate(st.gen, W, H, st.seed); g.diag = st.diag;
-      if (st.terr && st.gen !== 'field') A.terrain(g, st.seed, Math.round(W * H / 80));
+      g = A.gridOf({ gen: st.gen, size: st.size, seed: st.seed, terr: st.terr ? 1 : 0, diag: st.diag ? 1 : 0 });
       edited = false; finishedBefore = false; insp.pin(null); algUI(); resetRuns();
     }
-    function resetRuns() {
+    // keep: show the chosen version of a scenario as it stands (finished or half done) instead of starting it again
+    function resetRuns(keep) {
       if (runner) runner.stop();
-      stopStory();
+      endCompare(); stopStory();
       g.diag = st.diag;
-      runs = keysNow().map(k => ({ key: k, spec: specOf(k), S: A.create(g, specOf(k).algo, specOf(k)) }));
+      if (!dragging) { matchVer(); if (built !== stageKind()) buildStage(); }   // (a new stage in the middle of a drag would end the drag)
+      const R = curR(), own = R && st.mx !== 'showdown';
+      if (own) { if (!keep) vers.R[st.sv] = A.makeRun(R.o, R.g); g = R.g; }   // the main picture and the strip share one maze and one search
+      runs = keysNow().map(k => ({ key: k, spec: specOf(k), S: own ? vers.R[st.sv].S : A.create(g, specOf(k).algo, specOf(k)) }));
       const ref = A.run(g, 'ucs', {}); opt = ref.found ? ref.cost : NaN;
       h2go = A.costToGo(g);
       st.dc = -1; st.ss = -1; st.guess = null; st.gk = null; st.gmsg = '';
@@ -199,27 +274,33 @@
       save(); frame(true);
     }
     function afterEdit(keep) { if (keep !== true) edited = true; finishedBefore = runs.length && runs.every(r => r.S.done); resetRuns(); }
-    function pathStep() { let more = false; runs.forEach(r => { if (!r.S.done) more = r.S.step() || more; }); return more || runs.some(r => !r.S.done); }
+    function pathStep() { if (comparing) { for (let i = 0; i < 3; i++) vers.R.forEach(A.stepRun); return vers.R.some(R => !A.runDone(R)); } let more = false; runs.forEach(r => { if (!r.S.done) more = r.S.step() || more; }); return more || runs.some(r => !r.S.done); }
 
     /* ---------- game tree state ---------- */
-    function randomLeaves() { const [b, d] = TREES[st.tree], r = M.rng(st.tseed * 101 + 7); return Array.from({ length: Math.pow(b, d) }, () => Math.round(r() * 20)); }
+    function randomLeaves() { return A.randomLeaves(st.tree, st.tseed); }
     function newTree(toStart, keepStep) {
       const [b, d] = TREES[st.tree];
       if (!st.leaves || st.leaves.length !== Math.pow(b, d)) st.leaves = st.tree === 'rn' ? RN.slice() : randomLeaves();
-      T0 = A.tree(b, d, st.leaves);
-      AB = A.alphabeta(T0, { prune: st.gm === 'ab', order: st.ord });
-      if (keepStep) kEv = Math.min(kEv, AB.events.length); else kEv = toStart ? 0 : AB.events.length;
+      endCompare(); matchVer(); if (built !== stageKind()) buildStage();
+      const R = curR();
+      if (R) { T0 = R.T; AB = R.AB; kEv = keepStep ? Math.min(kEv, AB.events.length) : R.k; }   // the version as it stands in the strip
+      else {
+        T0 = A.tree(b, d, st.leaves);
+        AB = A.alphabeta(T0, { prune: st.gm === 'ab', order: st.ord });
+        if (keepStep) kEv = Math.min(kEv, AB.events.length); else kEv = toStart ? 0 : AB.events.length;
+      }
       if (!keepStep) { const s = insp.pinned; if (s && s.kind === 'node' && !T0.nodes[s.id]) insp.pin(null); }
       save(); frame(true);
     }
 
     /* ---------- stage ---------- */
-    let cvs = [], panel = null;
+    let cvs = [], panel = null, trace = null, strip = null, built = '', dragging = false;
+    const stageKind = () => [st.mode, st.mx, raceOn() ? st.racers.length : 1, stripOn() ? st.scn : ''].join();
     function buildStage() {
-      stopStory();
-      L.stage.innerHTML = ''; cvs = []; panel = null;
+      stopStory(); built = stageKind();
+      L.stage.innerHTML = ''; cvs = []; panel = null; trace = null; strip = null;
       L.stage.className = 'pg-stage';
-      if (st.mode === 'game') { const c = PG.canvas(L.stage, { label: 'The game tree: MAX and MIN nodes, leaf values, α and β' }); cvs.push({ c, slot: 0 }); attachTree(cvs[0]); return; }
+      if (st.mode === 'game') { const c = PG.canvas(L.stage, { label: 'The game tree: MAX and MIN nodes, leaf values, α and β' }); cvs.push({ c, slot: 0 }); attachTree(cvs[0]); c.wrap.classList.add('se-main', 'se-game'); if (stripOn()) buildStrip(); return; }
       if (mixOn()) {
         // one grid, and under it the mode's panel (it grows with its content: the page scrolls, not the panel)
         L.stage.classList.add('se-mx');
@@ -233,6 +314,19 @@
       const n = raceOn() ? st.racers.length : 1;
       if (n > 1) L.stage.classList.add('se-race' + n);
       for (let i = 0; i < n; i++) { const c = PG.canvas(L.stage, { label: 'The grid: walls, terrain, explored cells, the frontier and the path', drag: true }); cvs.push({ c, slot: i }); attachGrid(cvs[i]); }
+      if (n > 1) return;
+      cvs[0].c.wrap.classList.add('se-main');
+      if (stripOn()) buildStrip();
+      else { L.stage.classList.add('se-one'); trace = PG.canvas(L.stage, { label: 'Two charts over the turns of the search: the cells waiting, and the score of the cell taken' }); trace.wrap.classList.add('se-trace'); }
+    }
+    function buildStrip() {
+      const s = curS(); L.stage.classList.add('se-scn');
+      const el = PG.el(L.stage, 'div', 'se-strip'); el.style.setProperty('--nv', s.variants.length);
+      strip = s.variants.map((v, i) => {
+        const c = PG.canvas(el, { label: `Version ${v.name}: its picture and result (click to choose it)` }); c.wrap.style.setProperty('--vc', `var(--p-${PG.SCN_COL[i]})`);
+        PG.pointer(c.el, { click: () => applyScen(st.scn, i) }); c.el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); applyScen(st.scn, i); } });
+        return c;
+      });
     }
     // in a mode the grid keeps the maze's shape, so stepping never changes the lab's height
     function sizeStage() { if (mixOn() && cvs[0] && g && st.mode === 'path') cvs[0].c.wrap.style.aspectRatio = `${g.W} / ${g.H}`; }
@@ -257,7 +351,7 @@
     function drawEnds(ctx, G, C) { const cs = G.cs; for (const [s, col, t] of [[g.start, C.green, 'S'], [g.goal, C.rose, 'G']]) { if (s < 0) continue; const [x, y] = cxy(G, s); ctx.beginPath(); ctx.arc(x, y, Math.max(5, cs * 0.42), 0, 7); ctx.fillStyle = col; ctx.fill(); ctx.strokeStyle = C.surface; ctx.lineWidth = 1.5; ctx.stroke(); if (cs >= 11) PG.text(ctx, t, x, y + 0.5, { C, size: Math.max(8, cs * 0.45), align: 'center', bold: true, color: C.surface }); } }
     function ring(ctx, G, s, col, lw, label, C) {
       const cs = G.cs, x0 = G.ox + (s % g.W) * cs, y0 = G.oy + Math.floor(s / g.W) * cs;
-      ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.strokeRect(x0 + 1, y0 + 1, cs - 2, cs - 2);
+      ctx.strokeStyle = col; ctx.lineWidth = lw; rrect(ctx, x0 + 1, y0 + 1, cs - 2, cs - 2, cs * 0.2); ctx.stroke();
       if (label) PG.text(ctx, label, x0 + cs / 2, y0 + cs / 2 + 0.5, { C, align: 'center', bold: true, size: Math.max(9, cs * 0.5), color: col, halo: true });
     }
     // what a mode adds to the picture: the chain back to the start from focus, numbered frontier dots, cells the
@@ -295,9 +389,9 @@
         if (c > 0 && S.order[s] >= 0) {
           const t = S.order[s] / ne, base = S.algo === 'bibfs' && S.sideOf && S.sideOf[s] === 1 ? C.purple : C.teal;
           ctx.fillStyle = PG.rgba(PG.mix(base, S.algo === 'bibfs' ? base : C.purple, t * 0.8), 0.32 + 0.25 * (1 - t)); ctx.fillRect(x0, y0, cs + 0.5, cs + 0.5);
-          if (st.nums && cs >= 17) PG.text(ctx, String(S.order[s] + 1), x0 + cs / 2, y0 + cs / 2, { C, size: Math.min(11, cs * 0.38), align: 'center', color: C.ink, mono: true });
+          if (st.nums && cs >= 17) PG.text(ctx, String(S.order[s] + 1), x0 + cs / 2, y0 + cs / 2, { C, size: cs < 40 ? Math.min(11, cs * 0.38) : Math.min(17, cs * 0.28), align: 'center', color: C.ink, mono: true });
         } else if (c > 0 && front.has(s) && !V.pend.has(s)) {
-          ctx.strokeStyle = C.gold; ctx.lineWidth = Math.max(1.5, cs * 0.12); ctx.strokeRect(x0 + cs * 0.12, y0 + cs * 0.12, cs * 0.76, cs * 0.76);
+          ctx.strokeStyle = C.gold; ctx.lineWidth = M.clamp(cs * 0.12, 1.5, 4); rrect(ctx, x0 + cs * 0.12, y0 + cs * 0.12, cs * 0.76, cs * 0.76, cs * 0.2); ctx.stroke();
         }
         terrArt(ctx, x0, y0, cs, c, C);
       }
@@ -386,7 +480,7 @@
       const f = o.c.fit(), ctx = f.ctx, C = PG.col(), Lt = treeLayout(f, cur), { pos, r, stub } = Lt; treeGeo = Lt;
       ctx.fillStyle = C.surface; ctx.fillRect(0, 0, f.w, f.h);
       // levels
-      for (let dpt = 0; dpt <= T0.d; dpt++) { const y = T0.nodes.find(nd => nd.depth === dpt && pos[nd.id] && !(stub && stub.has(nd.id))); if (!y) continue; PG.text(ctx, dpt === T0.d ? 'leaves' : dpt % 2 === 0 ? 'MAX' : 'MIN', 6, pos[y.id][1], { C, size: 10.5, bold: true, color: dpt === T0.d ? C.ink2 : dpt % 2 === 0 ? C.blue : C.orange }); }
+      for (let dpt = 0; dpt <= T0.d; dpt++) { const y = T0.nodes.find(nd => nd.depth === dpt && pos[nd.id] && !(stub && stub.has(nd.id))); if (!y) continue; PG.text(ctx, dpt === T0.d ? 'leaves' : dpt % 2 === 0 ? 'MAX' : 'MIN', 6, pos[y.id][1] - (stub && dpt === 1 ? 20 : 0), { C, size: 10.5, bold: true, color: dpt === T0.d ? C.ink2 : dpt % 2 === 0 ? C.blue : C.orange }); }
       // edges
       T0.nodes.forEach(nd => nd.kids.forEach((k, j) => {
         const a = pos[nd.id], b = pos[k], pr = ns[k].pruned;
@@ -394,7 +488,7 @@
         ctx.beginPath(); ctx.moveTo(a[0], a[1] + r * 0.6); ctx.lineTo(b[0], b[1] - r * 0.7);
         ctx.strokeStyle = pr ? PG.rgba(C.ink2, 0.25) : ns[k].visited ? C.ink2 : PG.rgba(C.ink2, 0.45); ctx.lineWidth = ns[k].visited && !pr ? 2 : 1.2; ctx.setLineDash(pr ? [3, 3] : []); ctx.stroke(); ctx.setLineDash([]);
         if (pr && !ns[nd.id].pruned) { const mxp = a[0] + (b[0] - a[0]) * 0.45, myp = a[1] + (b[1] - a[1]) * 0.45; ctx.strokeStyle = C.warn; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(mxp - 6, myp + 2); ctx.lineTo(mxp + 2, myp - 6); ctx.moveTo(mxp - 2, myp + 6); ctx.lineTo(mxp + 6, myp - 2); ctx.stroke(); }
-        if (st.ord !== 'given') { const order = A.childOrder(T0, nd, st.ord).indexOf(k); PG.text(ctx, String(order + 1), a[0] + (b[0] - a[0]) * 0.3 + 6, a[1] + (b[1] - a[1]) * 0.3, { C, size: 10, color: C.purple, bold: true, halo: true }); }
+        if (st.ord !== 'given') { const order = A.childOrder(T0, nd, st.ord).indexOf(k); const q = r < 12 && nd.depth === T0.d - 1 ? 0.62 : 0.3; PG.text(ctx, String(order + 1), a[0] + (b[0] - a[0]) * q + (q < 0.5 ? 6 : 0), a[1] + (b[1] - a[1]) * q, { C, size: 11, align: q < 0.5 ? 'left' : 'center', color: C.purple, bold: true, halo: true }); }
       }));
       // nodes
       T0.nodes.forEach(nd => {
@@ -410,13 +504,17 @@
         const [x, y] = pos[nd.id], s = ns[nd.id], leaf = !nd.kids.length, col = leaf ? C.slate : nd.max ? C.blue : C.orange;
         const a = s.pruned ? 0.1 : leaf ? (s.done ? 0.42 : 0.14) : s.done ? 0.62 : s.visited ? 0.36 : 0.14;
         ctx.beginPath();
-        if (leaf) ctx.rect(x - r * 0.95, y - r * 0.8, r * 1.9, r * 1.6);
+        if (leaf) rrect(ctx, x - r * 0.95, y - r * 0.8, r * 1.9, r * 1.6, r * 0.35);
         else if (nd.max) { ctx.moveTo(x, y - r * 1.05); ctx.lineTo(x + r * 1.1, y + r * 0.8); ctx.lineTo(x - r * 1.1, y + r * 0.8); ctx.closePath(); }
         else { ctx.moveTo(x, y + r * 1.05); ctx.lineTo(x + r * 1.1, y - r * 0.8); ctx.lineTo(x - r * 1.1, y - r * 0.8); ctx.closePath(); }
         ctx.fillStyle = PG.mix(C.surface, col, a); ctx.fill(); ctx.strokeStyle = s.pruned ? PG.rgba(C.ink2, 0.35) : col; ctx.lineWidth = leaf && s.done ? 2.2 : 1.4; ctx.stroke();
         const txt = leaf ? String(nd.value) : s.visited ? inf(s.v) : '';
         if (txt) PG.text(ctx, txt, x, y + (leaf ? 0.5 : nd.max ? r * 0.18 : -r * 0.18), { C, size: Math.max(9, Math.min(13, r * 0.8)), align: 'center', bold: true, color: s.pruned ? PG.rgba(C.ink2, 0.6) : C.ink });
-        if (!leaf && s.visited && st.gm === 'ab' && (!stub || nd.id === cur || nd.id === selId || nd.id === 0)) PG.text(ctx, `α ${inf(s.alpha)} β ${inf(s.beta)}`, x + r * 1.2, y - r * 0.9, { C, size: 10, align: 'left', color: s.pruned ? PG.rgba(C.ink2, 0.5) : C.ink2, mono: true, halo: true });
+        if (!leaf && s.visited && st.gm === 'ab' && (!stub || nd.id === cur || nd.id === selId || nd.id === 0)) {   // α and β on one line, or below each other where the next node is close
+          const z = f.w > 560 ? 12 : 11, ab = [`α ${inf(s.alpha)}`, `β ${inf(s.beta)}`], next = T0.nodes.find(q => q.depth === nd.depth && q.id > nd.id && pos[q.id]), o2 = { C, size: z, align: 'left', color: s.pruned ? PG.rgba(C.ink2, 0.5) : C.ink2, mono: true, halo: true };
+          const tight = !stub && next && pos[next.id][0] - x < r * 2.4 + ab.join(' ').length * z * 0.62;
+          if (tight) ab.forEach((q, i) => PG.text(ctx, q, x + r * 0.75, y - r * 0.9 - (1 - i) * (z + 2) - 2, o2)); else PG.text(ctx, ab.join(' '), x + r * 1.2, y - r * 0.9, o2);
+        }
         if (nd.id === cur && kEv > 0 && kEv < AB.events.length) { ctx.beginPath(); ctx.arc(x, y, r * 1.45, 0, 7); ctx.strokeStyle = C.gold; ctx.lineWidth = 3; ctx.stroke(); }
         if (nd.id === selId) { ctx.beginPath(); ctx.arc(x, y, r * 1.7, 0, 7); ctx.strokeStyle = C.purple; ctx.lineWidth = 2.2; ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]); }
       });
@@ -436,10 +534,76 @@
       return '';
     }
 
-    function draw() { if (st.mode === 'game') cvs.forEach(drawTree); else if (g) cvs.forEach(drawGrid); }
+    /* ---------- drawing: the progress of one search, and the versions of a scenario ---------- */
+    function rrect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+    const ticks = (hi, k) => { const raw = Math.max(1, hi / k), p = Math.pow(10, Math.floor(Math.log10(raw))), m = [1, 2, 5, 10].find(q => q * p >= raw - 1e-9) * p, o = []; for (let v = 0; v <= hi * 1.0001; v += m) o.push(+v.toPrecision(6)); return o; };
+    const SCORE = { bfs: 'Moves from S to the cell taken', dfs: 'Moves from S to the cell taken', bibfs: 'Moves from its own end to the cell taken', ucs: 'Score of the cell taken: g', greedy: 'Score of the cell taken: h', astar: 'Score of the cell taken: f' };
+    function drawTrace() {
+      if (!trace || !trace.visible() || !runs[0]) return;
+      const { ctx, w, h } = trace.fit(), C = PG.col(), S = runs[0].S, n = S.seq.length, keyOn = S.algo === 'ucs' || S.algo === 'greedy' || S.algo === 'astar', open = g.cost.filter(c => c > 0).length;
+      ctx.fillStyle = C.surface; ctx.fillRect(0, 0, w, h);
+      const waits = S.seq.map(s => S.info[s].cellsAfter), score = S.seq.map(s => (keyOn ? S.info[s].pri : S.info[s].depth)), xm = Math.max(20, S.done ? n : Math.min(open, Math.ceil(n * 1.25 / 20) * 20));
+      [['Cells waiting (the frontier)', waits, C.gold], [SCORE[S.algo], score, C.purple]].forEach(([title, ys, col], j) => {
+        const x0 = j * w / 2 + 38, x1 = (j + 1) * w / 2 - 14, y0 = 28, y1 = h - 34, ym = Math.max(5, ...ys) * 1.08, X = i => x0 + (x1 - x0) * i / xm, Y = v => y1 - (y1 - y0) * v / ym;
+        PG.text(ctx, title, x0 - 28, 13, { C, size: w > 560 ? 12 : 11, bold: true });
+        ctx.lineWidth = 1; ticks(ym, 3).forEach(v => { ctx.strokeStyle = v ? C.line : C.ink2; ctx.beginPath(); ctx.moveTo(x0, Y(v)); ctx.lineTo(x1, Y(v)); ctx.stroke(); PG.text(ctx, String(v), x0 - 6, Y(v), { C, size: 11, align: 'right', color: C.ink2 }); });
+        ticks(xm, w > 560 ? 5 : 3).forEach(v => PG.text(ctx, String(v), X(v), y1 + 11, { C, size: 11, align: 'center', color: C.ink2 }));
+        PG.text(ctx, 'turn', x1, y1 + 25, { C, size: 11, align: 'right', color: C.ink2 });
+        if (!n) { PG.text(ctx, 'Press Play', (x0 + x1) / 2, (y0 + y1) / 2, { C, size: 11.5, align: 'center', color: C.ink2, halo: true }); return; }
+        if (j === 0) { ctx.beginPath(); ctx.moveTo(X(1), Y(0)); ys.forEach((v, i) => ctx.lineTo(X(i + 1), Y(v))); ctx.lineTo(X(n), Y(0)); ctx.closePath(); ctx.fillStyle = PG.rgba(col, 0.22); ctx.fill(); }
+        ctx.beginPath(); ys.forEach((v, i) => (i ? ctx.lineTo(X(i + 1), Y(v)) : ctx.moveTo(X(1), Y(v)))); ctx.strokeStyle = col; ctx.lineWidth = 2.2; ctx.lineJoin = 'round'; ctx.stroke();
+        ctx.beginPath(); ctx.arc(X(n), Y(ys[n - 1]), 3.6, 0, 7); ctx.fillStyle = col; ctx.fill();
+      });
+    }
+    function drawStrip() {
+      if (!strip || !vers || !st.scn) return;
+      const s = curS(), C = PG.col(), R = vers.R, most = Math.max(...R.map(q => (q.T ? q.T.leaves.length : q.ref)));
+      strip.forEach((c, i) => {
+        c.wrap.classList.toggle('on', i === st.sv);
+        if (!c.visible()) return; const { ctx, w, h } = c.fit(), q = R[i], big = w > 170, fresh = A.runNew(q), col = C[PG.SCN_COL[i]], base = h - (big ? 32 : 46);
+        ctx.fillStyle = C.surface; ctx.fillRect(0, 0, w, h);
+        PG.text(ctx, s.variants[i].name, 8, 12, { C, size: big ? 12.5 : 11, bold: true });
+        (q.T ? miniTree : miniMaze)(ctx, [6, 24, w - 12, base - 28], q, C);
+        const work = q.T ? A.leavesRead(q) : q.S.expanded, a = q.T ? `${work} of ${q.T.leaves.length} leaves` : `${work} cells`, b = q.T ? (A.runDone(q) ? `value ${q.AB.value}` : '') : q.S.found ? `cost ${F(q.S.cost, Math.abs(q.S.cost - Math.round(q.S.cost)) < 1e-9 ? 0 : 1)}` : q.S.done ? 'no path' : '';
+        if (fresh) PG.text(ctx, 'not run yet', big ? 8 : 6, base + 8, { C, size: 11, color: C.ink2 });
+        else { PG.text(ctx, a, big ? 8 : 6, base + 8, { C, size: big ? 12 : 11, bold: true }); if (b) PG.text(ctx, b, big ? w - 8 : 6, base + (big ? 8 : 23), { C, size: big ? 12 : 11, align: big ? 'right' : 'left', bold: true }); }
+        // the work as a bar, on one scale for every version
+        const y = h - 14; rrect(ctx, 6, y, w - 12, 7, 3.5); ctx.fillStyle = C.sunk; ctx.fill();
+        if (work) { rrect(ctx, 6, y, Math.max(7, (w - 12) * Math.min(1, work / most)), 7, 3.5); ctx.fillStyle = col; ctx.fill(); }
+      });
+      scBar.results(i => A.scnResult(s, R[i]));
+    }
+    function miniMaze(ctx, b, R, C) {
+      const { g, S } = R, cs = Math.min(b[2] / g.W, b[3] / g.H), ox = b[0] + (b[2] - cs * g.W) / 2, oy = b[1] + (b[3] - cs * g.H) / 2, front = A.runNew(R) ? new Set() : S.inFrontier(), X = s => ox + (s % g.W + 0.5) * cs, Y = s => oy + (Math.floor(s / g.W) + 0.5) * cs;
+      for (let s = 0; s < g.W * g.H; s++) {
+        const x = X(s) - cs / 2, y = Y(s) - cs / 2, c = g.cost[s];
+        ctx.fillStyle = terrFill(c, C); ctx.fillRect(x, y, cs + 0.4, cs + 0.4);
+        if (c > 0 && S.order[s] >= 0) { ctx.fillStyle = PG.rgba(S.algo === 'bibfs' && S.sideOf[s] === 1 ? C.purple : C.teal, 0.45); ctx.fillRect(x, y, cs + 0.4, cs + 0.4); }
+        else if (front.has(s)) { ctx.fillStyle = PG.rgba(C.gold, 0.8); ctx.fillRect(x + cs * 0.15, y + cs * 0.15, cs * 0.7, cs * 0.7); }
+        if (c === 5 && cs >= 7) { ctx.fillStyle = PG.rgba(C.gold, 0.95); ctx.beginPath(); ctx.arc(x + cs * 0.3, y + cs * 0.78, cs * 0.08, 0, 7); ctx.arc(x + cs * 0.7, y + cs * 0.78, cs * 0.08, 0, 7); ctx.fill(); }
+      }
+      if (S.path.length) [[C.surface, 1.6], [C.orange, 0]].forEach(([col, more]) => { ctx.beginPath(); S.path.forEach((s, i) => (i ? ctx.lineTo(X(s), Y(s)) : ctx.moveTo(X(s), Y(s)))); ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.8, cs * 0.24) + more; ctx.lineJoin = 'round'; ctx.stroke(); });
+      [[g.start, C.green], [g.goal, C.rose]].forEach(([s, col], j) => { const r = Math.max(2.8, cs * 0.42); ctx.beginPath(); if (j) ctx.rect(X(s) - r, Y(s) - r, 2 * r, 2 * r); else ctx.arc(X(s), Y(s), r, 0, 7); ctx.fillStyle = col; ctx.fill(); ctx.strokeStyle = C.surface; ctx.lineWidth = 1; ctx.stroke(); });
+      ctx.strokeStyle = C.ink2; ctx.lineWidth = 1; ctx.strokeRect(ox, oy, cs * g.W, cs * g.H);
+    }
+    function miniTree(ctx, b, R, C) {
+      const { T, AB } = R, { st: ns } = A.replay(T, AB.events, R.k), sp = b[2] / T.leaves.length, pos = [], yOf = d => b[1] + 9 + (b[3] - 20) * d / T.d, lw = Math.max(1, Math.min(1.8, sp * 0.2));
+      T.leaves.forEach((id, i) => (pos[id] = [b[0] + (i + 0.5) * sp, yOf(T.d)]));
+      for (let i = T.nodes.length - 1; i >= 0; i--) { const nd = T.nodes[i]; if (nd.kids.length) pos[i] = [(pos[nd.kids[0]][0] + pos[nd.kids[nd.kids.length - 1]][0]) / 2, yOf(nd.depth)]; }
+      T.nodes.forEach(nd => nd.kids.forEach(k => { const a = pos[nd.id], q = pos[k], cut = ns[k].pruned; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(q[0], q[1]); ctx.setLineDash(cut ? [2, 3] : []); ctx.strokeStyle = cut ? PG.rgba(C.ink2, 0.45) : ns[k].visited ? C.ink2 : PG.rgba(C.ink2, 0.35); ctx.lineWidth = ns[k].visited ? lw : 1; ctx.stroke(); ctx.setLineDash([]); }));
+      T.nodes.forEach(nd => {
+        const [x, y] = pos[nd.id], q = ns[nd.id], leaf = !nd.kids.length, col = leaf ? C.teal : nd.max ? C.blue : C.orange, r = leaf ? Math.max(1.6, Math.min(8, sp * 0.4)) : Math.min(7, 3.5 + sp * 0.3), s = nd.max ? -1 : 1;
+        ctx.beginPath(); if (leaf) rrect(ctx, x - r, y - Math.max(4, r), 2 * r, 2 * Math.max(4, r), Math.min(2, r)); else { ctx.moveTo(x, y + s * r); ctx.lineTo(x + r, y - s * r * 0.8); ctx.lineTo(x - r, y - s * r * 0.8); ctx.closePath(); }
+        ctx.fillStyle = q.pruned || !q.visited ? C.surface : PG.mix(C.surface, col, leaf ? 0.75 : 0.6); ctx.fill(); ctx.strokeStyle = q.pruned ? PG.rgba(C.ink2, 0.5) : col; ctx.lineWidth = 1.2; ctx.stroke();
+      });
+    }
+
+    function draw() { if (st.mode === 'game') cvs.forEach(drawTree); else if (g) { cvs.forEach(drawGrid); drawTrace(); } }
     let lastRefresh = 0;
     function frame(force) {
-      draw(); metrics(); renderPanel();
+      const R = curR(); if (R && R.T) R.k = kEv;
+      if (comparing && vers.R.every(A.runDone)) endCompare();
+      draw(); drawStrip(); metrics(); renderPanel();
       const now = performance.now();
       if (force === true || !runner || !runner.playing() || now - lastRefresh > 300) { lastRefresh = now; insp.refresh(); }
     }
@@ -484,10 +648,10 @@
         },
         drag: p => {
           if (!drag || !o.G) return; const s = hit(o.G, p); if (s < 0) return;
-          if (drag.end) { if (g.cost[s] > 0 && s !== g.start && s !== g.goal) { g[drag.end] = s; drag.moved = true; finishedBefore = true; resetRuns(); } return; }
+          if (drag.end) { if (g.cost[s] > 0 && s !== g.start && s !== g.goal) { g[drag.end] = s; drag.moved = true; finishedBefore = true; dragging = true; resetRuns(); dragging = false; } return; }
           if (paint(s)) { drag.changed = true; draw(); }
         },
-        up: () => { if (drag && !drag.end && drag.changed) afterEdit(); if (drag && drag.end && drag.moved) edited = true, save(); drag = null; },
+        up: () => { if (drag && !drag.end && drag.changed) afterEdit(); if (drag && drag.end && drag.moved) { edited = true; if (st.scn) { finishedBefore = true; resetRuns(); } else save(); } drag = null; },
         click: p => { if (st.tool !== 'inspect' || !o.G) return; cellClick(o, hit(o.G, p)); },
         hover: p => {
           if (st.tool !== 'inspect' || !o.G) return; const s = hit(o.G, p);
@@ -1040,38 +1204,36 @@
     });
 
     /* ---------- links ---------- */
-    function encodeGrid() { return `${g.W}x${g.H}~${g.cost.map(c => (c === 0 ? 'x' : c === 5 ? 'm' : c === 10 ? 'w' : '.')).join('')}~${g.start}~${g.goal}`; }
-    function decodeGrid(s) {
-      try {
-        const [wh, cells, a, b] = s.split('~'), [W, H] = wh.split('x').map(Number);
-        if (!(W > 2 && H > 2 && W <= 60 && H <= 40 && cells.length === W * H)) return null;
-        const gg = A.blank(W, H); gg.cost = [...cells].map(ch => (ch === 'x' || ch === '#' ? 0 : ch === 'm' ? 5 : ch === 'w' ? 10 : 1)); gg.start = +a; gg.goal = +b;
-        if (!(gg.start >= 0 && gg.start < W * H && gg.goal >= 0 && gg.goal < W * H)) A.placeEnds(gg);
-        return gg;
-      } catch (e) { return null; }
-    }
-    function save() {
+    // the settings as link parameters; g is the maze as drawn, if the reader (or a scenario) drew one
+    function params() {
       const o = { mode: st.mode };
       if (st.mode === 'path') {
         Object.assign(o, { gen: st.gen, size: st.size, seed: st.seed, diag: st.diag ? 1 : 0, terr: st.terr ? 1 : 0, h: st.h, w: st.w, ww: st.ww });
         if (st.race) { o.race = 1; o.rc = st.racers.join(','); } else o.algo = st.algo;
-        if (edited && g) o.g = encodeGrid();
+        if (edited && g) o.g = A.encodeGrid(g);
         if (!st.nums) o.nums = 0;
         if (mixOn()) { o.mx = st.mx; if (st.race) o.algo = st.algo; if (st.mx === 'showdown') { o.sa = st.sa; o.sb = st.sb; } }
       } else Object.assign(o, { tr: st.tree, gm: st.gm, ord: st.ord, lv: (st.leaves || []).join(',') });
-      api.save(o);
+      return o;
+    }
+    function save() {
+      const o = params();
+      if (st.scn) { o.sn = st.scn; if (st.sv >= 0) o.sv = curS().variants[st.sv].key; }
+      scBar.paint(); api.save(o);
     }
 
     /* ---------- start ---------- */
     if (P.lv) { const lv = P.lv.split(',').map(Number); if (lv.every(v => isFinite(v))) st.leaves = lv.map(v => M.clamp(Math.round(v), -20, 20)); }
-    if (P.g) { const gg = decodeGrid(P.g); if (gg) { g = gg; g.diag = st.diag; edited = true; } }
-    gMaze.hidden = gAlg.hidden = st.mode !== 'path'; gTree.hidden = st.mode === 'path'; gMode.hidden = mixOn();
-    makeRunner(); buildStage();
+    if (P.g) { const gg = A.decodeGrid(P.g); if (gg) { g = gg; g.diag = st.diag; edited = true; } }
+    modeShow(); makeRunner(); buildStage();
+    if (st.scn && st.mode === 'path') holdAlg();
     if (st.mode === 'path') { if (!g) newGrid(); else { algUI(); resetRuns(); } } else { algUI(); newTree(false); }
     if (st.mode === 'game') syncLeaf();
-    const offR = PG.onResize(L.stage, () => draw()), offT = PG.onTheme(() => draw());
+    let lastW = innerWidth;
+    const offR = PG.onResize(L.stage, () => { if (innerWidth !== lastW) { lastW = innerWidth; holdAlg(); } draw(); drawStrip(); }), offT = PG.onTheme(() => { draw(); drawStrip(); });
     api.about(`<h2>How to use this lab</h2>
-<ul><li><b>Path search.</b> Each search starts at the green S and looks for the red G. Press "Expand one" to take a single cell from the frontier (gold squares), or Play. Explored cells are shaded from teal (early) to purple (late) and numbered in the order they were expanded; the orange line is the path found. Moving onto open ground costs 1, mud 5, water 10; with 8 directions a diagonal move costs √2 times as much and may not cut past a wall.</li>
+<ul><li><b>Scenarios.</b> The bar above the lab holds ten ready-made cases. Each one is about one idea and has two or three versions. The small pictures under the main one show every version with its cells and its cost, and the bars compare the work. Press Play for the chosen version, or “Compare all” to run them together. In some scenarios “New maze” or “Random leaves” gives every version the same new problem. “Tutorial” opens the lesson that explains the idea.</li>
+<li><b>Path search.</b> Each search starts at the green S and looks for the red G. Press "Expand one" to take a single cell from the frontier (gold squares), or Play. Explored cells are shaded from teal (early) to purple (late) and numbered in the order they were expanded; the orange line is the path found. In Free play, two charts under the maze follow the search: how many cells wait, and the score of the cell taken on every turn. Moving onto open ground costs 1, mud 5, water 10; with 8 directions a diagonal move costs √2 times as much and may not cut past a wall.</li>
 <li><b>Inspect.</b> Hover or click a cell to read its cost so far g, its heuristic h, the true remaining cost h* and f = g + h, its parent, and why it was expanded at that moment: the numbered dots on the grid were the frontier's best entries then, and the purple dashes trace its path back to the start. Esc clears a pin.</li>
 <li><b>Edit.</b> Drag S or G anywhere: after a finished search, every search re-runs at once, so you can watch the path follow. The Wall, Mud, Water and Erase tools paint (drag to paint a line); "New maze" draws another.</li>
 <li><b>Race.</b> Tick race mode to run two to four searches side by side on the same maze, with nodes expanded, path cost and whether the path is optimal.</li>
@@ -1079,13 +1241,13 @@
 <li><b>Modes.</b> The tabs above the lab pick a mode for path search; "Classic" is the lab as described above. The other modes add a panel under the grid, and every box in it opens its math in the Inspector. <i>Detective</i> asks why a cell was expanded when it was: the frontier at that moment ranked by its priority (f = g + h for A*, with the real numbers), the path back to the start, and how the cost g adds up move by move. It follows the newest expansion; click an explored cell to ask about that one. <i>Storyteller</i> replays one expansion at a time: take the best cell, test for the goal, try each move out of it (new, cheaper, not cheaper, already explored), and count the frontier after. <i>Showdown</i> runs two searches on the same maze and shades the cells only one of them expanded; the rings A and B mark the step where they first chose differently. <i>Guess first</i> hides the numbers: click the frontier cell you think the search takes next, then see the ranking and keep score.</li>
 <li><b>Your own maze.</b> Any grid is yours to draw: pick "Empty", then paint walls, mud and water with the tools in the rail and drag S and G where you want them. The link remembers the maze you drew, in every mode.</li></ul>
 <h2>Things to try</h2>
-<ul><li><b>Costs matter.</b> Open field with a lake, race breadth-first, uniform cost and A*. Why does breadth-first search wade through the water while the other two walk around it?</li>
-<li><b>A good heuristic saves work.</b> A* on a medium maze with the zero heuristic (that is uniform-cost search), then Manhattan. Compare the number of expanded cells: both paths cost the same.</li>
-<li><b>Admissibility.</b> Random obstacles, size Small, 8 directions: run A* with Manhattan, then with octile. Which path is cheaper, and is the first one still optimal? Click cells where the Inspector says h overestimates.</li>
-<li><b>Trading quality for speed.</b> Race A* against weighted A* with w = 1, 2, 5 on rooms and doors. How many cells does each expand, and is the path ever worse than w times the optimum?</li>
-<li><b>Greedy traps.</b> Draw a U-shaped wall around the goal side facing the start, then run greedy best-first search and A*.</li>
-<li><b>Meeting in the middle.</b> Race breadth-first against bidirectional breadth-first on a large empty grid: how many fewer cells does the bidirectional search expand?</li>
-<li><b>Pruning.</b> Game tree, textbook values, alpha-beta: which two leaves are never looked at, and why? Then try "Best first" and "Worst first" ordering on the binary depth-4 tree and count the leaves evaluated.</li></ul>
+<ul><li><b>Costs matter.</b> Scenario “Mud has a price”, then in Free play the open field with a lake: race breadth-first, uniform cost and A*. Why does breadth-first search wade through the water while the other two walk around it?</li>
+<li><b>A good heuristic saves work.</b> Scenario “A better estimate”: press “Compare all”, then “New maze” a few times. The three paths always cost the same. How many cells does the best estimate save?</li>
+<li><b>Admissibility.</b> Scenario “Estimate too high”: compare Manhattan with octile. Which path is cheaper? Press “New maze”: is Manhattan sometimes lucky? Click cells where the Inspector says h overestimates.</li>
+<li><b>Trading quality for speed.</b> Scenario “In a hurry”: move the weight w from 1 to 5. When does the path become expensive, and is it ever worse than w times the optimum?</li>
+<li><b>Greedy traps.</b> Scenario “Greedy or careful”. Then draw your own trap: a U-shaped wall that is open toward the start. Watch the score chart of greedy search in Free play: h falls, then has to rise again.</li>
+<li><b>Meeting in the middle.</b> Scenario “From both ends”. Then drag the goal closer: does starting from both ends still save as much?</li>
+<li><b>Pruning.</b> Game tree, textbook values, alpha-beta: which two leaves are never looked at, and why? Then open the scenario “Good moves first” and press “Random leaves”: how much does the order of the moves matter?</li></ul>
 <p>The searches are written from scratch for this page and checked against SciPy: uniform-cost search and A* with every admissible heuristic return the same path cost as SciPy's Dijkstra on the same weighted grid, breadth-first and bidirectional search the fewest moves, weighted A* stays within w times the optimum, and alpha-beta matches a Python reference on the Russell & Norvig tree and on random trees.</p>
 <h2>What is simplified</h2>
 <p>The whole grid is known before the search starts, and paths move only in 4 or 8 directions, so “optimal” means the cheapest path made of such moves. The race gives every search one expansion per turn. It compares cells, not seconds, and one expansion of A* takes longer than one of breadth-first search. Moves are always tried in the same order, starting up, right, down, left. Depth-first search depends on this order: another one can give a very different path.</p>
@@ -1096,6 +1258,6 @@
 <li>P. E. Hart, N. J. Nilsson and B. Raphael, <a href="https://doi.org/10.1109/TSSC.1968.300136" target="_blank" rel="noopener">A formal basis for the heuristic determination of minimum cost paths</a>, IEEE Transactions on Systems Science and Cybernetics, 1968. A*.</li>
 <li>I. Pohl, <a href="https://doi.org/10.1016/0004-3702(70)90007-X" target="_blank" rel="noopener">Heuristic search viewed as path finding in a graph</a>, Artificial Intelligence, 1970. Giving the heuristic more weight.</li>
 <li>D. E. Knuth and R. W. Moore, <a href="https://doi.org/10.1016/0004-3702(75)90019-3" target="_blank" rel="noopener">An analysis of alpha-beta pruning</a>, Artificial Intelligence, 1975. The best-case number of leaves.</li></ul>`);
-    return { destroy() { runner && runner.stop(); stopStory(); offR(); offT(); insp.destroy(); modeBar.destroy(); cancelAnimationFrame(dsoon); } };
+    return { destroy() { runner && runner.stop(); stopStory(); offR(); offT(); insp.destroy(); modeBar.destroy(); scBar.remove(); body.classList.remove('se-lab'); cancelAnimationFrame(dsoon); } };
   });
 })();

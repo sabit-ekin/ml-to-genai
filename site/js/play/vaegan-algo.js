@@ -84,29 +84,31 @@
   }
 
   const VAE = { hidden: [48, 24], lr: 7e-3, batch: 20, open: 40, cap: 200 };   // open: epochs trained when the lab opens
+  // o.code = how many numbers the code has (2: a map). o.noise = false: a plain autoencoder. It decodes the mean itself, so it has
+  // no clouds, no KL (reported as 0) and no beta. It still draws the noise, so the images come in the same order as in the VAE.
   function vae(o) {
     o = o || {};
-    const seed = o.seed || 1, X = o.X || Xtr, nx = X[0].length, h = o.hidden || VAE.hidden, B = o.batch || VAE.batch;
-    const E = dense([nx].concat(h, [4]), seed * 11 + 1), Dn = dense([2].concat(h.slice().reverse(), [nx]), seed * 11 + 2);
+    const seed = o.seed || 1, X = o.X || Xtr, nx = X[0].length, h = o.hidden || VAE.hidden, B = o.batch || VAE.batch, nz = o.code || 2, noise = o.noise !== false;
+    const E = dense([nx].concat(h, [2 * nz]), seed * 11 + 1), Dn = dense([nz].concat(h.slice().reverse(), [nx]), seed * 11 + 2);
     const optE = G.adam(E, { lr: o.lr || VAE.lr }), optD = G.adam(Dn, { lr: o.lr || VAE.lr }), r = rng(seed * 11 + 3);
-    const order = X.map((_, i) => i), da = new Float64Array(nx);
-    let pos = X.length;
+    const order = X.map((_, i) => i), da = new Float64Array(nx), J = Array.from({ length: nz }, (_, j) => j), ZERO = J.map(() => 0), clip = q => Math.max(LV_MIN, Math.min(LV_MAX, q));
+    const draw = () => J.map(() => r.normal()), sum = l => l.reduce((s, q) => s + q, 0);
+    let pos = X.length, acc = 0;
     const v = {
-      E, Dn, seed, beta: o.beta == null ? 1 : o.beta, batch: B, it: 0, ep: 0, hist: [],
-      encode(x) { const e = E.forward(x); return { mu: [e[0], e[1]], lv: [e[2], e[3]].map(q => Math.max(LV_MIN, Math.min(LV_MAX, q))) }; },
+      E, Dn, seed, code: nz, noise, seen: NaN, beta: !noise ? 0 : o.beta == null ? 1 : o.beta, batch: B, it: 0, ep: 0, hist: [],
+      encode(x) { const e = E.forward(x); return { mu: J.map(j => e[j]), lv: J.map(j => clip(e[nz + j])) }; },
       decode: z => Float64Array.from(Dn.forward(z), sigmoid),
       // one image with a given eps: z = mu + exp(lv / 2) eps; with grads, backpropagates the loss into both networks
       lossAt(x, eps, grads) {
-        const e = E.forward(x), raw = [e[2], e[3]], mu = [e[0], e[1]], lv = raw.map(q => Math.max(LV_MIN, Math.min(LV_MAX, q))), sd = lv.map(q => Math.exp(0.5 * q));
-        const z = [mu[0] + sd[0] * eps[0], mu[1] + sd[1] * eps[1]], a = Dn.forward(z), rec = recon(x, a), k = klDims(mu, lv), K = k[0] + k[1];
+        const e = E.forward(x), raw = J.map(j => e[nz + j]), mu = J.map(j => e[j]), lv = raw.map(clip), sd = noise ? lv.map(q => Math.exp(0.5 * q)) : ZERO.slice();
+        const z = mu.map((m, j) => m + sd[j] * eps[j]), a = Dn.forward(z), rec = recon(x, a), k = noise ? klDims(mu, lv) : ZERO.slice(), K = sum(k);
         const out = { mu, lv, sd, z, rec, kl: K, klDims: k, loss: rec + v.beta * K };
         if (grads) {
           for (let j = 0; j < nx; j++) da[j] = sigmoid(a[j]) - x[j];
-          const dz = Dn.backward(da), g0 = dz[0], g1 = dz[1];
-          out.dz = [g0, g1];
-          out.dmu = [g0 + v.beta * mu[0], g1 + v.beta * mu[1]];
-          out.dlv = [0, 1].map(j => (raw[j] === lv[j] ? out.dz[j] * 0.5 * sd[j] * eps[j] + v.beta * 0.5 * (Math.exp(lv[j]) - 1) : 0));
-          E.backward([out.dmu[0], out.dmu[1], out.dlv[0], out.dlv[1]], true);
+          out.dz = Array.from(Dn.backward(da));
+          out.dmu = J.map(j => out.dz[j] + v.beta * mu[j]);
+          out.dlv = J.map(j => (noise && raw[j] === lv[j] ? out.dz[j] * 0.5 * sd[j] * eps[j] + v.beta * 0.5 * (Math.exp(lv[j]) - 1) : 0));
+          E.backward(out.dmu.concat(out.dlv), true);
         }
         return out;
       },
@@ -114,26 +116,26 @@
       step() {
         if (pos >= X.length) { r.shuffle(order); pos = 0; }
         const n = Math.min(B, X.length - pos);
-        for (let q = 0; q < n; q++) v.lossAt(X[order[pos + q]], [r.normal(), r.normal()], true);
+        for (let q = 0; q < n; q++) acc += v.lossAt(X[order[pos + q]], draw(), true).rec;
         optE.step(n); optD.step(n); pos += n; v.it++;
-        if (pos >= X.length) { v.ep++; return true; }
+        if (pos >= X.length) { v.ep++; v.seen = acc / X.length; acc = 0; return true; }   // seen: the mean rebuild error of the training pictures during this epoch
         return false;
       },
       epoch() { while (!v.step()); return v.ep; },
       // held-out averages (nats per image) with a fixed eps per image, and every code
       evaluate(Xs, bank) {
-        let R = 0, K0 = 0, K1 = 0; const codes = [];
-        Xs.forEach((x, i) => { const q = v.lossAt(x, bank[i % bank.length], false); R += q.rec; K0 += q.klDims[0]; K1 += q.klDims[1]; codes.push({ mu: q.mu, lv: q.lv, sd: q.sd, rec: q.rec, kl: q.kl }); });
-        const n = Xs.length; return { ep: v.ep, rec: R / n, kl: (K0 + K1) / n, klDims: [K0 / n, K1 / n], loss: (R + v.beta * (K0 + K1)) / n, nelbo: (R + K0 + K1) / n, codes };
+        let R = 0; const codes = [], K = ZERO.slice();
+        Xs.forEach((x, i) => { const q = v.lossAt(x, bank[i % bank.length], false); R += q.rec; q.klDims.forEach((k, j) => (K[j] += k)); codes.push({ mu: q.mu, lv: q.lv, sd: q.sd, rec: q.rec, kl: q.kl }); });
+        const n = Xs.length, Ks = sum(K); return { ep: v.ep, rec: R / n, kl: Ks / n, klDims: K.map(k => k / n), loss: (R + v.beta * Ks) / n, nelbo: (R + Ks) / n, codes };
       }
     };
     return v;
   }
-  const epsBank = (n, seed) => { const r = rng(seed || 5); return Array.from({ length: n }, () => [r.normal(), r.normal()]); };
-  // how far the means spread: root mean square standard deviation of the two code numbers
+  const epsBank = (n, seed, nz) => { const r = rng(seed || 5); return Array.from({ length: n }, () => Array.from({ length: nz || 2 }, () => r.normal())); };
+  // how far the means spread: root mean square standard deviation of the code numbers
   function spread(codes) {
-    const n = codes.length, v = [0, 1].map(j => { const m = codes.reduce((s, c) => s + c.mu[j], 0) / n; return codes.reduce((s, c) => s + (c.mu[j] - m) ** 2, 0) / n; });
-    return Math.sqrt((v[0] + v[1]) / 2);
+    const n = codes.length, v = codes[0].mu.map((_, j) => { const m = codes.reduce((s, c) => s + c.mu[j], 0) / n; return codes.reduce((s, c) => s + (c.mu[j] - m) ** 2, 0) / n; });
+    return Math.sqrt(v.reduce((s, q) => s + q, 0) / v.length);
   }
   // the guessing game's buckets for (spread now) / (spread at beta = 1)
   const spreadWord = q => (q < 0.5 ? 'collapse' : q > 1.5 ? 'spread' : 'same');
@@ -249,6 +251,68 @@
 
   const modeWord = c => (c <= 3 ? 'few' : c <= 6 ? 'some' : 'most');
 
-  return { D, Xtr, ytr, Xte, yte, NP, kl, klDims, recon, dense, VAE, vae, epsBank, spread, spreadWord, MEAN, REC_MEAN, REC_FLOOR, crossEntropy, lerp, nearest, BETAS,
+  /* ================= settings, and what the scenarios measure ================= */
+  const CODES = [2, 4, 8, 16], COUNTS = [50, 100, 200, 500, 1000], LRS = [1e-4, 2e-4, 3e-4, 5e-4, 1e-3, 2e-3, 3e-3, 5e-3, 1e-2, 2e-2];
+  // the first n training digits. An epoch always shows 1,000 pictures, so with fewer digits each one comes up more often
+  const POOL = {}, pool = n => (n >= Xtr.length ? Xtr : POOL[n] || (POOL[n] = Array.from({ length: Xtr.length }, (_, i) => Xtr[i % n])));
+  const vaeOf = o => vae({ seed: o.s, beta: o.b, code: o.cn, noise: !o.ae, X: pool(o.n) });
+  // 1,000 codes drawn from the prior: how many have no held-out code within GAP?
+  const GAP = 0.5, PRIOR = {}, priorDraws = nz => PRIOR[nz] || (PRIOR[nz] = epsBank(1000, 77, nz));
+  const nearestCode = (z, codes) => codes.reduce((b, c) => Math.min(b, c.mu.reduce((s, m, j) => s + (m - z[j]) ** 2, 0)), Infinity) ** 0.5;
+  const gaps = codes => { const Z = priorDraws(codes[0].mu.length); return Z.filter(z => nearestCode(z, codes) > GAP).length / Z.length; };
+  const used = ev => ev.klDims.filter(k => k > 0.1).length;      // code numbers that carry information: a KL above 0.1 nats
+  // the average of a snapshot value over the last 10 snapshots (250 steps) up to number k: losses jump from one snapshot to the next
+  const lossMean = (snaps, k, key) => { const l = snaps.slice(Math.max(1, k - 9), k + 1); return l.length ? l.reduce((s, q) => s + q[key], 0) / l.length : snaps[0][key]; };
+  // link parameters -> settings. p: part; b: beta; cn: numbers in the code; ae: 1 = no noise; n: training digits; s: start;
+  // la ga da ka (and lb gb db kb): loss, learning rates of G and D, D steps per G step of run A (and B), or pa, pb: a preset
+  const near = (v, list, d) => { const x = v == null || v === '' || !isFinite(+v) ? d : +v; return list.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a)); };
+  const whole = (v, lo, hi, d) => (v == null || v === '' || !isFinite(+v) ? d : Math.round(Math.max(lo, Math.min(hi, +v))));
+  function settings(q) {
+    const net = (k, d) => { const has = Object.prototype.hasOwnProperty.call(PRESETS, q['p' + k]), p = PRESETS[has ? q['p' + k] : d], l = q['l' + k]; return { loss: l === 'mm' || l === 'ns' ? l : p.loss, lrG: near(q['g' + k], LRS, p.lrG), lrD: near(q['d' + k], LRS, p.lrD), kD: whole(q['k' + k], 1, 5, p.kD) }; };
+    return { part: q.p === 'B' ? 'B' : 'A', b: near(q.b, BETAS, 1), cn: near(q.cn, CODES, 2), ae: String(q.ae) === '1', n: near(q.n, COUNTS, 1000), s: whole(q.s, 1, 99, 1), a: net('a', 'even'), bb: net('b', 'strong'), sb: whole(q.sb, 1, 99, 1) };
+  }
+
+  /* ---------- scenarios: one idea each, with versions to compare ----------
+     Part A versions train for 40 epochs, Part B versions for `steps` generator steps (3,000 unless it says otherwise).
+     pic: what the small pictures show beside the map (new: digits drawn from the prior; copy: held-out digits and their copies;
+     seen: two training digits and two new ones). view: what the page shows first (dr: draws from the prior on the map; lc: the
+     learning curve; cv and sy: the two charts of Part B). Every claim holds for five starts, or says "usually" (tools/play_tests/test_vaegan.py). */
+  const SCENARIOS = [
+    { key: 'holes', name: 'Holes in the map', color: 'orange', notes: '12.2', pic: 'new', view: { dr: true }, set: { p: 'A' }, watch: 'To make new digits, draw random codes from the prior and decode them. The number: how many draws land in a gap, far from every stored digit.', variants: [
+      { key: 'ae', name: 'Autoencoder', set: { ae: 1 }, see: 'Every digit is one point, wherever it helps the copy most. Many draws land in a gap, and there the decoder draws something it never learned.' },
+      { key: 'noise', name: 'Noise, no pull', set: { b: 0 }, see: 'Digits are clouds now, but nothing holds them near the center. They drift apart, and the circle has gaps again.' },
+      { key: 'vae', name: 'VAE, β = 1', set: { b: 1 }, see: 'Clouds and a pull to the prior: the codes fill the circle and few draws land in a gap. The price is a slightly blurrier copy.' }] },
+    { key: 'pull', name: 'Too weak, too strong', color: 'rose', notes: '12.2', pic: 'copy', set: { p: 'A' }, watch: 'β is the weight of the KL, the pull to the prior. The numbers: rebuild error, then KL. Each version lowers one at the price of the other.', variants: [
+      { key: 'weak', name: 'β = 0.1', set: { b: 0.1 }, see: 'The best copies of the three, but the codes cost most, and many lie outside the circle where new codes are drawn.' },
+      { key: 'one', name: 'β = 1', set: { b: 1 }, see: 'The standard VAE. Error + KL is the lowest of the three.' },
+      { key: 'strong', name: 'β = 4', set: { b: 4 }, see: 'Collapse: every digit gets the same code, the KL is 0, and all copies are one average picture.' }] },
+    { key: 'size', name: 'Size of the code', color: 'purple', notes: '12.2', pic: 'copy', set: { p: 'A' }, watch: 'How many numbers should a code have? Each result shows the rebuild error and how many numbers are used. The map shows the two used most.', variants: [
+      { key: 'two', name: '2 numbers', set: { cn: 2, b: 1 }, see: 'Both numbers are used. The copies are blurry, but the map shows everything.' },
+      { key: 'many', name: '16 numbers', set: { cn: 16, b: 1 }, see: 'Hardly better! At β = 1 most numbers are not worth their KL, so the network leaves them at pure noise.' },
+      { key: 'free', name: '16, β = 0.1', set: { cn: 16, b: 0.1 }, see: 'With a weaker pull more numbers are used, and the copies get clearly sharper. Size and pull work together.' }] },
+    { key: 'few', name: 'Few examples', color: 'gold', notes: '12.2', pic: 'seen', set: { p: 'A', b: 1 }, watch: 'The same network and the same number of training steps, but fewer different digits. The numbers: the error on digits it has seen, then on new ones.', variants: [
+      { key: 'fifty', name: '50 digits', set: { n: 50 }, see: 'Learned by heart: seen digits come back sharp. New ones come out about as badly as one average picture for all (27.2).' },
+      { key: 'some', name: '200 digits', set: { n: 200 }, see: 'The gap between seen and new digits is much smaller.' },
+      { key: 'all', name: '1,000 digits', set: { n: 1000 }, see: 'New digits come back almost as well as seen ones. The model has learned digits, not a list.' }] },
+    { key: 'loss', name: 'Who is winning?', color: 'blue', notes: '12.3', res: 'loss', view: { cv: 'vs', sy: 'near' }, set: { p: 'B', la: 'ns', ga: 1e-3 }, watch: 'Perfect fakes would give D a loss of log 4 ≈ 1.39. Is a loss near 1.39 a good sign? The numbers: the loss of D, and the share of samples near a cluster.', variants: [
+      { key: 'weak', name: 'Weak D', set: { da: 2e-4, ka: 1 }, see: 'The loss is closest to log 4, yet the samples are the worst of the three. This D is too slow to see how bad the fakes are.' },
+      { key: 'even', name: 'Balanced', set: { da: 3e-3, ka: 1 }, see: 'The loss is a little lower, and the samples are far better. Look at the samples, not at the loss.' },
+      { key: 'strong', name: 'Strong D', set: { da: 1e-2, ka: 3 }, see: 'D wins, so its loss is the lowest. Samples can still be good one by one, but often whole clusters are missing.' }] },
+    { key: 'modes', name: 'Mode collapse', color: 'green', notes: '12.3', set: { p: 'B', la: 'ns', ga: 1e-3 }, watch: 'A generator that forgets whole clusters. Take away the advantage of D, one step at a time.', variants: [
+      { key: 'strong', name: 'Strong D', set: { da: 1e-2, ka: 3 }, see: 'D learns ten times as fast and takes three steps for each step of G. Usually G survives in a few clusters only.' },
+      { key: 'steps', name: '1 step of D', set: { da: 1e-2, ka: 1 }, see: 'One step of D for each step of G. Usually more clusters are covered, but from some starts still not all.' },
+      { key: 'rate', name: 'Slower D, too', set: { da: 3e-3, ka: 1 }, see: 'D also learns more slowly: the balanced setting. It covers 7 or 8 clusters from almost every start.' }] },
+    { key: 'push', name: 'Two losses for G', color: 'teal', notes: '12.3', res: 'near', steps: 1000, view: { sy: 'near' }, set: { p: 'B', ga: 1e-3 }, watch: 'Only 1,000 steps. How fast does G get going? The number: samples near a cluster.', variants: [
+      { key: 'mm', name: 'Minimax', set: { la: 'mm', da: 1e-2, ka: 3 }, see: 'D is sure that most of the fakes are fake. There the minimax loss is flat, so they are hardly pushed.' },
+      { key: 'ns', name: 'Non-saturating', set: { la: 'ns', da: 1e-2, ka: 3 }, see: 'The same strong D, but this loss is steepest when D is sure. G gets going much faster.' },
+      { key: 'mild', name: 'Minimax, mild D', set: { la: 'mm', da: 3e-3, ka: 1 }, see: 'With a weaker D the fakes are not so hopeless, and the minimax loss pushes too.' }] },
+    { key: 'rate', name: 'Learning rates', color: 'slate', notes: '12.3', set: { p: 'B', la: 'ns', ka: 1 }, watch: 'Both networks slower or faster, always with D ahead of G. Watch the clusters covered over time.', variants: [
+      { key: 'slow', name: 'Ten times less', set: { ga: 1e-4, da: 3e-4 }, see: 'Nothing is wrong, it just takes long. After 3,000 steps hardly any sample has reached a cluster.' },
+      { key: 'good', name: 'Balanced', set: { ga: 1e-3, da: 3e-3 }, see: 'The clusters are found one after the other and then kept.' },
+      { key: 'fast', name: 'Up to ten times', set: { ga: 1e-2, da: 2e-2 }, see: 'Quick at first, but it never settles: clusters are lost and found again until the end.' }] }
+  ];
+  const scenario = key => SCENARIOS.find(s => s.key === key) || null, scenarioSet = (s, v) => Object.assign({}, s.set, s.variants[v].set), stepsOf = s => (s && s.steps) || STEPS;
+
+  return { lossMean, CODES, COUNTS, LRS, pool, vaeOf, GAP, priorDraws, nearestCode, gaps, used, settings, SCENARIOS, scenario, scenarioSet, stepsOf, D, Xtr, ytr, Xte, yte, NP, kl, klDims, recon, dense, VAE, vae, epsBank, spread, spreadWord, MEAN, REC_MEAN, REC_FLOOR, crossEntropy, lerp, nearest, BETAS,
     EVERY, STEPS, CAP, COVER_SD, COVER_SHARE, RING, CENTERS, SD, ZBANK, PRESETS, cover, lossesAt, logit, dStar, pData, kde, ganRun, RV, XNOISE, ringVae, modeWord, sigmoid, softplus };
 });
