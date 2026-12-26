@@ -19,7 +19,8 @@ Static course website: course hub, chapters split into **sections** that each wo
 Mon/Wed 10:20–11:35 AM · AIEN M113 · first class Jan 20, 2027 · 16 weeks; exams after Weeks 4, 11, 14; project proposal Week 8; final project Weeks 15–16. Recommended books: Watt/Borhani/Katsaggelos *Machine Learning Refined* (2nd ed.); Bishop & Bishop *Deep Learning: Foundations and Concepts* (2024); Goodfellow/Bengio/Courville *Deep Learning* (2016); Foster *Generative Deep Learning* (2nd ed.).
 
 ## Outline: chapter → section → subsection (three levels, numbered automatically)
-- The plan lives in **`site/js/course-plan.js`**: chapters (numbered in order, with the syllabus weeks they cover) and each chapter's sections. Supervised ML and Unsupervised ML are ONE chapter each (never "I/II"). Chapter 2 is self-paced review.
+- The plan lives in **`site/js/course-plan.js`**: chapters (numbered in order, with the syllabus weeks they cover) and each chapter's sections. Supervised ML and Unsupervised ML are ONE chapter each (never "I/II"). Chapter 2 is self-study review.
+- **Chapters table on the home page** (instructor's pick B, Dec 26, 2026): topics on the left, the number of sections and the chapter's Playgrounds labs on the right (`labs` in the plan). What every section has is said once above the table, never as a chip in each row. A part with nothing to open yet (Projects) is left out. Each part's band links to its Mixed review. Keep a chapter's `topics` in step with its sections.
 - A **section** is one file `site/lectures/chNN/MM-slug.html`, one web page (`#lecture-N-M`) and one slide deck (`#lecture-N-M-slides`). Its number N.M comes from its position in the plan; subsections are N.M.1, N.M.2… **Never type heading numbers.**
 - `python3 tools/update_ready.py` rewrites the plan's `ready` list from the files that exist. A section not in `ready` shows as "coming soon".
 
@@ -106,7 +107,7 @@ Start from `site/lectures/_template.html`; `ch04/02-gradient-descent.html` and `
 - Draw a complete initial state immediately (seeded data); `redraw()` re-measures and repaints and must return quietly when the canvas is hidden (`!canvas.offsetParent`). Stop timers when hidden and in `destroy()`. Respect reduced motion (no autoplay; Play jumps to the end). Unique input ids (use a counter). Pointer events for dragging, `touch-action:none` only on draggable canvases. Keep canvases ≤ ~19em tall so the widget fits a slide.
 
 ## Checks before calling a section done
-1. `node --check site/js/*.js` (and `node tools/check_design.js` if the Design page colors or the color tokens changed)
+1. `node --check site/js/*.js` (and `node tools/check_design.js` if the Design page colors or the color tokens changed, `node tools/check_plan_labs.js` if a lab was added or renamed)
 2. `uv run tools/check_lecture.py site/lectures/chNN` — zero errors (it runs every cell, and each exercise on starter and solution).
 3. Browser (`python3 tools/serve.py`, http://localhost:8770): notes and slides for each section; no console errors; math renders (no red MathJax errors); every simulation draws and responds; each Python cell runs **in the browser** (the harness uses a newer matplotlib); slides do not overflow at 1280×800; no horizontal scroll at 375 px; dark mode readable.
 4. Every numeric claim, worked example and answer key is computed, not asserted.

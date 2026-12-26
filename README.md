@@ -31,7 +31,7 @@ Open course notes, developed for **ENTC 689 and ESET 489 at Texas A&M University
 |---|---|
 | Read from the beginning | [Chapter 1 · Foundations of AI, ML, generative AI and tools](https://sabit-ekin.github.io/ml-to-genai/#lecture-1) |
 | See every chapter and section | [Chapters](https://sabit-ekin.github.io/ml-to-genai/#lecture-1) (the side menu lists all of them) |
-| Brush up on the math first | [Chapter 2 · Linear algebra and probability refreshers](https://sabit-ekin.github.io/ml-to-genai/#lecture-2) (self-paced) |
+| Brush up on the math first | [Chapter 2 · Math refreshers: linear algebra, calculus and probability](https://sabit-ekin.github.io/ml-to-genai/#lecture-2) (self-study) |
 | Try methods hands-on | [Playgrounds](https://sabit-ekin.github.io/ml-to-genai/#playgrounds): 29 full-page labs |
 | Find a simulation or animation | [Interactives](https://sabit-ekin.github.io/ml-to-genai/#lab), by chapter |
 | See how all the ideas connect | [AI Atlas](https://sabit-ekin.github.io/ml-to-genai/atlas.html): a map of 300+ concepts with learning paths |
@@ -80,7 +80,7 @@ Recorded from the live site. Click a clip to open that slide and try it yourself
 | Part | Chapter | Sections |
 |---|---|:---:|
 | **Introduction** | [1 · Foundations of AI, ML, generative AI and tools](https://sabit-ekin.github.io/ml-to-genai/#lecture-1) | 12 |
-| | [2 · Linear algebra and probability refreshers](https://sabit-ekin.github.io/ml-to-genai/#lecture-2) (self-paced review) | 5 |
+| | [2 · Math refreshers: linear algebra, calculus and probability](https://sabit-ekin.github.io/ml-to-genai/#lecture-2) (self-study) | 5 |
 | **Machine learning** | [3 · Machine learning fundamentals](https://sabit-ekin.github.io/ml-to-genai/#lecture-3) | 6 |
 | | [4 · Supervised machine learning](https://sabit-ekin.github.io/ml-to-genai/#lecture-4) | 13 |
 | | [5 · Unsupervised machine learning](https://sabit-ekin.github.io/ml-to-genai/#lecture-5) | 8 |
