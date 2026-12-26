@@ -601,7 +601,7 @@
     // scripts: files loaded before the lab's own (the math of section 9.4, window.C9P)
     { slug: 'pinn', ready: true, topic: 'deep', title: 'Physics-informed networks', uses: ['data'], scripts: ['js/widgets-ch09b.js'],
       tagline: 'Teach a network the equation of a spring and watch it fill the gaps.',
-      blurb: 'A damped spring, a few measurements and two small networks: one learns from the data alone, the other also pays for breaking the equation of motion. Set the physics weight, the collocation points and the measurements, then train and see which one gets the motion right where nothing was measured. Switch to the inverse problem and the network learns the unknown damping, also from your own table of time and displacement. Two modes open the loss as a block diagram with a replay and ask you to guess before you train.',
+      blurb: 'A damped spring, a few measurements and two small networks: one learns from the data alone, the other also pays for breaking the equation of motion. Ten scenarios compare points and law, few and noisy measurements, a wrong law and an unknown damping side by side. Use your own table of time and displacement, open the loss as a block diagram, or guess before you train.',
       methods: ['physics-informed neural network (PINN)', 'equation residual', 'collocation points', 'start conditions', 'inverse problem', 'Adam'],
       notes: ['9.4'],
       thumb: TH.pinn() },
