@@ -317,3 +317,91 @@ def test_detective_claims(js):
     for sc_ in ("sec", "same", "equal"):
         for g in "AB":
             assert abs(js(f"const g = A.norm(A.SCEN.{sc_}.{g}), r = A.solve('free', A.norm(A.SCEN.{sc_}.A), A.norm(A.SCEN.{sc_}.B)); out = A.near(g, r.pol{g}[0].t, 20)") - 0.5) < 1e-9
+
+
+# ---------------- the scenarios of the bar ----------------
+def scen(js):
+    return js("""out = {}; for (const s of A.SCENARIOS) { out[s.key] = {}; s.variants.forEach((v, i) => { const r = A.scenarioResult(s, i); out[s.key][v.key] = { a: r.a, b: r.b, gap: r.gap, acc: r.acc == null ? null : r.acc, t: r.polA ? [r.polA.map(c => c.t), r.polB.map(c => c.t)] : null, q: A.scenarioSet(s, i) }; }); }""")
+
+
+def test_scenarios_are_complete(js):
+    r = js("""out = A.SCENARIOS.map(s => ({ key: s.key, part: s.part, n: s.variants.length, ok: s.watch.length > 0 && s.variants.every(v => v.see && v.name.length <= 16),
+      sets: s.variants.map((v, i) => { const q = A.scenarioSet(s, i); return JSON.stringify(A.scenarioKeys(s).map(k => q[k])); }), known: s.variants.every((v, i) => { const q = A.scenarioSet(s, i); return A.scenarioKeys(s).every(k => q[k] != null); }) }))""")
+    assert [(q["key"], q["part"]) for q in r] == [("one", "A"), ("move", "A"), ("base", "A"), ("info", "B"), ("small", "B"), ("price", "B"), ("share", "B"), ("close", "B"), ("clash", "C"), ("model", "C")]
+    for q in r:
+        assert 3 <= q["n"] <= 4 and q["ok"] and q["known"] and len(set(q["sets"])) == q["n"], q
+
+
+def test_scenarios_match_scipy(js):
+    """every version of Parts A and B, worked out again from the settings with scipy; the best shared threshold on a fine grid"""
+    S = js("out = A.SCEN")
+    for key, vs in scen(js).items():
+        for v, r in vs.items():
+            q = r["q"]
+            if q["p"] == "C":
+                for g, base in (("a", q["qa"]), ("b", q["qb"])):
+                    assert abs(r[g]["ppv"] - base * q["tp"] / (base * q["tp"] + (1 - base) * q["fp"])) < 1e-12, (key, v)
+                continue
+            m = {g: (S[q["sc"]][g.upper()]["mid"], S[q["sc"]][g.upper()]["sd"], q["d" + g], q["p" + g]) for g in "ab"}
+            rate = lambda g, t: (norm.sf(t, m[g][0] + m[g][2] * m[g][1] / 2, m[g][1]), norm.sf(t, m[g][0] - m[g][2] * m[g][1] / 2, m[g][1]))
+            accs = {}
+            for g, pol in zip("ab", r["t"]):
+                if len(pol) == 1:
+                    tpr, fpr = rate(g, pol[0]); p = m[g][3]
+                    assert abs(tpr - r[g]["tpr"]) < 1e-9 and abs(fpr - r[g]["fpr"]) < 1e-9, (key, v, g)
+                    accs[g] = p * tpr + (1 - p) * (1 - fpr)
+                    assert abs(accs[g] - r[g]["acc"]) < 1e-9
+            assert abs(r["acc"] - ((1 - q["sh"]) * r["a"]["acc"] + q["sh"] * r["b"]["acc"])) < 1e-12
+            if q["p"] == "B" and q["cr"] == "one":
+                T = np.linspace(0, 1, 5001); tot = 0
+                for g, w in (("a", 1 - q["sh"]), ("b", q["sh"])):
+                    tpr, fpr = rate(g, T); tot = tot + w * (m[g][3] * tpr + (1 - m[g][3]) * (1 - fpr))
+                assert r["acc"] >= tot.max() - 1e-12 and abs(T[tot.argmax()] - r["t"][0][0]) < 1e-3, (key, v)
+
+
+def test_scenario_claims(js):
+    r = scen(js)
+    P = lambda k, v, w: {n: round(100 * r[k][v]["gap"][n], 1) for n in ("sel", "tpr", "fpr", "ppv")}[w]
+    ac = lambda k, v, g=None: 100 * (r[k][v][g]["acc"] if g else r[k][v]["acc"])
+    # one line: "16 points", "18 points", "22 points"
+    assert [round(P("one", "low", "fpr")), round(P("one", "mid", "tpr")), round(P("one", "high", "tpr"))] == [16, 18, 22]
+    assert P("one", "low", "tpr") < P("one", "mid", "tpr") < P("one", "high", "tpr") and P("one", "low", "fpr") > P("one", "mid", "fpr") > P("one", "high", "fpr")
+    # moving B's line closes one gap and opens another
+    m = r["move"]
+    assert min(m["same"]["gap"][k] for k in ("sel", "tpr", "fpr", "ppv")) > 0.05
+    assert m["tpr"]["gap"]["tpr"] < 5e-4 and round(P("move", "tpr", "fpr")) == 38 and m["fpr"]["gap"]["fpr"] < 5e-4 and round(P("move", "fpr", "tpr")) == 38
+    assert m["sel"]["gap"]["sel"] < 5e-4 and round(100 * m["sel"]["b"]["sel"]) == 50 and 25.5 <= P("move", "sel", "fpr") < 26.5
+    # same curves: the error rates always match, the precision follows the base rate
+    for v, ppv in (("b50", 89), ("b35", 82), ("b20", 68)):
+        q = r["base"][v]
+        assert q["gap"]["tpr"] < 1e-12 and q["gap"]["fpr"] < 1e-12 and round(100 * q["a"]["ppv"]) == 89 and round(100 * q["b"]["ppv"]) == ppv
+    assert max(r["base"]["b50"]["gap"].values()) < 1e-12
+    # less known about B
+    assert [round(ac("info", v, "b")) for v in ("d25", "d19", "d13", "d07")] == [89, 83, 74, 64] and all(abs(ac("info", v, "a") - 89.4) < 0.1 for v in r["info"])
+    assert max(r["info"]["d25"]["gap"].values()) < 0.015
+    for a, b in (("d25", "d19"), ("d19", "d13"), ("d13", "d07")):
+        assert r["info"][b]["b"]["tpr"] < r["info"][a]["b"]["tpr"] and r["info"][b]["b"]["fpr"] > r["info"][a]["b"]["fpr"]
+    # a small group: the threshold walks from B's best place to A's, the total rises and B's accuracy falls
+    s = [r["small"][v] for v in ("s80", "s50", "s20", "s05")]
+    assert [round(q["t"][0][0], 2) for q in s] == [0.59, 0.55, 0.52, 0.50]
+    assert [q["acc"] for q in s] == sorted(q["acc"] for q in s) and [q["b"]["acc"] for q in s] == sorted((q["b"]["acc"] for q in s), reverse=True)
+    f = js("const g = A.scenarioGroups(A.scenarioSet(A.scenario('small'), 3)), r = A.solve('free', g.A, g.B); out = { a: r.polA[0].t, b: r.polB[0].t, acc: r.b.acc }")
+    assert round(f["a"], 2) == 0.5 and round(f["b"], 2) == 0.64 and round(100 * f["acc"]) == 83 and round(100 * s[3]["b"]["acc"]) == 76 and round(100 * s[0]["b"]["acc"]) == 83
+    assert round(100 * s[0]["acc"]) == 83 and round(100 * s[3]["acc"]) == 89       # "Things to try"
+    # what to make equal: the costs
+    c = ac("price", "free")
+    assert [round(c - ac("price", v)) for v in ("dp", "eo", "odds")] == [3, 4, 9] and round(P("price", "free", "tpr")) == 40
+    assert r["price"]["dp"]["gap"]["sel"] < 1e-9 and r["price"]["eo"]["gap"]["tpr"] < 1e-9 and max(r["price"]["odds"]["gap"][k] for k in ("tpr", "fpr")) < 1e-9 and len(r["price"]["odds"]["t"][0]) == 2
+    # equal shares
+    h = r["share"]
+    assert max(h["b50"]["gap"].values()) < 1e-9 and all(q["gap"]["sel"] < 1e-9 for q in h.values()) and h["b35"]["t"][0][0] > h["b35"]["t"][1][0]
+    assert [round(100 * h[v][g]["tpr"]) for v in ("b35", "b20") for g in "ab"] == [79, 93, 64, 94] and round(ac("share", "b20")) == 83
+    o = js("const g = A.scenarioGroups(A.scenarioSet(A.scenario('share'), 2)); out = A.solve('one', g.A, g.B).acc")
+    assert round(100 * o) == 90
+    # close the gap: two thresholds double the FPR gap; the lottery costs A; better scores nearly close both and raise the accuracy
+    z = r["close"]
+    assert 1.9 < z["eo"]["gap"]["fpr"] / z["one"]["gap"]["fpr"] < 2.2 and z["odds"]["a"]["acc"] < z["one"]["a"]["acc"] - 0.1 and z["odds"]["b"]["acc"] < z["one"]["b"]["acc"] + 0.002
+    assert max(z["info"]["gap"]["tpr"], z["info"]["gap"]["fpr"]) < 0.015 and z["info"]["acc"] > z["one"]["acc"] + 0.05
+    # same mistakes, and a better model
+    assert [round(100 * r["clash"][v][g]["ppv"]) for v in ("r50", "r40", "r20") for g in "ab"] == [80, 80, 73, 86, 50, 94]
+    assert [round(P("model", v, "ppv")) for v in ("m80", "m90", "m95", "m0")] == [44, 28, 16, 0] and r["model"]["m0"]["a"]["ppv"] == 1
