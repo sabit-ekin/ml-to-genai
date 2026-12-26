@@ -572,9 +572,9 @@
 
     { slug: 'attention', ready: true, topic: 'language', title: 'Attention lab',
       tagline: 'Train a small transformer and watch its attention learn the pattern.',
-      blurb: 'Train a small transformer (one or two blocks) in your browser on a small task, such as reversing or sorting a sequence, and watch its attention learn the pattern. Click any attention cell to trace query, key, softmax and the weighted sum of values. Four modes follow one query through a head: a block diagram with the real numbers, a step-by-step replay, a showdown of two settings and a guessing game.',
+      blurb: 'Train a small transformer (one or two blocks) in your browser on a small task, such as reversing or sorting a sequence, and watch its attention learn the pattern. Click any attention cell to trace query, key, softmax and the weighted sum of values. Seven ready-made scenarios compare two or three versions of one idea, such as a causal mask or the number of heads. Four modes follow one query through a head: a block diagram with the real numbers, a step-by-step replay, a showdown of two settings and a guessing game.',
       methods: ['queries, keys and values', 'scaled dot-product attention', 'softmax', 'causal mask', 'multi-head attention', 'positional encoding', 'layer norm', 'residual stream'],
-      notes: ['11.2', '11.3', '11.4', '11.5'],
+      notes: ['11.2', '11.3', '11.4', '11.5', '11.6'],
       thumb: TH.attention() },
 
     { slug: 'gpt', ready: true, topic: 'language', title: 'Inside a GPT',
