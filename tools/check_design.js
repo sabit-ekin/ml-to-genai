@@ -17,8 +17,8 @@ for (const k of ['l', 'd']) {
     if (k === 'l') need(`white on a button under the mouse | ${id}`, W, v[1], 4.5);
     need(`heading color on its soft fill | ${id} ${k}`, ink, soft, 4.5);
     for (const [cid, cc] of Object.entries(D.CARD)) need(`heading color on cards | ${id} ${cid} ${k}`, ink, rgb(cc[k]), 4.5);
-    // the frames of simulations, practice, exercises and Python cells are filled with the soft color
-    for (const [t, h] of Object.entries(TXT[k])) if (t !== 'maroon') need(`${t} on the soft fill of a frame | ${id} ${k}`, rgb(h), soft, t === 'warn' || t === 'good' ? 3.9 : 4.5);
+    // value tiles, tags and picked answers are filled with the soft color; the frames around them are plain, checked as "on cards"
+    for (const [t, h] of Object.entries(TXT[k])) if (t !== 'maroon') need(`${t} on the soft fill of a value tile | ${id} ${k}`, rgb(h), soft, t === 'warn' || t === 'good' ? 3.9 : 4.5);
     for (const [cid, cc] of Object.entries(D.CARD)) if (cc.sunk) need(`heading color on a word bank | ${id} ${cid} ${k}`, ink, rgb(cc.sunk[k === 'l' ? 0 : 1]), 4.5);
   }
   for (const [cid, cc] of Object.entries(D.CARD)) if (cc.sunk) for (const t of ['ink', 'ink-2', 'gray']) need(`${t} on a word bank or the line numbers | ${cid} ${k}`, rgb(TXT[k][t]), rgb(cc.sunk[k === 'l' ? 0 : 1]), 4.5);
