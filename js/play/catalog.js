@@ -558,7 +558,7 @@
 
     { slug: 'cnn', ready: true, topic: 'deep', title: 'Convolution lab',
       tagline: 'Slide a kernel over an image and see every product behind an output pixel.',
-      blurb: 'Draw a digit or pick an image, choose or edit a kernel, and set stride, padding and pooling. Click an output pixel to light up its receptive field and see every product in its sum. Four modes open one pixel\'s block diagram, replay it step by step, pit two kernels against each other and let you guess what a kernel finds; or load your own picture.',
+      blurb: 'Draw a digit or pick an image, choose or edit a kernel, and set stride, padding and pooling. Click an output pixel to light up its receptive field and see every product in its sum. Ten scenarios, from edges and noise to a learned kernel, show their versions side by side. Four modes open one pixel\'s block diagram, replay it step by step, pit two kernels against each other and let you guess what a kernel finds; or load your own picture.',
       methods: ['2-D convolution', 'stride and padding', 'edge and blur kernels', 'max and average pooling', 'receptive fields', 'feature maps', 'dilation', 'learning a kernel'],
       notes: ['9.1'],
       thumb: TH.cnn() },
@@ -601,7 +601,7 @@
     // scripts: files loaded before the lab's own (the math of section 9.4, window.C9P)
     { slug: 'pinn', ready: true, topic: 'deep', title: 'Physics-informed networks', uses: ['data'], scripts: ['js/widgets-ch09b.js'],
       tagline: 'Teach a network the equation of a spring and watch it fill the gaps.',
-      blurb: 'A damped spring, a few measurements and two small networks: one learns from the data alone, the other also pays for breaking the equation of motion. Set the physics weight, the collocation points and the measurements, then train and see which one gets the motion right where nothing was measured. Switch to the inverse problem and the network learns the unknown damping, also from your own table of time and displacement. Two modes open the loss as a block diagram with a replay and ask you to guess before you train.',
+      blurb: 'A damped spring, a few measurements and two small networks: one learns from the data alone, the other also pays for breaking the equation of motion. Ten scenarios compare points and law, few and noisy measurements, a wrong law and an unknown damping side by side. Use your own table of time and displacement, open the loss as a block diagram, or guess before you train.',
       methods: ['physics-informed neural network (PINN)', 'equation residual', 'collocation points', 'start conditions', 'inverse problem', 'Adam'],
       notes: ['9.4'],
       thumb: TH.pinn() },
@@ -653,7 +653,7 @@
 
     { slug: 'sequence', ready: true, topic: 'deep', title: 'Sequence models lab', uses: ['data'],
       tagline: 'Unroll an RNN, LSTM or GRU step by step and watch its gates and gradients.',
-      blurb: 'Unroll a recurrent neural network (RNN), a long short-term memory (LSTM) or a gated recurrent unit (GRU) step by step; watch the gates and the gradient norms; and train on a memory task, a sine wave or your own series.',
+      blurb: 'Unroll a recurrent neural network (RNN), a long short-term memory (LSTM) or a gated recurrent unit (GRU) step by step; watch the gates and the gradient norms; and train on a memory task, a sine wave or your own series. Nine scenarios, from fading memory and exploding gradients to forecasting far ahead, show their versions side by side.',
       methods: ['recurrent neural network (RNN)', 'LSTM', 'GRU', 'gates', 'vanishing and exploding gradients', 'gradient clipping', 'backpropagation through time', 'time-series forecasting'],
       notes: ['9.2', '7.4', '9.7'],
       thumb: TH.sequence() },
@@ -674,14 +674,14 @@
 
     { slug: 'graph', ready: true, topic: 'deep', title: 'Graph neural network lab', scripts: ['js/widgets-ch09.js'],
       tagline: 'Edit a small graph, step through message passing and train a node classifier.',
-      blurb: 'Edit a small graph and watch each message, weight × value, add up. Train a graph network against one that cannot see the edges, then stack layers until the nodes look alike.',
+      blurb: 'Edit a small graph and watch each message, weight × value, add up. Train a graph network against one that cannot see the edges, then stack layers until the nodes look alike. Ten scenarios compare rules, edges and depths side by side.',
       methods: ['graph neural network (GNN)', 'message passing', 'node classification', 'over-smoothing'],
       notes: ['9.3'],
       thumb: TH.graph() },
 
     { slug: 'vaegan', ready: true, topic: 'generative', title: 'VAE and GAN lab', algos: ['generative'], scripts: ['js/play/vaegan-digits.js'],
       tagline: 'See codes collapse and a generator forget clusters.',
-      blurb: 'Train a variational autoencoder (VAE) on small digits, change β and walk through its latent space. Then train two generative adversarial networks (GANs) side by side and count the clusters each one covers.',
+      blurb: 'Train a variational autoencoder (VAE) on small digits, change β and walk through its latent space. Then train two generative adversarial networks (GANs) side by side and count the clusters each one covers. Eight scenarios compare networks, code sizes, losses and learning rates.',
       methods: ['VAE latent space', 'beta-VAE', 'latent interpolation', 'GAN losses', 'mode collapse'],
       notes: ['12.2', '12.3'],
       thumb: TH.vaegan() },

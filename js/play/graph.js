@@ -14,7 +14,7 @@
     ['pipe', 'Inside the math', 'A block diagram of the computation with the current numbers. Replay builds it one box at a time; click a box for its math.'],
     ['guess', 'Guess first', 'Make a guess, then the lab runs and shows whether you were right.']
   ];
-  const GK = Object.keys(A.GRAPHS), BK = Object.keys(A.BKINDS), LMAX = 6, DMAX = 32, SEEDS = 10, SEEDMAX = 40;
+  const GK = Object.keys(A.GRAPHS), BK = Object.keys(A.BKINDS), LMAX = A.LMAX, DMAX = A.DMAX, SEEDS = 10, SEEDMAX = 40;
   const C0 = n => `var(--p-${n})`, nd = i => 'node ' + (i + 1), pct = v => (isFinite(v) ? Math.round(100 * v) + '%' : '–');
   const sgn = (v, d) => F(v, d == null ? 2 : d), ease = t => t * t * (3 - 2 * t);
   const sci = v => (!isFinite(v) ? '–' : v === 0 ? '0' : v >= 0.001 ? v.toFixed(v < 0.1 ? 4 : 3) : v.toExponential(1).replace(/e([+-]\d+)$/, (m, p) => '·10' + String(+p).replace(/[-\d]/g, c => ({ '-': '⁻' })[c] || '⁰¹²³⁴⁵⁶⁷⁸⁹'[+c])));
@@ -35,8 +35,12 @@
       + '.gr-guess{min-height:22em}.gr-guess .pg-guess{padding:.4em}.gr-verdict{text-align:center;margin:.3em 0 0;min-height:4.4em}'
       + '.gr-guess .btn:disabled{opacity:.5;cursor:default}.gr-guess .btn[aria-pressed=true]{opacity:1;background:color-mix(in srgb,var(--c) 18%,var(--surface));font-weight:700}'
       + '.gr-verdict b.ok{color:var(--good)}.gr-verdict b.no{color:var(--warn)}'
-      + '@media (max-width:760px){.pg-stage.gr-a,.pg-stage.gr-bc,.pg-stage.gr-mix,.pg-stage.gr-mix.gr-ma{grid-template-columns:minmax(0,1fr);grid-template-rows:auto}'
-      + '.pg-stage.gr-a>.pg-cv,.pg-stage.gr-bc>.pg-cv,.pg-stage.gr-mix>.pg-cv{min-height:0;height:78vw}.pg-stage.gr-a>.pg-cv.gr-low,.pg-stage.gr-bc>.pg-cv.gr-low{height:66vw}'
+      // the row of pictures that compares the versions of a scenario; Part B is taller than the window, so each chart gets its room
+      + '.pg-stage>.pg-cv.gr-cmp{grid-column:1/-1}.pg-cv.gr-cmp[hidden]{display:none}.gr-cmp canvas{cursor:pointer}'
+      + '.pg-stage.gr-bc.gr-tb{height:auto;grid-template-rows:25em 19em 18em}.pg-stage.gr-bc.gr-tb.gr-scn{grid-template-rows:16em 25em 19em 18em}.pg-stage.gr-bc.gr-scn:not(.gr-tb){height:auto;grid-template-rows:16em 25em 20em}'
+      + '.pg-stage.gr-a.gr-scn{height:auto;grid-template-rows:15em auto 23em 19em}'
+      + '@media (max-width:760px){.pg-stage.gr-a,.pg-stage.gr-bc,.pg-stage.gr-bc.gr-tb,.pg-stage.gr-a.gr-scn,.pg-stage.gr-bc.gr-scn:not(.gr-tb),.pg-stage.gr-bc.gr-tb.gr-scn,.pg-stage.gr-mix,.pg-stage.gr-mix.gr-ma{grid-template-columns:minmax(0,1fr);grid-template-rows:auto}'
+      + '.pg-stage.gr-a>.pg-cv,.pg-stage.gr-bc>.pg-cv,.pg-stage.gr-mix>.pg-cv{min-height:0;height:78vw}.pg-stage.gr-a>.pg-cv.gr-low,.pg-stage.gr-bc>.pg-cv.gr-low{height:66vw}.pg-stage.gr-a>.pg-cv.gr-cmp,.pg-stage.gr-bc>.pg-cv.gr-cmp{height:104vw}.gr-scnbar .pg-vs .btn{flex:1 1 100%}'
       + '.gr-say{min-height:2.8em}.gr-guess{min-height:27em}.gr-verdict{min-height:8.4em}.pg-stage.gr-mix:not(.gr-g)>.pg-dpanel{min-height:20em}'
       + '.gr-bar span{flex:1 1 100%}.gr-bar .btn span{flex:none}.pg-dpanel>.pg-note{min-height:3em}.gr-guess .btn{white-space:normal;max-width:100%}}';
     document.head.appendChild(s);
@@ -44,21 +48,19 @@
 
   PG.register('graph', function (body, api) {
     const Q = api.params;
-    const num = (v, lo, hi, d) => { const x = +v; return v != null && v !== '' && isFinite(x) ? Math.max(lo, Math.min(hi, x)) : d; };
-    const whole = (v, lo, hi, d) => Math.round(num(v, lo, hi, d)), tenth = v => Math.round(10 * v) / 10;
+    const tenth = v => Math.round(10 * v) / 10;
     const linked = Q.g && String(Q.g).includes('~') ? A.decode(Q.g) : null;
-    const st = {
-      part: ['A', 'B', 'C'].includes(Q.p) ? Q.p : 'A', mx: MIXES.some(m => m[0] === Q.mx) ? Q.mx : 'classic',
-      gk: linked ? 'own' : GK.includes(Q.g) ? Q.g : 'mix', kind: A.KINDS[Q.k] ? Q.k : 'gcn', self: Q.sl !== '0', L: whole(Q.L, 1, LMAX, 3), tool: 'sel',
-      bk: BK.includes(Q.d) ? Q.d : 'two', mu: tenth(num(Q.mu, 0, 1, 0.1)), sig: tenth(num(Q.sg, 0, 2, 0.6)), nl: whole(Q.nl, 1, 10, 4), deg: whole(Q.dg, 2, 8, 4), sd: whole(Q.sd, 1, 999, 4),
-      ck: ['own'].concat(GK).includes(Q.gc) ? Q.gc : 'two', res: Q.rs === 'prev' ? 'prev' : 'input', al: Math.round(20 * num(Q.al, 0, 0.9, 0.2)) / 20, l: whole(Q.l, 0, DMAX, DMAX),
+    // the settings of the link (A.settings), the mode, and the scenario: its key and the version the settings match (-1: changed by hand)
+    const st = Object.assign(A.settings(Q), {
+      mx: MIXES.some(m => m[0] === Q.mx) ? Q.mx : 'classic', tool: 'sel', scn: null, sv: -1,
       rev: -1, guess: null, gObj: null, scored: false, score: { A: [0, 0], B: [0, 0], C: [0, 0] }, gq: { A: 0, B: 0, C: 0 }
-    };
-    let dead = false, playT = 0, replayT = 0, sweepT = 0, sayT = '';
+    });
+    if (linked) st.gk = 'own';
+    let dead = false, playT = 0, replayT = 0, sweepT = 0, manyT = 0, sayT = '', scBar = null, noScen = false, cmp = null;
     /* Part A: the graph, its matrix, the layers; ly = the layer being computed, ph = messages arrived so far (its fraction is
        the message in flight; between K and K + 1 every node updates); opened = the first view shows a finished sum */
     let G = linked || A.load(st.gk), base = linked ? 'mix' : st.gk, undo = [], Mx = null, H = [], msg = null, ly = 0, ph = 0, opened = true, was = null, kc = G.target, from = -1, rub = null, moving = false, held = null;
-    if (!linked && Q.t != null) G.target = whole(Q.t, 1, G.pos.length, G.target + 1) - 1;
+    if (!linked) G.target = kc = st.tg;
     /* Part B: the graph and the two runs; the sweep over mixings; bn = the node shown in the diagram */
     let D = null, TR = null, SW = null, bn = 0;
     /* Part C: graph, features, matrix, layers of A and B, energies, limit, eigenvalues; cn = the node shown in the diagram */
@@ -126,6 +128,7 @@
       if (more) SW.goal = Math.min(SEEDMAX, SW.goal + SEEDS);
       const go = () => {
         if (dead || !SW) return;
+        if (manyT) { sweepT = setTimeout(go, 120); return; }            // the graphs of the scenario first
         const t0 = performance.now(), nm = A.MIXES.length, total = SW.goal * nm;
         while (SW.at < total && performance.now() - t0 < 14) {
           const s = Math.floor(SW.at / nm), k = SW.at % nm, r = A.sweepOne(SW.o, A.MIXES[k], s + 1, SW.m[s]);
@@ -145,6 +148,72 @@
       const o = optC(); CG = o.k === 'own' ? A.clone(held ? held.G : G) : A.load(o.k); CX = A.featC(CG, o.k === 'own' ? null : A.GRAPHS[o.k].X2);
       const n = CG.pos.length; CS = A.sparse(A.matrix('gcn', n, CG.edges, true)); LIM = A.limit(CG, CX); EIG = A.eigs(CG);
       HA = A.propagate(CS, CX, DMAX, 'none', 0); HB = A.propagate(CS, CX, DMAX, o.res, o.al); EN = { A: HA.map(h => A.energy(CS, h)), B: HB.map(h => A.energy(CS, h)) }; cn = Math.min(cn, n - 1);
+    }
+
+    /* ---------- scenarios: ready-made settings, each with a few versions to compare ---------- */
+    const curS = () => A.scenario(st.scn), PKEYS = { A: ['gk', 'tg', 'kind', 'self', 'L'], B: ['bk', 'mu', 'sig', 'nl', 'deg'], C: ['ck', 'res', 'al'] };
+    const setOf = (s, i) => A.settings(A.scenarioSet(s, i));
+    // which version do the settings match? In another part of the lab, or on your own graph, the scenario is over. The seed is free, and so is the layer shown, except where the layer is the idea
+    function matchScen() {
+      const s = curS(); if (!s || noScen) return;
+      if (guessing() || (st.part === 'A' && st.gk === 'own') || (st.part === 'C' && st.ck === 'own')) { dropScen(); return; }
+      const m = PG.matchScenario(s, Object.assign({}, st, { tg: G.target }), { set: setOf, data: ['part'], keys: ['part'].concat(PKEYS[st.part], s.key === 'deep' ? ['l'] : []), cur: st.sv });
+      if (m == null) dropScen(); else if (m !== st.sv) { st.sv = m; paintScen(); drawCmp(); }
+    }
+    function dropScen() { clearTimeout(manyT); manyT = 0; st.scn = null; st.sv = -1; stageScen(); if (scBar) scBar.paint(); }
+    function leaveScen() { dropScen(); save(); drawAll(); }
+    function stageScen() {
+      const cls = st.mx === 'classic', on = !!curS() && cls; if (cmp) cmp.wrap.hidden = !on;
+      L.stage.classList.toggle('gr-scn', on); L.stage.classList.toggle('gr-tb', cls && st.part === 'B'); grow.stick(cls && !on && st.part !== 'B');
+    }
+    // keep: link parameters that only change the view or the random start (an open link brings them along)
+    function applyScen(key, vi, keep) {
+      const s = A.scenario(key); if (!s) return;
+      const again = st.scn === key, set = A.scenarioSet(s, vi); if (keep) ['l', 'sd'].forEach(k => { if (keep[k] != null) set[k] = keep[k]; });
+      const n = A.settings(set), old = st.part; if (again && !(keep && keep.sd != null)) n.sd = st.sd;
+      stopAll(); noScen = true;
+      if (guessing()) { leaveGuess(); st.mx = 'classic'; modeBar.set('classic'); D = null; }
+      Object.assign(st, n, { scn: key, sv: vi, rev: -1 }); insp.pin(null);
+      if (st.part === 'A') { G = A.load(st.gk); base = st.gk; undo = []; from = -1; was = null; G.target = kc = st.tg; openA(); say(''); }
+      else if (st.part === 'B') buildB(true); else buildC();
+      sMu.set(st.mu, true); selBK.set(st.bk, true); sDeg.set(st.deg, true); sSg.set(st.sig, true); sNl.set(st.nl, true); selCG.set(st.ck, true); sD.set(st.l, true);
+      noScen = false; show(); if (!again || old !== st.part || !cv.length || L.stage.classList.contains('gr-mix') !== (st.mx !== 'classic')) buildStage(); else stageScen();
+      save(); refresh(); paintDiag(); runMany(); paintScen(); drawCmp();
+    }
+    // Part B: both networks on the graphs 1 to A.MANY of every version, in small pieces so the page stays alive. The MLP never sees the edges, so its result holds for every mixing and degree
+    const MANY = {}, MLPS = {}, manyKey = o => [o.bk, o.sig, o.nl, o.deg, o.mu].join('|'), many = o => MANY[manyKey(o)] || (MANY[manyKey(o)] = { g: [], m: [] });
+    function runMany() {
+      clearTimeout(manyT); manyT = 0; const s = curS(); if (!s || s.pic !== 'many') return;
+      const O = s.variants.map((_, i) => setOf(s, i)), order = [st.sv].concat(O.map((_, i) => i).filter(i => i !== st.sv)).filter(i => i >= 0);
+      const go = () => {
+        manyT = 0; if (dead || curS() !== s) return;
+        const t0 = performance.now(); let left = true;
+        while (performance.now() - t0 < 24) {
+          const i = order.find(k => many(O[k]).g.length < A.MANY); if (i == null) { left = false; break; }
+          const o = O[i], q = many(o), sd = q.g.length + 1, mk = [o.bk, o.sig, o.nl, sd].join('|'), r = A.sweepOne({ kind: o.bk, sig: o.sig, nl: o.nl, deg: o.deg }, o.mu, sd, MLPS[mk]);
+          MLPS[mk] = r.mlp; q.g.push(r.gcn); q.m.push(r.mlp);
+        }
+        paintScen(); drawCmp(); if (left) manyT = setTimeout(go, 0);
+      };
+      manyT = setTimeout(go, 20);
+    }
+    // Part A: every node after each layer; Part C: features and energies of A (and B) by layer
+    const seriesA = o => { const g = A.load(o.gk); return A.layers(A.matrix(o.kind, g.pos.length, g.edges, o.self), g.x, o.L); };
+    const DEEP = {}, deepOf = o => { const k = [o.ck, o.res, o.al].join('|'); if (DEEP[k]) return DEEP[k]; const g = A.load(o.ck), X = A.featC(g, A.GRAPHS[o.ck].X2), S = A.sparse(A.matrix('gcn', g.pos.length, g.edges, true)), a = A.propagate(S, X, DMAX, 'none', 0), b = A.propagate(S, X, DMAX, o.res, o.al); return (DEEP[k] = { g, X, a, b, eA: a.map(h => A.energy(S, h)), eB: b.map(h => A.energy(S, h)) }); };
+    function resultTxt(s, i) {
+      const o = setOf(s, i);
+      if (s.pic === 'value') { const h = seriesA(o).map(q => q[o.tg]); return s.key === 'reach' ? `from layer ${h.findIndex(v => v !== 0)}` : s.key === 'loops' ? `${F(h[5], 2)}, ${F(h[6], 2)}` : `hub ${F(h[1], 3)}`; }
+      if (s.pic === 'many') { const q = many(o); return q.g.length < A.MANY ? 'training…' : `A ${pct(mean(q.g))} B ${pct(mean(q.m))}`; }
+      const q = deepOf(o); return s.pic === 'arrows' ? `cosine ${F(A.meanCos(q.a[o.l]), 2)}` : `${s.two ? 'B' : 'A'} ${sci((s.two ? q.eB : q.eA)[o.l])}`;
+    }
+    function paintScen() { if (!scBar) return; scBar.paint(); const s = curS(); if (s) scBar.results(i => resultTxt(s, i)); }
+    function buildScen() {
+      scBar = PG.scenarios(body, {
+        list: A.SCENARIOS, state: () => ({ key: st.scn, v: st.sv }), pick: (k, i) => applyScen(k, i), leave: leaveScen,
+        free: ['Every setting is yours. Or pick a scenario: it sets up one idea, with two to four versions side by side.', 'The results of all versions appear by themselves, below their names and in the pictures.'],
+        changed: 'You changed a setting. Compare with the versions above, or click one to go back to it.'
+      });
+      scBar.el.classList.add('gr-scnbar');
     }
 
     // shrink factor of B when it adds back the last layer: every eigenvalue λ below 1 becomes (1 − α) λ + α
@@ -194,8 +263,8 @@
     const sDeg = PG.ui.slider(gGB, { label: 'Edges per node (average)', min: 2, max: 8, value: st.deg, onInput: v => { st.deg = v; changedB(); } });
     PG.ui.buttons(gGB, [{ label: 'New graph', title: 'Draw new features, edges, labeled nodes and starting weights', onClick: () => { st.sd = st.sd % 999 + 1; changedB(); } }]);
     const gFB = PG.ui.group(L.rail, 'Features and labels');
-    PG.ui.slider(gFB, { label: 'Feature signal', min: 0, max: 2, step: 0.1, value: st.sig, fmt: v => v.toFixed(1), onInput: v => { st.sig = tenth(v); changedB(); } });
-    PG.ui.slider(gFB, { label: 'Labeled nodes per class', min: 1, max: 10, value: st.nl, onInput: v => { st.nl = v; changedB(); } });
+    const sSg = PG.ui.slider(gFB, { label: 'Feature signal', min: 0, max: 2, step: 0.1, value: st.sig, fmt: v => v.toFixed(1), onInput: v => { st.sig = tenth(v); changedB(); } });
+    const sNl = PG.ui.slider(gFB, { label: 'Labeled nodes per class', min: 1, max: 10, value: st.nl, onInput: v => { st.nl = v; changedB(); } });
     PG.ui.note(gFB, 'Distance of each class center from 0, in units of the noise. At 0 the features say nothing.');
     const gSw = PG.ui.group(L.rail, 'Many graphs, every mixing');
     const noteSw = PG.ui.note(gSw, '', 'gr-n3');
@@ -215,7 +284,7 @@
     const sAl = PG.ui.slider(gCB, { label: 'Share added back α', min: 0, max: 0.9, step: 0.05, value: st.al, fmt: v => v.toFixed(2), onInput: v => { st.al = Math.round(20 * v) / 20; changedC(); } });
     const noteCB = PG.ui.note(gCB, '', 'gr-n3');
     const gGC = PG.ui.group(L.rail, 'Graph (made up)');
-    PG.ui.select(gGC, { label: 'Graph', value: st.ck, options: GK.map(k => [k, A.GRAPHS[k].name]).concat([['own', 'The graph of Part A']]), onChange: v => { st.ck = v; insp.pin(null); changedC(); } });
+    const selCG = PG.ui.select(gGC, { label: 'Graph', value: st.ck, options: GK.map(k => [k, A.GRAPHS[k].name]).concat([['own', 'The graph of Part A']]), onChange: v => { st.ck = v; insp.pin(null); changedC(); } });
     const noteGC = PG.ui.note(gGC, '', 'gr-n3');
     const groups = { A: [gRunA, gAgg, gGr], B: [gRunB, gBA, gBB, gGB, gFB, gSw], C: [gRunC, gCA, gCB, gGC] };
     const hidden = [gAgg, gGr, gGB, gFB, gSw, gGC];              // a guessing round sets these itself
@@ -231,7 +300,12 @@
       offs.forEach(f => f()); offs = []; L.stage.innerHTML = ''; sayEl = null;
       const cls = st.mx === 'classic', c = (label, o) => { const x = PG.canvas(L.stage, Object.assign({ label }, o)); cv.push(x); };
       L.stage.className = 'pg-stage ' + (cls ? (st.part === 'A' ? 'gr-a' : 'gr-bc') : 'gr-mix' + (guessing() ? ' gr-g' : '') + (st.part === 'A' ? ' gr-ma' : ''));
-      cv = [];
+      cv = []; cmp = null;
+      if (cls) {                                                   // the versions of a scenario side by side, hidden in free play
+        const q = cmp = PG.canvas(L.stage, { label: 'The versions of the scenario side by side', cls: 'gr-cmp' }), k = e => { const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key], s = curS(); if (!d || !s) return; e.preventDefault(); applyScen(s.key, M.clamp(Math.max(0, st.sv) + d, 0, s.variants.length - 1)); };
+        offs.push(PG.pointer(q.el, { hover: () => {}, leave: () => {}, click: p => { const i = (q.map || []).findIndex(b => p.x >= b.x && p.x < b.x + b.w && p.y >= b.y && p.y < b.y + b.h); if (i >= 0 && i !== st.sv) applyScen(st.scn, i); } }));
+        q.el.addEventListener('keydown', k); offs.push(() => q.el.removeEventListener('keydown', k));
+      }
       if (st.part === 'A') {
         if (cls) {
           const bar = PG.el(L.stage, 'div', 'gr-tools');
@@ -244,8 +318,10 @@
         c('Graph', { drag: true, cls: cls ? 'gr-wide' : '' }); c('The sum of the messages', { cls: 'gr-low' }); if (cls) c('The weights as a matrix', { cls: 'gr-low' });
       } else {
         c(st.part === 'B' ? 'Predictions of the graph network' : 'Plain stacking'); c(st.part === 'B' ? 'Predictions of the edge-blind network' : 'With a residual connection');
-        if (cls) { c(st.part === 'B' ? 'Training curves' : 'Energy per layer', { cls: 'gr-low' }); c(st.part === 'B' ? 'Accuracy against mixing' : 'Feature 1 against the root of the degree', { cls: 'gr-low' }); }
+        if (cls && st.part === 'C') { c('Energy per layer', { cls: 'gr-low' }); c('Feature 1 against the root of the degree', { cls: 'gr-low' }); }
+        if (cls && st.part === 'B') { c('Test accuracy by epoch', { cls: 'gr-low' }); c('Training loss by epoch', { cls: 'gr-low' }); c('Accuracy against mixing', { cls: 'gr-low gr-wide' }); cv = [cv[0], cv[1], cv[2], cv[4], cv[3]]; }   // 2 accuracy, 3 mixing, 4 loss
       }
+      stageScen();
       diag = null;
       if (!cls) { diag = PG.dpanel(L.stage, { onBox: id => onBox(id), onHover: id => { if (st.mx === 'pipe') insp.hover(id && id.startsWith('gr') ? { kind: 'box', id: id.slice(2) } : null); } }); diag.addEventListener('click', onPanelBtn); }
       cv.forEach((q, j) => {
@@ -305,7 +381,7 @@
         else { const n = G.pos.length; let i = a && a.kind === 'cell' ? a.i : G.target, k = a && a.kind === 'cell' ? a.j : G.target; if (d) { i = M.clamp(i + d[1], 0, n - 1); k = M.clamp(k + d[0], 0, n - 1); } insp.pin({ kind: 'cell', id: i + '-' + k, i, j: k }); }
       } else if (st.part === 'B') {
         if (j < 2) { if (d) bn = nextIn(D.pos, bn, d); insp.pin({ kind: 'bnode', id: 'b' + bn, i: bn }); paintDiag(); }
-        else if (j === 2) { const ep = move(a && a.kind === 'epoch' ? a.e : A.epoch(TR), 0, A.epoch(TR)); insp.pin({ kind: 'epoch', id: 'e' + ep, e: ep }); }
+        else if (j === 2 || j === 4) { const ep = move(a && a.kind === 'epoch' ? a.e : A.epoch(TR), 0, A.epoch(TR)); insp.pin({ kind: 'epoch', id: 'e' + ep, e: ep }); }
         else { const k = move(a && a.kind === 'mixing' ? a.k : Math.round(10 * st.mu), 0, 10); insp.pin({ kind: 'mixing', id: 'x' + k, k }); }
       } else if (j < 2) { if (d) cn = nextIn(CG.pos, cn, d); insp.pin({ kind: 'cnode', id: 'c' + cn, i: cn }); paintDiag(); }
       else if (j === 2) { if (d) { runC.stop(); st.l = move(st.l, 0, DMAX); sD.set(st.l, true); save(); refreshC(); } insp.pin({ kind: 'energy', id: 'E' }); }
@@ -318,10 +394,11 @@
     const line = (ctx, x0, y0, x1, y1, col, lw, dash) => { ctx.save(); ctx.setLineDash(dash || []); ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.restore(); };
     const path = (ctx, pts, col, lw, dash) => { ctx.save(); ctx.setLineDash(dash || []); ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.stroke(); ctx.restore(); };
     const ring = (ctx, x, y, r, col, lw, dash) => { ctx.save(); ctx.setLineDash(dash || []); ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke(); ctx.restore(); };
+    const box = (ctx, x, y, w, h, r) => { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); };   // a path with round corners
     function pill(ctx, C, t, x, y, col, o) {   // a small label with a colored edge, kept inside the canvas
       o = o || {}; ctx.font = `700 ${o.size || 11}px ${C.mono}`; const w = ctx.measureText(t).width + 10, h = (o.size || 11) + (o.sub ? 21 : 7);
       x = Math.max(w / 2 + 2, Math.min((o.W || 1e9) - w / 2 - 2, x)); if (o.H) y = Math.max(h / 2 + 24, Math.min(o.H - h / 2 - 2, y));
-      ctx.beginPath(); ctx.rect(x - w / 2, y - h / 2, w, h); ctx.fillStyle = o.fill ? col : C.surface; ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 1.4; ctx.stroke();
+      box(ctx, x - w / 2, y - h / 2, w, h, 4); ctx.fillStyle = o.fill ? col : C.surface; ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 1.4; ctx.stroke();
       PG.text(ctx, t, x, y + (o.sub ? -6.5 : 0.5), { C, size: o.size || 11, bold: true, mono: true, align: 'center', color: o.fill ? C.surface : C.ink });
       if (o.sub) PG.text(ctx, o.sub, x, y + 7.5, { C, size: 11, align: 'center', color: C.ink2 });
     }
@@ -330,8 +407,59 @@
     function drawAll() {
       if (!cv.length) return;
       if (st.part === 'A') { if (msg) { drawGraph(); drawLedger(); if (cv[2]) drawMatrix(); } }
-      else if (st.part === 'B') { if (TR) { drawNet(0); drawNet(1); if (cv[2]) { drawCurves(); drawSweep(); } } }
+      else if (st.part === 'B') { if (TR) { drawNet(0); drawNet(1); if (cv[2]) { drawCurves(2); drawCurves(4); drawSweep(); } } }
       else if (HA.length) { drawArrows(0); drawArrows(1); if (cv[2]) { drawEnergy(); drawRoot(); } }
+      drawCmp();
+    }
+
+    /* ---------- the versions of a scenario side by side: the same axes for all, the chosen one outlined ---------- */
+    function drawCmp() {
+      const s = curS(), c = cmp; if (!s || !c || !c.visible()) return;
+      const { ctx, w, h } = c.fit(), C = PG.col(), V = s.variants, O = V.map((_, i) => setOf(s, i)), narrow = w < 560, cols = narrow ? Math.min(2, V.length) : V.length, rows = Math.ceil(V.length / cols);
+      ctx.clearRect(0, 0, w, h);
+      const axis = s.pic === 'arrows' ? 4 : 44, gx = narrow ? 8 : 12, top = 21, pw = (w - axis - 8 - gx * (cols - 1)) / cols, ph = (h - top - 6) / rows, tick = (t, x, y, al) => PG.text(ctx, t, x, y, { C, size: 11, align: al || 'center', color: C.ink2 });
+      const heads = { value: ['Value of every node after each layer (thick line: the target)', 'Value after each layer, thick: target'], many: [`Test accuracy on ${A.MANY} graphs, one dot each; the bar is the mean, the ring the graph below`, `Test accuracy, ${A.MANY} graphs; bar: mean`], arrows: ['The arrows of A after so many layers (dashed: the start)', 'Arrows of A (dashed: the start)'], energy: ['Energy after each layer, on a log scale', 'Energy after each layer, log scale'] }[s.pic];
+      ctx.font = `700 12px ${C.font}`; PG.text(ctx, ctx.measureText(heads[0]).width > w - 16 ? heads[1] : heads[0], 8, 11, { C, size: 12, bold: true });
+      const SA = s.pic === 'value' ? O.map(seriesA) : null, all = SA ? SA.flat(2) : [], lo = SA ? Math.min(...all) : 0, hi = SA ? Math.max(...all) : 1;
+      c.map = V.map((v, i) => {
+        const col = i % cols, row = Math.floor(i / cols), x = axis + col * (pw + gx), y = top + row * ph, on = i === st.sv, hue = C[PG.SCN_COL[i]], o = O[i], b = { l: x + 6, r: x + pw - 8, t: y + 46, b: y + ph - 24 }, hy = b.b - b.t;
+        box(ctx, x - 3, y, pw + 4, ph - 3, 7); ctx.fillStyle = PG.rgba(hue, on ? 0.1 : 0.03); ctx.fill(); ctx.strokeStyle = on ? hue : C.line; ctx.lineWidth = on ? 2 : 1; ctx.stroke();
+        ctx.fillStyle = hue; ctx.fillRect(x + 4, y + 7, 4, 13); PG.text(ctx, v.name, x + 13, y + 14, { C, size: 12.5, bold: true });
+        const grid = (Y, L) => L.forEach(([q, t]) => { line(ctx, b.l, Y(q), b.r, Y(q), PG.rgba(C.line, 0.9), 1); if (!col) tick(t, axis - 7, Y(q), 'right'); });
+        // up to two results under the name, each with its marker
+        const two = L => { let q = x + 8; L.forEach(([t, cl, m]) => { PG.marker(ctx, q, y + 32, 4, m, cl); PG.text(ctx, t, q + 8, y + 32, { C, size: 11.5, bold: true, color: cl }); ctx.font = `700 11.5px ${C.font}`; q += ctx.measureText(t).width + 22; }); };
+        if (s.pic === 'value') {
+          const S = SA[i], Lm = S.length - 1, X = l => b.l + 5 + (b.r - b.l - 10) * l / Lm, Y = q => b.b - hy * (q - lo) / (hi - lo || 1), step = hi - lo > 1.6 && hy < 90 ? 1 : 0.5, L = []; for (let q = Math.ceil(lo / step) * step; q <= hi + 1e-9; q += step) L.push([q, F(q, step < 1 ? 1 : 0)]);
+          grid(Y, L); for (let l = 0; l <= Lm; l++) tick(String(l), X(l), b.b + 11);
+          S[0].forEach((_, j) => { if (j !== o.tg) path(ctx, S.map((q, l) => [X(l), Y(q[j])]), PG.rgba(C.slate, 0.55), 1.3); });
+          path(ctx, S.map((q, l) => [X(l), Y(q[o.tg])]), C.teal, 2.8); S.forEach((q, l) => PG.marker(ctx, X(l), Y(q[o.tg]), 3.8, 0, C.teal, C.surface, 1));
+          const first = S.findIndex(q => q[o.tg] !== 0); if (s.key === 'reach') { line(ctx, X(first), b.t, X(first), b.b, C.gold, 2, [4, 3]); PG.marker(ctx, X(first), Y(S[first][o.tg]), 5.5, 0, C.gold, C.ink, 1.5); }
+          two([[s.key === 'reach' ? `arrives in layer ${first}` : s.key === 'loops' ? `layers 5, 6: ${F(S[5][o.tg], 2)}, ${F(S[6][o.tg], 2)}` : `layer 1: ${F(S[1][o.tg], 3)}`, C.teal, 0]]);
+        } else if (s.pic === 'many') {
+          const q = many(o), y0 = 0.15, Y = p => b.b + 10 - (hy + 10) * (Math.max(y0, p) - y0) / (1 - y0), K0 = A.BKINDS[o.bk].K; grid(Y, [[0.25, '25%'], [0.5, '50%'], [0.75, '75%'], [1, '100%']]);
+          line(ctx, b.l, Y(1 / K0), b.r, Y(1 / K0), C.ink2, 1.3, [2, 4]);
+          [['g', C.blue, 0], ['m', C.purple, 1]].forEach(([k, cl, m]) => {
+            const x0 = b.l + (b.r - b.l) * (m ? 0.74 : 0.26), sp = Math.min(30, 0.2 * (b.r - b.l)); q[k].forEach((p, sd) => { const px = x0 + sp * (((sd * 7) % A.MANY) / (A.MANY - 1) * 2 - 1); PG.marker(ctx, px, Y(p), 3.1, m, PG.rgba(cl, 0.6)); if (sd + 1 === st.sd) ring(ctx, px, Y(p), 6, C.ink, 1.5); });
+            if (q[k].length) line(ctx, x0 - sp - 5, Y(mean(q[k])), x0 + sp + 5, Y(mean(q[k])), cl, 3.4);
+          });
+          if (q.g.length) two([[`A ${pct(mean(q.g))}`, C.blue, 0], [`B ${pct(mean(q.m))}`, C.purple, 1]]); if (q.g.length < A.MANY) tick(`${q.g.length} of ${A.MANY}`, (b.l + b.r) / 2, b.b + 1);
+        } else {
+          const q = deepOf(o);
+          if (s.pic === 'arrows') {
+            const B = { l: x + 16, r: x + pw - 34, t: y + 66, b: y + ph - 18 }, H = q.a[o.l], P = q.g.pos.map(p => [B.l + (B.r - B.l) * p[0], B.t + (B.b - B.t) * p[1]]), k = 27 / Math.max(...q.X.map(r => Math.hypot(...r)));
+            q.g.edges.forEach(([u, z]) => line(ctx, ...P[u], ...P[z], PG.rgba(C.slate, 0.4), 1.2));
+            P.forEach(([px, py], j) => { line(ctx, px, py, px + k * q.X[j][0], py - k * q.X[j][1], PG.rgba(C.slate, 0.8), 1.3, [3, 3]); PG.arrow(ctx, px, py, px + k * H[j][0], py - k * H[j][1], { color: C.blue, lw: 2.6, head: 8 }); PG.marker(ctx, px, py, 3, 0, C.surface, C.slate, 1.5); });
+            two([[`mean cosine ${F(A.meanCos(H), 2)}`, C.blue, 0]]);
+          } else {
+            const X = l => b.l + (b.r - b.l) * l / DMAX, lg = e => (e > 0 ? Math.max(LO, Math.log10(e)) : LO), Y = e => b.t + hy * Math.min(0, lg(e)) / LO; grid(Y, [[1, '1'], [1e-4, '10⁻⁴'], [1e-8, '≤10⁻⁸']]); [0, 16, 32].forEach((l, j) => tick(String(l), X(l), b.b + 11, ['left', 'center', 'right'][j]));
+            if (s.two) path(ctx, q.eB.map((e, l) => [X(l), Y(e)]), C.purple, 2.6, [7, 4]); path(ctx, q.eA.map((e, l) => [X(l), Y(e)]), C.blue, 2.4);
+            line(ctx, X(o.l), b.t, X(o.l), b.b, C.gold, 2.4); PG.marker(ctx, X(o.l), Y(q.eA[o.l]), 4.6, 0, C.blue, C.surface, 1.3); if (s.two) PG.marker(ctx, X(o.l), Y(q.eB[o.l]), 4.6, 1, C.purple, C.surface, 1.3);
+            two(s.two ? [[`B ${sci(q.eB[o.l])}`, C.purple, 1]] : [[`layer ${o.l}: ${sci(q.eA[o.l])}`, C.blue, 0]]);
+          }
+        }
+        return { x, y, w: pw, h: ph };
+      });
+      c.el.setAttribute('aria-label', `The versions of “${s.name}” side by side: ${V.map((v, i) => `${v.name}: ${resultTxt(s, i)}`).join('; ')}. Left and right choose a version.`);
     }
 
     /* ---------- Part A: drawing ---------- */
@@ -430,14 +558,14 @@
       for (let i = 0; i < n; i++) {
         for (let j = 0; j < n; j++) {
           const v = Mx[i][j], x = x0 + j * cw, y = y0 + i * ch, chg = was && Math.abs(was[i][j] - v) > 1e-12;
-          ctx.fillStyle = v ? PG.mix(C.surface, C.teal, 0.12 + 0.5 * v / mx) : C.sunk; ctx.fillRect(x + 0.7, y + 0.7, cw - 1.4, ch - 1.4);
+          ctx.fillStyle = v ? PG.mix(C.surface, C.teal, 0.12 + 0.5 * v / mx) : C.sunk; box(ctx, x + 0.9, y + 0.9, cw - 1.8, ch - 1.8, 3.5); ctx.fill();
           if (v && cw > 20 && ch > 12) PG.text(ctx, cw > 33 ? F(v, 2) : F(v, 2).replace(/^0/, ''), x + cw / 2, y + ch / 2 + 0.5, { C, size: 11, align: 'center' });
           if (chg) { ctx.strokeStyle = C.gold; ctx.lineWidth = 2; ctx.setLineDash([4, 2]); ctx.strokeRect(x + 2, y + 2, cw - 4, ch - 4); ctx.setLineDash([]); }
           if (sel && ((sel.kind === 'cell' && sel.i === i && sel.j === j) || (sel.kind === 'msg' && i === t && j === sel.j) || (sel.kind === 'edge' && ((i === sel.u && j === sel.v) || (i === sel.v && j === sel.u))))) { ctx.strokeStyle = C.ink; ctx.lineWidth = 2.2; ctx.strokeRect(x + 1, y + 1, cw - 2, ch - 2); }
         }
         const s = Mx[i].reduce((q, v) => q + v, 0); PG.text(ctx, F(s, 2), w - 6, y0 + (i + 0.5) * ch, { C, size: 11, mono: true, align: 'right', bold: i === t, color: i === t ? C.ink : C.ink2 });
       }
-      ctx.strokeStyle = C.gold; ctx.lineWidth = 2.6; ctx.strokeRect(x0 - 0.5, y0 + t * ch, n * cw + 1, ch);
+      ctx.strokeStyle = C.gold; ctx.lineWidth = 2.6; box(ctx, x0 - 0.5, y0 + t * ch, n * cw + 1, ch, 5); ctx.stroke();
       c.map = { x0, y0, cw, ch, n };
       c.el.setAttribute('aria-label', `The ${n} by ${n} matrix of weights. Row ${t + 1}, the target, adds to ${F(msg.wsum, 3)}. Arrow keys move from cell to cell.`);
     }
@@ -470,23 +598,25 @@
       c.pts = P;
       c.el.setAttribute('aria-label', `${j ? 'B, the edge-blind network' : 'A, the graph network'}: ${D.n} nodes in ${D.K} classes, colored and shaped by the predicted class, placed by the true class. Test accuracy ${pct(acc)} at epoch ${A.epoch(TR)}. Arrow keys move between nodes.`);
     }
-    function drawCurves() {
-      const c = cv[2]; if (!c.visible()) return;
-      const { ctx, w, h } = c.fit(), C = PG.col(), sel = insp.active(), l = 40, r = w - 10, t1 = 32, b1 = 32 + (h - 74) * 0.55, t2 = b1 + 22, b2 = h - 20;
+    // j = 2: test accuracy; j = 4: training loss on a log scale, where a loss that is still falling near 0 stays visible
+    function drawCurves(j) {
+      const c = cv[j]; if (!c || !c.visible()) return;
+      const { ctx, w, h } = c.fit(), C = PG.col(), sel = insp.active(), loss = j === 4, b = { l: 44, r: w - 44, t: 34, b: h - 34 }, ep = A.epoch(TR), get = q => (loss ? q.loss : q.acc);
       ctx.clearRect(0, 0, w, h);
-      const X = e => l + (r - l) * e / A.EPOCHS, ep = A.epoch(TR), lm = Math.max(...TR.A.hist.map(q => q.loss), ...TR.B.hist.map(q => q.loss), 0.1);
-      const Y1 = v => b1 - (b1 - t1) * v, Y2 = v => b2 - (b2 - t2) * v / lm;
-      [0, 0.5, 1].forEach(v => { line(ctx, l, Y1(v), r, Y1(v), C.line, 1); PG.text(ctx, pct(v), l - 5, Y1(v), { C, size: 11, align: 'right', color: C.ink2 }); });
-      [0, lm].forEach(v => { line(ctx, l, Y2(v), r, Y2(v), C.line, 1); PG.text(ctx, v ? F(v, 1) : '0', l - 5, Y2(v), { C, size: 11, align: 'right', color: C.ink2 }); });
-      PG.text(ctx, 'Test accuracy', 10, 14, { C, size: 12, bold: true }); PG.text(ctx, 'A solid, B dashed', r, 14, { C, size: 11, align: 'right', color: C.ink2 });
-      line(ctx, l, Y1(1 / D.K), r, Y1(1 / D.K), C.ink2, 1, [2, 4]); PG.text(ctx, 'chance', r, Y1(1 / D.K) + 9, { C, size: 11, align: 'right', color: C.ink2, halo: true });
-      [['B', C.purple, [6, 4]], ['A', C.blue, []]].forEach(([k, col, d]) => { const q = TR[k].hist; path(ctx, q.map((v, e) => [X(e), Y1(v.acc)]), col, 2.2, d); path(ctx, q.map((v, e) => [X(e), Y2(v.loss)]), col, 1.8, d); });
-      PG.text(ctx, 'loss on the labeled nodes', l + 6, t2 - 9, { C, size: 11, bold: true, color: C.ink2, halo: true });
-      PG.text(ctx, '0', X(0), h - 9, { C, size: 11, align: 'center', color: C.ink2 }); PG.text(ctx, `epoch ${A.EPOCHS}`, r, h - 9, { C, size: 11, align: 'right', color: C.ink2 });
-      const e = sel && sel.kind === 'epoch' ? Math.min(sel.e, ep) : ep; line(ctx, X(e), t1, X(e), b2, C.ink2, 1, [3, 3]);
-      [['A', C.blue, 0], ['B', C.purple, 1]].forEach(([k, col, m]) => PG.marker(ctx, X(e), Y1(TR[k].hist[e].acc), 4.5, m, col, C.surface, 1.3));
-      c.map = { l, r };
-      c.el.setAttribute('aria-label', `Test accuracy and training loss over ${ep} epochs. Now A ${pct(lastB('A').acc)}, B ${pct(lastB('B').acc)}. Arrow keys step through the epochs.`);
+      const X = e => b.l + (b.r - b.l) * e / A.EPOCHS, all = loss ? TR.A.hist.concat(TR.B.hist).map(q => Math.max(1e-6, q.loss)) : [], e1 = loss ? Math.log10(Math.max(1, ...all) * 1.15) : 0, e0 = loss ? Math.min(-1, Math.log10(Math.min(...all) * 0.8)) : 0;
+      const Y = v => (loss ? b.t + (b.b - b.t) * (e1 - Math.max(e0, Math.log10(Math.max(1e-6, v)))) / (e1 - e0) : b.b - (b.b - b.t) * v), grid = (v, t) => { line(ctx, b.l, Y(v), b.r, Y(v), C.line, 1); PG.text(ctx, t, b.l - 6, Y(v), { C, size: 11, align: 'right', color: C.ink2 }); };
+      if (loss) { let last = 1e9; for (let k = Math.floor(e0); k <= e1; k++) for (const m of [1, 3]) { const v = m * 10 ** k, y = Y(v); if (Math.log10(v) >= e0 && Math.log10(v) <= e1 && last - y > 17) { grid(v, String(+v.toPrecision(1))); last = y; } } } else [0, 0.25, 0.5, 0.75, 1].forEach(v => grid(v, pct(v)));
+      [0, 50, 100, 150, 200].forEach(e => { line(ctx, X(e), b.b, X(e), b.b + 4, C.line, 1); PG.text(ctx, String(e), X(e), b.b + 12, { C, size: 11, align: 'center', color: C.ink2 }); }); PG.text(ctx, 'epoch', b.r, h - 8, { C, size: 11, align: 'right', color: C.ink2 });
+      PG.text(ctx, loss ? (w > 330 ? 'Loss on the labeled nodes, log scale' : 'Training loss, log scale') : 'Test accuracy', 10, 14, { C, size: 12, bold: true });
+      if (!loss) { const y = Y(1 / D.K); line(ctx, b.l, y, b.r, y, C.ink2, 1.2, [2, 4]); PG.text(ctx, '··· guessing', b.l, h - 8, { C, size: 11, color: C.ink2 }); }
+      [['B', C.purple, [7, 4]], ['A', C.blue, []]].forEach(([k, col, d]) => path(ctx, TR[k].hist.map((v, e) => [X(e), Y(get(v))]), col, 2.6, d));
+      const e = sel && sel.kind === 'epoch' ? Math.min(sel.e, ep) : ep; if (e < A.EPOCHS) line(ctx, X(e), b.t, X(e), b.b, C.ink2, 1, [3, 3]);
+      const E = [['A', C.blue, 0], ['B', C.purple, 1]].map(([k, col, m]) => { const v = get(TR[k].hist[e]); PG.marker(ctx, X(e), Y(v), 5, m, col, C.surface, 1.4); return { col, y: Y(v), t: `${k} ${loss ? (v >= 0.1 ? F(v, 2) : F(v, 3)) : pct(v)}` }; }).sort((p, q) => p.y - q.y);
+      if (E[1].y - E[0].y < 15) { const m = M.clamp((E[0].y + E[1].y) / 2, b.t + 4, b.b - 9); E[0].y = m - 7.5; E[1].y = m + 7.5; }   // the two values never overlap
+      const left = X(e) > b.r - 60; E.forEach(q => PG.text(ctx, left ? q.t.slice(2) : q.t, X(e) + 8, q.y, { C, size: 11.5, bold: true, color: q.col, halo: true }));
+      PG.text(ctx, sel && sel.kind === 'epoch' ? `epoch ${e}` : 'A solid, B dashed', w - 8, 14, { C, size: 11, align: 'right', color: C.ink2 });
+      c.map = { l: b.l, r: b.r };
+      c.el.setAttribute('aria-label', `${loss ? 'Loss on the labeled nodes' : 'Test accuracy'} over ${ep} epochs. Now A ${loss ? F(lastB('A').loss, 3) : pct(lastB('A').acc)}, B ${loss ? F(lastB('B').loss, 3) : pct(lastB('B').acc)}. Arrow keys step through the epochs.`);
     }
     function drawSweep() {
       const c = cv[3]; if (!c || st.part !== 'B' || !c.visible()) return;
@@ -585,7 +715,7 @@
       if (st.part === 'B') {
         if (j < 2) { const i = near(c.pts, p, 13); return i < 0 ? null : { kind: 'bnode', id: 'b' + i, i }; }
         const m = c.map; if (!m) return null; const f = (p.x - m.l) / (m.r - m.l); if (f < -0.04 || f > 1.04) return null;
-        if (j === 2) { const e = Math.round(M.clamp(f, 0, 1) * A.EPOCHS); return { kind: 'epoch', id: 'e' + e, e: Math.min(e, A.epoch(TR)) }; }
+        if (j === 2 || j === 4) { const e = Math.round(M.clamp(f, 0, 1) * A.EPOCHS); return { kind: 'epoch', id: 'e' + e, e: Math.min(e, A.epoch(TR)) }; }
         const k = Math.round(10 * M.clamp(f, 0, 1)); return { kind: 'mixing', id: 'x' + k, k };
       }
       if (j === 2) return { kind: 'energy', id: 'E' };
@@ -846,7 +976,7 @@
     }
     function paintSweepNote() {
       const n = swN(), k = Math.round(10 * st.mu);
-      noteSw.innerHTML = n ? `At ${pct(st.mu)} mixing, mean of ${n} graph${n === 1 ? '' : 's'}: A ${pct(mean(swAt(k).g))}, B ${pct(mean(swAt(k).m))}.${n >= SW.goal ? '' : 'Still training…'}` : 'Training both networks on made-up graphs at eleven mixings…';
+      noteSw.innerHTML = n ? `At ${pct(st.mu)} mixing, mean of ${n} graph${n === 1 ? '' : 's'}: A ${pct(mean(swAt(k).g))}, B ${pct(mean(swAt(k).m))}.${n >= SW.goal ? '' : ' Still training…'}` : 'Training both networks on made-up graphs at eleven mixings…';
       btnSw.disabled = !SW || n < SW.goal || SW.goal >= SEEDMAX;
     }
     function refreshA() { if (st.part !== 'A') return; paintRail(); drawAll(); insp.refresh(); if (st.mx === 'pipe') paintDiag(); }
@@ -861,32 +991,38 @@
       partNote.innerHTML = { A: 'A node adds up messages from its neighbors. Change the graph and watch the weights change.', B: 'Do the edges help? Train a network that uses them (A) and one that cannot (B).', C: guessing() ? 'Each layer mixes neighbors. What is left of a node after many layers?' : 'Each layer mixes neighbors. Stack many and the nodes start to look alike.' }[st.part];
       if (st.part === 'A') { if (!Mx) openA(); syncA(); } else if (st.part === 'B') { if (!D) buildB(!guessing()); startSweep(); } else buildC();
     }
-    function stopAll() { runA.stop(); runB.stop(); runC.stop(); clearTimeout(playT); clearTimeout(sweepT); stopReplay(); }
+    function stopAll() { runA.stop(); runB.stop(); runC.stop(); clearTimeout(playT); clearTimeout(sweepT); clearTimeout(manyT); manyT = 0; stopReplay(); }
     function setPart(v) { if (v === st.part) return; stopAll(); st.part = v; st.rev = -1; insp.pin(null); if (guessing()) roundStart(); show(); buildStage(); save(); refresh(); paintDiag(); }
     function setMix(v) {
-      stopAll(); const old = st.mx; st.mx = v; st.rev = -1; st.guess = null; modeBar.set(v); grow.stick(v === 'classic'); insp.pin(null);
-      if (v === 'guess') enterGuess(); else if (old === 'guess') leaveGuess();
-      show(); buildStage(); save(); refresh(); paintDiag();
+      stopAll(); const old = st.mx; st.mx = v; st.rev = -1; st.guess = null; modeBar.set(v); insp.pin(null);
+      if (v === 'guess') { dropScen(); enterGuess(); } else if (old === 'guess') leaveGuess();
+      show(); buildStage(); save(); refresh(); paintDiag(); if (v !== 'guess') runMany();
     }
     function save() {
-      const g = held ? held.G : G, gk = held ? held.gk : st.gk, h = held || st, own = gk === 'own';
+      matchScen(); const s = curS(), g = held ? held.G : G, gk = held ? held.gk : st.gk, h = held || st, own = gk === 'own';
       api.save({ p: st.part === 'A' ? null : st.part, mx: st.mx === 'classic' ? null : st.mx,
         g: own ? A.encode(g) : gk === 'mix' ? null : gk, t: !own && g.target !== A.GRAPHS[gk].target ? g.target + 1 : null, k: h.kind === 'gcn' ? null : h.kind, sl: h.self ? null : 0, L: h.L === 3 ? null : h.L,
         d: st.bk === 'two' ? null : st.bk, mu: st.mu === 0.1 ? null : st.mu, sg: st.sig === 0.6 ? null : st.sig, nl: st.nl === 4 ? null : st.nl, dg: st.deg === 4 ? null : st.deg, sd: st.sd === 4 ? null : st.sd,
-        gc: st.ck === 'two' ? null : st.ck, rs: st.res === 'input' ? null : st.res, al: st.al === 0.2 ? null : st.al, l: h.l === DMAX || (h === st && st.l === DMAX) ? null : h.l });
+        gc: st.ck === 'two' ? null : st.ck, rs: st.res === 'input' ? null : st.res, al: st.al === 0.2 ? null : st.al, l: h.l === DMAX || (h === st && st.l === DMAX) ? null : h.l, sn: s ? s.key : null, sv: s && st.sv >= 0 ? s.variants[st.sv].key : null });
     }
 
     /* ---------- start ---------- */
-    sMu.set(st.mu, true); openA(); if (guessing()) enterGuess(); show(); buildStage(); refresh(); paintDiag(); save();
+    const s0 = guessing() ? null : A.scenario(Q.sn), v0 = s0 ? s0.variants.findIndex(v => v.key === Q.sv) : -1;
+    buildScen(); sMu.set(st.mu, true); openA();
+    if (s0 && v0 >= 0) applyScen(s0.key, v0, Q);
+    else { if (s0) st.scn = s0.key; if (guessing()) enterGuess(); show(); buildStage(); refresh(); paintDiag(); save(); runMany(); paintScen(); }   // a scenario with settings changed by hand keeps them
     const offR = PG.onResize(L.stage, () => drawAll()), offT = PG.onTheme(() => drawAll());
 
     api.about(`<h2>How to use this lab</h2>
-<ul><li><b>Part A, message passing.</b> The node with the gold ring is the target. <i>Play</i> or <i>Step</i> sends the messages into it one at a time, weight × value; then every node takes its sum and the next layer starts. The ledger adds the messages up; the matrix holds every weight. Use the tools above the picture to move, add, connect and remove nodes. On the keyboard, arrow keys choose a node, Enter uses the tool, Shift and an arrow key move the node, and Delete removes it.</li>
-<li><b>Part B, train a classifier.</b> A graph convolutional network (GCN) and a multilayer perceptron (MLP) learn from the same few labeled nodes, with the same features and the same starting weights. The panel at the lower right repeats the training on many graphs, from no mixing between classes to nothing but mixing.</li>
+<ul><li><b>Scenarios.</b> Ten ready-made cases, each with two to four versions. The pictures side by side show all versions at once; click one to open it below. Cases with training show the mean of 20 made-up graphs. Change any setting and the lab tells you that you left the version; <i>Free play</i> ends the scenario.</li>
+<li><b>Part A, message passing.</b> The node with the gold ring is the target. <i>Play</i> or <i>Step</i> sends the messages into it one at a time, weight × value; then every node takes its sum and the next layer starts. The ledger adds the messages up; the matrix holds every weight. Use the tools above the picture to move, add, connect and remove nodes. On the keyboard, arrow keys choose a node, Enter uses the tool, Shift and an arrow key move the node, and Delete removes it.</li>
+<li><b>Part B, train a classifier.</b> A graph convolutional network (GCN) and a multilayer perceptron (MLP) learn from the same few labeled nodes, with the same features and the same starting weights. Two charts show the test accuracy and the loss after every epoch; click a chart to read both networks at one epoch. The wide chart at the bottom repeats the training on many graphs, from no mixing between classes to nothing but mixing.</li>
 <li><b>Part C, too deep.</b> Each arrow is a node’s two features. <i>Play</i> stacks layers: A plain, B with a residual connection.</li>
 <li><b>Inspect.</b> Hover or click a node, an edge, a bar, a cell or a curve. An edited graph is part of the link you copy.</li></ul>
 <h2>Things to try</h2>
-<ul><li>Part A: connect nodes 1 and 2 with the Edge tool. Neither end is the target, yet their messages to node 3 get lighter, from 0.316 to 0.258.</li>
+<ul><li>Open the scenario “How far news travels” and guess, before you click, in which layer nodes 2, 3 and 4 hear of node 1.</li>
+<li>Open “Good and bad edges” and put the four versions in order: where do the edges help most, and where do they hurt?</li>
+<li>Part A: connect nodes 1 and 2 with the Edge tool. Neither end is the target, yet their messages to node 3 get lighter, from 0.316 to 0.258.</li>
 <li>Part A: choose the path of three, all ones. The middle node becomes 1.150, more than any value it collects. Switch to Mean and it stays at 1.</li>
 <li>Part A: choose the four-node graph of section 9.3, set the layers to 1 and press Play. The nodes end at 0.62, 0.62, 1.25 and 1.35, the first column of the worked example there.</li>
 <li>Part B: move the mixing slider from 10% to 70%. Averaged over 20 graphs (press “10 more graphs” once), the GCN falls from 87% to 51% while the MLP stays at 60%.</li>
@@ -897,6 +1033,6 @@
 <h2>References</h2>
 <p>T. Kipf, M. Welling, <i>Semi-supervised classification with graph convolutional networks</i>, International Conference on Learning Representations (ICLR), 2017. W. Hamilton, R. Ying, J. Leskovec, <i>Inductive representation learning on large graphs</i> (GraphSAGE), NeurIPS, 2017. Q. Li, Z. Han, X.-M. Wu, <i>Deeper insights into graph convolutional networks for semi-supervised learning</i>, AAAI, 2018. M. Chen, Z. Wei, Z. Huang, B. Ding, Y. Li, <i>Simple and deep graph convolutional networks</i> (adding back the input), ICML, 2020.</p>`);
 
-    return { destroy() { dead = true; stopAll(); offR(); offT(); offs.forEach(f => f()); insp.destroy(); modeBar.destroy(); } };
+    return { destroy() { dead = true; stopAll(); scBar.remove(); offR(); offT(); offs.forEach(f => f()); insp.destroy(); modeBar.destroy(); } };
   });
 })();

@@ -299,5 +299,89 @@
     return true;
   }
 
-  return { M, exp, tanh, sig, CELLS, shape, init, row, space, step, forward, backward, normAt, norm, clip, optInit, adam, sgd, firstBatch, bce, firstLoss, gradByStep, WAVES, wave, scaler, prepare, sizes, own, MIN_ROWS, sample, csv, windows, waveLoss, oneStep, oneStepError, freeRun, byHorizon, terms, hand, handSeq, DEF, STEPS, OK, TEST, PROBE, batchSeed, trainer, trainStep };
+  // the running mean over the last k values, for drawing the loss of single batches
+  function smooth(v, k) { const out = []; let s = 0; v.forEach((q, i) => { s += q; if (i >= k) s -= v[i - k]; out.push(s / Math.min(i + 1, k)); }); return out; }
+
+  /* ---------- settings: link parameters → everything the lab needs; the page, the scenarios and the tests share this ---------- */
+  const LRS = [0.0003, 0.001, 0.003, 0.01, 0.03, 0.1, 0.3, 1], CS = [0.1, 0.3, 1, 3, 10], OWN = ['own', 'sload', 'swalk'];
+  function settings(Q, tables) {   // tables: the data panel is there, so the lab may open its sample tables and your own
+    const KEYS = Object.keys(CELLS), DW = DEF.wave, num = (v, lo, hi, d) => { const x = +v; return v != null && v !== '' && isFinite(x) ? Math.max(lo, Math.min(hi, x)) : d; };
+    const whole = (v, lo, hi, d) => Math.round(num(v, lo, hi, d)), oneOf = (v, l, d) => (l.includes(v) ? v : d), near = (v, l, d) => { const x = num(v, 0, 1e9, d); return l.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a)); };
+    const su = Q.su === 'exp' ? 'exp' : 'van', D0 = DEF[su], flag = (v, d) => (v == null ? d : +(String(v) === '1'));
+    return {
+      part: oneOf(Q.p, ['A', 'B', 'C'], 'A'), su,
+      ca: oneOf(Q.ca, KEYS, D0.ca), cb: oneOf(Q.cb, KEYS, D0.cb), T: whole(Q.T, 4, 60, D0.T), nh: whole(Q.nh, 4, 16, D0.nh), s: Math.round(10 * num(Q.s, 0, 1.5, D0.s)) / 10,
+      opt: oneOf(Q.opt, ['adam', 'sgd'], D0.opt), lr: near(Q.lr, LRS, D0.lr), gain: Math.round(2 * num(Q.gn, 0.5, 7, D0.gain)) / 2, fb: Math.round(2 * num(Q.fb, 0, 3, D0.fb)) / 2,
+      ka: flag(Q.ka, D0.ka), kb: flag(Q.kb, D0.kb), C: near(Q.C, CS, D0.C), seed: whole(Q.sd, 1, 999, D0.seed),
+      q: whole(Q.q, 0, 7, 0), hm: Q.hm === 'flip' ? 'flip' : 'h', gs: Q.gs === 'rel' ? 'rel' : 'raw', cu: oneOf(Q.cu, ['acc', 'loss', 'gn'], su === 'exp' ? 'gn' : 'acc'), dg: Q.dg === 'A' ? 'A' : 'B',
+      w: oneOf(Q.w, ['hand', 'A', 'B'], 'hand'), hc: oneOf(Q.hc, KEYS, 'lstm'), t: whole(Q.t, 1, 60, 2), j: whole(Q.j, 0, 15, 0), b: typeof Q.b === 'string' ? Q.b : 'f',
+      d: oneOf(Q.d, Object.keys(WAVES).concat(tables ? OWN : []), 'sine'), nz: Math.round(20 * num(Q.nz, 0, 0.6, DW.noise)) / 20, ds: whole(Q.ds, 1, 999, DW.ds),
+      wa: oneOf(Q.wa, KEYS, DW.ca), wb: oneOf(Q.wb, KEYS, DW.cb), o: whole(Q.o, 0, 400, 0), vw: Q.vw === 'one' ? 'one' : 'free'
+    };
+  }
+  // what trainer() needs for network w ('A' or 'B') of Part A, and of Part C on the prepared series P
+  const firstCfg = (o, w) => ({ task: 'first', cell: w === 'A' ? o.ca : o.cb, nh: o.nh, seed: o.seed, T: o.T, s: o.s, B: DEF.van.B, lr: o.lr, opt: o.opt, C: (w === 'A' ? o.ka : o.kb) ? o.C : 0, fb: o.fb, gain: o.gain });
+  const waveCfg = (o, w, P) => { const D = DEF.wave; return { task: 'wave', cell: w === 'A' ? o.wa : o.wb, nh: D.nh, seed: D.seed, P, L: P.L, B: D.B, lr: D.lr, opt: D.opt, C: D.C, fb: D.fb, gain: D.gain }; };
+  // the made-up series of the settings, ready for training; noise: the mean absolute error of a perfect forecast (null: not known)
+  function seriesOf(o) {
+    if (o.d === 'sload' || o.d === 'swalk') return Object.assign(sizes(prepare(sample(o.d.slice(1)), 0.7)), { noise: null });
+    return Object.assign(sizes(prepare(wave(o.d, DEF.wave.n, o.nz, o.ds).v, 0.7)), { noise: o.nz * Math.sqrt(2 / Math.PI) });
+  }
+
+  /* ---------- scenarios: ready-made settings with a few versions each (PG.scenarios) ----------
+     set: link parameters of the scenario; a version adds its own. E: training steps of "Compare all" (0: nothing to train).
+     Every count over 20 random starts in the texts is checked in tools/play_tests/test_sequence.py with the seeds 1 to 20. */
+  const SCENARIOS = [
+    { key: 'delay', name: 'Fading memory', color: 'rose', notes: '9.2', E: STEPS.van, set: { p: 'A', su: 'van' },
+      watch: 'The first input is the answer. The longer the sequence, the longer a network must remember it. A is a plain recurrent neural network (RNN), B a long short-term memory (LSTM).',
+      variants: [{ key: 't8', name: 'T = 8', set: { T: 8 }, see: 'A short wait. Both networks learned the task in all of 20 random starts.' },
+        { key: 't20', name: 'T = 20', set: { T: 20 }, see: 'Most plain RNNs only guess now: 2 of 20 random starts learned the task. The LSTM learned it in all 20.' },
+        { key: 't30', name: 'T = 30', set: { T: 30 }, see: 'The RNN learned it in none of 20 random starts, the LSTM in 18. The learning signal of the RNN fades long before it reaches step 1.' },
+        { key: 't60', name: 'T = 60', set: { T: 60 }, see: 'Too long for both: after 300 training steps the RNN learned it in none of 20 random starts, the LSTM in 1.' }] },
+    { key: 'clip', name: 'Exploding gradient', color: 'orange', notes: '7.4', E: STEPS.exp, set: { p: 'A', su: 'exp', cu: 'loss' },
+      watch: 'The same RNN twice. Its recurrent weights start five times larger than usual, and it learns by plain gradient descent. A takes every gradient as it is, B clips it to length C. “Gradient size” above the chart shows the jumps.',
+      variants: [{ key: 'c1', name: 'Clip at 1', set: { C: 1 }, see: 'A learned the task in 11 of 20 random starts, B in 18. One huge step can ruin a run, and clipping prevents it.' },
+        { key: 'c01', name: 'Clip at 0.1', set: { C: 0.1 }, see: 'Now no step of B is longer than 0.01. It learned the task in 12 of 20 random starts: too much clipping slows learning down.' },
+        { key: 'c10', name: 'Clip at 10', set: { C: 10 }, see: 'A generous limit lets steps through that are still too large. B learned the task in 15 of 20 random starts.' },
+        { key: 'adam', name: 'Adam', set: { opt: 'adam', lr: 0.003 }, see: 'Adam divides every step by the usual size of the gradient. A and B both learned the task in 16 of 20 random starts, without and with clipping.' }] },
+    { key: 'gain', name: 'Start weights', color: 'gold', notes: '7.4', E: STEPS.van, set: { p: 'A', su: 'van' },
+      watch: 'The recurrent weights multiply the state at every step. Here they start larger than usual, and T = 30. A is an RNN, B an LSTM. Can the plain RNN remember after all?',
+      variants: [{ key: 'x1', name: 'As usual', set: { gn: 1 }, see: 'The signal of the RNN fades on its way back. It learned the task in none of 20 random starts.' },
+        { key: 'x3', name: '3 × larger', set: { gn: 3 }, see: 'The signal reaches step 1. Now the RNN learned the task in all of 20 random starts. It could always remember; training did not find the way.' },
+        { key: 'x7', name: '7 × larger', set: { gn: 7 }, see: 'Too much of it: gradients can explode, and the RNN learned the task in only 13 of 20 random starts.' }] },
+    { key: 'gates', name: 'Write and keep', color: 'blue', notes: '9.2', E: 0, set: { p: 'B', w: 'hand', t: 6 },
+      watch: 'Three cells, set by hand, get the same order: store the value when the write flag is up, else keep it. Follow the 0.8 of step 1 up to step 6. The next flag comes at step 7.',
+      variants: [{ key: 'rnn', name: 'RNN', set: { hc: 'rnn', b: 'h' }, see: 'No gates. Every input pushes the only memory, flag or not. At step 6 nothing in the state tells you that it began with 0.8.' },
+        { key: 'lstm', name: 'LSTM', set: { hc: 'lstm', b: 'f' }, see: 'The forget gate stays at 0.99 and the input gate at 0.01 until the next flag. After step 6 the cell state has kept 97% of its value.' },
+        { key: 'gru', name: 'GRU', set: { hc: 'gru', b: 'z' }, see: 'The gated recurrent unit (GRU) does it with one gate: keep 99%, take 1% of the new value. After step 6 the state has kept 97% of its value.' }] },
+    { key: 'cells', name: 'LSTM or GRU', color: 'purple', notes: '9.2', E: STEPS.van, set: { p: 'A', su: 'van', cb: 'gru' },
+      watch: 'Two cells with gates. The GRU (gated recurrent unit) has a quarter fewer weights than the LSTM (long short-term memory) of the same size. Does it remember as well?',
+      variants: [{ key: 'rg', name: 'RNN and GRU', set: { ca: 'rnn', T: 20 }, see: 'At T = 20 the GRU learned the task in all of 20 random starts, the plain RNN in 2. Its update gate protects the state.' },
+        { key: 'lg', name: 'LSTM and GRU', set: { ca: 'lstm', T: 20 }, see: 'A draw at T = 20: both learned the task in all of 20 random starts. Here the smaller cell is enough.' },
+        { key: 'long', name: 'Longer: T = 30', set: { ca: 'lstm', T: 30 }, see: 'The LSTM learned it in 18 of 20 random starts, the GRU in 5. That is not the last word: the next scenario brings the GRU to 20.' }] },
+    { key: 'bias', name: 'Open the gates', color: 'teal', notes: '9.2', E: STEPS.van, set: { p: 'A', su: 'van', ca: 'lstm', cb: 'gru' },
+      watch: 'The start bias of the keep gate decides how much memory survives one step before any training. A is an LSTM, B a GRU, T = 30.',
+      variants: [{ key: 'b0', name: 'Bias 0', set: { fb: 0 }, see: 'σ(0) = 0.50: half of the memory is lost at every step. Neither network learned the task in any of 20 random starts.' },
+        { key: 'b1', name: 'Bias 1', set: { fb: 1 }, see: 'σ(1) = 0.73 stays per step. The LSTM learned the task in 18 of 20 random starts, the GRU in 5.' },
+        { key: 'b2', name: 'Bias 2', set: { fb: 2 }, see: 'σ(2) = 0.88 stays per step. Both learned the task in all of 20 random starts. One start value made the difference.' }] },
+    { key: 'loud', name: 'Distractors', color: 'slate', notes: '9.2', E: STEPS.van, set: { p: 'A', su: 'van' },
+      watch: 'The inputs after the first one mean nothing, but each of them pushes the memory. How loud may they be? A is an RNN, B an LSTM, T = 30.',
+      variants: [{ key: 's0', name: 'Silence', set: { s: 0 }, see: 'Only zeros follow. Even so the RNN learned the task in just 8 of 20 random starts: its signal fades without any help. The LSTM learned it in all 20.' },
+        { key: 's1', name: 'Noise', set: { s: 1 }, see: 'Random numbers between −1 and 1. The RNN learned the task in none of 20 random starts, the LSTM in 18.' },
+        { key: 's15', name: 'Loud noise', set: { s: 1.5 }, see: 'Many distractors are now larger than the answer. After 300 training steps the LSTM learned the task in only 4 of 20 random starts.' }] },
+    { key: 'ahead', name: 'Far ahead', color: 'green', notes: '9.7', E: STEPS.wave, rel: true, set: { p: 'C' },
+      watch: 'The networks run free: every forecast is the next input. The dotted line only repeats the last value. The numbers are the errors 10 steps ahead, in standard deviations of the series.',
+      variants: [{ key: 'sine', name: 'Sine', set: { d: 'sine' }, see: 'Ten steps are half a period, and there the last value is upside down. The networks know the wave and miss by a fifth of that or less.' },
+        { key: 'two', name: 'Two sines', set: { d: 'two' }, see: 'Two periods at once, 20 and 7 steps. Ten steps ahead both networks still miss by less than a third of what the last value does.' },
+        { key: 'steps', name: 'Square wave', set: { d: 'steps' }, see: 'Long flat parts, then a jump. To forecast the jump a network must count the steps since the last one. Both beat the last value.' },
+        { key: 'walk', name: 'Random walk', set: { d: 'swalk' }, see: 'Every step is pure chance. One step ahead the last value beats both networks: there is no pattern to learn.' }] },
+    { key: 'floor', name: 'Noise floor', color: 'teal', notes: '9.7', E: STEPS.wave, set: { p: 'C', d: 'sine' },
+      watch: 'One sine wave with more and more noise. The green line is the error of a perfect forecast, since nobody can know the noise in advance. The numbers are the errors one step ahead.',
+      variants: [{ key: 'n0', name: 'No noise', set: { nz: 0 }, see: 'One step ahead both networks are almost perfect. Further ahead their small errors add up. After a whole period, 20 steps, the last value is exact.' },
+        { key: 'n02', name: 'Some noise', set: { nz: 0.2 }, see: 'Both networks come close to the green line at 0.16. The rest of their error is noise, not a mistake.' },
+        { key: 'n05', name: 'Much noise', set: { nz: 0.5 }, see: 'The errors grow to about 0.4, and the green line grows with them. On average no forecast can be better than that line.' }] }
+  ];
+  const scenario = key => SCENARIOS.find(s => s.key === key) || null, scenarioSet = (s, v) => Object.assign({}, s.set, s.variants[v].set);
+
+  return { smooth, LRS, CS, OWN, settings, firstCfg, waveCfg, seriesOf, SCENARIOS, scenario, scenarioSet, M, exp, tanh, sig, CELLS, shape, init, row, space, step, forward, backward, normAt, norm, clip, optInit, adam, sgd, firstBatch, bce, firstLoss, gradByStep, WAVES, wave, scaler, prepare, sizes, own, MIN_ROWS, sample, csv, windows, waveLoss, oneStep, oneStepError, freeRun, byHorizon, terms, hand, handSeq, DEF, STEPS, OK, TEST, PROBE, batchSeed, trainer, trainStep };
 });
