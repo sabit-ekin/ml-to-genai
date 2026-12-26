@@ -30,6 +30,27 @@
       ['paper', 'Understanding the difficulty of training deep feedforward neural networks', 'X. Glorot, Y. Bengio, AISTATS 2010', 'https://proceedings.mlr.press/v9/glorot10a.html', 'Why signals fade in deep networks, and the starting weights that prevent it.'],
       ['paper', 'Dropout: a simple way to prevent neural networks from overfitting', 'N. Srivastava et al., Journal of Machine Learning Research, 2014', 'https://www.jmlr.org/papers/v15/srivastava14a.html', 'The full story of the dropout switch in this lab, with many experiments.']
     ],
+    activation: [
+      ['web', 'A visual proof that neural nets can compute any function', 'M. Nielsen, Neural Networks and Deep Learning, 2015. Chapter 4', 'http://neuralnetworksanddeeplearning.com/chap4.html', 'Build curves from sigmoid neurons by hand, with small interactive figures. The best next step after “Neurons added up”.'],
+      ['web', 'Neural networks, part 1: commonly used activation functions', 'Stanford course CS231n, notes', 'https://cs231n.github.io/neural-networks-1/#actfun', 'One short paragraph with the good and the bad side of each function.'],
+      ['book', 'Deep Learning', `${GBC}. Sections 6.2 and 6.3`, DL, 'Which output units fit which question, and why ReLU became the usual hidden unit. Free online.'],
+      ['paper', 'Gaussian error linear units (GELUs)', 'D. Hendrycks, K. Gimpel, 2016', ax('1606.08415'), 'The short paper behind the function in most transformers.'],
+      ['paper', 'Activation functions in deep learning: a comprehensive survey and benchmark', 'S. R. Dubey, S. K. Singh, B. B. Chaudhuri, Neurocomputing, 2022', ax('2109.14545'), 'Many more functions in one family tree, compared on images, text and speech.']
+    ],
+    loss: [
+      ['web', 'Improving the way neural networks learn', 'M. Nielsen, Neural Networks and Deep Learning, 2015. Chapter 3', 'http://neuralnetworksanddeeplearning.com/chap3.html', 'Why squared error learns slowly from a sure mistake and cross-entropy does not, with small animations.'],
+      ['web', 'Linear classification: support vector machine and softmax', 'Stanford course CS231n, notes', 'https://cs231n.github.io/linear-classify/', 'Hinge loss and cross-entropy side by side, with worked numbers.'],
+      ['docs', 'Quantile regression', 'scikit-learn examples', 'https://scikit-learn.org/stable/auto_examples/linear_model/plot_quantile_regression.html', 'Low, middle and high lines on data with outliers, with the Python code.'],
+      ['paper', 'When does label smoothing help?', 'R. Müller, S. Kornblith, G. Hinton, NeurIPS 2019', ax('1906.02629'), 'What a softer target does inside a network, with clear pictures.'],
+      ['paper', 'A survey and taxonomy of loss functions in machine learning', 'L. Ciampiconi, A. Elwood, M. Leonardi, A. Mohamed, A. Rozza, 2023', ax('2301.05579'), '43 losses sorted by task. Good for looking one up.']
+    ],
+    designer: [
+      ['web', 'A recipe for training neural networks', 'A. Karpathy, 2019', 'https://karpathy.github.io/2019/04/25/recipe/', 'What to do first, second and third in a real project. It starts with the data and a simple baseline, as this lab does.'],
+      ['docs', 'Build the neural network', 'PyTorch tutorials', 'https://docs.pytorch.org/tutorials/beginner/basics/buildmodel_tutorial.html', 'How to read and change the code that this lab gives you.'],
+      ['web', 'Deep learning tuning playbook', 'V. Godbole, G. E. Dahl, J. Gilmer, C. J. Shallue, Z. Nado, 2023', 'https://github.com/google-research/tuning_playbook', 'What to change next when the first design works, and how to compare runs fairly.'],
+      ['book', 'Deep Learning', `${GBC}. Chapter 11`, DL, 'Practical method: metrics, baselines, more data or a better model, and debugging. Free online.'],
+      ['paper', 'Why do tree-based models still outperform deep learning on typical tabular data?', 'L. Grinsztajn, E. Oyallon, G. Varoquaux, NeurIPS 2022', ax('2207.08815'), 'The evidence behind the advice to try boosted trees first on a table.']
+    ],
     cluster: [
       ['web', 'Visualizing k-means clustering', 'N. Harris', 'https://www.naftaliharris.com/blog/visualizing-k-means-clustering/', 'Place the first centers yourself and step through the algorithm. A second page does the same for DBSCAN.'],
       ['book', 'An Introduction to Statistical Learning', `${JWHT}. Section 12.4`, ISL, 'k-means and hierarchical clustering with worked pictures, and advice on what to trust. Free online.'],

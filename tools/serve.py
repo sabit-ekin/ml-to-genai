@@ -16,5 +16,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
     def log_message(self, *a):
         pass
+class Server(http.server.ThreadingHTTPServer):
+    request_queue_size = 128   # several browsers may connect at once
 print(f"Serving site/ at http://localhost:{PORT}/  (Ctrl+C to stop)")
-http.server.ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
+Server(("127.0.0.1", PORT), Handler).serve_forever()

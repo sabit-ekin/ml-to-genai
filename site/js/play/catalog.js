@@ -41,6 +41,22 @@
       o += `<rect class="pop" style="--i:18" x="74" y="8" width="30" height="13" rx="6.5" fill="${s('purple')}" stroke="${v('purple')}"/>` + tx(89, 17.4, '0.82', 7.5, v('purple'), 'text-anchor="middle" font-weight="700"');
       return B('blue', o);
     },
+    activation: () => {
+      const f = [[z => 1 / (1 + Math.exp(-2.2 * z)), 'blue'], [z => Math.tanh(1.6 * z), 'teal'], [z => Math.max(0, z), 'orange']], X = z => 80 + 24 * z, Y = a => 58 - 26 * a, pts = g => { const p = []; for (let z = -3.1; z <= 3.1; z += 0.1) { const y = Y(g(z)); if (y > 5) p.push([X(z), y]); } return p; };
+      let o = `<rect x="6" y="0" width="50" height="96" fill="${v('rose')}" fill-opacity=".09"/><path d="M4 58H156M80 4V92" stroke="${v('slate')}" stroke-opacity=".55" fill="none"/>`;
+      f.forEach(([g, c]) => (o += draw(pd(pts(g)), c, 3.4)));
+      o += `<path d="M108 6V90" stroke="${v('slate')}" stroke-width="1.4" stroke-dasharray="3 3" fill="none"/>`;
+      f.forEach(([g, c], i) => (o += dot(108, Y(g(28 / 24)), 4.4, c, 3 + i)));
+      return B('blue', o + tx(12, 16, 'f(z)', 12, v('slate'), 'font-weight="700"'));
+    },
+    loss: () => {
+      const f = [[r => r * r, 'blue'], [r => Math.abs(r), 'orange'], [r => (Math.abs(r) < 1 ? r * r / 2 : Math.abs(r) - 0.5), 'green']], X = r => 80 + 24 * r, Y = l => 82 - 17 * l, pts = g => { const p = []; for (let r = -3.1; r <= 3.1; r += 0.1) { const y = Y(g(r)); if (y > 5) p.push([X(r), y]); } return p; };
+      let o = `<rect x="76" y="0" width="8" height="96" fill="${v('teal')}" fill-opacity=".22"/><path d="M4 82H156" stroke="${v('slate')}" stroke-opacity=".55" fill="none"/>`;
+      f.forEach(([g, c]) => (o += draw(pd(pts(g)), c, 3.4)));
+      o += `<path d="M${X(2)} 6V82" stroke="${v('slate')}" stroke-width="1.4" stroke-dasharray="3 3" fill="none"/>`;
+      f.forEach(([g, c], i) => (o += dot(X(2), Y(g(2)), 4.4, c, 3 + i)));
+      return B('gold', o + tx(126, 93, 'error', 11, v('slate'), 'font-weight="700"'));
+    },
     optimize: () => {
       let o = '';
       [50, 40, 31, 23, 15, 8].forEach(r => (o += `<ellipse cx="110" cy="56" rx="${r * 1.6}" ry="${r}" fill="${v('teal')}" fill-opacity=".1" stroke="${v('teal')}" stroke-opacity=".45"/>`));
@@ -68,6 +84,24 @@
         o += `<g class="pop" style="--i:${k++}"><circle cx="${x}" cy="${y}" r="7.5" fill="${s(c)}" stroke="${v(c)}" stroke-width="1.6"/><circle cx="${x}" cy="${y}" r="${(2 + 4 * a).toFixed(1)}" fill="${v(c)}"/></g>`;
       }));
       return B('purple', o);
+    },
+    // questions on the left, the blocks of a network on the right, and the code below them
+    designer: () => {
+      let o = '', k = 0; const ans = [['blue', 26], ['teal', 20], ['purple', 23]];
+      ans.forEach(([c, w], i) => {
+        const y = 10 + i * 27;
+        o += `<g class="pop" style="--i:${k++}"><rect x="8" y="${y}" width="44" height="21" rx="6" fill="${HALO}" stroke="${v(c)}" stroke-width="1.6"/><circle cx="17" cy="${y + 10.5}" r="4.6" fill="${v(c)}"/>` + tx(17, y + 13.2, '?', 7.4, HALO, 'text-anchor="middle" font-weight="700"') + `<rect x="25" y="${y + 6}" width="${w - 4}" height="3" rx="1.5" fill="${v(c)}" fill-opacity=".75"/><rect x="25" y="${y + 12}" width="${w - 10}" height="3" rx="1.5" fill="${v(c)}" fill-opacity=".35"/></g>`;
+        o += draw(`M53 ${y + 10.5}C62 ${y + 10.5} 58 34 68 34`, c, 1.6);
+      });
+      [['teal', 40, 13], ['gold', 28, 11], ['blue', 17, 11], ['rose', 9, 11]].forEach(([c, h, w], i) => {
+        const x = 72 + i * 21.5, y = 34 - h / 2;
+        if (i < 2) o += `<rect class="pop" style="--i:${k}" x="${x + 4}" y="${y - 4}" width="${w}" height="${h}" rx="3" fill="${s(c)}" stroke="${v(c)}" stroke-width="1.2"/>`;
+        o += `<rect class="pop" style="--i:${k++}" x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${v(c)}" fill-opacity=".8" stroke="${v(c)}" stroke-width="1.2"/>`;
+        if (i < 3) o += draw(`M${x + w + (i < 2 ? 4.5 : 1)} 34H${x + 20.5}`, 'slate', 1.5);
+      });
+      o += `<rect x="70" y="62" width="82" height="26" rx="5" fill="${HALO}" stroke="${v('slate')}" stroke-opacity=".5"/>`;
+      [[0, 14, 'purple', 26, 'blue'], [6, 10, 'teal', 34, 'slate'], [6, 18, 'orange', 18, 'slate']].forEach(([a, w1, c1, w2, c2], i) => (o += `<g class="pop" style="--i:${k++}"><rect x="${76 + a}" y="${67 + i * 6.4}" width="${w1}" height="2.8" rx="1.4" fill="${v(c1)}"/><rect x="${79 + a + w1}" y="${67 + i * 6.4}" width="${w2}" height="2.8" rx="1.4" fill="${v(c2)}" fill-opacity=".55"/></g>`));
+      return B('gold', o);
     },
     cluster: () => {
       const C = [[42, 34, 'blue'], [118, 30, 'rose'], [86, 72, 'green']];
@@ -502,10 +536,30 @@
   window.PG_CATALOG = [
     { slug: 'neural', ready: true, topic: 'deep', title: 'Neural network lab', uses: ['data'],
       tagline: 'Build and train a network, and watch backpropagation step by step.',
-      blurb: 'Build a network layer by layer and train it in your browser, on the given data or your own table. Click a neuron to see what it has learned, click a connection to see its weight and gradient, and watch backpropagation one step at a time. Twelve ready-made scenarios show underfitting and overfitting, batch size, learning rate, vanishing and exploding gradients, optimizers and more, with versions to compare. Three modes add a block diagram of the forward pass, backpropagation replayed step by step, and a guessing game.',
+      blurb: 'Build a network layer by layer and train it in your browser, on the given data or your own table. Click a neuron to see what it has learned, click a connection to see its weight and gradient, and watch backpropagation one step at a time. Thirteen ready-made scenarios show underfitting and overfitting, batch size, learning rate, vanishing and exploding gradients, optimizers and more, with versions to compare. Three modes add a block diagram of the forward pass, backpropagation replayed step by step, and a guessing game.',
       methods: ['multilayer perceptron', 'activations', 'initialization', 'layer normalization', 'backpropagation', 'L2 and dropout', 'SGD, momentum, RMSProp and Adam', 'learning-rate schedules', 'vanishing and exploding gradients', 'gradient clipping'],
       notes: ['6.2', '6.3', '7.1', '7.2', '7.3', '7.4', '7.5', '7.6', '7.7', '8.1'],
       thumb: TH.neural() },
+    { slug: 'designer', ready: true, topic: 'deep', title: 'Neural network designer', scripts: ['js/play/vaegan-digits.js'], algos: ['designernet'],
+      tagline: 'Describe your problem and get a network, with a reason for every choice.',
+      blurb: 'Answer a few questions about your data, your goal and your limits. The lab proposes a complete design: layers, activation, output, loss, optimizer, data split, metric and a simple model to beat, each with its reason. Change the design in a diagram that counts shapes, weights, memory and multiply-adds at once and repairs mistakes. Train small designs in your browser next to simple models, and take the PyTorch code with you. Eight ready-made problems, from house prices to a tiny chip, compare two to four designs each.',
+      methods: ['multilayer perceptron', 'convolutional and residual networks', 'recurrent networks', 'transformers', 'graph networks', 'pretrained networks', 'shapes and parameter counts', 'choosing a loss and an output', 'baselines', 'PyTorch code'],
+      notes: ['4.13', '6.2', '6.4', '7.2', '7.5', '8.1', '9.1', '9.2', '9.3', '9.5', '9.9', '11.5'],
+      thumb: TH.designer() },
+
+    { slug: 'activation', ready: true, topic: 'deep', title: 'Activation function lab',
+      tagline: 'See what each activation function does to a neuron, a curve and thirty layers.',
+      blurb: 'Compare ten activation functions, from the step and the sigmoid to ReLU, GELU and SiLU (Swish), and drag along them to read the output and the slope. Then see what the choice does: add up a few neurons until they draw a curve, bring a dead ReLU back to life, send a gradient through thirty layers, center the outputs for the next neuron, and turn scores into probabilities with sigmoid, softmax and a temperature. Eleven ready-made scenarios have versions to compare.',
+      methods: ['linear and step', 'sigmoid', 'tanh', 'ReLU', 'leaky ReLU', 'ELU', 'GELU', 'SiLU (Swish)', 'softplus', 'softmax with temperature', 'dead ReLU', 'saturation', 'starting weights'],
+      notes: ['6.3', '6.2', '6.4', '7.4', '7.5'],
+      thumb: TH.activation() },
+
+    { slug: 'loss', ready: true, topic: 'deep', title: 'Loss function lab',
+      tagline: 'See what a mistake costs, and how the loss decides what a model learns.',
+      blurb: 'Compare eleven loss functions for numbers and for classes: drag one prediction and read its cost and its slope. Then let each loss choose its own line or its own boundary on the same points, see which points pay the most, and drag one of them to find out who follows an outlier. Eleven ready-made scenarios show the mean against the median, a price range, sure mistakes, tiny gradients, safety margins, wrong labels, rare classes and label smoothing.',
+      methods: ['squared error', 'absolute error', 'Huber loss', 'log-cosh loss', 'quantile (pinball) loss', 'cross-entropy (log loss)', 'hinge loss', 'focal loss', 'label smoothing', '0-1 loss', 'class weights', 'outliers', 'gradient of the loss'],
+      notes: ['6.4', '4.1', '4.3', '4.4', '4.10'],
+      thumb: TH.loss() },
 
     { slug: 'classify', ready: true, topic: 'supervised', title: 'Classifier studio', uses: ['data', 'classify-views'],
       tagline: 'Compare ten classifiers on the same points and see why each one decides.',
@@ -688,6 +742,6 @@
   ];
   // labs with a tutorial under them (js/play/<slug>-tutorial.js, laid out by tutorial.js): listed here once it is finished and
   // passes tools/check_tutorials.py
-  const TUTORIALS = ['cluster', 'classify', 'optimize', 'neural', 'dimred', 'rl', 'search', 'generative', 'cnn', 'language', 'attention', 'gpt', 'regression', 'bayes', 'pinn', 'explain', 'calibrate', 'evaluate', 'privacy', 'rag', 'sequence', 'agents', 'fairness', 'graph', 'vaegan', 'federated'];
+  const TUTORIALS = ['cluster', 'classify', 'optimize', 'neural', 'designer', 'activation', 'loss', 'dimred', 'rl', 'search', 'generative', 'cnn', 'language', 'attention', 'gpt', 'regression', 'bayes', 'pinn', 'explain', 'calibrate', 'evaluate', 'privacy', 'rag', 'sequence', 'agents', 'fairness', 'graph', 'vaegan', 'federated'];
   window.PG_CATALOG.forEach(c => (c.tutorial = TUTORIALS.includes(c.slug)));
 })();

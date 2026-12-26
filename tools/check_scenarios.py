@@ -33,7 +33,9 @@ RUN = """async () => {
     const lab = new Set(); pick(k); await w(250);
     const vs = $$('.pg-scs>.on [data-v]'); if (vs.length < 2 || vs.length > 4) out.push(k + ': ' + vs.length + ' versions');
     for (let i = 0; i < vs.length; i++) {
+      const old = location.hash, same = $$('.pg-scs>.on [data-v]')[i].getAttribute('aria-pressed') === 'true';
       $$('.pg-scs>.on [data-v]')[i].click(); await w(420);
+      if (!same) await until(() => location.hash !== old, 4000);   // on a busy computer the link is written later
       const on = $$('.pg-scs>.on [data-v]').map(b => b.getAttribute('aria-pressed')).indexOf('true');
       if (on !== i) out.push(`${k}: version ${i} was clicked, ${on} is marked`);
       if (document.documentElement.scrollWidth > innerWidth) out.push(`${k} ${i}: sideways scroll`);
