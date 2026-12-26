@@ -537,7 +537,7 @@
 
     { slug: 'rl', ready: true, topic: 'rl', title: 'Grid world lab',
       tagline: 'Paint a grid world and watch six reinforcement learning methods solve it.',
-      blurb: 'Paint walls, traps, wind and rewards, then watch value iteration, policy iteration, Monte Carlo, SARSA (state, action, reward, state, action), Q-learning and Dyna-Q solve it. Click a cell to see its Bellman backup with the numbers. Four modes add the backup as a block diagram, a step-by-step replay, a two-method showdown and a game: guess the learned arrow.',
+      blurb: 'Paint walls, traps, wind and rewards, then watch value iteration, policy iteration, Monte Carlo, SARSA (state, action, reward, state, action), Q-learning and Dyna-Q solve it. Click a cell to see its Bellman backup with the numbers. Nine ready-made scenarios show the discount, the step reward, exploration, the cliff, the learning rate, planning and more, with versions to compare. Four modes add the backup as a block diagram, a step-by-step replay, a two-method showdown and a game: guess the learned arrow.',
       methods: ['value iteration', 'policy iteration', 'Monte Carlo control', 'SARSA', 'Q-learning', 'expected SARSA', 'Dyna-Q', 'policy evaluation'],
       notes: ['10.1', '10.2', '10.3'],
       thumb: TH.rl() },
@@ -632,14 +632,14 @@
 
     { slug: 'privacy', ready: true, topic: 'supervised', title: 'Privacy-preserving learning lab', scripts: ['js/widgets-ch07c.js'],
       tagline: 'Hide one person in the noise, and count what it costs.',
-      blurb: 'Release a noisy count and watch the privacy budget add up, average models from four clients that keep their data, and train a classifier with clipped, noisy gradients while an attacker guesses who was in the training data.',
+      blurb: 'Release a noisy count and watch the privacy budget add up, average models from four clients that keep their data, and train a classifier with clipped, noisy gradients while an attacker guesses who was in the training data. Eight scenarios compare the choices side by side.',
       methods: ['differential privacy', 'Laplace and Gaussian mechanisms', 'privacy budget', 'federated averaging (FedAvg)', 'non-IID clients', 'DP-SGD', 'membership inference'],
       notes: ['7.8', '1.4'],
       thumb: TH.privacy() },
 
     { slug: 'federated', ready: true, topic: 'deep', title: 'Federated learning lab',
       tagline: 'Train one model while everybody keeps their data.',
-      blurb: 'Eight clients with different data train one network together: compare FedAvg, FedProx, SCAFFOLD and server momentum. Watch every local step pull a small model off course, hide updates with masks that cancel in the sum, and keep cheating clients out.',
+      blurb: 'Eight clients with different data train one network together: compare FedAvg, FedProx, SCAFFOLD and server momentum. Watch every local step pull a small model off course, hide updates with masks that cancel in the sum, and keep cheating clients out. Nine scenarios draw their versions into the same pictures.',
       methods: ['federated averaging (FedAvg)', 'FedProx', 'SCAFFOLD', 'server momentum (FedAvgM)', 'non-IID clients', 'Dirichlet split', 'client drift', 'communication cost', 'secure aggregation', 'robust aggregation'],
       notes: ['7.8', '7.2'],
       thumb: TH.federated() },
@@ -660,14 +660,14 @@
 
     { slug: 'agents', ready: true, topic: 'language', title: 'Agents and tool calling lab',
       tagline: 'Break a tool or hide an order in an email, and see what the agent does.',
-      blurb: 'Two rule-based agents get the same job and the same failure. Choose how each recovers, compare long jobs with the formula, and see which layer stops a hidden instruction. No language model runs.',
+      blurb: 'Two rule-based agents get the same job and the same failure. Choose how each recovers, compare long jobs with the formula, and see which layer stops a hidden instruction. Nine ready-made scenarios show a missing tool, a short memory, a step limit, a lost reply and more, with versions to compare. No language model runs.',
       methods: ['agent loop', 'tool calling', 'schema check', 'recovery policies', 'reliability', 'prompt injection'],
       notes: ['13.5', '13.6', '13.7', '1.9'],
       thumb: TH.agents() },
 
     { slug: 'fairness', ready: true, topic: 'supervised', title: 'Fairness and bias lab', uses: ['data'], scripts: ['js/widgets-ch01.js'],
       tagline: 'One threshold or one per group: see which error rates match and which cannot.',
-      blurb: 'Set thresholds for two groups, compare their error rates, find the most accurate rule under demographic parity, equal opportunity or equalized odds, and see why equal error rates can still mean unequal precision. Bring your own labels, scores and groups.',
+      blurb: 'Set thresholds for two groups, compare their error rates, find the most accurate rule under demographic parity, equal opportunity or equalized odds, and see why equal error rates can still mean unequal precision. Ten scenarios put their versions side by side. Bring your own labels, scores and groups.',
       methods: ['per-group error rates', 'demographic parity', 'equal opportunity', 'equalized odds', 'group thresholds'],
       notes: ['1.4', '4.4'],
       thumb: TH.fairness() },

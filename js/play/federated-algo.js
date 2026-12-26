@@ -13,7 +13,8 @@
    Part C, six clients send updates of the same kind of line fit.
      maskRound(U, seed, drop)    pairwise masks that cancel in the sum, on whole numbers modulo R
      aggregate(rule, U)          mean, coordinate-wise median, trimmed mean
-     runC(o)                     rounds with cheating clients, one aggregation rule */
+     runC(o)                     rounds with cheating clients, one aggregation rule
+   SCENARIOS, scenario(key), scenarioSet(s, i), scenarioKeys(s, set), scenarioResult(s, i, {sd, sc})   the ready-made cases of the bar above the lab */
 (function (root, factory) {
   const node = typeof module !== 'undefined' && module.exports;
   const A = factory(node ? require('./pgmath.js') : root.PGM);
@@ -269,5 +270,75 @@
   // Trimming 2 at each end of six numbers leaves the middle two, which is the median, so that rule is not listed twice.
   A.RULE3 = ['mean', 'median', 'trim'];
   A.rules = (clients, kind, seed) => { const o = {}; A.RULE3.forEach(rule => { o[rule] = [0, 1, 2, 3].map(bad => A.runC({ clients, bad, kind, rule, cut: 1, seed, secure: rule === 'mean' })); }); return o; };
+
+  /* ---------------- scenarios: ready-made cases. The settings have the names of the lab's link parameters ----------------
+     Parts A and B: a version is run A (run B is hidden while a scenario is open). Part C: a version is the run named by `ab`. */
+  A.DEF = {
+    A: { p: 'A', t: 'rings', al: 0.1, sz: 'equal', aa: 'avg', ea: 20, ma: 8, ua: 0.1, ab: 'scaf', sh: 'A' },
+    B: { p: 'B', h: 1, lr: 0.3, ba: 'avg', sa: 20, va: 1, bb: 'scaf', bs: 'A' },
+    C: { p: 'C', bad: 1, kd: 'push', hc: 0.1, dr: 'no', ru: 'median', cut: 1 }
+  };
+  A.SCENARIOS = [
+    { key: 'mix', name: 'Alike or different?', color: 'teal', part: 'A', notes: '7.8', watch: 'Eight clients, plain FedAvg. Only one thing changes: how different the mix of classes is from client to client.', base: {}, variants: [
+      { key: 'same', name: 'Alike', set: { al: 100 }, see: 'Every client holds all three classes. After ten rounds the model is right on more than 90%.' },
+      { key: 'some', name: 'Different', set: { al: 0.3 }, see: 'Most clients have one main class. It gets there too, in more than twenty rounds.' },
+      { key: 'very', name: 'Very different', set: { al: 0.1 }, see: 'Some clients see a single class. Training is slow, and with some draws of clients it stays far behind.' }] },
+    { key: 'steps', name: 'Work more, send less', color: 'gold', part: 'A', notes: '7.8', watch: 'Same clients, same 60 rounds, same traffic. How much should a client train before it sends its weights?', base: { al: 1 }, variants: [
+      { key: 's1', name: '1 local step', set: { ea: 1 }, see: 'Every trip brings one small step. After 60 rounds the model is still poor.' },
+      { key: 's5', name: '5 local steps', set: { ea: 5 }, see: 'Five times the work for the same traffic, and a better model.' },
+      { key: 's20', name: '20 local steps', set: { ea: 20 }, see: 'The best of the three here. These clients are not too different.' }] },
+    { key: 'cure', name: 'Which method helps?', color: 'purple', part: 'A', notes: '7.8', watch: 'Very different clients, and four ways to train them. Which one comes close to pooled data?', base: {}, variants: [
+      { key: 'avg', name: 'FedAvg', set: { aa: 'avg' }, see: 'Only averages. The clients pull apart, and the model stays behind.' },
+      { key: 'prox', name: 'FedProx', set: { aa: 'prox' }, see: 'A leash on every client. It walks less far, so here it is even slower.' },
+      { key: 'mom', name: 'FedAvgM', set: { aa: 'mom' }, see: 'Momentum on the server. Much faster, for the same traffic.' },
+      { key: 'scaf', name: 'SCAFFOLD', set: { aa: 'scaf', ab: 'avg' }, see: 'Corrects every local step. Close to pooled data, for twice the traffic.' }] },
+    { key: 'few', name: 'Who takes part?', color: 'rose', part: 'A', notes: '7.8', watch: 'The server asks only some of the eight very different clients in each round. Look at how much the curve jumps.', base: {}, variants: [
+      { key: 'm8', name: 'All 8', set: { ma: 8 }, see: 'Everybody has a say in every round. The curve is calm.' },
+      { key: 'm2', name: '2 of 8', set: { ma: 2 }, see: 'A quarter of the traffic. Whole classes are forgotten and learned again.' },
+      { key: 'm1', name: '1 of 8', set: { ma: 1 }, see: 'The model follows whoever came last. It gains and loses classes all the time.' },
+      { key: 'fix', name: '2, SCAFFOLD', set: { ma: 2, aa: 'scaf', ab: 'avg' }, see: 'Each client remembers how it differs from the others. Two now get past 90%.' }] },
+    { key: 'drift', name: 'How far may they walk?', color: 'orange', part: 'B', notes: '7.8', watch: 'Four clients fit one line with FedAvg. The more steps they take alone, the further the path ends from the star.', base: {}, variants: [
+      { key: 'e1', name: '1 step', set: { sa: 1 }, see: 'Slow at first, but it ends at the star.' },
+      { key: 'e5', name: '5 steps', set: { sa: 5 }, see: 'Fast, and it stops just beside the star.' },
+      { key: 'e20', name: '20 steps', set: { sa: 20 }, see: 'Close after one round. More rounds do not bring it closer.' },
+      { key: 'e50', name: '50 steps', set: { sa: 50 }, see: 'The clients walk even further towards their own best lines. The average misses the shared one.' }] },
+    { key: 'leash', name: 'Stop the drift', color: 'green', part: 'B', notes: '7.8', watch: 'Twenty local steps every time. Which method still ends at the star, and which one is slow?', base: {}, variants: [
+      { key: 'none', name: 'FedAvg', set: { ba: 'avg' }, see: 'No protection. It settles in the wrong place.' },
+      { key: 'soft', name: 'FedProx, μ = 1', set: { ba: 'prox', va: 1 }, see: 'A soft leash. The mistake is about eight times smaller.' },
+      { key: 'hard', name: 'FedProx, μ = 3', set: { ba: 'prox', va: 3 }, see: 'A short leash. It ends closer still, but the first rounds are slow.' },
+      { key: 'corr', name: 'SCAFFOLD', set: { ba: 'scaf', bb: 'avg' }, see: 'The corrections remove the cause. It ends at the star.' }] },
+    { key: 'cheat', name: 'One client cheats', color: 'slate', part: 'C', ab: 'B', notes: '7.8', watch: 'Client 6 sends the same large push in every round. Which average lets it through? The versions are run B.', base: {}, variants: [
+      { key: 'none', name: 'Nobody, mean', set: { bad: 0, ru: 'mean' }, see: 'Without a cheater, the mean is all you need.' },
+      { key: 'mean', name: 'Mean', set: { ru: 'mean' }, see: 'One client out of six is enough to pull the line away.' },
+      { key: 'trim', name: 'Trimmed mean', set: { ru: 'trim' }, see: 'The largest and the smallest number are left out. The cheater is gone.' },
+      { key: 'med', name: 'Median', set: { ru: 'median' }, see: 'The middle does not care how large the push is.' }] },
+    { key: 'many', name: 'How many cheaters?', color: 'rose', part: 'C', ab: 'B', notes: '7.8', watch: 'The median looks safe with one cheater out of six. Now more of them send the same push. The versions are run B.', base: {}, variants: [
+      { key: 'b1', name: '1 cheats', set: { bad: 1 }, see: 'The two middle numbers are honest.' },
+      { key: 'b2', name: '2 cheat', set: { bad: 2 }, see: 'Still honest in the middle, only a little to one side.' },
+      { key: 'b3', name: '3 cheat', set: { bad: 3 }, see: 'Half of the clients cheat. The middle is half theirs, and the line is pulled far away.' }] },
+    { key: 'silent', name: 'A client goes silent', color: 'blue', part: 'C', ab: 'A', notes: '7.8', watch: 'The updates are hidden by masks that cancel in the sum. Then client 1 loses its connection. The versions are run A.', base: { bad: 0 }, variants: [
+      { key: 'all', name: 'All answer', set: { dr: 'no' }, see: 'The masks cancel, and the line is learned.' },
+      { key: 'lost', name: 'One is silent', set: { dr: 'lost' }, see: 'Its masks stay in the sum. Every round is thrown away, and nothing is learned.' },
+      { key: 'rec', name: 'Repaired', set: { dr: 'rec' }, see: 'The others give the missing masks away. The five that answered train on.' }] }
+  ];
+  A.scenario = k => A.SCENARIOS.find(s => s.key === k) || null;
+  A.scenarioSet = (s, i) => Object.assign({}, A.DEF[s.part], s.base, s.variants[i].set);
+  // the settings that decide whether a version still holds; μ and the cut count only where they are used
+  A.scenarioKeys = (s, o) => (s.part === 'A' ? ['p', 't', 'al', 'sz', 'aa', 'ea', 'ma'].concat(o.aa === 'prox' ? ['ua'] : []) : s.part === 'B' ? ['p', 'h', 'lr', 'ba', 'sa'].concat(o.ba === 'prox' ? ['va'] : []) : ['p', 'bad', 'kd', 'hc', 'dr', 'ru'].concat(o.ru === 'trim' ? ['cut'] : []));
+  // the finished run of version i; sd: the draw of clients in Part A, sc: in Part C
+  A.scenarioRun = function (s, i, o) {
+    const q = A.scenarioSet(s, i); o = o || {};
+    if (s.part === 'A') return A.runA(A.makeA({ task: q.t, alpha: q.al, sizes: q.sz, seed: o.sd || 1 }), { alg: q.aa, steps: q.ea, m: q.ma, mu: q.ua, beta: 0.7, rounds: A.ROUNDS });
+    if (s.part === 'B') return A.runB(A.makeB(q.h, o.sb), { alg: q.ba, steps: q.sa, mu: q.va, lr: q.lr, rounds: 40 });
+    return A.runC({ clients: A.makeC(o.sc || 1, q.hc), bad: q.bad, kind: q.kd, seed: o.sc || 1, drop: q.dr === 'no' ? null : 0, recovered: q.dr === 'rec', rule: s.ab === 'A' ? 'mean' : q.ru, secure: s.ab === 'A', cut: q.cut });
+  };
+  // what the bar and the Inspector say about a finished run
+  A.summary = function (part, r) {
+    const h = r.hist, e = h[h.length - 1];
+    if (part === 'A') { const tail = h.slice(-20).map(q => q.acc), f = A.firstRound(r, 0.9); return { acc: e.acc, lo: Math.min(...tail), hi: Math.max(...tail), first: f, kb: e.kb, kbFirst: f == null ? null : h[f].kb }; }
+    if (part === 'B') return { gap: Math.max(0, e.gap), early: Math.max(0, h[5].gap), drift: e.drift };
+    return { d: e.d, ran: e.w.some(v => Math.abs(v) >= A.C.LOST) };
+  };
+  A.scenarioResult = (s, i, o) => A.summary(s.part, A.scenarioRun(s, i, o));
   return A;
 });

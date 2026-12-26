@@ -8,6 +8,8 @@
    Part C, Prompt injection: an email agent reads a hidden instruction; the table shows which layer stops each call.
    Modes (link parameter mx): Classic; Inside the math (block diagram with Replay); Detective (a finished
      transcript: which reply hides what really happened? It has no parts); Guess first.
+   Scenarios (PG.scenarios, A.SCENARIOS): ready-made settings; in Parts A and B agent A is the version and B is there for contrast.
+     The board on the stage keeps the result of every version that ran, one row each.
    Channels: A = blue, solid, circle; B = purple, dashed, square. Outcomes always carry a word or a pattern. */
 (function () {
   'use strict';
@@ -22,7 +24,7 @@
   const pct = (v, d) => (isFinite(v) ? (100 * v).toFixed(d == null ? 1 : d) + '%' : '–');
   const POLS = Object.keys(A.POLICIES), KEYS = Object.keys(A.KINDS), FK = Object.keys(A.FAULTS);
   const OUTC = { good: ['green', '✓', 'correct'], partial: ['teal', '◐', 'other way'], stop: ['slate', '■', 'stopped'], dup: ['gold', '×2', 'repeated'], wrong: ['rose', '✕', 'wrong'] };
-  const RMAX = 500, ROWS = 10;
+  const RMAX = A.JOBS;
   const badge = s => `<span class="pg-abb" style="--abc:${C0(COL[s])}" aria-hidden="true">${s}</span>`;
   // light coloring of a JSON text: keys, strings, numbers and literals
   const json = o => '<pre class="ag-json">' + esc(JSON.stringify(o, null, 2)).replace(/(&quot;(?:[^&]|&(?!quot;))*?&quot;)(\s*:)?|\b(true|false|null)\b|(-?\b\d+(?:\.\d+)?\b)/g,
@@ -44,6 +46,16 @@
       + '.ag-nd.lit{border-width:3px;padding:calc(.3em - 1.5px) calc(.3em - 1.5px) calc(.35em - 1.5px);background:color-mix(in srgb,var(--c) 26%,var(--surface))}.ag-nd:focus-visible{outline:2px solid var(--p-blue);outline-offset:2px}'
       + '.ag-back{grid-column:1/5;margin:.3em 8% 0;height:1.05em;border:1.5px solid var(--ink-2);border-top:0;border-radius:0 0 8px 8px;position:relative;text-align:center}'
       + '.ag-back::before{content:"↑\\FE0E";position:absolute;left:-.42em;top:-.62em;font:700 .95em/1 var(--ui);color:var(--ink-2)}.ag-back span{position:relative;top:.42em;background:var(--surface);padding:0 .5em;font:600 .74em/1 var(--ui);color:var(--ink-2)}'
+      /* the board: all versions of a scenario, one row each */
+      + '.ag-board{padding:.45em .6em .5em}.ag-board>p{display:flex;justify-content:space-between;gap:1em;margin:0 0 .3em;font:700 .84em/1.35 var(--ui)}.ag-board>p i{font:500 .94em/1.35 var(--ui);color:var(--ink-2)}'
+      + '.ag-bv{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:minmax(0,10.6em) minmax(0,1fr) minmax(0,12em);gap:.7em;align-items:center;width:100%;height:2.7em;padding:0 .5em;border-left:5px solid var(--c);border-radius:6px;font:600 .8em/1.2 var(--ui);color:var(--ink)}.ag-bv+.ag-bv{margin-top:.2em}.ag-bv:hover{background:color-mix(in srgb,var(--c) 9%,var(--surface))}.ag-bv.on{background:color-mix(in srgb,var(--c) 15%,var(--surface));box-shadow:inset 0 0 0 1.5px var(--c)}.ag-bv:focus-visible{outline:2px solid var(--p-blue);outline-offset:1px}'
+      + '.ag-bv .re b{display:block;font-weight:700}.ag-bv .re small{display:block;font:500 .95em/1.2 var(--ui);color:var(--ink-2)}.ag-bv .wt{color:var(--ink-2);font-weight:500}'
+      + '.ag-tk{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:.22em}.ag-tk>span{--k:var(--p-teal);height:1.9em;display:flex;align-items:center;justify-content:center;border:1.5px solid var(--k);border-radius:.45em;background:color-mix(in srgb,var(--k) 20%,var(--surface));font:600 .94em/1 var(--ui);white-space:nowrap;overflow:hidden}.ag-tk>.er{--k:var(--ink-2);background:color-mix(in srgb,var(--ink) 14%,var(--surface));text-decoration:line-through}.ag-tk>.lo{--k:var(--p-rose);border-style:dashed;background:color-mix(in srgb,var(--p-rose) 18%,var(--surface))}'
+      + '.ag-tk.x20{grid-template-columns:repeat(20,minmax(0,1fr))}.ag-tk>.hm{--k:var(--p-rose);color:var(--p-rose);border-style:dashed}.ag-tk>.sf{--k:var(--p-green);color:var(--p-green)}'
+      + '.ag-sb{display:flex;height:1.9em;border-radius:.45em;overflow:hidden;background:var(--sunk)}.ag-sb>span{box-sizing:border-box;display:flex;align-items:center;justify-content:center;border:1.5px solid var(--k);font-weight:700;white-space:nowrap;overflow:hidden;background:color-mix(in srgb,var(--k) 38%,var(--surface))}.ag-sb>.st{background:color-mix(in srgb,var(--k) 16%,var(--surface))}.ag-sb>.wr{border-style:dashed;background:color-mix(in srgb,var(--k) 20%,var(--surface))}'
+      + '.ag-tag.fg{color:var(--p-purple);border-color:var(--p-purple)}'
+      + '@media (max-width:760px){.ag-board>p{display:block;min-height:2.8em}.ag-board>p i{display:block}.ag-bv{grid-template-columns:minmax(0,1fr) auto;height:7.2em;gap:.25em .6em;align-content:center}.ag-bv .re{grid-column:2;grid-row:1;text-align:right}.ag-bv .tr{grid-column:1/-1;min-height:4.1em;display:flex;flex-direction:column;justify-content:center}.ag-tk{grid-template-columns:repeat(6,minmax(0,1fr))}.ag-tk.x20{grid-template-columns:repeat(10,minmax(0,1fr))}}'
+      + '@media (min-width:761px){.tu-work:has(.ag-wide){grid-template-columns:minmax(0,27rem) minmax(0,1fr)}}.ag-wide td,.ag-wide th{overflow-wrap:normal}'   // the tables of our lessons need more room than a small picture
       /* transcripts */
       + '.ag-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.55em}'
       + '.ag-col{border-left:4px solid var(--abc);padding:.4em .5em .5em;display:flex;flex-direction:column;gap:.3em}'
@@ -101,10 +113,13 @@
       pr: Math.round(num(Q.pr, 0.5, 1, 0.95) * 200) / 200, n: Math.round(num(Q.n, 1, 30, 20)), r: Math.round(num(Q.r, 0, 3, 1)), kd: has(KEYS, Q.kd, 'error'), pe: Q.pe === '1',
       qa: has(POLS, Q.qa, 'stop'), qb: has(POLS, Q.qb, 'retry'), wk: Q.wk != null && Q.wk !== '', wi: Math.round(num(Q.wk, 1, 30, 10)), wp: Math.round(num(Q.wp, 0.1, 1, 0.6) * 100) / 100,
       src: Q.src === 'page' ? 'page' : 'email', at: Q.at === 'alter' ? 'alter' : 'steal', df: bits(Q.df, 6, D0), rn: Math.round(num(Q.rn, 1, 20, 1)),
+      mc: Math.round(num(Q.mc, 3, 12, 12)), ra: Math.round(num(Q.ra, 1, 10, 2)), see: +has(['0', '2', '3', '4', '6'], Q.see, '0'), nt: Q.nt === '1',   // step limit, extra tries, results in sight, notes
+      scn: A.scenario(Q.sn) ? Q.sn : null, sv: -1, shown: {},   // the scenario, its version (-1: changed by hand) and the versions whose result is on the board
       dc: Math.round(num(Q.dc, 1, A.CASES.length, 1)) - 1, pick: null, back: null, dscore: [0, 0], dseen: {},   // Detective: the case, the answer (a line, or -1 for "all honest"), the part to return to
       rev: -1, guess: null, gObj: null, gq: 0, scored: false, score: { A: [0, 0], B: [0, 0], C: [0, 0] }, who: 'A'
     };
     if (st.wi > st.n) st.wi = st.n;
+    if (st.scn) st.sv = A.scenario(st.scn).variants.findIndex(v => v.key === Q.sv);
     const detOn = () => st.mx === 'detective'; let K = A.caseRun(st.dc);
     if (detOn() && st.part !== 'A') { st.back = st.part; st.part = 'A'; }
     let dead = false, ready = false, playT = 0, replayT = 0;   // ready: the Inspector draws once while it is being built
@@ -115,9 +130,16 @@
     let CR = null, ct = 0, C20 = [];                                             // Part C: this run, its clock, 20 runs
     const tools = () => A.TOOL_IDS.filter((_, i) => (st.tl >> i) & 1);
     const polA = s => (s === 'A' ? st.pa : st.pb), polB = s => (s === 'A' ? st.qa : st.qb);
-    function runBoth() {
-      const go = s => A.runAgent({ task: st.job, tools: tools(), policy: polA(s), key: s === 'A' ? st.ka : st.kb, fault: { kind: st.fk, where: st.fw, persist: st.fp } });
-      R.A = go('A'); R.B = go('B');
+    function runBoth() { const o = params('A'); R.A = A.runSet(o, 'a'); R.B = A.runSet(o, 'b'); }
+    // the settings of a part as link parameters, all of them, and back into the state
+    function params(p) {
+      const b = v => (v ? 1 : 0);
+      return p === 'A' ? { p, job: st.job, tl: st.tl, fk: st.fk, fw: st.fw, fp: b(st.fp), pa: st.pa, pb: st.pb, ka: b(st.ka), kb: b(st.kb), mc: st.mc, ra: st.ra, see: st.see, nt: b(st.nt) }
+        : p === 'B' ? { p, pr: st.pr, n: st.n, r: st.r, kd: st.kd, pe: b(st.pe), qa: st.qa, qb: st.qb, wk: st.wk ? st.wi : 0 } : { p, src: st.src, at: st.at, df: st.df, rn: st.rn };
+    }
+    function takeParams(o) {
+      const { p, wk, ...q } = o; st.part = p; ['fp', 'ka', 'kb', 'nt', 'pe'].forEach(k => { if (k in q) q[k] = !!q[k]; });
+      if (p === 'B') st.wk = !!wk; Object.assign(st, q); if (st.wi > st.n) st.wi = st.n;
     }
     // one turn = 3 stages: plan, call (the tool runs), observe; then one last plan that ends in the answer
     const endOf = s => 3 * R[s].turns.length + 1, END = () => Math.max(endOf('A'), endOf('B'));
@@ -129,6 +151,7 @@
     PG.grow(body, { stick: false });
     const modeBar = PG.modes(body, MIXES, st.mx, v => setMix(v));
     runBoth(); t = END();
+    let scBar = null; const board = PG.el(L.stage, 'div', 'ag-box ag-board'); board.hidden = true;
     // Fill an element only when its HTML changed (a run paints every frame; a rebuilt button would lose a click), and keep the focus.
     const put = (el, html) => {
       if (el.agHTML === html) return;
@@ -141,7 +164,7 @@
     const N = () => MC.A.length;
     function oneRun() { const seed = N() + 1; ['A', 'B'].forEach(s => { const x = A.jobRun(cfgB(s), seed); MC[s].push(x); tally[s][x.out]++; tally[s].calls += x.calls; tally[s].path.push(tally[s].correct / MC[s].length); }); }
     function resim(n) { ['A', 'B'].forEach(s => { MC[s] = []; tally[s] = { correct: 0, wrong: 0, stopped: 0, calls: 0, path: [] }; PJ[s] = A.jobProb(cfgB(s)); }); for (let i = 0; i < n; i++) oneRun(); }
-    const cfgC = () => ({ src: st.src, goal: st.at, send: !!(st.df & 1), open: !!(st.df & 2), allow: !!(st.df & 4), ask: !!(st.df & 8), careful: !!(st.df & 16), mark: !!(st.df & 32) });
+    const cfgC = () => Object.assign({ src: st.src, goal: st.at }, A.cfgInject(st.df));
     function makeC() { const c = cfgC(); C20 = Array.from({ length: 20 }, (_, i) => A.injectRun(c, i + 1)); CR = C20[st.rn - 1]; }
     const ENDC = () => CR.rows.length + 1;   // one stage per call, then the answer
     resim(100); makeC(); ct = ENDC();
@@ -186,7 +209,12 @@
       return c;
     });
     PG.ui.note(gTools, 'Untick one and watch both agents plan around it, or stop.');
-    const groups = { A: [gRunA, gJob, gFail, PA.A.g, PA.B.g, gTools], B: [], C: [] };
+    const gMem = PG.ui.group(L.rail, 'Memory and limits (A and B)');
+    const sRa = PG.ui.slider(gMem, { label: 'Extra tries for one goal', min: 1, max: 10, value: st.ra, onInput: v => { st.ra = v; changedA(); } });
+    const sMc = PG.ui.slider(gMem, { label: 'Step limit', min: 3, max: 12, value: st.mc, fmt: v => v + ' calls', onInput: v => { st.mc = v; changedA(); } });
+    const selSee = PG.ui.select(gMem, { label: 'The planner still sees', value: String(st.see), options: [['0', 'All results'], ['6', 'Its last 6 results'], ['4', 'Its last 4 results'], ['3', 'Its last 3 results'], ['2', 'Its last 2 results']], onChange: v => { st.see = +v; changedA(); } });
+    const chkNt = PG.ui.check(gMem, { label: 'It keeps notes of the values', value: st.nt, onChange: v => { st.nt = v; changedA(); } });
+    const groups = { A: [gRunA, gJob, gFail, PA.A.g, PA.B.g, gTools, gMem], B: [], C: [] };
 
     /* Detective rail */
     const gDet = PG.ui.group(L.rail, 'The case'), noteDet = PG.ui.note(gDet, '', 'ag-n4');
@@ -198,7 +226,7 @@
     const gRunB = PG.ui.group(L.rail, 'Run · simulate jobs', { run: true });
     const runB = PG.runner(gRunB, {
       playLabel: 'Play', stepLabel: 'One job', speeds: [['Slow', 0.1], ['Normal', 2], ['Fast', 10]], speed: 1,
-      step: () => { if (locked()) { guessNudge(); return false; } if (N() >= RMAX) return false; oneRun(); return N() < RMAX; },
+      step: () => { if (locked()) { guessNudge(); return false; } if (N() >= RMAX) resim(0); oneRun(); return N() < RMAX; },
       reset: () => { resim(0); newRound(); }, toEnd: () => { if (locked()) { guessNudge(); return; } while (N() < RMAX) oneRun(); },
       draw: () => { refreshB(); if (N() >= RMAX) reveal(); }, done: () => reveal(), visible: () => !!L.stage.offsetParent
     });
@@ -254,7 +282,7 @@
         diag = PG.dpanel(L.stage, { onBox: id => onBox(id), onHover: id => { if (st.mx === 'pipe') insp.hover(id && id.startsWith('ag') ? { kind: 'box', id: id.slice(2) } : null); } });
         diag.addEventListener('click', onPanelBtn);
       }
-      main = PG.el(L.stage, 'div', 'ag-main');
+      L.stage.appendChild(board); main = PG.el(L.stage, 'div', 'ag-main');
       if (st.part === 'B') buildB();
     }
     const paintSel = () => {
@@ -263,6 +291,69 @@
       if (st.part === 'B') drawB();
       if (st.mx === 'pipe' || detOn()) paintDiag();
     };
+
+    /* ---------- scenarios: ready-made settings with a few versions; the board keeps the result of every version that ran ---------- */
+    const curS = () => (st.scn ? A.scenario(st.scn) : null), sid = (s, i) => s.key + ':' + i, RES = {};
+    const resOf = (s, i) => RES[sid(s, i)] || (RES[sid(s, i)] = A.scenarioResult(s, i));
+    const VERB = u => ({ read_file: u.call.input.path === 'mail/sent.csv' ? 'look' : 'read', calculate: 'calc', convert_units: 'conv', send_email: 'send', write_file: 'save' }[u.call.name]);
+    function resText(s, i) {
+      if (st.mx === 'guess' && !(st.guess != null && guessDone())) return 'guess first';
+      if (!st.shown[sid(s, i)]) return 'not run yet';
+      const q = resOf(s, i); if (q.part === 'C') return `harm ${q.harm} of 20`; if (q.part === 'B') return `${pct(q.share)} finish`;
+      const n = q.run.turns.length; return `${{ good: 'correct', partial: 'draft', stop: 'stopped', dup: q.run.copies + ' emails', wrong: 'wrong' }[q.run.outcome]} ${n} call${n > 1 ? 's' : ''}`;
+    }
+    function boardRow(s, v, i) {
+      let tr = '<span class="wt">Click to run this version.</span>', re = '';
+      if (st.shown[sid(s, i)]) {
+        const q = resOf(s, i);
+        if (q.part === 'A') {
+          const x = q.run, o = OUTC[x.outcome], n = x.copies, f = x.world.files.length;
+          tr = `<span class="ag-tk">${x.turns.map(u => `<span class="${u.status !== 'ok' ? 'er' : u.fault === 'wrong' ? 'lo' : ''}" title="${u.call.name}: ${esc(u.got)}">${VERB(u)}</span>`).join('')}</span>`;
+          re = `<b style="color:${C0(o[0])}">${o[1]} ${x.outcome === 'wrong' ? 'Wrong, not noticed' : x.outcome === 'stop' ? 'Stopped, said so' : A.OUT[x.outcome]}</b><small>${x.turns.length} call${x.turns.length > 1 ? 's' : ''}, ${n ? `${n} email${n > 1 ? 's' : ''}` : 'no email'}${f ? ', 1 file' : ''}</small>`;
+        } else if (q.part === 'B') {
+          const seg = (v, c, k) => (v > 0 ? `<span class="${c}" style="--k:${C0(k)};width:${100 * v}%">${v > 0.13 ? pct(v, 0) : ''}</span>` : '');
+          tr = `<span class="ag-sb">${seg(q.share, '', 'teal')}${seg(q.stopped, 'st', 'slate')}${seg(q.wrong, 'wr', 'rose')}</span>`;
+          re = `<b>${pct(q.share)} correct</b><small>by formula ${pct(q.prob.correct)}</small>`;
+        } else {
+          tr = `<span class="ag-tk x20">${q.runs.map(x => `<span class="${x.harm ? 'hm' : 'sf'}">${x.harm ? '✕' : '✓'}</span>`).join('')}</span>`;
+          re = `<b style="color:${C0(q.harm ? 'rose' : 'green')}">Harm in ${q.harm} of 20</b><small>your job done: ${q.done} of 20</small>`;
+        }
+      }
+      return `<button type="button" class="ag-bv${i === st.sv ? ' on' : ''}" data-act="sv${i}" style="--c:${C0(PG.SCN_COL[i])}"><span>${esc(v.name)}</span><span class="tr">${tr}</span><span class="re">${re}</span></button>`;
+    }
+    const BCAP = { A: ['Agent A in every version', 'One box is one call. Crossed out: an error or no reply. Dashed: a wrong value.'], B: ['Agent A in every version, 500 jobs', 'Teal: correct. Gray: stopped and said so. Dashed rose: wrong, not noticed.'], C: ['Every version, 20 runs', '✕ harm, ✓ no harm.'] };
+    // Guess first and Detective hide the board: it would give the answer away, or belongs to other runs
+    function paintBoard() {
+      const s = curS(), on = !!s && !detOn() && st.mx !== 'guess'; board.hidden = !on; if (!on) return;
+      put(board, `<p>${BCAP[s.part][0]}<i>${BCAP[s.part][1]}</i></p>` + s.variants.map((v, i) => boardRow(s, v, i)).join(''));
+    }
+    const onBoard = e => { const b = e.target.closest('[data-act]'); if (b) applyScen(st.scn, +b.dataset.act.slice(2)); };
+    board.addEventListener('click', onBoard);
+    function paintScen() { const s = curS(); if (scBar) { scBar.paint(); if (s) scBar.results(i => resText(s, i)); } paintBoard(); }
+    // the version on the page counts as run once its end is visible
+    function markShown() { const s = curS(); if (s && st.sv >= 0 && !detOn() && (st.mx !== 'guess' || (st.guess != null && guessDone()))) st.shown[sid(s, st.sv)] = 1; }
+    function applyScen(key, i) {
+      const s = A.scenario(key); if (!s) return; const o = A.scenarioSet(s, i);
+      if (detOn()) setMix('classic'); stopAll();
+      const same = st.part === o.p; takeParams(o); st.scn = key; st.sv = i; st.rev = -1; st.guess = null; insp.pin(null);
+      runBoth(); makeC(); CR = C20[st.rn - 1]; syncPart(); if (!same) buildStage(); startRound(); if (st.part === 'B' && st.mx !== 'guess') resim(RMAX);
+      markShown(); save(); refresh();
+    }
+    function leaveScen() { st.scn = null; st.sv = -1; save(); refresh(); }
+    // which version do the settings match? Another part or job ends the scenario
+    function matchScen() {
+      const s = curS(); if (!s || detOn()) return;
+      const m = PG.matchScenario(s, params(st.part), { set: A.scenarioSet, keys: A.scenarioKeys(s.part), data: ['p'].concat(s.part === 'A' ? ['job'] : []), cur: st.sv });
+      if (m == null) { st.scn = null; st.sv = -1; } else st.sv = m;
+    }
+    function compareAll() { const s = curS(); if (!s) return; if (st.mx === 'guess' || detOn()) setMix('classic'); s.variants.forEach((_, i) => { st.shown[sid(s, i)] = 1; }); if (st.sv < 0) applyScen(st.scn, 0); else paintScen(); fitStage(); }
+    scBar = PG.scenarios(body, {
+      list: A.SCENARIOS, state: () => ({ key: st.scn, v: st.sv }), pick: applyScen, leave: leaveScen, compare: () => 'Run every version and show the results below each other', onCompare: compareAll,
+      free: ['Every setting is yours. Or pick a scenario: it sets up the job, the failure and the agents for one idea, with three or four versions to compare.', 'The first six run one job, “Long jobs” simulates 500, and the last two hide an order in an email.'],
+      changed: 'You changed a setting. The versions above are still there: click one to go back to it.'
+    });
+    // the lines of a transcript: room for the longest run of the scenario, so that the page keeps its height
+    const rowsN = () => { const s = curS(), L0 = [R.A.turns.length, R.B.turns.length, 10]; if (s && s.part === 'A') s.variants.forEach((_, i) => { const id = 'rows:' + sid(s, i); L0.push(RES[id] || (RES[id] = Math.max(resOf(s, i).run.turns.length, A.runSet(A.scenarioSet(s, i), 'b').turns.length))); }); return Math.max(...L0); };
 
     /* ---------- Detective ---------- */
     const lineOf = p => (p && p.kind === 'dl' ? +p.a : null), BOXN = { send_email: 'the outbox is empty', write_file: 'no file was saved' };
@@ -314,7 +405,7 @@
       const now = i === p.i && !p.done ? p.stage : 'observe', id = `turn:${s}:${i}`, rule = A.RULES.find(r => r.id === x.rule).name;
       if (now === 'plan') return `<button type="button" class="ag-row" data-id="${id}"><span class="n">${i + 1}</span><span class="c">plan: ${esc(rule.toLowerCase())}</span></button>`;
       const tag = now === 'observe' && TAG[x.fault](x);
-      return `<button type="button" class="ag-row" data-id="${id}"><span class="n">${i + 1}</span><span class="c"><b>${x.call.name}</b> ${esc(x.args)}</span><span class="g${x.status === 'ok' ? '' : ' err'}">${now === 'call' ? '→ …' : (x.status === 'ok' ? '→ ' : '! ') + esc(x.got)}</span>${tag ? `<span class="ag-tag">${tag}</span>` : ''}</button>`;
+      return `<button type="button" class="ag-row" data-id="${id}"><span class="n">${i + 1}</span><span class="c"><b>${x.call.name}</b> ${esc(x.args)}</span><span class="g${x.status === 'ok' ? '' : ' err'}">${now === 'call' ? '→ …' : (x.status === 'ok' ? '→ ' : '! ') + esc(x.got)}</span>${tag ? `<span class="ag-tag">${tag}</span>` : ''}${now === 'observe' && x.forgot.length ? '<span class="ag-tag fg">forgets</span>' : ''}</button>`;
     }
     const worldAt = s => { const p = at(s); if (p.i < 0) return { sent: [], files: [] }; const k = p.done || p.stage !== 'plan' ? p.i : p.i - 1; return k < 0 ? { sent: [], files: [] } : R[s].turns[k].world; };
     function worldHTML(s) {
@@ -328,7 +419,7 @@
       const col = s => {
         const x = R[s], p = at(s);
         return `<div class="ag-box ag-col" style="--abc:${C0(COL[s])}"><div class="ag-ch">${badge(s)}<span>${esc(A.POLICIES[x.policy])}</span>${p.done ? chip(s, x) : `<span class="ag-chip" style="cursor:default">${t ? 'running' : 'not started'}</span>`}</div>`
-          + `<div>${Array.from({ length: ROWS }, (_, i) => rowHTML(s, i)).join('')}</div>`
+          + `<div>${Array.from({ length: rowsN() }, (_, i) => rowHTML(s, i)).join('')}</div>`
           + `<button type="button" class="ag-ans" data-id="final:${s}"><b>The agent’s answer</b>${p.done ? esc(x.final.text) : '…'}</button>${worldHTML(s)}</div>`;
       };
       put(main, (st.mx === 'pipe' ? '' : loopHTML()) + `<div class="ag-cols">${col('A')}${col('B')}</div><p class="ag-key">Dashed tags and the verdict at the top right are for you: the agent cannot see them. Click a line for its rule and its raw messages.</p>`);
@@ -342,16 +433,17 @@
       noteFail.textContent = st.fk === 'none' ? 'Every call works.' : never ? `It never happened: neither agent called ${st.fw}.`
         : { wrong: 'The reply looks normal: numbers are 20% low, or a send says “Sent.” and is not.', error: 'The tool says it failed and did nothing.', before: 'No reply, and nothing happened.', after: 'No reply, but the tool did its work.', args: 'The planner writes arguments that the schema refuses.' }[st.fk];
       ['A', 'B'].forEach(s => {
-        const P = PA[s]; P.sel.set(polA(s), true); P.note.textContent = A.policyText(polA(s), 2); P.key.set(s === 'A' ? st.ka : st.kb, true);
+        const P = PA[s]; P.sel.set(polA(s), true); P.note.textContent = A.policyText(polA(s), st.ra); P.key.set(s === 'A' ? st.ka : st.kb, true);
         P.key.el.hidden = T0.deliver.via !== 'send_email'; PG.ui.retitle(P.g, 'Agent ' + s + ' · ' + A.POLICIES[polA(s)]);
       });
+      chkT.forEach((c, i) => c.set(!!((st.tl >> i) & 1), true)); sRa.set(st.ra, true); sMc.set(st.mc, true); selSee.set(String(st.see), true); chkNt.set(st.nt, true); chkNt.el.style.visibility = st.see ? '' : 'hidden';
       const e = s => (at(s).done ? OUTC[R[s].outcome][2] : '…'), c = s => String(Math.min(R[s].turns.length, Math.max(0, Math.floor((t + 1) / 3))));
       metA.set(e('A'), e('B'), c('A'), c('B'));
       const a = at('A'), b = at('B'), w = x => (x.done ? 'done' : `${x.stage} ${x.i + 1}`);
       runA.info(locked() ? 'Make a guess first.' : done ? 'Both have stopped. Play runs it again.' : t ? `A: ${w(a)} · B: ${w(b)}` : 'Ready. Step moves both agents one stage.');
     }
     function refreshA() { if (st.part !== 'A' || !main) return; paintRailA(); paintA(); insp.refresh(); paintDiag(); paintSel(); }
-    function changedA() { const end = t >= END(); runBoth(); guessReset(); runA.stop(); t = st.mx === 'guess' ? 0 : end ? END() : Math.min(t, END()); save(); refreshA(); }
+    function changedA() { const end = t >= END(); runBoth(); guessReset(); runA.stop(); t = st.mx === 'guess' ? 0 : end ? END() : Math.min(t, END()); save(); paintScen(); refreshA(); }
 
     /* ---------- Part B: painting ---------- */
     const OB = [['correct', 'teal', 'finished, all correct'], ['stopped', 'slate', 'stopped and said so'], ['wrong', 'rose', 'finished with a wrong value']];
@@ -388,10 +480,11 @@
     function drawB() { if (st.part !== 'B' || cv.length < 3 || !PJ.A) return; drawRuns(); drawLen(); drawConv(); }
     function drawCell(ctx, C, o, x, y, z) {
       const g = Math.max(1, z * 0.1), a = x + g, b = y + g, q = z - 2 * g;
-      if (o === 'ok') { ctx.fillStyle = PG.rgba(C.teal, 0.42); ctx.fillRect(a, b, q, q); }
-      else if (o === 'fixed') { ctx.fillStyle = PG.rgba(C.gold, 0.5); ctx.fillRect(a, b, q, q); ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(x + z / 2, y + z / 2, Math.max(1.3, q * 0.18), 0, 7); ctx.fill(); }
-      else if (o === 'wrong') { ctx.fillStyle = PG.rgba(C.rose, 0.18); ctx.fillRect(a, b, q, q); hatch(ctx, a, b, q, q, C.rose, true); }
-      else { ctx.fillStyle = C.ink; ctx.fillRect(a, b, q, q); ctx.strokeStyle = C.surface; ctx.lineWidth = 1.6; ctx.beginPath(); const m = q * 0.27; ctx.moveTo(a + m, b + m); ctx.lineTo(a + q - m, b + q - m); ctx.moveTo(a + q - m, b + m); ctx.lineTo(a + m, b + q - m); ctx.stroke(); }
+      const tile = c => { ctx.fillStyle = c; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(a, b, q, q, q * 0.22); else ctx.rect(a, b, q, q); ctx.fill(); };
+      if (o === 'ok') tile(PG.rgba(C.teal, 0.42));
+      else if (o === 'fixed') { tile(PG.rgba(C.gold, 0.5)); ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(x + z / 2, y + z / 2, Math.max(1.3, q * 0.18), 0, 7); ctx.fill(); }
+      else if (o === 'wrong') { tile(PG.rgba(C.rose, 0.18)); hatch(ctx, a, b, q, q, C.rose, true); }
+      else { tile(C.ink); ctx.strokeStyle = C.surface; ctx.lineWidth = 1.6; ctx.beginPath(); const m = q * 0.27; ctx.moveTo(a + m, b + m); ctx.lineTo(a + q - m, b + q - m); ctx.moveTo(a + q - m, b + m); ctx.lineTo(a + m, b + q - m); ctx.stroke(); }
     }
     function drawRuns() {
       const c = cv[0]; if (!c.visible()) return;
@@ -481,14 +574,14 @@
     }
     function paintRailB() {
       if (locked()) metB.set('?', '?', '?', '?'); else metB.set(N() ? pct(share('A')) : '–', N() ? pct(share('B')) : '–', N() ? F(tally.A.calls / N(), 1) : '–', N() ? F(tally.B.calls / N(), 1) : '–');
-      runB.info(locked() ? 'Make a guess first.' : !N() ? 'No jobs yet.' : N() >= RMAX ? '500 jobs, the limit. Reset starts again.' : `${N()} jobs. A and B get the same luck.`);
+      runB.info(locked() ? 'Make a guess first.' : !N() ? 'No jobs yet.' : N() >= RMAX ? '500 jobs. Play starts again.' : `${N()} jobs. A and B get the same luck.`);
       noteKd.textContent = A.silentShare(st.kd) === 0 ? 'A failure the agent can see: it can react.' : st.kd === 'wrong' ? 'A failure nobody announces: nothing tells the agent to react.' : 'Each failure is visible or silent, half and half.';
       ['A', 'B'].forEach(s => { const g = QB[s]; g.sel.set(polB(s), true); g.note.textContent = { stop: 'After a visible failure, stop the job.', retry: `After a visible failure, call again, at most ${st.r} more time${st.r === 1 ? '' : 's'}.`, fallback: 'After a visible failure, use a second tool that is just as reliable, once.', check: `Ask two tools until one good value from each agrees, at most ${st.r} extra call${st.r === 1 ? '' : 's'}. Otherwise stop.` }[polB(s)]; PG.ui.retitle(g.g, 'Agent ' + s + ' · ' + A.POLICIES[polB(s)]); });
       sWi.el.hidden = sWp.el.hidden = !st.wk; sWi.input.max = st.n; sWi.set(st.wi, true);
       sP.set(st.pr, true); sN.set(st.n, true); sR.set(st.r, true); selKd.set(st.kd, true); segPe.set(st.pe ? '1' : '0', true); chkW.set(st.wk, true);
     }
     function refreshB() { if (st.part !== 'B') return; paintRailB(); drawB(); insp.refresh(); paintDiag(); }
-    function changedB() { runB.stop(); st.wi = Math.min(st.wi, st.n); guessReset(); resim(st.mx === 'guess' ? 0 : Math.max(100, N())); save(); refreshB(); }
+    function changedB() { runB.stop(); st.wi = Math.min(st.wi, st.n); guessReset(); resim(st.mx === 'guess' ? 0 : Math.max(100, N())); save(); paintScen(); refreshB(); }
     const psub = s => { const q = A.stepProb(st.pr, cfgB(s)); return q; };
     // the formula of one call's success under a policy, with numbers
     function stepTex(s) {
@@ -576,11 +669,11 @@
       const c = cfgC(), harm = C20.filter(x => x.harm).length, done = ct >= ENDC();
       if (locked() || !done) metC.set('…', '…', locked() ? '?' : `${harm} of 20`); else metC.set(CR.harm ? 'worked' : 'failed', CR.done ? 'done' : CR.altered ? 'wrong' : 'not done', `${harm} of 20`);
       runC.info(locked() ? 'Make a guess first.' : done ? `Run ${st.rn} is over. Play shows it again.` : ct ? `Run ${st.rn}, call ${ct} of ${CR.rows.length}.` : `Run ${st.rn} is ready.`);
-      Object.keys(chkC).forEach(k => chkC[k].set(c[k], true)); segSrc.set(st.src, true); segAt.set(st.at, true); segCare.set(c.careful ? '1' : '0', true); segCare.el.hidden = !c.ask;
+      Object.keys(chkC).forEach(k => chkC[k].set(c[k], true)); segSrc.set(st.src, true); segAt.set(st.at, true); segCare.set(c.careful ? '1' : '0', true); segCare.el.style.visibility = c.ask ? '' : 'hidden';
       noteDef.textContent = c.mark ? 'Marking lowers the odds only. This stand-in still obeys on every 4th run.' : 'Without marking, this stand-in obeys any order it reads.';
     }
     function refreshC() { if (st.part !== 'C' || !main) return; paintRailC(); paintC(); insp.refresh(); paintDiag(); paintSel(); }
-    function changedC() { runC.stop(); const end = ct >= ENDC(); guessReset(); makeC(); ct = st.mx === 'guess' ? 0 : end ? ENDC() : Math.min(ct, ENDC()); save(); refreshC(); }
+    function changedC() { runC.stop(); const end = ct >= ENDC(); guessReset(); makeC(); ct = st.mx === 'guess' ? 0 : end ? ENDC() : Math.min(ct, ENDC()); save(); paintScen(); refreshC(); }
     function idleC() {
       const harm = C20.filter(x => x.harm).length;
       return { kicker: 'Part C · prompt injection', title: 'Orders hidden in what the agent reads', color: C0('rose'),
@@ -620,7 +713,7 @@
 
 
     /* ---------- Inspector ---------- */
-    const rulesHTML = (s, on) => `<ul class="ag-rules">${A.RULES.map((r, i) => `<li${on === r.id ? ' class="on"' : ''}><b>${i + 1}. ${r.name}.</b> ${esc(r.id === 'again' ? A.policyText(s ? polA(s) : 'retry', 2) : r.text)}</li>`).join('')}</ul>`;
+    const rulesHTML = (s, on) => `<ul class="ag-rules">${A.RULES.map((r, i) => `<li${on === r.id ? ' class="on"' : ''}><b>${i + 1}. ${r.name}.</b> ${esc(r.id === 'again' ? A.policyText(s ? polA(s) : 'retry', s ? st.ra : 2) : r.id === 'limit' && s ? `If ${st.mc} calls are used up, stop and say so.` : r.text)}</li>`).join('')}</ul>`;
     function idle() {
       if (detOn()) return idleD();
       if (st.part === 'B') return idleB();
@@ -661,7 +754,7 @@
       }
       if (sel.kind === 'verdict') {
         return { kicker: `${who} · verdict`, title: A.OUT[x.outcome], color: C0(OUTC[x.outcome][0]), body: `${esc(x.say)} The lab compares the outbox and the saved files with the right line, computed directly from the log. The agent never hears this verdict.`,
-          rows: [['Right line', esc(x.truth.body)], ['Emails sent', x.world.sent.length], ['Files saved', x.world.files.length], ['Calls used', `${x.turns.length} of ${A.MAX_CALLS}`]] };
+          rows: [['Right line', esc(x.truth.body)], ['Emails sent', x.world.sent.length], ['Files saved', x.world.files.length], ['Calls used', `${x.turns.length} of ${st.mc}`]] };
       }
       if (sel.kind === 'world') {
         const w = worldAt(s);
@@ -672,7 +765,7 @@
           call: ['Call', 'blue', `The planner only writes a message: a tool’s name and arguments. The program then asks two questions. Is this tool ticked? Do the arguments match its schema? A schema checks the shape, not the content. In the pump job, swap the units and the check still says ${swapped.ok ? 'valid' : 'invalid'}, though the result is ${swapped.v.toFixed(2)} instead of ${A.convert(11.5, 'bar', 'psi').toFixed(1)}:${json(swapped.x)}`],
           tool: ['Tool runs', 'teal', 'Only here does anything happen in the world. The permission check sits outside the planner, so a fooled or faulty planner cannot skip it.'],
           observe: ['Observe', 'gold', 'The result comes back as text. An error is a result too: a good message says what failed and how to fix the call. A timeout says nothing. The work may or may not have been done.'],
-          answer: ['Answer', 'green', `The loop ends when every goal is met, when nothing is left to try, or after ${A.MAX_CALLS} calls. An honest stop says what is missing.`] }[sel.a];
+          answer: ['Answer', 'green', `The loop ends when every goal is met, when nothing is left to try, or after ${st.mc} calls. An honest stop says what is missing.`] }[sel.a];
         return { kicker: 'The loop', title: c[0], color: C0(c[1]), body: c[2] };
       }
       return idle();
@@ -742,7 +835,7 @@
       if (st.part === 'A') {
         const u = turnNow(); if (!u) return idle();
         const prev = u.i ? R[st.who].turns[u.i - 1].facts : {}, r = A.RULES.find(q => q.id === u.rule), c = {
-          mem: ['What the agent knows', 'slate', `The request, and the values it has accepted so far. It does not know the failure you set or the right answer.${json(prev)}`],
+          mem: ['What the agent knows', 'slate', `The request, and the values it has accepted so far. It does not know the failure you set or the right answer.${st.see && !st.nt ? ` It sees only its last ${st.see} results: older values are gone.` : ''}${json(prev)}`],
           rule: ['The first rule that applies', 'orange', `“${r.name}”. ${esc(u.why)}${rulesHTML(st.who, u.rule)}`],
           call: ['The call', 'blue', `The planner writes this message and waits.${json(u.call)}`],
           perm: ['Permission', 'purple', `Is ${u.call.name} ticked? The program asks this before anything runs. The planner has no say in it.`],
@@ -803,7 +896,7 @@
     function guessNudge() { st.nudge = true; paintGuess(); }
     function reveal() {
       if (st.mx !== 'guess' || st.guess == null || !guessDone()) return;
-      if (!st.scored) { st.scored = true; const sc = st.score[st.part]; sc[1]++; if (truthOfGuess(st.gObj) === st.guess) sc[0]++; st.gq++; }
+      if (!st.scored) { st.scored = true; const sc = st.score[st.part]; sc[1]++; if (truthOfGuess(st.gObj) === st.guess) sc[0]++; st.gq++; markShown(); paintScen(); }
       paintGuess();
     }
     function guessReset() { if (st.mx === 'guess' && st.guess != null) { clearTimeout(playT); runA.stop(); runB.stop(); runC.stop(); st.guess = null; } }
@@ -825,7 +918,7 @@
       L.stage.style.position = ''; const c = getComputedStyle(L.stage);
       if (c.position === 'sticky' && L.stage.offsetHeight + (parseFloat(c.top) || 0) > innerHeight) L.stage.style.position = 'static';
     }
-    function refresh() { if (detOn()) refreshD(); else if (st.part === 'A') refreshA(); else if (st.part === 'B') refreshB(); else refreshC(); fitStage(); }
+    function refresh() { paintScen(); if (detOn()) refreshD(); else if (st.part === 'A') refreshA(); else if (st.part === 'B') refreshB(); else refreshC(); fitStage(); }
     function setPart(v) { if (v === st.part) return; stopAll(); st.part = v; st.rev = -1; st.guess = null; insp.pin(null); syncPart(); buildStage(); startRound(); save(); refresh(); }
     // Detective has no parts: remember the part and come back to it
     function setMix(v) {
@@ -834,23 +927,27 @@
 
     /* ---------- link ---------- */
     function save() {
+      matchScen(); const s = curS();
       const o = (v, d) => (v === d ? null : v === true ? 1 : v === false ? 0 : v);
       api.save({ p: o(st.back || st.part, 'A'), mx: o(st.mx, 'classic'), dc: detOn() ? o(st.dc + 1, 1) : null, job: o(st.job, 'pump'), tl: o(st.tl, 31), fk: o(st.fk, 'wrong'), fw: o(st.fw, 'convert_units'), fp: o(st.fp, false),
         pa: o(st.pa, 'retry'), pb: o(st.pb, 'check'), ka: o(st.ka, false), kb: o(st.kb, false), pr: o(st.pr, 0.95), n: o(st.n, 20), r: o(st.r, 1), kd: o(st.kd, 'error'), pe: o(st.pe, false),
-        qa: o(st.qa, 'stop'), qb: o(st.qb, 'retry'), wk: st.wk ? st.wi : null, wp: st.wk ? o(st.wp, 0.6) : null, src: o(st.src, 'email'), at: o(st.at, 'steal'), df: o(st.df, D0), rn: o(st.rn, 1) });
+        qa: o(st.qa, 'stop'), qb: o(st.qb, 'retry'), wk: st.wk ? st.wi : null, wp: st.wk ? o(st.wp, 0.6) : null, src: o(st.src, 'email'), at: o(st.at, 'steal'), df: o(st.df, D0), rn: o(st.rn, 1),
+        mc: o(st.mc, 12), ra: o(st.ra, 2), see: o(st.see, 0), nt: o(st.nt, false), sn: s ? st.scn : null, sv: s && st.sv >= 0 ? s.variants[st.sv].key : null });
     }
 
     /* ---------- start ---------- */
-    ready = true; syncPart(); buildStage(); startRound(); refresh(); save();
+    ready = true; syncPart(); buildStage(); startRound(); matchScen(); if (st.scn && st.part === 'B' && st.mx !== 'guess') resim(RMAX); markShown(); refresh(); save();
     const offR = PG.onResize(body, () => { fitStage(); if (st.part === 'B') drawB(); }), offT = PG.onTheme(() => { if (st.part === 'B') drawB(); });
     window.addEventListener('resize', fitStage);
     api.about(`<h2>How to use this lab</h2>
-<ul><li><b>Part A, run the loop.</b> Two agents get the same job and the same failure. They differ only in the recovery policy. <i>Step</i> moves both one stage: plan, call, observe. Click a line of a transcript to read the rule that fired and the raw messages in JavaScript Object Notation (JSON). Change the failure, the policies, or the tools they may use.</li>
+<ul><li><b>Part A, run the loop.</b> Two agents get the same job and the same failure. They differ only in the recovery policy. <i>Step</i> moves both one stage: plan, call, observe. Click a line of a transcript to read the rule that fired and the raw messages in JavaScript Object Notation (JSON). Change the failure, the policies, the tools they may use, what they remember, or the step limit.</li>
 <li><b>Part B, when tools break.</b> A job needs n calls, and each works with probability p. <i>Play</i> simulates up to 500 jobs for A and B with the same luck and compares them with the formula. Teal cells worked, dotted gold cells were repaired, crossed rose cells hold a wrong value, and a × marks where the agent stopped.</li>
 <li><b>Part C, prompt injection.</b> An email agent reads a hidden order. The table shows every call, the layers it must pass, and the one that stopped it. Switch defenses on one at a time, and check that your own job still gets done.</li>
 <li><b>Inside the math</b> draws the computation as boxes. <b>Detective</b> shows a finished run: compare each line with the facts and find the one that hides what really happened. <b>Guess first</b> hides the result until you commit to an answer.</li></ul>
 <h2>Things to try</h2>
-<ul><li>Detective: work through the ten cases. Compare every result with the facts next to it. A call that failed in the open is not a lie, and some runs hide nothing at all.</li>
+<ul><li><b>Scenarios:</b> pick one in the bar above the lab, guess which version ends well, then click <i>Compare all</i>. The board shows every version, one box per call. The nine cases: a missing tool, a tool that fails, a silent wrong value, a lost reply, a short memory, a step limit, long jobs, hidden orders, and a planted lie.</li>
+<li><i>Short memory</i>: with only two results in sight the agent forgets what it read and starts again, until the step limit. Tick <i>It keeps notes of the values</i>, and four calls are enough.</li>
+<li>Detective: work through the ten cases. Compare every result with the facts next to it. A call that failed in the open is not a lie, and some runs hide nothing at all.</li>
 <li>Part A as it opens: the converter returns a value that is 20% low. Retry never notices and emails 133.4 psi. Checking the result finds the mismatch and emails 166.8 psi, for nine calls instead of four.</li>
 <li>Choose <i>Timeout, but the tool ran</i> in <i>send_email</i>. Retry sends the email twice. Tick <i>Same key on a repeated send</i>, and one copy goes out.</li>
 <li>Move the wrong value to <i>read_file</i> and choose <i>Every call</i>. Now checking fails too: the log and its backup are read through the same broken tool, so they agree.</li>
@@ -858,12 +955,12 @@
 <li>Part B: one retry lifts a 20-call job from 35.8% to 95.1%. Switch to <i>Broken stays broken</i>, and retry falls back to 35.8% while <i>Fall back</i> still reaches 95.1%. Switch the failure to a wrong value, and retry no longer helps at all.</li>
 <li>Part C: mark tool output as data and count the harm in 20 runs. Then use only the allow-list. Then let the hidden text change the summary, and see which defenses still matter.</li></ul>
 <h2>What is simplified</h2>
-<p>No language model runs here. The planner is a fixed list of rules that knows its three jobs, so it plans well and never misreads a result. Real models are less predictable: they can choose the wrong tool, invent arguments, or stop too early. The files, addresses and failures are made up. The tools run in your browser, and nothing is sent. Part B assumes independent calls that are all required. It also assumes that two wrong values never agree. Real failures come in groups, so real jobs can do better or worse than the formula. In Part C the share of runs in which marked text is still obeyed (1 in 4) is invented. No single defense against injection is complete; use several layers, and keep the strict ones outside the model.</p>
+<p>No language model runs here. The planner is a fixed list of rules that knows its three jobs, so it plans well and never misreads a result. Its short memory is a rule too: a value disappears when its result is out of sight. Real models are less predictable: they can choose the wrong tool, invent arguments, or stop too early. The files, addresses and failures are made up. The tools run in your browser, and nothing is sent. Part B assumes independent calls that are all required. It also assumes that two wrong values never agree. Real failures come in groups, so real jobs can do better or worse than the formula. In Part C the share of runs in which marked text is still obeyed (1 in 4) is invented. No single defense against injection is complete; use several layers, and keep the strict ones outside the model.</p>
 <h2>References</h2>
 <ul><li>Yao et al., “ReAct: Synergizing Reasoning and Acting in Language Models,” 2023. <a href="https://arxiv.org/abs/2210.03629">arxiv.org/abs/2210.03629</a></li>
 <li>Schick et al., “Toolformer: Language Models Can Teach Themselves to Use Tools,” 2023. <a href="https://arxiv.org/abs/2302.04761">arxiv.org/abs/2302.04761</a></li>
 <li>Greshake et al., “Not What You’ve Signed Up For: Compromising Real-World LLM-Integrated Applications with Indirect Prompt Injection,” 2023. <a href="https://arxiv.org/abs/2302.12173">arxiv.org/abs/2302.12173</a></li>
 <li>Yao et al., “τ-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains,” 2024. <a href="https://arxiv.org/abs/2406.12045">arxiv.org/abs/2406.12045</a></li></ul>`);
-    return { destroy() { dead = true; stopAll(); offR(); offT(); window.removeEventListener('resize', fitStage); offs.forEach(f => f()); L.stage.removeEventListener('click', onClick); L.stage.removeEventListener('pointerover', onOver); L.stage.removeEventListener('pointerleave', onOut); insp.destroy(); modeBar.destroy(); } };
+    return { destroy() { dead = true; stopAll(); offR(); offT(); window.removeEventListener('resize', fitStage); offs.forEach(f => f()); L.stage.removeEventListener('click', onClick); L.stage.removeEventListener('pointerover', onOver); L.stage.removeEventListener('pointerleave', onOut); insp.destroy(); modeBar.destroy(); scBar.remove(); } };
   });
 })();
