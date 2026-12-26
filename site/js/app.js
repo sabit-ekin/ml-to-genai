@@ -34,6 +34,8 @@
   // Safari's engine: Safari on a Mac, and every browser on iPad and iPhone
   const SAFARI = IOS || (/Safari\//.test(navigator.userAgent) && !/Chrome|Chromium|Edg|Android/.test(navigator.userAgent));
   const motion = () => !G.reducedMotion();
+  // How to scroll to a place on the page: a short hop glides, a long one (more than two windows away) is instant.
+  const glide = el => (motion() && Math.abs(el ? el.getBoundingClientRect().top : scrollY) < 2 * innerHeight ? 'smooth' : 'instant');
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   /* ===== progress (this browser) ===== */
@@ -474,7 +476,7 @@
       el.setAttribute('role', 'link'); el.tabIndex = 0;
       el.setAttribute('aria-label', 'Go to ' + (units[k].dataset.no || '') + ' ' + (units[k].dataset.title || ''));
       const to = units[k];   // not its index: blank pages added in class move it
-      const go = e => { e.preventDefault(); e.stopPropagation(); if (slides) { show(units.indexOf(to), 'all'); return; } setTopBars(); to.scrollIntoView({ behavior: motion() ? 'smooth' : 'auto' }); };
+      const go = e => { e.preventDefault(); e.stopPropagation(); if (slides) { show(units.indexOf(to), 'all'); return; } setTopBars(); to.scrollIntoView({ behavior: glide(to) }); };
       el.onclick = go; el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') go(e); };
     });
   }
@@ -613,7 +615,7 @@
           const open = ex.classList.contains('closed');
           setExample(ex, open);
           // step-by-step reveal: the button and Next/Previous do the same thing (off: the solution stays 'shown', so Next never stops at it)
-          if (slides && sol.classList.contains('f')) sol.classList.toggle('shown', open || !stepsOn(ex.closest('.unit')));
+          if (slides && sol.classList.contains('f')) { sol.classList.toggle('shown', open || !stepsOn(ex.closest('.unit'))); stepMark(ex.closest('.unit')); }
         };
       });
       // blank whiteboard pages the presenter added to this section's slides earlier (they keep their ink)
@@ -814,9 +816,9 @@
       e.preventDefault(); menu.open = false;
       const u = units.find(x => x.dataset.id === a.dataset.u);
       if (u && slides) show(units.indexOf(u), 'all');
-      else if (u) { setTopBars(); u.scrollIntoView({ behavior: motion() ? 'smooth' : 'auto' }); }
+      else if (u) { setTopBars(); u.scrollIntoView({ behavior: glide(u) }); }
     }));
-    rail.querySelector('.otp-top').addEventListener('click', e => { e.preventDefault(); if (slides) show(0, 'all'); else scrollTo({ top: 0, behavior: motion() ? 'smooth' : 'auto' }); });
+    rail.querySelector('.otp-top').addEventListener('click', e => { e.preventDefault(); if (slides) show(0, 'all'); else scrollTo({ top: 0, behavior: glide() }); });
     const mark = otpMark = id => {
       const k = subs.findIndex(u => u.dataset.id === id);
       links.forEach(a => { const j = subs.findIndex(u => u.dataset.id === a.dataset.u); a.classList.toggle('on', j === k); a.classList.toggle('done', k >= 0 && j < k); });
@@ -932,8 +934,8 @@
     const s = e.target.closest('summary'), b = e.target.closest('.odi'), a = e.target.closest('a');
     if (s) { const d = s.parentNode, n = +d.dataset.ch; if (d.open) navState.open.delete(n); else navState.open.add(n); return; }
     if (a && (e.metaKey || e.ctrlKey || e.shiftKey)) return;   // opens in a new tab: nothing changes here
-    if (b) { const u = units.find(x => x.dataset.id === b.dataset.u); if (u) { setTopBars(); u.scrollIntoView({ behavior: motion() ? 'smooth' : 'auto' }); } }
-    if (a && a.classList.contains('cur')) { e.preventDefault(); scrollTo({ top: 0, behavior: motion() ? 'smooth' : 'auto' }); }
+    if (b) { const u = units.find(x => x.dataset.id === b.dataset.u); if (u) { setTopBars(); u.scrollIntoView({ behavior: glide(u) }); } }
+    if (a && a.classList.contains('cur')) { e.preventDefault(); scrollTo({ top: 0, behavior: glide() }); }
     if ((a || b) && !navDocked()) openSideNav(false);
   });
   $('snSearch').addEventListener('input', () => renderSideNav());
@@ -1079,7 +1081,15 @@
     while (lo < hi) { const mid = lo + 4 * Math.ceil((hi - lo) / 8); put(mid); if (over(u)) hi = mid - 4; else lo = mid; }
     if (+u.dataset.fit !== lo) put(lo);
   }
-  function onSlide(u) { unitInsts(u).forEach(i => { try { (i.onSlide || i.redraw).call(i, u); } catch (e) { /* ignore */ } }); }
+  // A slide that builds up in steps says where it is, in its footer in front of the page number: "Step 2 of 5".
+  // An attribute drawn by CSS, so the code that rewrites the footer and the printed pages never see it.
+  function stepMark(u) {
+    const f = u.querySelector(':scope > .slidefoot > span:last-child');
+    if (!f) return;
+    const fs = stepsOn(u) ? frags(u) : [], k = fs.filter(x => x.classList.contains('shown')).length;
+    if (slides && fs.length > 1) f.dataset.step = k ? `Step ${k} of ${fs.length}` : `${fs.length} steps`; else delete f.dataset.step;
+  }
+  function onSlide(u) { stepMark(u); unitInsts(u).forEach(i => { try { (i.onSlide || i.redraw).call(i, u); } catch (e) { /* ignore */ } }); }
   function next() {
     if (!slides) return;
     const hid = frags(units[cur]).filter(f => !f.classList.contains('shown'));
@@ -2093,7 +2103,7 @@
       box.querySelectorAll('.rs-chip').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
       apply();
     });
-    box.querySelectorAll('.rs-toc [data-go]').forEach(b => b.onclick = () => { const t = $(b.dataset.go); if (t) t.scrollIntoView({ behavior: GD.reducedMotion() ? 'auto' : 'smooth', block: 'start' }); });
+    box.querySelectorAll('.rs-toc [data-go]').forEach(b => b.onclick = () => { const t = $(b.dataset.go); if (t) t.scrollIntoView({ behavior: glide(t), block: 'start' }); });
     box.dataset.built = '1';
     apply();
   }
@@ -2282,7 +2292,7 @@
       };
       go(40);
     };
-    const toLab = () => window.scrollTo({ top: mnt.getBoundingClientRect().top + scrollY - 62, behavior: PG.reduced() ? 'auto' : 'smooth' });
+    const toLab = () => window.scrollTo({ top: mnt.getBoundingClientRect().top + scrollY - 62, behavior: glide(mnt) });
     const focusLab = () => { const b = playMount && playMount.el.querySelector('.pg-run button'); if (b) b.focus({ preventScroll: true }); };
     about.classList.add('tu-after');   // the older texts fold away under the tutorial
     foldAbout(about);
@@ -2488,7 +2498,7 @@
   function hopTo(u) {
     const h = hop = { u, sec, until: performance.now() + 1200, y: -1 }, y0 = scrollY;
     const go = behavior => { if (u) u.scrollIntoView({ behavior }); else window.scrollTo({ top: 0, behavior }); };
-    setTopBars(); go(motion() ? 'smooth' : 'instant'); syncPill();
+    setTopBars(); go(glide(u)); syncPill();
     setTimeout(() => { if (hop === h && scrollY === y0) go('instant'); }, 500);   // where smooth scrolling does not run
     setTimeout(() => { if (hop !== h || h.sec !== sec || slides) return; h.y = scrollY; if (otpMark) otpMark(u ? u.dataset.id : null); }, 1100);
   }
