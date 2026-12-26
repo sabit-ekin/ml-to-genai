@@ -334,7 +334,7 @@
       if (id === 'u1') return two(a.key === 'adam' ? a.m : a.v);
       if (id === 'u2') return two(a.u);
       if (id === 'r1') return a.key === 'newton' ? [`λ₁  ${F(a.eig[0], 3)}`, `λ₂  ${F(a.eig[1], 3)}`] : two(a.key === 'adam' ? a.v : a.s);
-      if (id === 'r2') return a.key === 'newton' ? [`λ  ${F(a.lam, 3)}`, `min eig. ${F(a.minEig, 3)}`] : a.key === 'adam' || a.key === 'adagrad' || a.key === 'rmsprop' ? two(a.r) : [`η  ${+a.lr.toPrecision(3)}`, 'every coordinate'];
+      if (id === 'r2') return a.key === 'newton' ? [`λ  ${F(a.lam, 3)}`, `min eig. ${F(a.minEig, 3)}`] : a.key === 'adam' || a.key === 'adagrad' || a.key === 'rmsprop' ? two(a.r) : [`η  ${+a.lr.toPrecision(3)}`, 'both x and y'];
       return ['', ''];
     }
     // the update as two lanes, direction u on top and rate r below, that meet at the step: same layout for every optimizer
