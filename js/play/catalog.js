@@ -49,6 +49,14 @@
       f.forEach(([g, c], i) => (o += dot(108, Y(g(28 / 24)), 4.4, c, 3 + i)));
       return B('blue', o + tx(12, 16, 'f(z)', 12, v('slate'), 'font-weight="700"'));
     },
+    loss: () => {
+      const f = [[r => r * r, 'blue'], [r => Math.abs(r), 'orange'], [r => (Math.abs(r) < 1 ? r * r / 2 : Math.abs(r) - 0.5), 'green']], X = r => 80 + 24 * r, Y = l => 82 - 17 * l, pts = g => { const p = []; for (let r = -3.1; r <= 3.1; r += 0.1) { const y = Y(g(r)); if (y > 5) p.push([X(r), y]); } return p; };
+      let o = `<rect x="76" y="0" width="8" height="96" fill="${v('teal')}" fill-opacity=".22"/><path d="M4 82H156" stroke="${v('slate')}" stroke-opacity=".55" fill="none"/>`;
+      f.forEach(([g, c]) => (o += draw(pd(pts(g)), c, 3.4)));
+      o += `<path d="M${X(2)} 6V82" stroke="${v('slate')}" stroke-width="1.4" stroke-dasharray="3 3" fill="none"/>`;
+      f.forEach(([g, c], i) => (o += dot(X(2), Y(g(2)), 4.4, c, 3 + i)));
+      return B('gold', o + tx(126, 93, 'error', 11, v('slate'), 'font-weight="700"'));
+    },
     optimize: () => {
       let o = '';
       [50, 40, 31, 23, 15, 8].forEach(r => (o += `<ellipse cx="110" cy="56" rx="${r * 1.6}" ry="${r}" fill="${v('teal')}" fill-opacity=".1" stroke="${v('teal')}" stroke-opacity=".45"/>`));
@@ -522,6 +530,13 @@
       notes: ['6.3', '6.2', '6.4', '7.4', '7.5'],
       thumb: TH.activation() },
 
+    { slug: 'loss', ready: true, topic: 'deep', title: 'Loss function lab',
+      tagline: 'See what a mistake costs, and how the loss decides what a model learns.',
+      blurb: 'Compare eleven loss functions for numbers and for classes: drag one prediction and read its cost and its slope. Then let each loss choose its own line or its own boundary on the same points, see which points pay the most, and drag one of them to find out who follows an outlier. Eleven ready-made scenarios show the mean against the median, a price range, sure mistakes, tiny gradients, safety margins, wrong labels, rare classes and label smoothing.',
+      methods: ['squared error', 'absolute error', 'Huber loss', 'log-cosh loss', 'quantile (pinball) loss', 'cross-entropy (log loss)', 'hinge loss', 'focal loss', 'label smoothing', '0-1 loss', 'class weights', 'outliers', 'gradient of the loss'],
+      notes: ['6.4', '4.1', '4.3', '4.4', '4.10'],
+      thumb: TH.loss() },
+
     { slug: 'classify', ready: true, topic: 'supervised', title: 'Classifier studio', uses: ['data', 'classify-views'],
       tagline: 'Compare ten classifiers on the same points and see why each one decides.',
       blurb: 'Draw two or three classes, or bring your own table, then compare ten classifiers on the same points. Click any point or any place on the plane and the Inspector shows exactly why the model decided as it did; five explain modes add a block diagram of each method, the evidence behind a prediction, a step-by-step replay, a map of the methods, a two-method showdown and a guessing game.',
@@ -703,6 +718,6 @@
   ];
   // labs with a tutorial under them (js/play/<slug>-tutorial.js, laid out by tutorial.js): listed here once it is finished and
   // passes tools/check_tutorials.py
-  const TUTORIALS = ['cluster', 'classify', 'optimize', 'neural', 'activation', 'dimred', 'rl', 'search', 'generative', 'cnn', 'language', 'attention', 'gpt', 'regression', 'bayes', 'pinn', 'explain', 'calibrate', 'evaluate', 'privacy', 'rag', 'sequence', 'agents', 'fairness', 'graph', 'vaegan', 'federated'];
+  const TUTORIALS = ['cluster', 'classify', 'optimize', 'neural', 'activation', 'loss', 'dimred', 'rl', 'search', 'generative', 'cnn', 'language', 'attention', 'gpt', 'regression', 'bayes', 'pinn', 'explain', 'calibrate', 'evaluate', 'privacy', 'rag', 'sequence', 'agents', 'fairness', 'graph', 'vaegan', 'federated'];
   window.PG_CATALOG.forEach(c => (c.tutorial = TUTORIALS.includes(c.slug)));
 })();
