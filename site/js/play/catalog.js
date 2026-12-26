@@ -579,7 +579,7 @@
 
     { slug: 'gpt', ready: true, topic: 'language', title: 'Inside a GPT',
       tagline: 'Follow your prompt through a real pretrained transformer in your browser.',
-      blurb: 'Type a prompt and follow it through a real, pretrained generative pre-trained transformer (GPT) that runs in your browser: tokens, embeddings, every attention head, the multilayer perceptron, the residual stream and the next-token probabilities. Click anything to see its numbers. Four modes add a guided tour, a block diagram of one transformer block, why the model chose this token, and a game: guess the next token.',
+      blurb: 'Type a prompt and follow it through a real, pretrained generative pre-trained transformer (GPT) that runs in your browser: tokens, embeddings, every attention head, the multilayer perceptron, the residual stream and the next-token probabilities. Click anything to see its numbers. Seven ready-made scenarios compare versions of one idea, such as a rare word, the temperature or a text that repeats itself. Four modes add a guided tour, a block diagram of one transformer block, why the model chose this token, and a game: guess the next token.',
       methods: ['byte-pair encoding', 'token and position embeddings', 'layer norm', 'queries, keys and values', 'causal multi-head attention', 'multilayer perceptron', 'residual stream', 'logits and softmax', 'temperature, top-k and top-p'],
       notes: ['11.1', '11.2', '11.3', '11.5', '11.9', '11.12'],
       thumb: TH.gpt() },

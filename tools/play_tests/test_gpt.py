@@ -426,3 +426,113 @@ out = {{ids: f.ids, R: P.map(i => {{ const z = A.logitsAt(f, i), tt = A.topToken
                 close(sum(parts) + b @ e, z[t] - z[rv], 1e-9, f"NumPy: the shares add up to the logit gap ({key})")
                 close(a["total"], a["gap"], 1e-9, f"JS: the shares add up to the logit gap ({key})")
                 close(a["gap"], z[t] - z[rv], 1e-9, "the gap is the model's own logit difference")
+
+
+# ---------- chances, repeated runs and the ready-made scenarios (what each text claims, on the shipped weights) ----------
+def scen(js, key, extra="{}"):
+    """Every version of a scenario: its settings, prompt ids, token texts and result (with the text it writes, if it writes)."""
+    return js(LOAD + f"""const s = A.scenario({json.dumps(key)}); out = {{}};
+s.variants.forEach((v, i) => {{ const o = A.scenarioSet(s, i), ids = tk.encode(o.pr), txt = s.N ? A.generate(m, ids, s.N, {{temperature: o.t, topK: o.k, topP: o.tp}}, o.seed) : ids;
+  out[v.key] = Object.assign({{o, ids, str: ids.map(t => tk.strs[t]), r: A.scenarioResult(m, s, o, txt)}}, ({extra})); }});""")
+
+
+def test_chances_and_perplexity_match_numpy(js):
+    for pr in ["The model learns the weights from the training data.", "data. the training weights from the learns model The", "We compare"]:   # (one token alone has no perplexity)
+        r = js(LOAD + f"const f = A.forward(m, tk.encode({json.dumps(pr)})); out = Object.assign({{ids: Array.from(f.ids)}}, A.chances(f));")
+        z = np_parts(r["ids"])[0]["logits"]
+        p = [softmax(z[i])[t] for i, t in enumerate(r["ids"][1:])]
+        assert r["p"][0] is None, "nothing stands before the first token"
+        close(r["p"][1:], p, 1e-9, "the chance of every token before it is read")
+        assert abs(r["perplexity"] / np.exp(-np.mean(np.log(p))) - 1) < 1e-9, "perplexity = e^(average surprise)"
+
+
+def test_repeated_runs_match_python(js):
+    rng = np.random.default_rng(2)
+    L = [rng.integers(0, 3, size=n).tolist() for n in (0, 3, 4, 20, 60)] + [[1, 2, 3, 4, 9, 1, 2, 3, 4]]
+    r = js(f"out = {json.dumps(L)}.map(q => [A.repeatMarks(q), A.repeated(q, 2)]);")
+    for q, (marks, share) in zip(L, r):
+        runs = [tuple(q[i - 3:i + 1]) if i >= 3 else None for i in range(len(q))]
+        ref = [w is not None and w in runs[:i] for i, w in enumerate(runs)]
+        assert marks == ref, "a token is marked when it ends a run of four seen before"
+        assert abs(share - (np.mean(ref[2:]) if len(q) > 2 else 0)) < 1e-12, "share from a position on"
+    assert r[-1][0] == [False] * 8 + [True]
+
+
+def test_scenario_pieces(js):
+    r = scen(js, "pieces")
+    assert [r[k]["r"]["n"] for k in ("word", "rare", "caps", "digits")] == [1, 4, 7, 4]
+    assert "".join(r["digits"]["str"][-4:]).strip() == "2048" or r["digits"]["str"][-4:] == [" 2", "0", "4", "8"], "one token per digit"
+    assert not set(r["word"]["r"]["word"]) & set(r["caps"]["r"]["word"]), "capitals share no token with the small word"
+    assert all(len(s.strip()) == 1 for s in r["caps"]["str"][-7:]), "a chain of single letters"
+
+
+def test_scenario_context(js):
+    r = scen(js, "context")
+    assert len({r[k]["ids"][-1] for k in r}) == 1 and r["one"]["str"][-1] == " and", "all prompts end with the same token"
+    assert r["weak"]["r"]["p"] < 0.10, "no token gets 10%"
+    assert 0.75 < r["one"]["r"]["p"] < 0.85, "about 8 of 10"
+    assert r["list"]["r"]["p"] > 0.9
+    top = js(LOAD + f"out = [{r['one']['r']['id']}, {r['list']['r']['id']}].map(t => tk.strs[t]);")
+    assert top == [" rec", " values"], "the start of “recall”, and the third of the list"
+
+
+def test_scenario_heads(js):
+    r = scen(js, "heads")
+    assert r["prev"]["r"]["share"] > 0.6 and r["wide"]["r"]["share"] < 0.2
+    H = np.array(r["prev"]["r"]["heads"])
+    ref = [[np.mean(np.diagonal(a, -1)) for a in B["att"]] for B in np_parts(r["prev"]["ids"])[0]["blocks"]]
+    close(H, ref, 1e-9, "the average share of the token before, for all 16 heads")
+    assert (np.argwhere(H > 0.5)[:, 0] == 0).all(), "every head that mostly reads the token before is in block 1"
+    assert r["prev"]["r"]["share"] == H[0, 0] and r["wide"]["r"]["share"] == H[3, 2]
+
+
+def test_scenario_temperature(js):
+    r = scen(js, "temp")
+    z = np_parts(r["one"]["ids"])[0]["logits"][-1]
+    for k, T in (("cold", 0.3), ("one", 1), ("hot", 2)):
+        p = np_dist(z, T, 0, 1)
+        o = np_order(z)
+        assert [t for t, _ in r[k]["r"]["top"]] == o[:3], "the order never changes"
+        close([q for _, q in r[k]["r"]["top"]], p[o[:3]], 1e-9, f"probabilities at T={T}")
+        close(r[k]["r"]["rest"], 1 - p[o[:3]].sum(), 1e-9, "all the others")
+    assert r["cold"]["r"]["p"] > 0.85, "the favorite takes almost everything"
+    assert r["one"]["r"]["top"][1][1] > 0.2 and r["one"]["r"]["top"][2][1] < 0.12, "two favorites at T = 1"
+    assert r["hot"]["r"]["rest"] > 0.75, "unlikely tokens win most of the draws at T = 2"
+    p = np.sort(np_dist(z, 2, 0, 1))[::-1]
+    assert (np.cumsum(p) < 0.95).sum() > 200, "hundreds of tokens share them"
+
+
+def test_scenario_cuts(js):
+    r = scen(js, "cuts")
+    assert [r[k]["r"]["kept"] for k in ("openk", "openp", "surek", "surep")] == [5, 132, 5, 1]
+    for k in r:
+        o = r[k]["o"]
+        f = np_dist(np_parts(r[k]["ids"])[0]["logits"][-1], o["t"], o["k"], o["tp"])
+        assert int((f > 0).sum()) == r[k]["r"]["kept"], f"kept tokens ({k})"
+    p = softmax(np_parts(r["surep"]["ids"])[0]["logits"][-1])
+    assert p.max() > 0.9 and np.sort(p)[-5:-2].max() < 0.01, "one token fits; the others make no sense"
+
+
+def test_scenario_loops(js):
+    r = js(LOAD + """const s = A.scenario('loop'); out = {};
+s.variants.forEach((v, i) => { const o = A.scenarioSet(s, i), p = tk.encode(o.pr); out[v.key] = [5, 1, 2, 3, 4].map(q => { const g = A.generate(m, p, s.N, {temperature: o.t, topK: o.k, topP: o.tp}, q); return [A.scenarioResult(m, s, o, g).share, g.slice(p.length).map(t => tk.strs[t]).join('')]; }); });""")
+    import glob, re
+    known = set()
+    for f in glob.glob(os.path.join(ROOT, "site", "lectures", "ch*", "*.html")):
+        known |= set(re.findall(r"[a-z]+", open(f, encoding="utf-8").read().lower()))
+    odd = {k: [np.mean([w not in known for w in re.findall(r"[a-z]{4,}", t.lower())[:-1] or ["the"]]) for _, t in r[k]] for k in r}   # the last word may be cut off
+    assert min(q[0] for q in r["greedy"]) > 0.5, "greedy: more than half is repeated, whatever the seed"
+    assert max(q[0] for q in r["hot"]) == 0, "no loops at T = 2"
+    assert max(q[0] for q in r["fix"]) < 0.1, "hardly any loops"
+    assert min(odd["hot"]) > 0.15 and np.mean(odd["hot"]) > 0.3, f"many made-up words at T = 2: {odd['hot']}"
+    assert np.mean(odd["fix"]) < 0.05, f"real words with the fix: {odd['fix']}"
+
+
+def test_scenario_surprise(js):
+    r = scen(js, "surprise")
+    P = {k: r[k]["r"]["perplexity"] for k in r}
+    assert P["known"] < 15 and P["mixed"] > 10 * P["known"] and P["other"] > 10 * P["known"]
+    words = lambda k: sorted("".join(r[k]["str"]).replace(".", " ").split())
+    assert words("known") == words("mixed"), "the same words"
+    assert np.mean([p >= 0.02 for p in r["known"]["r"]["p"][1:]]) > 0.5, "most tokens are no surprise"
+    assert np.mean([p < 0.02 for p in r["mixed"]["r"]["p"][1:]]) > 0.5, "the mixed text turns red"

@@ -18,6 +18,8 @@
     'Overfitting means that the model',
     'The learning rate is'
   ];
+  // the prompts of the scenarios are ready-made too: they can be picked from the list, and a link may name them by number
+  A.SCENARIOS.forEach((s, k) => s.variants.forEach((v, i) => { const t = A.scenarioSet(s, i).pr; if (!PRESETS.includes(t)) PRESETS.push(t); }));
   const TOPK = [0, 1, 2, 3, 5, 10, 20, 40, 100];
   const PAL = ['blue', 'teal', 'orange', 'purple', 'gold', 'green', 'slate'];
   const headCol = (C, h) => [C.blue, C.orange, C.teal, C.purple][h % 4];
@@ -82,6 +84,12 @@
         + '.gp-pr{display:flex;flex-direction:column;gap:.25em;font:600 .82em var(--ui)}.gp-pr textarea{width:100%;box-sizing:border-box;height:5.4em;resize:none;font:500 1.02em/1.35 var(--read);padding:.35em .45em;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)}'
         + '.gp-bs{display:flex;flex-wrap:wrap;gap:.18em;margin:.1em 0}.gp-bs code{font:600 .82em var(--mono);padding:.08em .3em;border-radius:4px;background:var(--surface);border:1px solid var(--line);white-space:pre}.gp-bs code.nw{border-color:var(--p-teal);background:color-mix(in srgb,var(--p-teal) 18%,var(--surface))}'
         + '.gp-bar{display:inline-block;height:.62em;background:var(--c);border-radius:2px;vertical-align:middle;margin-right:.35em}.gp-hi{color:var(--c);font-weight:700}.gp-cc .btn{padding:.38em .6em;font-size:.8em}.gp-warn{border-left:3px solid var(--p-gold);padding-left:.5em}'
+        // the versions of a scenario side by side (Inspector)
+        + '.gp-cmp{border:1px solid var(--line);border-left:4px solid var(--c);border-radius:7px;padding:.4em .55em .45em;margin:0 0 .5em}.gp-cmp.on{background:color-mix(in srgb,var(--c) 10%,var(--surface));border-color:var(--c)}.gp-cmp>b{display:block;font:600 .92em var(--ui);margin-bottom:.25em}'
+        + '.gp-ct{display:flex;flex-wrap:wrap;gap:.2em}.gp-ct code{--c:var(--p-blue);font:600 .84em/1.2 var(--mono);padding:.14em .3em;border-radius:5px;white-space:pre;color:var(--ink);background:color-mix(in srgb,var(--c) 24%,var(--surface));border:1px solid color-mix(in srgb,var(--c) 65%,transparent)}'
+        + '.gp-cl{display:grid;grid-template-columns:8.6em minmax(0,1fr) 3em;gap:.4em;align-items:center;font-size:.86em;line-height:1.5}.gp-cl span{white-space:pre;overflow:hidden;text-overflow:ellipsis}.gp-cl i{display:block;height:.75em;border-radius:3px;background:linear-gradient(90deg,var(--k) var(--w),var(--sunk) 0)}.gp-cl em{font:600 .95em var(--mono);text-align:right}.gp-ct+.gp-cl{margin-top:.35em}'
+        + '.gp-cx{min-height:7.2em;font-size:.92em;line-height:1.45;overflow-wrap:anywhere}.gp-cx mark{background:color-mix(in srgb,var(--p-rose) 32%,transparent);color:inherit;border-radius:2px}'
+        + '.gp-gh{margin:.6em 0 .3em}.gp-gr{display:grid;grid-template-columns:4.2em repeat(4,minmax(0,1fr));gap:.4em;align-items:center;font-size:.82em}.gp-gr span{color:var(--ink-2)}.gp-gr b{font:600 1em/1.9 var(--mono);text-align:center;border-radius:5px;background:color-mix(in srgb,var(--p-blue) var(--a),var(--surface));outline-offset:1px}'
         + '@media (max-width:760px){.pg-stage.gp-stage{grid-template-columns:minmax(0,1fr);grid-template-rows:6.6em 150vw 104vw 66vw;grid-template-areas:"strip" "flow" "att" "bars"}.pg-stage.gp-stage .pg-cv{min-height:0}'
         + '.pg-stage.gp-stage.gp-tourm{grid-template-rows:6.6em auto 150vw 104vw 66vw;grid-template-areas:"strip" "tour" "flow" "att" "bars"}.gp-tour{flex-wrap:wrap}.gp-cap{flex-basis:100%}'
         + '.pg-stage.gp-stage.gp-panm{grid-template-rows:6.6em auto;grid-template-areas:"strip" "panel"}.gp-gw{min-height:27em}.pg-verdict.gp-v{height:8.6em}.gp-line{flex-wrap:wrap;white-space:normal}.gp-line.gp-tg{height:7.2em}}';
@@ -100,17 +108,23 @@
   });
 
   function mount(L, api, m, ui) {
-    const P = api.params || {}, cfg = m.cfg, tk = m.tokenizer, info = m.info || {}, grow = ui.grow, modeBar = ui.modeBar;
+    let P = api.params || {};
+    // a scenario in the link: its settings, then what the link changes on top
+    const S0 = P.sn ? A.scenario(P.sn) : null, v0 = S0 ? Math.max(0, S0.variants.findIndex(v => v.key === P.sv)) : -1;
+    if (S0) { const o = A.scenarioSet(S0, v0); P = Object.assign(o, { pre: PRESETS.indexOf(o.pr) }, P); }
+    const cfg = m.cfg, tk = m.tokenizer, info = m.info || {}, grow = ui.grow, modeBar = ui.modeBar;
     const pre0 = Math.max(0, Math.min(PRESETS.length - 1, Math.floor(+P.pre) || 0));
     const clamp = (v, a, b, d) => (isFinite(+v) && v !== '' && v != null ? Math.max(a, Math.min(b, +v)) : d);
     const st = {
-      prompt: PRESETS[pre0], temp: clamp(P.t, 0, 2, 0.8), k: TOPK.includes(+P.k) ? +P.k : 40, p: clamp(P.tp, 0.05, 1, 0.95),
+      prompt: PRESETS[pre0], chip: P.ch === 'p' ? 'p' : '', scn: S0 ? S0.key : null, sv: v0, temp: clamp(P.t, 0, 2, 0.8), k: TOPK.includes(+P.k) ? +P.k : 40, p: clamp(P.tp, 0.05, 1, 0.95),
       l: Math.floor(clamp(P.l, 1, cfg.L, 1)) - 1, h: Math.floor(clamp(P.h, 1, cfg.H, 1)) - 1, view: P.v === 'text' ? 'text' : 'heat',
       seed: Math.floor(clamp(P.seed, 1, 9999, 1)),
       // the explain mode, the Tour's stage (−1: not started), the guess and the score, the token Why this token explains, the clicked box
       mx: ui.mx, rev: -1, guess: null, score: [0, 0], tgt: null, box: null
     };
     let ids = [], nPrompt = 0, focus = -1, f = null, dist = null, rng = PGM.rng(st.seed), passMs = 0, inRun = false, genLeft = 0;
+    // scenarios: the bar, the text each version has written (version → token ids), the results by version, the running comparison
+    let scBar = null, runs = {}, cmpT = 0; const scRes = {}, curS = () => (st.scn ? A.scenario(st.scn) : null);
     const hits = { flow: [], att: [], bars: [] };
 
     /* ---------- stage ---------- */
@@ -162,14 +176,14 @@
         if (genLeft <= 0 || full()) { inRun = false; return false; }
         return true;
       },
-      reset: () => { inRun = false; setPrompt(true); },
+      reset: () => { inRun = false; const s = curS(); if (s && s.N) delete runs[st.sv]; setPrompt(true); },
       draw: () => { if (dirty) { dirty = false; changed(); } },
       toEnd: () => { const t0 = performance.now(); let k = 0; while (f && k < GEN_N && !full() && performance.now() - t0 < 1500) { addToken(pickNext(false)); k++; } inRun = false; },
       done: () => changed(true),
       visible: () => !!strip.offsetParent   // the token strip shows in every mode (the model picture does not)
     });
     const bGreedy = PG.ui.buttons(gN, [
-      { label: 'Greedy', title: 'Add the single most likely token (temperature 0)', onClick: () => { if (!f || full()) return; runner.stop(); addToken(pickNext(true)); changed(true); } }
+      { label: 'Greedy', title: 'Add the single most likely token (temperature 0)', onClick: () => { if (!f || full()) return; runner.stop(); addToken(pickNext(true), st.temp > 0); changed(true); } }
     ]);
     const met = PG.ui.metrics(gN, ['Tokens', 'Model sees', 'Entropy', 'Pass']);
     const genNote = PG.ui.note(gN, 'Generate writes ' + GEN_N + ' tokens one at a time; each token is drawn from the distribution in the bars. Reset goes back to the prompt.');
@@ -179,6 +193,7 @@
     const segL = PG.ui.seg(gV, { label: 'Block', value: String(st.l + 1), options: Array.from({ length: cfg.L }, (_, k) => [String(k + 1), String(k + 1)]), onChange: v => { st.l = +v - 1; st.box = null; save(); draw(); if (st.mx === 'block') { insp.pin(null); renderPanel(); } insp.refresh(); } });
     const segH = PG.ui.seg(gV, { label: 'Head', value: String(st.h + 1), options: Array.from({ length: cfg.H }, (_, k) => [String(k + 1), String(k + 1)]), onChange: v => { st.h = +v - 1; save(); draw(); insp.refresh(); } });
     const segView = PG.ui.seg(gV, { label: 'Attention picture', value: st.view, options: [['heat', 'Heat map'], ['text', 'Text and arcs']], onChange: v => { st.view = v; save(); draw(); } });
+    const segChip = PG.ui.seg(gV, { label: 'Under each token', value: st.chip, options: [['', 'Its number'], ['p', 'Its chance']], onChange: v => { st.chip = v; save(); buildStrip(); metrics(); insp.refresh(); } });
     PG.ui.note(gV, 'Click a token chip to follow it through the model. Arrow keys on the model picture move along the tokens (left, right) and the blocks (up, down).');
     const gC = PG.ui.group(L.rail, 'Explain', { cls: 'gp-cc' });
     PG.ui.buttons(gC, [['pipeline', 'The whole pipeline'], ['bpe', 'Tokens (BPE)'], ['attention', 'Attention'], ['mlp', 'MLP'], ['residual', 'Residual stream'], ['sampling', 'Sampling']].map(([k, t]) => ({ label: t, onClick: () => insp.toggle({ kind: 'concept', id: k }) })));
@@ -187,10 +202,103 @@
     const full = () => ids.length - nPrompt >= MAXGEN;
     const winStart = () => Math.max(0, ids.length - cfg.T);
     function save() {
+      matchScen();
       // a typed prompt is not put in the link (it can be long or private): the button says so (Codex review, Dec 2026)
-      const own = PRESETS.indexOf(st.prompt) < 0;
+      const own = PRESETS.indexOf(st.prompt) < 0, s = curS(), cur = curSet(), base = s ? A.scenarioSet(s, Math.max(0, st.sv)) : Object.assign({}, A.SCN_DEF, { pr: PRESETS[0] });
       if (api.share) api.share(own ? 'Copy settings link' : null, own ? 'The link keeps the settings and the mode. Your typed prompt is not in it: it stays in this browser.' : '');
-      api.save({ pre: PRESETS.indexOf(st.prompt) > 0 ? PRESETS.indexOf(st.prompt) : '', t: st.temp === 0.8 ? '' : st.temp, k: st.k === 40 ? '' : st.k, tp: st.p === 0.95 ? '' : st.p, l: st.l ? st.l + 1 : '', h: st.h ? st.h + 1 : '', v: st.view === 'text' ? 'text' : '', seed: st.seed === 1 ? '' : st.seed, mx: st.mx === 'classic' ? '' : st.mx }); }
+      const o = { sn: s ? s.key : '', sv: s && st.sv >= 0 ? s.variants[st.sv].key : '', pre: own || st.prompt === base.pr ? '' : PRESETS.indexOf(st.prompt), mx: st.mx === 'classic' ? '' : st.mx };
+      ['t', 'k', 'tp', 'l', 'h', 'v', 'ch', 'seed'].forEach(k => { o[k] = cur[k] === base[k] ? '' : k === 'ch' ? cur.ch || 'n' : cur[k]; });   // only what differs from the start or from the scenario
+      api.save(o); paintScen();
+    }
+
+    /* ---------- scenarios (their settings, claims and results: gpt-algo.js) ---------- */
+    const curSet = () => ({ pr: st.prompt, t: st.temp, k: st.k, tp: st.p, l: st.l + 1, h: st.h + 1, v: st.view, ch: st.chip, seed: st.seed });
+    function buildScen() {
+      scBar = PG.scenarios(L.stage.parentNode, {
+        list: A.SCENARIOS, state: () => ({ key: st.scn, v: st.sv }), pick: applyScen, leave: leaveScen, onCompare: compareAll,
+        compare: s => (s.N ? `Write ${s.N} tokens with every version, with the same random numbers, and show the texts side by side` : ''),
+        free: ['Every setting is yours, and you can type your own prompt. Or pick a scenario: it sets up a prompt and the settings for one idea, with two to four versions to compare.', 'Changing a setting later never breaks anything: click the scenario again to get it back.'],
+        changed: 'You changed a setting. Compare with the versions above, or click one to go back to it.'
+      });
+    }
+    // which version do the settings match now? Another prompt ends the scenario
+    function matchScen() {
+      const s = curS(); if (!s) return;
+      const cur = curSet(), ok = i => { const o = A.scenarioSet(s, i); return s.keys.every(k => o[k] === cur[k]); };
+      if (!s.variants.some((_, i) => A.scenarioSet(s, i).pr === st.prompt)) { stopCompare(); st.scn = null; st.sv = -1; runs = {}; return; }
+      if (st.sv < 0 || !ok(st.sv)) st.sv = s.variants.findIndex((_, i) => ok(i));
+    }
+    // the numbers of a version: fixed ones are computed once, a written text is judged anew when it grows
+    function scResult(s, i) {
+      if (s.N) return runs[i] ? A.scenarioResult(m, s, A.scenarioSet(s, i), runs[i]) : null;
+      const k = s.key + i;
+      if (!scRes[k]) { const o = A.scenarioSet(s, i); scRes[k] = A.scenarioResult(m, s, o, tk.encode(o.pr)); }
+      return scRes[k];
+    }
+    const word = id => tk.strs[id].trim() || '·', pc0 = p => (p > 0 && p < 0.01 ? '<1' : p > 0.99 && p < 1 ? '>99' : Math.round(100 * p)) + '%';
+    function scSmall(s, i) {
+      const r = scResult(s, i); if (!r) return 'not written yet';
+      if (s.res === 'pieces') return r.n + (r.n === 1 ? ' token' : ' tokens');
+      if (s.res === 'perp') return 'perplexity ' + Math.round(r.perplexity);
+      if (s.res === 'prev') return pc0(r.share) + ' on previous';
+      if (s.res === 'kept') return r.kept + ' kept';
+      if (s.res === 'loop') { const n = runs[i].length - r.n; return n < s.N ? `${n} of ${s.N} tokens` : pc0(r.share) + ' repeated'; }
+      return `“${word(r.id)}” ${pc0(r.p)}`;
+    }
+    function paintScen() { const s = curS(); if (!scBar) return; scBar.paint(); if (s) scBar.results(i => scSmall(s, i)); }
+    function stopCompare() { if (cmpT) { clearTimeout(cmpT); cmpT = 0; scBar.busy(''); } }
+    function leaveScen() { stopCompare(); runner.stop(); st.scn = null; st.sv = -1; runs = {}; save(); insp.refresh(); }
+    function applyScen(key, vi) {
+      const s = A.scenario(key); if (!s) return;
+      runner.stop(); stopCompare();
+      const o = A.scenarioSet(s, vi), same = st.scn === key, put = k => !same || s.keys.includes(k);   // what is not part of the comparison stays as the reader set it
+      if (!same) { runs = {}; st.seed = o.seed; st.chip = o.ch; }
+      if (put('t')) st.temp = o.t; if (put('k')) st.k = o.k; if (put('tp')) st.p = o.tp;
+      if (put('l')) st.l = o.l - 1; if (put('h')) st.h = o.h - 1;
+      Object.assign(st, { prompt: o.pr, scn: key, sv: vi, box: null, tgt: null }); prEl.value = o.pr;
+      sT.set(st.temp, true); sK.set(st.k, true); sP.set(st.p, true); segL.set(String(st.l + 1), true); segH.set(String(st.h + 1), true); segChip.set(st.chip, true);
+      if (insp.pinned) insp.pin(null);   // the Inspector compares the versions
+      setPrompt(false, runs[vi]);
+    }
+    // write the same number of tokens with every version, one version at a time so that the page stays alive
+    function compareAll() {
+      const s = curS(); if (!s || !s.N || cmpT) return;
+      runner.stop(); if (st.sv < 0) applyScen(s.key, 0);
+      runs = {}; scBar.busy('Writing…');
+      let i = 0;
+      const go = () => {
+        const o = A.scenarioSet(s, i);
+        runs[i] = A.generate(m, tk.encode(o.pr), s.N, { temperature: o.t, topK: o.k, topP: o.tp }, st.seed);
+        if (i === st.sv) setPrompt(true, runs[i]);
+        paintScen(); insp.refresh(); i++;
+        if (i < s.variants.length) cmpT = setTimeout(go, 30); else { cmpT = 1; stopCompare(); insp.pin(null); }
+      };
+      cmpT = setTimeout(go, 30);
+    }
+    // the versions side by side, in the Inspector while nothing is selected
+    function scenCard() {
+      const s = curS(), RS = s.variants.map((_, i) => scResult(s, i)), code = (id, c, extra) => `<code style="--c:var(--p-${c})"${extra || ''}>${esc(show(tk.strs[id]))}</code>`;
+      const line = (t, p, c, note) => `<div class="gp-cl"><span>${t}</span><i style="--w:${(100 * Math.min(1, p)).toFixed(1)}%;--k:var(--p-${c})"></i><em>${note}</em></div>`;
+      const inner = (r, i) => {
+        if (s.res === 'pieces') return `<div class="gp-ct">${r.word.map(id => code(id, chipColor(id))).join('')}</div>`;
+        if (s.res === 'perp') return `<div class="gp-ct">${r.ids.map((id, j) => code(id, chanceColor(r.p[j]),` title="${r.p[j] == null ? 'the first token has nothing before it' : 'chance ' + pct(r.p[j])}"`)).join('')}</div>` + line('perplexity', r.perplexity / 250, PG.SCN_COL[i], Math.round(r.perplexity));
+        if (s.res === 'prev') return line('previous token', r.share, PG.SCN_COL[i], pc0(r.share)) + line('all other tokens', 1 - r.share, 'slate', pc0(1 - r.share));
+        if (s.res === 'loop') {
+          if (!r) return '<div class="gp-cx"><span class="gp-sl">Nothing written yet.</span></div>';
+          const mk = A.repeatMarks(runs[i]);
+          return `<div class="gp-cx">${runs[i].slice(0, r.n + s.N).map((id, j) => { const t = esc(tk.strs[id]); return j < r.n ? `<b>${t}</b>` : mk[j] ? `<mark>${t}</mark>` : t; }).join('')}…</div>`;
+        }
+        return r.top.map(([id, p]) => line(esc(show(tk.strs[id])), p, PG.SCN_COL[i], p ? pc0(p) : 'cut')).join('') + line(s.res === 'kept' ? `${Math.max(0, r.kept - 3)} other tokens kept` : 'all other tokens', r.rest < 1e-9 ? 0 : r.rest, 'slate', pc0(r.rest < 1e-9 ? 0 : r.rest));
+      };
+      const foot = { pieces: 'The pieces of the last word. A dot stands for the space before a word.', top: 'The three likeliest next tokens after each prompt.', prev: 'Average share over all tokens of the text.', topt: 'The same three tokens at three temperatures, and what is left for all the others.', kept: 'The three likeliest tokens after the cuts, and the rest that was kept.', loop: 'Bold: the prompt. Marked: a token that ends a run of four tokens which came before.', perp: 'Green: the token had a chance of 20% or more. Yellow: 2 to 20%. Red: less than 2%, a surprise.' }[s.res];
+      return { kicker: 'Scenario · the versions side by side', color: PG.col()[s.color], title: esc(s.name),
+        body: s.variants.map((v, i) => `<div class="gp-cmp${i === st.sv ? ' on' : ''}" style="--c:var(--p-${PG.SCN_COL[i]})"><b>${esc(v.name)}</b>${inner(RS[i], i)}</div>`).join('') + (s.res === 'prev' ? headGrid(s, RS[0].heads) : ''), foot };
+    }
+    // the share of the previous token in all 16 heads; the heads of the versions are outlined
+    function headGrid(s, H) {
+      const at = (l, h) => s.variants.findIndex((_, i) => { const o = A.scenarioSet(s, i); return o.l === l + 1 && o.h === h + 1; });
+      return `<p class="gp-gh">Share on the previous token, all ${cfg.L * cfg.H} heads:</p><div class="gp-gr"><span></span>${H[0].map((_, h) => `<span>head ${h + 1}</span>`).join('')}${H.map((r, l) => `<span>block ${l + 1}</span>` + r.map((p, h) => { const v = at(l, h); return `<b style="--a:${(8 + 72 * p).toFixed(0)}%${v >= 0 ? `;outline:3px solid var(--p-${PG.SCN_COL[v]})` : ''}">${pc0(p)}</b>`; }).join('')).join('')}</div>`;
+    }
     function compute() {
       const w = ids.slice(winStart());
       const t0 = performance.now();
@@ -211,19 +319,28 @@
       return A.sample(d, rng);
     }
     let dirty = false;
-    function addToken(id) { stopTour(); ids.push(id); focus = -1; compute(); buildStrip(true); dirty = true; }
-    function setPrompt(keepRun) {
+    // clean: every token so far was written with the settings of the marked version, so the text counts as this version's
+    let clean = true;
+    function addToken(id, byHand) {
+      stopTour(); ids.push(id); focus = -1; compute(); buildStrip(true); dirty = true;
+      const s = curS();
+      if (byHand || st.sv < 0) clean = false;
+      if (s && s.N && clean) runs[st.sv] = ids.slice();
+    }
+    // got: a text that this prompt already has (written before by a version of a scenario)
+    function setPrompt(keepRun, got) {
       if (!keepRun) runner.stop();
       stopTour();
       // a trailing space would be a lone space token the model rarely saw before a word: the next token brings its own space
       const text = st.prompt.replace(/[ \t\r\n\f\v]+$/, '');
-      ids = tk.encode(text); nPrompt = ids.length; focus = -1; rng = PGM.rng(st.seed); inRun = false;
+      ids = tk.encode(text); nPrompt = ids.length; focus = -1; rng = PGM.rng(st.seed); inRun = false; clean = true;
+      if (got) { ids = got.slice(); for (let k = nPrompt; k < ids.length; k++) rng(); }
       preSel.set(String(Math.max(0, PRESETS.indexOf(st.prompt))), true);
       compute(); buildStrip(true); save(); changed(true);
     }
     let lastRef = 0, refT = 0;
     function changed(force) {
-      draw(); metrics(); renderPanel(); paintTour();
+      draw(); metrics(); renderPanel(); paintTour(); paintScen();
       const now = performance.now();
       clearTimeout(refT);
       if (force || !runner.playing() || now - lastRef > 600) { lastRef = now; insp.refresh(); }
@@ -234,7 +351,7 @@
       met.set(String(ids.length), n + ' / ' + cfg.T, dist ? F(A.entropy(dist.final), 2) + ' nats' : '–', f ? passMs.toFixed(0) + ' ms' : '–');
       const gen = ids.length - nPrompt;
       prNote.innerHTML = !ids.length ? 'Type something: the model needs at least one token.'
-        : `${nPrompt} token${nPrompt === 1 ? '' : 's'} in the prompt${gen ? `, ${gen} written by the model (dashed)` : ''}. ${ids.length > cfg.T ? `The model sees only the last ${cfg.T}; older tokens are faded.` : `The model sees up to ${cfg.T} tokens.`}`;
+        : `${nPrompt} token${nPrompt === 1 ? '' : 's'} in the prompt${gen ? `, ${gen} written by the model (dashed)` : ''}. ${ids.length > cfg.T ? `The model sees only the last ${cfg.T}; older tokens are faded.` : `The model sees up to ${cfg.T} tokens.`}${perp ? ` Perplexity of this text: <b>${F(perp, perp < 100 ? 1 : 0)}</b>.` : ''}`;
       runner.info(inRun ? `${GEN_N - genLeft} / ${GEN_N}` : full() ? `${MAXGEN} tokens written: Reset` : '');
     }
     function setFocus(i, pin) {
@@ -246,11 +363,17 @@
 
     /* ---------- token strip: no scrolling; it shows the chips that fit, with "‹ n earlier" and "n later ›" ---------- */
     function chipColor(id) { return id === 0 ? 'rose' : PAL[id % PAL.length]; }
+    function chanceColor(p) { return p == null ? 'slate' : p >= 0.195 ? 'green' : p >= 0.015 ? 'gold' : 'rose'; }   // 20% and 2%, as the rounded number on the chip shows them
+    let perp = 0;   // the perplexity of the text the model sees, while the chips show chances
     let stripFrom = -1, stripRange = [0, 0];   // stripFrom: the first chip shown (−1: show the newest); stripRange: [first, end) shown
     function buildStrip(toEnd) {
       const ws = winStart();
       if (toEnd) stripFrom = -1;
-      strip.innerHTML = ids.length ? '<button type="button" class="gp-more" data-more="-1" hidden></button>' + ids.map((id, k) => `<button type="button" class="gp-chip${id === 0 ? ' unk' : ''}${k >= nPrompt ? ' gen' : ''}${k < ws ? ' out' : ''}" data-k="${k}" style="--c:var(--p-${chipColor(id)})" title="token ${id}${k < ws ? ' (outside the window)' : ', position ' + (k - ws)}">${esc(show(tk.strs[id]))}<small>${id}</small></button>`).join('') + '<button type="button" class="gp-more" data-more="1" hidden></button>'
+      const ch = st.chip && f ? A.chances(f) : null; perp = ch ? ch.perplexity : 0;   // the chance the model gave each token before reading it
+      strip.innerHTML = ids.length ? '<button type="button" class="gp-more" data-more="-1" hidden></button>' + ids.map((id, k) => {
+        const p = ch && k > ws ? ch.p[k - ws] : null, note = !ch ? id : p == null ? '–' : pc0(p);
+        return `<button type="button" class="gp-chip${id === 0 ? ' unk' : ''}${k >= nPrompt ? ' gen' : ''}${k < ws ? ' out' : ''}" data-k="${k}" style="--c:var(--p-${ch ? chanceColor(p) : chipColor(id)})" title="token ${id}${k < ws ? ' (outside the window)' : ', position ' + (k - ws)}${p == null ? '' : ', chance before reading it: ' + pct(p)}">${esc(show(tk.strs[id]))}<small>${note}</small></button>`;
+      }).join('') + '<button type="button" class="gp-more" data-more="1" hidden></button>'
         : '<span class="gp-sl">No tokens yet: type a prompt.</span>';
       fitStrip(); paintStrip();
     }
@@ -334,7 +457,7 @@
       const on = isActive(sel);
       rr(ctx, r.x, r.y, r.w, r.h, 6); ctx.fillStyle = PG.rgba(col, on ? 0.26 : 0.1); ctx.fill();
       ctx.strokeStyle = col; ctx.lineWidth = on ? 2.4 : 1.2; ctx.stroke();
-      if (label) PG.text(ctx, fitStr(ctx, label, r.w - 8, 10.5), r.x + 5, r.y + 8, { C, size: 10.5, bold: true, color: col });
+      if (label) PG.text(ctx, Array.isArray(label) ? fitAlt(ctx, label, r.w - 8, 11) : fitStr(ctx, label, r.w - 8, 11), r.x + 5, r.y + 8, { C, size: 11, bold: true, color: col });
       hits.flow.push({ x: r.x, y: r.y, w: r.w, h: r.h, sel });
     }
     // every head's attention matrix as an n x n image, rebuilt when the forward pass or the theme changes
@@ -361,17 +484,18 @@
       hits.flow = [];
       if (!f) { empty(ctx, C, w, h, 'Type a prompt to see the model work.'); return; }
       ctx.fillStyle = C.surface; ctx.fillRect(0, 0, w, h);
-      const i = focus, NL = cfg.L, top = 24, rows = NL + 2, rh = (h - top - 4) / rows, rx = 15, xR = w - 44, x0 = 30, cw = xR - x0 - 4;
+      // one row per block, and 0.7 of a row each for the embeddings above and the output below
+      const i = focus, NL = cfg.L, top = 24, E0 = 0.7, rh = (h - top - 20) / (NL + 2 * E0), rx = 15, xR = w - 52, x0 = 30, cw = xR - x0 - 4, blockY = l => top + (E0 + l) * rh, laneH = (rh - 24) / 2;
       PG.text(ctx, fitStr(ctx, `The model at token ${i}: “${tokStr(i)}”`, w - 16, 12), 8, 11, { C, bold: true, size: 12 });
       const res = A.explainResidual(f, i), mxN = Math.max(...res.map(s => s.norm));
       // the residual stream: a river down the left edge, its width the length of the vector at that depth
       const plus = [], thumbs = headThumbs(C);
-      const yEmb = top + rh * 0.62;
+      const yEmb = top + rh * E0 - 9;
       for (let l = 0; l < NL; l++) {
-        const yb = top + (1 + l) * rh, lh = (rh - 18) / 2;
-        plus.push({ y: yb + 16 + lh + 1, l, part: 'att' }, { y: yb + 16 + 2 * lh + 4, l, part: 'mlp' });
+        const yb = blockY(l), lh = laneH;
+        plus.push({ y: yb + 18 + lh + 1, l, part: 'att' }, { y: yb + 18 + 2 * lh + 4, l, part: 'mlp' });
       }
-      const yOut = top + (NL + 1) * rh + rh * 0.45;
+      const yOut = blockY(NL) + rh * E0 * 0.5;
       let yPrev = yEmb;
       res.forEach((s, k) => {
         const y1 = k === 0 ? yEmb : plus[k - 1].y;
@@ -381,26 +505,26 @@
       ctx.strokeStyle = PG.rgba(C.slate, 0.55); ctx.lineWidth = 2 + 9 * res[res.length - 1].norm / mxN; ctx.beginPath(); ctx.moveTo(rx, yPrev); ctx.lineTo(rx, yOut); ctx.stroke();
 
       // embeddings
-      const er = { y: top + 2, h: rh * 0.62 - 4 }, ew = (cw - 28) / 3;
+      const er = { y: top + 2, h: rh * E0 - 17 }, ew = (cw - 28) / 3;
       const eTok = Array.from(f.E.subarray(i * f.d, (i + 1) * f.d)), ePos = Array.from(f.P.subarray(i * f.d, (i + 1) * f.d)), eX = res[0].vec;
-      [['token embedding', eTok, C.blue, 'tok'], ['position ' + i, ePos, C.gold, 'pos'], ['sum x⁰', eX, C.slate, 'sum']].forEach(([lab, v, col, part], k) => {
+      [[['token embedding', 'token vector', 'token'], eTok, C.blue, 'tok'], ['position ' + i, ePos, C.gold, 'pos'], ['sum x⁰', eX, C.slate, 'sum']].forEach(([lab, v, col, part], k) => {
         const r = { x: x0 + k * (ew + 14), y: er.y, w: ew, h: er.h }, sel = { kind: 'emb', id: 'emb:' + part, part };
         box(ctx, C, r, lab, col, sel);
         tile(ctx, C, r.x + 5, r.y + 16, r.w - 10, Math.max(6, r.h - 21), v, 4);
         if (k < 2) PG.text(ctx, k ? '=' : '+', r.x + ew + 7, r.y + r.h / 2, { C, align: 'center', bold: true, size: 14, color: C.ink2 });
       });
       ctx.strokeStyle = C.slate; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x0 + 2 * (ew + 14) + ew / 2, er.y + er.h); ctx.lineTo(x0 + 2 * (ew + 14) + ew / 2, yEmb + 3); ctx.lineTo(rx + 6, yEmb + 3); ctx.stroke();
-      PG.text(ctx, '‖x‖ ' + F(res[0].norm, 1), w - 3, yEmb, { C, size: 9.5, color: C.ink2, align: 'right' });
+      PG.text(ctx, '‖x‖ ' + F(res[0].norm, 1), w - 3, yEmb, { C, size: 11, color: C.ink2, align: 'right' });
 
       // blocks
       for (let l = 0; l < NL; l++) {
-        const yb = top + (1 + l) * rh, lh = (rh - 18) / 2, Lr = f.layers[l], cur = l === st.l;
+        const yb = blockY(l), lh = laneH, Lr = f.layers[l], cur = l === st.l;
         if (cur) { ctx.fillStyle = PG.rgba(C.blue, C.dark ? 0.1 : 0.05); rr(ctx, x0 - 4, yb + 1, cw + 8, rh - 2, 8); ctx.fill(); }
         const bsel = { kind: 'block', id: 'block' + l, l };
-        PG.text(ctx, `Block ${l + 1}`, x0, yb + 8, { C, bold: true, size: 11, color: cur ? C.blue : C.ink2 });
+        PG.text(ctx, `Block ${l + 1}`, x0, yb + 9, { C, bold: true, size: 11.5, color: cur ? C.blue : C.ink2 });
         hits.flow.push({ x: x0, y: yb, w: 60, h: 16, sel: bsel, block: l });
         const lanes = [
-          { y: yb + 16, part: 'att' }, { y: yb + 16 + lh + 3, part: 'mlp' }
+          { y: yb + 18, part: 'att' }, { y: yb + 18 + lh + 3, part: 'mlp' }
         ];
         lanes.forEach(({ y, part }, k) => {
           const lnW = Math.min(64, cw * 0.2), ln = { x: x0 + 8, y, w: lnW, h: lh - 2 }, sub = { x: ln.x + lnW + 12, y, w: cw - lnW - 26, h: lh - 2 };
@@ -435,27 +559,28 @@
           ctx.beginPath(); ctx.arc(rx, pl.y, 6.5, 0, 2 * Math.PI); ctx.fillStyle = on ? C.slate : C.surface; ctx.fill(); ctx.strokeStyle = C.slate; ctx.lineWidth = 1.6; ctx.stroke();
           ctx.beginPath(); ctx.moveTo(rx - 3.5, pl.y); ctx.lineTo(rx + 3.5, pl.y); ctx.moveTo(rx, pl.y - 3.5); ctx.lineTo(rx, pl.y + 3.5); ctx.strokeStyle = on ? C.surface : C.slate; ctx.lineWidth = 1.6; ctx.stroke();
           hits.flow.push({ x: rx - 9, y: pl.y - 9, w: 18, h: 18, sel: psel });
-          PG.text(ctx, '‖x‖ ' + F(res[1 + 2 * l + k].norm, 1), w - 3, pl.y, { C, size: 9.5, color: C.ink2, align: 'right' });
+          PG.text(ctx, '‖x‖ ' + F(res[1 + 2 * l + k].norm, 1), w - 3, pl.y, { C, size: 11, color: C.ink2, align: 'right' });
         });
       }
 
       // output: final layer norm, logits, the most likely next token
-      const yo = top + (NL + 1) * rh + 4, oh = rh * 0.62 - 6, lnW = Math.min(64, cw * 0.2);
+      const yo = blockY(NL) + 5, oh = rh * E0 - 8, lnW = Math.min(64, cw * 0.2);
       ctx.strokeStyle = C.ink2; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(rx, yOut); ctx.lineTo(x0 + 8, yOut); ctx.stroke();
       const lnr = { x: x0 + 8, y: yo, w: lnW, h: oh }, lgr = { x: lnr.x + lnW + 12, y: yo, w: cw - lnW - 26, h: oh };
-      box(ctx, C, lnr, 'LN final', C.green, { kind: 'ln', id: 'ln:lnf', site: 'lnf', l: -1 });
+      box(ctx, C, lnr, fitAlt(ctx, ['LN final', 'LN'], lnr.w - 8, 11), C.green, { kind: 'ln', id: 'ln:lnf', site: 'lnf', l: -1 });
       tile(ctx, C, lnr.x + 4, lnr.y + 15, lnr.w - 8, Math.max(5, lnr.h - 19), Array.from(f.lnf.Y.subarray(i * f.d, (i + 1) * f.d)), 4);
       PG.arrow(ctx, lnr.x + lnW, yo + oh / 2, lgr.x - 1, yo + oh / 2, { color: C.ink2, lw: 1.1, head: 5 });
-      const top3 = dist.order.slice(0, 3);
+      const top3 = dist.order.slice(0, lgr.w < 210 ? 2 : 3);                    // two boxes where three would cut the words
       box(ctx, C, lgr, `Logits (${cfg.V}) → softmax`, C.orange, { kind: 'logit', id: 'logit:top', top: true });
-      const bw = (lgr.w - 12) / 3;
+      const bw = (lgr.w - 12) / top3.length;
       top3.forEach((id, k) => {
         const p = dist.final[id], bx = lgr.x + 6 + k * bw, by = lgr.y + 15, bh = Math.max(8, lgr.h - 19);
+        ctx.save(); rr(ctx, bx, by, bw - 4, bh, 4); ctx.clip();
         ctx.fillStyle = PG.rgba(C.orange, 0.18); ctx.fillRect(bx, by, bw - 4, bh);
-        ctx.fillStyle = PG.rgba(C.orange, 0.55); ctx.fillRect(bx, by, (bw - 4) * p, bh);
-        PG.text(ctx, fitStr(ctx, show(tk.strs[id]) + ' ' + pct(p), bw - 8, 10, true), bx + 3, by + bh / 2, { C, size: 10, mono: true });
+        ctx.fillStyle = PG.rgba(C.orange, 0.55); ctx.fillRect(bx, by, (bw - 4) * p, bh); ctx.restore();
+        PG.text(ctx, fitStr(ctx, show(tk.strs[id]) + ' ' + pc0(p), bw - 8, 11, true), bx + 3, by + bh / 2, { C, size: 11, mono: true });
       });
-      PG.text(ctx, 'width of the grey stream = ‖x‖', w - 6, h - 6, { C, size: 9.5, color: C.ink2, align: 'right', base: 'bottom' });
+      PG.text(ctx, fitAlt(ctx, ['‖x‖: length of the vector = width of the grey line', 'width of the grey line = ‖x‖'], w - 16, 11), w - 6, h - 5, { C, size: 11, color: C.ink2, align: 'right', base: 'bottom' });
       // Tour: the stages not reached yet are faded
       if (st.mx === 'tour' && st.rev >= 0) {
         ctx.fillStyle = PG.rgba(C.surface, 0.74);
@@ -472,31 +597,38 @@
       ctx.fillStyle = C.surface; ctx.fillRect(0, 0, w, h);
       const l = st.l, hh = st.h, hc = headCol(C, hh), n = f.n, a = f.layers[l].att[hh], i = focus, hs = A.headStats(f)[l][hh];
       PG.text(ctx, `Block ${l + 1} · head ${hh + 1}`, 8, 11, { C, bold: true, size: 12, color: hc });
-      PG.text(ctx, fitStr(ctx, headLabel(hs), w - 120, 10.5), w - 8, 11, { C, size: 10.5, color: C.ink2, align: 'right' });
+      PG.text(ctx, fitAlt(ctx, headLabel(hs), w - 120, 11), w - 8, 11, { C, size: 11, color: C.ink2, align: 'right' });
       hits.att.push({ x: 0, y: 0, w: 110, h: 20, sel: { kind: 'head', id: `head:${l}:${hh}`, l, h: hh } });
       // q, k, v of the selected token in this head
       const dk = f.dk, o = hh * dk, qy = 24, qw = (w - 16 - 2 * 8) / 3;
       [['q', f.layers[l].Q, hc], ['k', f.layers[l].K, C.slate], ['v', f.layers[l].V, C.teal]].forEach(([nm, M, col], k) => {
         const x = 8 + k * (qw + 8), sel = { kind: 'qkv', id: 'qkv:' + nm, which: nm }, on = isActive(sel);
-        PG.text(ctx, nm + '_' + i, x, qy + 7, { C, size: 10.5, bold: true, color: col, mono: true });
-        tile(ctx, C, x + 26, qy, qw - 26, 14, Array.from(M.subarray(i * f.d + o, i * f.d + o + dk)), 2);
-        if (on) { ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.strokeRect(x + 25, qy - 1, qw - 24, 16); }
+        PG.text(ctx, nm + '_' + i, x, qy + 7, { C, size: 11, bold: true, color: col, mono: true });
+        tile(ctx, C, x + 33, qy, qw - 33, 14, Array.from(M.subarray(i * f.d + o, i * f.d + o + dk)), 2);
+        if (on) { ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.strokeRect(x + 32, qy - 1, qw - 31, 16); }
         hits.att.push({ x, y: qy - 2, w: qw, h: 18, sel });
       });
-      const y0 = qy + 24;
-      if (st.view === 'text') { drawAttText(ctx, C, w, h, y0, a, n, i, hc, l, hh); return; }
-      const lab = n <= 24 ? Math.min(58, w * 0.18) : 0, s = Math.max(40, Math.min(w - lab - 14, h - y0 - 20)), cs = s / n, x0 = lab + (w - lab - s) / 2;
+      if (st.view === 'text') { drawAttText(ctx, C, w, h, qy + 24, a, n, i, hc, l, hh); return; }
+      // both axes carry the position; the rows also the token, the columns when a cell is wide enough
+      const y0 = qy + 40, sOf = lb => Math.max(40, Math.min(w - lb - 14, h - y0 - 20)), named = sOf(76) / n >= 11, lab = named ? Math.min(76, w * 0.22) : 24;
+      const s = sOf(lab), cs = s / n, x0 = lab + (w - lab - s) / 2, every = cs >= 15 ? 1 : cs * 5 >= 18 ? 5 : 10, wide = cs >= 34;
       const hv = insp.active(), hcell = hv && hv.kind === 'cell' && hv.l === l && hv.h === hh ? hv : null;
+      const gap = cs >= 14 ? 1 : 0, rad = cs >= 9 ? Math.min(5, cs * 0.16) : 0, cell = (x, y) => { if (rad) { rr(ctx, x + gap, y + gap, cs - 2 * gap, cs - 2 * gap, rad); ctx.fill(); } else ctx.fillRect(x, y, cs + 0.3, cs + 0.3); };
       for (let q = 0; q < n; q++) for (let j = 0; j < n; j++) {
-        const x = x0 + j * cs, y = y0 + q * cs;
-        if (j > q) { ctx.fillStyle = C.sunk; ctx.fillRect(x, y, cs + 0.3, cs + 0.3); continue; }
-        ctx.fillStyle = PG.mix(C.surface, hc, Math.pow(a[q * n + j], 0.6)); ctx.fillRect(x, y, cs + 0.3, cs + 0.3);
+        const x = x0 + j * cs, y = y0 + q * cs, p = a[q * n + j], t = Math.pow(p, 0.6);
+        ctx.fillStyle = j > q ? C.sunk : PG.mix(C.surface, hc, 0.05 + 0.95 * t); cell(x, y);
+        if (cs >= 26 && j <= q) PG.text(ctx, String(Math.round(100 * p)), x + cs / 2, y + cs / 2 + 0.5, { C, size: Math.min(13, Math.max(11, cs * 0.32)), align: 'center', color: t > 0.6 ? C.surface : C.ink });
       }
-      ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.strokeRect(x0 + 0.5, y0 + 0.5, s - 1, s - 1);
-      ctx.strokeStyle = C.ink; ctx.lineWidth = 1.6; ctx.strokeRect(x0, y0 + i * cs, (i + 1) * cs, cs);
-      if (hcell && hcell.j <= hcell.i) { ctx.strokeStyle = C.ink; ctx.lineWidth = 2.2; ctx.strokeRect(x0 + hcell.j * cs - 1, y0 + hcell.i * cs - 1, cs + 2, cs + 2); }
-      if (lab) for (let q = 0; q < n; q++) PG.text(ctx, fitStr(ctx, tokStr(q), lab - 6, Math.min(11, cs * 0.8), true), x0 - 4, y0 + (q + 0.5) * cs, { C, size: Math.min(11, cs * 0.8), mono: true, align: 'right', color: q === i ? C.ink : C.ink2 });
-      PG.text(ctx, fitAlt(ctx, ['rows: queries (each token) · columns: keys it may look at · grey: masked future', 'rows: queries · columns: keys · grey: masked future', 'rows: queries · columns: keys'], w - 10, 9.5), w / 2, Math.min(h - 7, y0 + s + 11), { C, size: 9.5, color: C.ink2, align: 'center' });
+      if (!rad) { ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.strokeRect(x0 + 0.5, y0 + 0.5, s - 1, s - 1); }
+      ctx.strokeStyle = C.ink; ctx.lineWidth = 1.6; rr(ctx, x0, y0 + i * cs, (i + 1) * cs, cs, rad); ctx.stroke();
+      if (hcell && hcell.j <= hcell.i) { ctx.strokeStyle = C.ink; ctx.lineWidth = 2.4; rr(ctx, x0 + hcell.j * cs - 1, y0 + hcell.i * cs - 1, cs + 2, cs + 2, rad); ctx.stroke(); }
+      for (let q = 0; q < n; q++) {
+        const nm = tokStr(q), num = q % every === 0, color = q === i ? C.ink : C.ink2;
+        if (named || num) PG.text(ctx, named ? fitStr(ctx, wide ? nm : q + ' ' + nm, lab - 6, 11, true) : String(q), x0 - 4, y0 + (q + 0.5) * cs, { C, size: 11, mono: true, align: 'right', color });
+        if (wide || num) PG.text(ctx, wide ? fitStr(ctx, nm, cs - 2, 11, true) : String(q), x0 + (q + 0.5) * cs, y0 - 8, { C, size: 11, mono: true, align: 'center', color });
+      }
+      const pcs = cs >= 26 ? ' · numbers: %' : '';
+      PG.text(ctx, fitAlt(ctx, ['row: the token that looks · column: where it looks' + (pcs || ' · grey: the future, masked'), 'row: looks · column: is looked at' + pcs, 'row: looks · column: is looked at'], w - 10, 11), w / 2, Math.min(h - 7, y0 + s + 11), { C, size: 11, color: C.ink2, align: 'center' });
       hits.att.push({ x: x0, y: y0, w: s, h: s, grid: { x0, y0, cs, n } });
     }
     function drawAttText(ctx, C, w, h, y0, a, n, i, hc, l, hh) {
@@ -531,14 +663,14 @@
         ctx.strokeStyle = PG.rgba(hc, 0.35 + 0.65 * v); ctx.lineWidth = 1 + 5 * v;
         ctx.beginPath(); ctx.moveTo(xa, ya); ctx.quadraticCurveTo((xa + xb) / 2, Math.min(ya, yb) - lift, xb, yb); ctx.stroke();
       });
-      const ts = fitStr(ctx, show(tk.strs[f.ids[i]]), 90, 10, true);
-      PG.text(ctx, fitAlt(ctx, [`Tint: attention from “${ts}” (outlined) · arcs: its top keys`, `Tint: attention from “${ts}” · arcs: top keys`, 'Tint: attention weight'], w - 14, 10), 8, y0 + 6, { C, size: 10, color: C.ink2 });
+      const ts = fitStr(ctx, show(tk.strs[f.ids[i]]), 90, 11, true);
+      PG.text(ctx, fitAlt(ctx, [`Tint: attention from “${ts}” (outlined) · arcs: its top keys`, `Tint: attention from “${ts}” · arcs: top keys`, 'Tint: attention weight'], w - 14, 11), 8, y0 + 6, { C, size: 11, color: C.ink2 });
     }
     function headLabel(s) {
-      if (s.prev > 0.5) return `mostly the previous token (${pct(s.prev)})`;
-      if (s.first > 0.5) return `mostly the first token (${pct(s.first)})`;
-      if (s.self > 0.5) return `mostly itself (${pct(s.self)})`;
-      return `spread out (mean entropy ${F(s.entropy, 2)} nats)`;
+      if (s.prev > 0.5) return [`mostly the previous token (${pct(s.prev)})`, `previous token: ${pct(s.prev)}`];
+      if (s.first > 0.5) return [`mostly the first token (${pct(s.first)})`, `first token: ${pct(s.first)}`];
+      if (s.self > 0.5) return [`mostly itself (${pct(s.self)})`, `itself: ${pct(s.self)}`];
+      return [`spread out (mean entropy ${F(s.entropy, 2)} nats)`, `spread out (${F(s.entropy, 2)} nats)`];
     }
 
     /* ---------- next-token bars ---------- */
@@ -551,23 +683,29 @@
       const last = focus === f.n - 1, actual = !last ? f.ids[focus + 1] : -1;
       const head = last ? `Next token after “${tokStr(focus)}”` : `After token ${focus} (“${tokStr(focus)}”) the text goes on with “${show(tk.strs[actual])}”`;
       PG.text(ctx, fitStr(ctx, head, w - 16, 11.5), 8, 10, { C, bold: true, size: 11.5 });
-      const N = 10, top = 22, rh = (h - top - 14) / N, lw = Math.min(96, w * 0.3), bx = lw + 8, bw = w - bx - 62;
+      const N = 10, top = 21, foot = 32, rh = (h - top - foot) / N, lw = Math.min(96, w * 0.27), bx = lw + 8, bw = w - bx - 66;
       const list = dist.order.slice(0, N);
       if (actual >= 0 && !list.includes(actual)) list[N - 1] = actual;
-      const mx = Math.max(dist.probsT[list[0]], dist.final[list[0]], 1e-9);
+      // the axis ends at the first of these values that holds the largest bar, so the ticks are round numbers
+      const top1 = Math.max(dist.probsT[list[0]], dist.final[list[0]]), mx = [0.04, 0.1, 0.2, 0.4, 0.6, 0.8, 1].find(v => v >= top1 - 1e-9) || 1;
+      [0, 0.25, 0.5, 0.75, 1].forEach(t => {
+        const x = bx + bw * t; ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, top + N * rh + 2); ctx.stroke();
+        PG.text(ctx, +(100 * mx * t).toFixed(1) + '%', x, top + N * rh + 9, { C, size: 11, color: C.ink2, align: 'center' });
+      });
       list.forEach((id, r) => {
         const y = top + r * rh, kept = dist.kept[id], pT = dist.probsT[id], pf = dist.final[id], sel = { kind: 'logit', id: 'logit:' + id, tok: id }, on = isActive(sel);
         if (on) { ctx.fillStyle = PG.rgba(C.orange, 0.12); ctx.fillRect(0, y, w, rh); }
         PG.text(ctx, fitStr(ctx, show(tk.strs[id]), lw - 4, 11, true), lw, y + rh / 2, { C, size: 11, mono: true, align: 'right', color: kept ? C.ink : C.ink2, bold: id === actual });
-        const bh = Math.max(4, rh - 5);
-        ctx.strokeStyle = PG.rgba(C.ink2, 0.55); ctx.lineWidth = 1; ctx.setLineDash([3, 2]); ctx.strokeRect(bx + 0.5, y + 2.5, Math.max(1, bw * pT / mx), bh - 1); ctx.setLineDash([]);
-        if (kept) { ctx.fillStyle = C.orange; ctx.fillRect(bx, y + 2, bw * pf / mx, bh); }
+        const bh = Math.max(4, rh - 4), bar = p => { const bl = Math.max(1.5, bw * p / mx); rr(ctx, bx, y + 2, bl, bh, Math.min(3, bl / 2)); };
+        if (kept) { ctx.fillStyle = C.orange; bar(pf); ctx.fill(); }
+        if (!kept || bw * Math.abs(pf - pT) / mx > 1.5) { ctx.strokeStyle = kept ? C.ink : C.ink2; ctx.lineWidth = 1; ctx.setLineDash([3, 2]); bar(pT); ctx.stroke(); ctx.setLineDash([]); }
         const txt = kept ? pct(pf) : dist.greedy ? 'not the top' : !dist.keepK[id] ? 'cut: top-k' : 'cut: top-p';
-        PG.text(ctx, txt, Math.min(w - 4, bx + Math.max(bw * Math.max(pf, pT) / mx, 0) + 4), y + rh / 2, { C, size: 10, color: kept ? C.ink : C.ink2, mono: kept });
-        if (id === actual) PG.text(ctx, '◂ actual', w - 4, y + rh / 2, { C, size: 9.5, color: C.green, align: 'right', bold: true });
+        PG.text(ctx, txt, bx + bw * Math.max(pf, pT) / mx + 5, y + rh / 2, { C, size: 11, color: kept ? C.ink : C.ink2, mono: kept, halo: true });
+        if (id === actual) PG.text(ctx, '◂ actual', w - 4, y + rh / 2, { C, size: 11, color: C.green, align: 'right', bold: true, halo: true });
         hits.bars.push({ x: 0, y, w, h: rh, sel });
       });
-      PG.text(ctx, fitAlt(ctx, [`solid: after T, top-k and top-p (${dist.nKept} token${dist.nKept === 1 ? '' : 's'} kept) · dashed: softmax at T before the cuts`, `solid: after the cuts (${dist.nKept} kept) · dashed: before`, `${dist.nKept} kept`], w - 14, 9.5), 8, h - 5, { C, size: 9.5, color: C.ink2, base: 'bottom' });
+      const cutNow = dist.nKept < cfg.V;
+      PG.text(ctx, fitAlt(ctx, cutNow ? [`solid: after the cuts (${dist.nKept} token${dist.nKept === 1 ? '' : 's'} kept, rescaled) · dashed: before the cuts`, `solid: after the cuts (${dist.nKept} kept) · dashed: before`, `${dist.nKept} kept`] : [`probability at temperature ${F(st.temp, 2)}, no cuts: all ${cfg.V} tokens stay`, 'no cuts'], w - 14, 11), 8, h - 4, { C, size: 11, color: C.ink2, base: 'bottom' });
     }
 
     function draw() { const C = (curC = PG.col()); drawFlow(C); drawAtt(C); drawBars(C); }
@@ -877,7 +1015,7 @@
         rows.forEach(r => { const g = r[3] || r[0]; mx[g] = Math.max(mx[g] || 1e-9, ...r[1].map(Math.abs)); });
         rows.forEach(([lab, v, col, g], k) => {
           const mid = k * rh + rh / 2, bw = (w - lw - 6) / v.length, s = (rh / 2 - 2) / mx[g || lab];
-          PG.text(ctx, lab, 4, mid, { C, size: 10.5, color: C.ink2 });
+          PG.text(ctx, lab, 4, mid, { C, size: 11, color: C.ink2 });
           ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(lw, mid); ctx.lineTo(w - 4, mid); ctx.stroke();
           ctx.fillStyle = col;
           v.forEach((t, q) => { const hh = t * s; ctx.fillRect(lw + q * bw, hh > 0 ? mid - hh : mid, Math.max(0.8, bw - (bw > 2 ? 0.6 : 0)), Math.abs(hh)); });
@@ -914,7 +1052,7 @@
           (function drawN(n, d) {
             const x = X(n), y = Yd(n, d);
             if (n.left) [n.left, n.right].forEach(c => { ctx.strokeStyle = C.line; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x, y + 6); ctx.lineTo(X(c), Yd(c, d + 1) - 6); ctx.stroke(); drawN(c, d + 1); });
-            PG.text(ctx, show(n.str), x, y, { C, mono: true, size: 10.5, align: 'center', bold: !n.left ? false : true, color: n.left ? C.blue : C.ink2, halo: true });
+            PG.text(ctx, show(n.str), x, y, { C, mono: true, size: 11, align: 'center', bold: !n.left ? false : true, color: n.left ? C.blue : C.ink2, halo: true });
           })(tree, 0);
         },
         foot: 'The tree shows how the token was built from single characters, one learned merge at a time.'
@@ -1008,7 +1146,7 @@
       const o = Array.from(f.layers[s.l].heads.subarray(i * f.d + s.h * dk, i * f.d + (s.h + 1) * dk));
       return {
         kicker: `Block ${s.l + 1} · head ${s.h + 1}`, color: col,
-        title: `Where this head looks: ${headLabel(hs)}`,
+        title: `Where this head looks: ${headLabel(hs)[0]}`,
         body: `<p>On this prompt, averaged over ${n < 2 ? 'the tokens after the first (there are none yet)' : `the tokens 1 to ${n - 1}`}: how much attention a token gives to the token just before it, to itself and to the first token. Heads in the same block run side by side, each on its own ${dk}-number slice; different heads learn different habits. A previous-token head copies information one step forward, which later heads build on.</p>`,
         tex: [n < 2 ? R`\text{one token: it can only attend to itself, }\alpha_{0,0}=1` : R`\bar\alpha_{\text{prev}}=\frac1{${n - 1}}\sum_{i=1}^{${n - 1}}\alpha_{i,i-1}=${n3(hs.prev)}`, R`\mathbf o^{(${s.h + 1})}_{${i}}=\sum_{j\le ${i}}\alpha_{${i},j}\mathbf v_j,\quad\lVert\mathbf o^{(${s.h + 1})}_{${i}}\rVert=${n3(vnorm(o))}`],
         rows: [['previous token', pct(hs.prev)], ['itself', pct(hs.self)], ['first token', pct(hs.first)], ['mean row entropy', F(hs.entropy, 3) + ' nats']].concat(A.headStats(f)[s.l].map((t, h2) => [`head ${h2 + 1}: prev / self / first`, `${pct(t.prev)} / ${pct(t.self)} / ${pct(t.first)}`])),
@@ -1055,7 +1193,7 @@
           ctx.stroke();
           ctx.fillStyle = PG.rgba(C.orange, 0.45); xs.forEach(z => { ctx.beginPath(); ctx.arc(v.X(z), v.Y(A.gelu(z)), 2, 0, 2 * Math.PI); ctx.fill(); });
           e.top.forEach(t => { ctx.beginPath(); ctx.arc(v.X(t.pre), v.Y(t.act), 3.6, 0, 2 * Math.PI); ctx.strokeStyle = C.ink; ctx.lineWidth = 1.4; ctx.stroke(); });
-          PG.text(ctx, `GELU and the ${cfg.F} hidden units of this token (circled: top ${e.top.length})`, 8, 8, { C, size: 10, color: C.ink2 });
+          PG.text(ctx, `GELU and the ${cfg.F} hidden units of this token (circled: top ${e.top.length})`, 8, 8, { C, size: 11, color: C.ink2 });
         }
       };
     }
@@ -1078,9 +1216,9 @@
             ctx.fillStyle = PG.rgba(C.slate, 0.25); ctx.fillRect(x + 2, h - 14 - hN, bw - 4, hN);
             ctx.fillStyle = col; ctx.fillRect(x + bw * 0.3, h - 14 - hA, bw * 0.4, hA);
             if (q === k) { ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5; ctx.strokeRect(x + 1, h - 15 - hN, bw - 2, hN + 2); }
-            PG.text(ctx, q === 0 ? 'emb' : (t.part === 'att' ? 'A' : 'M') + (t.l + 1), x + bw / 2, h - 6, { C, size: 9.5, align: 'center', color: C.ink2 });
+            PG.text(ctx, q === 0 ? 'emb' : (t.part === 'att' ? 'A' : 'M') + (t.l + 1), x + bw / 2, h - 6, { C, size: 11, align: 'center', color: C.ink2 });
           });
-          PG.text(ctx, 'grey: ‖x‖ after each step · colored: ‖what the step added‖', 8, 8, { C, size: 10, color: C.ink2 });
+          PG.text(ctx, 'grey: ‖x‖ after each step · colored: ‖what the step added‖', 8, 8, { C, size: 11, color: C.ink2 });
         }
       };
     }
@@ -1106,7 +1244,7 @@
             ctx.strokeStyle = PG.rgba(C.ink2, 0.6); ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, h - 12 - hT, Math.max(1, bw - 1.5), hT);
             ctx.fillStyle = v === id ? C.ink : C.orange; ctx.fillRect(x, h - 12 - hF, Math.max(1, bw - 1.5), hF);
           });
-          PG.text(ctx, `the top ${N} tokens: outline at T, filled after the cuts (this token in ink)`, 8, 8, { C, size: 10, color: C.ink2 });
+          PG.text(ctx, `the top ${N} tokens: outline at T, filled after the cuts (this token in ink)`, 8, 8, { C, size: 11, color: C.ink2 });
         },
         foot: `‖LN_f(x)‖ = ${F(vnorm(x), 2)}, ‖e‖ = ${F(vnorm(e), 2)}, cosine = ${F(z[id] / (vnorm(x) * vnorm(e) || 1), 3)}.`
       };
@@ -1202,8 +1340,8 @@
           ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(10, Y(0)); ctx.lineTo(w - 10, Y(0)); ctx.stroke();
           ctx.strokeStyle = C.orange; ctx.lineWidth = 2; ctx.beginPath(); ps.forEach((p, q) => (q ? ctx.lineTo(X(q), Y(p)) : ctx.moveTo(X(q), Y(p)))); ctx.stroke();
           ps.forEach((p, q) => { ctx.beginPath(); ctx.arc(X(q), Y(p), q === s.k ? 4.5 : 2.6, 0, 2 * Math.PI); ctx.fillStyle = q === s.k ? C.ink : C.orange; ctx.fill(); });
-          lz.forEach((q, k) => PG.text(ctx, k ? (q.part === 'att' ? 'A' : 'M') + (q.l + 1) : 'emb', X(k), h - 7, { C, size: 9.5, align: 'center', color: k === s.k ? C.ink : C.ink2 }));
-          PG.text(ctx, `p(“${show(tk.strs[t])}”) after each step (A: attention, M: MLP)`, 8, 8, { C, size: 10, color: C.ink2 });
+          lz.forEach((q, k) => PG.text(ctx, k ? (q.part === 'att' ? 'A' : 'M') + (q.l + 1) : 'emb', X(k), h - 7, { C, size: 11, align: 'center', color: k === s.k ? C.ink : C.ink2 }));
+          PG.text(ctx, `p(“${show(tk.strs[t])}”) after each step (A: attention, M: MLP)`, 8, 8, { C, size: 11, color: C.ink2 });
         },
         foot: 'Click another row of the lens, or a bar of the shares, in the panel.'
       };
@@ -1255,6 +1393,7 @@
         if (f && st.mx === 'guess') return hidden() ? guessIdle() : logitCard({ top: true });
         if (f && st.mx === 'block') { const c = blockCard({ l: st.l }); c.foot = 'Click any box of the diagram for its math.'; return c; }
         if (f && st.mx === 'lens') return lensIdle();
+        if (f && st.scn) return scenCard();
         return conceptCard('pipeline');
       },
       explain: s => {
@@ -1280,17 +1419,22 @@
     }
 
     /* ---------- start ---------- */
+    buildScen();
     layoutMode();
     setPrompt();
     const offR = PG.onResize(L.stage, () => { fitStrip(); draw(); }), offT = PG.onTheme(() => { draw(); renderPanel(); insp.refresh(); });
     api.about(`<h2>How to use this lab</h2>
-<ul><li><b>Type a prompt</b> or pick one. The text is split into byte-pair encoding (BPE) tokens, the chips at the top, and a small GPT (generative pre-trained transformer) runs on them in your browser: ${cfg.L} transformer blocks, ${cfg.H} attention heads each, ${m.nParams.toLocaleString()} parameters.</li>
+<ul><li><b>Pick a scenario</b> in the bar above the lab. Each one is about one idea, and its two to four versions differ in one point. The number under a version is its result, and the Inspector compares all versions. Change a setting that belongs to the scenario, or type your own prompt, and you are back in <i>Free play</i>.</li>
+<li><b>Type a prompt</b> or pick one. The text is split into byte-pair encoding (BPE) tokens, the chips at the top, and a small GPT (generative pre-trained transformer) runs on them in your browser: ${cfg.L} transformer blocks, ${cfg.H} attention heads each, ${m.nParams.toLocaleString()} parameters.</li>
 <li><b>Follow one token.</b> Click a chip. The model picture on the left shows that token's vector at every step, as heat tiles (orange positive, blue negative): the token and position embeddings, then in each block a layer norm (LN), the attention with a thumbnail of every head, the add to the residual stream (⊕), a second LN, the multilayer perceptron (MLP), another add, and at the bottom the final LN and the logits. The grey band is the residual stream; its width is the length of the vector.</li>
 <li><b>Look at attention.</b> Click a head thumbnail (or use Block and Head) to show it on the right: each row of the heat map is one token's attention over the tokens before it. "Text and arcs" tints the prompt by how much the selected token looks at each earlier token.</li>
 <li><b>Generate.</b> The bars are the next-token probabilities. Move temperature, top-k and top-p and watch tokens get cut and the rest rescaled. Sample one adds one token drawn from the bars, Greedy adds the most likely one, Generate writes ${GEN_N} tokens in a row, Reset goes back to your prompt.</li>
+<li><b>See where the model is surprised.</b> Set <i>Under each token</i> to <i>Its chance</i>. Each chip then shows how likely the model found this token before it read it: green from 20%, yellow from 2%, red below. The perplexity of the whole text stands next to it.</li>
 <li><b>Inspect.</b> Hover anything to preview it in the Inspector; click to pin it. Every card shows the formula with this forward pass's numbers: a token's merges, an embedding, a layer norm's mean and variance, a query, key or value, an attention weight \\(\\alpha_{ij}\\) from \\(\\mathbf q_i\\cdot\\mathbf k_j/\\sqrt{d_k}\\), a head, the MLP's GELU units, the residual stream, a logit and its probability.</li></ul>
 <h2>Things to try</h2>
-<ul><li><b>Temperature 0 against 1.5.</b> Press Greedy a dozen times, then Reset, set the temperature to 1.5 and press Generate. Greedy text tends to loop; high temperature drifts into made-up words. Where in between does the text read best?</li>
+<ul><li><b>Three words in capitals.</b> Open the scenario “Words into tokens”, then type words of your own: a name, a long word, a word in another language. Which one costs the most tokens per letter?</li>
+<li><b>Hunt for surprises.</b> Open “Known and unknown” and write two sentences: one that the model finds easy and one that it finds hard. Can you get below perplexity 10?</li>
+<li><b>Temperature 0 against 1.5.</b> Press Greedy a dozen times, then Reset, set the temperature to 1.5 and press Generate. Greedy text tends to loop; high temperature drifts into made-up words. Where in between does the text read best?</li>
 <li><b>Top-p 0.5.</b> Set top-p to 0.5 and watch the bars: often only two or three tokens survive. Which prompts leave the model sure (one token kept) and which leave it unsure?</li>
 <li><b>Find the previous-token head.</b> Look at the head thumbnails of block 1 and click the one with a bright line just below the diagonal. Its card gives the share of attention each token gives to the token before it.</li>
 <li><b>A word the notes never use.</b> Type "My grandmother bakes" and click each chip: rare words fall apart into many small tokens. Then generate: the model drifts back to course vocabulary, because that is all it has read.</li>
@@ -1317,6 +1461,6 @@
 <li>nostalgebraist, <a href="https://www.lesswrong.com/posts/AcKRB8wDpdaN6v6ru/interpreting-gpt-the-logit-lens" target="_blank" rel="noopener">Interpreting GPT: the logit lens</a>, 2020.</li>
 <li>N. Elhage et al., <a href="https://transformer-circuits.pub/2021/framework/index.html" target="_blank" rel="noopener">A mathematical framework for transformer circuits</a>, Anthropic, 2021. Splitting a logit into shares.</li></ul>`);
 
-    return { setMode, destroy() { runner.destroy(); stopTour(); offR(); offT(); offFlow(); offAtt(); offBars(); insp.destroy(); cancelAnimationFrame(dsoon); clearTimeout(refT); clearTimeout(prT); } };
+    return { setMode, destroy() { stopCompare(); scBar.remove(); runner.destroy(); stopTour(); offR(); offT(); offFlow(); offAtt(); offBars(); insp.destroy(); cancelAnimationFrame(dsoon); clearTimeout(refT); clearTimeout(prT); } };
   }
 })();
