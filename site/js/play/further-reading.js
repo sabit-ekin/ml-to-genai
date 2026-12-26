@@ -37,6 +37,13 @@
       ['paper', 'Gaussian error linear units (GELUs)', 'D. Hendrycks, K. Gimpel, 2016', ax('1606.08415'), 'The short paper behind the function in most transformers.'],
       ['paper', 'Activation functions in deep learning: a comprehensive survey and benchmark', 'S. R. Dubey, S. K. Singh, B. B. Chaudhuri, Neurocomputing, 2022', ax('2109.14545'), 'Many more functions in one family tree, compared on images, text and speech.']
     ],
+    loss: [
+      ['web', 'Improving the way neural networks learn', 'M. Nielsen, Neural Networks and Deep Learning, 2015. Chapter 3', 'http://neuralnetworksanddeeplearning.com/chap3.html', 'Why squared error learns slowly from a sure mistake and cross-entropy does not, with small animations.'],
+      ['web', 'Linear classification: support vector machine and softmax', 'Stanford course CS231n, notes', 'https://cs231n.github.io/linear-classify/', 'Hinge loss and cross-entropy side by side, with worked numbers.'],
+      ['docs', 'Quantile regression', 'scikit-learn examples', 'https://scikit-learn.org/stable/auto_examples/linear_model/plot_quantile_regression.html', 'Low, middle and high lines on data with outliers, with the Python code.'],
+      ['paper', 'When does label smoothing help?', 'R. Müller, S. Kornblith, G. Hinton, NeurIPS 2019', ax('1906.02629'), 'What a softer target does inside a network, with clear pictures.'],
+      ['paper', 'A survey and taxonomy of loss functions in machine learning', 'L. Ciampiconi, A. Elwood, M. Leonardi, A. Mohamed, A. Rozza, 2023', ax('2301.05579'), '43 losses sorted by task. Good for looking one up.']
+    ],
     cluster: [
       ['web', 'Visualizing k-means clustering', 'N. Harris', 'https://www.naftaliharris.com/blog/visualizing-k-means-clustering/', 'Place the first centers yourself and step through the algorithm. A second page does the same for DBSCAN.'],
       ['book', 'An Introduction to Statistical Learning', `${JWHT}. Section 12.4`, ISL, 'k-means and hierarchical clustering with worked pictures, and advice on what to trust. Free online.'],
