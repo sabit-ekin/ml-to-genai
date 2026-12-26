@@ -456,7 +456,8 @@
   if (!document.getElementById('c1d-style')) {
     const st = document.createElement('style'); st.id = 'c1d-style';
     st.textContent = `
-.c1d-wrap { padding: .6em .7em .7em; display: grid; gap: .5em; grid-template-columns: minmax(0, 1fr); grid-template-areas: "tours" "map" "steps" "bar"; }
+/* notes and Atlas: the steps, the text and the buttons stand above the map, so they are in view when a path plays */
+.c1d-wrap { container: c1dw / inline-size; padding: .6em .7em .7em; display: grid; gap: .5em; grid-template-columns: minmax(0, 1fr); grid-template-areas: "tours" "steps" "bar" "map"; }
 .c1d-tours { grid-area: tours; } .c1d-mapwrap { grid-area: map; } .c1d-bar { grid-area: bar; }
 .c1d-steps { grid-area: steps; height: 2.1em; display: flex; align-items: center; gap: .5em; font: 600 .78em var(--ui); color: var(--ink-2); }
 .c1d-steps .cnt { flex: none; color: var(--ink); white-space: nowrap; }
@@ -525,12 +526,12 @@ html.slides .c1d-map { max-height: 31em; }
 .c1d-cap { font: 400 .88em/1.45 var(--ui); background: var(--sunk); border-radius: 8px; padding: .5em .75em; height: 10.6em; overflow-y: auto; }
 .c1d-cap .lks { list-style: none; margin: .25em 0 0; padding: 0; display: grid; gap: .2em; align-content: start; font: 400 .94em/1.4 var(--ui); }
 .c1d-bar { container-type: inline-size; position: relative; }
-@container (min-width: 60em) {   /* the full page: card on the left, buttons on the right */
-  html:not(.slides) .c1d-cap { margin-right: 15.6em; height: 11.8em; }
-  html:not(.slides) .c1d-bar .btns { position: absolute; right: 0; top: 0; width: 12.8em; display: grid; grid-template-columns: 1fr 1fr; }
-  html:not(.slides) .c1d-bar .btns .btn { justify-content: center; }
+@container (min-width: 46em) {   /* room for it: the buttons share the line of the steps, and the text takes the whole width under them */
+  html:not(.slides) .c1d-cap { height: 8.7em; }
+  html:not(.slides) .c1d-bar .btns { position: absolute; right: 0; bottom: calc(100% + .35em); flex-wrap: nowrap; }
 }
 @container (min-width: 46em) { .c1d-cap .cd { display: grid; grid-template-columns: 1fr 1.1fr; gap: .4em 1.1em; } .c1d-cap .cd .lks { margin-top: 0; } }
+@container c1dw (min-width: 46em) { html:not(.slides) .c1d-steps { height: 2.9em; padding-right: 26em; } }
 @container (min-width: 60em) { html:not(.slides) .c1d-cap .cd { grid-template-columns: 1fr 1.4fr; } html:not(.slides) .c1d-cap .cd .lks { grid-template-columns: 1fr 1fr; gap: .35em 1em; } }
 .c1d-cap .lks li { padding-left: .7em; border-left: 3px solid var(--maroon-ink); font: inherit; margin: 0; }
 .c1d-cap .lks b { color: var(--maroon-ink); margin-right: .3em; }
@@ -580,15 +581,15 @@ html.slides .c1d-bar .btns .btn { font-size: .78em; }
       <div class="bench-h"><b>${esc(el.dataset.title || 'The AI landscape on one map')}</b><span class="mini">pick a path, or click any box</span></div>
       <div class="c1d-wrap">
         <div class="c1d-tours" role="group" aria-label="Guided paths">${TOURS.map((t, i) => `<button type="button" data-t="${i}">${esc(t.name)}</button>`).join('')}</div>
+        <div class="c1d-steps"></div>
+        <div class="c1d-bar"><div class="c1d-cap" aria-live="polite"></div>
+          <div class="btns"><button class="btn" data-a="prev" aria-label="Previous step">Back</button><button class="btn" data-a="next">Next</button><button class="btn primary" data-a="play">Play</button><button class="btn" data-a="all">Whole map</button></div></div>
         <div class="c1d-mapwrap"><svg class="c1d-map" viewBox="${VB.join(' ')}" role="group" aria-label="Map of artificial intelligence. Symbolic AI, other approaches and machine learning sit inside AI; inside machine learning are the kinds of learning, classical models and deep learning; inside deep learning are the architectures, how networks are trained, and generative AI with its model families, foundation models and what people build. Below the map are the fields where AI is used and what lies underneath it all, from mathematics and data to responsible AI and law.">
           <defs><marker id="${id}ar" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--maroon-ink)"/></marker></defs>
           <g class="base"></g>
           <g class="gls"></g>
           <g class="fls"></g>
         </svg></div>
-        <div class="c1d-steps"></div>
-        <div class="c1d-bar"><div class="c1d-cap" aria-live="polite"></div>
-          <div class="btns"><button class="btn" data-a="prev" aria-label="Previous step">Back</button><button class="btn" data-a="next">Next</button><button class="btn primary" data-a="play">Play</button><button class="btn" data-a="all">Whole map</button></div></div>
       </div>`;
     const $ = s => el.querySelector(s), svg = $('.c1d-map'), cap = $('.c1d-cap'), fls = $('.fls'), gls = $('.gls'), stepsEl = $('.c1d-steps');
     let nodes = {}, regs = {}, caps = [], drawn = '', paper = false;
@@ -739,6 +740,15 @@ html.slides .c1d-bar .btns .btn { font-size: .78em; }
       $('[data-a=play]').textContent = timer ? 'Pause' : (step >= T.steps.length - 1 ? 'Replay' : 'Play');
     }
     function stop() { clearInterval(timer); timer = 0; syncBtns(); }
+    // Notes and Atlas: are the steps, the buttons and most of the map on screen together? (a slide always shows them all)
+    const BARS = 112;      // the bars that stay at the top of the page
+    function together() {
+      if (document.documentElement.classList.contains('slides')) return true;
+      const s = stepsEl.getBoundingClientRect(), m = $('.c1d-mapwrap').getBoundingClientRect();
+      return s.top >= BARS - 12 && Math.min(m.bottom, innerHeight) - m.top >= 0.6 * m.height;
+    }
+    // after a click on a path, Next or Play: bring them on screen together
+    function bring() { if (!together()) window.scrollBy({ top: stepsEl.getBoundingClientRect().top - BARS, behavior: reduced() ? 'auto' : 'smooth' }); }
     function play() {
       if (timer) { stop(); return; }
       const T = TOURS[tour];
@@ -778,12 +788,13 @@ html.slides .c1d-bar .btns .btn { font-size: .78em; }
     el.querySelectorAll('.c1d-tours button').forEach(b => b.addEventListener('click', () => {
       stop(); tour = +b.dataset.t;
       if (reduced()) showStep(0); else { showStep(-1); play(); }    // reduced motion: start at step 1 and let Next step through
+      bring();
     }));
     // In slides Space turns the page; on this widget's buttons let it press the button instead.
     el.addEventListener('keydown', e => { if (e.key === ' ' && e.target.closest && e.target.closest('button')) e.stopPropagation(); });
     $('[data-a=prev]').onclick = () => { stop(); showStep(step - 1); };
-    $('[data-a=next]').onclick = () => { stop(); if (step >= TOURS[tour].steps.length) step = -1; showStep(step + 1); };
-    $('[data-a=play]').onclick = () => { if (step >= TOURS[tour].steps.length) step = -1; play(); };
+    $('[data-a=next]').onclick = () => { stop(); if (step >= TOURS[tour].steps.length) step = -1; showStep(step + 1); bring(); };
+    $('[data-a=play]').onclick = () => { if (step >= TOURS[tour].steps.length) step = -1; play(); if (timer) bring(); };
     $('[data-a=all]').onclick = wholeMap;
     fitPage(); if (!drawn) draw();
     wholeMap();
@@ -794,11 +805,15 @@ html.slides .c1d-bar .btns .btn { font-size: .78em; }
     let touched = false;                     // the reader already used the map: do not start the build path over it
     el.addEventListener('pointerdown', () => { touched = true; }, true); el.addEventListener('keydown', () => { touched = true; }, true);
     // First show the whole map for a few seconds, then play the build path (unless the reader has used the map by then).
+    // It waits until the text, the Pause button and most of the map are on screen together.
     let inView = !('IntersectionObserver' in root), hold = 0;
-    seen = whenSeen(el, () => {
-      if (reduced() || touched) return;
-      hold = setTimeout(() => { hold = 0; if (!touched && inView && el.offsetParent && !document.hidden) { tour = 0; showStep(-1); play(); } }, 5000);
-    });
+    const auto = () => {
+      hold = 0;
+      if (touched || reduced()) return;
+      if (inView && el.offsetParent && !document.hidden && together()) { tour = 0; showStep(-1); play(); }
+      else hold = setTimeout(auto, 1000);
+    };
+    seen = whenSeen(el, () => { if (!reduced() && !touched) hold = setTimeout(auto, 5000); });
     if ('IntersectionObserver' in root) {     // pause a playing path when it scrolls out of view
       vis = new IntersectionObserver(es => { inView = es.some(e => e.isIntersecting); if (timer && !inView) stop(); }, { threshold: 0 });
       vis.observe(el);

@@ -60,7 +60,7 @@
 .lg-pb{flex:1;min-height:0;overflow:hidden;position:relative;padding:.45em .6em}
 .lg-txt{font:500 .84em/1.9 var(--mono);white-space:pre-wrap;word-break:break-word;color:var(--ink)}
 .lg-clip{overflow:hidden}.lg-clip>.lg-txt{position:relative}
-.lg-nav{display:inline-flex;gap:.25em;align-items:center;flex:none;font-weight:600}
+.lg-nav{display:inline-flex;gap:0;align-items:center;flex:none;font-weight:600}
 .lg-nav button{font:700 1.05em/1.2 var(--ui);border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:4px;padding:0 .5em;cursor:pointer}
 .lg-nav button:disabled{opacity:.35;cursor:default}
 .lg-more td,.lg-chip.lg-more,p.lg-more{color:var(--ink-2);font-style:italic;font-weight:600}

@@ -246,7 +246,8 @@
   };
   PG.text = (ctx, s, x, y, o) => {
     o = o || {}; const C = o.C || PG.col();
-    ctx.font = `${o.bold ? 700 : 600} ${o.size || 12}px ${o.mono ? C.mono : C.font}`; ctx.textAlign = o.align || 'left'; ctx.textBaseline = o.base || 'middle';
+    ctx.font = `${o.bold ? 700 : 600} ${Math.max(10.5, o.size || 12)}px ${o.mono ? C.mono : C.font}`;   // never smaller than 10.5 px
+    ctx.textAlign = o.align || 'left'; ctx.textBaseline = o.base || 'middle';
     if (o.halo) { ctx.lineWidth = 3.5; ctx.strokeStyle = PG.rgba(C.surface, 0.9); ctx.strokeText(s, x, y); }
     ctx.fillStyle = o.color || C.ink; ctx.fillText(s, x, y);
   };
@@ -435,10 +436,60 @@
     const need = qs.map(ratio);
     qs.forEach((q, i) => { if (need[i] < 0.995) { q.style.fontSize = (0.95 * Math.max(0.7, need[i] * 0.95)).toFixed(3) + 'em'; if (need[i] < 0.7) q.classList.add('more'); } });
   };
+  // Narrow windows: the Inspector is below the pictures, often far below. When the reader picks something in a picture and
+  //   the Inspector's place is not in view, the Inspector itself comes up as a card at the foot of the window. It goes back
+  //   when its place scrolls into view, when the pin is cleared, or with its × (the pick stays pinned).
+  //   Only a pick made by the reader opens it, never a pin set by a scenario, a replay or a button beside the picture.
+  const NARROW = '(max-width: 1180px)';
+  function peekCard(el) {
+    const lab = el.parentNode, stage = lab && lab.querySelector('.pg-stage'), mq = matchMedia(NARROW);
+    if (!stage) return { offer() {}, close() {}, destroy() {} };
+    const x = document.createElement('button');
+    x.type = 'button'; x.className = 'pg-ix'; x.setAttribute('aria-label', 'Close this card'); x.title = 'Close';
+    x.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+    el.querySelector('.pg-ih').appendChild(x);
+    let hold = null, tap = null, down = false, wait = 0;
+    const top = () => 60;                                   // the maroon bar
+    const inView = n => { const r = n.getBoundingClientRect(), seen = Math.min(r.bottom, innerHeight) - Math.max(r.top, top()); return seen >= Math.min(240, r.height * 0.7); };
+    const near = () => { const r = lab.getBoundingClientRect(); return r.bottom > top() + 40 && r.top < innerHeight; };
+    const close = () => { clearTimeout(wait); if (!hold) return; el.classList.remove('pg-peek'); hold.remove(); hold = null; };
+    const open = () => {
+      if (hold || !mq.matches || !el.isConnected || inView(el)) return;
+      hold = document.createElement('div'); hold.className = 'pg-ihold'; hold.style.height = el.offsetHeight + 'px';
+      el.classList.add('pg-peek'); lab.appendChild(hold);
+      // keep what was picked clear of the card
+      const over = tap && tap.y !== null ? tap.y + 48 - el.getBoundingClientRect().top : 0;
+      if (over > 0) window.scrollBy({ top: over, behavior: PG.reduced() ? 'auto' : 'smooth' });
+    };
+    const mark = e => {
+      if (e.type === 'keydown' && !/^(Enter| |Arrow\w+)$/.test(e.key)) return;
+      const ctl = e.target.closest && e.target.closest('button, select, input, label, a');
+      tap = { t: performance.now(), y: e.type === 'keydown' ? null : e.clientY, ctl: !!ctl };
+      if (e.type === 'pointerdown') down = true;
+    };
+    const up = () => { down = false; if (tap) tap.t = performance.now(); };
+    const moved = () => { if (hold && (inView(hold) || !near())) close(); };
+    const wide = () => { if (!mq.matches) close(); };
+    ['pointerdown', 'click', 'keydown'].forEach(t => stage.addEventListener(t, mark, true));
+    ['pointerup', 'pointercancel'].forEach(t => addEventListener(t, up, true));
+    addEventListener('scroll', moved, { passive: true }); mq.addEventListener('change', wide);
+    x.addEventListener('click', close);
+    return {
+      // direct: the reader picked this very thing (toggle), so a button that stands for it counts too
+      offer(direct) {
+        if (hold || !mq.matches || !tap || performance.now() - tap.t > 700 && !down || (tap.ctl && !direct)) return;
+        clearTimeout(wait);
+        const go = () => { if (down) wait = setTimeout(go, 80); else open(); };   // not in the middle of a drag
+        wait = setTimeout(go, 60);
+      },
+      close,
+      destroy() { close(); ['pointerup', 'pointercancel'].forEach(t => removeEventListener(t, up, true)); removeEventListener('scroll', moved); mq.removeEventListener('change', wide); }
+    };
+  }
   PG.inspector = (el, o) => {
     el.classList.add('pg-insp');
     el.innerHTML = '<div class="pg-ih"><span class="pg-ik">Inspector</span><span class="pg-ipin" hidden>Pinned · <button type="button" class="pg-iclr">clear</button></span></div><div class="pg-ib" aria-live="polite"></div>';
-    const body = el.querySelector('.pg-ib'), pinTag = el.querySelector('.pg-ipin');
+    const body = el.querySelector('.pg-ib'), pinTag = el.querySelector('.pg-ipin'), peek = peekCard(el);
     let pinned = null, hovered = null, shown = '', tsq = Promise.resolve(), hoverT = 0;
     const same = o.same || ((a, b) => a && b && a.kind === b.kind && a.id === b.id);
     // fit the formulas when MathJax has drawn them (whoever asked for it) and when the width of the card changes
@@ -470,8 +521,8 @@
       }
     };
     const api = {
-      pin(sel) { pinned = sel; pinTag.hidden = !sel; render(sel || hovered); o.onPin && o.onPin(sel); },
-      toggle(sel) { if (sel && pinned && same(sel, pinned)) api.pin(null); else api.pin(sel); },
+      pin(sel, direct) { pinned = sel; pinTag.hidden = !sel; render(sel || hovered); if (sel) peek.offer(direct); else peek.close(); o.onPin && o.onPin(sel); },
+      toggle(sel) { if (sel && pinned && same(sel, pinned)) api.pin(null); else api.pin(sel, true); },
       hover(sel) {
         if (sel && hovered && same(sel, hovered)) return;
         hovered = sel; clearTimeout(hoverT);
@@ -482,7 +533,7 @@
       get pinned() { return pinned; },
       get hovered() { return hovered; },
       active: () => pinned || hovered,
-      destroy() { clearTimeout(hoverT); cancelAnimationFrame(fitT); ro.disconnect(); mo.disconnect(); }
+      destroy() { clearTimeout(hoverT); cancelAnimationFrame(fitT); ro.disconnect(); mo.disconnect(); peek.destroy(); }
     };
     el.querySelector('.pg-iclr').addEventListener('click', () => api.pin(null));
     el.addEventListener('keydown', e => { if (e.key === 'Escape' && pinned) { e.stopPropagation(); api.pin(null); } });

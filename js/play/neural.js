@@ -697,7 +697,7 @@
     /* ---------- the network diagram ---------- */
     const uname = (l, j) => (l === 0 ? A.FEAT[feats()[j]].label : l === TR.net.sizes.length - 1 ? 'ŷ' : `h${SUP(l)}${SUB(j + 1)}`);
     function layout(w, h) {
-      const sizes = TR.net.sizes, nc = sizes.length, top = 84, bot = 26, rows = Math.max(...sizes);
+      const sizes = TR.net.sizes, nc = sizes.length, top = 95, bot = 26, rows = Math.max(...sizes);   // top: names and −/+ buttons; bot: the legend
       const roomy = (h - top - bot - 15 * (rows - 1)) / rows;   // the largest tile that leaves room for a number under each
       const s = Math.max(14, Math.min(56, (h - top - bot) / (rows * 1.32), (w - 90) / (nc * 2.1), roomy >= 25 ? roomy : 1e9));
       const gapY = Math.max(s * 0.32, Math.min(17, (h - top - bot - rows * s) / Math.max(1, rows - 1)));   // room for the number under a tile, where the panel has it
@@ -762,34 +762,34 @@
             const showD = col.l >= 1 && (t === 'loss' ? col.l === Lx : t === 'bwd' ? col.l >= bp.ph.l : t === 'grad');
             if (showD) { txt = 'δ ' + F(ex.deltas[col.l][j], 3); color = C.rose; }
           }
-          PG.text(ctx, txt, x + s / 2, y + s + 8, { C, size: 9.5, align: 'center', color, mono: true });
+          PG.text(ctx, txt, x + s / 2, y + s + 8.5, { C, size: 11, align: 'center', color, mono: true });
         }
       }));
       // output label
       const oc = g.cols[Lx]; PG.text(ctx, st.task === 'cls' ? 'p(B)' : 'ŷ', oc.x + s + 6, oc.ys[0] + s / 2, { C, size: 11, color: C.ink2 });
       // headers and the architecture buttons
-      const btn = (x, y, w, h, label, act, dis) => {
+      const btn = (x, y, w, h, label, act, dis, hit) => {
         roundRect(ctx, x, y, w, h, 5); ctx.fillStyle = dis ? C.sunk : PG.rgba(C.blue, 0.12); ctx.fill(); ctx.strokeStyle = dis ? C.line : C.blue; ctx.lineWidth = 1; ctx.stroke();
         PG.text(ctx, label, x + w / 2, y + h / 2 + 0.5, { C, size: 11.5, bold: true, align: 'center', color: dis ? C.ink2 : C.blue });
-        if (!dis) g.btns.push({ x, y, w, h, act });
+        if (!dis) g.btns.push(Object.assign({ x, y, w, h, act }, hit));   // hit: a larger area to tap than the button drawn
       };
       const nW = A.paramCount(net.sizes);
       PG.text(ctx, f.w < 460 ? net.sizes.join('–') : `${net.sizes.join('–')}  ·  ${nW} parameters  ·  ${A.ACTS[st.act].name}`, 10, 34, { C, size: 11, color: C.ink2, bold: true });
-      btn(f.w - 150, 25, 68, 20, '− layer', { type: 'layer', d: -1 }, !st.hidden.length);
-      btn(f.w - 76, 25, 68, 20, '+ layer', { type: 'layer', d: 1 }, st.hidden.length >= MAXL);
-      // narrow columns (many layers on a phone): short names and smaller −/+ so neighbours do not overlap
-      const sp = g.cols[1].x - g.cols[0].x, tight = sp < 48, bw2 = sp < 40 ? 10 : sp < 58 ? 12 : 16, bo = sp < 40 ? 4 : 6;
+      btn(f.w - 154, 10, 70, 26, '− layer', { type: 'layer', d: -1 }, !st.hidden.length);
+      btn(f.w - 78, 10, 70, 26, '+ layer', { type: 'layer', d: 1 }, st.hidden.length >= MAXL);
+      // narrow columns (many layers on a phone): short names and narrower −/+ so neighbours do not overlap; the area to tap is always half the column
+      const sp = g.cols[1].x - g.cols[0].x, tight = sp < 48, bw2 = sp < 40 ? 11 : sp < 58 ? 15 : sp < 70 ? 20 : 24, bo = sp < 40 ? 4 : sp < 70 ? 6 : 8, hw = Math.min(40, sp / 2);
       g.cols.forEach(col => {
         const cx = col.x + s / 2, name = col.l === 0 ? (tight ? 'In' : 'Input') : col.l === Lx ? (tight ? 'Out' : 'Output') : (tight ? 'H' : 'Hidden ') + col.l;
-        PG.text(ctx, name, cx, 52, { C, size: 10.5, bold: true, align: 'center', color: C.ink });
+        PG.text(ctx, name, cx, 52, { C, size: 11.5, bold: true, align: 'center', color: C.ink });
         if (col.l > 0 && col.l < Lx) {
-          btn(cx - bw2 - bo, 59, bw2, 15, '−', { type: 'neur', l: col.l, d: -1 }, col.n <= 1);
-          PG.text(ctx, String(col.n), cx, 67, { C, size: 10.5, align: 'center', color: C.ink2, mono: true });
-          btn(cx + bo, 59, bw2, 15, '+', { type: 'neur', l: col.l, d: 1 }, col.n >= 8);
+          btn(cx - bw2 - bo, 61, bw2, 24, '−', { type: 'neur', l: col.l, d: -1 }, col.n <= 1, { x: cx - hw, y: 57, w: hw, h: 32 });
+          PG.text(ctx, String(col.n), cx, 73.5, { C, size: 11.5, align: 'center', color: C.ink2, mono: true });
+          btn(cx + bo, 61, bw2, 24, '+', { type: 'neur', l: col.l, d: 1 }, col.n >= 8, { x: cx, y: 57, w: hw, h: 32 });
         }
       });
       // legend
-      if (!bp || f.w > 520) PG.text(ctx, 'orange solid > 0 · blue dashed < 0 · width = |w|', f.w - 8, f.h - 8, { C, size: 9.5, align: 'right', color: C.ink2 });
+      if (!bp || f.w > 520) PG.text(ctx, 'orange solid > 0 · blue dashed < 0 · width = |w|', f.w - 8, f.h - 9, { C, size: 11, align: 'right', color: C.ink2 });
       if (bp) PG.text(ctx, bp.ph.type === 'grad' ? 'line width = |∂L/∂w| for this example' : (bp.ph.type === 'bwd' || bp.ph.type === 'loss') ? 'backward: error signals δ' : 'forward: activations', 10, f.h - 8, { C, size: 10, bold: true, color: (bp.ph.type === 'bwd' || bp.ph.type === 'loss') ? C.rose : C.purple });
       geo = g;
     }
