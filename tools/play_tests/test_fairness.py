@@ -405,3 +405,8 @@ def test_scenario_claims(js):
     # same mistakes, and a better model
     assert [round(100 * r["clash"][v][g]["ppv"]) for v in ("r50", "r40", "r20") for g in "ab"] == [80, 80, 73, 86, 50, 94]
     assert [round(P("model", v, "ppv")) for v in ("m80", "m90", "m95", "m0")] == [44, 28, 16, 0] and r["model"]["m0"]["a"]["ppv"] == 1
+    # the answers in the lessons about less information and about a small group
+    w = js("""const G = (k, i) => A.scenarioGroups(A.scenarioSet(A.scenario(k), i)), z = (k, i, c) => { const g = G(k, i), r = A.solve(c, g.A, g.B); return [r.a.acc, r.b.acc, r.a.tpr, r.b.tpr, r.b.fpr]; };
+      out = { i1: z('info', 2, 'one'), i2: z('info', 2, 'odds'), s1: z('small', 3, 'one'), s2: z('small', 3, 'eo') }""")
+    assert round(100 * w["i1"][1], 1) == round(100 * w["i2"][1], 1) == 74.2 and w["i2"][0] < w["i1"][0] - 0.1
+    assert abs(w["s2"][2] - w["s2"][3]) < 1e-9 and w["s2"][4] > w["s1"][4] + 0.2 and w["s2"][1] < w["s1"][1] - 0.1
