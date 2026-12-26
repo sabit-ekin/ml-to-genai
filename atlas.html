@@ -454,8 +454,9 @@ button { font: inherit; color: inherit; }
 .bench .btn.primary { background: var(--p-blue); border-color: var(--p-blue); color: var(--surface); }
 .bench .btns { display: flex; gap: .4em; }
 .bench .mini { font: 700 .74em var(--ui); letter-spacing: .02em; color: var(--ink-2); }
-@media (min-width: 1000px) {   /* wide screens: paths and explanation beside the map, as on the slides */
-  #v-landscape .bench { max-width: 1320px; }
+#v-landscape .bench { max-width: 1240px; }
+@media (min-width: 1300px) {   /* wide screens: paths and explanation beside the map, as on the slides; narrower ones give the map the full width, so its labels stay readable */
+  #v-landscape .bench { max-width: 1500px; }
   #v-landscape .c1d-wrap { grid-template-columns: minmax(0, 1fr) 17em; grid-template-rows: auto 1fr auto; grid-template-areas: "map tours" "map bar" "steps bar"; align-items: start; }
   #v-landscape .c1d-tours { flex-direction: column; align-items: stretch; }
   #v-landscape .c1d-tours button { text-align: left; }
@@ -503,8 +504,8 @@ button { font: inherit; color: inherit; }
 <div class="subbar gut">
   <div class="subbar-in">
     <nav aria-label="Atlas views" id="views">
-      <a href="#/" data-v="map">Map</a>
-      <a href="#/landscape" data-v="landscape">AI landscape</a>
+      <a href="#/" data-v="landscape">AI landscape</a>
+      <a href="#/map" data-v="map">Map</a>
       <a href="#/paths" data-v="paths">Paths</a>
       <a href="#/time" data-v="time">Timeline</a>
       <a href="#/list" data-v="list">All concepts</a>
@@ -553,7 +554,7 @@ button { font: inherit; color: inherit; }
 <script src="js/course-plan.js?v=3"></script>
 <script src="js/icons-data.js?v=3"></script>
 <script src="js/atlas-data.js?v=5"></script>
-<script src="js/atlas.js?v=5"></script>
+<script src="js/atlas.js?v=6"></script>
 <script src="js/feedback.js?v=3"></script>
 <script>if (window.Feedback) { Feedback.attachPage(document.querySelector('.at-tools'), { id: 'page:atlas', title: 'AI Atlas', where: () => {
   // the area or concept on screen, for a comment's location

@@ -1,9 +1,11 @@
 /* Chapter 1 widgets (fourth file).
    c1atlas  the AI landscape on one map. Nested regions carry the hierarchy (AI > machine learning >
-            deep learning > generative AI, with symbolic AI beside machine learning); columns inside
-            them say how a model learns, which model family it is, and what it makes. Guided paths
-            light up flows across the map (how a chatbot is made, a photo classifier, customer groups,
-            text to image, a game player). Click any box for a short card with links to its sections.
+            deep learning > generative AI, with symbolic AI and other approaches beside machine learning);
+            columns inside them say how a model learns, which model it is, how it is trained and what it
+            makes; two strips below show where AI is used and what lies underneath. The map covers the
+            whole field, beyond the course. Guided paths light up flows across it. Click any box for a
+            short card with links to its course sections and AI Atlas concepts.
+            Used in Section 1.1 and as the first tab of the AI Atlas (atlas.html).
    Contract: Widgets.NAME(el, ctx) -> { redraw(), onSlide?(), destroy?() }
    The finished map is drawn at once; the "Build the map" path plays when the widget is first seen
    (not with reduced motion). The section links are looked up in COURSE_PLAN by slug, so they follow
@@ -16,195 +18,354 @@
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   /* ---------------- the map ---------------- */
-  const VB = [0, 0, 1000, 548];
+  // The map covers the whole field, not only what this course teaches: a card links to the course sections that
+  // teach its box (by slug) and to the matching concepts of the AI Atlas (by id).
+  const VB = [0, 0, 1200, 570];
   // Nested regions: [x, y, w, h, color]
   const REG = {
-    ai: [6, 6, 988, 496, 'p-maroon'], ml: [170, 44, 816, 450, 'p-blue'],
-    dl: [516, 76, 462, 410, 'p-teal'], gen: [686, 108, 284, 366, 'p-orange']
+    ai: [6, 6, 1188, 494, 'p-maroon'], ml: [160, 42, 1029, 452, 'p-blue'],
+    dl: [496, 72, 688, 416, 'p-teal'], gen: [770, 98, 408, 384, 'p-orange']
   };
   // Nodes. k: title (region name), cap (column title), hub (two lines + icon), leaf (one line + icon), chip (small, text only)
   const N = {};
   const add = (id, k, x, y, w, h, c, ic, label, sub) => { N[id] = { id, k, x, y, w, h, c, ic, label, sub: sub || '' }; };
-  add('ai', 'title', 18, 12, 230, 26, 'p-maroon', 'ai', 'Artificial intelligence');
-  add('sym', 'hub', 18, 168, 140, 44, 'p-slate', 'eng', 'Symbolic AI', 'rules by people');
-  add('rules', 'leaf', 18, 226, 140, 30, 'p-slate', 'flow', 'Rules & logic');
-  add('search', 'leaf', 18, 264, 140, 30, 'p-slate', 'fan', 'Search');
-  add('expert', 'leaf', 18, 302, 140, 30, 'p-slate', 'book', 'Expert systems');
-  add('ml', 'title', 182, 50, 210, 26, 'p-blue', 'ml', 'Machine learning');
-  add('sup', 'hub', 182, 100, 170, 44, 'p-rose', 'sup', 'Supervised', 'labeled examples');
-  add('cls', 'chip', 182, 150, 83, 20, 'p-rose', '', 'Classification');
-  add('reg', 'chip', 269, 150, 83, 20, 'p-rose', '', 'Regression');
-  add('unsup', 'hub', 182, 192, 170, 44, 'p-green', 'unsup', 'Unsupervised', 'no labels');
-  add('clu', 'chip', 182, 242, 72, 20, 'p-green', '', 'Clustering');
-  add('dimr', 'chip', 258, 242, 94, 20, 'p-green', '', 'Dim. reduction');
-  add('anom', 'chip', 182, 266, 170, 20, 'p-green', '', 'Anomaly detection');
-  add('self', 'hub', 182, 308, 170, 44, 'p-gold', 'self', 'Self-supervised', 'labels from the data');
-  add('fill', 'chip', 182, 358, 170, 20, 'p-gold', '', 'Predict the hidden part');
-  add('rl', 'hub', 182, 400, 170, 44, 'p-purple', 'rl', 'Reinforcement', 'rewards');
-  add('ctrl', 'chip', 182, 450, 170, 20, 'p-purple', '', 'Decisions & control');
-  add('classic', 'cap', 366, 80, 136, 16, 'p-blue', '', 'Classical models');
-  ['lin:Linear models:reg', 'tree:Trees & forests:forest', 'svm:SVM:svm', 'knn:k-NN:knn', 'nb:Naive Bayes:prob', 'km:k-means:kmeans', 'pca:PCA:pca']
-    .forEach((s, i) => { const [id, l, ic] = s.split(':'); add(id, 'leaf', 366, 100 + 42 * i, 136, 30, 'p-blue', ic, l); });
-  add('dl', 'title', 528, 82, 160, 26, 'p-teal', 'dl', 'Deep learning');
-  [['mlp', 'Neural network', 'layers of neurons', 'nn'], ['cnn', 'CNN', 'images', 'cnn'], ['rnn', 'RNN · LSTM', 'sequences', 'rnn'], ['gnn', 'GNN', 'graphs', 'graph'], ['tf', 'Transformer', 'attention', 'tf']]
-    .forEach(([id, l, s, ic], i) => add(id, 'hub', 528, 120 + 58 * i, 146, 44, 'p-teal', ic, l, s));
-  add('gen', 'title', 698, 114, 170, 26, 'p-orange', 'gen', 'Generative AI');
-  [['vae', 'VAE', 'compress, rebuild', 'vae'], ['gan', 'GAN', 'forger vs. critic', 'gan'], ['diff', 'Diffusion', 'remove noise', 'diff'], ['llm', 'LLM', 'next-word model', 'llm']]
-    .forEach(([id, l, s, ic], i) => add(id, 'hub', 698, 152 + 58 * i, 128, 44, 'p-orange', ic, l, s));
-  [['chat', 'Chatbots', 'assistants', 'chat'], ['rag', 'RAG', 'look it up', 'rag'], ['agent', 'Agents', 'use tools', 'agent'], ['mm', 'Multimodal', 'see and hear', 'multi']]
-    .forEach(([id, l, s, ic], i) => add(id, 'hub', 838, 152 + 58 * i, 122, 44, 'p-orange', ic, l, s));
-  [['data', 'Data', 'data'], ['gpu', 'Compute (GPUs)', 'gpu'], ['eval', 'Evaluation', 'eval'], ['resp', 'Responsible AI', 'fair']]
-    .forEach(([id, l, ic], i) => add(id, 'leaf', 200 + 198 * i, 512, 180, 30, 'p-slate', ic, l));
+  // Columns of boxes, top to bottom. Each item: 'id:icon:Label' or 'id:icon:Label:second line'.
+  const col = (k, x, y, w, h, pitch, c, items) => items.forEach((s, i) => { const [id, ic, l, sub] = s.split(':'); add(id, k, x, y + pitch * i, w, h, c, ic, l, sub); });
+  // Rows of chips: each row is a list of 'id:Label' or 'id:Label:width share'.
+  const chips = (x, y, w, pitch, c, rows) => rows.forEach((row, r) => {
+    const it = row.map(s => s.split(':')), sum = it.reduce((a, b) => a + (+b[2] || 1), 0), room = w - 4 * (row.length - 1);
+    let at = x;
+    it.forEach(([id, l, share]) => { const cw = room * (+share || 1) / sum; add(id, 'chip', at, y + pitch * r, cw, 19, c, '', l); at += cw + 4; });
+  });
+  const HUB = 36, STEP = 41;       // height of a two-line box, and the distance from one to the next
+  add('ai', 'title', 18, 11, 230, 26, 'p-maroon', 'ai', 'Artificial intelligence');
+  add('sym', 'hub', 16, 52, 134, HUB, 'p-slate', 'eng', 'Symbolic AI', 'rules by people');
+  col('leaf', 16, 95, 134, 25, 30.5, 'p-slate', ['rules:flow:Rules & logic', 'search:fan:Search', 'plan:path:Planning', 'csp:split:Constraints', 'expert:book:Expert systems', 'kg:graph:Knowledge graph']);
+  col('leaf', 16, 305, 134, 25, 30.5, 'p-slate', ['bayes:prob:Bayesian nets', 'fuzzy:temp:Fuzzy logic', 'evo:iter:Evolutionary', 'swarm:people:Swarms', 'game:dice:Game theory']);
+  add('ml', 'title', 172, 47, 176, 24, 'p-blue', 'ml', 'Machine learning');
+  add('sup', 'hub', 172, 92, 168, HUB, 'p-rose', 'sup', 'Supervised', 'labeled examples');
+  chips(172, 132, 168, 21, 'p-rose', [['cls:Classification', 'reg:Regression'], ['fcst:Forecasting', 'rank:Ranking']]);
+  add('unsup', 'hub', 172, 180, 168, HUB, 'p-green', 'unsup', 'Unsupervised', 'no labels');
+  chips(172, 220, 168, 21, 'p-green', [['clu:Clustering', 'dimr:Dim. reduction:1.3'], ['anom:Anomalies', 'assoc:Associations:1.15']]);
+  add('self', 'hub', 172, 268, 168, HUB, 'p-gold', 'self', 'Self-supervised', 'labels from the data');
+  chips(172, 308, 168, 21, 'p-gold', [['fill:Hide & predict:1.15', 'contr:Contrastive']]);
+  add('rl', 'hub', 172, 335, 168, HUB, 'p-purple', 'rl', 'Reinforcement', 'rewards');
+  chips(172, 375, 168, 21, 'p-purple', [['ctrl:Decisions & control:1.9', 'bandit:Bandits']]);
+  chips(172, 419, 168, 22, 'p-blue', [['semi:Semi-supervised:1.75', 'active:Active'], ['transfer:Transfer', 'online:Online'], ['fed:Federated', 'meta:Meta-learning:1.2']]);
+  add('classic', 'cap', 352, 73, 132, 16, 'p-blue', '', 'Classical models');
+  col('leaf', 352, 108, 132, 23, 25.4, 'p-blue', ['lin:reg:Linear models', 'tree:forest:Trees & forests', 'gbm:lcurve:Boosting', 'svm:svm:SVM', 'knn:knn:k-NN', 'nb:prob:Naive Bayes', 'gp:unc:Gaussian process']);
+  col('leaf', 352, 303, 132, 23, 25.4, 'p-blue', ['km:kmeans:k-means', 'hier:tree:Hierarchical', 'dbscan:unsup:DBSCAN', 'gmm:wave:Mixtures (GMM)', 'pca:pca:PCA', 'tsne:map:t-SNE & UMAP', 'iso:anom:Isolation forest']);
+  add('dl', 'title', 506, 77, 160, 26, 'p-teal', 'dl', 'Deep learning');
+  col('hub', 506, 110, 125, HUB, STEP, 'p-teal', ['mlp:nn:Neural network:layers of neurons', 'cnn:cnn:CNN:images', 'rnn:rnn:RNN · LSTM:sequences', 'gnn:graph:GNN:graphs', 'tf:tf:Transformer:attention', 'ssm:ssm:SSM · Mamba:long sequences']);
+  col('hub', 636, 110, 125, HUB, STEP, 'p-teal', ['ae:vae:Autoencoder:compress, rebuild', 'unet:seg:U-Net:image to image', 'vit:img:ViT:image patches', 'moe:moe:MoE:many experts', 'pinn:pinn:PINN:physics in the loss', 'drl:rl:Deep RL:learns to act']);
+  chips(506, 381, 255, 23, 'p-teal', [['bp:Backprop', 'opt:Optimizers', 'drop:Dropout'], ['norm:Normalization', 'resid:Residuals', 'aug:Augmentation'], ['ft:Fine-tuning', 'distil:Distillation', 'quant:Quantization'], ['attn:Attention', 'init:Initialization', 'dist:Many GPUs']]);
+  add('gen', 'title', 780, 103, 170, 26, 'p-orange', 'gen', 'Generative AI');
+  col('hub', 780, 150, 126, HUB, STEP, 'p-orange', ['vae:vae:VAE:sample a code', 'gan:gan:GAN:forger vs. critic', 'flow:map:Flows:reversible steps', 'diff:diff:Diffusion:remove noise', 'ar:token:Autoregressive:one piece at a time']);
+  chips(780, 376, 126, 24, 'p-orange', [['prompt:Prompting'], ['align:Alignment (RLHF)'], ['lora:LoRA'], ['tool:Tools & MCP']]);
+  col('hub', 911, 150, 126, HUB, STEP, 'p-orange', ['llm:llm:LLM:next-word model', 'reason:time:Reasoning:think first', 'mm:multi:Multimodal:see and hear', 'embed:emb:Embeddings:text as numbers', 'slm:edge:Small models:run on a phone', 'world:world:World models:predict what is next', 'vla:eng:Robot models:see, read, move']);
+  col('hub', 1042, 150, 126, HUB, STEP, 'p-orange', ['chat:chat:Chatbots:assistants', 'rag:rag:RAG:look it up', 'agent:agent:Agents:use tools', 'code:py:Coding:write and fix code', 'imgv:img:Image & video:from a prompt', 'voice:bars:Voice & music:speak, compose', 'mol:graph:Molecules:proteins, drugs']);
+  const strip = (y, c, items) => items.forEach((s, i) => { const [id, ic, l] = s.split(':'); add(id, 'leaf', 160 + 130 * i, y, 124, 25, c, ic, l); });
+  strip(507, 'p-gold', ['vision:det:Vision', 'lang:token:Language', 'speech:bars:Speech', 'robot:eng:Robotics', 'recsys:funnel:Recommenders', 'health:calib:Healthcare', 'science:pinn:Science', 'industry:pipe:Industry']);
+  strip(538, 'p-slate', ['math:sigma:Mathematics', 'data:data:Data', 'optim:gd:Optimization', 'gpu:gpu:Compute', 'eval:eval:Evaluation', 'deploy:serve:Deployment', 'resp:fair:Responsible AI', 'law:law:Policy & law']);
+  // Small headings that are not clickable: [node whose reveal shows them, x, baseline, text]
+  const HEADS = [
+    ['bayes', 18, 298, 'Other approaches'], ['sup', 174, 85, 'How it learns'], ['semi', 174, 412, 'Ways to train'],
+    ['lin', 354, 101, 'With labels', 1], ['km', 354, 296, 'Without labels', 1], ['bp', 508, 374, 'Parts and training'],
+    ['vae', 782, 143, 'Model families'], ['prompt', 782, 369, 'Steering them'], ['llm', 913, 143, 'Foundation models'], ['chat', 1044, 143, 'What people build'],
+    ['vision', 20, 524, 'Where it is used'], ['data', 20, 555, 'Underneath it all']
+  ];
 
-  // Card text for each node: full name, one or two sentences, and section slugs (looked up in COURSE_PLAN).
+  // Card text for each node: full name, one or two sentences, course sections (slugs in COURSE_PLAN), AI Atlas concepts (ids).
   const INFO = {
-    ai: ['Artificial intelligence (AI)', 'The broad goal: machines that perceive, reason, decide or create. There are two ways to build it: write the rules by hand, or learn them from data.', ['what-is-ai', 'history']],
-    sym: ['Symbolic AI', 'People write the knowledge down as symbols and rules, and the program reasons with them. It led AI research from the 1950s to the 1980s.', ['history']],
-    rules: ['Rules and logic', 'If-then rules and formal logic, written by hand. Clear and checkable, but every case has to be foreseen by a person.', ['what-is-ai']],
-    search: ['Search and planning', 'Look ahead through possible moves or actions and pick the best path. Chess programs, route planners and schedulers work this way.', ['history']],
-    expert: ['Expert systems', 'Thousands of rules collected from human experts, for example to diagnose infections or configure computers. The boom of the 1980s.', ['history']],
-    ml: ['Machine learning (ML)', 'Instead of writing the rules, fit a model to examples. The model\'s behavior comes from data.', ['what-is-ml', 'types-of-ml', 'pipeline']],
-    sup: ['Supervised learning', 'Every training example comes with the right answer (a label). The model learns to map inputs to answers.', ['types-of-ml', 'linear-regression', 'logistic-regression']],
-    cls: ['Classification', 'Predict a category: spam or not, which digit, which disease.', ['logistic-regression', 'classification-metrics']],
-    reg: ['Regression', 'Predict a number: a price, a temperature, a time to failure.', ['linear-regression']],
-    unsup: ['Unsupervised learning', 'No answers are given. The model looks for structure: groups, simpler descriptions, unusual points.', ['types-of-ml', 'kmeans', 'pca']],
-    clu: ['Clustering', 'Put similar items into groups without being told what the groups are.', ['kmeans', 'hierarchical', 'dbscan']],
-    dimr: ['Dimensionality reduction', 'Describe each item with fewer numbers while keeping what matters, for plotting or as input to another model.', ['pca', 'manifold']],
-    anom: ['Anomaly detection', 'Flag the points that do not look like the rest: fraud, faults, intrusions.', ['anomaly-detection']],
-    self: ['Self-supervised learning', 'The labels are made from the data itself: hide part of the input and predict it. No person labels anything, so the training set can be huge.', ['types-of-ml', 'pretraining']],
-    fill: ['Predict the hidden part', 'Predict the next word, a masked word, or the noise added to an image. This is how language models and image generators are pretrained.', ['pretraining', 'diffusion']],
-    rl: ['Reinforcement learning (RL)', 'An agent acts, the environment answers with a reward, and the agent learns which actions pay off over time.', ['types-of-ml', 'fine-tuning']],
-    ctrl: ['Decisions and control', 'Choose actions over time: play a game, balance a robot, tune a chatbot\'s answers from human feedback.', ['types-of-ml']],
-    classic: ['Classical machine learning', 'Models that are not deep networks. Small, fast, easy to inspect, and often the best choice for tables of numbers.', ['linear-regression', 'decision-trees', 'model-comparison']],
-    lin: ['Linear models', 'Linear regression predicts a number from a weighted sum of the inputs; logistic regression turns that sum into a probability.', ['linear-regression', 'logistic-regression', 'regularization']],
-    tree: ['Decision trees and forests', 'A tree asks yes/no questions about the inputs. A forest or gradient boosting combines many trees and is hard to beat on table data.', ['decision-trees', 'ensembles']],
-    svm: ['Support vector machine (SVM)', 'Finds the boundary between classes with the widest margin; kernels let it bend.', ['svm']],
-    knn: ['k-nearest neighbors (k-NN)', 'Predict from the k most similar training examples. No training at all, just memory.', ['knn']],
-    nb: ['Naive Bayes', 'A probability model that treats the inputs as independent given the class. Fast and a classic for spam filters.', ['naive-bayes']],
-    km: ['k-means', 'Split the data into k clusters, each around its mean.', ['kmeans']],
-    pca: ['Principal component analysis (PCA)', 'Rotate the data onto the directions of largest spread and keep the first few.', ['pca']],
-    dl: ['Deep learning (DL)', 'Neural networks with many layers, trained by backpropagation. Each architecture builds a structure of the data into the network.', ['perceptron', 'mlp', 'backpropagation']],
-    mlp: ['Neural network: multi-layer perceptron (MLP)', 'Layers of artificial neurons, each a weighted sum followed by a nonlinear activation. The building block of every architecture here.', ['perceptron', 'mlp', 'activations']],
-    cnn: ['Convolutional neural network (CNN)', 'Slides small learned filters across an image, finding edges, then textures, then parts and objects.', ['cnn']],
-    rnn: ['Recurrent neural network (RNN) and long short-term memory (LSTM)', 'Reads a sequence one step at a time and carries a memory forward: text, speech, sensor signals.', ['rnn']],
-    gnn: ['Graph neural network (GNN)', 'Passes messages along the links of a graph: molecules, road networks, social networks.', ['gnn']],
-    tf: ['Transformer', 'Attention lets each token look directly at the other tokens (in a chatbot, the ones before it). The architecture behind today\'s language models, and now many image and audio models.', ['self-attention', 'transformer-block', 'encoder-decoder']],
-    gen: ['Generative AI', 'Models that learn what data looks like well enough to produce new examples: text, images, audio, code.', ['what-is-ai', 'genai-today']],
-    vae: ['Variational autoencoder (VAE)', 'Compresses each example into a few numbers and learns to rebuild it. New points in that small space decode into new examples.', ['autoencoders-vae']],
-    gan: ['Generative adversarial network (GAN)', 'A generator makes fakes and a discriminator tries to catch them. Each improves by competing with the other.', ['gans']],
-    diff: ['Diffusion model', 'Learns to remove noise from images. To generate, it starts from pure noise and cleans it up step by step.', ['diffusion']],
-    llm: ['Large language model (LLM)', 'A transformer pretrained to predict the next token on a huge amount of text. Chat versions are then tuned to follow instructions.', ['genai-today', 'pretraining', 'fine-tuning']],
-    chat: ['Chat assistants', 'An LLM tuned for conversation with instruction tuning and human feedback.', ['genai-today', 'prompting', 'building-apis']],
-    rag: ['Retrieval-augmented generation (RAG)', 'Before answering, look up relevant documents and put them in the prompt, so the answer can cite real sources.', ['rag']],
-    agent: ['AI agents', 'An LLM that plans, calls tools (search, code, files) and repeats until the task is done.', ['agent-platforms', 'agents', 'vibe-coding']],
-    mm: ['Multimodal models', 'One model that takes or makes several kinds of data: text, images, audio, video.', ['multimodal']],
-    data: ['Data', 'Every learned box depends on examples: how many, how clean, and how well they match the real use.', ['data', 'pipeline']],
-    gpu: ['Compute: graphics processing units (GPUs)', 'Training is huge amounts of parallel arithmetic. GPUs do thousands of multiplications at once.', ['what-is-ai', 'tools']],
-    eval: ['Evaluation', 'Measure on data the model never saw. Without an honest test, every model looks good.', ['generalization', 'cross-validation', 'leaderboards']],
-    resp: ['Responsible AI', 'Bias, fairness, privacy, security and hallucination: what can go wrong, and for whom.', ['responsible-ai']]
+    ai: ['Artificial intelligence (AI)', 'The broad goal: machines that perceive, reason, decide or create. Two main ways to build it: write the rules by hand, or learn them from data.', ['what-is-ai', 'history'], ['artificial-intelligence']],
+    sym: ['Symbolic AI', 'People write the knowledge down as symbols and rules, and the program reasons with them. It led AI research from the 1950s to the 1980s.', ['history'], ['symbolic-ai']],
+    rules: ['Rules and logic', 'If-then rules and formal logic, written by hand. Clear and checkable, but every case has to be foreseen by a person.', ['what-is-ai'], ['logic-knowledge']],
+    search: ['Search', 'Look ahead through possible moves or states and pick the best path. Chess programs and route finders work this way.', ['history'], ['state-space-search', 'a-star', 'adversarial-search']],
+    plan: ['Automated planning', 'Given what each action needs and changes, find a sequence of actions that reaches a goal: logistics, spacecraft, robots.', [], ['automated-planning']],
+    csp: ['Constraint satisfaction', 'State the variables and the rules they must obey, and let a solver find values that break none: timetables, scheduling, Sudoku.', [], ['constraint-satisfaction']],
+    expert: ['Expert systems', 'Hundreds or thousands of rules collected from human experts, for example to diagnose infections or configure computers. The boom of the 1980s.', ['history'], ['expert-system']],
+    kg: ['Knowledge graphs', 'Facts stored as things and the relations between them, such as Paris, capital of, France. Search engines use them to answer questions about people and places.', ['rag'], ['knowledge-graph']],
+    bayes: ['Bayesian networks', 'A graph of causes and effects with probabilities on it. It reasons under uncertainty: given the symptoms, how likely is each disease? Hidden Markov models are a chain-shaped case.', ['probability'], ['graphical-model', 'hmm']],
+    fuzzy: ['Fuzzy logic', 'Rules with degrees instead of true or false: a room can be 70% warm. Used in simple controllers, such as those in washing machines and rice cookers.', [], []],
+    evo: ['Evolutionary algorithms', 'Keep a population of candidate solutions, change and combine the best ones, and repeat. Useful when there is no slope to follow, as in antenna or layout design.', [], []],
+    swarm: ['Swarm intelligence', 'Many simple agents following local rules solve a problem together, like ants finding a short path. Used for routing and for groups of drones.', [], []],
+    game: ['Game theory and multi-agent systems', 'What should you do when others are choosing too? The mathematics behind auctions, negotiation and self-play.', ['multi-agent'], ['adversarial-search', 'self-play']],
+    ml: ['Machine learning (ML)', 'Instead of writing the rules, fit a model to examples. The model\'s behavior comes from data.', ['what-is-ml', 'types-of-ml', 'pipeline'], ['machine-learning']],
+    sup: ['Supervised learning', 'Every training example comes with the right answer (a label). The model learns to map inputs to answers.', ['types-of-ml', 'linear-regression', 'logistic-regression'], ['supervised-learning']],
+    cls: ['Classification', 'Predict a category: spam or not, which digit, which disease.', ['logistic-regression', 'classification-metrics'], ['logistic-regression']],
+    reg: ['Regression', 'Predict a number: a price, a temperature, a time to failure.', ['linear-regression'], ['linear-regression']],
+    fcst: ['Forecasting', 'Predict the next values of a series from its past: demand, load on a power grid, sensor readings.', ['time-series'], ['time-series-forecasting']],
+    rank: ['Ranking', 'Learn to put items in the best order: search results, products, news.', [], ['recommender-system']],
+    unsup: ['Unsupervised learning', 'No answers are given. The model looks for structure: groups, simpler descriptions, unusual points.', ['types-of-ml', 'kmeans', 'pca'], ['unsupervised-learning']],
+    clu: ['Clustering', 'Put similar items into groups without being told what the groups are.', ['kmeans', 'hierarchical', 'dbscan'], ['clustering']],
+    dimr: ['Dimensionality reduction', 'Describe each item with fewer numbers while keeping what matters, for plotting or as input to another model.', ['pca', 'manifold'], ['dimensionality-reduction']],
+    anom: ['Anomaly detection', 'Flag the points that do not look like the rest: fraud, faults, intrusions.', ['anomaly-detection'], ['anomaly-detection']],
+    assoc: ['Association rules', 'Find things that occur together, such as products bought in the same basket.', ['association-rules'], ['association-rules']],
+    self: ['Self-supervised learning', 'The labels are made from the data itself: hide part of the input and predict it. No person labels anything, so the training set can be huge.', ['self-supervised', 'pretraining'], ['self-supervised-learning']],
+    fill: ['Hide and predict', 'Predict the next word, a masked word, or the noise added to an image. This is how language models and many image generators are trained.', ['pretraining', 'diffusion'], ['pretraining']],
+    contr: ['Contrastive learning', 'Pull two views of the same thing together and push different things apart. An image and its caption, for example.', ['self-supervised', 'vit-clip'], ['contrastive-learning', 'clip']],
+    rl: ['Reinforcement learning (RL)', 'An agent acts, the environment answers with a reward, and the agent learns which actions pay off over time.', ['mdp', 'bellman', 'q-learning'], ['reinforcement-learning']],
+    ctrl: ['Decisions and control', 'Choose actions over time: play a game, balance a robot, cool a building.', ['mdp', 'rl-practice'], ['mdp', 'policy']],
+    bandit: ['Multi-armed bandits', 'The simplest decision problem: try the options, and balance testing new ones against using the best so far. Used to choose ads and headlines.', ['q-learning'], ['multi-armed-bandit', 'exploration-exploitation']],
+    semi: ['Semi-supervised learning', 'A few labeled examples plus many unlabeled ones. Helpful when labels are expensive, as in medical images.', [], ['semi-supervised-learning']],
+    active: ['Active learning', 'The model picks the examples it is least sure about and asks a person to label those first.', [], ['active-learning']],
+    transfer: ['Transfer learning', 'Start from a model trained on a large dataset and adapt it to your smaller one.', ['transfer-learning'], ['transfer-learning']],
+    online: ['Online learning', 'Update the model as each new example arrives, instead of training once on a fixed dataset.', [], ['online-learning']],
+    fed: ['Federated learning', 'Train one shared model across many phones or hospitals. The data stay where they are; only model updates travel.', ['private-learning'], ['federated-learning']],
+    meta: ['Meta-learning', 'Learning to learn: train on many small tasks so that a new one takes only a few examples.', [], []],
+    classic: ['Classical machine learning', 'Models that are not deep networks. Usually small, fast and easier to inspect, and often the best choice for tables of numbers.', ['linear-regression', 'decision-trees', 'model-comparison'], ['model-comparison']],
+    lin: ['Linear models', 'Linear regression predicts a number from a weighted sum of the inputs; logistic regression turns that sum into a probability.', ['linear-regression', 'logistic-regression', 'regularization'], ['linear-regression']],
+    tree: ['Decision trees and random forests', 'A tree asks yes/no questions about the inputs. A random forest averages many trees, which makes it far steadier than one.', ['decision-trees', 'ensembles'], ['decision-tree', 'random-forest']],
+    gbm: ['Gradient boosting', 'Add small trees one after another, each correcting the errors left so far. XGBoost and its relatives are hard to beat on tables.', ['ensembles'], ['gradient-boosting']],
+    svm: ['Support vector machine (SVM)', 'Finds the boundary between classes with the widest margin; kernels let it bend.', ['svm'], ['svm', 'kernel-trick']],
+    knn: ['k-nearest neighbors (k-NN)', 'Predict from the k most similar training examples. No training, just memory.', ['knn'], ['knn']],
+    nb: ['Naive Bayes', 'A probability model that treats the inputs as independent given the class. Fast, and a classic for spam filters.', ['naive-bayes'], ['naive-bayes']],
+    gp: ['Gaussian process', 'Predicts a whole curve together with how unsure it is at each point. A good fit for small, expensive experiments.', [], ['gaussian-process', 'bayesian-optimization']],
+    km: ['k-means', 'Split the data into k clusters, each around its mean.', ['kmeans'], ['kmeans']],
+    hier: ['Hierarchical clustering', 'Merge the closest groups again and again, and read the result as a tree.', ['hierarchical'], ['hierarchical-clustering']],
+    dbscan: ['DBSCAN: density-based clustering', 'Density-based spatial clustering of applications with noise: clusters are crowded regions of any shape, and lonely points are noise.', ['dbscan'], ['dbscan']],
+    gmm: ['Gaussian mixture model (GMM)', 'Describes the data as several bell-shaped clouds and gives each point a probability of belonging to each.', ['gmm'], ['gmm', 'em-algorithm']],
+    pca: ['Principal component analysis (PCA)', 'Rotate the data onto the directions of largest spread and keep the first few.', ['pca'], ['pca']],
+    tsne: ['t-SNE and UMAP', 't-distributed stochastic neighbor embedding (t-SNE) and uniform manifold approximation and projection (UMAP) draw many-column data in two dimensions, keeping neighbors close.', ['manifold'], ['tsne', 'umap']],
+    iso: ['Isolation forest', 'Cut the data at random. Unusual points end up alone after few cuts, which gives them away.', ['anomaly-detection'], ['isolation-forest']],
+    dl: ['Deep learning (DL)', 'Neural networks with many layers, trained by backpropagation. Each architecture builds a structure of the data into the network.', ['perceptron', 'mlp', 'backpropagation'], ['deep-learning']],
+    mlp: ['Neural network: multi-layer perceptron (MLP)', 'Layers of artificial neurons, each a weighted sum followed by a nonlinear activation. The building block of the architectures here.', ['perceptron', 'mlp', 'activations'], ['mlp']],
+    cnn: ['Convolutional neural network (CNN)', 'Slides small learned filters across an image, finding edges, then textures, then parts and objects.', ['cnn', 'detection-segmentation'], ['cnn']],
+    rnn: ['Recurrent neural network (RNN) and long short-term memory (LSTM)', 'Reads a sequence one step at a time and carries a memory forward: text, speech, sensor signals.', ['rnn'], ['rnn', 'lstm']],
+    gnn: ['Graph neural network (GNN)', 'Passes messages along the links of a graph: molecules, road networks, social networks.', ['gnn'], ['gnn']],
+    tf: ['Transformer', 'Attention lets each token look directly at the other tokens (in a chatbot, the ones before it). The architecture behind most language models, and now many image and audio models.', ['self-attention', 'transformer-block', 'encoder-decoder'], ['transformer']],
+    ssm: ['State-space models (SSM) and Mamba', 'Read a sequence with a compact running memory, so the cost grows only in step with the length. An alternative to attention for very long inputs.', ['moe-ssm'], ['state-space-model']],
+    ae: ['Autoencoder', 'Squeezes the input through a narrow middle layer and rebuilds it. The middle becomes a compact description, useful for denoising and spotting anomalies.', ['autoencoders-vae'], ['autoencoder']],
+    unet: ['U-Net', 'Shrinks an image to see the whole, then grows it back, with shortcuts that keep the detail. Made to outline cells in microscope images, and later used inside image generators.', ['detection-segmentation', 'diffusion'], ['unet']],
+    vit: ['Vision transformer (ViT)', 'Cuts an image into patches and treats them as the words of a sentence.', ['vit-clip'], ['vision-transformer']],
+    moe: ['Mixture of experts (MoE)', 'Many expert sub-networks, with a router that sends each token to only a few. A large model at the running cost of a smaller one.', ['moe-ssm'], ['mixture-of-experts']],
+    pinn: ['Physics-informed neural network (PINN)', 'Puts a physical law in the loss, so the network must fit the data and obey the equation.', ['pinns'], ['pinn']],
+    drl: ['Deep reinforcement learning', 'A neural network chooses the actions or scores them. Deep Q-networks and proximal policy optimization (PPO) are the best-known methods.', ['dqn', 'policy-gradients'], ['dqn', 'ppo']],
+    bp: ['Backpropagation', 'Works out how much each weight contributed to the error, from the last layer back to the first.', ['backpropagation'], ['backpropagation']],
+    opt: ['Optimizers', 'Rules for turning gradients into weight updates: mini-batch gradient descent, momentum, Adam, and learning-rate schedules.', ['minibatch-sgd', 'optimizers', 'lr-schedules'], ['adam', 'sgd']],
+    drop: ['Dropout and early stopping', 'Switch off random neurons during training, or stop before the network memorizes. Both help on new data.', ['regularizing-networks'], ['dropout', 'early-stopping']],
+    norm: ['Normalization', 'Keep the numbers inside a network in a steady range, so deep ones train faster and more reliably.', ['initialization'], ['batch-norm', 'layer-norm']],
+    resid: ['Residual connections', 'Let the signal skip around a layer. They made networks with hundreds of layers trainable.', ['vanishing-gradients', 'transformer-block'], ['residual-connection', 'resnet']],
+    aug: ['Data augmentation', 'Make more training examples by flipping, cropping or adding noise to the ones you have.', ['regularizing-networks'], ['data-augmentation']],
+    ft: ['Fine-tuning', 'Continue training a pretrained network on your own task, usually with little data.', ['transfer-learning', 'fine-tuning'], ['fine-tuning']],
+    distil: ['Distillation', 'Train a small network to copy the answers of a large one.', ['fine-tuning'], ['distillation']],
+    quant: ['Quantization', 'Store the weights with fewer bits, so the model is smaller and faster and loses little accuracy.', ['efficient-inference', 'deployment'], ['quantization']],
+    attn: ['Attention', 'Each part of the input decides how much to look at every other part. The key operation of the transformer.', ['self-attention', 'multi-head-attention'], ['attention', 'self-attention']],
+    init: ['Weight initialization', 'Start the weights at the right size, so signals neither fade nor explode on the way through.', ['initialization', 'vanishing-gradients'], ['weight-init']],
+    dist: ['Distributed training', 'Split the data or the model across many graphics processing units (GPUs). Large models are too big for one.', [], ['distributed-training']],
+    gen: ['Generative AI', 'Models that learn what data looks like well enough to produce new examples: text, images, audio, code. Today\'s are deep networks, which is why the box sits here.', ['what-is-ai', 'genai-today', 'generative-modeling'], ['generative-ai']],
+    vae: ['Variational autoencoder (VAE)', 'An autoencoder whose middle layer is a smooth space of codes. Pick a new code, decode it, and you get a new example.', ['autoencoders-vae'], ['vae']],
+    gan: ['Generative adversarial network (GAN)', 'A generator makes fakes and a discriminator tries to catch them. Each improves by competing with the other.', ['gans'], ['gan']],
+    flow: ['Normalizing flows and flow matching', 'Turn simple noise into data. Normalizing flows use steps that can be undone exactly; flow matching learns the direction to move in, and drives several recent image generators.', ['diffusion', 'text-to-image'], ['normalizing-flow']],
+    diff: ['Diffusion model', 'Learns to remove noise from images. To generate, it starts from pure noise and cleans it up step by step.', ['diffusion'], ['diffusion-model', 'latent-diffusion']],
+    ar: ['Autoregressive model', 'Makes the output one piece at a time, each piece based on all the earlier ones. Language models write this way.', ['pretraining', 'decoding'], ['autoregressive-model']],
+    prompt: ['Prompting', 'Steer a finished model with instructions and examples instead of more training.', ['prompting'], ['prompting', 'in-context-learning']],
+    align: ['Alignment and human feedback', 'Tune a model toward answers people prefer, with reinforcement learning from human feedback (RLHF) or direct preference optimization (DPO).', ['fine-tuning'], ['rlhf', 'dpo', 'ai-alignment']],
+    lora: ['Low-rank adaptation (LoRA)', 'Fine-tune a large model by training only small add-on matrices. Far less memory, and easy to swap.', ['fine-tuning'], ['peft-lora']],
+    tool: ['Tools and the Model Context Protocol (MCP)', 'Let a model call a calculator, a search engine or your own program. MCP is a common way to plug tools in.', ['tools-mcp'], ['tool-use', 'mcp']],
+    llm: ['Large language model (LLM)', 'Usually a transformer, pretrained to predict the next token on a huge amount of text. Chat versions are then tuned to follow instructions.', ['genai-today', 'pretraining', 'fine-tuning'], ['large-language-model']],
+    reason: ['Reasoning models', 'Language models trained to work through a problem in many steps before they answer. Better at mathematics and code, but slower and more costly.', ['reasoning-models'], ['reasoning-model', 'chain-of-thought']],
+    mm: ['Multimodal models', 'One model that takes or makes several kinds of data: text, images, audio, video.', ['vlm-audio', 'vit-clip'], ['multimodal-model']],
+    embed: ['Embedding models', 'Turn a text or an image into a list of numbers, so that similar meanings land close together. The basis of semantic search.', ['tokens-embeddings', 'vector-search'], ['embedding', 'vector-database']],
+    slm: ['Small and on-device models', 'Compact models that run on a laptop or phone: private, cheap and usable offline, but less capable.', ['efficient-inference', 'deployment'], ['local-llm', 'edge-ai']],
+    world: ['World models', 'Learn how a scene or a game changes after each action, so an agent can plan in its own simulation. An active research area.', [], ['model-based-rl']],
+    vla: ['Robot foundation models', 'Vision-language-action models: look through a camera, read an instruction, and output the robot\'s movements. An active research area.', [], ['robotics']],
+    chat: ['Chat assistants', 'An LLM tuned for conversation with instruction tuning and human feedback.', ['genai-today', 'prompting', 'building-apis'], ['chatbot']],
+    rag: ['Retrieval-augmented generation (RAG)', 'Before answering, look up relevant documents and put them in the prompt, so the answer can point to its sources.', ['rag', 'vector-search'], ['rag']],
+    agent: ['AI agents', 'An LLM that plans, calls tools (search, code, files) and repeats until the task is done. Several can work as a team.', ['agent-platforms', 'agent-patterns', 'multi-agent'], ['llm-agent', 'multi-agent']],
+    code: ['Coding assistants', 'Write, explain and fix code, from finishing a line to carrying out a whole task in a project.', ['vibe-coding', 'github'], ['coding-agent']],
+    imgv: ['Image and video generation', 'Pictures and clips made or edited from a written description.', ['text-to-image', 'evaluating-generative'], ['text-to-image', 'video-generation']],
+    voice: ['Voice and music', 'Natural-sounding speech, voice assistants and composed music.', ['vlm-audio'], ['text-to-speech']],
+    mol: ['Molecules and materials', 'Models that propose new proteins, drugs or materials, which are then tested in the lab.', [], ['ai-for-science']],
+    vision: ['Computer vision', 'Understand images and video: recognize, find and outline objects, read text, inspect parts.', ['cnn', 'detection-segmentation'], ['image-classification', 'object-detection']],
+    lang: ['Language', 'Natural language processing (NLP): translate, summarize, search, classify and answer in human language.', ['tokens-embeddings', 'encoder-decoder'], ['machine-translation', 'sentiment-analysis']],
+    speech: ['Speech and audio', 'Turn speech into text and text into speech, and recognize sounds.', ['vlm-audio'], ['speech-recognition', 'text-to-speech']],
+    robot: ['Robotics and self-driving', 'Machines that sense, decide and move: robot arms, drones, warehouse robots, cars.', ['rl-practice'], ['robotics', 'autonomous-driving']],
+    recsys: ['Recommender systems', 'Suggest what to watch, buy or read from what you and similar people chose before.', [], ['recommender-system']],
+    health: ['Healthcare', 'Read medical images, flag patients at risk, help design drugs. Errors are costly, so testing and oversight matter most here.', ['applications'], ['medical-imaging']],
+    science: ['Science', 'Predict protein structures, forecast the weather, speed up simulations, search for materials.', ['applications', 'pinns'], ['ai-for-science']],
+    industry: ['Industry, energy and finance', 'Predict machine failures, inspect products, balance a power grid, detect fraud.', ['applications', 'time-series'], ['time-series-forecasting', 'anomaly-detection']],
+    math: ['Mathematics', 'Linear algebra to compute, probability to handle uncertainty, calculus to learn.', ['vectors-matrices', 'calculus', 'probability'], ['matrix', 'probability-basics', 'gradient']],
+    data: ['Data', 'Every learned box depends on examples: how many, how clean, and how well they match the real use.', ['data', 'pipeline', 'messy-data'], ['features-labels', 'data-cleaning']],
+    optim: ['Optimization', 'Learning means making a loss as small as possible. Gradient descent takes small steps downhill until it stops improving.', ['gradient-descent', 'optimizers'], ['gradient-descent', 'loss-function']],
+    gpu: ['Compute: graphics processing units (GPUs)', 'Training is huge amounts of parallel arithmetic. GPUs do thousands of multiplications at once.', ['what-is-ai', 'tools'], ['gpu-acceleration']],
+    eval: ['Evaluation', 'Measure on data the model never saw. Without an honest test, every model looks good.', ['generalization', 'cross-validation', 'leaderboards'], ['generalization', 'benchmark']],
+    deploy: ['Deployment and monitoring', 'Put the model where people use it, a server, a phone or a sensor, and watch for data that drift away from the training set.', ['deployment'], ['model-serving', 'data-drift']],
+    resp: ['Responsible AI', 'Bias, fairness, privacy, security, explanations and hallucination: what can go wrong, and for whom.', ['responsible-ai', 'explainability', 'calibration'], ['algorithmic-bias', 'explainability', 'privacy']],
+    law: ['Policy and law', 'Regulation, copyright and licenses: what you may build, train on and share.', ['ai-policy-law'], ['ai-governance', 'copyright-data']]
   };
+  // Names of the AI Atlas concepts used above (the course pages do not load the atlas data).
+  const ATLAS_NAMES = {'artificial-intelligence': "Artificial intelligence (AI)", 'symbolic-ai': "Symbolic AI", 'logic-knowledge': "Logic and knowledge representation", 'state-space-search': "State-space search (BFS and DFS)", 'a-star': "A* search and heuristics", 'adversarial-search': "Game-tree search (minimax, alpha-beta)", 'automated-planning': "Automated planning", 'constraint-satisfaction': "Constraint satisfaction", 'expert-system': "Expert systems", 'knowledge-graph': "Knowledge graphs", 'graphical-model': "Probabilistic graphical models (Bayesian networks)", 'hmm': "Hidden Markov model (HMM)", 'self-play': "Self-play (AlphaGo, AlphaZero)", 'machine-learning': "Machine learning (ML)", 'supervised-learning': "Supervised learning", 'logistic-regression': "Logistic regression", 'linear-regression': "Linear regression", 'time-series-forecasting': "Time-series forecasting", 'recommender-system': "Recommender systems", 'unsupervised-learning': "Unsupervised learning", 'clustering': "Clustering", 'dimensionality-reduction': "Dimensionality reduction", 'anomaly-detection': "Anomaly detection", 'association-rules': "Association rules", 'self-supervised-learning': "Self-supervised learning", 'pretraining': "Pretraining", 'contrastive-learning': "Contrastive learning", 'clip': "CLIP (contrastive image-text model)", 'reinforcement-learning': "Reinforcement learning", 'mdp': "Markov decision process (MDP)", 'policy': "Policy", 'multi-armed-bandit': "Multi-armed bandits", 'exploration-exploitation': "Exploration vs exploitation", 'semi-supervised-learning': "Semi-supervised learning", 'active-learning': "Active learning", 'transfer-learning': "Transfer learning", 'online-learning': "Online learning", 'federated-learning': "Federated learning", 'model-comparison': "Comparing models fairly", 'decision-tree': "Decision tree", 'random-forest': "Random forest", 'gradient-boosting': "Gradient boosting (XGBoost, LightGBM)", 'svm': "Support vector machine (SVM)", 'kernel-trick': "Kernels and the kernel trick", 'knn': "k-nearest neighbors (k-NN)", 'naive-bayes': "Naive Bayes", 'gaussian-process': "Gaussian processes", 'bayesian-optimization': "Bayesian optimization", 'kmeans': "k-means", 'hierarchical-clustering': "Hierarchical clustering", 'dbscan': "DBSCAN", 'gmm': "Gaussian mixture models (GMM)", 'em-algorithm': "Expectation-maximization (EM)", 'pca': "Principal component analysis (PCA)", 'tsne': "t-SNE", 'umap': "UMAP", 'isolation-forest': "Isolation forest", 'deep-learning': "Deep learning", 'mlp': "Multilayer perceptron (MLP)", 'cnn': "Convolutional neural network (CNN)", 'rnn': "Recurrent neural network (RNN)", 'lstm': "LSTM and GRU", 'gnn': "Graph neural network (GNN)", 'transformer': "Transformer", 'state-space-model': "State-space models (Mamba)", 'autoencoder': "Autoencoder", 'unet': "U-Net", 'vision-transformer': "Vision transformer (ViT)", 'mixture-of-experts': "Mixture of experts (MoE)", 'pinn': "Physics-informed neural network (PINN)", 'dqn': "Deep Q-network (DQN)", 'ppo': "Proximal policy optimization (PPO)", 'backpropagation': "Backpropagation", 'adam': "Adam and adaptive optimizers", 'sgd': "Stochastic and mini-batch gradient descent", 'dropout': "Dropout", 'early-stopping': "Early stopping", 'batch-norm': "Batch normalization", 'layer-norm': "Layer normalization", 'residual-connection': "Residual (skip) connections", 'resnet': "ResNet", 'data-augmentation': "Data augmentation", 'fine-tuning': "Fine-tuning", 'distillation': "Knowledge distillation", 'quantization': "Quantization and pruning", 'attention': "Attention mechanism", 'self-attention': "Self-attention", 'weight-init': "Weight initialization", 'distributed-training': "Distributed training", 'generative-ai': "Generative AI", 'vae': "Variational autoencoder (VAE)", 'gan': "Generative adversarial network (GAN)", 'normalizing-flow': "Normalizing flows", 'diffusion-model': "Diffusion models", 'latent-diffusion': "Latent diffusion (Stable Diffusion)", 'autoregressive-model': "Autoregressive models", 'prompting': "Prompt engineering", 'in-context-learning': "In-context (few-shot) learning", 'rlhf': "Reinforcement learning from human feedback (RLHF)", 'dpo': "Direct preference optimization (DPO)", 'ai-alignment': "AI alignment", 'peft-lora': "Parameter-efficient fine-tuning (LoRA)", 'tool-use': "Tool use and function calling", 'mcp': "Model Context Protocol (MCP)", 'large-language-model': "Large language model (LLM)", 'reasoning-model': "Reasoning models and test-time compute", 'chain-of-thought': "Chain-of-thought prompting", 'multimodal-model': "Multimodal models (vision and language)", 'embedding': "Embeddings", 'vector-database': "Embedding search and vector databases", 'local-llm': "Running models locally", 'edge-ai': "Edge and on-device AI", 'model-based-rl': "Model-based RL", 'robotics': "Robotics and control", 'chatbot': "Chatbots and assistants", 'rag': "Retrieval-augmented generation (RAG)", 'llm-agent': "LLM agents (the agent loop)", 'multi-agent': "Multi-agent systems", 'coding-agent': "Coding agents", 'text-to-image': "Text-to-image generation", 'video-generation': "Video and audio generation", 'text-to-speech': "Text-to-speech (TTS)", 'ai-for-science': "AI for science (protein folding)", 'image-classification': "Image classification", 'object-detection': "Object detection", 'machine-translation': "Machine translation", 'sentiment-analysis': "Sentiment analysis", 'speech-recognition': "Speech recognition (ASR)", 'autonomous-driving': "Autonomous driving", 'medical-imaging': "Medical imaging", 'matrix': "Matrices", 'probability-basics': "Probability and random variables", 'gradient': "Gradient", 'features-labels': "Features and labels", 'data-cleaning': "Cleaning and missing values", 'gradient-descent': "Gradient descent", 'loss-function': "Loss function", 'gpu-acceleration': "GPUs and accelerators", 'generalization': "Generalization", 'benchmark': "Benchmarks and leaderboards", 'model-serving': "Serving and inference", 'data-drift': "Monitoring and data drift", 'algorithmic-bias': "Algorithmic bias", 'explainability': "Explainable AI (XAI)", 'privacy': "Privacy and personal data", 'ai-governance': "AI governance and regulation", 'copyright-data': "Copyright and training data"};
 
   // What a box belongs to: clicking a box also lights its group (the parent and the parent's other members are not lit; its own members are).
   const KIDS = {
-    ai: ['sym', 'ml'], sym: ['rules', 'search', 'expert'], ml: ['sup', 'unsup', 'self', 'rl', 'classic', 'dl'],
-    sup: ['cls', 'reg'], unsup: ['clu', 'dimr', 'anom'], self: ['fill'], rl: ['ctrl'],
-    classic: ['lin', 'tree', 'svm', 'knn', 'nb', 'km', 'pca'], dl: ['mlp', 'cnn', 'rnn', 'gnn', 'tf', 'gen'],
-    gen: ['vae', 'gan', 'diff', 'llm', 'chat', 'rag', 'agent', 'mm']
+    ai: ['sym', 'bayes', 'fuzzy', 'evo', 'swarm', 'game', 'ml'], sym: ['rules', 'search', 'plan', 'csp', 'expert', 'kg'],
+    ml: ['sup', 'unsup', 'self', 'rl', 'semi', 'active', 'transfer', 'online', 'fed', 'meta', 'classic', 'dl'],
+    sup: ['cls', 'reg', 'fcst', 'rank'], unsup: ['clu', 'dimr', 'anom', 'assoc'], self: ['fill', 'contr'], rl: ['ctrl', 'bandit'],
+    classic: ['lin', 'tree', 'gbm', 'svm', 'knn', 'nb', 'gp', 'km', 'hier', 'dbscan', 'gmm', 'pca', 'tsne', 'iso'],
+    dl: ['mlp', 'cnn', 'rnn', 'gnn', 'tf', 'ssm', 'ae', 'unet', 'vit', 'moe', 'pinn', 'drl', 'bp', 'opt', 'drop', 'norm', 'resid', 'aug', 'ft', 'distil', 'quant', 'attn', 'init', 'dist', 'gen'],
+    gen: ['vae', 'gan', 'flow', 'diff', 'ar', 'prompt', 'align', 'lora', 'tool', 'llm', 'reason', 'mm', 'embed', 'slm', 'world', 'vla', 'chat', 'rag', 'agent', 'code', 'imgv', 'voice', 'mol']
   };
   const PARENT = {}; Object.entries(KIDS).forEach(([p, ks]) => ks.forEach(k => { PARENT[k] = p; }));
+  // The two strips under the map belong to every region, so they have no parent.
+  const USED = ['vision', 'lang', 'speech', 'robot', 'recsys', 'health', 'science', 'industry'], UNDER = ['math', 'data', 'optim', 'gpu', 'eval', 'deploy', 'resp', 'law'];
   // General connections shown when a box is clicked: [from, to, arrow label ('' = none), one sentence for the card].
   // Only links that hold in general; links that belong to one story (AlphaGo, a photo classifier) stay in the paths.
   const REL = [
-    ['unsup', 'self', 'makes its own labels', 'Self-supervised learning is a kind of unsupervised learning that turns the data into its own labels.'],
-    ['self', 'llm', 'pretraining', 'Every LLM is pretrained by predicting the next token, which is self-supervised.'],
-    ['tf', 'llm', 'architecture', 'Today\'s LLMs are transformers.'],
+    ['unsup', 'self', 'makes its own labels', 'Self-supervised learning is often seen as unsupervised learning that turns the data into its own labels.'],
+    ['self', 'llm', 'pretraining', 'LLMs are pretrained by predicting the next token, which is self-supervised.'],
+    ['tf', 'llm', 'architecture', 'Most of today\'s LLMs are transformers.'],
     ['sup', 'chat', 'instruction tuning', 'Fine-tuning on example conversations written by people is supervised learning.'],
-    ['rl', 'chat', 'RLHF', 'Reinforcement learning from human feedback (RLHF) rewards the answers people prefer.'],
-    ['rl', 'mlp', 'deep RL', 'Deep reinforcement learning uses a neural network to choose the actions.'],
+    ['rl', 'align', 'RLHF', 'Reinforcement learning from human feedback (RLHF) rewards the answers people prefer.'],
+    ['align', 'chat', '', 'Alignment turns a raw language model into a helpful assistant.'],
+    ['rl', 'drl', 'with a network', 'Deep reinforcement learning uses a neural network to choose or score the actions.'],
+    ['rl', 'reason', 'rewards right answers', 'Many reasoning models are trained with rewards for correct final answers.'],
     ['search', 'rl', 'plan ahead', 'Search plans moves ahead; reinforcement learning learns which moves pay off. Game players such as AlphaGo use both.'],
-    ['self', 'diff', 'denoising', 'Diffusion models learn by predicting the noise added to images, a self-supervised task.'],
+    ['search', 'plan', '', 'Most planners search through possible sequences of actions.'],
+    ['self', 'diff', 'denoising', 'Diffusion models learn by predicting the noise added to images, so the data supply the answers.'],
+    ['ae', 'vae', 'adds sampling', 'A VAE is an autoencoder whose codes you can sample.'],
+    ['ae', 'anom', 'poor rebuild = unusual', 'An autoencoder trained on normal data rebuilds unusual points badly.'],
+    ['unet', 'diff', 'the denoiser', 'Many diffusion models use a U-Net to predict the noise.'],
     ['vae', 'diff', 'latent diffusion', 'Latent diffusion runs the denoising in an autoencoder\'s compressed space, which makes it far cheaper.'],
+    ['diff', 'imgv', '', 'Many image and video generators use diffusion.'],
+    ['diff', 'mol', '', 'Diffusion models can also build three-dimensional structures, such as proteins.'],
+    ['game', 'gan', 'a two-player game', 'GAN training is a game between two networks.'],
+    ['ar', 'llm', '', 'A language model writes one token at a time.'],
+    ['ar', 'voice', '', 'Many speech and music generators predict audio tokens one after another.'],
     ['tf', 'mm', 'mixed inputs', 'Multimodal models use transformers to read text, image patches and audio together.'],
+    ['tf', 'vit', 'on image patches', 'A vision transformer is a transformer that reads image patches.'],
+    ['tf', 'moe', 'experts inside', 'Many large transformers replace the feed-forward part of a block with a mixture of experts.'],
+    ['attn', 'tf', '', 'Attention is the key operation of the transformer.'],
     ['rnn', 'tf', 'replaced for text', 'Transformers replaced RNNs for most language tasks because they train in parallel.'],
+    ['rnn', 'fcst', '', 'RNNs are one way to forecast a series.'],
+    ['contr', 'embed', 'meaning as distance', 'Contrastive training is a common way to make embeddings.'],
+    ['embed', 'rag', 'finds the passages', 'RAG usually finds passages by comparing embeddings.'],
+    ['kg', 'rag', 'facts to look up', 'Some RAG systems also look facts up in a knowledge graph.'],
     ['cnn', 'cls', 'images', 'CNNs are the classic model for classifying images.'],
+    ['cnn', 'vision', '', 'CNNs started the deep-learning era of computer vision.'],
     ['llm', 'chat', '', 'A chat assistant is an LLM tuned for conversation.'],
     ['llm', 'rag', '', 'RAG puts retrieved documents into an LLM\'s prompt.'],
     ['llm', 'agent', '', 'An agent is an LLM that calls tools in a loop.'],
+    ['tool', 'agent', '', 'Tools are how an agent acts.'],
+    ['agent', 'code', '', 'Many coding assistants are agents that edit files and run tests.'],
+    ['transfer', 'ft', '', 'Fine-tuning is the usual way to transfer what a network has learned.'],
+    ['distil', 'slm', '', 'Distillation teaches a small model to imitate a large one.'],
+    ['quant', 'slm', '', 'Quantization makes a model small enough for a phone or laptop.'],
+    ['vla', 'robot', '', 'Vision-language-action models drive robots from a camera and an instruction.'],
+    ['drl', 'robot', '', 'Robots can learn to walk or grasp by trial and error, often in simulation first.'],
+    ['pinn', 'science', '', 'PINNs solve and fit the differential equations of physics.'],
+    ['gnn', 'science', '', 'Molecules are graphs, so GNNs predict their properties.'],
+    ['bandit', 'recsys', '', 'Bandits decide when to try a new suggestion instead of a safe one.'],
+    ['rank', 'recsys', '', 'A recommender usually ends by ranking the candidates.'],
+    ['bayes', 'nb', '', 'Naive Bayes is the simplest Bayesian network.'],
     ['lin', 'reg', '', 'Linear regression predicts numbers.'],
     ['lin', 'cls', '', 'Logistic regression classifies.'],
     ['tree', 'cls', '', 'Trees and forests classify.'],
     ['tree', 'reg', '', 'Trees and forests also predict numbers.'],
+    ['tree', 'gbm', '', 'Boosting adds up many small trees.'],
     ['svm', 'cls', '', 'Support vector machines classify.'],
     ['knn', 'cls', '', 'k-NN classifies (and can predict numbers).'],
     ['nb', 'cls', '', 'Naive Bayes classifies.'],
+    ['gp', 'reg', '', 'A Gaussian process predicts numbers with an uncertainty.'],
     ['km', 'clu', '', 'k-means is the classic clustering method.'],
+    ['hier', 'clu', '', 'Hierarchical clustering builds a tree of groups.'],
+    ['dbscan', 'clu', '', 'DBSCAN finds crowded regions of any shape.'],
+    ['gmm', 'clu', '', 'A mixture model gives soft clusters.'],
     ['pca', 'dimr', '', 'PCA is the classic way to reduce dimensions.'],
+    ['tsne', 'dimr', '', 't-SNE and UMAP make two-dimensional pictures of the data.'],
+    ['iso', 'anom', '', 'Isolation forests flag anomalies.'],
     ['data', 'sup', 'labeled examples', 'Supervised learning needs examples with answers, often labeled by people.'],
+    ['optim', 'opt', '', 'Network optimizers are refinements of gradient descent.'],
     ['gpu', 'dl', 'made it practical', 'GPUs made training deep networks practical.'],
-    ['resp', 'llm', 'bias, errors', 'LLMs can repeat biases from their data and state false things confidently.']
+    ['resp', 'llm', 'bias, errors', 'LLMs can repeat biases from their data and state false things confidently.'],
+    ['law', 'resp', '', 'Laws turn some of these concerns into requirements.']
   ];
 
   // Guided paths. Step: on = nodes in focus, e = flow arrows [from, to, label], add = nodes revealed (build path only),
   // cam = 'all' or the nodes to frame (default: the nodes in focus and on the arrows), t = caption.
+  const LEARN = [...KIDS.sup, ...KIDS.unsup, ...KIDS.self, ...KIDS.rl], SETTINGS = ['semi', 'active', 'transfer', 'online', 'fed', 'meta'];
+  const ARCH = ['mlp', 'cnn', 'rnn', 'gnn', 'tf', 'ssm', 'ae', 'unet', 'vit', 'moe', 'pinn', 'drl'], TRAIN = ['bp', 'opt', 'drop', 'norm', 'resid', 'aug', 'ft', 'distil', 'quant', 'attn', 'init', 'dist'];
+  const FAMILIES = ['vae', 'gan', 'flow', 'diff', 'ar'], FOUND = ['llm', 'reason', 'mm', 'embed', 'slm', 'world', 'vla'], STEER = ['prompt', 'align', 'lora', 'tool'], APPS = ['chat', 'rag', 'agent', 'code', 'imgv', 'voice', 'mol'];
+  const OTHER = ['bayes', 'fuzzy', 'evo', 'swarm', 'game'];
   const TOURS = [
     { key: 'build', name: 'Build the map', steps: [
-      { add: ['ai'], on: ['ai'], cam: 'all', t: 'Artificial intelligence is the goal: machines that perceive, reason, decide or create. There are two broad ways to get there.' },
-      { add: ['sym', 'rules', 'search', 'expert'], on: ['sym', 'rules', 'search', 'expert'], cam: ['ai', 'sym', 'expert'], t: 'The first way: people write the rules. Symbolic AI reasons with logic, search and expert knowledge typed in by hand.' },
-      { add: ['ml'], on: ['ml'], cam: 'all', t: 'The second way: learn the rules from data. Machine learning fits a model to examples instead of following hand-written steps.' },
-      { add: ['sup', 'cls', 'reg', 'unsup', 'clu', 'dimr', 'anom', 'self', 'fill', 'rl', 'ctrl'], on: ['sup', 'unsup', 'self', 'rl'], cam: ['ml', 'sup', 'ctrl'], t: 'How a model learns depends on the signal: answers (supervised), no answers (unsupervised), answers hidden in the data itself (self-supervised), or rewards (reinforcement).' },
-      { add: ['classic', 'lin', 'tree', 'svm', 'knn', 'nb', 'km', 'pca'], on: ['classic', 'lin', 'tree', 'svm', 'knn', 'nb', 'km', 'pca'], cam: ['ml', 'classic', 'pca'], t: 'Classical models: small, fast, easy to inspect. For a table of numbers they are often all you need.' },
-      { add: ['dl', 'mlp', 'cnn', 'rnn', 'gnn', 'tf'], on: ['mlp', 'cnn', 'rnn', 'gnn', 'tf'], cam: ['dl', 'mlp', 'tf'], t: 'Deep learning stacks layers of artificial neurons. Each architecture builds in a structure: grids for images, order for sequences, links for graphs, attention for everything.' },
-      { add: ['gen', 'vae', 'gan', 'diff', 'llm'], on: ['vae', 'gan', 'diff', 'llm'], cam: ['gen', 'vae', 'llm'], t: 'Generative AI learns what data looks like well enough to make new examples: images, sound, text.' },
-      { add: ['chat', 'rag', 'agent', 'mm'], on: ['llm', 'chat', 'rag', 'agent', 'mm'], e: [['llm', 'chat', '']], t: 'Large language models (LLMs) power chat assistants, retrieval-augmented generation (RAG), agents that use tools, and multimodal models.' },
-      { add: ['data', 'gpu', 'eval', 'resp'], on: ['data', 'gpu', 'eval', 'resp'], cam: 'all', t: 'Underneath every box: data, compute, honest evaluation and responsible use.' },
-      { on: [], cam: 'all', t: 'That is the whole map. Click any box to read about it and jump to its section, or pick a path to see how the pieces work together.' }
+      { add: ['ai'], on: ['ai'], cam: 'all', t: 'Artificial intelligence is the goal: machines that perceive, reason, decide or create. There are several ways to get there.' },
+      { add: ['sym', ...KIDS.sym], on: ['sym', ...KIDS.sym], cam: ['ai', 'sym', 'kg'], t: 'The first way: people write the knowledge. Symbolic AI reasons with logic, search, planning and expert knowledge typed in by hand.' },
+      { add: OTHER, on: OTHER, cam: ['kg', ...OTHER], t: 'Other approaches grew beside it: reasoning with probabilities, rules with degrees, and ideas borrowed from evolution, swarms and games.' },
+      { add: ['ml'], on: ['ml'], cam: 'all', t: 'The way behind most of today\'s AI: learn from data. Machine learning fits a model to examples instead of following hand-written steps.' },
+      { add: ['sup', 'unsup', 'self', 'rl', ...LEARN, ...SETTINGS], on: ['sup', 'unsup', 'self', 'rl'], cam: ['ml', 'sup', 'fed'], t: 'How a model learns depends on the signal: answers (supervised), no answers (unsupervised), answers hidden in the data itself (self-supervised), or rewards (reinforcement).' },
+      { add: ['classic', ...KIDS.classic], on: ['classic', ...KIDS.classic], cam: ['ml', 'classic', 'iso'], t: 'Classical models: usually small, fast and easier to inspect. For a table of numbers they are often all you need.' },
+      { add: ['dl', ...ARCH], on: ARCH, cam: ['dl', ...ARCH], t: 'Deep learning stacks layers of artificial neurons. Each architecture builds in a structure: grids for images, order for sequences, links for graphs, attention for everything.' },
+      { add: TRAIN, on: TRAIN, cam: ['mlp', 'ssm', ...TRAIN], t: 'Shared parts and training techniques make deep networks work: they learn faster, do better on new data, and can be shrunk for use.' },
+      { add: ['gen', ...FAMILIES], on: FAMILIES, cam: ['gen', ...FAMILIES], t: 'Generative AI learns what data looks like well enough to make new examples. There are several families of methods.' },
+      { add: [...FOUND, ...STEER], on: [...FOUND, ...STEER], cam: ['gen', ...FOUND, ...STEER], t: 'Foundation models are trained once on huge data and reused for many tasks. Prompts, feedback, small add-ons and tools steer them.' },
+      { add: APPS, on: APPS, cam: ['gen', ...APPS], t: 'What people build with them: assistants, search over documents, agents, code, pictures, voices, even new molecules.' },
+      { add: USED, on: USED, cam: 'all', t: 'Where AI is used: the fields that every part of the map serves, classical models included.' },
+      { add: UNDER, on: UNDER, cam: 'all', t: 'Underneath every box: mathematics, data, compute, honest evaluation, careful deployment and responsible use.' },
+      { on: [], cam: 'all', t: 'That is the whole map. Click any box to read about it, or pick a path to see how the pieces work together.' }
     ] },
     { key: 'chat', name: 'How a chatbot is made', steps: [
-      { on: ['tf'], t: 'Start with an architecture: the transformer. Attention lets each word look directly at the words before it.' },
+      { on: ['tf', 'attn'], t: 'Start with an architecture: the transformer. Attention lets each word look directly at the words before it.' },
       { on: ['self', 'fill', 'tf', 'llm'], e: [['self', 'llm', 'pretraining'], ['tf', 'llm', '']], t: 'Pretraining is self-supervised: hide the next word and predict it, over trillions of words of text. The result is a large language model (LLM).' },
       { on: ['sup', 'llm', 'chat'], e: [['llm', 'chat', ''], ['sup', 'chat', 'instruction tuning']], t: 'Supervised fine-tuning: train on example conversations written by people, so the model follows instructions.' },
-      { on: ['rl', 'ctrl', 'chat'], e: [['rl', 'chat', 'human feedback']], t: 'Reinforcement learning from human feedback (RLHF): people rank answers, and the model is rewarded for the ones they prefer.' },
-      { on: ['chat', 'rag', 'agent'], e: [['chat', 'rag', ''], ['rag', 'agent', '']], t: 'Add retrieval and tools: retrieval-augmented generation (RAG) looks facts up before answering, and an agent calls tools in a loop until a task is done.' },
+      { on: ['rl', 'align', 'chat'], e: [['rl', 'align', 'human feedback'], ['align', 'chat', '']], t: 'Reinforcement learning from human feedback (RLHF): people rank answers, and the model is rewarded for the ones they prefer.' },
+      { on: ['chat', 'rag', 'agent', 'tool'], e: [['chat', 'rag', ''], ['tool', 'agent', '']], t: 'Add retrieval and tools: retrieval-augmented generation (RAG) looks facts up before answering, and an agent calls tools in a loop until a task is done.' },
       { on: ['self', 'sup', 'rl', 'chat', 'data', 'gpu', 'resp'], cam: 'all', e: [['self', 'chat', ''], ['sup', 'chat', ''], ['rl', 'chat', '']], t: 'One chatbot, three kinds of learning, plus enormous amounts of data and compute. Responsible AI asks what can go wrong.' }
+    ] },
+    { key: 'docs', name: 'Answer from your documents', steps: [
+      { on: ['data', 'embed'], e: [['data', 'embed', 'your documents']], t: 'Cut your documents into short passages and turn each into an embedding: a list of numbers that stands for its meaning.' },
+      { on: ['embed', 'rag'], e: [['embed', 'rag', '']], t: 'A question becomes an embedding too. The passages closest to it are the ones worth reading.' },
+      { on: ['llm', 'rag', 'prompt'], e: [['prompt', 'llm', ''], ['llm', 'rag', '']], t: 'Put the question and those passages into the prompt. The language model answers from them and can name its sources.' },
+      { on: ['kg', 'rag'], e: [['kg', 'rag', 'exact facts']], t: 'An older idea helps here: a knowledge graph can supply exact facts and links that passages miss.' },
+      { on: ['rag', 'eval'], e: [['rag', 'eval', '']], t: 'Check two things separately: did it find the right passages, and does the answer say only what they say?' }
     ] },
     { key: 'img', name: 'Recognize a photo', steps: [
       { on: ['data', 'sup'], e: [['data', 'sup', 'labeled photos']], t: 'Collect photos with labels: cat, dog, car. Examples with answers mean supervised learning.' },
       { on: ['sup', 'cls'], t: 'The task is classification: pick one label from a fixed list.' },
-      { on: ['cls', 'cnn'], e: [['cls', 'cnn', 'model']], t: 'The model: a convolutional neural network (CNN) slides small filters over the image and finds edges, then textures, then parts.' },
-      { on: ['cnn', 'tf'], e: [['cnn', 'tf', 'alternative']], t: 'Vision transformers now compete with CNNs when there is plenty of data. Same task, different architecture.' },
+      { on: ['cls', 'cnn', 'transfer'], e: [['cls', 'cnn', 'model']], t: 'The model: a convolutional neural network (CNN) slides small filters over the image and finds edges, then textures, then parts. With few photos, start from a pretrained one: transfer learning.' },
+      { on: ['cnn', 'vit'], e: [['cnn', 'vit', '']], t: 'Vision transformers now compete with CNNs when there is plenty of data. Same task, different architecture.' },
       { on: ['cls', 'eval'], e: [['cls', 'eval', 'test accuracy']], t: 'Measure accuracy on photos the model never saw in training. That is the only honest score.' }
+    ] },
+    { key: 'table', name: 'Predict a machine failure', steps: [
+      { on: ['data', 'sup'], e: [['data', 'sup', 'past failures']], t: 'Start with a table: temperature, vibration and age of each machine, and whether it failed within a month. Known outcomes mean supervised learning.' },
+      { on: ['sup', 'cls', 'lin'], e: [['cls', 'lin', '']], t: 'Will it fail, yes or no? That is classification. Begin with logistic regression: simple, quick, and a score to beat.' },
+      { on: ['lin', 'tree', 'gbm'], e: [['lin', 'tree', ''], ['tree', 'gbm', '']], t: 'Then try a random forest and gradient boosting. On tables like this they often beat deep networks.' },
+      { on: ['gbm', 'eval'], e: [['gbm', 'eval', 'missed failures']], t: 'Failures are rare, so accuracy misleads: always saying "no failure" scores high. Count the failures you miss and the false alarms.' },
+      { on: ['deploy', 'industry', 'resp'], e: [['deploy', 'industry', '']], t: 'Put it to work, explain its warnings to the technicians, and watch for new machines that do not look like the old data.' }
     ] },
     { key: 'cust', name: 'Find customer groups', steps: [
       { on: ['data', 'unsup'], e: [['data', 'unsup', 'purchase records']], t: 'Records of what customers bought, with no labels: nobody says which group anyone belongs to.' },
-      { on: ['unsup', 'clu', 'km'], e: [['clu', 'km', '']], t: 'Clustering with k-means puts similar customers together, k groups at a time.' },
+      { on: ['unsup', 'clu', 'km'], e: [['clu', 'km', '']], t: 'Clustering with k-means puts similar customers together in k groups.' },
       { on: ['dimr', 'pca'], e: [['dimr', 'pca', '']], t: 'Principal component analysis (PCA) squeezes many columns into two, so you can plot the groups and check that they make sense.' },
-      { on: ['anom', 'unsup'], t: 'The same data can flag customers unlike anyone else: anomaly detection, for example to catch fraud.' }
+      { on: ['anom', 'unsup', 'iso'], e: [['anom', 'iso', '']], t: 'The same data can flag customers unlike anyone else: anomaly detection, for example to catch fraud.' }
     ] },
     { key: 't2i', name: 'Text to image', steps: [
-      { on: ['tf', 'mm'], e: [['tf', 'mm', 'reads the prompt']], t: 'A transformer turns the text prompt into vectors that the image model can use.' },
+      { on: ['tf', 'embed'], e: [['tf', 'embed', 'reads the prompt']], t: 'A transformer turns the text prompt into vectors that the image model can use.' },
       { on: ['self', 'fill', 'diff'], e: [['self', 'diff', 'learn to denoise']], t: 'A diffusion model is trained on images with noise added, to predict that noise. The noisy images supply their own answers, and captions paired with the images teach it to follow a prompt.' },
-      { on: ['tf', 'diff', 'mm'], e: [['tf', 'diff', 'guides'], ['diff', 'mm', 'image out']], t: 'To generate, start from pure noise and remove it step by step, steered by the prompt.' },
-      { on: ['vae', 'gan', 'diff'], t: 'Earlier routes to new images: variational autoencoders (VAEs) and generative adversarial networks (GANs). Many of today\'s image generators use diffusion.' },
-      { on: ['diff', 'resp'], e: [['diff', 'resp', '']], t: 'Generated images raise questions of consent, copyright and deepfakes: responsible AI again.' }
+      { on: ['prompt', 'diff', 'imgv'], e: [['prompt', 'diff', ''], ['diff', 'imgv', '']], t: 'To generate, start from pure noise and remove it step by step, steered by the prompt.' },
+      { on: FAMILIES, t: 'Other routes to new images: variational autoencoders (VAEs), generative adversarial networks (GANs), flows and autoregressive models. Many image generators use diffusion or its close relative, flow matching.' },
+      { on: ['imgv', 'resp', 'law'], e: [['imgv', 'resp', '']], t: 'Generated images raise questions of consent, copyright and deepfakes: responsible AI again.' }
     ] },
     { key: 'game', name: 'Play a board game', steps: [
       { on: ['sym', 'search'], t: 'Game programs began as pure search: look ahead through possible moves. Deep Blue beat the world chess champion in 1997 with search and hand-tuned rules.' },
       { on: ['sup', 'cnn'], e: [['sup', 'cnn', 'expert games']], t: 'AlphaGo (2016) first trained convolutional networks to predict the moves of human experts: supervised learning.' },
-      { on: ['rl', 'ctrl', 'cnn'], e: [['rl', 'cnn', 'self-play']], t: 'Then it improved by playing against itself, rewarded for wins: reinforcement learning.' },
+      { on: ['rl', 'ctrl', 'cnn', 'drl'], e: [['rl', 'cnn', 'self-play']], t: 'Then it improved by playing against itself, rewarded for wins: deep reinforcement learning.' },
       { on: ['cnn', 'search', 'sup', 'rl'], cam: 'all', e: [['cnn', 'search', 'guides the search']], t: 'During a game the networks guide a tree search. Hand-built search and learned networks together beat one of the world\'s best Go players.' }
     ] }
   ];
 
   // Short step names for the step bar, and the box each path is building toward (tagged "goal" on the map from the first step).
   const STEP_NAMES = {
-    build: ['AI', 'Rules', 'Learning', 'How it learns', 'Classical', 'Deep learning', 'Generative', 'LLM apps', 'Underneath', 'Whole map'],
+    build: ['AI', 'Symbolic', 'Others', 'Learning', 'How it learns', 'Classical', 'Networks', 'Training', 'Generative', 'Foundation', 'Built with it', 'Used', 'Underneath', 'Whole map'],
     chat: ['Transformer', 'Pretraining', 'Instruction tuning', 'RLHF', 'Tools', 'All together'],
+    docs: ['Embed', 'Find passages', 'Answer', 'Add facts', 'Check'],
     img: ['Labeled photos', 'Classification', 'CNN', 'Transformers', 'Test accuracy'],
+    table: ['Past failures', 'Baseline', 'Trees and boosting', 'Honest test', 'Deploy'],
     cust: ['Unlabeled data', 'k-means', 'PCA', 'Anomalies'],
     t2i: ['Read the prompt', 'Learn to denoise', 'Generate', 'Other routes', 'Responsible use'],
     game: ['Search', 'Expert games', 'Self-play', 'Search + networks']
   };
-  const GOAL = { chat: 'chat', img: 'cnn', cust: 'clu', t2i: 'mm' };
+  const GOAL = { chat: 'chat', docs: 'rag', img: 'cnn', table: 'industry', cust: 'clu', t2i: 'imgv' };
   TOURS.forEach(T => { T.goal = GOAL[T.key] || null; T.steps.forEach((st, i) => { st.s = STEP_NAMES[T.key][i]; }); });
 
   /* ---------------- geometry (pure) ---------------- */
@@ -223,7 +384,7 @@
     const xl = Math.min(a.x, b.x) - bow;
     return `M${a.x},${y0} C${xl},${y0} ${xl},${y1} ${b.x - 4},${y1}`;
   }
-  // Camera: smallest box with the page's aspect that holds the nodes, at most 1.8 times zoomed in.
+  // Camera: smallest box with the page's aspect that holds the nodes, at most 2 times zoomed in.
   function camFor(ids) {
     if (!ids || !ids.length) return VB.slice();
     const ns = ids.map(i => N[i]).filter(Boolean);
@@ -231,7 +392,7 @@
     let x0 = Math.min(...ns.map(n => n.x)) - 40, x1 = Math.max(...ns.map(n => n.x + n.w)) + 40;
     let y0 = Math.min(...ns.map(n => n.y)) - 46, y1 = Math.max(...ns.map(n => n.y + n.h)) + 34;
     const ar = VB[2] / VB[3];
-    let w = Math.max(x1 - x0, (y1 - y0) * ar, VB[2] / 1.8), h = w / ar;
+    let w = Math.max(x1 - x0, (y1 - y0) * ar, VB[2] / 2), h = w / ar;
     if (w >= VB[2] * 0.92) return VB.slice();
     let x = (x0 + x1) / 2 - w / 2, y = (y0 + y1) / 2 - h / 2;
     x = Math.max(0, Math.min(VB[2] - w, x)); y = Math.max(0, Math.min(VB[3] - h, y));
@@ -247,12 +408,13 @@
     }
     return null;
   }
-  W.c1alib = { VB, REG, N, INFO, TOURS, STEP_NAMES, GOAL, KIDS, PARENT, REL, overlaps, edgePath, camFor, secInfo };
+  W.c1alib = { VB, REG, N, HEADS, INFO, ATLAS_NAMES, USED, UNDER, TOURS, STEP_NAMES, GOAL, KIDS, PARENT, REL, overlaps, edgePath, camFor, secInfo };
   if (typeof document === 'undefined') return;
 
   const G = () => root.GD;
   const reduced = () => (G() && G().reducedMotion) ? G().reducedMotion() : matchMedia('(prefers-reduced-motion: reduce)').matches;
   const BASE = document.getElementById('chap') ? '' : 'index.html';   // the map is also a tab of the AI Atlas (atlas.html): section links go back to the course
+  const ATLAS_BASE = BASE ? '' : 'atlas.html';
   function whenSeen(el, cb) {
     if (!('IntersectionObserver' in root)) { cb(); return { disconnect() {} }; }
     const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); cb(); } }, { threshold: 0.3 });
@@ -297,7 +459,7 @@
 .c1d-map .gl text { font: 700 9.5px var(--ui); fill: var(--surface); letter-spacing: .04em; text-transform: uppercase; }
 .c1d-mapwrap { overflow-x: auto; border-radius: 8px; }
 .c1d-map { width: 100%; height: auto; display: block; user-select: none; -webkit-user-select: none; }
-@media (max-width: 760px) { .c1d-map { min-width: 40em; } }
+@media (max-width: 760px) { .c1d-map { min-width: 50em; } }
 html.slides .c1d-map { max-height: 31em; }
 .c1d .p-maroon { --pc: var(--maroon-ink); --ps: var(--maroon-soft); }
 .c1d-map .rg { fill: color-mix(in srgb, var(--pc) 7%, var(--surface)); stroke: var(--pc); stroke-width: 1.6; transition: opacity .45s; }
@@ -306,13 +468,14 @@ html.slides .c1d-map { max-height: 31em; }
 .c1d-map .nd.chip .bx { fill: var(--surface); stroke-width: 1.1; }
 .c1d-map .nd .hit { fill: transparent; }
 .c1d-map .nd text { fill: var(--ink); font-family: var(--ui); pointer-events: none; }
-.c1d-map .nd .l { font-weight: 700; font-size: 13px; }
+.c1d-map .nd .l { font-weight: 700; font-size: 12.5px; }
 .c1d-map .nd.leaf .l { font-size: 12px; }
 .c1d-map .nd.chip .l { font-weight: 600; font-size: 10.5px; fill: var(--ink-2); }
-.c1d-map .nd .s { font-size: 10.5px; fill: var(--ink-2); }
+.c1d-map .nd .s { font-size: 10.3px; fill: var(--ink-2); }
 .c1d-map .nd.title .l { font: 600 15px var(--head); letter-spacing: .07em; text-transform: uppercase; fill: var(--pc); }
 .c1d-map .nd.cap .l { font: 600 11px var(--head); letter-spacing: .08em; text-transform: uppercase; fill: var(--pc); }
 .c1d-map .colcap { font: 600 11px var(--head); letter-spacing: .08em; text-transform: uppercase; fill: var(--ink-2); }
+.c1d-map .colcap.small { font: 600 10.5px var(--ui); letter-spacing: 0; text-transform: none; }
 .c1d-map .ic { fill: none; stroke: var(--pc); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; overflow: visible; pointer-events: none; }
 .c1d-map .ic .i-f { fill: var(--pc); stroke: none; }
 .c1d-map .ic .i-s { fill: color-mix(in srgb, var(--pc) 22%, transparent); }
@@ -321,6 +484,8 @@ html.slides .c1d-map { max-height: 31em; }
 .c1d-map .nd:focus-visible .hit { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 3 2; }
 .c1d-map.focus .nd { opacity: .2; }
 .c1d-map.focus .nd.on { opacity: 1; }
+.c1d-map .colcap { transition: opacity .35s; }
+.c1d-map.focus .colcap:not(.hid) { opacity: .5; }
 .c1d-map .nd.on .bx { stroke-width: 3; }
 .c1d-map .nd.sel .bx { stroke-width: 3.4; fill: color-mix(in srgb, var(--pc) 30%, var(--surface)); }
 .c1d-map .nd.hid, .c1d-map .rg.hid, .c1d-map .colcap.hid { opacity: 0; pointer-events: none; }
@@ -333,7 +498,7 @@ html.slides .c1d-map { max-height: 31em; }
 .c1d-tours button { font: 600 .8em var(--ui); padding: .35em .7em; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
 .c1d-tours button.on { background: var(--p-blue); border-color: var(--p-blue); color: var(--surface); }
 .c1d-bar { display: grid; grid-template-columns: 1fr; gap: .45em; }
-.c1d-cap { font: 400 .88em/1.45 var(--ui); background: var(--sunk); border-radius: 8px; padding: .5em .75em; height: 8.6em; overflow-y: auto; }
+.c1d-cap { font: 400 .88em/1.45 var(--ui); background: var(--sunk); border-radius: 8px; padding: .5em .75em; height: 10.6em; overflow-y: auto; }
 .c1d-cap .lks { list-style: none; margin: .25em 0 0; padding: 0; display: grid; gap: .2em; align-content: start; font: 400 .94em/1.4 var(--ui); }
 .c1d-bar { container-type: inline-size; }
 @container (min-width: 46em) { .c1d-cap .cd { display: grid; grid-template-columns: 1fr 1.1fr; gap: .4em 1.1em; } .c1d-cap .cd .lks { margin-top: 0; } }
@@ -348,7 +513,14 @@ html.slides .c1d-wrap { grid-template-columns: minmax(0, 1fr) 13.5em; grid-templ
 html.slides .c1d-tours { flex-direction: column; align-items: stretch; }
 html.slides .c1d-tours button { text-align: left; font-size: .74em; }
 html.slides .c1d-bar { grid-template-columns: 1fr; }
-html.slides .c1d-cap { height: 12.5em; font-size: .74em; }
+.c1d-cap .sl + .sl::before { content: " · "; }
+html.slides .c1d-cap { height: 14em; font-size: .74em; line-height: 1.38; }
+/* on a slide the card is short: the text, one section, and the names of the connected boxes (the arrows show the rest) */
+html.slides .c1d-cap .atl, html.slides .c1d-cap .sl + .sl, html.slides .c1d-cap .lks li > span { display: none; }
+html.slides .c1d-cap .lks { display: flex; flex-wrap: wrap; gap: .1em .5em; }
+html.slides .c1d .c1d-cap .lks, html.slides .c1d .c1d-cap .lks li { font: inherit; line-height: 1.38; }
+html.slides .c1d-cap .lks li { padding: 0; border: 0; }
+html.slides .c1d-cap .lks b { margin: 0; }
 html.slides .c1d-bar .btns { display: grid; grid-template-columns: 1fr 1fr; gap: .3em; }
 html.slides .c1d-bar .btns .btn { font-size: .78em; }
 @media (max-width: 640px) { .c1d-cap { height: 11em; } }`;
@@ -367,9 +539,9 @@ html.slides .c1d-bar .btns .btn { font-size: .78em; }
       let body = '';
       if (n.k === 'title') body = `${icon(n.ic, n.x, n.y + 2, 22)}<text class="l" x="${n.x + 28}" y="${n.y + 19}">${lab}</text>`;
       else if (n.k === 'cap') body = `<text class="l" x="${n.x + 2}" y="${n.y + 12}">${lab}</text>`;
-      else if (n.k === 'chip') body = `<rect class="bx" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="${n.h / 2}"/><text class="l" x="${cx(n)}" y="${n.y + 14}" text-anchor="middle">${lab}</text>`;
-      else if (n.k === 'leaf') body = `<rect class="bx" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="8"/>${icon(n.ic, n.x + 7, n.y + 6, 18)}<text class="l" x="${n.x + 31}" y="${n.y + 19.5}">${lab}</text>`;
-      else body = `<rect class="bx" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="10"/>${icon(n.ic, n.x + 7, n.y + 11, 21)}<text class="l" x="${n.x + 34}" y="${n.y + 19}">${lab}</text><text class="s" x="${n.x + 34}" y="${n.y + 34}">${esc(n.sub)}</text>`;
+      else if (n.k === 'chip') body = `<rect class="bx" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="${n.h / 2}"/><text class="l" x="${cx(n)}" y="${n.y + n.h / 2 + 3.7}" text-anchor="middle">${lab}</text>`;
+      else if (n.k === 'leaf') body = `<rect class="bx" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="7"/>${icon(n.ic, n.x + 6, n.y + n.h / 2 - 8, 16)}<text class="l" x="${n.x + 27}" y="${n.y + n.h / 2 + 4.3}">${lab}</text>`;
+      else body = `<rect class="bx" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="9"/>${icon(n.ic, n.x + 5, n.y + 9, 18)}<text class="l" x="${n.x + 26}" y="${n.y + 15.5}">${lab}</text><text class="s" x="${n.x + 26}" y="${n.y + 29}">${esc(n.sub)}</text>`;
       return `<g class="nd ${n.k} ${n.c}" data-n="${n.id}" tabindex="0" role="button" aria-label="${aria}"><rect class="hit" x="${n.x - 2}" y="${n.y - 2}" width="${n.w + 4}" height="${n.h + 4}" rx="8"/>${body}</g>`;
     }).join('');
     el.classList.add('c1d');
@@ -377,11 +549,10 @@ html.slides .c1d-bar .btns .btn { font-size: .78em; }
       <div class="bench-h"><b>${esc(el.dataset.title || 'The AI landscape on one map')}</b><span class="mini">pick a path, or click any box</span></div>
       <div class="c1d-wrap">
         <div class="c1d-tours" role="group" aria-label="Guided paths">${TOURS.map((t, i) => `<button type="button" data-t="${i}">${esc(t.name)}</button>`).join('')}</div>
-        <div class="c1d-mapwrap"><svg class="c1d-map" viewBox="${VB.join(' ')}" role="group" aria-label="Map of artificial intelligence. Symbolic AI and machine learning sit inside AI; inside machine learning are the kinds of learning, classical models and deep learning; inside deep learning are the architectures and generative AI; data, compute, evaluation and responsible AI lie underneath.">
+        <div class="c1d-mapwrap"><svg class="c1d-map" viewBox="${VB.join(' ')}" role="group" aria-label="Map of artificial intelligence. Symbolic AI, other approaches and machine learning sit inside AI; inside machine learning are the kinds of learning, classical models and deep learning; inside deep learning are the architectures, how networks are trained, and generative AI with its model families, foundation models and what people build. Below the map are the fields where AI is used and what lies underneath it all, from mathematics and data to responsible AI and law.">
           <defs><marker id="${id}ar" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--maroon-ink)"/></marker></defs>
           <g class="rgs">${regSvg}</g>
-          <text class="colcap" data-c="sup" x="184" y="92">How it learns</text>
-          <text class="colcap" data-c="data" x="22" y="532">Underneath it all</text>
+          ${HEADS.map(([k, x, y, t, small]) => `<text class="colcap${small ? ' small' : ''}" data-c="${k}" x="${x}" y="${y}">${esc(t)}</text>`).join('')}
           <g class="nds">${nodeSvg}</g>
           <g class="gls"></g>
           <g class="fls"></g>
@@ -464,7 +635,10 @@ html.slides .c1d-bar .btns .btn { font-size: .78em; }
     function secLinks(slugs) {
       const out = slugs.map(s => secInfo(root.COURSE_PLAN, s)).filter(Boolean);
       if (!out.length) return '';
-      return '<span class="secs">In the course: ' + out.map(s => s.ready ? `<a href="${BASE}${s.href}">${s.num} ${esc(s.title)}</a>` : `<span class="soon">${s.num} ${esc(s.title)} (coming soon)</span>`).join(' · ') + '</span>';
+      return '<span class="secs">In the course: ' + out.map(s => s.ready ? `<span class="sl"><a href="${BASE}${s.href}">${s.num} ${esc(s.title)}</a></span>` : `<span class="sl soon">${s.num} ${esc(s.title)} (coming soon)</span>`).join('') + '</span>';
+    }
+    function atlasLinks(ids) {
+      return ids && ids.length ? '<span class="secs atl">In the AI Atlas: ' + ids.map(a => `<span class="sl"><a href="${ATLAS_BASE}#/c/${a}">${esc(ATLAS_NAMES[a])}</a></span>`).join('') + '</span>' : '';
     }
     function showStep(s) {
       const T = TOURS[tour];
@@ -526,7 +700,7 @@ html.slides .c1d-bar .btns .btn { font-size: .78em; }
       stop(); sel = null; step = TOURS[tour].steps.length;
       paint([], [], null); setCam(VB); $('.c1d-mapwrap').scrollLeft = 0; stepHint();
       el.querySelectorAll('.c1d-tours button').forEach(b => { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); });
-      cap.innerHTML = '<span class="k">The whole map</span>Click any box to see what it is, what it connects to, and where the course teaches it. Or pick a path above.';
+      cap.innerHTML = '<span class="k">The whole map</span>Click any box to see what it is, what it connects to, and where to learn more. Or pick a path above.';
       $('[data-a=prev]').disabled = true; $('[data-a=next]').disabled = true; $('[data-a=play]').textContent = 'Play';
     }
     function pick(k) {
@@ -537,10 +711,11 @@ html.slides .c1d-bar .btns .btn { font-size: .78em; }
       const on = new Set([k, ...(KIDS[k] || []), ...rels.flatMap(r => [r[0], r[1]])]);
       if (PARENT[k]) on.add(PARENT[k]);
       paint([...on], rels.map(r => [r[0], r[1], r[2]]), null); stepHint();
-      nodes[k].classList.add('sel'); setCam(VB); reveal([k], VB);
+      nodes[k].classList.add('sel');
+      const box = camFor([...on]); setCam(box); reveal([k], box);      // come closer when the lit boxes are near each other
       const name = i => esc(N[i].label);
-      const links = rels.length ? '<ul class="lks">' + rels.map(r => `<li><b>${r[0] === k ? '→ ' + name(r[1]) : '← ' + name(r[0])}</b>${esc(r[3])}</li>`).join('') + '</ul>' : '';
-      cap.innerHTML = `<div class="cd"><div><b>${esc(info[0])}</b>. ${esc(info[1])}${secLinks(info[2])}</div>${links}</div>`;
+      const links = rels.length ? '<ul class="lks">' + rels.map(r => `<li><b>${r[0] === k ? '→ ' + name(r[1]) : '← ' + name(r[0])}</b><span>${esc(r[3])}</span></li>`).join('') + '</ul>' : '';
+      cap.innerHTML = `<div class="cd"><div><b>${esc(info[0])}</b>. ${esc(info[1])}${secLinks(info[2])}${atlasLinks(info[3])}</div>${links}</div>`;
       cap.scrollTop = 0;
       el.querySelectorAll('.c1d-tours button').forEach(b => { b.classList.remove('on'); b.setAttribute('aria-pressed', 'false'); });
       step = TOURS[tour].steps.length; $('[data-a=prev]').disabled = true; $('[data-a=next]').disabled = true; $('[data-a=play]').textContent = 'Play';
