@@ -88,3 +88,9 @@ The content file sets `window.PG_TUT.<slug> = { title, lead, lab, lessons, words
 - **Phones:** at 375 px the stage, then the rail, then the Inspector stack; no horizontal scroll.
 - **Accessibility:** canvases have `aria-label`s; the Inspector is `aria-live`; keyboard: canvases are focusable, give
   Enter/arrows a sensible meaning where it fits.
+
+A lesson that explains the word NaN writes it as `<b class="lit">NaN</b>`, so that `tools/check_tutorials.py` does not take it for a broken number.
+
+## Scenarios of the Neural network lab
+
+`SCENARIOS` in `neural-algo.js` is the one source for the bar above the lab, the tutorial and the tests. A scenario is a list of link parameters on top of `SCN_DEF`, with versions (`variants`) that change a few of them. After any change run `uv run tools/check_playgrounds.py neural`: it trains every version from several starting weights and checks that each shows what its text says.

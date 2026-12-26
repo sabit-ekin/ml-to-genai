@@ -12,6 +12,9 @@
   const BATCHES = [1, 2, 4, 8, 10, 16, 32, 64, 128, 'all'];
   const L2V = [0, 1e-5, 3e-5, 1e-4, 3e-4, 1e-3, 3e-3, 0.01, 0.03, 0.1];
   const LRS = [1e-4, 3e-4, 1e-3, 3e-3, 0.01, 0.03, 0.1, 0.3, 1, 3];
+  const CLIPS = [0, 0.5, 1, 2, 5, 10, 20];   // largest gradient norm; 0 = no clipping
+  const SCN_COL = ['blue', 'orange', 'green', 'purple'];   // the curves of a scenario's versions (teal and rose are the live run)
+  const KEEP_COL = ['purple', 'orange', 'blue', 'green'];
   const nearest = (arr, v) => arr.reduce((b, x) => (Math.abs(Math.log(x) - Math.log(v)) < Math.abs(Math.log(b) - Math.log(v)) ? x : b), arr[0]);
   const SUP = n => String(n).split('').map(c => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+c]).join('');
   const SUB = n => String(n).split('').map(c => '₀₁₂₃₄₅₆₇₈₉'[+c]).join('');
@@ -39,12 +42,29 @@
 
   if (!document.getElementById('neural-style')) {
     const s = document.createElement('style'); s.id = 'neural-style';
-    s.textContent = '.pg-stage.nn-stage{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,8.8em)}'
+    s.textContent = '.pg-stage.nn-stage{grid-template-columns:repeat(20,minmax(0,1fr));grid-template-rows:minmax(0,1.45fr) minmax(0,1fr)}'
+      + '.nn-stage>.nn-c11{grid-column:span 11}.nn-stage>.nn-c9{grid-column:span 9}.nn-stage>.nn-c12{grid-column:span 12}.nn-stage>.nn-c8{grid-column:span 8}'
+      // the pictures use the height of the window (the panel on the left is longer still), so the loss chart is large enough to read
+      + '@media (min-width:761px){.pg-lab.pg-grow.nn-lab{--pg-h:max(38em,min(calc(100vh - 17.5em),56em))}}'
+      // small buttons on the loss chart
+      + '.nn-ex{display:block;min-height:3.2em;margin-top:.35em;font-weight:600;color:var(--ink)}'
+      + '.nn-lt{position:absolute;top:.35em;right:.4em;display:flex;gap:.25em}.nn-lt button{font:600 .74em/1.1 var(--ui);padding:.35em .6em;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--ink);cursor:pointer}.nn-lt button:hover{border-color:var(--iv)}.nn-lt button[aria-pressed="true"]{background:var(--iv-fill);border-color:var(--iv-fill);color:var(--on-maroon)}.nn-lt button[hidden]{display:none}'
+      // the scenario bar above the lab: names, then the versions of the chosen one. All cards share one grid cell, so the height never changes
+      + '.nn-scn{border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:.6em .8em .7em;margin:.7em .8em 0;font-size:15px}'
+      + '.nn-scl{display:flex;flex-wrap:wrap;gap:.3em;align-items:center}.nn-scl>b{font:600 .74em var(--head);letter-spacing:.12em;text-transform:uppercase;color:var(--maroon-ink);margin-right:.2em}'
+      + '.nn-scl button{font:600 .8em/1.15 var(--ui);padding:.42em .5em;border:1px solid var(--line);border-left:4px solid var(--c);border-radius:6px;background:var(--surface);color:var(--ink);cursor:pointer}.nn-scl button:hover{background:color-mix(in srgb,var(--c) 10%,var(--surface))}.nn-scl button[aria-pressed="true"]{background:color-mix(in srgb,var(--c) 20%,var(--surface));border-color:var(--c);box-shadow:0 0 0 1px var(--c)}'
+      + '.nn-scl select{display:none;flex:1 1 12em;min-width:0;font:600 1em var(--ui);padding:.45em .5em;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)}'
+      + '.nn-scs{display:grid;margin-top:.55em}.nn-scs>div{grid-area:1/1;visibility:hidden}.nn-scs>div.on{visibility:visible}'
+      + '.nn-scs p{margin:0 0 .5em;font:400 .93em/1.45 var(--ui);color:var(--ink)}.nn-scs p.nn-see{margin:.5em 0 0;color:var(--ink-2)}.nn-see>span{display:block;grid-area:1/1;visibility:hidden}.nn-scs>div.on .nn-see>span.on{visibility:visible}p.nn-see{display:grid}'
+      + '@media (min-width:1000px){.nn-scs>div[data-c]:not([data-c=""]){display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:1.4em;align-items:start;align-content:start}.nn-scs>div .nn-vs{grid-area:1/1/3/2;flex-wrap:nowrap}.nn-scs>div>p{grid-column:2}.nn-scs>div>p.nn-see{margin:0}.nn-scs>div>p:first-child{margin:0 0 .25em}}'
+      + '.nn-vs{display:flex;flex-wrap:wrap;gap:.4em;align-items:stretch}.nn-vs .nn-v{display:flex;flex-direction:column;justify-content:space-between;gap:.15em;text-align:left;font:600 .88em/1.2 var(--ui);padding:.4em .65em;min-width:8.1em;border:1.5px solid var(--line);border-bottom:4px solid var(--c);border-radius:7px;background:var(--surface);color:var(--ink);cursor:pointer}.nn-v small{min-width:16ch;white-space:nowrap;font:600 .82em var(--mono);color:var(--ink-2)}.nn-v:hover{border-color:var(--c)}.nn-v[aria-pressed="true"]{background:color-mix(in srgb,var(--c) 16%,var(--surface));border-color:var(--c)}'
+      + '.nn-vs .btn{padding:.45em .8em;font-size:.86em;align-self:center}'
+      + '@media (max-width:760px){.nn-v small{min-width:0;white-space:normal}.nn-scn{margin:.6em .5em 0;padding:.6em}.nn-scl button{display:none}.nn-scl select{display:block}.nn-vs .nn-v{min-width:0;flex:1 1 7.5em}}'
       + '.nn-feats{display:grid;grid-template-columns:1fr 1fr;gap:.35em .6em}'
       + '.nn-arch{display:flex;align-items:center;gap:.4em;flex-wrap:wrap;font:600 .85em var(--ui)}.nn-arch b{font:700 1em var(--mono);color:var(--p-blue)}'
       + '.nn-arch .btn{padding:.3em .6em;font-size:.85em}.nn-warn{color:var(--warn);font-weight:700}'
       + '.nn-cur{font-weight:700;color:var(--p-purple)}.nn-sw{display:inline-block;width:.75em;height:.75em;border-radius:2px;background:var(--c);vertical-align:-.05em;margin-right:.25em}'
-      + '@media (max-width:760px){.pg-stage.nn-stage{grid-template-columns:minmax(0,1fr);grid-template-rows:none}.pg-stage.nn-stage .pg-cv.nn-small{min-height:48vw}}'
+      + '@media (max-width:760px){.pg-stage.nn-stage{grid-template-columns:minmax(0,1fr);grid-template-rows:none}.pg-stage.nn-stage>.pg-cv{grid-column:auto}.pg-stage.nn-stage .pg-cv.nn-loss{min-height:72vw}.pg-stage.nn-stage .pg-cv.nn-small{min-height:56vw}}'
       // the explain modes: the plane above (or beside) the panel; the lab grows with the panel instead of scrolling
       + '.pg-stage.nn-mix{grid-template-columns:minmax(0,1fr);grid-template-rows:22em auto;align-content:start}'
       + '.pg-stage.nn-mix.nn-side{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);grid-template-rows:minmax(26em,1fr);align-content:stretch}'
@@ -63,22 +83,29 @@
   PG.register('neural', function (body, api) {
     const P = api.params;
     const MAXL = 6;   // most hidden layers the lab allows (instructor, Dec 2026)
-    const task = P.task === 'reg' ? 'reg' : 'cls';
     const okData = (t, d) => (t === 'reg' ? !!A.REG[d] : !!A.CLS_DATA[d] || (isExt(d) && hasData()));
-    const st = {
-      task, data: okData(task, P.d) ? P.d : (task === 'reg' ? 'wave' : 'circles'),
-      n: M.clamp(+P.n || 200, 40, 400), noise: P.noise != null ? M.clamp(+P.noise, 0, 0.6) : 0.15, test: P.test != null ? M.clamp(+P.test, 0, 0.6) : 0.3,
-      seed: +P.seed || 1, wseed: +P.ws || 1,
-      feats: (P.f ? P.f.split(',').filter(k => A.FEAT[k]) : ['x1', 'x2']),
-      hidden: P.h === 'none' ? [] : (P.h ? P.h.split('-').map(v => M.clamp(Math.round(+v) || 4, 1, 8)).slice(0, MAXL) : [4, 4]),
-      act: ACT_KEYS.includes(P.act) ? P.act : 'tanh', init: INIT_KEYS.includes(P.init) ? P.init : 'xavier',
-      opt: A.OPTS[P.opt] ? P.opt : 'adam', lr: +P.lr > 0 ? nearest(LRS, +P.lr) : 0.03,
-      batch: P.bs === 'all' ? 'all' : (BATCHES.includes(+P.bs) ? +P.bs : 10), l2: L2V.includes(+P.l2) ? +P.l2 : 0, drop: P.drop ? M.clamp(+P.drop, 0, 0.6) : 0,
-      show: { test: true, nums: true }, bp: null,
+    // link parameters → settings (used when the lab opens and when a scenario is chosen)
+    const parse = P => {
+      const task = P.task === 'reg' ? 'reg' : 'cls', f = (P.f ? P.f.split(',').filter(k => A.FEAT[k]) : []);
+      return {
+        task, data: okData(task, P.d) ? P.d : (task === 'reg' ? 'wave' : 'circles'),
+        n: M.clamp(+P.n || 200, 40, 400), noise: P.noise != null ? M.clamp(+P.noise, 0, 0.6) : 0.15, test: P.test != null ? M.clamp(+P.test, 0, 0.6) : 0.3,
+        seed: +P.seed || 1, wseed: +P.ws || 1, feats: f.length ? f : ['x1', 'x2'],
+        hidden: P.h === 'none' ? [] : (P.h ? String(P.h).split('-').map(v => M.clamp(Math.round(+v) || 4, 1, 8)).slice(0, MAXL) : [4, 4]),
+        act: ACT_KEYS.includes(P.act) ? P.act : 'tanh', init: INIT_KEYS.includes(P.init) ? P.init : 'xavier',
+        opt: A.OPTS[P.opt] ? P.opt : 'adam', lr: +P.lr > 0 ? nearest(LRS, +P.lr) : 0.03,
+        batch: P.bs === 'all' ? 'all' : (BATCHES.includes(+P.bs) ? +P.bs : 10), l2: L2V.includes(+P.l2) ? +P.l2 : 0, drop: P.drop ? M.clamp(+P.drop, 0, 0.6) : 0,
+        norm: P.nm === 'layer' ? 'layer' : 'none', clip: CLIPS.includes(+P.cl) ? +P.cl : 0, sched: A.SCHEDS[P.sd] ? P.sd : 'none', schedE: M.clamp(+P.se || 60, 10, 200)
+      };
+    };
+    const S0 = A.scenario(P.sn);
+    const st = Object.assign(parse(P), {
+      show: { test: true, nums: true, log: !!(S0 && S0.log), batch: !!(S0 && S0.batch) }, bp: null,
+      // the scenario and its version (an index; -1: the settings were changed by hand), null: free play
+      scn: S0 ? S0.key : null, sv: S0 ? Math.max(0, S0.variants.findIndex(v => v.key === P.sv)) : -1,
       // the explain mode (Classic: the lab as it was), the guess at ◆ and the score of Guess first
       mx: MIXES.some(x => x[0] === P.mx) ? P.mx : 'classic', guess: null, score: [0, 0], spec: null
-    };
-    if (!st.feats.length) st.feats = ['x1', 'x2'];
+    });
     if (isExt(st.data) && st.data !== 'own' && P.fx != null) st.spec = { label: +P.fl, x: P.fx === 'pca' ? 'pca' : +P.fx, y: +P.fy, scale: P.sc || undefined, keep: P.kc ? P.kc.split('|') : undefined };
     const feats = () => TR.cfg.feats;
     let D = null, TR = null, version = 0, probe = null, geo = null, wHist = [], wHistKey = '';
@@ -87,12 +114,15 @@
 
     /* ---------- layout ---------- */
     const L = PG.layout(body);
+    body.classList.add('nn-lab');
     const grow = PG.grow(body, { stick: st.mx === 'classic' });   // no scrolling inside: in a mode the lab grows with the panel
     L.stage.classList.add('nn-stage');
-    const cvNet = PG.canvas(L.stage, { label: 'The network: every neuron as a heat map of its activation over the plane, connections drawn with width by weight size and color by sign', caption: 'Network' });
-    const cvMap = PG.canvas(L.stage, { label: 'The network output over the input plane, with training points (filled) and test points (hollow)', caption: 'Output over the plane' });
-    const cvLoss = PG.canvas(L.stage, { label: 'Training and test loss per epoch', cls: 'nn-small' });
-    const cvGrad = PG.canvas(L.stage, { label: 'Mean absolute gradient per weight layer, log scale', cls: 'nn-small' });
+    const cvNet = PG.canvas(L.stage, { label: 'The network: every neuron as a heat map of its activation over the plane, connections drawn with width by weight size and color by sign', caption: 'Network', cls: 'nn-c11' });
+    const cvMap = PG.canvas(L.stage, { label: 'The network output over the input plane, with training points (filled) and test points (hollow)', caption: 'Output over the plane', cls: 'nn-c9' });
+    const cvLoss = PG.canvas(L.stage, { label: 'Training and test loss per epoch, with the curves kept for comparison', cls: 'nn-small nn-loss nn-c12' });
+    const cvGrad = PG.canvas(L.stage, { label: 'Mean absolute gradient per weight layer, log scale', cls: 'nn-small nn-c8' });
+    const lossTools = PG.el(cvLoss.wrap, 'div', 'nn-lt');
+    lossTools.innerHTML = '<button type="button" data-l="log" title="Logarithmic scale: equal steps are equal factors, so small and huge losses can both be read">Log scale</button><button type="button" data-l="batch" title="Also draw the loss of every single batch">Batches</button><button type="button" data-l="keep" title="Keep this curve in the chart, then change a setting and train again">Keep curve</button><button type="button" data-l="clear" title="Remove the kept curves" hidden>Clear</button>';
     // the panel of the explain modes (block diagram, the output sum, the replay bar, the guess)
     const diag = PG.dpanel(L.stage, { onBox: (id, e) => boxClick(id, e), onHover: id => boxHover(id) });
     diag.hidden = true;
@@ -103,15 +133,16 @@
       step: () => {
         if (st.bp != null) leaveBp();
         if (st.mx !== 'classic') { stopStory(); st.guess = null; }   // new weights: the replay restarts and the guess is open again
-        const ok = TR.step();
+        const ok = TR.step(), V = curV();
         const s = insp.pinned;
         if (s && s.kind === 'edge') { wHist.push(TR.net.W[s.l][s.j][s.i]); if (wHist.length > 600) wHist.shift(); }
+        if (ok && V && V.stop && !TR._passed && TR.epoch >= V.stop) { TR._passed = true; return false; }   // this version of the scenario ends here; Play goes on past it
         return ok;
       },
       reset: () => rebuild(),
       draw: () => drawAll(),
-      toEnd: () => { if (st.bp != null) leaveBp(); if (st.mx !== 'classic') { stopStory(); st.guess = null; } for (let k = 0; k < 500; k++) if (!TR.step()) break; },
-      speeds: [['1×', 1], ['5×', 5], ['25×', 25], ['100×', 100]], speed: 1,
+      toEnd: () => { if (st.bp != null) leaveBp(); if (st.mx !== 'classic') { stopStory(); st.guess = null; } const V = curV(); for (let k = 0; k < 500; k++) { if (!TR.step()) break; if (V && V.stop && !TR._passed && TR.epoch >= V.stop) { TR._passed = true; break; } } },
+      speeds: [['Slow', 0.06], ['1×', 1], ['5×', 5], ['25×', 25], ['100×', 100]], speed: 2,
       visible: () => cvNet.visible() || cvMap.visible()
     });
     const met1 = PG.ui.metrics(gTrain, ['Epoch', 'Train loss', 'Test loss']);
@@ -122,7 +153,7 @@
 
     // data
     const gData = PG.ui.group(L.rail, 'Data');
-    PG.ui.seg(gData, { label: 'Task', value: st.task, options: [['cls', 'Classify', 'Two classes: the output is a probability'], ['reg', 'Regress', 'Fit a surface y = f(x₁, x₂)']], onChange: v => { st.task = v; st.data = v === 'reg' ? 'wave' : 'circles'; EXT = null; st.spec = null; loading = ''; extMsg = ''; dataSelect(); buildMet2(); newData(); } });
+    const sTask = PG.ui.seg(gData, { label: 'Task', value: st.task, options: [['cls', 'Classify', 'Two classes: the output is a probability'], ['reg', 'Regress', 'Fit a surface y = f(x₁, x₂)']], onChange: v => { st.task = v; st.data = v === 'reg' ? 'wave' : 'circles'; EXT = null; st.spec = null; loading = ''; extMsg = ''; dataSelect(); buildMet2(); newData(); } });
     const selBox = PG.el(gData, 'div');
     let selData = null, prevData = st.data;
     const dataSelect = () => {
@@ -140,7 +171,7 @@
     dataSelect();
     const sN = PG.ui.slider(gData, { label: 'Points', min: 40, max: 400, step: 10, value: st.n, onChange: v => { st.n = v; newData(); } });
     const sNoise = PG.ui.slider(gData, { label: 'Noise', min: 0, max: 0.6, step: 0.01, value: st.noise, fmt: v => v.toFixed(2), onChange: v => { st.noise = v; newData(); } });
-    PG.ui.slider(gData, { label: 'Held out for testing', min: 0, max: 0.6, step: 0.05, value: st.test, fmt: v => Math.round(v * 100) + '%', onChange: v => { st.test = v; newData(); } });
+    const sTest = PG.ui.slider(gData, { label: 'Held out for testing', min: 0, max: 0.6, step: 0.05, value: st.test, fmt: v => Math.round(v * 100) + '%', onChange: v => { st.test = v; newData(); } });
     const bNew = PG.ui.buttons(gData, [{ label: 'New sample', onClick: () => { st.seed++; newData(); } }]);
 
     // features
@@ -159,17 +190,24 @@
     const archLabel = PG.el(arch, 'span');
     const archBtns = PG.ui.buttons(arch, [{ label: '− layer', title: 'Remove the last hidden layer', onClick: () => removeLayer() }, { label: '+ layer', title: 'Add a hidden layer', onClick: () => addLayer() }]);
     PG.ui.note(gNet, 'Click − or + above a hidden layer in the diagram to change its number of neurons (1 to 8).');
-    PG.ui.select(gNet, { label: 'Activation (hidden layers)', value: st.act, options: ACT_KEYS.map(k => [k, A.ACTS[k].name]), onChange: v => { st.act = v; structural(); } });
-    PG.ui.select(gNet, { label: 'Initialization', value: st.init, options: INIT_KEYS.map(k => [k, A.INITS[k].name]), onChange: v => { st.init = v; structural(); } });
+    const sAct = PG.ui.select(gNet, { label: 'Activation (hidden layers)', value: st.act, options: ACT_KEYS.map(k => [k, A.ACTS[k].name]), onChange: v => { st.act = v; structural(); } });
+    const sInit = PG.ui.select(gNet, { label: 'Initialization', value: st.init, options: INIT_KEYS.map(k => [k, A.INITS[k].name]), onChange: v => { st.init = v; structural(); } });
+    const cNorm = PG.ui.check(gNet, { label: 'Layer normalization', value: st.norm === 'layer', onChange: v => { st.norm = v ? 'layer' : 'none'; structural(); } });
+    cNorm.el.title = 'Rescale the sums of every hidden layer to mean 0 and variance 1 before the activation';
     PG.ui.buttons(gNet, [{ label: 'New random weights', title: 'Re-initialize with the next seed', onClick: () => { st.wseed++; structural(); } }]);
 
     // optimizer
     const gOpt = PG.ui.group(L.rail, 'Optimizer');
-    PG.ui.seg(gOpt, { label: 'Method', value: st.opt, options: [['sgd', 'SGD', 'Stochastic gradient descent'], ['momentum', 'Momentum', 'SGD with momentum 0.9'], ['adam', 'Adam', 'Adaptive moment estimation']], onChange: v => { st.opt = v; TR.set({ opt: v }); changed(); } });
-    PG.ui.slider(gOpt, { label: 'Learning rate η', min: 0, max: LRS.length - 1, step: 1, value: st.lr, map: k => LRS[k], unmap: v => LRS.indexOf(v), fmt: v => String(v), onInput: v => { st.lr = v; TR.set({ lr: v }); changed(); } });
-    PG.ui.slider(gOpt, { label: 'Batch size', min: 0, max: BATCHES.length - 1, step: 1, value: st.batch, map: k => BATCHES[k], unmap: v => BATCHES.indexOf(v), fmt: v => (v === 'all' ? 'all (full batch)' : String(v)), onInput: v => { st.batch = v; TR.set({ batch: bsize() }); changed(); } });
-    PG.ui.slider(gOpt, { label: 'L2 penalty λ', min: 0, max: L2V.length - 1, step: 1, value: st.l2, map: k => L2V[k], unmap: v => L2V.indexOf(v), fmt: v => (v ? String(v) : 'off'), onInput: v => { st.l2 = v; TR.set({ l2: v }); changed(); } });
-    PG.ui.slider(gOpt, { label: 'Dropout rate p', min: 0, max: 0.6, step: 0.05, value: st.drop, fmt: v => (v ? v.toFixed(2) : 'off'), onInput: v => { st.drop = v; TR.set({ drop: v }); changed(); } });
+    const sOpt = PG.ui.seg(gOpt, { label: 'Method', value: st.opt, options: [['sgd', 'SGD', 'Stochastic gradient descent'], ['momentum', 'Momentum', 'SGD with momentum 0.9'], ['rmsprop', 'RMSProp', 'Divide each step by the root of a running mean of squared gradients'], ['adam', 'Adam', 'Adaptive moment estimation']], onChange: v => { st.opt = v; TR.set({ opt: v }); changed(); } });
+    const sLr = PG.ui.slider(gOpt, { label: 'Learning rate η', min: 0, max: LRS.length - 1, step: 1, value: st.lr, map: k => LRS[k], unmap: v => LRS.indexOf(v), fmt: v => String(v), onInput: v => { st.lr = v; TR.set({ lr: v }); changed(); } });
+    const sBs = PG.ui.slider(gOpt, { label: 'Batch size', min: 0, max: BATCHES.length - 1, step: 1, value: st.batch, map: k => BATCHES[k], unmap: v => BATCHES.indexOf(v), fmt: v => (v === 'all' ? 'all (full batch)' : String(v)), onInput: v => { st.batch = v; TR.set({ batch: bsize() }); changed(); } });
+    const sL2 = PG.ui.slider(gOpt, { label: 'L2 penalty λ', min: 0, max: L2V.length - 1, step: 1, value: st.l2, map: k => L2V[k], unmap: v => L2V.indexOf(v), fmt: v => (v ? String(v) : 'off'), onInput: v => { st.l2 = v; TR.set({ l2: v }); changed(); } });
+    const sDrop = PG.ui.slider(gOpt, { label: 'Dropout rate p', min: 0, max: 0.6, step: 0.05, value: st.drop, fmt: v => (v ? v.toFixed(2) : 'off'), onInput: v => { st.drop = v; TR.set({ drop: v }); changed(); } });
+
+    const sClip = PG.ui.slider(gOpt, { label: 'Clip gradients at length', min: 0, max: CLIPS.length - 1, step: 1, value: st.clip, map: k => CLIPS[k], unmap: v => CLIPS.indexOf(v), fmt: v => (v ? String(v) : 'off'), onInput: v => { st.clip = v; TR.set({ clip: v }); changed(); } });
+    const sSched = PG.ui.select(gOpt, { label: 'Learning-rate schedule', value: st.sched, options: Object.entries(A.SCHEDS), onChange: v => { st.sched = v; TR.set({ sched: v }); sSe.el.hidden = v === 'none'; changed(); } });
+    const sSe = PG.ui.slider(gOpt, { label: 'Schedule length (epochs)', min: 10, max: 200, step: 10, value: st.schedE, onInput: v => { st.schedE = v; TR.set({ schedE: v }); changed(); } });
+    sSe.el.hidden = st.sched === 'none';
 
     // backprop step-through
     const gBp = PG.ui.group(L.rail, 'Backpropagation, one example');
@@ -181,6 +219,111 @@
     PG.ui.check(gShow, { label: 'Test points (hollow)', value: true, onChange: v => { st.show.test = v; drawAll(); } });
     PG.ui.check(gShow, { label: 'Values at the pinned point on the diagram', value: true, onChange: v => { st.show.nums = v; drawAll(); } });
 
+    /* ---------- scenarios: ready-made settings with a few versions each, and the curves kept for comparison ---------- */
+    let kept = [], keptN = 0, cmpT = 0, lossX = null, scBar = null;
+    const curS = () => A.scenario(st.scn), curV = () => { const s = curS(); return s && st.sv >= 0 ? s.variants[st.sv] : null; };
+    const metric = () => { const s = curS(); return s && (s.cmp === 'test' || s.stop || s.key === 'epochs') ? 'test' : 'train'; };
+    const DATAKEYS = ['task', 'd', 'n', 'noise', 'test', 'seed'], flat = v => (v == null || v === 'none' || v === 0 || v === '0' ? '' : String(v));
+    const dataKey = () => [st.task, st.data, st.n, st.noise, st.test, st.seed, isExt(st.data) ? JSON.stringify(st.spec) : ''].join('|');
+    const shortName = v => v.name.replace(/^(Fix|Vanishes): /, '').replace(/ \(.*\)$/, '');
+    function buildScen() {
+      const bar = document.createElement('section'); bar.className = 'nn-scn'; bar.setAttribute('aria-label', 'Scenarios');
+      const all = A.SCENARIOS, col = c => `style="--c:var(--p-${c})"`;
+      bar.innerHTML = `<div class="nn-scl"><b>Scenarios</b><button type="button" data-s="" ${col('slate')}>Free play</button>${all.map(s => `<button type="button" data-s="${s.key}" ${col(s.color)}>${esc(s.name)}</button>`).join('')}<select aria-label="Scenario"><option value="">Free play</option>${all.map(s => `<option value="${s.key}">${esc(s.name)}</option>`).join('')}</select></div>`
+        + `<div class="nn-scs"><div data-c=""><p>Every setting is yours. Or pick a scenario: it sets up the network, the data and the training for one idea, with two to four versions to compare.</p><p class="nn-see"><span class="on">Changing a setting later never breaks anything: click the scenario again to get it back.</span></p></div>`
+        + all.map(s => `<div data-c="${s.key}"><p>${esc(s.watch)} <a href="#lecture-${s.notes.replace('.', '-')}">Notes ${s.notes}</a></p><div class="nn-vs" role="group" aria-label="Versions">${s.variants.map((v, i) => `<button type="button" class="nn-v" data-v="${i}" ${col(SCN_COL[i])}>${esc(v.name)}${s.bp ? '' : '<small>&nbsp;</small>'}</button>`).join('')}${s.E ? `<button type="button" class="btn" data-a="cmp" title="Train every version for ${s.E} epochs and draw the curves together">Compare all</button>` : ''}${s.bp ? '<button type="button" class="btn" data-a="back">◀&#xFE0E; Back</button><button type="button" class="btn primary" data-a="next">Next ▶&#xFE0E;</button>' : ''}</div><p class="nn-see">${s.variants.map((v, i) => `<span data-w="${i}">${esc(v.see)}</span>`).join('')}<span data-w="-1">You changed a setting. Train, and compare with the versions above; click one to go back to it.</span></p></div>`).join('') + '</div>';
+      body.parentNode.insertBefore(bar, body);
+      bar.addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b) return;
+        if (b.dataset.s != null) { if (b.dataset.s) applyScen(b.dataset.s, 0); else leaveScen(); }
+        else if (b.dataset.v != null) applyScen(st.scn, +b.dataset.v);
+        else if (b.dataset.a === 'cmp') compareAll();
+        else if (b.dataset.a) { if (mixOn()) { modeBar.set('classic'); setMix('classic'); } bpGo(b.dataset.a === 'next' ? 1 : -1); }
+      });
+      bar.querySelector('select').addEventListener('change', e => (e.target.value ? applyScen(e.target.value, 0) : leaveScen()));
+      scBar = bar;
+    }
+    function paintScen() {
+      if (!scBar) return;
+      const k = st.scn || '';
+      scBar.querySelectorAll('[data-s]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.s === k)));
+      scBar.querySelector('select').value = k;
+      scBar.querySelectorAll('[data-c]').forEach(c => { const on = c.dataset.c === k; c.classList.toggle('on', on); c.toggleAttribute('inert', !on); });
+      const card = scBar.querySelector(`[data-c="${k}"]`); if (!k) return;
+      card.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.v === st.sv)));
+      card.querySelectorAll('[data-w]').forEach(w => { const on = +w.dataset.w === st.sv; w.classList.toggle('on', on); w.setAttribute('aria-hidden', String(!on)); });
+      paintResults();
+    }
+    // the small number under each version: its loss, live for the one that trains now
+    function paintResults() {
+      const s = curS(); if (!s || !scBar || s.bp) return;
+      const m = metric();
+      scBar.querySelectorAll(`[data-c="${s.key}"] [data-v]`).forEach(b => {
+        const i = +b.dataset.v, k = kept.find(q => q.id === 'v' + i), live = TR && TR._tag === i && TR.iter > 0;
+        const v = live ? (TR.diverged ? NaN : TR.losses()[m]) : k ? k.end[m] : null;
+        b.querySelector('small').textContent = v == null ? 'not trained yet' : `${m} loss ${!isFinite(v) ? 'NaN' : v >= 1e4 ? v.toExponential(0).replace('e+', 'e') : F(v, 3)}`;
+      });
+    }
+    const record = (T, id, name, color) => ({ id, name, color, ws: st.wseed, dk: dataKey(), hist: T.hist.slice(), steps: T.hist.length < 4 ? T.steps.slice() : null, end: T.diverged ? { train: NaN, test: NaN } : T.losses() });
+    const keepRun = (T, i) => { const s = curS(); kept = kept.filter(k => k.id !== 'v' + i).concat([record(T, 'v' + i, shortName(s.variants[i]), SCN_COL[i])]); };
+    // leaving a version: its curve stays in the chart
+    function keepCurrent() { if (TR && TR._tag != null && TR._tag >= 0 && TR.iter > 0 && curS()) keepRun(TR, TR._tag); }
+    function stopCompare() { clearTimeout(cmpT); cmpT = 0; if (scBar) scBar.querySelectorAll('[data-a="cmp"]').forEach(b => { b.disabled = false; b.textContent = 'Compare all'; }); }
+    function leaveScen() { stopCompare(); st.scn = null; st.sv = -1; kept = kept.filter(k => k.id[0] === 'k'); if (TR) TR._tag = null; runner.stop(); save(); drawAll(); }
+    function applyScen(key, vi) {
+      const s = A.scenario(key); if (!s) return;
+      runner.stop(); stopCompare();
+      if (st.scn === key) keepCurrent();
+      else { kept = []; st.show.log = !!s.log; st.show.batch = !!s.batch; runner.el._run.speed(s.slow ? 'Slow' : '5×'); }
+      // the starting weights stay the student's own while they compare versions of one scenario
+      const ws = st.scn === key ? st.wseed : null;
+      Object.assign(st, parse(A.scenarioSet(s, vi)), { scn: key, sv: vi, spec: null, guess: null });
+      if (ws != null) st.wseed = ws;
+      EXT = null; loading = ''; extMsg = '';
+      syncControls(); insp.pin(null); newData();
+      if (s.bp && !mixOn()) enterBp();
+    }
+    // every control shows the settings again after a scenario changed them
+    function syncControls() {
+      sTask.set(st.task, true); dataSelect(); buildMet2();
+      sN.set(st.n, true); sNoise.set(st.noise, true); sTest.set(st.test, true);
+      A.FEATURES.forEach((f, k) => featChecks[k].set(st.feats.includes(f.key), true));
+      sAct.set(st.act, true); sInit.set(st.init, true); cNorm.set(st.norm === 'layer', true);
+      sOpt.set(st.opt, true); sLr.set(st.lr, true); sBs.set(st.batch, true); sL2.set(st.l2, true); sDrop.set(st.drop, true);
+      sClip.set(st.clip, true); sSched.set(st.sched, true); sSe.set(st.schedE, true); sSe.el.hidden = st.sched === 'none';
+    }
+    // which version do the settings match? Other data: the scenario is over (its curves would compare different points)
+    function matchScen(o) {
+      const s = curS(); if (!s) return;
+      const same = (set, ks) => ks.every(k => flat(o[k]) === flat(set[k])), rest = Object.keys(A.SCN_DEF).filter(k => k !== 'ws' && !DATAKEYS.includes(k) && !(k === 'se' && st.sched === 'none'));
+      if (!same(A.scenarioSet(s, 0), DATAKEYS)) { st.scn = null; st.sv = -1; kept = []; stopCompare(); return; }
+      const order = (st.sv >= 0 ? [st.sv] : []).concat(s.variants.map((_, i) => i));
+      const hit = order.find(i => same(A.scenarioSet(s, i), rest)); st.sv = hit == null ? -1 : hit;
+    }
+    // train every version from the same start and draw the curves together, in small pieces so the page stays alive
+    function compareAll() {
+      const s = curS(); if (!s || !s.E || cmpT) return;
+      runner.stop(); kept = []; if (st.sv < 0) { applyScen(s.key, 0); kept = []; } else rebuild();
+      const b = scBar.querySelector(`[data-c="${s.key}"] [data-a="cmp"]`); b.disabled = true; b.textContent = 'Training…';
+      let i = 0, T = null, left = 0;
+      const go = () => {
+        if (!T) { T = A.fromLink(Object.assign({}, A.scenarioSet(s, i), { ws: st.wseed })); left = Math.round(s.E * T.perEpoch()); }
+        const t0 = performance.now();
+        while (left > 0 && performance.now() - t0 < 24) { if (!T.step()) left = 1; left--; }
+        if (left <= 0) { keepRun(T, i); T = null; i++; drawLoss(); paintResults(); }
+        if (i < s.variants.length) cmpT = setTimeout(go, 0); else { stopCompare(); insp.refresh(); }
+      };
+      cmpT = setTimeout(go, 30);
+    }
+    lossTools.addEventListener('click', e => {
+      const b = e.target.closest('[data-l]'); if (!b) return;
+      const k = b.dataset.l;
+      if (k === 'log' || k === 'batch') st.show[k] = !st.show[k];
+      if (k === 'clear') kept = [];
+      if (k === 'keep' && TR.iter > 0) { keptN++; const c = KEEP_COL[(keptN - 1) % 4]; kept = kept.filter(q => q.id[0] === 'v').concat(kept.filter(q => q.id[0] === 'k').slice(-3), [record(TR, 'k' + keptN, `${keptN}: ${A.OPTS[st.opt]} η ${st.lr}`, c)]); }
+      paintResults(); drawLoss(); insp.refresh();
+    });
+
     /* ---------- state changes ---------- */
     const bsize = () => (st.batch === 'all' ? 1e9 : st.batch);
     function save() {
@@ -188,6 +331,11 @@
       const o = { task: st.task, d: st.data, n: ext ? '' : st.n, noise: ext ? '' : st.noise, test: st.test, seed: st.seed, ws: st.wseed, f: st.feats.join(','), h: st.hidden.length ? st.hidden.join('-') : 'none', act: st.act, init: st.init, opt: st.opt, lr: st.lr, bs: st.batch, l2: st.l2 || '', drop: st.drop || '' };
       if (ext && st.data !== 'own' && st.spec) Object.assign(o, { fl: st.spec.label, fx: st.spec.x, fy: st.spec.x === 'pca' ? '' : st.spec.y, sc: st.spec.scale || '', kc: (st.spec.keep || []).join('|') });
       if (st.mx !== 'classic') o.mx = st.mx;
+      Object.assign(o, { nm: st.norm === 'layer' ? 'layer' : '', cl: st.clip || '', sd: st.sched === 'none' ? '' : st.sched, se: st.sched === 'none' ? '' : st.schedE });
+      matchScen(o);
+      if (st.scn) { o.sn = st.scn; if (st.sv >= 0) o.sv = curS().variants[st.sv].key; }
+      kept = kept.filter(k => k.dk === dataKey() && (k.id[0] === 'k' || k.ws === st.wseed));
+      paintScen();
       api.save(o);
     }
     function newData() {
@@ -269,16 +417,16 @@
     }
     function rebuild() {
       runner.stop();
-      TR = A.trainer({ X: D.X, y: D.y, isTest: D.isTest, task: st.task, feats: st.feats.slice(), hidden: st.hidden.slice(), act: st.act, init: st.init, seed: st.wseed, opt: st.opt, lr: st.lr, batch: bsize(), l2: st.l2, drop: st.drop });
+      TR = A.trainer({ X: D.X, y: D.y, isTest: D.isTest, task: st.task, feats: st.feats.slice(), hidden: st.hidden.slice(), act: st.act, init: st.init, seed: st.wseed, opt: st.opt, lr: st.lr, batch: bsize(), l2: st.l2, drop: st.drop, norm: st.norm, clip: st.clip, sched: st.sched, schedE: st.schedE });
       version++; wHist = []; cache.key = ''; mapCache.key = ''; st.guess = null; stopStory();
       if (st.mx === 'story') { if (st.bp != null) bpOff(); if (insp.pinned && insp.pinned.kind === 'bp') insp.pin(null); }
-      save(); drawAll(); insp.refresh();
+      save(); TR._tag = st.scn && st.sv >= 0 ? st.sv : null; drawAll(); insp.refresh();
     }
     // structure changed: pinned neurons and connections may no longer exist
     function structural() { bpOff(); syncArch(); rebuild(); if (insp.pinned && insp.pinned.kind !== 'pt' && insp.pinned.kind !== 'loss') insp.pin(null); }
     function bpOff() { st.bp = null; bpBtns.btns[0].textContent = 'Step through'; }
     // optimizer settings: the next step uses them; the replay and the guess start again
-    function changed() { if (st.mx !== 'classic') { st.guess = null; if (st.mx === 'story') { stopStory(); bpOff(); if (insp.pinned && insp.pinned.kind === 'bp') insp.pin(null); } } save(); drawAll(); }
+    function changed() { if (st.mx !== 'classic') { st.guess = null; if (st.mx === 'story') { stopStory(); bpOff(); if (insp.pinned && insp.pinned.kind === 'bp') insp.pin(null); } } save(); if (TR._tag !== st.sv) TR._tag = null; drawAll(); }
     function syncArch() {
       archLabel.innerHTML = `Shape <b>${[st.feats.length].concat(st.hidden, [1]).join('–')}</b>`;
       archBtns.btns[0].disabled = !st.hidden.length; archBtns.btns[1].disabled = st.hidden.length >= MAXL;
@@ -308,6 +456,7 @@
     /* ---------- the explain modes: the tab bar, ◆ (the probe), the panel, the replay, the guess ---------- */
     const modeBar = PG.modes(body, MIXES, st.mx, v => setMix(v));
     const mixOn = () => st.mx !== 'classic';
+    buildScen();
     const hidden = () => st.mx === 'guess' && st.guess == null;
     let storyT = 0, msoon = 0, mixT = 0, dragQ = false;
     function stopStory() { clearInterval(storyT); storyT = 0; }
@@ -460,7 +609,7 @@
       if (S && type === 'grad') l1 = 'line width = |∂L/∂w| = |δ × a| for this example · orange: the gradient is positive, blue dashed: negative';
       if (S && type === 'update') l1 = `one gradient step, η = ${st.lr}: ${cls ? 'p(B)' : 'ŷ'} at ◆ goes ${fx(S.upd.before.yhat, 3)} → ${fx(S.upd.after.yhat, 3)}, loss ${fx(S.upd.before.loss, 3)} → ${fx(S.upd.after.loss, 3)}`;
       if (S && type === 'none') l1 = 'Press Replay or Step ›: the numbers appear as the computation reaches them';
-      const l2 = `${sizes.join('–')} network · ${Lx > 1 ? act + ' hidden units · ' : 'no hidden layer · '}${A.paramCount(sizes)} parameters`;
+      const l2 = `${sizes.join('–')} network · ${Lx > 1 ? act + ' hidden units · ' : 'no hidden layer · '}${net.norm === 'layer' && Lx > 1 ? 'layer normalization: a = f(normalized z) · ' : ''}${A.paramCount(sizes)} parameters`;
       h += Dg.lab(320, yl, esc(l1), 's') + Dg.lab(320, yl + 15, esc(l2), 's');
       return Dg.svg(yl + 22, bg + h, 'The forward pass at the place ◆, layer by layer');
     }
@@ -572,8 +721,9 @@
     /* ---------- the network diagram ---------- */
     const uname = (l, j) => (l === 0 ? A.FEAT[feats()[j]].label : l === TR.net.sizes.length - 1 ? 'ŷ' : `h${SUP(l)}${SUB(j + 1)}`);
     function layout(w, h) {
-      const sizes = TR.net.sizes, nc = sizes.length, top = 84, bot = 20, rows = Math.max(...sizes);
-      const s = Math.max(14, Math.min(56, (h - top - bot) / (rows * 1.32), (w - 90) / (nc * 2.1)));
+      const sizes = TR.net.sizes, nc = sizes.length, top = 84, bot = 26, rows = Math.max(...sizes);
+      const roomy = (h - top - bot - 15 * (rows - 1)) / rows;   // the largest tile that leaves room for a number under each
+      const s = Math.max(14, Math.min(56, (h - top - bot) / (rows * 1.32), (w - 90) / (nc * 2.1), roomy >= 25 ? roomy : 1e9));
       const gapY = Math.max(s * 0.32, Math.min(17, (h - top - bot - rows * s) / Math.max(1, rows - 1)));   // room for the number under a tile, where the panel has it
       const x0 = 50, x1 = w - 40 - s;
       const cols = sizes.map((n, l) => {
@@ -621,9 +771,10 @@
       const px = s * (probe.x[0] + 1) / 2, py = s * (1 - probe.x[1]) / 2;
       g.cols.forEach(col => col.ys.forEach((y, j) => {
         const x = col.x;
-        ctx.drawImage(neuronImg(col.l, j, K), x, y, s, s);
+        const rad = s * 0.2;   // round corners on every node (instructor, Dec 2026)
+        ctx.save(); roundRect(ctx, x, y, s, s, rad); ctx.clip(); ctx.drawImage(neuronImg(col.l, j, K), x, y, s, s); ctx.restore();
         const isSel = sel && sel.kind === 'neuron' && sel.l === col.l && sel.j === j;
-        ctx.strokeStyle = isSel ? C.ink : C.ink2; ctx.lineWidth = isSel ? 2.6 : 1.4; ctx.strokeRect(x, y, s, s);   // a dark frame on every node (instructor, Dec 2026)
+        ctx.strokeStyle = isSel ? C.ink : C.ink2; ctx.lineWidth = isSel ? 2.6 : 1.4; roundRect(ctx, x, y, s, s, rad); ctx.stroke();   // a dark frame on every node (instructor, Dec 2026)
         if (s >= 20) { ctx.beginPath(); ctx.arc(x + px, y + py, 2.6, 0, 7); ctx.strokeStyle = C.ink; ctx.lineWidth = 1.2; ctx.stroke(); }
         if (col.l === 0) PG.text(ctx, uname(0, j), x - 6, y + s / 2, { C, size: 11, align: 'right', color: C.ink2 });
         // the number under the tile: activation at the pinned point, or δ in the backward phases
@@ -662,7 +813,7 @@
         }
       });
       // legend
-      PG.text(ctx, 'orange solid > 0 · blue dashed < 0 · width = |w|', f.w - 8, f.h - 8, { C, size: 9.5, align: 'right', color: C.ink2 });
+      if (!bp || f.w > 520) PG.text(ctx, 'orange solid > 0 · blue dashed < 0 · width = |w|', f.w - 8, f.h - 8, { C, size: 9.5, align: 'right', color: C.ink2 });
       if (bp) PG.text(ctx, bp.ph.type === 'grad' ? 'line width = |∂L/∂w| for this example' : (bp.ph.type === 'bwd' || bp.ph.type === 'loss') ? 'backward: error signals δ' : 'forward: activations', 10, f.h - 8, { C, size: 10, bold: true, color: (bp.ph.type === 'bwd' || bp.ph.type === 'loss') ? C.rose : C.purple });
       geo = g;
     }
@@ -751,49 +902,102 @@
         ring(probe.x, st.bp != null ? C.rose : C.purple, 2.6);
         if (probe.i < 0) PG.text(ctx, '?', v.X(probe.x[0]), v.Y(probe.x[1]) + 0.5, { C, size: 12, bold: true, align: 'center', color: C.purple });
       }
-      if (TR.diverged) PG.text(ctx, 'The loss is not a number: the weights blew up. Lower η and press Reset.', f.w / 2, f.h / 2, { C, size: 13, bold: true, align: 'center', halo: true, color: C.warn });
+      if (TR.diverged) ['The loss is not a number:', 'the weights blew up.', 'Change a setting, then Reset.'].forEach((s, k) => PG.text(ctx, s, f.w / 2, f.h / 2 + (k - 1) * 19, { C, size: 13, bold: true, align: 'center', halo: true, color: C.warn }));
       cvMap.v = v;
     }
 
     /* ---------- loss curves ---------- */
+    // round tick values from 0 (or lo) to hi: about k of them
+    const ticks = (hi, k) => { const raw = hi / k, p = Math.pow(10, Math.floor(Math.log10(raw))), m = [1, 2, 5, 10].find(q => q * p >= raw) * p, o = []; for (let v = 0; v <= hi * 1.0001; v += m) o.push(+v.toPrecision(6)); return o; };
+    const big = v => (v >= 1e4 ? '10' + SUP(Math.round(Math.log10(v))) : F(v, v < 10 ? 2 : 0));
+    // the kept curves to draw: not the one that is training right now (it is the live curve)
+    const ghosts = () => { const m = metric(); return kept.filter(k => !(TR.iter > 0 && TR._tag != null && k.id === 'v' + TR._tag)).map(k => ({ k, pts: (k.steps ? k.steps.map(q => [q.e, q.loss]) : k.hist.map(h => [h.epoch, h[m]])).filter(q => isFinite(q[1])) })).filter(g => g.pts.length > 1); };
     function drawLoss() {
-      if (!cvLoss.visible()) return;
-      const f = cvLoss.fit(), ctx = f.ctx, C = PG.col(), H = TR.hist;
+      if (!cvLoss.visible() || !TR) return;
+      const f = cvLoss.fit(), ctx = f.ctx, C = PG.col(), H = TR.hist, S = TR.steps, per = TR.perEpoch(), gs = ghosts(), test = TR.test.length > 0, m = metric(), small = f.w < 380;
+      lossTools.querySelectorAll('[data-l]').forEach(b => { const k = b.dataset.l; if (k === 'log' || k === 'batch') b.setAttribute('aria-pressed', String(st.show[k])); if (k === 'clear') b.hidden = !kept.length; if (k === 'keep') b.disabled = !TR.iter; });
       ctx.fillStyle = C.surface; ctx.fillRect(0, 0, f.w, f.h);
-      const x0 = 38, x1 = f.w - 10, y0 = 22, y1 = f.h - 18;
-      const fin = H.flatMap(h => [h.train, h.test]).filter(v => isFinite(v));
-      const ymax = Math.max(0.05, fin.length ? Math.max(...fin) : 1) * 1.05, emax = Math.max(1, H.length ? H[H.length - 1].epoch : 1);
-      const X = e => x0 + (x1 - x0) * e / emax, Y = v => y1 - (y1 - y0) * Math.min(v, ymax) / ymax;
-      ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0, y1); ctx.lineTo(x1, y1); ctx.stroke();
-      PG.text(ctx, F(ymax, 2), x0 - 4, y0, { C, size: 9.5, align: 'right', color: C.ink2, mono: true });
-      PG.text(ctx, '0', x0 - 4, y1, { C, size: 9.5, align: 'right', color: C.ink2, mono: true });
-      PG.text(ctx, 'epoch ' + emax, x1, y1 + 10, { C, size: 9.5, align: 'right', color: C.ink2 });
-      const line = (k, col, dash) => { ctx.beginPath(); let on = false; H.forEach(h => { const v = h[k]; if (!isFinite(v)) { on = false; return; } on ? ctx.lineTo(X(h.epoch), Y(v)) : ctx.moveTo(X(h.epoch), Y(v)); on = true; }); ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.setLineDash(dash || []); ctx.stroke(); ctx.setLineDash([]); };
-      line('train', C.teal); if (TR.test.length) line('test', C.rose, [5, 3]);
-      const last = H[H.length - 1] || {};
-      PG.text(ctx, `Loss (${st.task === 'cls' ? 'cross-entropy' : '½ squared error'})`, 8, 10, { C, size: 10.5, bold: true });
-      PG.text(ctx, `train ${F(last.train, 3)}`, f.w - 92, 10, { C, size: 10, bold: true, color: C.teal, align: 'right' });
-      PG.text(ctx, TR.test.length ? `test ${F(last.test, 3)}` : 'no test set', f.w - 8, 10, { C, size: 10, bold: true, color: C.rose, align: 'right' });
+      const x0 = 46, x1 = f.w - 14, y0 = 56, y1 = f.h - 30;
+      // before two epochs have passed the axis counts steps, so that the first steps can be seen
+      const gEnd = Math.max(0, ...gs.map(g => g.pts[g.pts.length - 1][0])), eNow = S.length ? S[S.length - 1].e : 0, inSteps = S.length > 0 && eNow < 2 && gEnd < 2, sc = inSteps ? per : 1;
+      const emax = Math.max(Math.max(eNow, gEnd, S.length || gs.length ? 0 : 10) * sc, inSteps ? 5 : 0), showB = st.show.batch || inSteps;
+      const log = st.show.log, vals = H.flatMap(h => (test ? [h.train, h.test] : [h.train])).concat(gs.flatMap(g => g.pts.map(q => q[1])), inSteps ? S.map(q => q.loss) : []).filter(v => isFinite(v) && v > 0).sort((a, b) => a - b);
+      const vmax = vals.length ? vals[vals.length - 1] : 1, vmin = vals.length ? vals[0] : 0.1, med = vals.length ? vals[vals.length >> 1] : 1;
+      // linear: a few wild values must not flatten the rest; log: whole decades (at most 14 of them)
+      let hi = Math.max(0.02, vmax > 12 * med && vals.length > 8 ? 6 * med : vmax) * 1.08, lo = 0;
+      if (log) { hi = Math.min(12, Math.ceil(Math.log10(vmax * 1.05))); lo = Math.max(hi - 14, Math.floor(Math.log10(Math.max(1e-9, vmin)))); if (hi - lo < 1) lo = hi - 1; }
+      const X = e => x0 + (x1 - x0) * e * sc / emax, Y = v => { const t = log ? (Math.log10(Math.max(1e-12, v)) - lo) / (hi - lo) : v / hi; return y1 - (y1 - y0) * M.clamp(t, 0, 1); };
+      // grid and axes
+      ctx.lineWidth = 1;
+      const yt = log ? Array.from({ length: hi - lo + 1 }, (_, k) => lo + k).filter((_, k) => k % Math.ceil((hi - lo + 1) / 7) === 0).map(e => Math.pow(10, e)) : ticks(hi, (y1 - y0) > 150 ? 5 : 3);
+      yt.forEach(v => { ctx.strokeStyle = PG.rgba(C.line, v === 0 ? 1 : 0.75); ctx.beginPath(); ctx.moveTo(x0, Y(v)); ctx.lineTo(x1, Y(v)); ctx.stroke(); const e = Math.round(Math.log10(v || 1)); PG.text(ctx, log ? (e >= -3 && e <= 3 ? String(+v.toPrecision(1)) : '10' + (e < 0 ? '⁻' : '') + SUP(Math.abs(e))) : String(v), x0 - 6, Y(v), { C, size: 11, align: 'right', color: C.ink2, mono: true }); });
+      ticks(emax, small ? 4 : 6).forEach(e => { if (inSteps && e % 1) return; const x = x0 + (x1 - x0) * e / emax; ctx.strokeStyle = C.ink2; ctx.beginPath(); ctx.moveTo(x, y1); ctx.lineTo(x, y1 + 4); ctx.stroke(); PG.text(ctx, String(e), x, y1 + 12, { C, size: 11, align: 'center', color: C.ink2, mono: true }); });
+      ctx.strokeStyle = C.ink2; ctx.beginPath(); ctx.moveTo(x0, y0 - 4); ctx.lineTo(x0, y1); ctx.lineTo(x1, y1); ctx.stroke();
+      PG.text(ctx, inSteps ? 'steps' : 'epochs', x1, y1 + 23, { C, size: 11, bold: true, align: 'right', color: C.ink2 });
+      const line = (pts, col, w, dash) => { ctx.beginPath(); let on = false; pts.forEach(q => { if (!isFinite(q[1])) { on = false; return; } on ? ctx.lineTo(X(q[0]), Y(q[1])) : ctx.moveTo(X(q[0]), Y(q[1])); on = true; }); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineJoin = 'round'; ctx.setLineDash(dash || []); ctx.stroke(); ctx.setLineDash([]); };
+      ctx.save(); ctx.beginPath(); ctx.rect(x0, y0 - 4, x1 - x0 + 2, y1 - y0 + 6); ctx.clip();
+      if (showB && S.length) { line(S.map(q => [q.e, q.loss]), inSteps ? C.slate : PG.rgba(C.slate, 0.45), inSteps ? 2 : 1); if (inSteps && S.length < 40) S.forEach(q => { if (!isFinite(q.loss)) return; ctx.beginPath(); ctx.arc(X(q.e), Y(q.loss), 3, 0, 7); ctx.fillStyle = C.slate; ctx.fill(); }); }
+      if (st.sched !== 'none') {   // the learning rate as a thin gold line, from 0 (bottom) to its largest value (top)
+        const N = Math.round(emax / sc * per), pts = []; for (let k = 0; k <= 120; k++) { const t = N * k / 120; pts.push([t / per, y1 - (y1 - y0) * A.lrAt(st.sched, 1, Math.floor(t), st.schedE * per)]); }
+        ctx.beginPath(); pts.forEach((q, k) => (k ? ctx.lineTo(X(q[0]), q[1]) : ctx.moveTo(X(q[0]), q[1]))); ctx.strokeStyle = C.gold; ctx.lineWidth = 1.4; ctx.stroke();
+      }
+      gs.forEach(g => line(g.pts, C[g.k.color], 2.4, m === 'test' && !g.k.steps ? [7, 4] : null));
+      if (test && TR.iter) line(H.map(h => [h.epoch, h.test]), C.rose, 3, [7, 4]);
+      if (TR.iter) line(H.map(h => [h.epoch, h.train]), C.teal, 3);
+      ctx.restore();
+      // names at the ends of the kept curves, moved apart where they would overlap
+      const tags = gs.map(g => { const q = g.pts[g.pts.length - 1]; return { s: g.k.name + (isFinite(g.k.end[m]) ? '' : ': NaN'), x: X(q[0]), y: Y(q[1]) - 9, c: C[g.k.color] }; }).sort((a, b) => b.y - a.y);
+      tags.forEach((t, k) => { t.y = Math.min(t.y, k ? tags[k - 1].y - 14 : y1 - 8); }); for (let k = tags.length - 1, lim = y0 + 4; k >= 0; k--, lim += 14) if (tags[k].y < lim) tags[k].y = lim;
+      tags.forEach(t => PG.text(ctx, t.s, t.x > x1 - 60 ? Math.min(t.x, x1 - 2) : t.x + 6, t.y, { C, size: 12, bold: true, halo: true, color: t.c, align: t.x > x1 - 60 ? 'right' : 'left' }));
+      // the lowest test loss, once the curve has clearly turned
+      if (test && !inSteps && H.length > 8) {
+        let b = null; H.forEach(h => { if (isFinite(h.test) && (!b || h.test < b.test)) b = h; });
+        if (b && b.epoch > 0 && H[H.length - 1].test > 1.1 * b.test && H[H.length - 1].epoch > b.epoch + 5) { ctx.beginPath(); ctx.arc(X(b.epoch), Y(b.test), 6, 0, 7); ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.stroke(); const right = X(b.epoch) < x1 - 170; PG.text(ctx, `lowest test loss, epoch ${b.epoch}`, X(b.epoch) + (right ? 10 : -10), Math.max(y0 + 8, Y(b.test) - 22), { C, size: 11.5, bold: true, halo: true, align: right ? 'left' : 'right' }); }
+      }
+      if (vmax > (log ? Math.pow(10, hi) : hi)) PG.text(ctx, `▲\uFE0E off the chart: up to ${big(vmax)}`, (x0 + x1) / 2 + 30, y0 + 4, { C, size: 11.5, bold: true, halo: true, align: 'center', color: C.warn });
+      if (TR.diverged) PG.text(ctx, `NaN after ${TR.iter} steps`, x1 - 4, y0 + 20, { C, size: 13, bold: true, halo: true, align: 'right', color: C.warn });
+      if (!TR.iter && !gs.length) PG.text(ctx, 'Press Play: the curves appear here', (x0 + x1) / 2, (y0 + y1) / 2, { C, size: 13, align: 'center', color: C.ink2 });
+      // title and legend
+      const last = TR.iter ? TR.losses() : H[0] || {}, num = v => (isNaN(v) ? 'NaN' : v >= 1e4 ? v.toExponential(0).replace('e+', 'e') : F(v, v >= 100 ? 0 : 3));
+      PG.text(ctx, small ? 'Loss' : `Loss (${st.task === 'cls' ? 'cross-entropy' : '½ squared error'})`, 10, 15, { C, size: 12.5, bold: true });
+      let lx = 10; const key = (col, dash, s, w) => { ctx.strokeStyle = col; ctx.lineWidth = w || 3; ctx.setLineDash(dash || []); ctx.beginPath(); ctx.moveTo(lx, 37); ctx.lineTo(lx + 20, 37); ctx.stroke(); ctx.setLineDash([]); PG.text(ctx, s, lx + 25, 37.5, { C, size: 12, bold: true, color: col }); lx += 25 + ctx.measureText(s).width + 14; };
+      key(C.teal, null, `train ${num(last.train)}`); if (test) key(C.rose, [6, 3], `test ${num(last.test)}`);
+      if (gs.length && !small) { PG.text(ctx, `names: ${m} loss`, lx, 37.5, { C, size: 11.5, color: C.ink2 }); lx += ctx.measureText(`names: ${m} loss`).width + 14; }
+      if (showB && !small && lx < f.w - (st.sched !== 'none' ? 150 : 100)) key(C.slate, null, 'each batch', 1.5); if (st.sched !== 'none') key(C.gold, null, 'η', 1.5);
+      // the values under the pointer
+      if (lossX != null && lossX >= x0 && lossX <= x1 && TR.iter && !inSteps) {
+        const e = (lossX - x0) / (x1 - x0) * emax, h = H.reduce((b, q) => (Math.abs(q.epoch - e) < Math.abs(b.epoch - e) ? q : b), H[0]), xx = X(h.epoch);
+        ctx.strokeStyle = PG.rgba(C.ink, 0.5); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(xx, y0); ctx.lineTo(xx, y1); ctx.stroke();
+        [['train', C.teal], ['test', C.rose]].forEach(([k, c]) => { if (!isFinite(h[k])) return; ctx.beginPath(); ctx.arc(xx, Y(h[k]), 4, 0, 7); ctx.fillStyle = c; ctx.fill(); });
+        const lft = xx > (x0 + x1) / 2; PG.text(ctx, `epoch ${h.epoch}: train ${F(h.train, 3)}${test ? ', test ' + F(h.test, 3) : ''}`, xx + (lft ? -8 : 8), y0 + 38, { C, size: 12, bold: true, halo: true, align: lft ? 'right' : 'left' });
+      }
     }
 
-    /* ---------- gradient health: mean |∂L/∂W| per layer, log scale ---------- */
-    const LO = -12, HI = 1;
+    /* ---------- gradient health: mean |∂L/∂W| per layer (bars) and mean |δ| (marks), log scale ---------- */
+    const meanAbs = l => { const d = TR.last.deltaAbs[l]; return d.reduce((s, v) => s + v, 0) / d.length; };
     function drawGrad() {
       if (!cvGrad.visible()) return;
       const f = cvGrad.fit(), ctx = f.ctx, C = PG.col(), Lx = TR.net.sizes.length - 1, la = TR.last ? TR.last.layerAbs : null;
       ctx.fillStyle = C.surface; ctx.fillRect(0, 0, f.w, f.h);
-      PG.text(ctx, f.w < 300 ? 'Gradient size: mean |∂L/∂W| (log)' : 'Gradient size per layer: mean |∂L/∂W| (log scale)', 8, 10, { C, size: 10.5, bold: true });
-      const x0 = 40, x1 = f.w - 10, y0 = 24, y1 = f.h - 18, Y = lg => y1 - (y1 - y0) * (M.clamp(lg, LO, HI) - LO) / (HI - LO);
-      for (const e of [-12, -9, -6, -3, 0]) { ctx.strokeStyle = PG.rgba(C.line, e === 0 ? 1 : 0.6); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0, Y(e)); ctx.lineTo(x1, Y(e)); ctx.stroke(); PG.text(ctx, '1e' + e, x0 - 4, Y(e), { C, size: 9, align: 'right', color: C.ink2, mono: true }); }
-      if (!la) { PG.text(ctx, f.w < 330 ? 'Press Step or Play' : 'Press Step or Play: the bars show the last batch.', (x0 + x1) / 2, (y0 + y1) / 2, { C, size: 11, align: 'center', color: C.ink2 }); return; }
-      const bw = (x1 - x0) / Lx;
+      PG.text(ctx, 'Gradient size per layer (log scale)', 10, 15, { C, size: 12.5, bold: true });
+      const de = la ? Array.from({ length: Lx }, (_, k) => meanAbs(k + 1)) : [];
+      const top = Math.max(-Infinity, ...(la ? la.slice(1).concat(de) : []).filter(v => isFinite(v) && v > 0).map(Math.log10)), HI = M.clamp(Math.ceil(top + 0.4), 1, 15), LO = HI > 1 ? -3 : -10;
+      const x0 = 46, x1 = f.w - 10, y0 = 58, y1 = f.h - 30, Y = lg => y1 - (y1 - y0) * (M.clamp(lg, LO, HI) - LO) / (HI - LO), gap = Math.ceil((HI - LO) / 6);
+      for (let e = LO; e <= HI; e++) { if (e % gap) continue; ctx.strokeStyle = PG.rgba(C.line, e === 0 ? 1 : 0.65); ctx.lineWidth = e === 0 ? 1.6 : 1; ctx.beginPath(); ctx.moveTo(x0, Y(e)); ctx.lineTo(x1, Y(e)); ctx.stroke(); PG.text(ctx, e === 0 ? '1' : '1e' + String(e).replace('-', '−'), x0 - 6, Y(e), { C, size: 10.5, align: 'right', color: C.ink2, mono: true }); }
+      if (!la) { PG.text(ctx, 'Press Step or Play', (x0 + x1) / 2, (y0 + y1) / 2, { C, size: 13, align: 'center', color: C.ink2 }); return; }
+      const h = A.health(TR), hc = { healthy: C.good, vanishing: C.warn, zero: C.warn, exploding: C.rose }[h.state];
+      PG.text(ctx, { healthy: 'Healthy', vanishing: 'Vanishing', zero: 'No gradient at W¹', exploding: 'Exploding' }[h.state], 10, 37, { C, size: 13, bold: true, color: hc });
+      if (f.w > 250) { const s = 'bar |∂L/∂W|   ◆\uFE0E |δ|'; PG.text(ctx, s, f.w - 10, 37, { C, size: 11, align: 'right', color: C.ink2 }); }
+      const bw = (x1 - x0) / Lx, tight = bw < 44;
       for (let l = 1; l <= Lx; l++) {
-        const v = la[l], lg = v > 0 ? Math.log10(v) : -Infinity, bx = x0 + (l - 1) * bw + bw * 0.18, w = bw * 0.64;
-        const col = !(v > 0) || lg < -5 ? C.warn : lg > 0.5 ? C.rose : C.teal;
-        if (v > 0) { ctx.fillStyle = PG.rgba(col, 0.8); ctx.fillRect(bx, Y(lg), w, y1 - Y(lg)); }
-        PG.text(ctx, v > 0 ? v.toExponential(1) : '0', bx + w / 2, Math.max(y0 + 6, (v > 0 ? Y(lg) : y1) - 7), { C, size: 9.5, align: 'center', bold: true, color: col, halo: true, mono: true });
-        PG.text(ctx, `W${SUP(l)}`, bx + w / 2, y1 + 9, { C, size: 10, align: 'center', color: C.ink2, bold: true });
+        const v = la[l], nan = !isFinite(v), lg = nan ? HI : v > 0 ? Math.log10(v) : -Infinity, bx = x0 + (l - 1) * bw + bw * 0.16, w = bw * 0.68;
+        const col = nan || lg > 0.7 ? C.rose : !(v > 0) || lg < -5 ? C.warn : C.teal;
+        if (nan || v > 0) { ctx.fillStyle = PG.rgba(col, 0.75); const t = Math.min(4, w / 3, (y1 - Y(lg)) / 2); roundRect(ctx, bx, Y(lg), w, y1 - Y(lg), t); ctx.fill(); }
+        PG.text(ctx, nan ? 'NaN' : v > 0 ? v.toExponential(tight ? 0 : 1).replace('-', '−').replace('+', '') : '0', bx + w / 2, y1 - 9, { C, size: tight ? 9.5 : 10.5, align: 'center', bold: true, halo: true, mono: true });
+        PG.text(ctx, `W${SUP(l)}`, bx + w / 2, y1 + 12, { C, size: 12, align: 'center', color: C.ink2, bold: true });
+        const d = de[l - 1]; if (isFinite(d) && d > 0) { const x = bx + w / 2, y = Y(Math.log10(d)), q = 5; ctx.beginPath(); ctx.moveTo(x, y - q); ctx.lineTo(x + q, y); ctx.lineTo(x, y + q); ctx.lineTo(x - q, y); ctx.closePath(); ctx.fillStyle = C.gold; ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = 1.2; ctx.stroke(); }
       }
+      PG.text(ctx, 'input side', x0, y1 + 24, { C, size: 10.5, color: C.ink2 }); PG.text(ctx, 'output side', x1, y1 + 24, { C, size: 10.5, color: C.ink2, align: 'right' });
     }
 
     /* ---------- drawing everything ---------- */
@@ -808,9 +1012,10 @@
       const last = TR.losses(), sc = TR.scores();
       met1.set(String(TR.epoch), F(last.train, 3), TR.test.length ? F(last.test, 3) : '–');
       met2.set(st.task === 'reg' ? F(sc.train, 3) : pct(sc.train), TR.test.length ? (st.task === 'reg' ? F(sc.test, 3) : pct(sc.test)) : '–', String(A.paramCount(TR.net.sizes)));
-      runner.info(`step ${TR.iter}`);
-      metNote.innerHTML = TR.diverged ? '<span class="nn-warn">The weights became infinite (the loss is NaN). Lower the learning rate and press Reset.</span>'
-        : `${TR.train.length} training and ${TR.test.length} test points; a batch of ${TR.batchSize()} means ${TR.train.length % TR.batchSize() ? 'about ' : ''}${+(TR.train.length / TR.batchSize()).toFixed(1)} steps per epoch.` + (st.task === 'reg' ? ' R² (coefficient of determination): 1 is a perfect fit, 0 is no better than predicting the mean.' : '');
+      runner.info(`step ${TR.iter}`); paintResults();
+      const V = curV(), G = TR.last;
+      metNote.innerHTML = V && V.stop && TR._passed && TR.epoch === V.stop && !TR.diverged ? `<b>Stopped after ${V.stop} epochs.</b> Compare the two losses, then choose another version. Play goes on from here.` : TR.diverged ? '<span class="nn-warn">The weights became infinite (the loss is NaN). Lower the learning rate, clip the gradients or choose other starting weights, then press Reset.</span>'
+        : `${TR.train.length} training and ${TR.test.length} test points; a batch of ${TR.batchSize()} means ${TR.train.length % TR.batchSize() ? 'about ' : ''}${+(TR.train.length / TR.batchSize()).toFixed(1)} steps per epoch.` + (st.task === 'reg' ? ' R² (coefficient of determination): 1 is a perfect fit, 0 is no better than predicting the mean.' : '') + (st.sched !== 'none' || st.clip ? `<span class="nn-ex">${st.sched !== 'none' ? `η is now ${F(TR.lrNow(), 4)}. ` : ''}${st.clip ? (G ? `Gradient length ${G.norm >= 1e4 ? G.norm.toExponential(0).replace('e+', 'e') : F(G.norm, 1)}, ${G.scale < 1 ? `clipped to ${st.clip}` : 'not clipped'}.` : `Gradients longer than ${st.clip} are clipped.`) : ''}</span>` : '');   // its own lines, always the same height
     }
     let pauseT = 0;
     function drawPics() { if (!TR) return; drawNet(); drawMap(); drawLoss(); drawGrad(); if (mixOn()) mixSoon(); }
@@ -873,7 +1078,7 @@
       const x = d ? [M.clamp(probe.x[0] + d[0], -1, 1), M.clamp(probe.x[1] + d[1], -1, 1)] : probe.x;
       setProbe({ kind: 'pt', id: x.map(a => a.toFixed(3)).join(','), x, i: d ? -1 : probe.i });
     });
-    PG.pointer(cvLoss.el, { click: () => { insp.toggle({ kind: 'loss', id: 'loss' }); }, hover: () => insp.hover({ kind: 'loss', id: 'loss' }), leave: () => insp.hover(null) });
+    PG.pointer(cvLoss.el, { click: () => { insp.toggle({ kind: 'loss', id: 'loss' }); }, hover: p => { lossX = p.x; insp.hover({ kind: 'loss', id: 'loss' }); drawLoss(); }, leave: () => { lossX = null; insp.hover(null); drawLoss(); } });
     PG.pointer(cvGrad.el, { click: () => { insp.toggle({ kind: 'grad', id: 'grad' }); }, hover: () => insp.hover({ kind: 'grad', id: 'grad' }), leave: () => insp.hover(null) });
     [cvLoss, cvGrad].forEach(c => { c.el.style.cursor = 'pointer'; c.el.addEventListener('keydown', e => { if (e.key === 'Enter') insp.pin({ kind: c === cvLoss ? 'loss' : 'grad', id: c === cvLoss ? 'loss' : 'grad' }); }); });
 
@@ -896,8 +1101,8 @@
         const isOut = l === TR.net.sizes.length - 1 && st.task === 'cls';
         const off = document.createElement('canvas'); off.width = n; off.height = n; const oc = off.getContext('2d'), img = oc.createImageData(n, n);
         for (let k = 0; k < n * n; k++) { const c = divCol(isOut ? 2 * vals[k] - 1 : mx > 1e-12 ? vals[k] / mx : 0, K); img.data[4 * k] = c[0]; img.data[4 * k + 1] = c[1]; img.data[4 * k + 2] = c[2]; img.data[4 * k + 3] = 255; }
-        oc.putImageData(img, 0, 0); ctx.imageSmoothingEnabled = true; ctx.drawImage(off, x0, y0, sz, sz);
-        ctx.strokeStyle = C.ink2; ctx.lineWidth = 1.4; ctx.strokeRect(x0, y0, sz, sz);
+        oc.putImageData(img, 0, 0); ctx.imageSmoothingEnabled = true; ctx.save(); roundRect(ctx, x0, y0, sz, sz, 10); ctx.clip(); ctx.drawImage(off, x0, y0, sz, sz); ctx.restore();
+        ctx.strokeStyle = C.ink2; ctx.lineWidth = 1.4; roundRect(ctx, x0, y0, sz, sz, 10); ctx.stroke();
         D.X.forEach((x, i) => { if (D.isTest[i]) return; ctx.beginPath(); ctx.arc(x0 + sz * (x[0] + 1) / 2, y0 + sz * (1 - x[1]) / 2, 1.6, 0, 7); ctx.fillStyle = PG.rgba(C.ink, 0.45); ctx.fill(); });
         ctx.beginPath(); ctx.arc(x0 + sz * (probe.x[0] + 1) / 2, y0 + sz * (1 - probe.x[1]) / 2, 5, 0, 7); ctx.strokeStyle = C.purple; ctx.lineWidth = 2; ctx.stroke();
         const tx = x0 + sz + 10;
@@ -929,9 +1134,11 @@
         if (y != null) tex.push(lossTex(nt.a, y, A.lossZ(net, nt.z, y)));
         body = `<p>The output neuron adds up the last hidden layer${Lx === 1 ? ' (here: the features themselves, so the network is ' + (st.task === 'cls' ? 'logistic regression)' : 'linear regression)') : ''}, weight by weight, plus a bias. ${st.task === 'cls' ? 'The sigmoid σ turns the score z into the probability of class B (orange).' : 'For regression the output is z itself.'}</p><p>Numbers are for ${probeLabel()}; click the map to move it.</p>`;
       } else {
-        tex.push(`a=f(z)=${actTex(nt.z)}=${T.n(nt.a)}`);
+        if (nt.ln) tex.push(`n=\\frac{z-\\text{mean}}{\\text{spread}}=\\frac{${T.n(nt.z)}-(${T.n(nt.ln.mean)})}{${T.n(nt.ln.sd)}}=${T.n(nt.ln.n)}`, `a=f(n)=${actTex(nt.ln.n)}=${T.n(nt.a)}`);
+        else tex.push(`a=f(z)=${actTex(nt.z)}=${T.n(nt.a)}`);
         body = `<p>This hidden neuron adds up the outputs of the layer before, each times its weight, plus its bias, and applies ${A.ACTS[st.act].name}. Its picture is its activation over the whole plane: the shape this neuron has learned to detect, which the next layer combines.</p>`
           + (dead ? `<p class="nn-warn">This neuron is dead: it outputs ${st.act === 'relu' ? 0 : 'the same value'} everywhere on the plane, so no gradient reaches its incoming weights.</p>` : '')
+          + (nt.ln ? '<p>Layer normalization is on: before the activation, the sum z is shifted and scaled with the mean and the spread (standard deviation) of all sums of this layer, for this one point.</p>' : '')
           + `<p>Numbers are for ${probeLabel()}.</p>`;
       }
       const rows = [['input × weight', 'a · w = term']].concat(nt.terms.map(t => [uname(l - 1, t.i), `${F(t.a, 2)} · ${F(t.w, 2)} = ${F(t.prod, 3)}`]));
@@ -956,16 +1163,20 @@
       if (!e.ready) {
         body += '<p>Press <b>Step</b> or <b>Play</b>: the batch gradient and the optimizer update appear after the first training step.</p>';
       } else {
-        tex.push(`\\frac{\\partial J}{\\partial w}=\\underbrace{\\tfrac1B\\textstyle\\sum_b \\delta_j a_i}_{\\text{batch mean}}+\\lambda w=${T.n(e.gData)}+${T.n(e.l2part)}=${T.n(e.g)}`);
+        tex.push(`\\frac{\\partial J}{\\partial w}=\\underbrace{\\tfrac1B\\textstyle\\sum_b \\delta_j a_i}_{\\text{batch mean}}+\\lambda w=${T.n(e.gData)}+${T.n(e.l2part)}=${T.n(e.gSum)}`);
+        if (e.scale < 1) { tex.push(`g=\\frac{c}{\\lVert g\\rVert}\\,\\frac{\\partial J}{\\partial w}=\\frac{${st.clip}}{${T.n(e.norm)}}(${T.n(e.gSum)})=${T.n(e.g)}`); body += `<p>The gradient of the whole network had length ${F(e.norm, 1)}, above the limit c, so every part of it was shortened by the same factor. The direction stays the same.</p>`; }
         if (e.kind === 'sgd') tex.push(`\\Delta w=-\\eta\\,g=-(${T.n(e.lr)})(${T.n(e.g)})=${T.n(e.dw)}`);
         if (e.kind === 'momentum') tex.push(`u=\\mu u_{\\text{prev}}+g=${T.n(e.mu, 1)}(${T.n(e.uPrev)})+(${T.n(e.g)})=${T.n(e.u)}`, `\\Delta w=-\\eta\\,u=-(${T.n(e.lr)})(${T.n(e.u)})=${T.n(e.dw)}`);
+        if (e.kind === 'rmsprop') tex.push(`v=\\rho v_{\\text{prev}}+(1-\\rho)g^2=0.9(${T.n(e.vPrev)})+0.1(${T.n(e.g)})^2=${T.n(e.v)}`, `\\Delta w=-\\eta\\frac{g}{\\sqrt{v}+\\epsilon}=-(${T.n(e.lr)})\\frac{${T.n(e.g)}}{${T.n(Math.sqrt(e.v))}+10^{-8}}=${T.n(e.dw)}`);
         if (e.kind === 'adam') tex.push(
           `m=\\beta_1 m_{\\text{prev}}+(1-\\beta_1)g=0.9(${T.n(e.mPrev)})+0.1(${T.n(e.g)})=${T.n(e.m)}`,
           `v=\\beta_2 v_{\\text{prev}}+(1-\\beta_2)g^2=0.999(${T.n(e.vPrev)})+0.001(${T.n(e.g)})^2=${T.n(e.v)}`,
           `\\hat m=\\frac{m}{1-\\beta_1^{${e.t}}}=${T.n(e.mhat)},\\quad \\hat v=\\frac{v}{1-\\beta_2^{${e.t}}}=${T.n(e.vhat)}`,
           `\\Delta w=-\\eta\\frac{\\hat m}{\\sqrt{\\hat v}+\\epsilon}=-(${T.n(e.lr)})\\frac{${T.n(e.mhat)}}{${T.n(Math.sqrt(e.vhat))}+10^{-8}}=${T.n(e.dw)}`);
         rows.push(['weight before the step', F(e.wBefore, 5)], ['change Δw', F(e.dw, 5)], ['weight now', F(e.w, 5)], ['optimizer step t', String(e.t)], ['learning rate η', String(e.lr)]);
+        if (st.sched !== 'none') { rows.pop(); rows.push([`η at this step (${A.SCHEDS[st.sched]})`, F(e.lr, 5)]); }
         if (e.l2) rows.push(['L2 penalty λ', String(e.l2)]);
+        if (e.kind === 'rmsprop') body += '<p>RMSProp (root mean square propagation) divides the gradient by the square root of v, a running average of its own square. A weight with small gradients gets steps as long as a weight with large ones.</p>';
         if (e.kind === 'adam') body += '<p>Adam divides by the square root of a running average of g², so every weight moves by about η per step whatever the size of its gradient. That is why Adam copes with layers whose gradients are tiny.</p>';
         if (e.kind === 'momentum') body += '<p>Momentum keeps a running sum u of past gradients (decaying by μ = 0.9), so steps grow along directions that stay the same and cancel where the gradient flips sign.</p>';
       }
@@ -1009,7 +1220,7 @@
       if (ph.type === 'input') { body = `<p>Backpropagation for ${probeLabel()}, target y = ${F(y, 3)}. Dropout is off here (evaluation pass). First the features of the point enter the network.</p>`; tex = [`a^{(0)}=${R(ph.a)}`]; }
       if (ph.type === 'fwd') {
         body = `<p>Layer ${ph.l} multiplies the activations of layer ${ph.l - 1} by its weight matrix \\(W^{(${ph.l})}\\), adds the biases, then applies ${ph.l === Lx ? (st.task === 'cls' ? 'the sigmoid' : 'nothing (the output is linear)') : A.ACTS[st.act].name}. The values appear under the neurons.</p>`;
-        tex = [`z^{(${ph.l})}=W^{(${ph.l})}a^{(${ph.l - 1})}+b^{(${ph.l})}=${R(ph.z)}`, `a^{(${ph.l})}=${ph.l === Lx ? (st.task === 'cls' ? '\\sigma' : '') : 'f'}(z^{(${ph.l})})=${R(ph.a)}`];
+        tex = [`z^{(${ph.l})}=W^{(${ph.l})}a^{(${ph.l - 1})}+b^{(${ph.l})}=${R(ph.z)}`].concat(ph.ln ? [`n^{(${ph.l})}=\\frac{z-\\text{mean}}{\\text{spread}}=${R(ph.ln.n)}`] : [], [`a^{(${ph.l})}=${ph.l === Lx ? (st.task === 'cls' ? '\\sigma' : '') : 'f'}(${ph.ln ? 'n' : 'z'}^{(${ph.l})})=${R(ph.a)}`]);
       }
       if (ph.type === 'loss') {
         body = `<p>The loss compares the output with the target. Backpropagation starts from \\(\\delta=\\partial L/\\partial z\\) at the output. ${st.task === 'cls' ? 'With a sigmoid output and cross-entropy loss, the derivative simplifies to ŷ − y: the two cancel neatly.' : 'With a linear output and ½ squared error, the derivative is ŷ − y.'}</p>`;
@@ -1018,6 +1229,7 @@
       if (ph.type === 'bwd') {
         body = `<p>The chain rule sends the error back one layer: each neuron of layer ${ph.l} collects the δ of the layer above through the same weights (transposed), then multiplies by the slope of its activation at its own z. A slope near 0 (a saturated tanh or sigmoid, an inactive ReLU) stops the signal: that is how gradients vanish.</p>`;
         tex = [`\\delta^{(${ph.l})}=\\big(W^{(${ph.l + 1})\\top}\\delta^{(${ph.l + 1})}\\big)\\odot f'(z^{(${ph.l})})`, `=${R(ph.back)}\\odot${R(ph.fp)}`, `=${R(ph.delta)}`];
+        if (ph.ln) { body += '<p>With layer normalization the product is the error of the normalized sums n. One more use of the chain rule takes it back to the sums z: subtract its mean and its part along n, then divide by the spread.</p>'; tex = [`g=\\big(W^{(${ph.l + 1})\\top}\\delta^{(${ph.l + 1})}\\big)\\odot f'(n^{(${ph.l})})=${R(ph.dn)}`, `\\delta^{(${ph.l})}=\\frac{g-\\overline{g}-n\\,\\overline{g\\,n}}{\\text{spread}}=${R(ph.delta)}`]; }
       }
       if (ph.type === 'grad') {
         const g1 = ph.grads[Lx];
@@ -1088,18 +1300,17 @@
     }
     function explainGrad() {
       const C = PG.col(), Lx = TR.net.sizes.length - 1, la = TR.last ? TR.last.layerAbs : null;
-      const body = '<p>Each bar is the mean size of the gradient over all weights of one layer, for the last batch, on a log scale. Backpropagation multiplies by a weight matrix and an activation slope at every layer on the way down, so the bars of the early layers (left) shrink when those factors are small (vanishing gradients) and grow when they are large (exploding gradients).</p>';
+      const body = '<p>Each bar is the mean size of the gradient over all weights of one layer, for the last batch, on a log scale. Backpropagation multiplies by a weight matrix and an activation slope at every layer on the way down, so the bars of the early layers (left) shrink when those factors are small (vanishing gradients). When they are large, the error grows on its way back (exploding gradients). The marks ◆ show that error, the mean |δ| of each layer. A weight gradient is δ times the incoming activation, so after a forward pass that grew as well, the bars of all layers are huge.</p>';
       if (!la) return { kicker: 'Gradient health', color: C.teal, title: 'No training step yet', body: body + '<p>Press Step or Play.</p>' };
       const rows = [['layer', 'mean |∂L/∂W|']];
       for (let l = 1; l <= Lx; l++) rows.push([`W${SUP(l)} (${l === 1 ? 'input' : 'hidden ' + (l - 1)} → ${l === Lx ? 'output' : 'hidden ' + l})`, la[l] > 0 ? la[l].toExponential(2) : '0']);
       const ratio = la[1] > 0 && la[Lx] > 0 ? la[1] / la[Lx] : NaN;
-      let verdict = 'Healthy: every layer gets a gradient of a similar size.';
-      if (!(la[1] > 0)) verdict = 'The first layer gets no gradient at all. With zero initialization every neuron of a layer is identical and the signal is exactly 0: nothing breaks the symmetry.';
-      else if (ratio < 1e-2) verdict = `Vanishing: the first layer's gradient is ${F(1 / ratio, 0)} times smaller than the last layer's. The early layers barely learn.`;
-      else if (ratio > 1e2) verdict = `Exploding: the first layer's gradient is ${F(ratio, 0)} times larger than the last layer's.`;
+      const hl = A.health(TR), verdict = hl.text + ({ zero: ' With zero initialization every neuron of a layer is identical and the signal is exactly 0: nothing breaks the symmetry.', vanishing: ' The early layers barely learn.', exploding: ' Steps of this size throw the weights far away. Clip the gradients, or choose starting weights of the right size.' }[hl.state] || '');
       if (Lx > 1) rows.push(['first ÷ last', isFinite(ratio) ? ratio.toExponential(2) : '–']);
-      return { kicker: 'Gradient health', color: C.teal, title: verdict.split(':')[0], body: body + `<p><b>${verdict}</b></p>`, tex: `\\delta^{(l)}=\\big(W^{(l+1)\\top}\\delta^{(l+1)}\\big)\\odot f'(z^{(l)}),\\qquad \\frac{\\partial L}{\\partial W^{(l)}}=\\delta^{(l)}a^{(l-1)\\top}`, rows,
-        foot: 'Try: 4 layers of 8 sigmoid neurons with small random weights (vanishing), then ReLU with He initialization. The gradient shown is the data part, without the L2 term.' };
+      for (let l = 1; l <= Lx; l++) rows.push([`mean |δ|, ${l === Lx ? 'output' : 'hidden ' + l}`, F(meanAbs(l), 4)]);
+      rows.push(['length ‖g‖ of the whole gradient', F(TR.last.norm, 3) + (TR.last.scale < 1 ? `, clipped to ${st.clip}` : '')]);
+      return { kicker: 'Gradient health', color: C.teal, title: verdict.split(':')[0].replace(/\.$/, ''), body: body + `<p><b>${verdict}</b></p>`, tex: `\\delta^{(l)}=\\big(W^{(l+1)\\top}\\delta^{(l+1)}\\big)\\odot f'(z^{(l)}),\\qquad \\frac{\\partial L}{\\partial W^{(l)}}=\\delta^{(l)}a^{(l-1)\\top}`, rows,
+        foot: 'Try the scenarios “Vanishing gradients” and “Exploding gradients” above the lab. The gradient shown is the data part, without the L2 term.' };
     }
     function explainLoss() {
       const C = PG.col(), H = TR.hist, last = H[H.length - 1] || {};
@@ -1108,11 +1319,12 @@
       const rows = [['epoch', String(TR.epoch)], ['training loss', F(last.train, 4)], ['test loss', F(last.test, 4)]];
       if (best) rows.push(['lowest test loss', `${F(best.test, 4)} at epoch ${best.epoch}`]);
       rows.push(['L2 penalty (λ/2)Σw²', st.l2 ? F(pen, 4) : 'off']);
+      kept.forEach(k => rows.push([`kept: ${esc(k.name)}`, `${F(k.end.train, 4)} · test ${F(k.end.test, 4)}`]));
       const gap = isFinite(last.test) && isFinite(last.train) ? last.test - last.train : NaN;
       return { kicker: 'Loss curves', color: C.teal, title: isFinite(gap) ? (best && last.test > best.test * 1.15 && TR.epoch > best.epoch + 5 ? 'The test loss is rising: overfitting' : `Test − train = ${F(gap, 3)}`) : 'Training loss',
         body: `<p>The solid line is the average loss on the training points, the dashed line on the held-out test points, after each epoch (one pass over the training set). Training pushes the solid line down. When the dashed line turns up while the solid one keeps falling, the network is memorizing the training points: try fewer neurons, the L2 penalty or dropout.</p>`,
         tex: st.task === 'cls' ? 'J=\\frac1n\\sum_i -\\big[y_i\\log\\hat y_i+(1-y_i)\\log(1-\\hat y_i)\\big]+\\frac{\\lambda}{2}\\sum w^2' : 'J=\\frac1n\\sum_i \\tfrac12(\\hat y_i-y_i)^2+\\frac{\\lambda}{2}\\sum w^2', rows,
-        foot: 'The curves show the data loss only; the penalty is listed separately.' };
+        foot: 'The curves show the data loss only; the penalty is listed separately. “Log scale” helps when the loss covers many sizes, “Batches” adds the loss of every step, and “Keep curve” holds this run in the chart while you train another.' };
     }
     const insp = PG.inspector(L.insp, {
       idle: () => {
@@ -1120,9 +1332,9 @@
         if (mixOn()) { const c = mixIdle(); if (c) return c; }
         const C = PG.col(), net = TR.net, Lx = net.sizes.length - 1;
         return { kicker: 'Neural network lab', color: C.purple, title: `A ${net.sizes.join('–')} multilayer perceptron`,
-          body: `<p>A multilayer perceptron (MLP) passes the input features through ${Lx - 1 === 0 ? 'no hidden layer (so it is ' + (st.task === 'cls' ? 'logistic' : 'linear') + ' regression)' : Lx - 1 + ' hidden layer' + (Lx > 2 ? 's' : '')}. Each neuron computes a weighted sum and applies an activation; each small picture shows what one neuron computes over the whole plane. Training repeats: take a batch, run it forward, send the error backward (backpropagation), update every weight with ${{ sgd: 'stochastic gradient descent (SGD)', momentum: 'stochastic gradient descent (SGD) with momentum', adam: 'Adam (adaptive moment estimation)' }[st.opt]}.</p>`,
-          tex: ['z^{(l)}=W^{(l)}a^{(l-1)}+b^{(l)},\\quad a^{(l)}=f(z^{(l)})', st.task === 'cls' ? '\\hat y=\\sigma(z^{(L)}),\\quad L=-\\big[y\\log\\hat y+(1-y)\\log(1-\\hat y)\\big]' : '\\hat y=z^{(L)},\\quad L=\\tfrac12(\\hat y-y)^2', 'w\\leftarrow w-\\eta\\,\\frac{\\partial J}{\\partial w}\\quad(\\text{SGD; momentum and Adam reshape this step})'],
-          rows: [['parameters', String(A.paramCount(net.sizes))], ['activation', `${A.ACTS[st.act].name}: \\(${A.ACTS[st.act].tex}\\)`], ['initialization', `${A.INITS[st.init].name}: \\(${A.INITS[st.init].tex}\\)`], ['optimizer', `${A.OPTS[st.opt]}, η = ${st.lr}`], ['batch', st.batch === 'all' ? 'all (full batch)' : String(st.batch)], ['L2 λ · dropout p', `${st.l2 || 'off'} · ${st.drop || 'off'}`]],
+          body: `<p>A multilayer perceptron (MLP) passes the input features through ${Lx - 1 === 0 ? 'no hidden layer (so it is ' + (st.task === 'cls' ? 'logistic' : 'linear') + ' regression)' : Lx - 1 + ' hidden layer' + (Lx > 2 ? 's' : '')}. Each neuron computes a weighted sum and applies an activation; each small picture shows what one neuron computes over the whole plane. Training repeats: take a batch, run it forward, send the error backward (backpropagation), update every weight with ${{ sgd: 'stochastic gradient descent (SGD)', momentum: 'stochastic gradient descent (SGD) with momentum', rmsprop: 'RMSProp (root mean square propagation)', adam: 'Adam (adaptive moment estimation)' }[st.opt]}.</p>`,
+          tex: ['z^{(l)}=W^{(l)}a^{(l-1)}+b^{(l)},\\quad a^{(l)}=f(z^{(l)})', st.task === 'cls' ? '\\hat y=\\sigma(z^{(L)}),\\quad L=-\\big[y\\log\\hat y+(1-y)\\log(1-\\hat y)\\big]' : '\\hat y=z^{(L)},\\quad L=\\tfrac12(\\hat y-y)^2', 'w\\leftarrow w-\\eta\\,\\frac{\\partial J}{\\partial w}\\quad(\\text{SGD; momentum, RMSProp and Adam reshape it})'],
+          rows: [['parameters', String(A.paramCount(net.sizes))], ['activation', `${A.ACTS[st.act].name}: \\(${A.ACTS[st.act].tex}\\)`], ['initialization', `${A.INITS[st.init].name}: \\(${A.INITS[st.init].tex}\\)`], ['optimizer', `${A.OPTS[st.opt]}, η = ${st.lr}`], ['batch', st.batch === 'all' ? 'all (full batch)' : String(st.batch)], ['L2 λ · dropout p', `${st.l2 || 'off'} · ${st.drop || 'off'}`]].concat(st.norm === 'layer' ? [['normalization', 'layer']] : [], st.clip ? [['gradients clipped at', String(st.clip)]] : [], st.sched !== 'none' ? [['schedule', `${A.SCHEDS[st.sched]}, ${st.schedE} epochs`]] : []),
           foot: 'Click a neuron, a connection, a point on the map, the loss chart or the gradient bars. ReLU = rectified linear unit.' + extAbout() };
       },
       explain: sel => {
@@ -1133,7 +1345,7 @@
         }
         if (TR.diverged && sel.kind !== 'loss') {
           const ok = TR.hist.filter(h => isFinite(h.train)), lastOk = ok[ok.length - 1];
-          return { kicker: 'Training diverged', color: PG.col().warn, title: 'The weights blew up', body: `<p>A step of size η·g overshot so far that the loss grew, the next gradient was larger still, and within a few steps the weights became infinite (the computer's "not a number"). With learning rate η = ${st.lr} the steps were too long for this network.</p><p>Lower η (or switch to Adam, whose steps stay near η in size) and press <b>Reset</b>.</p>`,
+          return { kicker: 'Training diverged', color: PG.col().warn, title: 'The weights blew up', body: `<p>A step of size η·g overshot so far that the loss grew, the next gradient was larger still, and within a few steps the weights became infinite (the computer's "not a number"). With learning rate η = ${st.lr} the steps were too long for this network and its starting weights.</p><p>What helps: starting weights of the right size (He or Xavier), clipping the gradients, a smaller η, or Adam, whose steps stay near η in size. Then press <b>Reset</b>.</p>`,
             rows: [['steps taken', String(TR.iter)], ['last finite training loss', lastOk ? `${F(lastOk.train, 4)} (epoch ${lastOk.epoch})` : '–']] };
         }
         if (sel.kind === 'neuron') return explainNeuron(sel.l, sel.j);
@@ -1155,39 +1367,51 @@
     /* ---------- start ---------- */
     buildMet2(); syncArch(); layoutMode(); newData();
     if (st.mx === 'story') { snapProbe(); drawAll(); }
-    L.stage.style.position = 'relative';
+    if (S0 && S0.slow) runner.el._run.speed('Slow');
+    if (S0 && S0.bp && !mixOn()) enterBp();
+    if (getComputedStyle(L.stage).position === 'static') L.stage.style.position = 'relative';   // (an inline value would switch off the sticky stage)
     const offDrop = hasData() ? PG.data.dropTarget(L.stage, f => { if (st.task === 'cls') openData(f); }) : () => {};
     const offR = PG.onResize(L.stage, () => { sideBySide(); mapCache.key = ''; drawAll(); }), offT = PG.onTheme(() => { cache.key = ''; mapCache.key = ''; drawAll(); });
     api.about(`<h2>How to use this lab</h2>
 <p>A multilayer perceptron (MLP) is a stack of layers of neurons; each neuron adds up its inputs times weights and applies an activation function. This lab trains one in your browser and lets you open every part of it.</p>
-<ul><li><b>Train.</b> Press Play to train the network live, several minibatch steps per frame; Step takes one step; Reset starts again from the same random weights. The map shows the output over the plane: filled points are for training, hollow points are held out to test it.</li>
-<li><b>Build.</b> Click − and + above a hidden layer to change its width, "+ layer" and "− layer" to change the depth (0 to 6 hidden layers). Switch input features, the activation (ReLU, short for rectified linear unit; leaky ReLU; tanh; sigmoid; linear), the initialization and the optimizer (SGD, short for stochastic gradient descent; SGD with momentum; Adam, short for adaptive moment estimation) in the panel on the left. Changes to the network re-initialize it; changes to the optimizer settings take effect on the next step.</li>
+<ul><li><b>Scenarios.</b> The bar above the lab sets everything up for one idea: backpropagation, underfitting, overfitting, epochs, batch size, learning rate, vanishing and exploding gradients, initialization, normalization, optimizers and learning-rate schedules. Each one has a few versions. Click a version and press Play, or press “Compare all” to train every version from the same start and see the curves together. Change any setting you like; “Free play” leaves the scenario.</li>
+<li><b>Train.</b> Press Play to train the network live, several minibatch steps per frame; Step takes one step; Reset starts again from the same random weights. The map shows the output over the plane: filled points are for training, hollow points are held out to test it.</li>
+<li><b>Build.</b> Click − and + above a hidden layer to change its width, "+ layer" and "− layer" to change the depth (0 to 6 hidden layers). Switch input features, the activation (ReLU, short for rectified linear unit; leaky ReLU; tanh; sigmoid; linear), the initialization and the optimizer (SGD, short for stochastic gradient descent; SGD with momentum; RMSProp, short for root mean square propagation; Adam, short for adaptive moment estimation) in the panel on the left. Changes to the network re-initialize it; changes to the optimizer settings take effect on the next step.</li>
 <li><b>Look inside.</b> Every neuron is a small heat map of its activation over the plane (orange positive, blue negative). Click a neuron for its weighted sum with numbers, a connection for its gradient and the optimizer's update, a point on the map for its forward pass. The clicked point stays pinned: every number in the diagram is for it.</li>
 <li><b>Backpropagation.</b> "Step through" walks one example forward layer by layer, then sends the error δ backward, with every formula filled in. Next ▶&#xFE0E; and ◀&#xFE0E; Back move through the steps.</li>
-<li><b>Gradient health.</b> The bars at the bottom right show how big the gradients are in each layer, on a log scale, so vanishing and exploding gradients are visible at a glance. With reduced motion, Play trains 500 steps at once.</li>
+<li><b>Loss chart.</b> The solid line is the training loss, the dashed line the test loss. “Log scale” makes small and huge losses readable together, “Batches” adds the loss of every step, and “Keep curve” holds a run in the chart while you train another. Move along the chart to read the values.</li>
+<li><b>More for training.</b> “Layer normalization” rescales the sums of every hidden layer. “Clip gradients” shortens a gradient that is too long. A schedule lowers the learning rate while the network trains.</li>
+<li><b>Gradient health.</b> The bars at the bottom right show how big the gradients are in each layer, on a log scale, and the marks ◆ show the error δ. A word above them says whether they are healthy, vanish or explode. With reduced motion, Play trains 500 steps at once.</li>
 <li><b>Modes.</b> The tabs above the lab pick a mode; "Classic" is the lab described above. The other modes show the plane with a place ◆ (click or drag to move it) and a panel beside it. <i>Detective</i> draws the forward pass at ◆ as a block diagram with every number (each line is weight × activation, what that connection adds to the next sum) and splits the output sum into the parts that add up to it. <i>Storyteller</i> replays backpropagation at a training point: forward layer by layer, the loss, the error δ backward, the gradients, and one gradient step whose effect you see on the plane. <i>Guess first</i> hides the output map: train or not, move ◆, guess the network's answer there, then see why. Click any box or bar for its math in the Inspector; the Train group works in every mode.</li>
 <li><b>Your data.</b> For classification, “Your data…” opens a table: choose a .csv file, drop it on the plane, paste it, or start from a real dataset (breast cancer, iris, wine). Pick the class column (two classes, since the network has one sigmoid output) and two number columns, or let principal component analysis (PCA) squeeze many columns into two. The table is read in your browser and never uploaded; “Download CSV” saves the points.</li></ul>
 <h2>Things to try</h2>
 <ul><li><b>Features against neurons.</b> Exclusive or (XOR) with only \\(x_1, x_2\\) and no hidden layer: a straight boundary cannot separate it, so accuracy stalls near 67%. Add the feature \\(x_1x_2\\): one weight solves it. Remove it again and add one hidden layer of 4 tanh neurons. What does each hidden neuron detect?</li>
 <li><b>The spiral.</b> Spirals with \\(x_1, x_2\\), three hidden layers of 8 ReLU neurons, He initialization, Adam with η = 0.01. Then try two layers with sin x₁ and sin x₂ switched on. Which needs fewer epochs?</li>
-<li><b>Vanishing gradients.</b> Four hidden layers of 8 sigmoid neurons, small random weights: watch the gradient bars and pin W¹'s card. Now switch to ReLU with He initialization and press Reset. How much bigger is the first layer's gradient?</li>
+<li><b>Vanishing gradients.</b> Open the scenario and press Step once. How many times smaller is the gradient of W¹ than that of W⁵? Then switch to the version with ReLU and He, and press Step again.</li>
+<li><b>Exploding gradients.</b> Open the scenario and press Step four times. Then find your own repair: does tanh help? Adam? How far do you have to lower η before the network survives, and does it still learn?</li>
+<li><b>Fair comparison.</b> In “Optimizers”, SGD looks slow at η = 0.01. Raise only its learning rate to 0.3 and train again. Is Adam still ahead?</li>
 <li><b>Symmetry.</b> Initialization "Zeros" with tanh: press Play. Why does no hidden neuron ever change, and why do all of them look the same? Then "Large random": why do the tanh neurons look like hard on/off maps?</li>
 <li><b>Learning rate.</b> SGD on circles with η = 3, then η = 0.001. With the first the loss jumps up and down; with the second it barely moves. Pin a connection and compare the steps Δw. Then choose Regress, the linear activation and η = 3: the weights blow up within a few steps. Does Adam survive the same η?</li>
 <li><b>Overfitting.</b> Spirals with noise 0.4, 100 points, 50% held out, three layers of 8 neurons: the dashed test loss turns up. Press Reset, add L2 λ = 0.003 or dropout 0.3, and compare the final test loss and the lowest one in the loss card.</li>
 <li><b>Backpropagation by hand.</b> Pin a misclassified point and press Step through. Which hidden neuron receives the largest δ, and is its connection to the output large?</li>
 <li><b>Who decides?</b> Train XOR with one hidden layer of 4 tanh neurons, then open Detective and drag ◆ from one corner to the next. Which hidden unit's part of the output sum flips sign, and which stays small everywhere?</li>
 <li><b>One step at a time.</b> In Storyteller, pick a misclassified point and replay up to the gradient step with η = 0.03, then with η = 3. Does the loss at ◆ go down both times?</li></ul>
-<p>Everything is computed in your browser from scratch: forward pass, gradients and optimizers are checked against NumPy (finite differences for the gradients, PyTorch's documented formulas for momentum and Adam).</p>
+<p>Everything is computed in your browser from scratch: forward pass, gradients and optimizers are checked against NumPy (finite differences for the gradients, PyTorch's documented formulas for momentum, RMSProp and Adam).</p>
 <h2>What is simplified</h2>
 <p>The networks are tiny: at most ${MAXL} hidden layers of 8 neurons, or ${A.paramCount([A.FEATURES.length, ...new Array(MAXL).fill(8), 1])} weights and biases with every input feature switched on. With so few neurons, luck matters. On the spirals, nine of ten random starts of the opening network passed 95% test accuracy after 1,500 steps, and one stayed at 75%. In the opening data the test set holds only 47 points, so one point is worth about 2 percentage points.</p>
 <p>A table is rescaled with all its rows, and PCA also uses all of them, before the test rows are set aside. A strict test would compute both from the training rows only.</p>
+<p>Layer normalization here only shifts and scales. In real networks it also learns a scale and a shift for every neuron. Batch normalization, which uses the mean and spread of the batch, is not in the lab, because it would mix the points and the numbers for one point could no longer be followed. Clipping uses one length for all gradients of the network together.</p>
 <h2>References</h2>
 <ul><li>D. E. Rumelhart, G. E. Hinton and R. J. Williams, <a href="https://doi.org/10.1038/323533a0" target="_blank" rel="noopener">Learning representations by back-propagating errors</a>, Nature, 1986.</li>
 <li>D. P. Kingma and J. Ba, <a href="https://arxiv.org/abs/1412.6980" target="_blank" rel="noopener">Adam: a method for stochastic optimization</a>, International Conference on Learning Representations, 2015.</li>
+<li>T. Tieleman and G. Hinton, Lecture 6.5, RMSProp: divide the gradient by a running average of its recent magnitude, COURSERA: Neural Networks for Machine Learning, 2012.</li>
+<li>R. Pascanu, T. Mikolov and Y. Bengio, <a href="https://arxiv.org/abs/1211.5063" target="_blank" rel="noopener">On the difficulty of training recurrent neural networks</a>, International Conference on Machine Learning, 2013. Gradient clipping.</li>
+<li>J. L. Ba, J. R. Kiros and G. E. Hinton, <a href="https://arxiv.org/abs/1607.06450" target="_blank" rel="noopener">Layer normalization</a>, arXiv, 2016.</li>
+<li>I. Loshchilov and F. Hutter, <a href="https://arxiv.org/abs/1608.03983" target="_blank" rel="noopener">SGDR: stochastic gradient descent with warm restarts</a>, International Conference on Learning Representations, 2017. The cosine schedule.</li>
 <li>B. T. Polyak, <a href="https://doi.org/10.1016/0041-5553(64)90137-5" target="_blank" rel="noopener">Some methods of speeding up the convergence of iteration methods</a>, USSR Computational Mathematics and Mathematical Physics, 1964. Momentum.</li>
 <li>X. Glorot and Y. Bengio, <a href="https://proceedings.mlr.press/v9/glorot10a.html" target="_blank" rel="noopener">Understanding the difficulty of training deep feedforward neural networks</a>, AISTATS, 2010. Xavier starting weights.</li>
 <li>K. He, X. Zhang, S. Ren and J. Sun, <a href="https://arxiv.org/abs/1502.01852" target="_blank" rel="noopener">Delving deep into rectifiers</a>, International Conference on Computer Vision, 2015. He starting weights.</li>
 <li>N. Srivastava et al., <a href="https://www.jmlr.org/papers/v15/srivastava14a.html" target="_blank" rel="noopener">Dropout: a simple way to prevent neural networks from overfitting</a>, Journal of Machine Learning Research, 2014.</li></ul>`);
-    return { destroy() { runner.stop(); stopStory(); offR(); offT(); offDrop(); insp.destroy(); modeBar.destroy(); clearTimeout(refT); clearTimeout(pauseT); clearTimeout(mixT); cancelAnimationFrame(dsoon); cancelAnimationFrame(msoon); } };
+    return { destroy() { runner.stop(); stopStory(); offR(); offT(); offDrop(); insp.destroy(); modeBar.destroy(); stopCompare(); if (scBar) scBar.remove(); clearTimeout(refT); clearTimeout(pauseT); clearTimeout(mixT); cancelAnimationFrame(dsoon); cancelAnimationFrame(msoon); } };
   });
 })();
