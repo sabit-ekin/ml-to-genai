@@ -781,7 +781,7 @@
       const sp = g.cols[1].x - g.cols[0].x, tight = sp < 48, bw2 = sp < 40 ? 11 : sp < 58 ? 15 : sp < 70 ? 20 : 24, bo = sp < 40 ? 4 : sp < 70 ? 6 : 8, hw = Math.min(40, sp / 2);
       g.cols.forEach(col => {
         const cx = col.x + s / 2, name = col.l === 0 ? (tight ? 'In' : 'Input') : col.l === Lx ? (tight ? 'Out' : 'Output') : (tight ? 'H' : 'Hidden ') + col.l;
-        PG.text(ctx, name, cx, 52, { C, size: 11.5, bold: true, align: 'center', color: C.ink });
+        PG.text(ctx, name, cx, 52, { C, size: sp < 60 ? 10.5 : 11.5, bold: true, align: 'center', color: C.ink });
         if (col.l > 0 && col.l < Lx) {
           btn(cx - bw2 - bo, 61, bw2, 24, '−', { type: 'neur', l: col.l, d: -1 }, col.n <= 1, { x: cx - hw, y: 57, w: hw, h: 32 });
           PG.text(ctx, String(col.n), cx, 73.5, { C, size: 11.5, align: 'center', color: C.ink2, mono: true });
