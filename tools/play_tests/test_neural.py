@@ -328,3 +328,124 @@ out = {{net, x, y, u, same: JSON.stringify(net) === before}};""")
         close([u["before"]["loss"], u["after"]["loss"]], [loss(W, b), loss(W2, b2)], 1e-12, f"{act}/{task} loss before and after")
         if lr <= 0.03:
             assert u["after"]["loss"] < u["before"]["loss"], f"{act}/{task}: a small step must lower the loss of its own example"
+
+
+# ---------- layer normalization, RMSProp, clipping, schedules, scenarios ----------
+def np_forward_ln(W, b, act, task, a0):
+    f, L = ACT[act][0], len(W) - 1
+    a, z, n = [np.array(a0, float)], [None], [None]
+    for l in range(1, L + 1):
+        zl = W[l] @ a[-1] + b[l]
+        z.append(zl)
+        if l == L:
+            n.append(None); a.append(zl if task == "reg" else 1 / (1 + np.exp(-zl)))
+        else:
+            nl = (zl - zl.mean()) / np.sqrt(zl.var() + 1e-5)
+            n.append(nl); a.append(f(nl))
+    return a, z, n
+
+
+def test_layer_normalization_forward_and_gradients(js):
+    """Hidden sums z -> (z - mean) / sqrt(var + 1e-5), per example, no learned scale (torch.nn.LayerNorm with
+    elementwise_affine=False). Forward and the compiled fast path against NumPy; every weight and bias gradient by
+    central differences."""
+    for act, task in [("tanh", "cls"), ("sigmoid", "reg"), ("leaky", "cls")]:
+        r = js(f"""const D = A.makeData({{task: '{task}', data: '{task}' === 'reg' ? 'wave' : 'moons', n: 12, noise: 0.2, seed: 3, testFrac: 0}});
+const net = A.createNet({{nIn: 2, hidden: [4, 3], act: '{act}', init: 'xavier', seed: 5, task: '{task}', norm: 'layer'}});
+const rr = M.rng(77); net.b.forEach(bl => bl && bl.forEach((_, j) => (bl[j] = 0.2 * rr.normal())));
+const x = A.features(D.X[2], ['x1', 'x2']), y = D.y[2], c = A.forward(net, x), d = A.backward(net, c, y), cp = A.compile(net, ['x1', 'x2']);
+out = {{net, x, y, a: c.a, d, fast: cp.run(D.X[2]), nt: A.neuronTerms(net, c, 1, 0)}};""")
+        W, b = mats(r["net"]); x, y = np.array(r["x"]), r["y"]
+        a, z, n = np_forward_ln(W, b, act, task, x)
+        for l in range(1, 4):
+            close(r["a"][l], a[l], 1e-12, f"{act} a{l}")
+        close(r["fast"], a[-1][0], 1e-12, f"{act} compiled network")
+        close([r["nt"]["ln"]["n"], r["nt"]["ln"]["mean"]], [n[1][0], z[1].mean()], 1e-12, f"{act} Inspector terms")
+
+        def loss(Wm, bm):
+            zL = np_forward_ln(Wm, bm, act, task, x)[1][-1][0]
+            return 0.5 * (zL - y) ** 2 if task == "reg" else np.log1p(np.exp(-abs(zL))) + max(0.0, zL) - y * zL
+        h = 1e-6
+        for l in range(1, 4):
+            delta = np.array(r["d"][l])
+            g = np.zeros_like(W[l]); gb = np.zeros_like(b[l])
+            for idx in np.ndindex(W[l].shape):
+                v = []
+                for s in (h, -h):
+                    Wp = [w if w is None else w.copy() for w in W]; Wp[l][idx] += s; v.append(loss(Wp, b))
+                g[idx] = (v[0] - v[1]) / (2 * h)
+            for j in range(len(gb)):
+                v = []
+                for s in (h, -h):
+                    bp = [q if q is None else q.copy() for q in b]; bp[l][j] += s; v.append(loss(W, bp))
+                gb[j] = (v[0] - v[1]) / (2 * h)
+            close(np.outer(delta, a[l - 1]), g, 1e-7, f"{act}/{task} dL/dW{l}")
+            close(delta, gb, 1e-7, f"{act}/{task} dL/db{l}")
+
+
+def test_rmsprop_clipping_and_schedules_follow_pytorch(js):
+    """Six steps of RMSProp (alpha 0.9, eps outside the root) with clipping and step decay, replayed in NumPy from the
+    gradients the trainer reports; clip_grad_norm_ uses one norm over all weights and biases; StepLR and
+    CosineAnnealingLR closed forms."""
+    r = js("""const T = A.fromLink({h: '3', act: 'tanh', opt: 'rmsprop', lr: 0.03, cl: 0.05, sd: 'step', se: 10, ws: 4});
+const recs = []; for (let k = 0; k < 6; k++) { T.step(); const e = T.edgeInfo ? T.edgeInfo(1, 1, 0) : A.edgeInfo(T, 1, 1, 0); recs.push({e, norm: T.last.norm, scale: T.last.scale, w: T.net.W[1][1][0]}); }
+const N = 100, lrs = {}; for (const k of ['none', 'step', 'cosine', 'warmcos']) lrs[k] = Array.from({length: 121}, (_, t) => A.lrAt(k, 0.1, t, N));
+out = {recs, lrs, sch: A.SCH, nrm: A.gradNorm([null, [[3, 0], [0, 4]]], [null, [12, 0]]), cs: [A.clipScale(13, 5), A.clipScale(4, 5)]};""")
+    close(r["nrm"], 13.0, 1e-12, "norm over weights and biases together")
+    close(r["cs"], [5 / (13 + 1e-6), 1.0], 1e-9, "clip factor")
+    v = 0.0
+    for k, q in enumerate(r["recs"]):
+        e = q["e"]
+        close(q["scale"], min(1, 0.05 / (q["norm"] + 1e-6)), 1e-12, f"step {k} scale")
+        g = e["gSum"] * q["scale"]
+        v = 0.9 * v + 0.1 * g * g
+        close(e["g"], g, 1e-14, f"step {k} clipped gradient"); close(e["v"], v, 1e-14, f"step {k} v")
+        close(e["dw"], -e["lr"] * g / (np.sqrt(v) + 1e-8), 1e-12, f"step {k} update")
+    assert any(q["scale"] < 1 for q in r["recs"]), "the limit must be active in this test"
+    t = np.arange(121); S = r["sch"]; T = np.minimum(t, 100)
+    close(r["lrs"]["none"], np.full(121, 0.1), 1e-15, "constant")
+    close(r["lrs"]["cosine"], 0.001 + 0.5 * 0.099 * (1 + np.cos(np.pi * T / 100)), 1e-12, "cosine to 1%")
+    st = np.array(r["lrs"]["step"]); vals = np.unique(np.round(st / 0.1, 12))
+    close(vals, sorted(0.5 ** k for k in range(S["drops"] + 1)), 1e-12, "step decay halves five times")
+    assert np.all(np.diff(st) <= 0), "step decay never rises"
+    w = np.array(r["lrs"]["warmcos"]); top = int(np.argmax(w))
+    assert 8 <= top <= 11 and abs(w.max() - 0.1) < 1e-12 and np.all(np.diff(w[:top + 1]) > 0) and np.all(np.diff(w[top:]) <= 1e-15), "warm-up rises for a tenth, then falls"
+
+
+def test_every_scenario_shows_what_its_name_says(js):
+    """Each version runs from its own starting weights and five others; medians decide, so that no text depends on one
+    lucky draw. The scenario's own draw is checked too, since that is what a student sees first."""
+    r = js("""const med = v => v.slice().sort((a, b) => a - b)[v.length >> 1]; out = {};
+const mean = v => v.reduce((s, q) => s + q, 0) / v.length;
+A.SCENARIOS.forEach(s => { out[s.key] = {}; if (s.bp) return; s.variants.forEach((v, i) => {
+  const R = [0, 21, 22, 23, 24].map(ws => { const o = A.scenarioSet(s, i); if (ws) o.ws = ws; const T = A.fromLink(o), n = Math.round((v.stop || s.E) * T.perEpoch()); T.step();
+    const h = A.health(T).state, d = T.last.deltaAbs.slice(1).map(mean); for (let k = 1; k < n; k++) if (!T.step()) break;
+    const L = T.losses(), H = T.hist, tail = H.slice(-12).map(q => q.train), rough = mean(tail.slice(1).map((q, k) => Math.abs(q - tail[k]))), S = T.steps.slice(-60).map(q => q.loss), noise = mean(S.slice(1).map((q, k) => Math.abs(q - S[k])));
+    return {train: isFinite(L.train) ? L.train : 1e300, test: isFinite(L.test) ? L.test : 1e300, best: Math.min(...H.map(q => isFinite(q.test) ? q.test : 1e300)), h, d, rough, noise, div: T.diverged, it: T.iter}; });
+  out[s.key][v.key] = {own: R[0], train: med(R.map(q => q.train)), test: med(R.map(q => q.test)), best: med(R.map(q => q.best)), rough: med(R.map(q => q.rough)), noise: med(R.map(q => q.noise)), h: R.map(q => q.h), div: R.filter(q => q.div).length, it: Math.max(...R.map(q => q.it))}; }); });""")
+    for who in (lambda q, k: q[k], lambda q, k: q["own"][k]):
+        u, o, e, b, l, v, x, i, n, p, s = (r[k] for k in ["under", "over", "epochs", "batch", "lr", "vanish", "explode", "init", "norm", "opt", "sched"])
+        assert who(u["none"], "train") > 0.4 and who(u["two"], "train") > 0.3 and who(u["fix"], "train") < 0.02
+        assert who(o["big"], "test") > 2 * who(o["big"], "best") and who(o["l2"], "test") < 0.55 and who(o["l2"], "test") < who(o["drop"], "test") < who(o["big"], "test")
+        assert who(e["few"], "train") > who(e["right"], "train") > who(e["many"], "train") and who(e["right"], "test") < min(who(e["few"], "test"), who(e["many"], "test"))
+        assert who(b["one"], "train") < who(b["all"], "train") and who(b["mini"], "train") < who(b["all"], "train") and who(b["one"], "noise") > 1.5 * who(b["mini"], "noise") > 3 * who(b["all"], "noise")
+        assert who(l["low"], "train") > 0.6 and who(l["good"], "train") < 0.05 and who(l["high"], "rough") > 5 * who(l["good"], "rough")
+        assert who(v["sigmoid"], "train") > 0.65 and who(v["tanh"], "train") < 0.05 and who(v["relu"], "train") < 0.05
+        assert who(x["clip"], "train") < 0.06 and who(x["he"], "train") < 0.04
+        assert who(i["zeros"], "train") > 0.69 and who(i["small"], "train") > 0.69 and who(i["xavier"], "train") < 0.05 and who(i["large"], "train") < 0.05
+        assert who(n["off"], "train") > 0.69 and who(n["ln"], "train") < 0.05
+        assert who(p["sgd"], "train") > who(p["momentum"], "train") > 5 * max(who(p["rmsprop"], "train"), who(p["adam"], "train"))
+        assert all(who(s["none"], "rough") > 5 * who(s[k], "rough") and who(s["none"], "train") > who(s[k], "train") for k in ["step", "cosine", "warmcos"])
+    assert v["sigmoid"]["h"].count("vanishing") >= 4 and set(v["tanh"]["h"] + v["relu"]["h"]) == {"healthy"}
+    assert x["large"]["div"] == 5 and x["large"]["it"] <= 7 and set(x["large"]["h"]) == {"exploding"} and set(x["he"]["h"]) == {"healthy"}
+    d = x["large"]["own"]["d"]
+    assert all(d[k] > d[k + 1] for k in range(4)), "the opening draw: the error grows at every layer on its way back"
+    assert set(i["zeros"]["h"]) <= {"zero", "vanishing"} and set(i["small"]["h"]) == {"vanishing"} and set(n["off"]["h"]) == {"vanishing"}
+
+
+def test_new_switches_off_change_nothing(js):
+    """Layer normalization, clipping and schedules are extras: switched off they leave a run identical."""
+    r = js("""const run = o => { const T = A.fromLink(Object.assign({h: '4-4', opt: 'adam', lr: 0.03}, o)); for (let k = 0; k < 200; k++) T.step(); return T.net.W; };
+out = [run({}), run({nm: 'none', cl: 0, sd: 'none', se: 20}), run({cl: 1e9})];""")
+    assert r[0] == r[1], "off must be identical"
+    assert r[0] == r[2], "a limit that is never reached changes nothing"

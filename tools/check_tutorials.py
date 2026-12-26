@@ -51,7 +51,8 @@ LESSONS = """async () => {
     const c = document.querySelector('.tu-card:not(.off)'), L = i + 1; H.push(stack.offsetHeight);
     const box = e => e.getBoundingClientRect(), cut = s => s.replace(/\\s+/g, ' ').trim().slice(0, 70);
     const txt = c.innerText + ' ' + [...c.querySelectorAll('.an')].map(e => e.textContent).join(' ');
-    const bad = txt.match(/\\b(NaN|undefined|Infinity|\\[object|null)\\b/); if (bad) fail(L, 'text shows ' + bad[0] + ': …' + cut(txt.slice(Math.max(0, bad.index - 40), bad.index + 30)));
+    // <b class="lit">NaN</b>: a lesson that explains the word itself
+    const lit = c.querySelectorAll('.lit').length, bad = txt.replace(/\\bNaN\\b/g, (() => { let k = 0; return s => (k++ < lit ? '(n)' : s); })()).match(/\\b(NaN|undefined|Infinity|\\[object|null)\\b/); if (bad) fail(L, 'text shows ' + bad[0] + ': …' + cut(txt.slice(Math.max(0, bad.index - 40), bad.index + 30)));
     if (/\\\\\\(|\\\\\\[/.test([...c.querySelectorAll('p,dd,li,div.tu-eq')].map(e => [...e.childNodes].filter(n => n.nodeType === 3).map(n => n.data).join(' ')).join(' '))) fail(L, 'a formula was not typeset');
     c.querySelectorAll('mjx-merror').forEach(e => fail(L, 'formula error: ' + cut(e.textContent)));
     c.querySelectorAll('.tu-eq').forEach((e, k) => { const s = e.querySelector('svg'); if (!s) return; const d = box(s), q = box(e); if (d.right > q.right - 1 || d.left < q.left + 1) fail(L, `formula ${k + 1} is ${Math.round(d.width - q.width + 8)} px too wide for its box at window width ${innerWidth}`); });
