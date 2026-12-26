@@ -308,10 +308,11 @@
       vS = { X, Y, b, ix: x => -A.XR + 2 * A.XR * (x - b.x0) / (b.x1 - b.x0), marks: [] };
       T.corners().forEach((x, k) => { if (!(Math.abs(x) <= A.XR)) return; const px = X(x), y = b.y1 - 1; ctx.beginPath(); ctx.moveTo(px, y - 13); ctx.lineTo(px - 7, y); ctx.lineTo(px + 7, y); ctx.closePath(); ctx.fillStyle = NC(C, k); ctx.fill(); ctx.strokeStyle = k === selN ? C.ink : C.surface; ctx.lineWidth = 1.6; ctx.stroke(); vS.marks.push([px, y - 6, k]); });
       title(ctx, C, `${T.B.N.length} ${FUN[T.o.act].name} neuron${T.B.N.length > 1 ? 's' : ''} added up`);
+      const roomW = f.w - 36 - ctx.measureText(`${T.B.N.length} ${FUN[T.o.act].name} neuron${T.B.N.length > 1 ? 's' : ''} added up`).width;   // what the title leaves for the warning on its right
       let x = 10; [[C.ink2, 'target', [6, 4], 2.4], [C.maroon, f.w < 380 ? 'sum' : 'sum of the neurons', null, 4], [NC(C, selN), `neuron ${selN + 1}`, null, 3]].forEach(([c, s, d, w]) => { poly(ctx, [[x, 36], [x + 22, 36]], c, w, d); PG.text(ctx, s, x + 28, 36.5, { C, size: 12, bold: true }); x += 28 + ctx.measureText(s).width + 16; });
       if (f.w > 560) PG.text(ctx, '▲\uFE0E where z = 0: drag it', f.w - 12, 36.5, { C, size: 11.5, align: 'right', color: C.ink2 });
-      const nOff = off.filter(Boolean).length; if (nOff && !(T.o.act === 'step')) PG.text(ctx, nOff === 1 && T.B.N.length === 1 ? 'The neuron is off: no gradient' : `${nOff} neuron${nOff > 1 ? 's are' : ' is'} off`, f.w - 12, 15, { C, size: 12.5, bold: true, align: 'right', color: C.warn });
-      if (T.o.act === 'step') PG.text(ctx, 'Slope 0 everywhere: w and b cannot learn', f.w - 12, 15, { C, size: 12.5, bold: true, align: 'right', color: C.warn });
+      const nOff = off.filter(Boolean).length; if (nOff && !(T.o.act === 'step')) PG.text(ctx, nOff === 1 && T.B.N.length === 1 ? ['The neuron is off: no gradient', 'Off: no gradient'] : `${nOff} neuron${nOff > 1 ? 's are' : ' is'} off`, f.w - 12, 15, { C, size: 12.5, bold: true, align: 'right', color: C.warn, max: roomW });
+      if (T.o.act === 'step') PG.text(ctx, ['Slope 0 everywhere: w and b cannot learn', 'Slope 0: w, b cannot learn', 'Slope 0: cannot learn', 'Slope 0'], f.w - 12, 15, { C, size: 12.5, bold: true, align: 'right', color: C.warn, max: roomW });
       mets.sum.set(String(T.k), sz(T.L), `${nOff} of ${T.B.N.length}`);
       drawSumLoss(); drawNeurons(off);
     }
@@ -323,7 +324,7 @@
       axes(ctx, C, b, { X, Y, xg: false, xt: ticks(0, n, f.w < 300 ? 3 : 5), yt: dec.map(e => 10 ** e), yf: v => { const e = Math.round(Math.log10(v)); return e >= -3 && e <= 2 ? String(+v.toPrecision(1)) : '10' + sup(e); }, xl: 'steps' });
       if (best > 0.01 && f.h > 130) { poly(ctx, [[b.x0, Y(best)], [b.x1, Y(best)]], C.slate, 1.5, [4, 4]); PG.text(ctx, `best straight line: ${F(best, 2)}`, (b.x0 + b.x1) / 2, Y(best) + 10, { C, size: 11, color: C.ink2, halo: true, align: 'center' }); }
       gs.forEach(g => poly(ctx, g.hist.map((v, k) => [X(k), Y(v)]), C[g.color], 2.2));
-      if (TR.k) poly(ctx, TR.hist.map((v, k) => [X(k), Y(v)]), C.maroon, 3); else if (!gs.length) PG.text(ctx, 'Press Play: the loss appears here', (b.x0 + b.x1) / 2, b.y1 - 18, { C, size: 12.5, align: 'center', color: C.ink2 });
+      if (TR.k) poly(ctx, TR.hist.map((v, k) => [X(k), Y(v)]), C.maroon, 3); else if (!gs.length) PG.text(ctx, ['Press Play: the loss appears here', 'Press Play'], (b.x0 + b.x1) / 2, best > 0.01 && Y(best) > b.y1 - 46 ? (b.y0 + b.y1) / 2 : b.y1 - 18, { max: b.x1 - b.x0 - 8, C, size: 12.5, align: 'center', color: C.ink2 });
       tags(ctx, C, gs.map(g => ({ s: g.name, x: b.x1 - 3, y: Y(g.L) - 10, c: C[g.color] })), b, true);
       title(ctx, C, 'Loss (mean squared error)');
     }
@@ -418,7 +419,7 @@
       vO.q = lin ? bars(cQ, q.q, -5, 5, '2 · Outputs', { yt: [-5, 0, 5], d: 2, ref: st.y }) : bars(cQ, q.q, 0, 1.08, `2 · ${OUTS[st.of]}: outputs`, { yt: [0, 0.5, 1], d: 2, ref: st.y });
       vO.g = lin ? bars(cR, q.g, -5, 5, '3 · Output − truth', { yt: [-5, 0, 5], d: 2 }) : bars(cR, q.q.map((v, i) => v - st.y[i]), -1.1, 1.1, '3 · Output − truth', { yt: [-1, 0, 1], d: 2 });
       { const [f, ctx, C] = begin(cT), b = { x0: 38, x1: f.w - 12, y0: 34, y1: f.h - 32 }, lg = t => Math.log10(t), X = t => b.x0 + (b.x1 - b.x0) * (lg(t) + 1) / 2, Y = v => b.y1 - (b.y1 - b.y0) * v; vO.t = { X, b, it: x => near(TEMPS, 10 ** (-1 + 2 * (x - b.x0) / (b.x1 - b.x0))) };
-        title(ctx, C, 'Outputs for every temperature T'); if (lin) PG.text(ctx, 'A linear output has no temperature', f.w / 2, f.h / 2, { C, size: 12.5, align: 'center', color: C.ink2 }); else {
+        title(ctx, C, ['Outputs for every temperature T', 'Outputs for every T', 'Outputs'], { max: f.w - (lin ? 22 : 92) }); if (lin) PG.text(ctx, 'A linear output has no temperature', f.w / 2, f.h / 2, { C, size: 12.5, align: 'center', color: C.ink2 }); else {
           axes(ctx, C, b, { X, Y, xt: [0.1, 0.3, 1, 3, 10], yt: [0, 0.5, 1], xl: 'T (log scale)' });
           for (let i = 0; i < n; i++) poly(ctx, Array.from({ length: 81 }, (_, j) => { const t = 10 ** (-1 + j / 40); return [X(t), Y(A.outF(st.of, OU.z, t)[i])]; }), oc(C, i), 3);
           poly(ctx, [[X(st.T), b.y0], [X(st.T), b.y1]], C.ink, 1.5, [5, 4]); q.q.forEach((v, i) => dot(ctx, C, X(st.T), Y(v), 6, oc(C, i))); PG.text(ctx, `T = ${st.T}`, f.w - 12, 15, { C, size: 12.5, bold: true, align: 'right', mono: true }); } }

@@ -530,11 +530,11 @@
       ctx.save(); ctx.imageSmoothingEnabled = true; ctx.drawImage(off, 0, 0, g.W, g.H, 0, 0, g.W * g.res, g.H * g.res); ctx.restore();
     }
     // the numbers along the two axes, drawn last so that no point covers them
-    function axisNums(ctx, v, C, B) {
+    function axisNums(ctx, v, C, B, yMin) {
       B = B || BOX; if (v.sx < 26) return;
       for (let a = Math.ceil(B.x0); a <= B.x1; a++) if (a > B.x0 + 0.2 && a < B.x1 - 0.2) {
         PG.text(ctx, String(a).replace('-', '−'), v.X(a), v.Y(B.y0) - 8, { C, size: 11, align: 'center', color: C.ink2, halo: true });
-        PG.text(ctx, String(a).replace('-', '−'), v.X(B.x0) + 5, v.Y(a), { C, size: 11, color: C.ink2, halo: true });
+        if (v.Y(a) > (yMin || 0)) PG.text(ctx, String(a).replace('-', '−'), v.X(B.x0) + 5, v.Y(a), { C, size: 11, color: C.ink2, halo: true });
       }
     }
     function frame(ctx, v, C, B) {
@@ -593,7 +593,7 @@
       if (mixOn()) drawFocus(ctx, v, C);
       if (latentPick && (m === 'vae' || m === 'gan')) { const x = m === 'vae' ? vaeM.decode(latentPick) : ganM.gen(latentPick); dot(ctx, v, x, 6, zcolor(latentPick, C), C.ink); PG.text(ctx, 'decoded z', v.X(x[0]) + 9, v.Y(x[1]) - 9, { C, size: 11, halo: true }); }
       if (st.mx === 'classic' && resB && cmpKind() === 'z') drawFew(ctx, v, C, res, st.k);
-      axisNums(ctx, v, C);
+      axisNums(ctx, v, C, null, m === 'diff' && st.score === 'oracle' && st.proc === 'rev' ? 46 : 26);   // no number under the labels at the top
       // labels
       const lab = m === 'diff' ? `${st.proc === 'rev' ? 'Reverse' : 'Forward'} · t = ${curT(st.k)} / ${st.T} · √ᾱ = ${F(Math.sqrt(curAb()), 3)}` : m === 'gan' ? 'Teal: judged real · rose: fake · dashed: D = 0.5' : m === 'kde' ? `KDE density, h = ${F(st.h, 3)}` : m === 'gmm' ? `K = ${gmm ? gmm.means.length : 0}, EM iteration ${gmmIt}` : `VAE samples${st.dnoise ? ' (decoder mean + noise)' : ' (decoder means)'}`;
       PG.text(ctx, lab, 10, 14, { C, size: 12, bold: true, halo: true });
@@ -1110,7 +1110,12 @@
     /* the plane in a mode: the focus particle's path and the pieces of the current step */
     function drawFocus(ctx, v, C) {
       if (st.method !== 'diff' || !X.length) return;
-      const i = st.f, lbl = (s, x, col) => PG.text(ctx, s, v.X(x[0]) + 9, v.Y(x[1]) - 10, { C, size: 11, bold: true, halo: true, color: col });
+      // the name of a point goes up and to the right of it, or to the first free corner when another name is there
+      const i = st.f, put = [], lbl = (s, x, col) => {
+        const w = PG.wide(ctx, s, 11, true, C), px = v.X(x[0]), py = v.Y(x[1]), at = [[9, -10], [9, 12], [-9 - w, -10], [-9 - w, 12], [9, -25], [9, 27]].map(([a, b]) => [px + a, py + b]);
+        const q = at.find(([a, b]) => a > 2 && put.every(p => a + w + 2 < p[0] || a > p[0] + p[2] + 2 || Math.abs(b - p[1]) > 13)) || at[0];
+        put.push([q[0], q[1], w]); PG.text(ctx, s, q[0], q[1], { C, size: 11, bold: true, halo: true, color: col });
+      };
       if (st.proc === 'fwd') {
         const I = fwdInfo(i); if (!I) return;
         if (reached('f_x0')) { dot(ctx, v, I.x0, 4, C.ink); lbl('x₀', I.x0, C.ink); }

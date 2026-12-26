@@ -552,7 +552,7 @@
       const { ctx, w, h } = c.fit(), C = PG.col(), n = G.pos.length, t = G.target, sel = insp.active();
       ctx.clearRect(0, 0, w, h);
       const x0 = 24, y0 = 46, sw = 46, cw = Math.min(52, (w - x0 - sw - 8) / n), ch = Math.min(30, (h - y0 - 8) / n), mx = Math.max(...Mx.map(q => Math.max(...q)));
-      PG.text(ctx, !st.self && st.kind !== 'sage' ? `Weights, ${KSHORT[st.kind]}, no self-loops` : st.kind === 'gcn' ? 'Weights Â' : `Weights, ${KSHORT[st.kind]}`, 10, 14, { C, size: 12, bold: true }); PG.text(ctx, 'to ↓   from →', w - 8, 14, { C, size: 11, align: 'right', color: C.ink2 });
+      PG.text(ctx, !st.self && st.kind !== 'sage' ? [`Weights, ${KSHORT[st.kind]}, no self-loops`, `Weights, ${KSHORT[st.kind]}, no loops`, `Weights, ${KSHORT[st.kind]}`] : st.kind === 'gcn' ? 'Weights Â' : `Weights, ${KSHORT[st.kind]}`, 10, 14, { C, size: 12, bold: true, max: w - 30 - PG.wide(ctx, 'to ↓   from →', 11, false, C) }); PG.text(ctx, 'to ↓   from →', w - 8, 14, { C, size: 11, align: 'right', color: C.ink2 });
       for (let j = 0; j < n; j++) { PG.text(ctx, String(j + 1), x0 + (j + 0.5) * cw, y0 - 9, { C, size: 11, align: 'center', color: C.ink2 }); PG.text(ctx, String(j + 1), x0 - 7, y0 + (j + 0.5) * ch, { C, size: 11, align: 'right', bold: j === t, color: j === t ? C.ink : C.ink2 }); }
       PG.text(ctx, 'row sum', w - 6, y0 - 9, { C, size: 11, align: 'right', color: C.ink2 });
       for (let i = 0; i < n; i++) {

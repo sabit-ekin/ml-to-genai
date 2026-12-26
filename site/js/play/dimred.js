@@ -599,7 +599,7 @@
       if (m === 'pca' && big) {   // the axes of the PCA picture are PC1 and PC2
         ctx.strokeStyle = PG.rgba(C.ink2, 0.3); ctx.lineWidth = 1; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(v.X(0), 0); ctx.lineTo(v.X(0), f.h); ctx.moveTo(0, v.Y(0)); ctx.lineTo(f.w, v.Y(0)); ctx.stroke(); ctx.setLineDash([]);
         PG.text(ctx, 'PC1 →', f.w - 8, v.Y(0) - 9, { C, size: 11, bold: true, align: 'right', color: C.blue, halo: true });
-        PG.text(ctx, 'PC2 ↑', v.X(0) + 6, 22, { C, size: 11, bold: true, color: C.orange, halo: true });
+        PG.text(ctx, 'PC2 ↑', v.X(0) + 6, 36, { C, size: 11, bold: true, color: C.orange, halo: true });
       }
       const dim = nSel > 0, r = big ? (N > 350 ? 3.4 : 4) : (N > 350 ? 1.7 : 2.1);
       const draw1 = i => {
@@ -615,7 +615,9 @@
       overlay(ctx, C, i => pos[i], big ? 'big' : 'small', activePt(), m, snap ? snap.q : null);
       if (big && m === 'tsne') tsneArrows(ctx, C, pos, snap);
       const q = snap ? snap.q : Q[m];
-      if (q) PG.text(ctx, (big ? 'trustworthiness ' : 'T ') + q.trust.toFixed(3), f.w - 6, big ? 14 : 11, { C, size: big ? 11.5 : 10, bold: true, align: 'right', color: C.ink2, halo: true });
+      const cap = cv.el.parentNode.querySelector('.pg-cap'), qt = q ? (big ? 'trustworthiness ' : 'T ') + q.trust.toFixed(3) : ''; ctx.font = `700 ${big ? 11.5 : 10.5}px ${C.font}`;
+      const under = cap && f.w - 12 - ctx.measureText(qt).width < cap.offsetLeft + cap.offsetWidth;   // no room beside the caption: one row lower
+      if (q) PG.text(ctx, qt, f.w - 6, (big ? 14 : 11) + (under ? 19 : 0), { C, size: big ? 11.5 : 10, bold: true, align: 'right', color: C.ink2, halo: true });
       if (!big && m === 'tsne') PG.text(ctx, 'iteration ' + ts.iter, f.w - 6, f.h - 9, { C, size: 9.5, align: 'right', color: C.ink2, halo: true });
       if (snap) PG.text(ctx, `iteration ${snap.it} · KL ${snap.kl.toFixed(3)}`, f.w - 6, f.h - 10, { C, size: 11, bold: true, align: 'right', color: C.ink2, halo: true });
       if (brushing && brushing.view === name) drawBrush(ctx, C);
@@ -720,20 +722,24 @@
       title(ctx, C, b, 'Variance explained by each component (bars) and in total (line)', 'Variance: each (bars), total (line)');
       ctx.strokeStyle = C.line; ctx.lineWidth = 1; [0, 0.5, 1].forEach(t => { const y = Math.round(y1 - (y1 - y0) * t) + 0.5; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke(); });
       const a = insp.active(), rects = [];
-      let cum = 0; const pts = [];
+      let cum = 0; const pts = [], pcs = [];
       for (let j = 0; j < kmax; j++) {
         const r = pcaF.ratio[j], hh = (y1 - y0) * r, x = x0 + j * bw;
         ctx.fillStyle = j === 0 ? C.blue : j === 1 ? C.orange : j < st.rk ? C.teal : PG.rgba(C.slate, 0.45);
         ctx.fillRect(x + 2, y1 - hh, bw - 4, hh);
         if (a && a.kind === 'pc' && a.j === j) { ctx.strokeStyle = C.purple; ctx.lineWidth = 2.2; ctx.strokeRect(x + 1, y1 - hh - 1, bw - 2, hh + 2); }
         PG.text(ctx, String(j + 1), x + bw / 2, y1 + 11, { C, size: 10.5, align: 'center', color: C.ink2 });
-        if (bw > 26) PG.text(ctx, (100 * r).toFixed(0) + '%', x + bw / 2, r > 0.85 ? y1 - hh + 10 : y1 - hh - 7, { bold: r > 0.85, C, size: 10.5, align: 'center', color: r > 0.85 ? C.surface : C.ink2 });
+        if (bw > 26) pcs.push([(100 * r).toFixed(0) + '%', x + bw / 2, r > 0.85 ? y1 - hh + 10 : y1 - hh - 7, r > 0.85]);
         cum += r; pts.push([x + bw / 2, y1 - (y1 - y0) * cum]); rects.push([x, y0 - 10, bw, y1 - y0 + 20, j]);
       }
       ctx.beginPath(); pts.forEach((p, t) => (t ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.strokeStyle = C.purple; ctx.lineWidth = 1.8; ctx.stroke();
       pts.forEach((p, t) => { ctx.beginPath(); ctx.arc(p[0], p[1], t === st.rk - 1 ? 4 : 2.3, 0, 7); ctx.fillStyle = C.purple; ctx.fill(); });
       const kc = Math.min(st.rk, kmax) - 1, end = kc > kmax / 2, low = end || pts[kc][1] < y0 + 16;   // near the top or the right edge the label goes below the line
-      if (kc >= 0) PG.text(ctx, `k = ${st.rk}: ${(100 * pcaF.ratio.slice(0, st.rk).reduce((s, v) => s + v, 0)).toFixed(1)}%`, end ? x1 : pts[kc][0] + 6, pts[kc][1] + (low ? 18 : -9), { align: end ? 'right' : 'left', C, size: 10.5, bold: true, color: C.purple, halo: true });
+      const kt = `k = ${st.rk}: ${(100 * pcaF.ratio.slice(0, st.rk).reduce((s, v) => s + v, 0)).toFixed(1)}%`, ky = kc >= 0 ? pts[kc][1] + (low ? 18 : -9) : -99; ctx.font = `700 10.5px ${C.font}`;
+      const kw = ctx.measureText(kt).width, kx = kc < 0 ? -999 : end ? x1 - kw : pts[kc][0] + 6;
+      // the share of each bar, left out where the label of k needs the place
+      pcs.forEach(([s, x, y, on]) => { if (x + 14 < kx || x - 14 > kx + kw || Math.abs(y - ky) > 13) PG.text(ctx, s, x, y, { bold: on, C, size: 10.5, align: 'center', color: on ? C.surface : C.ink2 }); });
+      if (kc >= 0) PG.text(ctx, kt, end ? x1 : kx, ky, { align: end ? 'right' : 'left', C, size: 10.5, bold: true, color: C.purple, halo: true });
       PG.text(ctx, '50%', x0 - 4, (y0 + y1) / 2, { C, size: 10.5, align: 'right', color: C.ink2 }); PG.text(ctx, '100%', x0 - 4, y0, { C, size: 10.5, align: 'right', color: C.ink2 }); PG.text(ctx, '0', x0 - 4, y1, { C, size: 10.5, align: 'right', color: C.ink2 });
       detBoxes.scree = rects;
     }
@@ -784,9 +790,10 @@
       ctx.drawImage(im.cv, x0, y0, W, H);
       ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.strokeRect(x0 + 0.5, y0 + 0.5, W, H);
       if (diag) { ctx.strokeStyle = PG.rgba(C.ink2, 0.6); ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(x0, y1); ctx.lineTo(x1, y0); ctx.stroke(); ctx.setLineDash([]); }
-      PG.text(ctx, '0', x0, y1 + 11, { C, size: 10.5, color: C.ink2 }); PG.text(ctx, F(mx, 1), x1, y1 + 11, { C, size: 10.5, align: 'right', color: C.ink2 }); PG.text(ctx, F(my, 1), x0 + 4, y0 + 9, { C, size: 10.5, color: C.ink2, halo: true });
+      PG.text(ctx, '0', x0, y1 + 11, { C, size: 10.5, color: C.ink2 }); PG.text(ctx, F(mx, 1), x1, y1 + 11, { C, size: 10.5, align: 'right', color: C.ink2 }); const up = PG.wide(ctx, laby, 10.5, false, C) <= H + 12;   // the upward axis has its name beside it, or next to its top number where the picture is too low
+      PG.text(ctx, F(my, 1) + (up ? '' : ` · ${laby} ↑`), x0 + 4, y0 + 9, { C, size: 10.5, color: C.ink2, halo: true });
       PG.text(ctx, labx, (x0 + x1) / 2, y1 + 11, { C, size: 10.5, align: 'center', color: C.ink2 });
-      ctx.save(); ctx.translate(b[0] + 11, (y0 + y1) / 2); ctx.rotate(-Math.PI / 2); PG.text(ctx, laby, 0, 0, { C, size: 10.5, align: 'center', color: C.ink2 }); ctx.restore();
+      if (up) { ctx.save(); ctx.translate(b[0] + 11, (y0 + y1) / 2); ctx.rotate(-Math.PI / 2); PG.text(ctx, laby, 0, 0, { C, size: 10.5, align: 'center', color: C.ink2 }); ctx.restore(); }
       const a = activePt();
       if (a) { ctx.fillStyle = C.purple; for (let j = 0; j < N; j++) { if (j === a.i) continue; const u = fx(a.i, j), c = fy(a.i, j); if (!isFinite(u) || !isFinite(c)) continue; ctx.fillRect(x0 + W * u / mx - 1.5, y1 - H * c / my - 1.5, 3, 3); } }
       return { x0, y0, x1, y1, mx, my };

@@ -690,7 +690,7 @@
       const top1 = Math.max(dist.probsT[list[0]], dist.final[list[0]]), mx = [0.04, 0.1, 0.2, 0.4, 0.6, 0.8, 1].find(v => v >= top1 - 1e-9) || 1;
       [0, 0.25, 0.5, 0.75, 1].forEach(t => {
         const x = bx + bw * t; ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, top + N * rh + 2); ctx.stroke();
-        PG.text(ctx, +(100 * mx * t).toFixed(1) + '%', x, top + N * rh + 9, { C, size: 11, color: C.ink2, align: 'center' });
+        if (bw > 150 || t * 2 % 1 === 0) PG.text(ctx, +(100 * mx * t).toFixed(1) + '%', x, top + N * rh + 9, { C, size: 11, color: C.ink2, align: 'center' });   // every second number where the bars are short
       });
       list.forEach((id, r) => {
         const y = top + r * rh, kept = dist.kept[id], pT = dist.probsT[id], pf = dist.final[id], sel = { kind: 'logit', id: 'logit:' + id, tok: id }, on = isActive(sel);

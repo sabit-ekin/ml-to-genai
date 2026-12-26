@@ -873,7 +873,7 @@
         ctx.fillStyle = PG.rgba(back ? C.rose : C.purple, 0.25); ctx.fill(); ctx.strokeStyle = back ? C.rose : C.purple; ctx.lineWidth = 2.6; ctx.stroke();
         ctx.beginPath(); ctx.arc(qx, qy, 1.8, 0, 7); ctx.fillStyle = C.ink; ctx.fill();
         if (S && S.upd) PG.text(ctx, 'the map after one gradient step on ◆', 10, f.h - 12, { C, size: 11.5, bold: true, halo: true, color: C.green });
-        if (hid) PG.text(ctx, 'The map is hidden until you guess', f.w / 2, 18, { C, size: 12, bold: true, align: 'center', halo: true, color: C.ink2 });
+        if (hid) PG.text(ctx, 'The map is hidden until you guess', f.w / 2, f.h - 14, { C, size: 12, bold: true, align: 'center', halo: true, color: C.ink2 });
       } else {
         if (sel && sel.kind === 'pt' && sel !== insp.pinned) ring(sel.x, PG.rgba(C.ink, 0.6), 1.5);
         ring(probe.x, st.bp != null ? C.rose : C.purple, 2.6);

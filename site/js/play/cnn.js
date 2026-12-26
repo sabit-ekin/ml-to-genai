@@ -681,7 +681,8 @@
       }
       ctx.strokeStyle = C.ink2; ctx.lineWidth = 1.2; ctx.strokeRect(ix + p * cs, iy + p * cs, N * cs, N * cs);
       if (p) { ctx.setLineDash([4, 3]); ctx.strokeStyle = C.slate; ctx.strokeRect(ix, iy, np * cs, np * cs); ctx.setLineDash([]); }
-      PG.text(ctx, `Input ${N}×${N}${img.color ? '×3' : ''}${p ? ` · zero padding p = ${p} → ${np}×${np}` : ''}`, ix, iy - 12, { C, bold: true, size: 12 });
+      const inT = `Input ${N}×${N}${img.color ? '×3' : ''}`;
+      PG.text(ctx, p ? [`${inT} · zero padding p = ${p} → ${np}×${np}`, `${inT} · padding ${p} → ${np}×${np}`, inT] : inT, ix, iy - 12, { C, bold: true, size: 12, max: ox > ix + np * cs ? ox - ix - 12 : 0 });
       // output
       // Step by step fills the map in reading order up to the pixel being computed (and that one once it is done)
       const story = st.mx === 'story', sq = story ? storySeq() : null;
@@ -909,7 +910,7 @@
     /* ---------- Learn view ---------- */
     // wide: the two kernels on the left, the training images on the right; narrow (a phone): the images under the kernels
     function learnGeo(w, h) {
-      const pad = 10, rows = 3, cols = 4, side = w >= 620;
+      const pad = 10, rows = 3, cols = 4, side = w >= 620 || (w >= 440 && h < 400);   // also where the picture is too low for the images under the kernels
       if (side) {
         const kS = Math.min((w * 0.5 - 4 * pad) / 2, h - 60), gx = pad * 3 + 2 * kS + 26, cell = Math.max(10, Math.min((h - 34 - (rows - 1) * 8) / rows, (w - gx - pad - 3 * 10) / cols)), y = 32;
         return { side, kS, hid: { x: pad, y, s: kS }, lrn: { x: pad * 2 + kS + 4, y, s: kS }, cell, rows, cols, gx: gx + Math.max(0, (w - gx - pad - cols * cell - 30) / 2), gy: y };
@@ -996,7 +997,7 @@
           for (let q = from; q < n; q++) { const px = X(q), py = Y(H[q][a][b]); q === from ? ctx.moveTo(px, py) : ctx.lineTo(px, py); }
           ctx.stroke();
         }
-        PG.text(ctx, F(K[a][b], cs > 50 ? 3 : 2), x + cs / 2 - 1, y + cs / 2 - 1, { C, bold: true, size: Math.min(15, cs * 0.24), align: 'center', mono: true, halo: true });
+        PG.text(ctx, F(Math.abs(K[a][b]) < 5e-4 ? 0 : K[a][b], cs > 50 ? 3 : 2), x + cs / 2 - 1, y + cs / 2 - 1, { C, bold: true, size: Math.min(15, cs * 0.24), align: 'center', mono: true, halo: true });
         if (o.sel && o.sel.a === a && o.sel.b === b) { ctx.strokeStyle = C.gold; ctx.lineWidth = 3; ctx.strokeRect(x - 1, y - 1, cs, cs); }
       }
     }
@@ -1008,11 +1009,11 @@
       drawKernelBox(ctx, learn.T, g.hid, { hidden: !st.reveal }, pl);
       PG.text(ctx, 'Learned kernel w', g.lrn.x, 16, { C, bold: true, size: 12 });
       drawKernelBox(ctx, learn.W, g.lrn, { hist: true, sel: sel && sel.kind === 'lw' ? sel : null }, pl);
-      const bTxt = learn.useBias ? `bias b = ${F(learn.b, 3)}` : 'no bias';
+      const bTxt = learn.useBias ? `bias b = ${F(Math.abs(learn.b) < 5e-4 ? 0 : learn.b, 3)}` : 'no bias';
       PG.text(ctx, bTxt, g.lrn.x, g.lrn.y + g.lrn.s + 12, { C, size: 11.5, mono: true, color: sel && sel.kind === 'lb' ? C.purple : C.ink2, bold: sel && sel.kind === 'lb' });
       drawLoss();
       // training images: input, target, prediction, error
-      const heads = g.cell < 78 ? ['Input', 'Target', 'Prediction', 'Error'] : ['Input x', 'Target y', 'Prediction ŷ', 'Error ŷ − y'], E = A.lossGrad(learn.X.slice(0, 3), learn.Y.slice(0, 3), learn.W, learn.b).E;
+      const heads = g.cell < 58 ? ['Input', 'Target', 'Output', 'Error'] : g.cell < 78 ? ['Input', 'Target', 'Prediction', 'Error'] : ['Input x', 'Target y', 'Prediction ŷ', 'Error ŷ − y'], E = A.lossGrad(learn.X.slice(0, 3), learn.Y.slice(0, 3), learn.W, learn.b).E;
       const vY = Math.max(1e-9, ...learn.Y.slice(0, 3).map(A.absMax));
       heads.forEach((t, q) => PG.text(ctx, t, g.gx + q * (g.cell + 10) + g.cell / 2, g.gy - (g.side ? 16 : 10), { C, bold: true, size: 11.5, align: 'center', color: C.ink2 }));
       for (let r = 0; r < g.rows; r++) {

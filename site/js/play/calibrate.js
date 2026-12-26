@@ -448,7 +448,7 @@
     }
     function drawNLL() {
       const c = cv[2]; if (!c.visible()) return;
-      const { ctx, w, h } = c.fit(), C = PG.col(), b = { l: 44, r: w - 12, t: 28, b: h - 26 };
+      const { ctx, w, h } = c.fit(), C = PG.col(), b = { l: 44, r: w - 12, t: 28, b: h - 33 };
       ctx.clearRect(0, 0, w, h);
       const pts = nllCurve(), lo = Math.min(...pts.map(p => Math.min(p[1], p[2]))), at1 = Math.max(A.nllT(VA.z, VA.y, 1), A.nllT(TA.z, TA.y, 1)), hi = Math.min(Math.max(...pts.map(p => Math.max(p[1], p[2]))), lo + Math.max(0.12, 2.5 * (at1 - lo)));   // zoomed on the minimum and T = 1
       const X = t => b.l + (b.r - b.l) * (Math.log10(t) + 1) / 2, Y = v => b.t + (b.b - b.t) * (hi - v) / (hi - lo || 1);
@@ -464,7 +464,7 @@
       const Tn = Math.max(0.1, Math.min(10, 1 / fits.T.beta)), on = sel && sel.kind === 'T';
       PG.marker(ctx, X(Tn), Math.max(b.t, Y(A.nllT(VA.z, VA.y, Tn))), on ? 6.5 : 5.5, 0, C.orange, on ? C.ink : C.surface, on ? 2.4 : 1.4);
       PG.text(ctx, [`validation log loss (test dashed) · T = ${F(1 / fits.T.beta, 2)}`, `log loss (test dashed) · T = ${F(1 / fits.T.beta, 2)}`], 10, 13, { C, size: 11, bold: true, color: C.ink2 });
-      PG.text(ctx, 'temperature T (log scale) →', b.r, b.b + 21, { C, size: 11, align: 'right', color: C.ink2 });
+      PG.text(ctx, 'temperature T (log scale) →', b.r, b.b + 25, { C, size: 11, align: 'right', color: C.ink2 });
       c.map = { X, Y, b };
       c.el.setAttribute('aria-label', `Validation log loss against the temperature T, with the test log loss dashed; the current T is ${F(1 / fits.T.beta, 2)} and the Newton steps of the fit are marked. Arrow keys change T.`);
     }
@@ -475,13 +475,13 @@
       const groups = [['ece', 'ECE', e => e.m.ece], ['brier', 'Brier', e => e.m.brier], ['ll', 'Log loss', e => e.m.logloss]], ser = [['R', E.R, C.slate], ['A', E.A, C.blue], ['B', E.B, C.purple]];
       const gw = (b.r - b.l) / 3, sel = insp.active(), rects = [];
       groups.forEach(([id, name, f], g) => {
-        const vals = ser.map(s => f(s[1])), mx = Math.max(...vals) * 1.15 || 1, x0 = b.l + g * gw + 8, bw = (gw - 22) / 3, on = sel && sel.kind === 'score' && sel.id === id;
+        const vals = ser.map(s => f(s[1])), mx = Math.max(...vals) * 1.15 || 1, m = gw < 110 ? 5 : 8, x0 = b.l + g * gw + m, bw = (gw - 2 * m - 6) / 3, on = sel && sel.kind === 'score' && sel.id === id;
         if (on) { ctx.fillStyle = PG.rgba(C.ink, 0.06); ctx.fillRect(b.l + g * gw + 2, b.t - 4, gw - 4, b.b - b.t + 20); }
         ser.forEach(([k, , col], j) => {
           const v = vals[j], x = x0 + j * (bw + 3), y = b.b - (b.b - b.t - 14) * v / mx;
           ctx.fillStyle = PG.rgba(col, k === 'R' ? 0.35 : 0.75); ctx.fillRect(x, y, bw, b.b - y);
           if (k === 'B') { ctx.save(); ctx.setLineDash([4, 2]); ctx.strokeStyle = col; ctx.lineWidth = 1.4; ctx.strokeRect(x, y, bw, b.b - y); ctx.restore(); }
-          PG.text(ctx, bw < 34 ? F(v, 3).replace(/^0\./, '.') : F(v, 3), x + bw / 2, y - 7, { C, size: 11, align: 'center', color: C.ink });
+          PG.text(ctx, bw < 34 ? F(v, 3).replace(/^0\./, '.') : F(v, 3), x + bw / 2, y - 7, { C, size: bw < 34 ? 10.5 : 11, align: 'center', color: C.ink });
           PG.text(ctx, k === 'R' ? 'raw' : k, x + bw / 2, b.b + 9, { C, size: 11, align: 'center', color: C.ink2 });
         });
         PG.text(ctx, name, b.l + g * gw + gw / 2, 13, { C, size: 11, bold: true, align: 'center', color: C.ink2 });

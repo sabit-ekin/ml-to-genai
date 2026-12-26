@@ -653,7 +653,9 @@
         if (kk >= 0) line(ctx, P.slice(0, kk + 1), col, 2.6, dash);
         if (run >= 0 && kk < KS) { ctx.globalAlpha = 0.18; line(ctx, P.slice(kk), col, 1.6, dash); ctx.globalAlpha = 1; }
         if (hiddenB()) return;
-        if (run < 0) { PG.marker(ctx, X(ub), Y(vb), 6.5, sh == null ? 2 : sh, col, C.ink, 1.8); if (ghosts.length) PG.text(ctx, `best ${pct(vb)}`, X(ub) - 15, Y(vb) + 13, { C, size: 11.5, bold: true, align: 'right', halo: true }); else PG.text(ctx, `best ${pct(vb)}`, Math.max(b.l + 34, Math.min(b.r - 34, X(ub))), (free ? Y(vb) - b.t > 22 : Y(vb) - Y(ref) > (Y(ref) - b.t < 14 ? 44 : 26)) ? Y(vb) - 16 : Y(vb) + 20, { C, size: 11.5, bold: true, align: 'center', halo: true }); }
+        if (run < 0) { PG.marker(ctx, X(ub), Y(vb), 6.5, sh == null ? 2 : sh, col, C.ink, 1.8); const xo = free ? X(ub === s.u && i === 1 ? s.uB : s.u) : 0;
+          if (free && Math.abs(X(ub) - xo) < 96) { const lf = i === 1 ? X(ub) <= xo : X(ub) < xo; PG.text(ctx, `best ${pct(vb)}`, X(ub) + (lf ? -14 : 14), Y(vb) - 5, { C, size: 11.5, bold: true, align: lf ? 'right' : 'left', halo: true, inside: true }); }   // two peaks close together: one label on each side
+          else if (ghosts.length) PG.text(ctx, `best ${pct(vb)}`, X(ub) - 15, Y(vb) + 13, { C, size: 11.5, bold: true, align: 'right', halo: true }); else PG.text(ctx, `best ${pct(vb)}`, Math.max(b.l + 34, Math.min(b.r - 34, X(ub))), (free ? Y(vb) - b.t > 22 : Y(vb) - Y(ref) > (Y(ref) - b.t < 14 ? 44 : 26)) ? Y(vb) - 16 : Y(vb) + 20, { C, size: 11.5, bold: true, align: 'center', halo: true }); }
         else { let m = 0; for (let k = 1; k <= kk; k++) if (tr[k][i] > tr[m][i]) m = k; PG.marker(ctx, X(m / KS), Y(tr[m][i]), 5, 2, C.surface, col, 2); PG.marker(ctx, X(kk / KS), Y(tr[kk][i]), 5.5, 0, col, C.ink, 1.6); }
       });
       if (hiddenB()) PG.text(ctx, 'starts after your guess', (b.l + b.r) / 2, (b.t + b.b) / 2, { C, size: 12, align: 'center', color: C.ink2 });
