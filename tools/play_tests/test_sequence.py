@@ -266,6 +266,100 @@ def test_forecast_claims(js):
         assert all(q["model"] > q["naive"] for q in r["walk_" + cell]), r["walk_" + cell]          # a random walk: nothing beats the last value here
 
 
+COUNT = """const sets = %s, res = {};      // networks that learned the task, of the seeds 1 to 20: [scenario, version, network]
+for (const [k, v, w] of sets) { const s = A.scenario(k), i = s.variants.findIndex(q => q.key === v), o = A.settings(A.scenarioSet(s, i)); let n = 0;
+  for (let seed = 1; seed <= 20; seed++) { const R = A.trainer(A.firstCfg(Object.assign({}, o, { seed }), w)); for (let j = 0; j < s.E; j++) if (!A.trainStep(R)) break; n += A.firstLoss(R.net, A.firstBatch(o.T, A.TEST.B, o.s, A.TEST.seed)).acc >= A.OK; }
+  res[k + ' ' + v + ' ' + w] = n; }
+out = res;"""
+
+
+def test_scenario_counts(js):
+    """Every count over 20 random starts that a scenario or a lesson gives. Three node processes share the work."""
+    from concurrent.futures import ThreadPoolExecutor
+    want = {
+        "delay": {"t8": (20, 20), "t20": (2, 20), "t30": (0, 18), "t60": (0, 1)}, "clip": {"c1": (11, 18), "c01": (11, 12), "c10": (11, 15), "adam": (16, 16)},
+        "gain": {"x1": (0, None), "x3": (20, None), "x7": (13, None)}, "cells": {"rg": (2, 20), "lg": (20, 20), "long": (18, 5)},
+        "bias": {"b0": (0, 0), "b1": (18, 5), "b2": (20, 20)}, "loud": {"s0": (8, 20), "s1": (0, 18), "s15": (0, 4)}}
+    jobs = [[k, v, w] for k, q in want.items() for v, two in q.items() for w, n in zip("AB", two) if n is not None]
+    with ThreadPoolExecutor(3) as pool:
+        got = {k: v for part in pool.map(lambda i: js(COUNT % json.dumps(jobs[i::9])), range(9)) for k, v in part.items()}
+    assert got == {f"{k} {v} {w}": n for k, q in want.items() for v, two in q.items() for w, n in zip("AB", two) if n is not None}, got
+    # the texts say these numbers
+    text = {(s["key"], v["key"]): v["see"] for s in js("out = A.SCENARIOS") for v in s["variants"]}
+    for k, q in want.items():
+        for v, two in q.items():
+            for n in two:
+                word = {0: ("none", "any of 20"), 20: ("all of 20", "all 20")}.get(n, (str(n),))
+                assert n is None or any(w in text[k, v] for w in word) or (n == 1 and " in 1." in text[k, v]) or (k, v, n) == ("clip", "c01", 11) or (k, v, n) == ("clip", "c10", 11) or (k, v, n) == ("loud", "s15", 0), (k, v, n, text[k, v])
+
+
+def test_settings_and_scenarios(js):
+    r = js("""const D = A.settings({}), S = A.SCENARIOS, d = A.DEF, dup = [], full = {};
+      for (const s of S) { const seen = new Set(); s.variants.forEach((v, i) => { const t = JSON.stringify(A.settings(A.scenarioSet(s, i), true)); if (seen.has(t)) dup.push(s.key + v.key); seen.add(t); if (v.name.length > 16) dup.push('long ' + v.name); }); full[s.key] = s.variants.length; }
+      const old = { task: 'first', cell: 'lstm', nh: d.van.nh, seed: d.van.seed, T: d.van.T, s: d.van.s, B: d.van.B, lr: d.van.lr, opt: d.van.opt, C: d.van.C, fb: d.van.fb, gain: d.van.gain };
+      const sort = o => JSON.stringify(Object.entries(o).sort()), e = A.settings({ su: 'exp' });
+      out = { dup, full, same: sort(A.firstCfg(D, 'B')) === sort(old), expA: A.firstCfg(e, 'A').C, expB: A.firstCfg(e, 'B').C, bad: A.settings({ T: '1e9', nh: 'x', ca: '<b>', lr: '7', C: '0', d: 'own', q: '-3', sd: 'NaN', t: '' }), own: A.settings({ d: 'own' }, true).d,
+        smooth: A.smooth([3, 1, 2, 6, 0], 3), notes: S.map(s => s.notes) };""")
+    assert r["dup"] == [] and len(r["full"]) == 9 and all(2 <= n <= 4 for n in r["full"].values()), r
+    assert r["same"] and r["expA"] == 0 and r["expB"] == 1            # the defaults of the page are those of the algorithm
+    b = r["bad"]
+    assert (b["T"], b["nh"], b["ca"], b["lr"], b["C"], b["d"], b["q"], b["seed"], b["t"]) == (60, 8, "rnn", 1, 0.1, "sine", 0, 2, 2) and r["own"] == "own", b
+    assert np.allclose(r["smooth"], [3, 2, 2, 3, 8 / 3]) and set(r["notes"]) == {"9.2", "7.4", "9.7"}
+
+
+def test_scenario_mechanisms(js):
+    # Write and keep: what each hand-set cell holds; the gates; the numbers of the texts
+    r = js("""const res = {}; for (const c of ['rnn', 'lstm', 'gru']) { const q = A.handSeq(), S = A.forward(A.hand(c), q.x, q.T), m = S.c || S.h; res[c] = { m: [...m].slice(1), f: S.f ? [...S.f].slice(2, 7) : S.z ? [...S.z].slice(2, 7) : null, i: S.i ? [...S.i].slice(2, 7) : null, flags: [...q.x].filter((_, k) => k % 2) }; } out = res;""")
+    for c in ("lstm", "gru"):
+        m = r[c]["m"]
+        assert round(m[5] / m[0], 2) == 0.97 and min(r[c]["f"]) > 0.985, (c, m)
+    assert max(r["lstm"]["i"]) < 0.015 and r["rnn"]["flags"].index(1, 1) == 6 and max(r["rnn"]["m"][:6]) - min(r["rnn"]["m"][:6]) > 0.3
+    # Start weights and Open the gates, before training: the signal fades, arrives, explodes; × 3 already holds x₁ in all 20 starts
+    r = js("""const at = (k, v, w, seed) => { const s = A.scenario(k), o = Object.assign(A.settings(A.scenarioSet(s, v)), { seed }), R = A.trainer(A.firstCfg(o, w)), g = A.gradByStep(R.net, A.firstBatch(o.T, A.PROBE.B, o.s, A.PROBE.seed)), q = g.c || g.h; return q[0] / q[o.T - 1]; };
+      const hold = (v, seed) => { const s = A.scenario('gain'), o = Object.assign(A.settings(A.scenarioSet(s, v)), { seed }), R = A.trainer(A.firstCfg(o, 'A')), T = A.firstBatch(30, 200, 1, A.TEST.seed); let d = 0; for (let b = 0; b < 10; b++) { const x = T.X.slice(b * 30, b * 30 + 30), e = [1, -1].map(q => { const z = x.slice(); z[0] = q; return A.forward(R.net, z, 30).h.slice(240); }); d += Math.hypot(...e[0].map((q, i) => q - e[1][i])) / 10; } return [d, A.firstLoss(R.net, T).acc]; };
+      const S = Array.from({ length: 20 }, (_, i) => i + 1);
+      out = { gain: [0, 1, 2].map(v => at('gain', v, 'A', 2)), bias: [0, 1, 2].map(v => [1, 2, 3, 4, 5].map(q => at('bias', v, 'A', q))), h1: S.map(q => hold(0, q)), h3: S.map(q => hold(1, q)) };""")
+    assert r["gain"][0] < 1e-6 and 0.5 < r["gain"][1] < 5 and r["gain"][2] > 100, r["gain"]
+    for b0, b1, b2 in zip(*r["bias"]):
+        assert b0 < b1 / 100 and b1 < b2 / 5, r["bias"]
+    h1, h3 = np.array(r["h1"]), np.array(r["h3"])
+    assert h1[:, 0].max() < 0.01 and h3[:, 0].min() > 1.5 and h3[:, 1].min() == 0 and h3[:, 1].max() == 1 and h1[:, 1].max() < 0.6, (h1[:, 0].max(), h3)
+    assert [round(float(expit(b)), 2) for b in (0, 1, 2)] == [0.5, 0.73, 0.88]
+    # Distractors: a trained LSTM keeps +1 and −1 apart, with its input gates open; more steps help at s = 1.5
+    r = js("""const go = (s, seed, N, R0) => { const R = R0 || A.trainer(A.firstCfg(A.settings({ s, sd: seed }), 'B')); for (let i = 0; i < N; i++) A.trainStep(R); return R; };
+      const apart = [1, 2, 3, 4, 5].map(seed => { const R = go(1, seed, 300), D = A.firstBatch(30, 32, 1, A.PROBE.seed); let gap = 0, wig = 0, one = 0, rest = 0;
+        for (let b = 0; b < 32; b++) { const x = D.X.slice(b * 30, b * 30 + 30), S = [1, -1].map(q => { const z = x.slice(); z[0] = q; return A.forward(R.net, z, 30); }), late = [...S[0].y].slice(15); gap += (S[0].y[29] - S[1].y[29]) / 32; wig += (Math.max(...late) - Math.min(...late)) / 32;
+          for (let t = 1; t <= 30; t++) for (let j = 0; j < 8; j++) if (t === 1) one += S[0].i[t * 8 + j] / 256; else rest += S[0].i[t * 8 + j] / 256 / 29; }
+        return [gap, wig, one, rest]; });
+      const T = A.firstBatch(30, A.TEST.B, 1.5, A.TEST.seed), more = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(seed => { const R = go(1.5, seed, 300), a = A.firstLoss(R.net, T).acc; go(0, 0, 300, R); return [a, A.firstLoss(R.net, T).acc]; });
+      out = { apart, more };""")
+    for gap, wig, one, rest in r["apart"]:
+        assert gap > 5 and wig < 0.3 and rest > 0.8 * one, (gap, wig, one, rest)
+    assert sum(b > a for a, b in r["more"]) == 9 and 0.55 < r["more"][1][0] < 0.95, r["more"]
+
+
+def test_scenario_forecasts(js):
+    # Far ahead and Noise floor, for five random starts of the networks
+    r = js("""const res = {}; for (const k of ['ahead', 'floor']) { const s = A.scenario(k); s.variants.forEach((v, i) => { const o = A.settings(A.scenarioSet(s, i), true), P = A.seriesOf(o);
+        res[k + ' ' + v.key] = ['A', 'B'].map(w => [1, 2, 3, 4, 5].map(seed => { const R = A.trainer(Object.assign(A.waveCfg(o, w, P), { seed })); for (let j = 0; j < s.E; j++) A.trainStep(R); const h = A.byHorizon(R.net, P, A.oneStep(R.net, P).S, P.H); return { m: h.model, n: h.naive, floor: P.noise, sd: P.sc.sd }; })); }); } out = res;""")
+    each = lambda k: [q for w in r[k] for q in w]
+    for q in each("ahead sine"):
+        assert q["m"][9] < q["n"][9] / 5, (q["m"][9], q["n"][9])                              # ten steps: half a period
+    for q in each("ahead two"):
+        assert q["m"][9] < q["n"][9] / 3, (q["m"][9], q["n"][9])
+    for q in each("ahead steps"):
+        assert q["m"][9] < q["n"][9] and q["m"][0] < q["n"][0]
+    for q in each("ahead walk"):
+        assert q["m"][0] > q["n"][0]                                                          # one step ahead nothing beats the last value
+    for q in each("floor n0"):
+        assert q["m"][0] < 0.03 and max(q["m"][9:]) > 2 * q["m"][0] and q["n"][19] < 1e-9 and q["floor"] == 0, (q["m"][0], max(q["m"]), q["n"][19])
+    for q in each("floor n02"):
+        assert round(q["floor"], 2) == 0.16 and 0.95 < q["m"][0] / q["floor"] < 1.2
+    for q in each("floor n05"):
+        assert 0.36 < q["m"][0] < 0.45 and 0.9 < q["m"][0] / q["floor"] < 1.12, q["m"][0]
+    assert abs(0.2 * np.sqrt(2 / np.pi) - np.abs(np.random.default_rng(0).normal(0, 0.2, 400000)).mean()) < 1e-3
+
+
 def test_guess_claims_and_slider_ends(js):
     assert abs(0.99 ** 100 - 0.366) < 5e-4 and abs(expit(1) ** 30 - 8.3e-5) < 1e-6 and abs(0.9 ** 20 - 0.122) < 5e-4
     r = js("""const bad = [];

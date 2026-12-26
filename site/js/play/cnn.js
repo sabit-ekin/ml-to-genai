@@ -9,6 +9,9 @@
      Step by step    the same diagram replayed one stage at a time, then the window slides on to the next pixel
      Showdown        two kernels on the same image: both maps, where each fires, and why they differ at one pixel
      Guess first     a kernel without its name: pick the feature map it makes (or what it finds), then see it
+   Scenarios (A.SCENARIOS, link parameters sn and sv) are ready-made settings of the three views. A strip under the picture
+   (drawCmp) shows the results of all versions on one color scale; in "Learning a kernel" the loss chart keeps their curves.
+   The picture can be shifted (link parameter sh): raw is the picture as painted, img the shifted one the lab works on.
    "Your image…" loads a picture file into the 28×28 input (read in the browser, never uploaded).
    Every number in the Inspector comes from cnn-algo.js, the same functions that fill the pictures. */
 (function () {
@@ -17,7 +20,6 @@
   const N = A.N;
   const KN = Object.keys(A.KERNELS);
   const K3 = KN.filter(k => A.KERNELS[k].k.length === 3 && k !== 'identity');
-  const IMG_KEYS = A.IMAGES.map(x => x[0]);
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const fk = v => String(+(+v).toFixed(4));
   const copyK = K => K.map(r => r.slice());
@@ -38,7 +40,11 @@
     if (document.getElementById('cnn-style')) return;
     const s = document.createElement('style'); s.id = 'cnn-style';
     s.textContent = [
-      '.pg-stage.cn-conv{grid-template-rows:minmax(0,1fr) auto}',
+      '.pg-stage.cn-conv{grid-template-rows:minmax(0,1fr) auto auto}.pg-stage.cn-net{grid-template-rows:minmax(0,1fr) auto}',
+      // the versions of a scenario side by side, and Learn a kernel: the pictures, then a large loss chart
+      '.pg-cv.cn-cmp{height:8.6em}.pg-cv.cn-cmp[hidden]{display:none}.cn-kn{min-height:4.4em}',
+      '.pg-stage.cn-learn{grid-template-rows:20em minmax(20em,1fr)}',
+      '.cn-lt{position:absolute;top:.35em;right:.4em;display:flex;gap:.25em}.cn-lt button{font:600 .74em/1.1 var(--ui);padding:.35em .6em;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--ink);cursor:pointer}.cn-lt button:hover{border-color:var(--iv)}.cn-lt button[disabled]{opacity:.5;cursor:default}.cn-lt button[hidden]{display:none}',
       '.cn-strip{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.9em;align-items:stretch;min-width:0;min-height:10.6em}',
       '.cn-kbox{display:flex;flex-direction:column;gap:.25em;width:10.2em}',
       '.cn-kh{font:600 .72em var(--ui);color:var(--ink-2);line-height:1.25}',
@@ -73,7 +79,7 @@
       '.cn-gtop{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.9em;align-items:center}.cn-gtop svg{width:9em}',
       '.cn-drop{outline:3px dashed var(--p-blue);outline-offset:-3px}',
       '.cn-msg{font-size:.86em;color:var(--ink-2);margin:.2em 0 0}.cn-msg[hidden]{display:none}',
-      '@media (max-width:760px){.pg-stage.cn-conv{grid-template-rows:auto auto}.cn-strip{grid-template-columns:1fr;height:auto}.cn-kbox{width:auto;align-items:center}.pg-stage.cn-mx{grid-template-rows:84vw auto}.cn-gtop{grid-template-columns:1fr}.cn-gtop svg{margin:0 auto}.cn-fix{min-height:4.4em}.pg-stage.cn-net:not(.cn-mx) .pg-cv{min-height:140vw}}'
+      '@media (max-width:760px){.pg-stage.cn-conv,.pg-stage.cn-net:not(.cn-mx),.pg-stage.cn-learn{grid-template-rows:none}.pg-stage.cn-conv:not(.cn-mx)>.pg-cv:first-child{min-height:178vw}.pg-stage.cn-learn>.pg-cv:first-child{min-height:134vw}.pg-stage.cn-learn>.cn-loss{min-height:84vw}.pg-stage .pg-cv.cn-cmp.cn-cmp{min-height:0;height:41vw}.cn-form{min-height:15em}.cn-strip{grid-template-columns:1fr;height:auto}.cn-kbox{width:auto;align-items:center}.pg-stage.cn-mx{grid-template-rows:84vw auto}.cn-gtop{grid-template-columns:1fr}.cn-gtop svg{margin:0 auto}.cn-fix{min-height:4.4em}.pg-stage.cn-net:not(.cn-mx)>.pg-cv:first-child{min-height:168vw}}'
     ].join('');
     document.head.appendChild(s);
   }
@@ -81,24 +87,18 @@
   PG.register('cnn', function (body, api) {
     injectStyle();
     const P = api.params;
-    const st = {
-      mode: ['conv', 'net', 'learn'].includes(P.m) ? P.m : 'conv',
-      img: IMG_KEYS.includes(P.img) || P.img === 'own' ? P.img : 'd3', seed: +P.seed || 1,
-      ker: KN.includes(P.k) || P.k === 'custom3' || P.k === 'custom5' ? P.k : 'sobelx',
-      s: clamp(+P.s || 1, 1, 3), padMode: ['valid', 'same', 'full', 'custom'].includes(P.pad) ? P.pad : 'valid', pc: clamp(+P.p || 0, 0, 4),
-      d: clamp(+P.d || 1, 1, 3), bias: P.b != null ? clamp(+P.b || 0, -2, 2) : 0, relu: P.relu === '1',
-      gains: [1, 1, 1], tool: 'brush', brush: 1.4,
-      bank: P.bank === '4' ? 4 : 6, npad: P.np === 'same' ? 'same' : 'valid', pool: P.pool === 'avg' ? 'avg' : 'max', psize: P.ps === '3' ? 3 : 2,
-      lt: K3.includes(P.lt) ? P.lt : 'sobelx', lr: P.lr != null ? clamp(+P.lr || 0.25, 0.01, 1.5) : 0.25, beta: P.mom != null ? clamp(+P.mom || 0, 0, 0.95) : 0,
-      limg: P.li === 'shapes' ? 'shapes' : 'noise', reveal: false, useBias: true, lseed: 5,
+    // the settings of the link (cnn-algo.js settings: the same function reads the scenarios), then what belongs to the page only
+    const st = Object.assign(A.settings(P), {
+      tool: 'brush', brush: 1.4, reveal: false, useBias: true, lseed: 5,
       // the modes: mx, the output pixel q they explain, pooling after the convolution, kernel B, the replay step,
       // the guess round (seed, question, the option picked) and the score
       mx: MX_KEYS.includes(P.mx) ? P.mx : 'classic', q: [13, 13], pl: ['max', 'avg'].includes(P.pl) ? P.pl : 'none',
-      kb: KN.includes(P.kb) && P.kb !== 'identity' ? P.kb : '', rev: -1, gseed: +P.gs || 1, gq: P.gq === 'what' ? 'what' : 'map', guess: null, score: [0, 0], view0: null
-    };
+      kb: KN.includes(P.kb) && P.kb !== 'identity' ? P.kb : '', rev: -1, gseed: +P.gs || 1, gq: P.gq === 'what' ? 'what' : 'map', guess: null, score: [0, 0], view0: null,
+      scn: null, sv: -1   // the scenario and its version
+    });
     if (st.mx !== 'classic') { st.view0 = st.mode; st.mode = 'conv'; }
     if (P.q) { const q = String(P.q).split(',').map(Number); if (q.length === 2 && q.every(v => v >= 0 && Number.isInteger(v))) st.q = q; }
-    if (P.g) { const g = String(P.g).split(',').map(Number); if (g.length === 3 && g.every(isFinite)) st.gains = g.map(v => clamp(v, -1, 1)); }
+    if (P.sn && A.scenario(P.sn) && st.mx !== 'guess') { st.scn = P.sn; st.sv = Math.max(0, A.scenario(P.sn).variants.findIndex(v => v.key === P.sv)); }
     st.K = initialKernel();
     function initialKernel() {
       if (st.ker === 'custom3' || st.ker === 'custom5') {
@@ -122,7 +122,9 @@
     try { const s = JSON.parse(localStorage.getItem(OWN_KEY) || 'null'); if (s && Array.isArray(s.ch) && s.ch.length && s.ch.every(m => m.length === N && m.every(r => r.length === N))) own = { ch: s.ch, color: s.ch.length === 3 }; } catch (_) { own = null; }
     if (st.img === 'own' && !own) { st.img = 'd3'; imgMsg = 'Your image is not part of the link and is not stored in this browser, so the lab opened Digit 3. Choose “Your image…” to load it again.'; }
     const makeImg = (key, seed) => (key === 'own' ? cloneImg(own) : A.makeImage(key, seed));
-    let img = makeImg(st.img, st.seed), pre = [[]], out = [[]], scan = { filled: 0, total: 0, on: false }, net = null, learn = null, insp = null;
+    // raw: the picture as chosen or painted (dirty: changed by hand); img: raw moved st.sh pixels to the right, what every view uses
+    let raw = makeImg(st.img, st.seed), img = A.shiftRight(raw, st.sh), dirty = false;
+    let pre = [[]], out = [[]], scan = { filled: 0, total: 0, on: false }, net = null, learn = null, insp = null;
     let diverged = false, sd = null, round = null, storyT = 0;
 
     /* ---------- layout and rail ---------- */
@@ -155,22 +157,23 @@
     const selImg = PG.ui.select(gImg, { label: 'Picture', value: st.img, options: A.IMAGES.concat([['own', 'Your image (load a file)']]), onChange: v => pickImage(v) });
     PG.ui.buttons(gImg, [
       { label: 'Your image…', primary: true, title: 'Load a picture file: it is shrunk to 28×28 in your browser and never uploaded. You can also drop a file on the picture.', onClick: () => fileIn.click() },
-      { label: 'Invert', title: 'Swap dark and light (photos of dark ink on white paper look like the other pictures after this)', onClick: () => { img = A.invert(img); changed(); } }
+      { label: 'Invert', title: 'Swap dark and light (photos of dark ink on white paper look like the other pictures after this)', onClick: () => { raw = A.invert(raw); dirty = true; changed(); } }
     ]);
     const fileIn = PG.el(gImg, 'input'); fileIn.type = 'file'; fileIn.accept = 'image/*'; fileIn.hidden = true; fileIn.id = PG.id('cnf'); fileIn.setAttribute('aria-label', 'Choose a picture file');
     fileIn.addEventListener('change', () => { const f = fileIn.files && fileIn.files[0]; fileIn.value = ''; if (f) loadFile(f); });
     const msgEl = PG.el(gImg, 'p', 'cn-msg');
     PG.ui.buttons(gImg, [
-      { label: 'Redraw by another hand', title: 'A new random slant and wobble (digits, letters, noise); your image goes back to how it was loaded', onClick: () => { st.seed++; img = makeImg(st.img, st.seed); changed(); } },
-      { label: 'Clear', onClick: () => { img = { ch: img.ch.map(() => A.grid(N, N)), color: img.color }; changed(); } }
+      { label: 'Redraw by another hand', title: 'A new random slant and wobble (digits, letters, noise); your image goes back to how it was loaded', onClick: () => { st.seed++; raw = makeImg(st.img, st.seed); dirty = false; changed(); } },
+      { label: 'Clear', onClick: () => { raw = { ch: raw.ch.map(() => A.grid(N, N)), color: raw.color }; dirty = true; changed(); } }
     ]);
+    const slShift = PG.ui.slider(gImg, { label: 'Shift the picture to the right', min: 0, max: 6, value: st.sh, fmt: v => v + ' px', onInput: v => { st.sh = v; changed(); } });
     const segTool = PG.ui.seg(gImg, { label: 'Pointer on the input', value: st.tool, options: [['brush', 'Brush', 'Paint strokes (value 1)'], ['erase', 'Eraser', 'Paint background (value 0)'], ['inspect', 'Inspect', 'Click pixels to explain them']], onChange: v => { st.tool = v; } });
     const slBrush = PG.ui.slider(gImg, { label: 'Brush size', min: 0.6, max: 3, step: 0.2, value: st.brush, fmt: v => v.toFixed(1) + ' px', onInput: v => { st.brush = v; } });
     function setMsg(t) { imgMsg = t || ''; msgEl.textContent = imgMsg; msgEl.hidden = !imgMsg; }
     setMsg(imgMsg);
     function pickImage(v) {
       if (v === 'own' && !own) { selImg.set(st.img, true); fileIn.click(); return; }
-      st.img = v; img = makeImg(v, st.seed); setMsg(''); syncRail(); changed();
+      st.img = v; raw = makeImg(v, st.seed); dirty = false; img = A.shiftRight(raw, st.sh); setMsg(''); syncRail(); changed();
     }
     // a picture file → a 280×280 center square drawn by the browser → 28×28 block means (cnn-algo.js fromRGBA)
     function loadFile(f) {
@@ -190,7 +193,7 @@
             own = { ch: r.ch, color: r.color };
             let kept = true;
             try { localStorage.setItem(OWN_KEY, JSON.stringify({ ch: own.ch.map(m => m.map(row => row.map(v => +v.toFixed(3)))) })); } catch (_) { kept = false; }
-            st.img = 'own'; selImg.set('own', true); img = makeImg('own');
+            st.img = 'own'; selImg.set('own', true); raw = makeImg('own'); dirty = false; img = A.shiftRight(raw, st.sh);
             setMsg(`${f.name}: the middle square, shrunk to ${N}×${N} and ${r.color ? 'kept in color (three channels)' : 'turned to gray'}.${kept ? '' : ' This browser would not store it, so it stays until you leave the page.'}`);
             syncRail(); changed();
           } catch (_) { setMsg(`${f.name} could not be read as pixels.`); }
@@ -206,12 +209,13 @@
     const selKer = PG.ui.select(gKer, { label: 'Kernel', value: st.ker, options: kerOpts, onChange: v => setKernel(v) });
     const kerNote = PG.ui.note(gKer, '');
     const sBias = PG.ui.slider(gKer, { label: 'Bias b', min: -2, max: 2, step: 0.05, value: st.bias, fmt: v => F(v, 2), onInput: v => { st.bias = v; changed(); } });
-    PG.ui.check(gKer, { label: 'Rectified linear unit (ReLU) after the bias: max(0, ·)', value: st.relu, onChange: v => { st.relu = v; changed(); } });
+    kerNote.classList.add('cn-kn');
+    const cRelu = PG.ui.check(gKer, { label: 'Rectified linear unit (ReLU) after the bias: max(0, ·)', value: st.relu, onChange: v => { st.relu = v; changed(); } });
     const gShape = PG.ui.group(L.rail, 'Stride, padding, dilation');
-    PG.ui.slider(gShape, { label: 'Stride s', min: 1, max: 3, value: st.s, onInput: v => { st.s = v; changed(); } });
+    const slS = PG.ui.slider(gShape, { label: 'Stride s', min: 1, max: 3, value: st.s, onInput: v => { st.s = v; changed(); } });
     const segPad = PG.ui.seg(gShape, { label: 'Padding', value: st.padMode, options: [['valid', 'Valid', 'No padding'], ['same', 'Same', 'p = ⌊d(k − 1)/2⌋'], ['full', 'Full', 'p = d(k − 1)'], ['custom', 'Custom', 'Choose p']], onChange: v => { st.padMode = v; changed(); } });
-    PG.ui.slider(gShape, { label: 'Custom padding p', min: 0, max: 4, value: st.pc, onInput: v => { st.pc = v; if (st.padMode !== 'custom') { st.padMode = 'custom'; segPad.set('custom', true); } changed(); } });
-    PG.ui.slider(gShape, { label: 'Dilation d', min: 1, max: 3, value: st.d, onInput: v => { st.d = v; changed(); } });
+    const slP = PG.ui.slider(gShape, { label: 'Custom padding p', min: 0, max: 4, value: st.pc, onInput: v => { st.pc = v; if (st.padMode !== 'custom') { st.padMode = 'custom'; segPad.set('custom', true); } changed(); } });
+    const slD = PG.ui.slider(gShape, { label: 'Dilation d', min: 1, max: 3, value: st.d, onInput: v => { st.d = v; changed(); } });
     const gGain = PG.ui.group(L.rail, 'Kernel per color channel');
     PG.ui.note(gGain, 'A color image has three channels. Each channel gets its own kernel (here: your kernel times a gain), and the three results are added.');
     const gainSl = CH.map((c, i) => PG.ui.slider(gGain, { label: `Gain on ${c}`, min: -1, max: 1, step: 0.1, value: st.gains[i], fmt: v => F(v, 1), onInput: v => { st.gains[i] = v; changed(); } }));
@@ -232,21 +236,21 @@
     // pipeline
     const gNet = PG.ui.group(L.rail, 'Network');
     PG.ui.note(gNet, 'The kernels are set by hand (edge, spot and blur detectors), not trained, so you can read what each map means.');
-    PG.ui.seg(gNet, { label: 'Kernels in the first layer', value: String(st.bank), options: [['4', '4'], ['6', '6']], onChange: v => { st.bank = +v; changed(); } });
-    PG.ui.seg(gNet, { label: 'Padding of both conv layers', value: st.npad, options: [['valid', 'Valid (p = 0)'], ['same', 'Same (p = 1)']], onChange: v => { st.npad = v; changed(); } });
-    PG.ui.seg(gNet, { label: 'Pooling', value: st.pool, options: [['max', 'Max'], ['avg', 'Average']], onChange: v => { st.pool = v; changed(); } });
-    PG.ui.seg(gNet, { label: 'Pool window and stride', value: String(st.psize), options: [['2', '2×2, stride 2'], ['3', '3×3, stride 3']], onChange: v => { st.psize = +v; changed(); } });
+    const sgBank = PG.ui.seg(gNet, { label: 'Kernels in the first layer', value: String(st.bank), options: [['4', '4'], ['6', '6']], onChange: v => { st.bank = +v; changed(); } });
+    const sgNpad = PG.ui.seg(gNet, { label: 'Padding of both conv layers', value: st.npad, options: [['valid', 'Valid (p = 0)'], ['same', 'Same (p = 1)']], onChange: v => { st.npad = v; changed(); } });
+    const sgPool = PG.ui.seg(gNet, { label: 'Pooling', value: st.pool, options: [['max', 'Max'], ['avg', 'Average']], onChange: v => { st.pool = v; changed(); } });
+    const sgPs = PG.ui.seg(gNet, { label: 'Pool window and stride', value: String(st.psize), options: [['2', '2×2, stride 2'], ['3', '3×3, stride 3']], onChange: v => { st.psize = +v; changed(); } });
     const metNet = PG.ui.metrics(L.rail, ['Final maps', 'Receptive field', 'Weights']);
 
     // learn
     const gLearn = PG.ui.group(L.rail, 'Hidden kernel');
-    PG.ui.select(gLearn, { label: 'Kernel to discover', value: st.lt, options: K3.map(k => [k, A.KERNELS[k].name]), onChange: v => { st.lt = v; newLearn(); } });
+    const selLt = PG.ui.select(gLearn, { label: 'Kernel to discover', value: st.lt, options: K3.map(k => [k, A.KERNELS[k].name]), onChange: v => { st.lt = v; newLearn(); } });
     PG.ui.check(gLearn, { label: 'Reveal the hidden kernel', value: st.reveal, onChange: v => { st.reveal = v; learnInfo(); drawLearn(); insp && insp.refresh(); } });
     const gTrain = PG.ui.group(L.rail, 'Run · training', { run: true });
-    PG.ui.seg(gTrain, { label: 'Training images', value: st.limg, options: [['noise', 'Random noise'], ['shapes', 'Digits and letters']], onChange: v => { st.limg = v; newLearn(); } });
-    PG.ui.slider(gTrain, { label: 'Learning rate η', min: -40, max: 4, step: 1, value: st.lr, map: v => +Math.pow(10, v / 20).toPrecision(2), unmap: v => Math.round(Math.log10(v) * 20), fmt: v => String(v), onInput: v => { st.lr = v; if (learn) learn.lr = v; saveSoon(); insp && insp.refresh(); } });
-    PG.ui.slider(gTrain, { label: 'Momentum β', min: 0, max: 0.95, step: 0.05, value: st.beta, fmt: v => v.toFixed(2), onInput: v => { st.beta = v; if (learn) learn.beta = v; saveSoon(); insp && insp.refresh(); } });
-    PG.ui.check(gTrain, { label: 'Learn a bias too', value: st.useBias, onChange: v => { st.useBias = v; newLearn(); } });
+    const sgLi = PG.ui.seg(gTrain, { label: 'Training images', value: st.limg, options: [['noise', 'Random noise'], ['shapes', 'Digits and letters']], onChange: v => { st.limg = v; newLearn(); } });
+    const slLr = PG.ui.slider(gTrain, { label: 'Learning rate η', min: -40, max: 4, step: 1, value: st.lr, map: v => +Math.pow(10, v / 20).toPrecision(2), unmap: v => Math.round(Math.log10(v) * 20), fmt: v => String(v), onInput: v => { st.lr = v; if (learn) learn.lr = v; saveSoon(); insp && insp.refresh(); } });
+    const slMom = PG.ui.slider(gTrain, { label: 'Momentum β', min: 0, max: 0.95, step: 0.05, value: st.beta, fmt: v => v.toFixed(2), onInput: v => { st.beta = v; if (learn) learn.beta = v; saveSoon(); insp && insp.refresh(); } });
+    const cBias = PG.ui.check(gTrain, { label: 'Learn a bias too', value: st.useBias, onChange: v => { st.useBias = v; newLearn(); } });
     PG.ui.buttons(gTrain, [{ label: 'New random start', onClick: () => { st.lseed++; newLearn(); } }]);
     const runLearn = PG.runner(gTrain, {
       step: () => {
@@ -263,7 +267,98 @@
       visible: () => !!cvMain && cvMain.visible()
     });
     const metLearn = PG.ui.metrics(L.rail, ['Step', 'Loss', 'Max |w − w*|']);
-    const learnNote = PG.ui.note(L.rail, '');
+    const learnNote = PG.ui.note(L.rail, ''); learnNote.classList.add('cn-kn');
+
+    /* ---------- scenarios: ready-made settings with a few versions each, and the loss curves kept for comparison ---------- */
+    let kept = [], keptN = 0, cmpT = 0, scBar = null, sibs = null, lossX = null;
+    const SCN_COL = PG.SCN_COL, KEEP_COL = ['rose', 'gold', 'slate', 'purple'];
+    const curS = () => A.scenario(st.scn);
+    // the settings that decide what the lab shows, in one form for the page and for the scenarios
+    const REST = { conv: ['ker', 'K', 's', 'pad', 'd', 'bias', 'relu', 'gains', 'sh'], net: ['bank', 'npad', 'pool', 'psize', 'sh'], learn: ['lt', 'limg', 'lr', 'beta'] };
+    const norm = (q, K) => ({ mode: q.mode, img: q.mode === 'learn' ? '-' : q.img, ker: q.ker, K: q.ker.startsWith('custom') ? K.flat().map(fk).join() : '-', s: q.s, pad: q.padMode + (q.padMode === 'custom' ? q.pc : ''), d: q.d, bias: fk(q.bias), relu: 'r' + q.relu, gains: q.gains.join(), sh: 's' + q.sh, bank: q.bank, npad: q.npad, pool: q.pool, psize: q.psize, lt: q.lt, limg: q.limg, lr: fk(q.lr), beta: 'b' + fk(q.beta) });
+    // which version do the settings match? Another picture or view: the scenario is over
+    function matchScen() {
+      const s = curS(); if (!s) return;
+      const m = PG.matchScenario(s, norm(st, st.K), { set: (q, i) => { const w = A.settings(A.scenarioSet(q, i)); return norm(w); }, data: ['mode', 'img'], keys: ['mode', 'img'].concat(REST[st.mode]), cur: st.sv });
+      if (m == null) { st.scn = null; st.sv = -1; kept = kept.filter(k => k.id[0] === 'k'); stopCompare(); stageForScen(); } else st.sv = m;
+    }
+    function stopCompare() { clearTimeout(cmpT); cmpT = 0; if (scBar) scBar.busy(''); }
+    // the runs that may be drawn in one chart: the same hidden kernel, the same random start
+    const runKey = () => [st.lt, st.lseed, st.useBias].join('|');
+    const record = (R, id, name, color, bad) => ({ id, name, color, rk: runKey(), hist: R.hist.slice(), bad });
+    const keepRun = (R, i, bad) => { kept = kept.filter(k => k.id !== 'v' + i).concat([record(R, 'v' + i, curS().variants[i].name, SCN_COL[i], bad)]); };
+    const keepCurrent = () => { if (curS() && learn && learn._tag != null && learn._tag >= 0 && learn.step > 0) keepRun(learn, learn._tag, diverged); };
+    function leaveScen() {
+      stopCompare(); st.scn = null; st.sv = -1; kept = kept.filter(k => k.id[0] === 'k'); if (learn) learn._tag = null;
+      runLearn.stop(); stageForScen(); save(); draw();
+    }
+    function applyScen(key, vi) {
+      const s = A.scenario(key); if (!s) return;
+      runScan.stop(); runLearn.stop(); stopStory(); stopCompare();
+      const again = st.scn === key, q = A.settings(A.scenarioSet(s, vi)), seed = st.seed, keepImg = again && q.img === st.img && q.mode !== 'learn';
+      if (again) keepCurrent(); else kept = [];
+      if (mixOn() && (q.mode !== 'conv' || st.mx === 'guess')) { st.mx = 'classic'; modeBar.set('classic'); grow.stick(true); }   // these scenarios need the classic view
+      Object.assign(st, q, { seed, scn: key, sv: vi, rev: -1, guess: null });
+      if (mixOn()) st.view0 = 'conv';
+      st.K = q.mode === 'conv' ? copyK(A.KERNELS[st.ker].k) : st.K;
+      if (!keepImg && q.mode !== 'learn') { raw = makeImg(st.img, st.seed); dirty = false; setMsg(''); }
+      img = A.shiftRight(raw, st.sh); scan.on = false; st.useBias = true;
+      syncControls(); compute();
+      if (insp.pinned && !again) insp.pin(null);
+      if (!again || !cvMain) buildStage(); else buildKernelEditor();
+      syncRail();
+      if (st.mode === 'learn') newLearn();
+      changed();
+    }
+    // every control shows the settings again after a scenario changed them
+    function syncControls() {
+      segView.set(st.mode, true); selImg.set(st.img, true); slShift.set(st.sh, true);
+      selKer.set(st.ker, true); sBias.set(st.bias, true); cRelu.set(st.relu, true);
+      slS.set(st.s, true); segPad.set(st.padMode, true); slP.set(st.pc, true); slD.set(st.d, true); gainSl.forEach((g, c) => g.set(st.gains[c], true));
+      sgBank.set(String(st.bank), true); sgNpad.set(st.npad, true); sgPool.set(st.pool, true); sgPs.set(String(st.psize), true);
+      selLt.set(st.lt, true); sgLi.set(st.limg, true); slLr.set(st.lr, true); slMom.set(st.beta, true); cBias.set(st.useBias, true);
+    }
+    // what every version makes of the picture you have now: for the numbers in the bar and the strip of small maps
+    function measureAll() {
+      const s = curS(); sibs = null;
+      if (!s || s.E) return;
+      const clean = s.key === 'blur' ? A.makeImage('grain0', st.seed) : null;
+      sibs = s.variants.map((_, i) => A.measure(s, i, raw, clean));
+    }
+    const lossTxt = v => (!isFinite(v) || v > 1e8 ? 'huge' : v >= 1e4 || (v > 0 && v < 1e-3) ? v.toExponential(1).replace('e+', 'e').replace('-', '−') : F(v, 3));
+    function resultTxt(s, i) {
+      if (s.E) {
+        const live = learn && learn._tag === i && learn.step > 0, k = kept.find(q => q.id === 'v' + i), H = live ? learn.hist : k && k.hist;
+        return H ? `loss ${lossTxt(H[H.length - 1])}` : 'not trained';
+      }
+      const r = sibs && sibs[i]; if (!r) return '';
+      const y = r.out && r.out.flat();
+      return { edges: () => `largest ${F(r.v, 2)}`, blur: () => (dirty ? 'picture changed' : `noise ${F(r.v, 3)}`), relu: () => `${r.v} of ${r.size ** 2} > 0`, color: () => `${F(Math.min(...y), 2)} to ${F(Math.max(...y), 2)}`,
+        stride: () => `${r.size}×${r.size} = ${r.v}`, padding: () => `${r.size}×${r.size} map`, wide: () => `${r.span}×${r.span}, ${r.v} weights`, pool: () => `strongest ${F(r.v, 2)}`, shift: () => `change ${Math.round(100 * r.v)}%` }[s.key]();
+    }
+    function paintScen() { if (!scBar) return; scBar.paint(); const s = curS(); if (s) scBar.results(i => resultTxt(s, i)); }
+    // train every version from the same start and draw the curves together, in small pieces so the page stays alive
+    function compareAll() {
+      const s = curS(); if (!s || !s.E || cmpT) return;
+      runLearn.stop(); if (st.sv < 0) applyScen(s.key, 0); else newLearn();
+      kept = kept.filter(k => k.id[0] === 'k'); scBar.busy('Training…');
+      let i = 0, R = null, bad = false;
+      const go = () => {
+        if (!R) { R = learnFor(A.settings(A.scenarioSet(s, i))); bad = false; }
+        const t0 = performance.now();
+        while (R.step < s.E && !bad && performance.now() - t0 < 24) { const v = A.learnStep(R); bad = !isFinite(v) || v > 1e8; }
+        if (R.step >= s.E || bad) { keepRun(R, i, bad); R = null; i++; drawLoss(); paintScen(); }
+        if (i < s.variants.length) cmpT = setTimeout(go, 0); else { stopCompare(); insp.refresh(); }
+      };
+      cmpT = setTimeout(go, 30);
+    }
+    function buildScen() {
+      scBar = PG.scenarios(body, {
+        list: A.SCENARIOS, state: () => ({ key: st.scn, v: st.sv }), pick: applyScen, leave: leaveScen, compare: s => (s.E ? `Train every version for ${s.E} steps from the same start and draw the loss curves together` : ''), onCompare: compareAll,
+        free: ['Every setting is yours. Or pick a scenario: it sets the picture, the kernel and the shape for one idea, with three or four versions to compare.', 'You can paint on the picture in a scenario too: every version then uses your picture.'],
+        changed: 'You changed a setting. Compare with the versions above, or click one to go back to it.'
+      });
+    }
 
     function syncRail() {
       const m = st.mode, mx = st.mx, gs = mx === 'guess';
@@ -289,10 +384,13 @@
     let saveT = 0;
     const saveSoon = () => { clearTimeout(saveT); saveT = setTimeout(save, 200); };
     function save() {
-      const o = { m: st.mode, img: st.img, seed: st.seed > 1 ? st.seed : '' };
+      matchScen();
+      // a setting that moves during a run: it is no longer the run of a version
+      if (learn && st.scn) { if (!learn.step) learn._tag = st.sv; else if (learn._tag !== st.sv) learn._tag = null; }
+      const o = { m: st.mode, img: st.img, seed: st.seed > 1 ? st.seed : '', sh: st.sh || '' };
       if (st.mode === 'conv') Object.assign(o, { k: st.ker, kv: st.ker.startsWith('custom') ? st.K.flat().map(fk).join(',') : '', s: st.s, pad: st.padMode, p: st.padMode === 'custom' ? st.pc : '', d: st.d, b: st.bias || '', relu: st.relu ? 1 : '', g: img.color && st.gains.some(v => v !== 1) ? st.gains.join(',') : '' });
       if (st.mode === 'net') Object.assign(o, { bank: st.bank, np: st.npad, pool: st.pool, ps: st.psize });
-      if (st.mode === 'learn') Object.assign(o, { img: '', seed: '', lt: st.lt, lr: st.lr, mom: st.beta || '', li: st.limg });
+      if (st.mode === 'learn') Object.assign(o, { img: '', seed: '', sh: '', lt: st.lt, lr: st.lr, mom: st.beta || '', li: st.limg });
       if (mixOn()) {
         o.mx = st.mx; o.m = '';
         if (st.mx !== 'guess') o.q = st.q.join(',');
@@ -300,11 +398,14 @@
         if (st.mx === 'showdown') o.kb = st.kb;
         if (st.mx === 'guess') Object.assign(o, { gq: st.gq === 'what' ? 'what' : '', gs: st.gseed > 1 ? st.gseed : '', k: '', kv: '', s: '', pad: '', p: '', d: '', b: '', relu: '', g: '' });
       }
+      if (st.scn) { o.sn = st.scn; if (st.sv >= 0) o.sv = curS().variants[st.sv].key; }
+      paintScen();
       api.save(o);
     }
     // the modes: they all work on the Convolve view; Classic gets back the view you had
     function setMx(v) {
       stopStory(); runScan.stop(); runLearn.stop();
+      if (v !== 'classic' && curS() && (v === 'guess' || curS().set.m !== 'conv')) { stopCompare(); st.scn = null; st.sv = -1; kept = []; }   // no scenario in Guess first, and the modes need the Convolve view
       if (st.mx === 'guess' && st.guess != null) st.gseed++;   // coming back later gives a new round, not the one already answered
       if (v !== 'classic' && st.mx === 'classic') { st.view0 = st.mode; st.mode = 'conv'; segView.set('conv', true); }
       if (v === 'classic' && st.mx !== 'classic') { st.mode = st.view0 || 'conv'; segView.set(st.mode, true); }
@@ -315,8 +416,8 @@
       changed();
     }
     function setMode(v) {
-      runScan.stop(); runLearn.stop();
-      st.mode = v; insp.pin(null); buildStage(); syncRail();
+      runScan.stop(); runLearn.stop(); stopCompare();
+      st.mode = v; matchScen(); insp.pin(null); buildStage(); syncRail();
       if (v === 'learn' && !learn) newLearn();
       changed();
     }
@@ -340,6 +441,7 @@
     const chanK = () => chanOf(st.K);
     const convAll = (K, o) => (img.color ? A.conv2dMulti(img.ch, chanOf(K), o) : A.conv2d(img.ch[0], K, o));
     function compute() {
+      img = A.shiftRight(raw, st.sh);
       if (st.mode === 'conv') {
         const o = kOpts();
         if (st.mx === 'showdown') {
@@ -367,7 +469,7 @@
       // in the same place), and the replay starts its pixel over (the stages may have changed)
       if (st.mx === 'guess') { if (st.guess != null) st.gseed++; st.guess = null; }
       if (st.mx === 'story' && (st.rev >= 0 || storyT)) { stopStory(); st.rev = -1; if (insp && insp.pinned) insp.pin(null); }
-      compute(); save(); updateStrip(); metrics(); draw(); renderPanel(); insp && insp.refresh();
+      matchScen(); compute(); measureAll(); save(); updateStrip(); metrics(); draw(); renderPanel(); insp && insp.refresh();
     }
     function metrics() {
       if (st.mode === 'conv') {
@@ -380,15 +482,23 @@
       }
     }
     function scanInfo() { runScan.info(scan.on ? `pixel ${scan.filled} of ${scan.total}` : `${scan.total} pixels`); }
+    // a fresh start for the settings q (hidden kernel, images, learning rate, momentum)
+    function learnFor(q) {
+      const R = A.learnInit({ target: A.KERNELS[q.lt].k, images: q.limg, lr: q.lr, beta: q.beta, useBias: st.useBias, seed: st.lseed, n: 6, size: 14 });
+      R.hist.push(A.lossGrad(R.X, R.Y, R.W, R.b).L);
+      return R;
+    }
     function newLearn(keepRunning) {
       if (!keepRunning) runLearn.stop();
       diverged = false;
-      learn = A.learnInit({ target: A.KERNELS[st.lt].k, images: st.limg, lr: st.lr, beta: st.beta, useBias: st.useBias, seed: st.lseed, n: 6, size: 14 });
-      learn.hist.push(A.lossGrad(learn.X, learn.Y, learn.W, learn.b).L);
-      save(); learnInfo(); drawLearn(); insp && insp.refresh();
+      learn = null; save();   // save first: it finds out which version the settings are
+      learn = learnFor(st); learn._tag = st.scn ? st.sv : null;   // the version this run belongs to
+      kept = kept.filter(k => k.id[0] === 'k' || k.rk === runKey());
+      paintScen(); learnInfo(); drawLearn(); insp && insp.refresh();
     }
     function learnInfo() {
       if (!learn) return;
+      paintScen();
       let md = 0; for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) md = Math.max(md, Math.abs(learn.W[a][b] - learn.T[a][b]));
       metLearn.set(String(learn.step), F(learn.hist[learn.hist.length - 1], 3), st.reveal ? F(md, 3) : 'hidden');
       runLearn.info(`step ${learn.step}`);
@@ -402,10 +512,13 @@
     /* ---------- stage ---------- */
     let cvMain = null, strip = null, kInputs = [], offPtr = null;
     let panel = null;   // the explain panel of a mode (under the canvas)
+    let cvCmp = null, cvLoss = null, lossTools = null;   // the versions of a scenario side by side; the loss chart of Learn a kernel
+    const stageForScen = () => { if (cvCmp) cvCmp.wrap.hidden = !(curS() && !curS().E); };
     function buildStage() {
       if (offPtr) { offPtr(); offPtr = null; }
+      cvCmp = cvLoss = lossTools = null;
       L.stage.innerHTML = ''; L.stage.className = 'pg-stage cn-' + st.mode + (mixOn() ? ' cn-mx' : ''); strip = null; panel = null;
-      const labels = { conv: 'The input image with the kernel window, and the output feature map', net: 'A small convolutional network: input, two conv layers with ReLU and pooling, with every feature map', learn: 'Gradient descent learning a 3 by 3 kernel: the kernels, the loss curve and the training images' };
+      const labels = { conv: 'The input image with the kernel window, and the output feature map', net: 'A small convolutional network: input, two conv layers with ReLU and pooling, with every feature map', learn: 'Gradient descent learning a 3 by 3 kernel: the hidden kernel, the learned one and the training images' };
       const mxLabels = { showdown: 'The input image and the feature maps of kernels A and B, with where each one fires', guess: 'The input image and, after your guess, the feature map of the hidden kernel' };
       cvMain = PG.canvas(L.stage, { label: mxLabels[st.mx] || labels[st.mode], drag: st.mode !== 'learn' && st.mx !== 'guess' });
       if (mixOn()) {
@@ -417,6 +530,13 @@
         });
         offPtr = attachConv();
         return;
+      }
+      if (st.mode === 'learn') buildLoss();
+      else {   // the versions of the scenario side by side (the buttons above do the same, so it is left out of the tab order)
+        cvCmp = PG.canvas(L.stage, { label: 'The output of every version of the scenario, side by side, in one color scale', cls: 'cn-cmp', passive: true });
+        stageForScen();
+        const at = pt => { const s = curS(), w = cvCmp.el.getBoundingClientRect().width; return s ? clamp(Math.floor(pt.x / (w / s.variants.length)), 0, s.variants.length - 1) : null; };
+        PG.pointer(cvCmp.el, { click: pt => { const i = at(pt); if (i != null) applyScen(st.scn, i); }, hover: () => { cvCmp.el.style.cursor = 'pointer'; } });
       }
       if (st.mode === 'conv') {
         strip = PG.el(L.stage, 'div', 'cn-strip');
@@ -452,6 +572,7 @@
         inp.addEventListener('pointerup', end); inp.addEventListener('pointercancel', () => (down = false));
         inp.addEventListener('input', () => { const v = parseFloat(inp.value.replace('−', '-')); if (isFinite(v)) { st.K[a][b] = v; paintKernel(true); kernelEdited(); } });
         inp.addEventListener('blur', () => paintKernel());
+        inp.addEventListener('focus', () => { inp.value = fk(st.K[a][b]); });
         inp.addEventListener('focus', () => insp.pin({ kind: 'kw', id: `${a},${b}`, a, b }));
         inp.addEventListener('pointerenter', () => { insp.hover({ kind: 'kw', id: `${a},${b}`, a, b }); drawSoon(); });
         inp.addEventListener('pointerleave', () => { insp.hover(null); drawSoon(); });
@@ -462,7 +583,8 @@
       const k = st.K.length, vmax = Math.max(1e-9, ...st.K.flat().map(Math.abs));
       kInputs.forEach((inp, idx) => {
         const v = st.K[Math.floor(idx / k)][idx % k];
-        if (!(keepFocused && document.activeElement === inp)) inp.value = fk(v);
+        // a 5×5 grid has room for four characters: .06 instead of 0.0625 (the whole number shows while you edit it)
+        if (!(keepFocused && document.activeElement === inp)) { const t = fk(v); inp.value = k === 5 && t.length > 4 && document.activeElement !== inp ? v.toFixed(2).replace(/^(-?)0\./, '$1.') : t; inp.title = t; }
         inp.style.setProperty('--cbg', kcol(v, vmax));
       });
     }
@@ -509,15 +631,17 @@
         if (r < 0 || r >= N || c < 0 || c >= N) continue;
         const a = clamp(R + 0.5 - Math.hypot(r + 0.5 - fr, c + 0.5 - fc), 0, 1);
         if (a <= 0) continue;
-        img.ch.forEach(ch => { ch[r][c] = ers ? Math.min(ch[r][c], 1 - a) : Math.max(ch[r][c], a); });
+        const rc = c - st.sh; if (rc < 0) continue;   // painted into the picture before the shift
+        raw.ch.forEach(ch => { ch[r][rc] = ers ? Math.min(ch[r][rc], 1 - a) : Math.max(ch[r][rc], a); });
       }
+      dirty = true;
     }
     let lastPaint = null, paintRaf = 0;
     function strokeTo(fr, fc) {
       if (lastPaint) { const dd = Math.hypot(fr - lastPaint[0], fc - lastPaint[1]), n = Math.max(1, Math.ceil(dd / 0.4)); for (let t = 1; t <= n; t++) paintAt(lastPaint[0] + (fr - lastPaint[0]) * t / n, lastPaint[1] + (fc - lastPaint[1]) * t / n); }
       else paintAt(fr, fc);
       lastPaint = [fr, fc];
-      cancelAnimationFrame(paintRaf); paintRaf = requestAnimationFrame(() => { compute(); metrics(); draw(); renderPanel(); refreshSoon(150); });
+      cancelAnimationFrame(paintRaf); paintRaf = requestAnimationFrame(() => { compute(); measureAll(); paintScen(); metrics(); draw(); renderPanel(); refreshSoon(150); });
     }
     function endStroke() { if (lastPaint) { lastPaint = null; save(); } }
 
@@ -568,10 +692,10 @@
         drawMap(ctx, out, ox, oy, cs, (v, i, j) => (i * mw + j < filled ? divC(v, vmax, pl) : sk));
         ctx.strokeStyle = C.ink2; ctx.lineWidth = 1.2; ctx.strokeRect(ox, oy, mw * cs, mh * cs);
         // legend
-        const lx = ox, ly = Math.min(h - 14, oy + mh * cs + 16), lw2 = Math.min(140, Math.max(90, mw * cs));
+        const lx = ox, ly = Math.min(h - 18, oy + mh * cs + 14), lw2 = Math.min(170, Math.max(110, mw * cs));
         for (let t = 0; t < 40; t++) { ctx.fillStyle = css(divC(-vmax + 2 * vmax * t / 39, vmax, pl)); ctx.fillRect(lx + lw2 * t / 40, ly - 4, lw2 / 40 + 0.5, 8); }
-        PG.text(ctx, F(-vmax, 2), lx, ly + 12, { C, size: 10, color: C.ink2 });
-        PG.text(ctx, F(vmax, 2), lx + lw2, ly + 12, { C, size: 10, color: C.ink2, align: 'right' });
+        ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.strokeRect(lx, ly - 4, lw2, 8);
+        [[-vmax, 'left'], [0, 'center'], [vmax, 'right']].forEach(([v, al], q) => PG.text(ctx, F(v, v ? 2 : 0), lx + lw2 * q / 2, ly + 13, { C, size: 11, color: C.ink2, align: al, mono: true }));
       } else PG.text(ctx, 'The window does not fit.', ox, oy + 10, { C, size: 12, color: C.ink2 });
       // selection overlays
       const sel = insp && insp.active(), fo = focusOut(), k = st.K.length, d = st.d, s = st.s;
@@ -753,20 +877,117 @@
       return () => { off(); el.removeEventListener('keydown', key); };
     }
 
+    /* ---------- the versions of a scenario side by side ---------- */
+    function drawCmp() {
+      if (!cvCmp || cvCmp.wrap.hidden || !cvCmp.visible() || !sibs) return;
+      const s = curS(); if (!s) return;
+      const f = cvCmp.fit(), ctx = f.ctx, w = f.w, h = f.h, pl = pal(), C = pl.C, n = sibs.length, cw = w / n, small = cw < 150;
+      ctx.fillStyle = C.surface; ctx.fillRect(0, 0, w, h);
+      const mapsOf = r => (r.net ? r.net.stages[5].maps : [r.out]), top = Math.max(1e-9, ...sibs.map(r => Math.max(...mapsOf(r).map(A.absMax)))), vmax = s.key === 'blur' ? Math.min(1, top) : top;   // the blurs would be too pale on the scale of Sharpen
+      sibs.forEach((r, i) => {
+        const col = C[SCN_COL[i]], on = i === st.sv, x = i * cw + 4, bw = cw - 8, S = Math.max(20, Math.min(h - 12, small ? bw - 10 : bw - 96, small ? h - 48 : 1e9));
+        ctx.beginPath(); ctx.roundRect(x, 2, bw, h - 4, 8); ctx.fillStyle = on ? PG.rgba(col, 0.13) : C.surface; ctx.fill(); ctx.strokeStyle = on ? col : C.line; ctx.lineWidth = on ? 2.4 : 1.2; ctx.stroke();
+        const mx = small ? x + (bw - S) / 2 : x + 7, my = small ? 42 : (h - S) / 2, Ms = mapsOf(r), g = Ms.length > 1 ? 2 : 1, ts = (S - (g - 1) * 4) / g;
+        Ms.forEach((m, q) => {
+          const tx = mx + (q % g) * (ts + 4), ty = my + (q >> 1) * (ts + 4);
+          drawMap(ctx, m, tx, ty, ts / m.length, r.net ? v => posC(v, vmax, pl.P[q % 8], pl) : v => divC(v, vmax, pl));
+          ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.strokeRect(tx, ty, ts, ts);
+        });
+        const fit = (t, y, o, wd) => { let z = o.size; ctx.font = `700 ${z}px ${C.font}`; while (z > 11 && ctx.measureText(t).width > wd) { z -= 0.5; ctx.font = `700 ${z}px ${C.font}`; } PG.text(ctx, t, small ? x + bw / 2 : mx + S + 10, y, Object.assign({}, o, { C, size: z, align: small ? 'center' : 'left' })); };
+        const wd = small ? bw - 6 : bw - S - 24;
+        if (small) { fit(s.variants[i].name, 14, { size: 12, bold: true, color: col }, wd); fit(resultTxt(s, i), 30, { size: 11, color: C.ink2 }, wd); }
+        else {   // the name on up to three lines, then the number
+          const words = s.variants[i].name.split(' '), lines = ['']; ctx.font = `700 13px ${C.font}`;
+          words.forEach(t => { const L0 = lines[lines.length - 1], nx = L0 ? L0 + ' ' + t : t; if (L0 && ctx.measureText(nx).width > wd) lines.push(t); else lines[lines.length - 1] = nx; });
+          const y0 = h / 2 - lines.length * 8 - 4; lines.forEach((t, q) => fit(t, y0 + q * 17, { size: 13, bold: true, color: col }, wd));
+          const res = resultTxt(s, i), cut = res.indexOf(' = ') > 0 ? [res.slice(0, res.indexOf(' = ')), res.slice(res.indexOf(' = ') + 1)] : res.indexOf(' of ') > 0 ? [res.slice(0, res.indexOf(' of ')), res.slice(res.indexOf(' of ') + 1)] : res.indexOf(', ') > 0 ? res.split(', ') : [res];
+          cut.forEach((t, q) => fit(t, y0 + lines.length * 17 + 6 + q * 16, { size: 12, color: C.ink }, wd));
+        }
+      });
+    }
+
     /* ---------- Learn view ---------- */
+    // wide: the two kernels on the left, the training images on the right; narrow (a phone): the images under the kernels
     function learnGeo(w, h) {
-      const topH = Math.max(110, Math.min(h * 0.44, 260)), pad = 10;
-      const kS = Math.min((w - 4 * pad) * 0.22, topH - 44), lossX = pad * 3 + 2 * kS + 30;
-      const rows = 3, cols = 4, bTop = topH + 22, bh = h - bTop - 8, cell = Math.max(10, Math.min((bh - (rows - 1) * 8 - 18) / rows, (w - 2 * pad - 3 * 10 - 30) / cols));
-      const gx = (w - (cols * cell + 3 * 10)) / 2;
-      return { topH, pad, kS, hid: { x: pad, y: 30, s: kS }, lrn: { x: pad * 2 + kS + 14, y: 30, s: kS }, loss: { x: lossX, y: 30, w: Math.max(60, w - lossX - pad), h: topH - 46 }, cell, rows, cols, gx, gy: bTop + 18 };
+      const pad = 10, rows = 3, cols = 4, side = w >= 620;
+      if (side) {
+        const kS = Math.min((w * 0.5 - 4 * pad) / 2, h - 60), gx = pad * 3 + 2 * kS + 26, cell = Math.max(10, Math.min((h - 34 - (rows - 1) * 8) / rows, (w - gx - pad - 3 * 10) / cols)), y = 32;
+        return { side, kS, hid: { x: pad, y, s: kS }, lrn: { x: pad * 2 + kS + 4, y, s: kS }, cell, rows, cols, gx: gx + Math.max(0, (w - gx - pad - cols * cell - 30) / 2), gy: y };
+      }
+      const kS = Math.min((w - 3 * pad) / 2, 210), x0 = (w - 2 * kS - pad) / 2, top = 32 + kS + 52, cell = Math.max(10, Math.min((h - top - 8 - (rows - 1) * 8) / rows, (w - 2 * pad - 3 * 10) / cols));
+      return { side, kS, hid: { x: x0, y: 32, s: kS }, lrn: { x: x0 + kS + pad, y: 32, s: kS }, cell, rows, cols, gx: (w - (cols * cell + 30)) / 2, gy: top };
+    }
+
+    /* the loss chart: log scale, the run on now, and the curves of the versions trained before */
+    const SUP = n => String(n).replace('-', '⁻').replace(/\d/g, d => '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]);
+    const LX0 = 54, stepTicks = (hi, k) => { const raw = hi / k, p = Math.pow(10, Math.floor(Math.log10(raw))), m = Math.max(1, [1, 2, 5, 10].find(q => q * p >= raw) * p), o = []; for (let v = 0; v <= hi * 1.0001; v += m) o.push(Math.round(v)); return o; };
+    const ghosts = () => kept.filter(k => !(learn && learn.step > 0 && learn._tag != null && k.id === 'v' + learn._tag));
+    const lossSpan = () => Math.max(learn.hist.length - 1, ...ghosts().map(k => k.hist.length - 1), 10);
+    function buildLoss() {
+      cvLoss = PG.canvas(L.stage, { label: 'The loss by training step on a log scale, with the curves kept for comparison', cls: 'cn-loss' });
+      lossTools = PG.el(cvLoss.wrap, 'div', 'cn-lt');
+      lossTools.innerHTML = '<button type="button" data-l="keep" title="Keep this curve in the chart, then change a setting and train again">Keep curve</button><button type="button" data-l="clear" title="Remove the kept curves" hidden>Clear</button>';
+      lossTools.addEventListener('click', e => {
+        const b = e.target.closest('[data-l]'); if (!b) return;
+        if (b.dataset.l === 'clear') kept = [];
+        else if (learn.step > 0) { keptN++; kept = kept.filter(k => k.id[0] === 'v').concat(kept.filter(k => k.id[0] === 'k').slice(-3), [record(learn, 'k' + keptN, `${keptN}: η ${st.lr}${st.beta ? `, β ${st.beta}` : ''}, ${st.limg === 'shapes' ? 'digits' : 'noise'}`, KEEP_COL[(keptN - 1) % 4], diverged)]); }
+        paintScen(); drawLoss();
+      });
+      const at = pt => { const w = cvLoss.el.getBoundingClientRect().width, n = learn ? learn.hist.length : 0; return pt.x >= LX0 - 4 && pt.x <= w - 8 && pt.y > 44 && n ? clamp(Math.round((pt.x - LX0) / Math.max(1, w - 16 - LX0) * lossSpan()), 0, n - 1) : null; };
+      PG.pointer(cvLoss.el, {
+        click: pt => { const t = at(pt); if (t != null) { insp.toggle({ kind: 'loss', id: 't' + t, t }); drawLoss(); } },
+        hover: pt => { lossX = at(pt); insp.hover(lossX == null ? null : { kind: 'loss', id: 't' + lossX, t: lossX }); cvLoss.el.style.cursor = lossX == null ? 'default' : 'pointer'; drawSoon(); },
+        leave: () => { lossX = null; insp.hover(null); drawSoon(); }
+      });
+    }
+    function drawLoss() {
+      if (st.mode !== 'learn' || !cvLoss || !cvLoss.visible() || !learn) return;
+      const f = cvLoss.fit(), ctx = f.ctx, C = PG.col(), Hs = learn.hist, gs = ghosts(), small = f.w < 480, sel = insp && insp.active();
+      lossTools.querySelector('[data-l="clear"]').hidden = !kept.length; lossTools.querySelector('[data-l="keep"]').disabled = !learn.step;
+      ctx.fillStyle = C.surface; ctx.fillRect(0, 0, f.w, f.h);
+      const x0 = LX0, x1 = f.w - 16, y0 = 50, y1 = f.h - 32, emax = lossSpan();
+      const vals = Hs.concat(...gs.map(g => g.hist)).filter(v => isFinite(v) && v > 0), vmax = Math.max(...vals, 1e-12);
+      // whole decades; a run that blows up may leave the chart at the top (10² is far above every start)
+      const hi = clamp(Math.ceil(Math.log10(vmax) + 0.02), 1, 2), lo = Math.min(hi - 3, Math.max(-12, Math.floor(Math.log10(Math.min(...vals, 1)))));
+      const X = q => x0 + (x1 - x0) * q / emax, Y = v => y1 - (y1 - y0) * clamp((Math.log10(Math.max(v, 1e-300)) - lo) / (hi - lo), 0, 1);
+      const gap = Math.ceil((hi - lo + 1) / Math.max(4, Math.floor((y1 - y0) / 20)));
+      for (let e = lo; e <= hi; e++) { if ((hi - e) % gap) continue; const y = Y(Math.pow(10, e)); ctx.strokeStyle = PG.rgba(C.line, e === 0 ? 1 : 0.7); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke(); PG.text(ctx, e >= -2 && e <= 2 ? String(+Math.pow(10, e).toPrecision(1)) : '10' + SUP(e), x0 - 7, y, { C, size: 12, align: 'right', color: C.ink2 }); }
+      stepTicks(emax, small ? 4 : 8).forEach(t => { ctx.strokeStyle = C.ink2; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(X(t), y1); ctx.lineTo(X(t), y1 + 4); ctx.stroke(); PG.text(ctx, String(t), X(t), y1 + 13, { C, size: 11.5, align: 'center', color: C.ink2 }); });
+      ctx.strokeStyle = C.ink2; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x0, y0 - 4); ctx.lineTo(x0, y1); ctx.lineTo(x1, y1); ctx.stroke();
+      PG.text(ctx, 'steps', x1, y1 + 25, { C, size: 11.5, bold: true, align: 'right', color: C.ink2 });
+      const line = (H, col, w) => { ctx.beginPath(); let on = false; H.forEach((v, q) => { if (!isFinite(v)) return; on ? ctx.lineTo(X(q), Y(v)) : ctx.moveTo(X(q), Y(v)); on = true; }); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineJoin = 'round'; ctx.stroke(); };
+      const lcol = learn._tag != null && learn._tag >= 0 ? C[SCN_COL[learn._tag]] : C.teal;
+      ctx.save(); ctx.beginPath(); ctx.rect(x0, y0 - 4, x1 - x0 + 6, y1 - y0 + 6); ctx.clip();
+      gs.forEach(g => line(g.hist, C[g.color], 2.4));
+      if (learn.step) line(Hs, lcol, 3.2);
+      ctx.restore();
+      ctx.beginPath(); ctx.arc(X(Hs.length - 1), Y(Hs[Hs.length - 1]), 4.5, 0, 7); ctx.fillStyle = lcol; ctx.fill();
+      // names at the ends of the curves, moved apart where they would overlap
+      const tags = gs.map(g => ({ s: g.name + (g.bad ? ': blows up' : ''), H: g.hist, c: C[g.color] }));
+      if (learn.step && (gs.length || st.scn)) tags.push({ s: (st.scn && learn._tag >= 0 && learn._tag != null ? curS().variants[learn._tag].name : 'now') + (diverged ? ': blows up' : ''), H: Hs, c: lcol });
+      tags.forEach(t => { let q = t.H.length - 1; while (q > 0 && !isFinite(t.H[q])) q--; t.x = X(q); t.y = clamp(Y(t.H[q]) - 11, y0 + 6, y1 - 8); });
+      tags.sort((a, b) => b.y - a.y);
+      tags.forEach((t, k) => { if (k) t.y = Math.min(t.y, tags[k - 1].y - 15); }); for (let k = tags.length - 1, lim = y0 + 6; k >= 0; k--, lim += 15) if (tags[k].y < lim) tags[k].y = lim;
+      tags.forEach(t => { const right = t.x > x1 - 150; PG.text(ctx, t.s, right ? Math.min(t.x, x1 - 2) : t.x + 8, t.y, { C, size: 12.5, bold: true, halo: true, color: t.c, align: right ? 'right' : 'left' }); });
+      if (vmax > Math.pow(10, hi) && !tags.some(t => /blows up/.test(t.s))) PG.text(ctx, diverged ? 'blows up: lower the learning rate' : '▲\uFE0E above the chart', X(emax * 0.5), y0 + 6, { C, size: 12, bold: true, halo: true, color: C.warn });
+      if (!learn.step && !gs.length) PG.text(ctx, 'Press Play: the curve appears here', (x0 + x1) / 2, (y0 + y1) / 2, { C, size: 13.5, align: 'center', color: C.ink2 });
+      PG.text(ctx, small ? 'Loss, log scale' : 'Loss by step (log scale: one line down is ten times less)', 10, 16, { C, size: 13, bold: true });
+      PG.text(ctx, `now: step ${learn.step}, loss ${lossTxt(Hs[Hs.length - 1])}`, 10, 35, { C, size: 12.5, bold: true, color: lcol });
+      const t = sel && sel.kind === 'loss' ? Math.min(sel.t, Hs.length - 1) : null;
+      if (t != null && learn.step) {
+        const px = X(t), py = Y(Hs[t]), lft = px > (x0 + x1) / 2;
+        ctx.strokeStyle = PG.rgba(C.ink, 0.45); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(px, y0); ctx.lineTo(px, y1); ctx.stroke();
+        ctx.beginPath(); ctx.arc(px, py, 5, 0, 7); ctx.fillStyle = C.gold; ctx.fill(); ctx.strokeStyle = C.ink; ctx.stroke();
+        PG.text(ctx, `step ${t}: ${lossTxt(Hs[t])}`, px + (lft ? -9 : 9), y1 - 12, { C, size: 12.5, bold: true, halo: true, align: lft ? 'right' : 'left' });
+      }
     }
     function drawKernelBox(ctx, K, box, o, pl) {
       const C = pl.C, cs = box.s / 3, vmax = Math.max(0.3, ...learn.T.flat().map(Math.abs));
       for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) {
         const x = box.x + b * cs, y = box.y + a * cs;
-        if (o.hidden) { ctx.fillStyle = C.sunk; ctx.fillRect(x, y, cs - 2, cs - 2); PG.text(ctx, '?', x + cs / 2, y + cs / 2, { C, bold: true, size: Math.min(22, cs * 0.45), align: 'center', color: C.ink2 }); continue; }
-        ctx.fillStyle = css(divC(K[a][b], vmax, pl)); ctx.fillRect(x, y, cs - 2, cs - 2);
+        const tile = fill => { ctx.beginPath(); ctx.roundRect(x, y, cs - 3, cs - 3, Math.min(8, cs * 0.14)); ctx.fillStyle = fill; ctx.fill(); ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.stroke(); };
+        if (o.hidden) { tile(C.sunk); PG.text(ctx, '?', x + cs / 2, y + cs / 2, { C, bold: true, size: Math.min(22, cs * 0.45), align: 'center', color: C.ink2 }); continue; }
+        tile(css(divC(K[a][b], vmax, pl)));
         if (o.hist) {   // the path of this weight over the steps
           const H = learn.Ws, n = H.length, from = Math.max(0, n - 400);
           const lo = -vmax, hi = vmax, X = q => x + 3 + (cs - 8) * (q - from) / Math.max(1, n - 1 - from), Y = v => y + cs - 5 - (cs - 10) * (clamp(v, lo, hi) - lo) / (hi - lo);
@@ -789,22 +1010,11 @@
       drawKernelBox(ctx, learn.W, g.lrn, { hist: true, sel: sel && sel.kind === 'lw' ? sel : null }, pl);
       const bTxt = learn.useBias ? `bias b = ${F(learn.b, 3)}` : 'no bias';
       PG.text(ctx, bTxt, g.lrn.x, g.lrn.y + g.lrn.s + 12, { C, size: 11.5, mono: true, color: sel && sel.kind === 'lb' ? C.purple : C.ink2, bold: sel && sel.kind === 'lb' });
-      // loss curve (log scale)
-      const lb = g.loss, Hs = learn.hist, n = Hs.length;
-      PG.text(ctx, 'Loss L (log scale) by step', lb.x, 16, { C, bold: true, size: 12 });
-      ctx.fillStyle = C.sunk; ctx.fillRect(lb.x, lb.y, lb.w, lb.h);
-      const fin = Hs.filter(v => isFinite(v) && v > 0), lmax = Math.log10(Math.max(...fin, 1e-12)), lmin = Math.min(Math.log10(Math.min(...fin, 1)), lmax - 1);
-      const LX = q => lb.x + 4 + (lb.w - 8) * q / Math.max(1, n - 1), LY = v => lb.y + 4 + (lb.h - 8) * (lmax - Math.log10(Math.max(v, 1e-300))) / Math.max(1e-9, lmax - lmin);
-      for (let e = Math.ceil(lmin); e <= Math.floor(lmax); e++) { const y = LY(Math.pow(10, e)); ctx.strokeStyle = PG.rgba(C.line, 0.8); ctx.lineWidth = 0.6; ctx.beginPath(); ctx.moveTo(lb.x, y); ctx.lineTo(lb.x + lb.w, y); ctx.stroke(); PG.text(ctx, '1e' + e, lb.x + lb.w - 3, y - 6, { C, size: 9.5, align: 'right', color: C.ink2 }); }
-      ctx.strokeStyle = C.teal; ctx.lineWidth = 2; ctx.beginPath();
-      Hs.forEach((v, q) => { if (!isFinite(v)) return; const px = LX(q), py = clamp(LY(v), lb.y, lb.y + lb.h); q ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }); ctx.stroke();
-      if (sel && sel.kind === 'loss' && sel.t < n) { const px = LX(sel.t), py = clamp(LY(Hs[sel.t]), lb.y, lb.y + lb.h); ctx.beginPath(); ctx.arc(px, py, 5, 0, 7); ctx.fillStyle = C.gold; ctx.fill(); }
-      PG.text(ctx, `step ${learn.step}`, lb.x + 4, lb.y + lb.h + 10, { C, size: 10.5, color: C.ink2 });
-      if (diverged) PG.text(ctx, 'Diverged: lower the learning rate', lb.x + lb.w / 2, lb.y + lb.h / 2, { C, bold: true, size: 13, align: 'center', color: C.warn, halo: true });
+      drawLoss();
       // training images: input, target, prediction, error
-      const heads = ['Input x', 'Target y', 'Prediction ŷ', 'Error ŷ − y'], E = A.lossGrad(learn.X.slice(0, 3), learn.Y.slice(0, 3), learn.W, learn.b).E;
+      const heads = g.cell < 78 ? ['Input', 'Target', 'Prediction', 'Error'] : ['Input x', 'Target y', 'Prediction ŷ', 'Error ŷ − y'], E = A.lossGrad(learn.X.slice(0, 3), learn.Y.slice(0, 3), learn.W, learn.b).E;
       const vY = Math.max(1e-9, ...learn.Y.slice(0, 3).map(A.absMax));
-      heads.forEach((t, q) => PG.text(ctx, t, g.gx + q * (g.cell + 10) + g.cell / 2, g.gy - 9, { C, bold: true, size: 10.5, align: 'center', color: C.ink2 }));
+      heads.forEach((t, q) => PG.text(ctx, t, g.gx + q * (g.cell + 10) + g.cell / 2, g.gy - (g.side ? 16 : 10), { C, bold: true, size: 11.5, align: 'center', color: C.ink2 }));
       for (let r = 0; r < g.rows; r++) {
         const y = g.gy + r * (g.cell + 8), maps = [learn.X[r], learn.Y[r], learn.Y[r].map((row, i) => row.map((v, j) => v + E[r][i][j])), E[r]];
         maps.forEach((m, q) => {
@@ -823,8 +1033,6 @@
         const r0 = el.getBoundingClientRect(), g = learnGeo(r0.width, r0.height), k = g.lrn;
         if (pt.x >= k.x && pt.x < k.x + k.s && pt.y >= k.y && pt.y < k.y + k.s) { const a = Math.floor((pt.y - k.y) / (k.s / 3)), b = Math.floor((pt.x - k.x) / (k.s / 3)); return { kind: 'lw', id: `${a},${b}`, a, b }; }
         if (learn.useBias && pt.x >= k.x && pt.x < k.x + k.s && pt.y >= k.y + k.s && pt.y < k.y + k.s + 22) return { kind: 'lb', id: 'b' };
-        const lb = g.loss;
-        if (pt.x >= lb.x && pt.x < lb.x + lb.w && pt.y >= lb.y && pt.y < lb.y + lb.h) { const n = learn.hist.length, t = clamp(Math.round((pt.x - lb.x - 4) / Math.max(1, lb.w - 8) * (n - 1)), 0, n - 1); return { kind: 'loss', id: 't' + t, t }; }
         for (let r = 0; r < g.rows; r++) for (let q = 1; q < 4; q++) {
           const x = g.gx + q * (g.cell + 10), y = g.gy + r * (g.cell + 8), m = learn.Y[r], cs = g.cell / m.length;
           if (pt.x >= x && pt.x < x + g.cell && pt.y >= y && pt.y < y + g.cell) { const i = Math.min(m.length - 1, Math.floor((pt.y - y) / cs)), j = Math.min(m.length - 1, Math.floor((pt.x - x) / cs)); return { kind: 'lpx', id: `${r},${i},${j}`, n: r, i, j }; }
@@ -842,6 +1050,7 @@
       if (!cvMain || !cvMain.visible()) return;
       if (st.mx === 'showdown') drawShow(); else if (st.mx === 'guess') drawGuess();
       else if (st.mode === 'conv') drawConv(); else if (st.mode === 'net') drawNet(); else drawLearn();
+      drawCmp();
     }
     let dsoon = 0;
     const drawSoon = () => { cancelAnimationFrame(dsoon); dsoon = requestAnimationFrame(draw); };
@@ -1468,7 +1677,7 @@
     });
 
     /* ---------- start ---------- */
-    buildStage(); syncRail();
+    buildScen(); buildStage(); syncRail();
     if (st.mode === 'learn') newLearn();
     changed();
     const offR = PG.onResize(L.stage, () => draw()), offT = PG.onTheme(() => { paintKernel(); draw(); renderPanel(); insp.refresh(); });
@@ -1481,9 +1690,10 @@
     const dDrop = e => { if (!isFile(e) || st.mode === 'learn') return; e.preventDefault(); dragN = 0; L.stage.classList.remove('cn-drop'); const f = e.dataTransfer.files[0]; if (f) loadFile(f); };
     L.stage.addEventListener('dragenter', dEnter); L.stage.addEventListener('dragover', dOver); L.stage.addEventListener('dragleave', dLeave); L.stage.addEventListener('drop', dDrop);
     api.about(`<h2>How to use this lab</h2>
-<ul><li><b>Convolve.</b> Paint on the 28×28 input with the brush (or pick a picture), choose a kernel, and set the stride, padding and dilation. The output updates as you paint. Hover or click any output pixel: the purple window shows the pixels it reads, and the Inspector lists every product in its sum. Drag the kernel numbers under the picture up or down to change them, or click one and type. Play slides the window across the image.</li>
+<ul><li><b>Scenarios.</b> The bar above the lab holds ten ready-made cases, such as edges, noise, padding or a shifted picture. Each has two to four versions; a strip under the picture shows their results side by side, on one color scale. In "Learning a kernel", "Compare all" trains every version and draws the loss curves in one chart. "Tutorial" opens the lesson behind a case. Change anything you like: "Free play" is the lab without a scenario.</li>
+<li><b>Convolve.</b> Paint on the 28×28 input with the brush (or pick a picture), choose a kernel, and set the stride, padding and dilation. The output updates as you paint. Hover or click any output pixel: the purple window shows the pixels it reads, and the Inspector lists every product in its sum. Drag the kernel numbers under the picture up or down to change them, or click one and type. Play slides the window across the image.</li>
 <li><b>CNN pipeline.</b> The same picture goes through a small convolutional neural network (CNN): six detectors (four edge directions, a spot detector and a blur), a rectified linear unit (ReLU), pooling, a second convolution layer and pooling again. The shape of every stage is printed under it. Click a pixel in any map: its receptive field lights up on every earlier map, and the Inspector shows the sum, the ReLU or the pooling window behind it.</li>
-<li><b>Learn a kernel.</b> A kernel is hidden; the lab sees only images and their filtered versions, and trains a 3×3 kernel by gradient descent until it reproduces them. Click a learned weight for its gradient, computed term by term and checked against a finite difference.</li>
+<li><b>Learn a kernel.</b> A kernel is hidden; the lab sees only images and their filtered versions, and trains a 3×3 kernel by gradient descent until it reproduces them. Click a learned weight for its gradient, computed term by term and checked against a finite difference. The loss chart has a log scale; "Keep curve" leaves a run in the chart so you can compare it with the next one.</li>
 <li><b>Modes.</b> The tabs above the lab pick a mode; "Classic" is the lab with its three views. The other modes work on one output pixel of the Convolve view (click or drag on the output map to choose it): <i>Inside a pixel</i> draws its block diagram, from the input patch times the kernel to the products, their sum, the bias, the ReLU and an optional 2×2 pooling, with the real numbers and a chart of the products adding up to the output. <i>Step by step</i> replays that computation one stage at a time and then slides the window to the next pixel. <i>Showdown</i> runs two kernels on the same picture, shows where each one fires, and explains their difference at your pixel as one convolution with the difference kernel. <i>Guess first</i> shows a kernel without its name: pick the feature map it makes, or what it finds, then see the answer and keep score. Click any box, number or bar for its math in the Inspector.</li>
 <li><b>Your image.</b> "Your image…" (or dropping a picture file on the lab) loads any photo or drawing. The browser takes its middle square and shrinks it to 28×28 by averaging blocks of pixels; it stays in color when its colors differ, and turns gray otherwise. "Invert" swaps dark and light. The picture is read in your browser, never uploaded, and kept only in this browser (not in the link).</li></ul>
 <h2>Things to try</h2>
@@ -1492,7 +1702,9 @@
 <li>Set a 5×5 box blur, stride 2, dilation 2 and "same" padding. Predict the output size with the formula before looking at the canvas.</li>
 <li>Color scene with the outline kernel: set the gain on red to 1 and green and blue to 0, then try −1 on blue. Which shapes remain?</li>
 <li>In the pipeline, click a pixel of the last map with 2×2 pooling, then switch to 3×3 pooling. How much bigger does the receptive field get, and why does pooling grow it faster than another conv layer?</li>
-<li>Learn Sobel x on random noise, then on digits and letters with the same learning rate. Why are the smooth images slower? Raise η to 0.6 on the digits and watch the loss.</li>
+<li>Scenario "Learning a kernel", Compare all: why are the digits so much slower than the noise, and what does momentum change? Raise η from 0.25 in small steps and find the value where the loss starts to grow.</li>
+<li>Scenario "Blur and sharpen": predict from the weights how much noise a Gaussian 3×3 blur leaves, then choose it and compare the map with the box blur.</li>
+<li>Scenario "A shifted picture": move the slider from 0 to 6 pixels. For which shifts are the last maps an exact copy of the old ones, only moved?</li>
 <li>Paint a single dot on a blank image and apply each kernel: the output is the kernel itself, mirrored. That mirror is the one difference between cross-correlation and convolution.</li></ul>
 <p>The convolutions, pooling, receptive fields and gradients are written from scratch for this page and checked against SciPy and NumPy (stride, padding, dilation, multi-channel sums, pooling windows, receptive fields by perturbation, and the gradient by finite differences).</p>
 <h2>What is simplified</h2>
@@ -1506,7 +1718,7 @@
 <li>I. Goodfellow, Y. Bengio and A. Courville, <a href="https://www.deeplearningbook.org/" target="_blank" rel="noopener">Deep Learning</a>, MIT Press, 2016. Chapter 9.</li></ul>`);
     return {
       destroy() {
-        runScan.stop(); runLearn.stop(); stopStory(); offR(); offT(); insp.destroy(); if (offPtr) offPtr(); modeBar.destroy();
+        runScan.stop(); runLearn.stop(); stopStory(); stopCompare(); if (scBar) scBar.remove(); offR(); offT(); insp.destroy(); if (offPtr) offPtr(); modeBar.destroy();
         L.stage.removeEventListener('dragenter', dEnter); L.stage.removeEventListener('dragover', dOver); L.stage.removeEventListener('dragleave', dLeave); L.stage.removeEventListener('drop', dDrop);
         cancelAnimationFrame(dsoon); cancelAnimationFrame(paintRaf); clearTimeout(rT); clearTimeout(saveT);
       }
