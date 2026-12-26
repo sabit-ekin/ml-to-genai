@@ -2303,11 +2303,12 @@
     // What every section has is said once, above the table. A part with nothing to open yet is left out. Progress is in the right column.
     const PCOL = ['--p-teal', '--p-blue', '--p-purple', '--p-orange', '--p-gold'];
     const partRow = (p, pi) => `<tr class="part" style="--pc:var(${PCOL[pi % PCOL.length]})"><th colspan="2" scope="rowgroup"><span class="ph"><span>${esc(p.title)}</span><a class="mrev practonly" href="#review-${pi + 1}" title="Mixed practice from every section of this part" aria-label="Mixed review: ${esc(p.title)}">Mixed review</a></span></th></tr>`;
+    const FLASK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6L4.500 18.500A1.700 1.700 0 0 0 6 21h12a1.700 1.700 0 0 0 1.500-2.500L14 9V3M7.500 15h9"/></svg>';
     const schedRow = (x, pi) => {
       const nr = x.readySecs.length, total = (x.sections || []).length;
       const chips = nr ? `<span class="chip">${nr < total ? nr + ' of ' + total : nr} section${total === 1 ? '' : 's'}</span>${x.review || x.selfStudy ? '<span class="chip">self-study</span>' : ''}` : '<span class="chip soon">Coming soon</span>';
-      const labs = nr && x.labs ? `<ul class="labs" aria-label="Labs for chapter ${x.n}">${Object.entries(x.labs).map(([slug, t]) => `<li><a href="#play-${esc(slug)}">${esc(t)}</a></li>`).join('')}</ul>` : '';
-      return `<tr style="--pc:var(${PCOL[pi % PCOL.length]})"${nr ? '' : ' class="soon"'}><td class="tt">${x.n ? `<span class="cn">${x.n}</span>` : ''}${nr ? `<a href="#lecture-${x.n}">${esc(x.title)}</a>` : esc(x.title)}${x.topics ? `<div class="topics">${esc(x.topics)}</div>` : ''}</td><td class="mat"><div class="chips">${chips}</div>${labs}</td></tr>`;
+      const labs = nr && x.labs ? `<ul class="labs" aria-label="Labs for chapter ${x.n}">${Object.entries(x.labs).map(([slug, t]) => `<li><a href="#play-${esc(slug)}">${FLASK}<span>${esc(t)}</span></a></li>`).join('')}</ul>` : '';
+      return `<tr style="--pc:var(${PCOL[pi % PCOL.length]});--ps:var(${PCOL[pi % PCOL.length]}-soft)"${nr ? '' : ' class="soon"'}><td class="tt">${x.n ? `<span class="cn">${x.n}</span>` : ''}${nr ? `<a href="#lecture-${x.n}">${esc(x.title)}</a>` : esc(x.title)}${x.topics ? `<div class="topics">${esc(x.topics)}</div>` : ''}</td><td class="mat"><div class="chips">${chips}</div>${labs}</td></tr>`;
     };
     $('schedBody').innerHTML = PLAN.parts.map((p, pi) => {
       const chs = p.chapters.map(k => chByN(k)).filter(Boolean);

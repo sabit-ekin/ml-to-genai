@@ -149,7 +149,7 @@ table.sched { width: 100%; border-collapse: collapse; min-width: 620px; }
 .sched td.n { font: 600 13px var(--mono); color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .sched td.tt { font-weight: 700; }
 .sched td.tt a { color: var(--ink); text-decoration: none; }
-.sched td.tt a:hover { color: var(--maroon-ink); text-decoration: underline; }
+.sched td.tt a:hover { color: color-mix(in srgb, var(--pc, var(--maroon-ink)) var(--txk), #000); text-decoration: underline; }
 .sched tr.now { background: var(--maroon-soft); }
 .sched tr.now td.n { color: var(--maroon-ink); }
 .st { font: 700 12px var(--ui); white-space: nowrap; color: var(--ink-2); }
@@ -1336,10 +1336,13 @@ html.printing :is(.hid-line, .hid-btn) { display: none !important; }
 .sched .mrev { font: 600 11.5px/1.6 var(--ui); letter-spacing: 0; text-transform: none; color: inherit; text-decoration: none; border: 1px solid currentColor; border-radius: 999px; padding: 0 .8em; white-space: nowrap; }
 .sched .mrev:hover { background: var(--surface); color: color-mix(in srgb, var(--pc), #000 var(--band-dk)); }
 .sched td.mat { width: 15.5em; }
-.sched .labs { list-style: none; margin: 7px 0 0; padding: 0; display: grid; gap: 3px; font: 600 12.5px/1.4 var(--ui); }
-.sched .labs a { color: color-mix(in srgb, var(--pc, var(--maroon-ink)) var(--txk), #000); text-decoration: none; }
-.sched .labs a:hover { text-decoration: underline; }
-@media (max-width: 640px) { .sched td.mat { width: auto; } .sched .labs { display: flex; flex-wrap: wrap; gap: 4px 16px; } .sched .labs a { display: inline-block; padding: 3px 0; } }
+.sched .labs { list-style: none; margin: 7px 0 0; padding: 0; display: grid; gap: 3px; font: 400 12.5px/1.4 var(--ui); }
+/* the chapter title leads its row: labs are quiet gray links with a flask in the part color, and take that color on hover */
+.sched td.mat .chip:not(.soon) { background: var(--ps, var(--sunk)); color: color-mix(in srgb, var(--pc, var(--ink-2)) var(--txk), #000); }
+.sched .labs a { display: inline-flex; gap: 5px; color: var(--ink-2); text-decoration: none; }
+.sched .labs svg { flex: none; width: 13px; height: 13px; margin-top: .17em; fill: none; stroke: var(--pc, currentColor); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sched .labs a:hover { color: color-mix(in srgb, var(--pc, var(--maroon-ink)) var(--txk), #000); text-decoration: underline; }
+@media (max-width: 640px) { .sched td.mat { width: auto; } .sched .labs { display: flex; flex-wrap: wrap; gap: 4px 16px; } .sched .labs a { padding: 3px 0; } }
 .sched .topics { font: 400 12.5px/1.4 var(--ui); color: var(--ink-2); margin-top: 2px; }
 .sched tr.exam td { background: var(--warn-soft); }
 .res.books li { display: block; font-size: 13.5px; line-height: 1.4; }
