@@ -531,7 +531,7 @@
         const parts = [['noise', 'noise', 'slate'], ['bias2', 'bias²', 'gold'], ['var', 'variance', 'purple']], mx = Math.max(...R.map(q => q.bv.noise + q.bv.bias2 + q.bv.var)), X_ = u => l + u / mx * (r - l - 40), bh = Math.min(26, rh * 0.5);
         let lx = 10; parts.forEach(([, t, c]) => { ctx.fillStyle = C[c]; ctx.beginPath(); ctx.roundRect(lx, 9, 10, 10, 3); ctx.fill(); PG.text(ctx, t, lx + 14, 14, { C, size: 11, bold: true }); lx += 24 + t.length * 7; });
         R.forEach((q, i) => { let a = 0; parts.forEach(([k, , c]) => { ctx.fillStyle = C[c]; ctx.fillRect(X_(a), yOf(i) - bh / 2, X_(a + q.bv[k]) - X_(a), bh); a += q.bv[k]; }); PG.text(ctx, F(a, 3), X_(a) + 6, yOf(i), { C, size: 11.5, bold: true }); });
-        PG.text(ctx, 'expected squared error, average over x', (l + r) / 2, h - 13, { C, size: 10.5, align: 'center', color: C.ink2 }); return;
+        PG.text(ctx, ['expected squared error, average over x', 'expected squared error'], (l + r) / 2, h - 13, { C, size: 10.5, align: 'center', color: C.ink2 }); return;
       }
       const L10 = u => Math.log10(Math.min(1000, Math.max(1e-4, u))), vals = [].concat(...R.map(q => [q.train, q.test])).filter(isFinite), lo = Math.floor(Math.min(...vals.map(L10)) * 2) / 2, hi = Math.max(lo + 1, Math.ceil(Math.max(...vals.map(L10)) * 2 + 0.4) / 2), X_ = u => l + 14 + (L10(u) - lo) / (hi - lo) * (r - l - 24);
       for (let t = Math.ceil(lo); t <= hi; t++) { const px = X_(10 ** t); ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(px, top); ctx.lineTo(px, bot); ctx.stroke(); PG.text(ctx, t >= 0 ? String(10 ** t) : (10 ** t).toFixed(-t), px, bot + 7, { C, size: 10, align: 'center', color: C.ink2 }); }
@@ -770,7 +770,8 @@
           const y0 = h / 2; panel.pv = { bars: true, bw, k };
           ctx.strokeStyle = C.ink2; ctx.beginPath(); ctx.moveTo(10, y0); ctx.lineTo(w - 10, y0); ctx.stroke();
           mA.beta.forEach((b, j) => { const hh = (h / 2 - 26) * b / mx; ctx.fillStyle = PG.rgba(C.P[(j + 2) % 8], j === sj ? 1 : 0.8); ctx.fillRect(15 + j * bw + bw * 0.15, Math.min(y0, y0 - hh), bw * 0.7, Math.abs(hh)); PG.text(ctx, mA.names[j], 15 + j * bw + bw / 2, b >= 0 ? y0 + 10 : y0 - 10, { C, size: 10, align: 'center', color: C.ink2 }); });
-          PG.text(ctx, `Standardized coefficients of ${A.METHODS[mA.method].name.toLowerCase()} (click a bar)${w < 560 ? '' : '. Pick ridge, lasso or elastic net to see a path.'}`, 10, 13, { C, size: 11, halo: true, color: C.ink2 });
+          const cf = `tandardized coefficients of ${A.METHODS[mA.method].name.toLowerCase()}`;
+          PG.text(ctx, [`S${cf} (click a bar). Pick ridge, lasso or elastic net to see a path.`, `S${cf} (click a bar)`, `S${cf}`], 10, 13, { C, size: 11, halo: true, color: C.ink2 });
           return;
         }
         return msg(mA.kind === 'knn' ? 'k-NN has no coefficients: it keeps the data and averages neighbors.' : 'A tree has no coefficients: it splits the x axis and predicts a mean per piece.');
@@ -804,7 +805,7 @@
         const cur = rows.findIndex(r => r.v === st.hp.A[cx.spec.key]);
         if (cur >= 0) { ctx.fillStyle = PG.rgba(C.blue, 0.1); ctx.fillRect(v.X(cur - 0.5), 0, v.X(1) - v.X(0), h); }
         const sel = insp.active(); if (sel && sel.kind === 'cx') { const t = rows.findIndex(r => r.v === sel.id); if (t >= 0) { ctx.strokeStyle = C.ink; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(v.X(t), 0); ctx.lineTo(v.X(t), h); ctx.stroke(); } }
-        const line = (key, col, lab, i) => { ctx.beginPath(); let on = false; rows.forEach((r, t) => { const val = r[key]; if (!(val > 0)) { on = false; return; } const py = v.Y(Math.min(hi + 0.15, Math.log10(val))); on ? ctx.lineTo(v.X(t), py) : ctx.moveTo(v.X(t), py); on = true; }); ctx.strokeStyle = col; ctx.lineWidth = 2.4; ctx.stroke(); rows.forEach((r, t) => { if (r[key] > 0) { ctx.beginPath(); ctx.arc(v.X(t), v.Y(Math.min(hi + 0.15, Math.log10(r[key]))), 2.6, 0, 7); ctx.fillStyle = col; ctx.fill(); } }); PG.text(ctx, lab, 10 + i * 110, 13, { C, size: 11, bold: true, halo: true, color: col }); };
+        const line = (key, col, lab, i) => { ctx.beginPath(); let on = false; rows.forEach((r, t) => { const val = r[key]; if (!(val > 0)) { on = false; return; } const py = v.Y(Math.min(hi + 0.15, Math.log10(val))); on ? ctx.lineTo(v.X(t), py) : ctx.moveTo(v.X(t), py); on = true; }); ctx.strokeStyle = col; ctx.lineWidth = 2.4; ctx.stroke(); rows.forEach((r, t) => { if (r[key] > 0) { ctx.beginPath(); ctx.arc(v.X(t), v.Y(Math.min(hi + 0.15, Math.log10(r[key]))), 2.6, 0, 7); ctx.fillStyle = col; ctx.fill(); } }); PG.text(ctx, lab, 10 + i * Math.min(110, (w - 92) / 2), 13, { C, size: 11, bold: true, halo: true, color: col }); };
         line('train', C.blue, '● training', 0); line('cv', C.purple, '● 5-fold CV', 1); if (!ext) line('test', C.green, '● fresh test', 2);
         if (cmp && VER) VER.forEach((q, i) => { const hq = A.hpOf(q.o), t = rows.findIndex(r => r.v === hq[cx.spec.key]); if (t >= 0 && hq.method === st.hp.A.method && rows[t].test > 0) badge(ctx, i, v.X(t), v.Y(Math.min(hi + 0.1, Math.log10(rows[t].test))), C); });
         PG.text(ctx, `MSE (log scale) against ${cx.spec.label}${cx.spec.key === 'k' ? (w < 600 ? '' : ' (smaller k = more flexible, to the right)') : ''} · click to use`, w - 8, h - 22, { C, size: 10.5, align: 'right', halo: true, color: C.ink2 });

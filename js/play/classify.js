@@ -210,7 +210,7 @@
         + '.cl-gwrap{position:relative}.cl-ghide{visibility:hidden}.cl-gwrap .cl-guess{position:absolute;inset:0 0 auto 0}.cl-guess{text-align:center;padding:1.2em .5em}.cl-guess .btn{font-size:1em;padding:.5em 1.4em;margin:.3em;border:2px solid var(--c);color:var(--c);background:var(--surface)}.cl-guess .btn:hover{background:color-mix(in srgb,var(--c) 12%,var(--surface))}'
         + '.cl-empty{color:var(--ink-2);padding:2em 1em;text-align:center}'
         + '@media (max-width:760px){.pg-stage.cl-mixs{grid-template-rows:84vw auto}.pg-stage.cl-mixs .pg-cv{min-height:0}}'
-        + '.pg-stage.cl-scn{grid-template-rows:minmax(0,1fr) auto}.cl-strip{display:flex;gap:.6em;min-width:0}.cl-vb{flex:0 0 auto;width:10.4em;display:flex;flex-direction:column;gap:.3em;padding:.35em .35em .4em;border:1.5px solid var(--line);border-bottom:4px solid var(--c);border-radius:8px;background:var(--surface);color:var(--ink);font:600 .8em/1.2 var(--ui);text-align:left;cursor:pointer}.cl-vb:hover{border-color:var(--c)}.cl-vb[aria-pressed="true"]{border-color:var(--c);box-shadow:0 0 0 1.5px var(--c)}.cl-vb .pg-cv{width:100%;aspect-ratio:1;min-height:0!important;border-radius:5px}.cl-vb span{display:block}.cl-vb span b{display:inline-grid;place-items:center;width:1.5em;height:1.5em;border-radius:50%;background:var(--c);color:var(--surface);font-size:.95em}.cl-ch{flex:1 1 0;min-width:0}@media (max-width:760px){.cl-strip{flex-wrap:wrap}.cl-vb{flex:1 1 0;width:0}.pg-stage .cl-strip .cl-ch{flex:1 1 100%;min-height:15em}}'
+        + '.pg-stage.cl-scn{grid-template-rows:minmax(0,1fr) auto}.cl-strip{display:flex;gap:.6em;min-width:0}.cl-vb{flex:0 0 auto;width:10.4em;display:flex;flex-direction:column;gap:.3em;padding:.35em .35em .4em;border:1.5px solid var(--line);border-bottom:4px solid var(--c);border-radius:8px;background:var(--surface);color:var(--ink);font:600 .8em/1.2 var(--ui);text-align:left;cursor:pointer}.cl-vb:hover{border-color:var(--c)}.cl-vb[aria-pressed="true"]{border-color:var(--c);box-shadow:0 0 0 1.5px var(--c)}.cl-vb .pg-cv{width:100%;aspect-ratio:1;min-height:0!important;border-radius:5px}.cl-vb span{display:block}.cl-vb span b{display:inline-grid;place-items:center;width:1.5em;height:1.5em;border-radius:50%;background:var(--c);color:var(--surface);font-size:.95em}.cl-strip .cl-ch{flex:1 0 15.5em;min-width:0;min-height:10em}.cl-vb{flex-shrink:1;min-width:0;justify-content:center}@media (max-width:760px){.cl-strip{flex-wrap:wrap}.cl-vb{flex:1 1 0;width:0}.pg-stage .cl-strip .cl-ch{flex:1 1 100%;min-height:15em}}'
         + PG.clviews.CSS;
       document.head.appendChild(s);
     }
@@ -315,8 +315,9 @@
       const u = log ? Math.log : x => x, X_ = x => b.l + 8 + (u(x) - u(xs[0])) / (u(xs[xs.length - 1]) - u(xs[0])) * (b.r - b.l - 16);
       const line = (g, col, dash, lw) => { ctx.beginPath(); sweep.forEach((r, i) => ctx[i ? 'lineTo' : 'moveTo'](X_(r.x), b.Y(g(r)))); ctx.setLineDash(dash); ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.stroke(); ctx.setLineDash([]); };
       line(T_, C.ink2, [5, 4], 2); line(V_, C.ink, [], 2.6);
-      let lx = b.l; const leg = (t, col, dash, lw) => { ctx.setLineDash(dash); ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(lx, 14); ctx.lineTo(lx + 20, 14); ctx.stroke(); ctx.setLineDash([]); PG.text(ctx, t, lx + 25, 14, { C, size: 11 }); ctx.font = `600 11px ${C.font}`; lx += 37 + ctx.measureText(t).width; };
-      leg((loss ? 'log loss, ' : '') + 'training', C.ink2, [5, 4], 2); leg('new points', C.ink, [], 2.6);
+      const t1 = (loss ? 'log loss, ' : '') + 'training'; ctx.font = `600 11px ${C.font}`;
+      let lx = b.l + 62 + ctx.measureText(t1 + 'new points').width < w - 4 ? b.l : 8; const leg = (t, col, dash, lw) => { ctx.setLineDash(dash); ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(lx, 14); ctx.lineTo(lx + 20, 14); ctx.stroke(); ctx.setLineDash([]); PG.text(ctx, t, lx + 25, 14, { C, size: 11 }); ctx.font = `600 11px ${C.font}`; lx += 37 + ctx.measureText(t).width; };
+      leg(t1, C.ink2, [5, 4], 2); leg('new points', C.ink, [], 2.6);
       PG.text(ctx, name, (b.l + b.r) / 2, h - 9, { C, size: 11.5, bold: true, align: 'center' });
       const onCurve = q => q.o.m === s.set.m, used = [];
       VER.forEach((q, i) => {   // a version of another method has no place on this axis: a level line
@@ -342,7 +343,9 @@
         L_.forEach(([v, i, a], j) => { const x = cx + (j - L_.length / 2) * bw + 1.5, y = b.Y(v), col = C[PG.SCN_COL[i]]; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, bw - 3, b.b - y, [4, 4, 0, 0]) : ctx.rect(x, y, bw - 3, b.b - y); ctx.fillStyle = PG.rgba(col, a); ctx.fill(); if (a < 1) { ctx.strokeStyle = col; ctx.lineWidth = 1.4; ctx.stroke(); } PG.text(ctx, pct(v), x + (bw - 3) / 2, y - 8, { C, size: 11, bold: a === 1, align: 'center', halo: true }); });
         if (rare) PG.text(ctx, t, cx, h - 22, { C, size: 11.5, bold: true, align: 'center' }); else badge(ctx, g, cx, h - 22, C);
       });
-      PG.text(ctx, rare ? 'Right on 1,000 new points, by version' : 'Right: training (pale), new points (full)', b.l, 11, { C, size: 11 });
+      const cap = rare ? ['Right on 1,000 new points, by version', 'Right on 1,000 new points', 'Right on new points'] : ['Right: training (pale), new points (full)', 'Right: training (pale), new (full)'];
+      ctx.font = `600 11px ${C.font}`; const cx0 = b.l + ctx.measureText(cap[0]).width + (rare ? 50 : 4) < w ? b.l : 8;   // a narrow chart: from the left edge
+      PG.text(ctx, cap, cx0, 11, { C, size: 11, max: w - cx0 - (rare ? 50 : 0) });
       if (rare) R.forEach((_, i) => badge(ctx, i, b.r - 34 + 22 * i, 12, C));
     }
 

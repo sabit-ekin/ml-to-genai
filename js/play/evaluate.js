@@ -558,7 +558,9 @@
         line(ctx, [[X(q.x) - 4, Y(q.avg)], [X(q.x) - 4, Y(q.truth)]], C.rose, 4);
       });
       PG.marker(ctx, X(q.x), Y(q.avg), 4.5, 0, C.gold, C.ink, 1.3); PG.marker(ctx, X(q.x), Y(q.truth), 4.2, 1, C.surface, C.ink, 1.6);
-      const ly = S.b.b - 10; let lx = S.b.l + 8; [[C.gold, 'average', []], [C.ink, 'truth', [5, 3]], [C.purple, '±1 SD', []], [C.rose, 'gap', []]].forEach(([col, t, d]) => { line(ctx, [[lx, ly], [lx + 14, ly]], col, 3, d); PG.text(ctx, t, lx + 19, ly, { C, size: 11, halo: true, color: C.ink2 }); lx += 28 + measure(ctx, C, t, 11); });
+      const ly = S.b.b - 10, keys = [[C.gold, 'average', []], [C.ink, 'truth', [5, 3]], [C.purple, '±1 SD', []], [C.rose, 'gap', []]]; const long = keys.reduce((s, [, t]) => s + 19 + measure(ctx, C, t, 11), 0);
+      let lx = Math.max(S.b.l + 1, Math.min(S.b.l + 8, S.w - 14 - long)); const gapL = Math.max(3, Math.min(9, (S.w - 5 - lx - long) / 3));   // closer together where the chart is narrow
+      keys.forEach(([col, t, d]) => { line(ctx, [[lx, ly], [lx + 14, ly]], col, 3, d); PG.text(ctx, t, lx + 19, ly, { C, size: 11, halo: true, color: C.ink2 }); lx += 19 + gapL + measure(ctx, C, t, 11); });
       S.c.map = { X, Y };
       S.c.el.setAttribute('aria-label', `${BV.K} fitted polynomials of degree ${st.deg}, their average and the true curve. At x = ${F(q.x, 2)} the average is ${F(q.avg, 3)} and the truth ${F(q.truth, 3)}. Arrow keys move x.`);
     }

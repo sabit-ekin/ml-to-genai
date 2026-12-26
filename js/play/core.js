@@ -244,10 +244,19 @@
     if (fill) { ctx.fillStyle = fill; ctx.fill(); }
     if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 1.4; ctx.stroke(); }
   };
+  // s: one wording, or a list of them with the fullest first. The first that fits the room is drawn: o.max px, or what the picture has left
+  // o.inside: a label at the edge moves in until it shows whole. o.flip: a label o.flip px right of a point goes to its left when there is no room
   PG.text = (ctx, s, x, y, o) => {
-    o = o || {}; const C = o.C || PG.col();
+    o = o || {}; const C = o.C || PG.col(); let al = o.align || 'left';
     ctx.font = `${o.bold ? 700 : 600} ${Math.max(10.5, o.size || 12)}px ${o.mono ? C.mono : C.font}`;   // never smaller than 10.5 px
-    ctx.textAlign = o.align || 'left'; ctx.textBaseline = o.base || 'middle';
+    if (Array.isArray(s) || o.inside || o.flip) {
+      const W = ctx.canvas.width / (ctx.getTransform().a || 1), wide = t => ctx.measureText(t).width;
+      if (Array.isArray(s)) { const room = o.max || (al === 'left' ? W - x : al === 'right' ? x : 2 * Math.min(x, W - x)) - 4; s = s.find(t => wide(t) <= room) || s[s.length - 1]; }
+      const w = wide(s);
+      if (o.flip && x + w > W - 3 && x - 2 * o.flip - w > 3) { al = 'right'; x -= 2 * o.flip; }
+      if (o.inside) { const l = al === 'left' ? 0 : al === 'right' ? w : w / 2; x = Math.max(3 + l, Math.min(W - 3 - w + l, x)); }
+    }
+    ctx.textAlign = al; ctx.textBaseline = o.base || 'middle';
     if (o.halo) { ctx.lineWidth = 3.5; ctx.strokeStyle = PG.rgba(C.surface, 0.9); ctx.strokeText(s, x, y); }
     ctx.fillStyle = o.color || C.ink; ctx.fillText(s, x, y);
   };

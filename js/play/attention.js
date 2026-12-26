@@ -365,8 +365,9 @@
         hits.seq.push(Object.assign({ sel: { kind: 'tok', id: 't' + i, i }, edit: i }, r));
         // prediction: label, probability and a bar per output class
         const col = !sc ? C.ink2 : ok ? C.green : C.rose;
-        PG.text(ctx, outL[k], cx - 2, yPred + 9, { C, mono: true, bold: true, size: 14, align: 'right', color: col });
-        PG.text(ctx, pct(p[k]), cx + 2, yPred + 9, { C, size: 11, color: C.ink2 });
+        ctx.font = `600 11px ${C.font}`; const mid = Math.min(cx, x0 + colW - 5 - ctx.measureText(pct(p[k])).width);   // a wide 99.9% moves the pair left in a narrow column
+        PG.text(ctx, outL[k], mid - 2, yPred + 9, { C, mono: true, bold: true, size: 14, align: 'right', color: col });
+        PG.text(ctx, pct(p[k]), mid + 2, yPred + 9, { C, size: 11, color: C.ink2 });
         const bx = x0 + 5, bw = (colW - 10) / p.length, by = yPred + 20, bh = hPred - 22;
         ctx.fillStyle = C.sunk; ctx.fillRect(bx, by, colW - 10, bh);
         p.forEach((q, cc) => {
@@ -547,7 +548,7 @@
           ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(p.x0, Y(v)); ctx.lineTo(p.x1, Y(v)); ctx.stroke();
           if (!k || v * 2 % 1 === 0) PG.text(ctx, k ? 100 * v + '%' : String(+v.toFixed(2)), p.x0 - 4, Y(v), { C, size: 11, align: 'right', color: C.ink2 });
         });
-        for (let s = 0; s <= sMax; s += xStep) { ctx.beginPath(); ctx.moveTo(X(s), y1); ctx.lineTo(X(s), y1 + 4); ctx.stroke(); PG.text(ctx, String(s), X(s), y1 + 11, { C, size: 11, align: 'center', color: C.ink2 }); }
+        for (let s = 0; s <= sMax; s += xStep) { ctx.beginPath(); ctx.moveTo(X(s), y1); ctx.lineTo(X(s), y1 + 4); ctx.stroke(); PG.text(ctx, String(s), X(s), y1 + 11, { C, size: 11, align: 'center', color: C.ink2, inside: true }); }
         PG.text(ctx, 'training step', (p.x0 + p.x1) / 2, y1 + 24, { C, size: 11, align: 'center', color: C.ink2 });
         if (!k) {
           ctx.setLineDash([5, 4]); ctx.strokeStyle = C.slate; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(p.x0, Y(chance)); ctx.lineTo(p.x1, Y(chance)); ctx.stroke(); ctx.setLineDash([]);

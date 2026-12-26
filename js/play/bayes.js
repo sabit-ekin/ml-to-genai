@@ -1094,7 +1094,7 @@
           const rb = v.X(x1) + 6, rw = w - rb - 6, mxy = Math.min((few ? 1.6 : 3) * Math.max(...marg[1].d), Math.max(1.2 * Math.max(...marg[1].d), ...Array.from(hist.y, c => c / tot / by))) || 1;
           for (let j = 0; j < NB; j++) { const d = hist.y[j] / tot / by, pw = rw * Math.min(1, d / mxy); ctx.fillStyle = PG.rgba(C.blue, 0.55); ctx.fillRect(rb, v.Y(y0 + (j + 1) * by), pw, v.Y(y0) - v.Y(y0 + by) - 0.8); }
           ctx.beginPath(); marg[1].d.forEach((d, j) => { const py = v.Y(y0 + (j + 0.5) * by), px = rb + rw * d / mxy; j ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }); ctx.strokeStyle = C.purple; ctx.lineWidth = 2; ctx.stroke();
-          PG.text(ctx, `${A.SAMPLERS[s.sampler]} on "${ch.T.name}"`, f.px0 + 8, f.py0 + 13, { C, size: 12, bold: true, halo: true });
+          PG.text(ctx, [`${A.SAMPLERS[s.sampler]} on "${ch.T.name}"`, A.SAMPLERS[s.sampler]], f.px0 + 8, f.py0 + 13, { C, size: 12, bold: true, halo: true });
           PG.text(ctx, pendOn() && X4.pend && !X4.done ? w < 420 ? 'plain arrow: not decided yet' : 'plain arrow: not decided yet · bars: samples · line: truth' : w < 420 ? 'bars: samples · line: truth' : 'arrow: accepted · ×: rejected · bars: samples · line: truth', f.px0 + 8, f.py0 + 29, { C, size: 11, halo: true, color: C.ink2 });
           for (let t = Math.ceil(x0); t <= x1; t += 2) PG.text(ctx, String(t).replace('-', '−'), v.X(t), v.Y(y0) - 8, { C, size: 11, align: 'center', halo: true, color: C.ink2 });
           for (let t = Math.ceil(y0) + 1; t < y1 - 1; t += 2) PG.text(ctx, String(t).replace('-', '−'), v.X(x1) - 5, v.Y(t), { C, size: 11, align: 'right', halo: true, color: C.ink2 });

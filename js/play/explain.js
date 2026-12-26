@@ -301,7 +301,7 @@
         PG.text(ctx, F(pi.mean[j], 2), x1 + 6, yc, { C, size: 11.5, bold: true });
         c.hits.push({ x0: 0, x1: w, y0: y, y1: y + rowH, sel: { kind: 'imp', id: 'i' + j, j } });
       }
-      PG.text(ctx, w - x0 < 230 ? '— min to max · • one shuffle' : '— min to max of the shuffles · • one shuffle', x0, h - 9, { C, size: 11, color: C.ink2 });
+      PG.text(ctx, ['— min to max of the shuffles · • one shuffle', '— min to max · • one shuffle', '— range · • one shuffle'], x0, h - 9, { C, size: 11, color: C.ink2 });
       c.el.setAttribute('aria-label', 'Permutation importance: ' + D.names.map((nm, j) => `${nm} ${F(pi.mean[j], 2)}`).join(', ') + `, from ${nrep} shuffles each. Arrow keys move between features; Enter explains one.`);
     }
     function drawPD() {
@@ -431,8 +431,9 @@
       ctx.strokeStyle = C.purple; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(X(zlo), Y(li.local + li.beta[j] * (zlo - x[j]))); ctx.lineTo(X(zhi), Y(li.local + li.beta[j] * (zhi - x[j]))); ctx.stroke(); ctx.restore(); }
       ctx.beginPath(); ctx.arc(X(x[j]), Y(li.fx), 6, 0, 7); ctx.fillStyle = C.ink; ctx.fill(); ctx.strokeStyle = C.surface; ctx.lineWidth = 2; ctx.stroke();
       PG.text(ctx, D.names[j] + ' →', b.r, b.b + 24, { C, size: 11, align: 'right', color: C.ink2 });
-      let lx = b.l + 8; const ly = b.t + 4;
+      let lx = b.l + 8, ly = b.t + 4;
       [[li.ok ? 'LIME line, slope ' + F(li.beta[j], 2) : 'no LIME line: too few samples', C.purple, 3, []], ['the model along this feature (ICE)', C.teal, 2, [6, 4]]].forEach(([t, col, lw, dash]) => {
+        ctx.font = `600 11px ${C.font}`; if (lx + 26 + ctx.measureText(t).width > w) { lx = b.l + 8; ly += 16; }   // no room beside the first name: under it
         ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.setLineDash(dash); ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx + 18, ly); ctx.stroke(); ctx.restore();
         PG.text(ctx, t, lx + 22, ly, { C, size: 11, halo: true }); ctx.font = `600 11px ${C.font}`; lx += 34 + ctx.measureText(t).width;
       });

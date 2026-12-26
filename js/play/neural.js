@@ -956,7 +956,7 @@
       if (!cvGrad.visible()) return;
       const f = cvGrad.fit(), ctx = f.ctx, C = PG.col(), Lx = TR.net.sizes.length - 1, la = TR.last ? TR.last.layerAbs : null;
       ctx.fillStyle = C.surface; ctx.fillRect(0, 0, f.w, f.h);
-      PG.text(ctx, 'Gradient size per layer (log scale)', 10, 15, { C, size: 12.5, bold: true });
+      PG.text(ctx, ['Gradient size per layer (log scale)', 'Gradient size per layer'], 10, 15, { C, size: 12.5, bold: true });
       const de = la ? Array.from({ length: Lx }, (_, k) => meanAbs(k + 1)) : [];
       const top = Math.max(-Infinity, ...(la ? la.slice(1).concat(de) : []).filter(v => isFinite(v) && v > 0).map(Math.log10)), HI = M.clamp(Math.ceil(top + 0.4), 1, 15), LO = HI > 1 ? -3 : -10;
       const x0 = 46, x1 = f.w - 10, y0 = 58, y1 = f.h - 30, Y = lg => y1 - (y1 - y0) * (M.clamp(lg, LO, HI) - LO) / (HI - LO), gap = Math.ceil((HI - LO) / 6);

@@ -320,7 +320,7 @@
     const inBox = (x, y, s) => ({ X: v => x + (v - BOX.x0) / 5.5 * s, Y: v => y + (BOX.y1 - v) / 5.5 * s });
     // a line chart over rounds (or traffic): axes, ticks and the mapping for picking
     function chart(j, o) {
-      const { c, ctx, w, h, C } = start(j), b = { l: o.left || 44, r: w - 12, t: o.top || 50, b: h - 25 }, X = v => b.l + (b.r - b.l) * (v - (o.x0 || 0)) / (o.x1 - (o.x0 || 0)), Y = v => b.b - (b.b - b.t) * (Math.max(o.y0, Math.min(o.y1, v)) - o.y0) / (o.y1 - o.y0);
+      const { c, ctx, w, h, C } = start(j), b = { l: o.left || 44, r: w - 12, t: (o.top || 50) + (o.ks && sdTwo({ ctx, C, w }, o.ks) ? 13 : 0), b: h - 25 }, X = v => b.l + (b.r - b.l) * (v - (o.x0 || 0)) / (o.x1 - (o.x0 || 0)), Y = v => b.b - (b.b - b.t) * (Math.max(o.y0, Math.min(o.y1, v)) - o.y0) / (o.y1 - o.y0);
       o.yt.forEach(([v, s]) => { line(ctx, [[b.l, Y(v)], [b.r, Y(v)]], PG.rgba(C.line, 0.7), 1); PG.text(ctx, s, b.l - 5, Y(v), { C, size: 11, align: 'right', color: C.ink2 }); });
       line(ctx, [[b.l, b.t], [b.l, b.b], [b.r, b.b]], C.line, 1);
       o.xt.forEach(v => PG.text(ctx, int(v), Math.max(b.l + 4, Math.min(X(v), b.r - (v > 999 ? 14 : 8))), b.b + 12, { C, size: 11, align: 'center', color: C.ink2 })); PG.text(ctx, o.xname, X(o.x1 * 0.74), b.b + 12, { C, size: 11, align: 'center', color: C.ink2 });
@@ -504,7 +504,7 @@
         if (sel && sel.kind === 'pt') { ctx.beginPath(); ctx.arc(v.X(sel.x), v.Y(sel.y), 6, 0, 7); ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.stroke(); }
         ctx.restore(); ctx.strokeStyle = C[q.col]; ctx.lineWidth = q.live ? 3 : 1.6; rbox(ctx, x, y, s, s, 9); ctx.stroke(); maps.push([x, y, s, q.i]);
       }
-      PG.text(ctx, w > 330 ? 'New points; strong outline: wrong. Thick frame: the version you chose.' : 'Strong outline: wrong', w / 2, h - 8, { C, size: 11, align: 'center', color: C.ink2 }); c.map = { maps };
+      PG.text(ctx, ['New points; strong outline: wrong. Thick frame: the version you chose.', 'Strong outline: wrong. Thick frame: the version you chose.', 'Strong outline: wrong'], w / 2, h - 8, { C, size: 11, align: 'center', color: C.ink2 }); c.map = { maps };
       c.el.setAttribute('aria-label', 'The regions of the three classes in the shared model of every version. ' + L.map(q => `${q.name}: right on ${pct(at(q).acc, 1)} of new points after round ${q.at}`).join('. ') + '. Click a place for the probabilities. Arrow keys move the place.');
     }
     function scCurve(j) {
@@ -818,7 +818,9 @@
       }
       if (diag._h !== html) { diag._h = html; diag.innerHTML = html; if (kk) { const b = diag.querySelector(`[data-k="${kk}"],[data-act="${kk}"]`); if (b) b.focus({ preventScroll: true }); } }
     }
-    const sdLegend = (g, y, ks) => { const w = ks.map(k => tw(g.ctx, g.C, mName(k), 11) + 22), gap = Math.max(4, Math.min(16, (g.w - 14 - w.reduce((a, b) => a + b, 0)) / Math.max(1, ks.length - 1))); let x = 9; ks.forEach((k, i) => { mark(g.ctx, x + 6, y, 4.8, MS[k][1], g.C[MS[k][0]]); PG.text(g.ctx, mName(k), x + 15, y, { C: g.C, size: 11 }); x += w[i] + gap; }); };
+    const sdWide = (g, ks) => ks.map(k => tw(g.ctx, g.C, mName(k), 11) + 22), sdTwo = (g, ks) => ks.length > 3 && sdWide(g, ks).reduce((a, b) => a + b, 0) + 4 * (ks.length - 1) > g.w - 8;
+    // the names of the methods; four of them take two rows where the chart is narrow
+    const sdLegend = (g, y, ks) => { const w = sdWide(g, ks), two = sdTwo(g, ks), gap = Math.max(4, Math.min(16, (g.w - 14 - w.reduce((a, b) => a + b, 0)) / Math.max(1, ks.length - 1))); let x = 9; ks.forEach((k, i) => { if (two) { x = 9 + i % 2 * (Math.max(w[0], w[2]) + 12); y += i === 2 ? 14 : 0; } mark(g.ctx, x + 6, y, 4.8, MS[k][1], g.C[MS[k][0]]); PG.text(g.ctx, mName(k), x + 15, y, { C: g.C, size: 11 }); x += w[i] + gap; }); };
     const sdLines = (g, ks, pts) => { const s = insp.active(), on = s && s.kind === 'mth' ? s.k : null; ks.slice().reverse().forEach(k => { const p = pts(k), col = g.C[MS[k][0]], e = p[p.length - 1]; g.ctx.globalAlpha = on && on !== k ? 0.3 : 1; line(g.ctx, p, col, on === k ? 3.4 : 2.3, MS[k][2]); mark(g.ctx, e[0], e[1], 5, MS[k][1], col, g.C.surface, 1.4); g.ctx.globalAlpha = 1; }); };
     function sdMaps(j) {
       const { c, ctx, w, h, C } = start(j), sel = insp.active(), cw = w / 2, ch = (h - 40) / 2, s = Math.min(cw - 14, ch - 20), maps = [], rects = []; title(ctx, C, 'The shared model of each method');
@@ -836,7 +838,7 @@
     }
     function sdCurve(j) {
       const kb = st.x === 'kb', H = k => sdOf(k).hist, x1 = kb ? Math.max(...A.ALL.map(k => H(k)[RA].kb)) : RA;
-      const g = chart(j, { x0: 0, x1, y0: 0.2, y1: 1, yt: [0.2, 0.4, 0.6, 0.8, 1].map(v => [v, v.toFixed(1)]), xt: [0, x1 / 2, x1], xname: kb ? 'kB sent' : 'rounds', title: 'Accuracy on new points', kind: kb ? 'kb' : 'rd' }), { c, ctx, C, X, Y, b } = g;
+      const g = chart(j, { x0: 0, x1, y0: 0.2, y1: 1, yt: [0.2, 0.4, 0.6, 0.8, 1].map(v => [v, v.toFixed(1)]), xt: [0, x1 / 2, x1], xname: kb ? 'kB sent' : 'rounds', title: 'Accuracy on new points', kind: kb ? 'kb' : 'rd', ks: A.ALL }), { c, ctx, C, X, Y, b } = g;
       sdLegend(g, 34, A.ALL); line(ctx, [[b.l, Y(ref.pool.acc)], [b.r, Y(ref.pool.acc)]], C.gold, 3, [2, 5]); PG.text(ctx, g.w > 300 ? 'all data in one place' : 'pooled', b.l + 4, Y(ref.pool.acc) + 11, { C, size: 11, color: C.ink2, halo: true });
       sdLines(g, A.ALL, k => H(k).slice(0, rA + 1).map((q, i) => [X(kb ? q.kb : i), Y(q.acc)])); cursor(g, 'rd', s => s.r); cursor(g, 'kb', s => s.kb);
       c.el.setAttribute('aria-label', `Accuracy on new points against ${kb ? 'the traffic in kilobytes' : 'the rounds'} for the four methods. After round ${rA}: ${A.ALL.map(k => `${ALG[k]} ${F(H(k)[rA].acc, 3)}`).join(', ')}. Pooled data ${F(ref.pool.acc, 3)}. Arrow keys move along the axis.`);

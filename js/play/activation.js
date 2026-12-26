@@ -258,7 +258,7 @@
     function axes(ctx, C, b, o) {
       ctx.lineWidth = 1;
       o.yt.forEach(v => { ctx.strokeStyle = PG.rgba(C.line, o.y0 === v ? 1 : 0.8); ctx.beginPath(); ctx.moveTo(b.x0, o.Y(v)); ctx.lineTo(b.x1, o.Y(v)); ctx.stroke(); PG.text(ctx, o.yf ? o.yf(v) : minus(v), b.x0 - 6, o.Y(v), { C, size: 11, align: 'right', color: C.ink2, mono: !o.yf }); });
-      o.xt.forEach(v => { if (o.xg !== false) { ctx.strokeStyle = PG.rgba(C.line, 0.8); ctx.beginPath(); ctx.moveTo(o.X(v), b.y0); ctx.lineTo(o.X(v), b.y1); ctx.stroke(); } PG.text(ctx, o.xf ? o.xf(v) : minus(v), o.X(v), b.y1 + 12, { C, size: 11, align: 'center', color: C.ink2, mono: true }); });
+      o.xt.forEach(v => { if (o.xg !== false) { ctx.strokeStyle = PG.rgba(C.line, 0.8); ctx.beginPath(); ctx.moveTo(o.X(v), b.y0); ctx.lineTo(o.X(v), b.y1); ctx.stroke(); } PG.text(ctx, o.xf ? o.xf(v) : minus(v), o.X(v), b.y1 + 12, { C, size: 11, align: 'center', color: C.ink2, mono: true, inside: true }); });
       ctx.strokeStyle = C.ink2; ctx.beginPath(); if (o.zero) { if (o.Y(0) <= b.y1 && o.Y(0) >= b.y0) { ctx.moveTo(b.x0, o.Y(0)); ctx.lineTo(b.x1, o.Y(0)); } if (o.X(0) >= b.x0) { ctx.moveTo(o.X(0), b.y0); ctx.lineTo(o.X(0), b.y1); } } else { ctx.moveTo(b.x0, b.y0); ctx.lineTo(b.x0, b.y1); ctx.lineTo(b.x1, b.y1); } ctx.stroke();
       if (o.xl) PG.text(ctx, o.xl, b.x1, b.y1 + 25, { C, size: 11.5, bold: true, align: 'right', color: C.ink2 });
     }

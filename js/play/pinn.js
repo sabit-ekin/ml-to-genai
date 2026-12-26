@@ -357,7 +357,8 @@
       if (at) poly(ctx, [[X(at.it), b.t], [X(at.it), b.b]], C.gold, 2);
       clipTo(ctx, { l: b.l, r: b.r, t: b.t, b: b.b }, () => S.forEach(s => poly(ctx, s.pts.map(p => [X(p[0]), Y(p[1])]), s.color, s.lw || 2.2, s.dash)));
       // legend on the second row, and the last value of every curve at its end (pushed apart where they are close)
-      let lx = 8; ctx.font = `600 11px ${C.font}`; S.forEach(s => { if (!s.name) return; poly(ctx, [[lx, 30], [lx + 15, 30]], s.color, 2.6, s.dash); PG.text(ctx, s.name, lx + 19, 30, { C, size: 11 }); ctx.font = `600 11px ${C.font}`; lx += 28 + ctx.measureText(s.name).width; });
+      let lx = 8; ctx.font = `600 11px ${C.font}`; const nm = S.filter(s => s.name), gapL = Math.max(4, Math.min(9, (w - 12 - nm.reduce((q, s) => q + 19 + ctx.measureText(s.name).width, 0)) / Math.max(1, nm.length - 1)));   // closer together where the chart is narrow
+      nm.forEach(s => { poly(ctx, [[lx, 30], [lx + 15, 30]], s.color, 2.6, s.dash); PG.text(ctx, s.name, lx + 19, 30, { C, size: 11 }); lx += 19 + gapL + ctx.measureText(s.name).width; });
       const E = S.filter(s => s.pts.length).map(s => { const p = s.pts[s.pts.length - 1]; return { s, p, y: Y(p[1]) }; }).sort((q, r) => q.y - r.y); let last = b.t - 14;
       E.forEach(e => { e.ty = Math.max(e.y, last + 13); last = e.ty; }); const over = last - (b.b + 2); if (over > 0) for (let i = E.length - 1, lim = b.b + 2; i >= 0; i--) { E[i].ty = Math.min(E[i].ty, lim); lim = E[i].ty - 13; }
       E.forEach(({ s, p, y, ty }) => { PG.marker(ctx, X(p[0]), y, 3.6, s.mark || 0, s.color, C.surface, 1); const end = X(p[0]) + 8 + 46 <= w ? X(p[0]) + 8 : w - 46; PG.text(ctx, sci(p[1]), end, ty, { C, size: 11, bold: true, color: s.color, halo: true }); });
@@ -473,7 +474,7 @@
         nets.forEach(([, col, dash], j) => poly(ctx, rs[j].map((v, i) => [X(i / M), Y(v)]), col, 2.4, dash));
         if (R.lam > 0) { ctx.fillStyle = C.blue; R.colloc.forEach(t => { const x = X(t); ctx.beginPath(); ctx.moveTo(x, b.b - 5); ctx.lineTo(x - 3, b.b); ctx.lineTo(x + 3, b.b); ctx.closePath(); ctx.fill(); }); }
         const a = insp.active(); if (a && a.kind === 't') { ctx.save(); ctx.strokeStyle = C.purple; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(X(a.t), b.t); ctx.lineTo(X(a.t), b.b); ctx.stroke(); ctx.restore(); }
-        PG.text(ctx, 'Residual r(t): how much each breaks the law', 8, 12, { C, size: 12, bold: true });
+        PG.text(ctx, ['Residual r(t): how much each breaks the law', 'How much each breaks the law: r(t)'], 8, 12, { C, size: 12, bold: true });
         let lx = 8; (inv() ? [['network', C.blue, []]] : R.lam > 0 ? [['A', C.orange, []], ['B', C.blue, [9, 3]]] : [['A and B', C.orange, []]]).forEach(([t, cl, d]) => { poly(ctx, [[lx, 30], [lx + 18, 30]], cl, 2.6, d); PG.text(ctx, t, lx + 23, 30, { C, size: 11 }); ctx.font = `600 11px ${C.font}`; lx += 38 + ctx.measureText(t).width; });
         PG.text(ctx, '0 = obeys it', lx, 30, { C, size: 11, color: C.ink2 });
         [0, 0.5, 1].forEach((t, i) => PG.text(ctx, tLab(t), X(t), b.b + 13, { C, size: 11, align: ['left', 'center', 'right'][i], color: C.ink2 }));
