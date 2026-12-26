@@ -632,7 +632,7 @@
 
     { slug: 'privacy', ready: true, topic: 'supervised', title: 'Privacy-preserving learning lab', scripts: ['js/widgets-ch07c.js'],
       tagline: 'Hide one person in the noise, and count what it costs.',
-      blurb: 'Release a noisy count and watch the privacy budget add up, average models from four clients that keep their data, and train a classifier with clipped, noisy gradients while an attacker guesses who was in the training data.',
+      blurb: 'Release a noisy count and watch the privacy budget add up, average models from four clients that keep their data, and train a classifier with clipped, noisy gradients while an attacker guesses who was in the training data. Eight scenarios compare the choices side by side.',
       methods: ['differential privacy', 'Laplace and Gaussian mechanisms', 'privacy budget', 'federated averaging (FedAvg)', 'non-IID clients', 'DP-SGD', 'membership inference'],
       notes: ['7.8', '1.4'],
       thumb: TH.privacy() },
