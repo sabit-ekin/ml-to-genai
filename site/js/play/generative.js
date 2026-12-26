@@ -43,7 +43,15 @@
 
   if (!document.getElementById('generative-style')) {
     const s = document.createElement('style'); s.id = 'generative-style';
-    s.textContent = '.pg-stage.gn-stage{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);grid-template-rows:minmax(0,1.15fr) minmax(0,1fr)}'
+    s.textContent = '.pg-stage.gn-stage{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);grid-template-rows:minmax(0,1.05fr) minmax(0,1fr) auto}'
+      // the results side by side: the versions of a scenario, or up to four results the reader keeps
+      + '.gn-strip{grid-column:1/-1;min-width:0;border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:.35em .5em .45em}.gn-mx .gn-strip,.gn-bare .gn-cells{display:none}'
+      + '.gn-sh{display:flex;align-items:center;gap:.4em;height:2em;font-size:.8em;color:var(--ink-2);white-space:nowrap;overflow:hidden}.gn-sh b{color:var(--ink)}.gn-sh span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}.gn-sh .btn{padding:.25em .6em;font-size:.95em}.gn-sh .btn[hidden]{display:none}'
+      + '.gn-cells{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:.45em}'
+      + '.gn-cell{--c:var(--p-slate);display:flex;flex-direction:column;min-width:0;text-align:left;font:400 .78em/1.3 var(--ui);color:var(--ink-2);background:var(--surface);border:1.5px solid var(--line);border-top:4px solid var(--c);border-radius:7px;padding:.2em .4em .3em;height:14.2em;overflow:hidden}button.gn-cell{cursor:pointer}button.gn-cell:hover{background:color-mix(in srgb,var(--c) 8%,var(--surface))}'
+      + '.gn-cell.on{border-color:var(--c);box-shadow:0 0 0 1px var(--c)}.gn-cell canvas{width:100%;height:9.2em;display:block}.gn-cell b{color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gn-cell i{font:700 1em/1.25 var(--ui);color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gn-cell span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+      + '.gn-cell.gn-none{border-style:dashed;justify-content:center;text-align:center;padding:.5em;line-height:1.4}'
+      + '.gn-ct{position:absolute;top:.3em;right:.35em;display:flex;gap:.2em}.gn-ct[hidden]{display:none}.gn-ct button{font:600 .74em/1.1 var(--ui);padding:.35em .5em;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--ink);cursor:pointer}.gn-ct button[aria-pressed="true"]{background:var(--maroon);border-color:var(--maroon);color:#fff}'
       + '.gn-stage .gn-main{grid-row:1/3}.gn-bar{display:inline-block;height:.6em;background:var(--c);border-radius:2px;vertical-align:middle;margin-right:.3em}'
       + '.gn-sw{display:inline-block;width:.75em;height:.75em;border-radius:50%;background:var(--c);vertical-align:-.05em;margin-right:.25em}'
       + '.gn-warn{color:var(--p-rose);font-weight:700}'
@@ -56,29 +64,44 @@
       + '.gn-sdt{border-collapse:collapse;width:100%;font-size:.92em;margin:.2em 0 .5em}.gn-sdt th,.gn-sdt td{padding:.2em .5em;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}.gn-sdt td{font-family:var(--mono)}.gn-sdt .a{color:var(--p-blue)}.gn-sdt .b{color:var(--p-orange)}'
       + '.gn-gw{min-height:12.5em}.gn-ans{min-height:12.5em}.gn-ans .pg-verdict{min-height:4.3em}.gn-sep{border-top:1px solid var(--line);margin:.6em 0 .3em}'
       + '.gn-src{font-size:.86em;line-height:1.4;padding:.5em .6em;border:1px solid var(--line);border-radius:8px;background:var(--sunk);display:flex;flex-direction:column;gap:.3em}.gn-src[hidden]{display:none}.gn-cite{font-size:.9em;color:var(--ink-2)}'
-      + '@media (max-width:760px){.pg-stage.gn-stage{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto}.gn-stage .gn-main{grid-row:auto}.pg-stage .pg-cv.gn-side{min-height:56vw}.pg-stage .pg-cv.gn-chart{min-height:44vw}'
+      // the drop target needs a positioned stage; this rule is weaker than the one that keeps the stage in view
+      + '.gn-stage{position:relative}'
+      + '@media (max-width:760px){.pg-lab.gn-fit{align-content:start}.gn-cells{grid-template-columns:repeat(2,minmax(0,1fr))}.gn-sh span{display:none}.gn-sh b{flex:1}.pg-stage.gn-stage{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto auto}.gn-stage .gn-main{grid-row:auto}.pg-stage .pg-cv.gn-side{min-height:56vw}.pg-stage .pg-cv.gn-chart{min-height:44vw}'
       + '.pg-stage.gn-stage.gn-mx{grid-template-columns:minmax(0,1fr);grid-template-rows:auto}.gn-mx .gn-panel{grid-column:auto}.gn-bar2{flex-wrap:wrap;white-space:normal}.gn-bar2 span{flex-basis:100%}.gn-sdt th,.gn-sdt td{white-space:normal;overflow-wrap:anywhere}}';
     document.head.appendChild(s);
   }
 
   PG.register('generative', function (body, api) {
-    const P = api.params;
+    // a link with a scenario holds its name (sn), the version (sv) and only what differs from that version
+    const S0 = A.scenario(api.params.sn), V0 = S0 ? Math.max(0, S0.variants.findIndex(v => v.key === api.params.sv)) : -1;
+    const P = S0 ? Object.assign({}, A.scenarioSet(S0, V0), api.params) : api.params;
     const num = (v, d, lo, hi) => { const x = parseFloat(v); return v != null && v !== '' && isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d; };
     const pick = (v, list, d) => (list.includes(v) ? v : d);
-    const st = {
-      target: pick(P.t, Object.keys(A.TARGETS).concat(['draw'], hasData() ? ['own'].concat(SAMPLES.map(s => s.id)) : []), 'ring'), n: Math.round(num(P.n, 300, 40, 600)), seed: Math.round(num(P.seed, 1, 1, 9999)),
-      method: pick(P.m, METHODS.map(m => m[0]), 'diff'), mode: 'inspect',
-      K: Math.round(num(P.K, 8, 1, 16)), h: num(P.h, 0.1, 0.01, 0.8),
-      lrD: num(P.lrd, 1e-3, 1e-4, 1e-2), lrG: num(P.lrg, 1e-3, 1e-4, 1e-2), kD: Math.round(num(P.kd, 1, 1, 5)), loss: pick(P.loss, ['ns', 'mm'], 'ns'), arrows: P.arr !== '0',
-      beta: num(P.beta, 1, 0.01, 10), dnoise: P.dn !== '0',
-      proc: pick(P.proc, ['rev', 'fwd'], 'rev'), T: pick(+P.T, TSTEPS, 200), sched: pick(P.sc, ['linear', 'cosine'], 'cosine'), S: Math.round(num(P.S, 200, 1, 200)),
-      score: pick(P.sm, ['oracle', 'smooth', 'net'], 'oracle'), bw: num(P.bw, 0.12, 0.02, 0.5), sampler: pick(P.sp, ['ddpm', 'ddim'], 'ddpm'),
-      cmp: pick(P.cmp, ['off', 'sampler', 'steps'], 'off'), S2: Math.round(num(P.s2, 10, 1, 200)), field: P.fld === '1', k: 0,
+    // link parameters → settings (used when the lab opens and when a scenario is chosen), and back
+    const parse = P => {
+      const o = {
+        target: pick(P.t, Object.keys(A.TARGETS).concat(['draw'], hasData() ? ['own'].concat(SAMPLES.map(s => s.id)) : []), 'ring'), n: Math.round(num(P.n, 300, 40, 600)), seed: Math.round(num(P.seed, 1, 1, 9999)),
+        method: pick(P.m, METHODS.map(m => m[0]), 'diff'),
+        K: Math.round(num(P.K, 8, 1, 16)), h: num(P.h, 0.1, 0.01, 0.8),
+        lrD: num(P.lrd, 1e-3, 1e-4, 1e-2), lrG: num(P.lrg, 1e-3, 1e-4, 1e-2), kD: Math.round(num(P.kd, 1, 1, 5)), loss: pick(P.loss, ['ns', 'mm'], 'ns'),
+        beta: num(P.beta, 1, 0.01, 10), dnoise: String(P.dn) !== '0',
+        proc: pick(P.proc, ['rev', 'fwd'], 'rev'), T: pick(+P.T, TSTEPS, 200), sched: pick(P.sc, ['linear', 'cosine'], 'cosine'), S: Math.round(num(P.S, 200, 1, 200)),
+        score: pick(P.sm, ['oracle', 'smooth', 'net'], 'oracle'), bw: num(P.bw, 0.12, 0.02, 0.5), sampler: pick(P.sp, ['ddpm', 'ddim'], 'ddpm'),
+        cmp: pick(P.cmp, ['off', 'sampler', 'steps', 'z'], 'off')
+      };
+      o.S = Math.min(o.S, o.T); return o;
+    };
+    const settings = () => ({ t: st.target, n: st.n, seed: st.seed, m: st.method, K: st.K, h: st.h, lrd: st.lrD, lrg: st.lrG, kd: st.kD, loss: st.loss, beta: st.beta, dn: st.dnoise ? 1 : 0, proc: st.proc, T: st.T, S: st.S, sc: st.sched, sm: st.score, bw: st.bw, sp: st.sampler, cmp: st.cmp });
+    const st = Object.assign(parse(P), {
+      mode: 'inspect', arrows: P.arr !== '0', S2: Math.round(num(P.s2, 10, 1, 200)), field: P.fld === '1', k: 0,
       // the explain mode, its focus particle (or training point in the forward process), the replay box, the guess and score
       mx: pick(P.mx, MIXES.map(x => x[0]), 'classic'), f: Math.round(num(P.f, 0, 0, 599)), rev: -1, rk: -1, guess: null, gkey: '', gopt: null, tally: [0, 0],
-      gq: pick(P.gq, GUESS_AT.map(x => x[0]), '50'), sd: pick(P.sd, ['sampler', 'steps', 'score'], 'sampler'), round: 0
-    };
-    st.S = Math.min(st.S, st.T); st.S2 = Math.min(st.S2, st.T);
+      gq: pick(P.gq, GUESS_AT.map(x => x[0]), '50'), sd: pick(P.sd, ['sampler', 'steps', 'score'], 'sampler'), round: 0,
+      // the scenario and its version (-1: a setting was changed by hand), null: free play; ch: the chart shows the versions or this run
+      scn: S0 ? S0.key : null, sv: V0, ch: S0 && S0.chart === 'own' ? 'own' : 'vs'
+    });
+    if (S0 && st.method !== 'diff') st.mx = 'classic';   // the explain modes are about diffusion
+    st.S2 = Math.min(st.S2, st.T);
     if (st.mx !== 'classic') { st.method = 'diff'; if (st.mx === 'showdown' || st.mx === 'guess') st.proc = 'rev'; }
     // a table: link settings for a sample's columns (dx, dy, ds); your own table comes from this browser's storage only
     if (isExt(st.target) && st.target !== 'own' && P.dx != null) st.spec = { kind: 'points', label: -1, x: P.dx === 'pca' ? 'pca' : +P.dx, y: +P.dy, scale: P.ds || undefined };
@@ -102,6 +125,11 @@
     const cvTop = PG.canvas(L.stage, { label: 'A linked view for the chosen method', caption: ' ', cls: 'gn-side' });
     const cvBot = PG.canvas(L.stage, { label: 'Training curves or the noise schedule', caption: ' ', focus: false, cls: 'gn-chart' });
     const capTop = cvTop.wrap.querySelector('.pg-cap'), capBot = cvBot.wrap.querySelector('.pg-cap');
+    const chartTabs = PG.el(cvBot.wrap, 'div', 'gn-ct'); chartTabs.hidden = true;
+    chartTabs.innerHTML = '<button type="button" data-ch="vs" title="Compare the versions of the scenario">Versions</button><button type="button" data-ch="own" title="The chart of this method">This run</button>';
+    chartTabs.addEventListener('click', e => { const b = e.target.closest('[data-ch]'); if (b) { st.ch = b.dataset.ch; paintScen(); drawChart(); } });
+    const strip2 = PG.el(L.stage, 'div', 'gn-strip');
+    strip2.innerHTML = '<div class="gn-sh"><b></b><span></span><button type="button" class="btn" data-k="keep">Keep this result</button><button type="button" class="btn" data-k="clear">Clear</button></div><div class="gn-cells"></div>';
     // the explain panel of a mode (hidden in Classic): block diagrams, the sum, the replay bar, the guess
     const panel = PG.dpanel(L.stage, { onBox: id => onBox(id), onHover: id => onBoxHover(id) });
     panel.classList.add('gn-panel');
@@ -244,7 +272,7 @@
         if (st.score === 'net') PG.ui.buttons(gOpt, [{ label: netTrain ? 'Pause training' : 'Train network', primary: true, onClick: () => { netTrain ? stopNet() : startNet(); buildOptions(); } }, { label: 'New network', onClick: () => { stopNet(); netM = A.epsNet({ seed: st.seed }); resample(); buildOptions(); update(true); } }]);
         PG.ui.check(gOpt, { label: 'Score field (arrows)', value: st.field, onChange: v => { st.field = v; save(); draw(); } });
         if (st.proc === 'rev' && st.mx === 'classic') {
-          PG.ui.seg(gOpt, { label: 'Compare (right panel)', value: st.cmp, options: [['off', 'Off'], ['sampler', 'Other sampler'], ['steps', 'Other step count']], onChange: v => { st.cmp = v; resample(); buildOptions(); update(true); } });
+          PG.ui.seg(gOpt, { label: 'Compare (right panel)', value: st.cmp, options: [['off', 'Off'], ['sampler', 'Other sampler'], ['steps', 'Other step count'], ['z', 'Other noise', 'The same start, with other random numbers on the way']], onChange: v => { st.cmp = v; resample(); buildOptions(); update(true); } });
           if (st.cmp === 'steps') PG.ui.slider(gOpt, { label: 'Steps in the right panel', min: 1, max: Math.min(200, st.T), value: st.S2, onChange: v => { st.S2 = v; resample(); update(true); } });
         }
         if (st.mx === 'showdown') {
@@ -320,6 +348,15 @@
       if (st.method === 'diff') Object.assign(o, { proc: st.proc, T: st.T, sc: st.sched, S: st.S, sm: st.score, bw: st.score === 'smooth' || (st.mx === 'showdown' && st.sd === 'score') ? st.bw : '', sp: st.sampler, cmp: st.cmp === 'off' ? '' : st.cmp, s2: st.cmp === 'steps' || (st.mx === 'showdown' && st.sd === 'steps') ? st.S2 : '', fld: st.field ? 1 : '' });
       if (isExt(st.target)) { o.n = ''; if (st.target !== 'own' && st.spec) Object.assign(o, { dx: st.spec.x, dy: st.spec.x === 'pca' ? '' : st.spec.y, ds: st.spec.scale || '' }); }
       if (st.mx !== 'classic') Object.assign(o, { mx: st.mx, f: st.f || '', sd: st.mx === 'showdown' ? st.sd : '', gq: st.mx === 'guess' ? st.gq : '' });
+      matchScen();
+      const s = curS();
+      if (s) {   // the link names the scenario and the version, and holds only what differs from them
+        const base = A.scenarioSet(s, Math.max(0, st.sv)), now = settings();
+        for (const k of Object.keys(o)) if (k in base) delete o[k];
+        for (const k in now) if (String(now[k]) !== String(base[k])) o[k] = now[k];
+        o.sn = s.key; o.sv = s.variants[Math.max(0, st.sv)].key;
+      }
+      paintScen();
       api.save(o);
     }
 
@@ -346,7 +383,7 @@
       const mdl = scoreModel(), seed = 31 * st.seed + 7 + 104729 * xRound, zseed = 977 * st.seed + 7919 * zRound + 13;
       res = A.sample({ sch, steps: st.S, N: NG, seed, zseed, sampler: st.sampler, model: mdl });
       const ck = cmpKind();
-      if (ck !== 'off') resB = A.sample({ sch, steps: ck === 'steps' ? st.S2 : st.S, N: NG, seed, zseed, sampler: ck === 'sampler' ? (st.sampler === 'ddpm' ? 'ddim' : 'ddpm') : st.sampler, model: ck === 'score' ? A.scoreModel(scoreB(), { X, h: st.bw, net: netM }) : mdl, xT: res.path[0] });
+      if (ck !== 'off') resB = A.sample({ sch, steps: ck === 'steps' ? st.S2 : st.S, N: NG, seed, zseed: ck === 'z' ? zseed + 7919 : zseed, sampler: ck === 'sampler' ? (st.sampler === 'ddpm' ? 'ddim' : 'ddpm') : st.sampler, model: ck === 'score' ? A.scoreModel(scoreB(), { X, h: st.bw, net: netM }) : mdl, xT: res.path[0] });
       runVer++; sdCache = null; netAtRun = netM ? netM.it : -1;
       if (st.proc === 'rev') { const end = res.ts.length - 1; st.k = st.mx === 'guess' ? Math.min(st.k, end) : wasEnd ? end : Math.min(st.k, end); kf = runner.playing() ? Math.min(kf, end) : st.k; }
       if (st.f >= NG) st.f = 0;
@@ -369,11 +406,13 @@
 
     /* ---------- running: EM steps, training, or playing the diffusion timeline ---------- */
     let kf = 0, frames = 0, lastInsp = 0;
+    // a version of a scenario stops at its number of rounds and its result is kept; press Train again to go on
+    const ran = it => { if (it === curE()) { keepRun(); return false; } return it < 60000; };
     function stepMethod() {
       const m = st.method;
       if (m === 'gmm') { if (gmmIt === 0 && !gmm) return false; const more = gmmStepOnce(); computeGen(); return more; }
-      if (m === 'gan') { if (!X.length) return false; ganM.optD.lr = st.lrD; ganM.optG.lr = st.lrG; ganM.step(X, st.kD); return ganM.optG.t < 60000; }
-      if (m === 'vae') { if (!X.length) return false; vaeM.step(X); return vaeM.it < 60000; }
+      if (m === 'gan') { if (!X.length) return false; ganM.optD.lr = st.lrD; ganM.optG.lr = st.lrG; ganM.step(X, st.kD); if (curS() && curS().curve && ganM.optG.t % A.TRACK === 0) track.push([ganM.optG.t, A.ringModes(bank.map(b => ganM.gen(b.z))).covered]); return ran(ganM.optG.t); }
+      if (m === 'vae') { if (!X.length) return false; vaeM.step(X); return ran(vaeM.it); }
       if (m === 'diff') {
         const end = st.proc === 'rev' ? (res ? res.ts.length - 1 : 0) : st.T;
         if (st.k >= end) return false;
@@ -386,6 +425,7 @@
     function resetMethod() {
       const m = st.method;
       if (m === 'gmm') fitGMM(false);
+      track = [];
       if (m === 'gan') ganM = A.gan({ seed: st.seed, lrD: st.lrD, lrG: st.lrG, loss: st.loss });
       if (m === 'vae') vaeM = A.vae({ seed: st.seed, beta: st.beta });
       if (m === 'diff') { st.k = 0; kf = 0; if (sScrub) sScrub.set(0, true); }
@@ -394,8 +434,7 @@
     function toEnd() {   // reduced motion: jump to a finished state
       const m = st.method;
       if (m === 'gmm') { for (let i = 0; i < 500; i++) if (!gmmStepOnce()) break; }
-      else if (m === 'gan' && X.length) { for (let i = 0; i < 1000; i++) ganM.step(X, st.kD); }
-      else if (m === 'vae' && X.length) { for (let i = 0; i < 1000; i++) vaeM.step(X); }
+      else if ((m === 'gan' || m === 'vae') && X.length) { const e = curE(), n = e && itNow() < e ? e - itNow() : 1000; for (let i = 0; i < n; i++) stepMethod(); }
       else if (m === 'diff') { st.k = st.proc === 'rev' ? (res ? res.ts.length - 1 : 0) : st.T; kf = st.k; if (sScrub) sScrub.set(st.k, true); }
       computeGen(); update(true);
     }
@@ -406,6 +445,7 @@
       draw(); runInfo();
       const playing = runner.playing();
       if (!playing || frames % 12 === 0) metrics();
+      if (curS() && (!playing || frames % 6 === 0)) { paintResults(); drawStrip(); }
       const now = performance.now(); if (!playing || now - lastInsp > 250) { lastInsp = now; insp.refresh(); }
       if (mixOn() && st.k !== lastPanelK && (!playing || now - lastPanel > 150)) { lastPanel = now; renderPanel(); }
     }
@@ -420,14 +460,16 @@
     let netRaf = 0;
     function startNet() {
       ensureNets(); if (!X.length) return;
-      if (PG.reduced()) { for (let i = 0; i < 1500; i++) netM.step(X, sch); resample(); computeGen(); update(true); return; }
-      netTrain = 1; netCap = netM.it + 4000; netFrames = 0;
+      if (PG.reduced()) { const n = curE() > netM.it ? curE() - netM.it : 1500; for (let i = 0; i < n; i++) netM.step(X, sch); if (netM.it === curE()) keepRun(); resample(); computeGen(); update(true); return; }
+      netTrain = 1; netCap = curE() > netM.it ? curE() : netM.it + 4000; netFrames = 0;
       const loop = () => {
         netRaf = 0;
         if (!netTrain) return;
         if (!cvMain.visible()) { stopNet(); return; }
-        for (let i = 0; i < 6; i++) netM.step(X, sch);
+        for (let i = 0; i < (curE() ? 12 : 6) && netM.it < netCap; i++) netM.step(X, sch);
         netFrames++;
+        if (netM.it === curE()) keepRun();
+        if (curS() && netFrames % 6 === 0) { paintResults(); drawStrip(); }
         // new samples from the improving network (not while a guess is open or a replay runs: they would change under it)
         if (netFrames % 45 === 0 && st.method === 'diff' && st.score === 'net' && st.mx !== 'guess' && !storyT) { resample(); computeGen(); metrics(); insp.refresh(); renderPanel(); }
         if (st.method === 'diff') { drawChart(); runInfo(); if (netFrames % 45 === 0) draw(); }
@@ -487,6 +529,14 @@
       oc.putImageData(img, 0, 0);
       ctx.save(); ctx.imageSmoothingEnabled = true; ctx.drawImage(off, 0, 0, g.W, g.H, 0, 0, g.W * g.res, g.H * g.res); ctx.restore();
     }
+    // the numbers along the two axes, drawn last so that no point covers them
+    function axisNums(ctx, v, C, B) {
+      B = B || BOX; if (v.sx < 26) return;
+      for (let a = Math.ceil(B.x0); a <= B.x1; a++) if (a > B.x0 + 0.2 && a < B.x1 - 0.2) {
+        PG.text(ctx, String(a).replace('-', '−'), v.X(a), v.Y(B.y0) - 8, { C, size: 11, align: 'center', color: C.ink2, halo: true });
+        PG.text(ctx, String(a).replace('-', '−'), v.X(B.x0) + 5, v.Y(a), { C, size: 11, color: C.ink2, halo: true });
+      }
+    }
     function frame(ctx, v, C, B) {
       B = B || BOX;
       ctx.strokeStyle = PG.rgba(C.line, 0.6); ctx.lineWidth = 1; ctx.beginPath();
@@ -518,6 +568,7 @@
         heat(ctx, v, `pt|${dataVer}|${t}|${st.T}|${st.sched}|${hb}|${rs}|${f.w}x${f.h}`, rs, (x, y) => Math.exp(A.mixLogDensity(X, sch.abar[t], hb, [x, y])), (val, mx) => [pc[0], pc[1], pc[2], Math.round(95 * Math.pow(val / mx, 0.5))]);
       }
       frame(ctx, v, C);
+      if (m === 'gan' && X.length && ganM.it) { ctx.strokeStyle = C.ink2; ctx.lineWidth = 1.6; ctx.setLineDash([6, 4]); PG.contour(ctx, v, (x, y) => ganM.d([x, y]), 0.5, { step: playing ? 14 : 8 }); ctx.setLineDash([]); }
       // the target samples, faint (in the forward process they are the moving particles)
       const faint = PG.rgba(C.slate, C.dark ? 0.55 : 0.4);
       if (!(m === 'diff' && st.proc === 'fwd')) X.forEach(x => dot(ctx, v, x, 2.3, faint));
@@ -541,8 +592,10 @@
       if (sel && !mixOn()) drawSelection(ctx, v, C, sel);
       if (mixOn()) drawFocus(ctx, v, C);
       if (latentPick && (m === 'vae' || m === 'gan')) { const x = m === 'vae' ? vaeM.decode(latentPick) : ganM.gen(latentPick); dot(ctx, v, x, 6, zcolor(latentPick, C), C.ink); PG.text(ctx, 'decoded z', v.X(x[0]) + 9, v.Y(x[1]) - 9, { C, size: 11, halo: true }); }
+      if (st.mx === 'classic' && resB && cmpKind() === 'z') drawFew(ctx, v, C, res, st.k);
+      axisNums(ctx, v, C);
       // labels
-      const lab = m === 'diff' ? `${st.proc === 'rev' ? 'Reverse' : 'Forward'} · t = ${curT(st.k)} / ${st.T} · √ᾱ = ${F(Math.sqrt(curAb()), 3)}` : m === 'gan' ? 'Background: D(x) (teal: "real", rose: "fake")' : m === 'kde' ? `KDE density, h = ${F(st.h, 3)}` : m === 'gmm' ? `K = ${gmm ? gmm.means.length : 0}, EM iteration ${gmmIt}` : `VAE samples${st.dnoise ? ' (decoder mean + noise)' : ' (decoder means)'}`;
+      const lab = m === 'diff' ? `${st.proc === 'rev' ? 'Reverse' : 'Forward'} · t = ${curT(st.k)} / ${st.T} · √ᾱ = ${F(Math.sqrt(curAb()), 3)}` : m === 'gan' ? 'Teal: judged real · rose: fake · dashed: D = 0.5' : m === 'kde' ? `KDE density, h = ${F(st.h, 3)}` : m === 'gmm' ? `K = ${gmm ? gmm.means.length : 0}, EM iteration ${gmmIt}` : `VAE samples${st.dnoise ? ' (decoder mean + noise)' : ' (decoder means)'}`;
       PG.text(ctx, lab, 10, 14, { C, size: 12, bold: true, halo: true });
       if (m === 'diff' && st.score === 'oracle' && st.proc === 'rev') PG.text(ctx, 'Exact oracle: the score of the training points themselves', 10, 31, { C, size: 11, halo: true, color: C.rose });
       if (!X.length) PG.text(ctx, loading ? `Loading ${loading}…` : st.target === 'draw' ? 'Choose Paint, then drag here to draw training points' : 'No training points', f.w / 2, f.h / 2, { C, align: 'center', size: 13, halo: true, color: C.ink2 });
@@ -580,6 +633,15 @@
         ctx.beginPath(); ctx.arc(px, py, 8, 0, 7); ctx.fillStyle = PG.rgba(C.surface, 0.8); ctx.fill(); ctx.strokeStyle = C.purple; ctx.lineWidth = 2.2; ctx.stroke();
         PG.text(ctx, '?', px, py + 0.5, { C, bold: true, size: 11, align: 'center', color: C.purple });
       }
+    }
+    // the paths of four particles up to step k, each in its own color, so the two panels can be compared; the landing place gets a letter
+    const FEW = [0, 1, 2, 3];
+    function drawFew(ctx, v, C, R, k) {
+      FEW.forEach(i => {
+        const col = C.P[i]; ctx.beginPath(); for (let j = 0; j <= k; j++) { const x = R.path[j][i]; j ? ctx.lineTo(v.X(x[0]), v.Y(x[1])) : ctx.moveTo(v.X(x[0]), v.Y(x[1])); }
+        ctx.strokeStyle = PG.rgba(C.surface, 0.8); ctx.lineWidth = 3.4; ctx.stroke(); ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.stroke();
+      });
+      FEW.forEach(i => { const x = R.path[k][i]; dot(ctx, v, x, 8, C.surface, C.P[i]); PG.text(ctx, 'abcd'[i], v.X(x[0]), v.Y(x[1]), { C, size: 11, bold: true, align: 'center' }); });
     }
     // the whole reverse path of one particle, with its score arrows; the current step is ringed
     function drawPath(ctx, v, C, R, i, col) {
@@ -620,7 +682,7 @@
         X.forEach(x => dot(ctx, v, x, 2, C.ink2));
         if (sel && sel.kind === 'data' && X[sel.id]) ring(ctx, v, X[sel.id], 7, C.ink);
       } else if (latent) {
-        cap = m === 'vae' ? 'Latent z · dark: encoder means · click to decode' : 'Latent z · click to map one z';
+        cap = m === 'vae' ? 'Codes z · dark: training points' : 'Noise z · color: its fake point';
         frame(ctx, v, C, ZBOX);
         for (const r of [1, 2]) { ctx.beginPath(); ctx.arc(v.X(0), v.Y(0), r * v.sx, 0, 7); ctx.strokeStyle = PG.rgba(C.ink2, 0.5); ctx.setLineDash([4, 4]); ctx.lineWidth = 1; ctx.stroke(); ctx.setLineDash([]); }
         if (m === 'vae') {
@@ -638,10 +700,11 @@
         if (st.proc === 'rev' && resB) {
           const kb = Math.round(st.k / Math.max(1, res.path.length - 1) * (resB.path.length - 1));
           const ck = cmpKind();
-          cap = (st.mx === 'showdown' ? 'Run B: ' : '') + (ck === 'sampler' ? `${resB.sampler === 'ddim' ? 'DDIM' : 'DDPM'}, same start` : ck === 'score' ? `${SCORE[scoreB()]}, same start` : `${resB.ts.length - 1} steps, same start`);
+          cap = (st.mx === 'showdown' ? 'Run B: ' : '') + (ck === 'sampler' ? `${resB.sampler === 'ddim' ? 'DDIM' : 'DDPM'}, same start` : ck === 'score' ? `${SCORE[scoreB()]}, same start` : ck === 'z' ? 'Second run, same start' : `${resB.ts.length - 1} steps, same start`);
           X.forEach(x => dot(ctx, v, x, 1.8, PG.rgba(C.slate, 0.4)));
           resB.path[kb].forEach(x => dot(ctx, v, x, 2.6, C.orange, PG.rgba(C.surface, 0.8)));
           if (sel && sel.kind === 'part') drawPath(ctx, v, C, resB, sel.id, C.orange);
+          if (ck === 'z') drawFew(ctx, v, C, resB, kb);
           const EB = kb === resB.path.length - 1 && Xe.length ? A.energy(resB.final, Xe) : NaN;
           PG.text(ctx, `t = ${resB.ts[kb]}${isFinite(EB) ? ` · energy ${F(EB, 4)}` : ''}`, f.w - 8, f.h - 12, { C, size: 11, align: 'right', bold: true, halo: true });
         } else {
@@ -665,56 +728,279 @@
     }
 
     /* ---------- charts (bottom right) ---------- */
+    // round tick values between a and b, about n of them
+    const nice = (a, b, n) => { const q = (b - a) / n, p = Math.pow(10, Math.floor(Math.log10(q))), s = [1, 2, 2.5, 5, 10].find(m => m * p >= q * 0.999) * p, out = []; for (let v = Math.ceil(a / s - 1e-9) * s; v <= b + 1e-9 * s; v += s) out.push(+v.toPrecision(6)); return out; };
+    // o: { series: [{ d, color, name, dash, lw }], xlab, xmin, xmax, ymin, ymax, xt, yt (tick values), logx, hlines, marks, ticks }
+    // the names stand in rows above the plot, so no curve runs through them
     function plot(ctx, C, bx, o) {
-      const { x, y, w, h } = bx, pl = 34, pb = 18, pt = 8, pr = 8, X0 = x + pl, X1 = x + w - pr, Y0 = y + h - pb, Y1 = y + pt;
+      ctx.font = `700 11px ${C.font}`;
+      const { x, y, w, h } = bx, pl = 38, pb = 32, pr = 10, X0 = x + pl, X1 = x + w - pr, keys = [];
+      let lx0 = x + 10, row = 0;
+      o.series.forEach(s => { if (!s.name) return; const wd = ctx.measureText(s.name).width + 32; if (lx0 + wd > x + w && lx0 > x + 10) { row++; lx0 = x + 10; } keys.push([s, lx0, row]); lx0 += wd; });
+      const Y0 = y + h - pb, Y1 = y + 8 + (keys.length ? 16 * (row + 1) : 0);
+      keys.forEach(([s, kx, r]) => { const ky = y + 8 + 16 * r; ctx.strokeStyle = s.color; ctx.lineWidth = 3; ctx.setLineDash(s.dash || []); ctx.beginPath(); ctx.moveTo(kx, ky); ctx.lineTo(kx + 16, ky); ctx.stroke(); ctx.setLineDash([]); PG.text(ctx, s.name, kx + 20, ky, { C, size: 11, bold: true }); });
       const xs = o.series.flatMap(s => s.d.map(p => p[0])), ys = o.series.flatMap(s => s.d.map(p => p[1])).filter(isFinite);
       const xmin = o.xmin != null ? o.xmin : Math.min(...xs), xmax = o.xmax != null ? o.xmax : Math.max(...xs);
       let ymin = o.ymin != null ? o.ymin : Math.min(...ys), ymax = o.ymax != null ? o.ymax : Math.max(...ys);
       if (!isFinite(ymin) || !isFinite(ymax)) { ymin = 0; ymax = 1; }
       if (ymax - ymin < 1e-9) { ymax += 0.5; ymin -= 0.5; }
       const lx = v => (o.logx ? Math.log(v) : v), px = v => X0 + (lx(v) - lx(xmin)) / Math.max(1e-12, lx(xmax) - lx(xmin)) * (X1 - X0), py = v => Y0 - (v - ymin) / (ymax - ymin) * (Y0 - Y1);
-      ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(X0, Y1); ctx.lineTo(X0, Y0); ctx.lineTo(X1, Y0); ctx.stroke();
-      (o.hlines || []).forEach(([v, col, lab]) => { if (v < ymin || v > ymax) return; ctx.strokeStyle = col; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(X0, py(v)); ctx.lineTo(X1, py(v)); ctx.stroke(); ctx.setLineDash([]); if (lab) PG.text(ctx, lab, X1 - 2, py(v) - 6, { C, size: 9.5, align: 'right', color: col }); });
-      o.series.forEach(s => { ctx.beginPath(); let on = false; s.d.forEach(p => { if (!isFinite(p[1])) return; const X_ = px(p[0]), Y_ = py(Math.max(ymin, Math.min(ymax, p[1]))); on ? ctx.lineTo(X_, Y_) : ctx.moveTo(X_, Y_); on = true; }); ctx.strokeStyle = s.color; ctx.lineWidth = s.lw || 1.8; ctx.setLineDash(s.dash || []); ctx.stroke(); ctx.setLineDash([]); });
+      const yt = o.yt || nice(ymin, ymax, Y0 - Y1 > 110 ? 4 : 2), xt = o.xt || nice(xmin, xmax, X1 - X0 > 220 ? 5 : 3), dec = v => { const a = Math.abs(v); return a >= 1000 ? v.toLocaleString('en-US') : String(+v.toPrecision(3)); };
+      ctx.strokeStyle = PG.rgba(C.line, 0.7); ctx.lineWidth = 1; ctx.beginPath();
+      yt.forEach(v => { ctx.moveTo(X0, py(v)); ctx.lineTo(X1, py(v)); }); xt.forEach(v => { ctx.moveTo(px(v), Y0); ctx.lineTo(px(v), Y1); }); ctx.stroke();
+      ctx.strokeStyle = C.ink2; ctx.beginPath(); ctx.moveTo(X0, Y1); ctx.lineTo(X0, Y0); ctx.lineTo(X1, Y0); ctx.stroke();
+      yt.forEach(v => PG.text(ctx, dec(v), X0 - 5, py(v), { C, size: 11, align: 'right', color: C.ink2 }));
+      xt.forEach(v => PG.text(ctx, dec(v), Math.min(px(v), X1 - ctx.measureText(dec(v)).width / 2 + pr - 2), Y0 + 9, { C, size: 11, align: 'center', color: C.ink2 }));
+      (o.hlines || []).forEach(([v, col, lab]) => { if (v < ymin || v > ymax) return; ctx.strokeStyle = col; ctx.lineWidth = 1.4; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(X0, py(v)); ctx.lineTo(X1, py(v)); ctx.stroke(); ctx.setLineDash([]); if (lab) PG.text(ctx, lab, X1 - 2, py(v) - 8, { C, size: 11, align: 'right', color: col, halo: true }); });
+      o.series.forEach(s => { ctx.beginPath(); let on = false; s.d.forEach(p => { if (!isFinite(p[1])) return; const X_ = px(p[0]), Y_ = py(Math.max(ymin, Math.min(ymax, p[1]))); on ? ctx.lineTo(X_, Y_) : ctx.moveTo(X_, Y_); on = true; }); ctx.strokeStyle = s.color; ctx.lineWidth = s.lw || 2.2; ctx.setLineDash(s.dash || []); ctx.stroke(); ctx.setLineDash([]); });
       (o.marks || []).forEach(([v, col]) => { ctx.strokeStyle = col; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(px(v), Y1); ctx.lineTo(px(v), Y0); ctx.stroke(); });
       (o.ticks || []).forEach(v => { ctx.strokeStyle = C.ink2; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(px(v), Y0); ctx.lineTo(px(v), Y0 + 3); ctx.stroke(); });
-      PG.text(ctx, F(ymax, 2), X0 - 3, Y1 + 3, { C, size: 9.5, align: 'right', color: C.ink2 }); PG.text(ctx, F(ymin, 2), X0 - 3, Y0 - 3, { C, size: 9.5, align: 'right', color: C.ink2 });
-      PG.text(ctx, o.xlab || '', (X0 + X1) / 2, Y0 + 11, { C, size: 9.5, align: 'center', color: C.ink2 });
-      PG.text(ctx, o.left || '', X0 + 2, Y0 + 11, { C, size: 9.5, color: C.ink2 }); PG.text(ctx, o.right || '', X1, Y0 + 11, { C, size: 9.5, align: 'right', color: C.ink2 });
-      let lx0 = X0 + 6; (o.series).forEach(s => { if (!s.name) return; PG.text(ctx, s.name, lx0, Y1 + 6, { C, size: 10, color: s.color, bold: true }); ctx.font = `700 10px ${C.font}`; lx0 += ctx.measureText(s.name).width + 10; });
+      PG.text(ctx, o.xlab || '', (X0 + X1) / 2, Y0 + 23, { C, size: 11, align: 'center', color: C.ink2 });
     }
     const smooth = (a, k) => { const out = []; let s = a.length ? a[0] : 0; a.forEach((v, i) => { s = i ? k * s + (1 - k) * v : v; out.push(s); }); return out; };
     const thin = (h, key, n) => { const step = Math.max(1, Math.floor(h.length / (n || 300))), sm = smooth(h.map(e => e[key]), 0.95), out = []; for (let i = 0; i < h.length; i += step) out.push([h[i].it, sm[i]]); return out; };
     function drawChart() {
       if (!cvBot.visible()) return;
-      const C = PG.col(), f = cvBot.fit(), ctx = f.ctx, m = st.method, W = f.w, H = f.h, top = 18;
+      const C = PG.col(), f = cvBot.fit(), ctx = f.ctx, m = st.method, W = f.w, H = f.h, top = 28, s = curS();
       ctx.fillStyle = C.surface; ctx.fillRect(0, 0, W, H);
       const bx = { x: 0, y: top, w: W, h: H - top };
       let cap = '';
-      if (m === 'gmm') {
-        cap = 'Log-likelihood per EM iteration';
-        if (gmmLL.length) plot(ctx, C, bx, { series: [{ d: gmmLL.map((v, i) => [i, v]), color: C.blue, name: 'log-likelihood / point' }], xlab: 'EM iteration', left: '0', right: String(gmmLL.length - 1), xmin: 0, xmax: Math.max(1, gmmLL.length - 1) });
+      if (s && st.ch === 'vs') cap = drawVersions(ctx, C, bx, s);
+      else if (m === 'gmm') {
+        cap = 'Fit, step by step';
+        if (gmmLL.length) plot(ctx, C, bx, { series: [{ d: gmmLL.map((v, i) => [i, v]), color: C.blue, name: 'log-likelihood per point' }], xlab: 'EM iteration', xmin: 0, xmax: Math.max(1, gmmLL.length - 1) });
       } else if (m === 'kde') {
         cap = 'Energy distance vs h';
         if (!kdeCurve && X.length) { const hs = []; for (let i = 0; i <= 18; i++) hs.push(0.01 * Math.pow(80, i / 18)); kdeCurve = hs.map(h => [h, A.energy(A.kdeSample(X, h, bank).map(s => s.x), Xe)]); }
-        if (kdeCurve) plot(ctx, C, bx, { series: [{ d: kdeCurve, color: C.orange, name: 'energy distance' }], logx: true, xlab: 'bandwidth h (log scale)', left: '0.01', right: '0.8', marks: [[st.h, C.ink]], ymin: 0, hlines: isFinite(Eref) ? [[Eref, C.ink2, 'fresh target sample']] : [] });
+        if (kdeCurve) plot(ctx, C, bx, { series: [{ d: kdeCurve, color: C.orange, name: 'energy distance' }], logx: true, xlab: 'bandwidth h (log scale)', xt: [0.01, 0.03, 0.1, 0.3, 0.8], marks: [[st.h, C.ink]], ymin: 0, hlines: isFinite(Eref) ? [[Eref, C.ink2, 'fresh target sample']] : [] });
       } else if (m === 'gan') {
-        cap = 'Losses (dashed: equilibrium)';
-        if (ganM.hist.length > 1) plot(ctx, C, bx, { series: [{ d: thin(ganM.hist, 'lossD'), color: C.teal, name: 'D loss' }, { d: thin(ganM.hist, 'lossG'), color: C.rose, name: 'G loss' }], xlab: 'discriminator step', ymin: st.loss === 'mm' ? -2 : 0, ymax: st.loss === 'mm' ? 2 : 3, hlines: [[Math.log(4), C.teal, 'log 4'], [st.loss === 'mm' ? -Math.log(2) : Math.log(2), C.rose, st.loss === 'mm' ? '−log 2' : 'log 2']] });
+        cap = 'Losses (thin: balance)';
+        if (ganM.hist.length > 1) plot(ctx, C, bx, { series: [{ d: thin(ganM.hist, 'lossD'), color: C.teal, name: 'discriminator D' }, { d: thin(ganM.hist, 'lossG'), color: C.rose, dash: [7, 3], name: 'generator G' }], xlab: 'discriminator step', ymin: st.loss === 'mm' ? -2 : 0, ymax: st.loss === 'mm' ? 2 : 3, hlines: [[Math.log(4), C.teal, 'log 4'], [st.loss === 'mm' ? -Math.log(2) : Math.log(2), C.rose, st.loss === 'mm' ? '−log 2' : 'log 2']] });
         else PG.text(ctx, 'Press Train to start', W / 2, H / 2, { C, align: 'center', color: C.ink2 });
       } else if (m === 'vae') {
-        cap = 'Reconstruction, KL, −ELBO';
-        if (vaeM.hist.length > 1) { const nelbo = vaeM.hist.map(e => ({ it: e.it, v: -e.elbo })); const ser = [{ d: thin(vaeM.hist, 'rec'), color: C.blue, name: 'reconstruction' }, { d: thin(vaeM.hist, 'kl'), color: C.gold, name: 'KL' }, { d: thin(nelbo, 'v'), color: C.purple, name: '−ELBO' }]; const tail = ser.flatMap(q => q.d.slice(Math.floor(q.d.length * 0.3)).map(p => p[1])); plot(ctx, C, bx, { series: ser, xlab: 'training step', ymin: Math.min(0, ...tail), ymax: Math.max(1, 1.15 * Math.max(...tail)) }); }
+        cap = 'The parts of the loss';
+        if (vaeM.hist.length > 1) { const nelbo = vaeM.hist.map(e => ({ it: e.it, v: -e.elbo })); const ser = [{ d: thin(vaeM.hist, 'rec'), color: C.blue, name: 'rebuild error' }, { d: thin(vaeM.hist, 'kl'), color: C.gold, dash: [7, 3], name: 'pull (KL)' }, { d: thin(nelbo, 'v'), color: C.purple, dash: [2, 3], name: '−ELBO' }]; const tail = ser.flatMap(q => q.d.slice(Math.floor(q.d.length * 0.3)).map(p => p[1])); plot(ctx, C, bx, { series: ser, xlab: 'training step', ymin: Math.min(0, ...tail), ymax: Math.max(1, 1.15 * Math.max(...tail)) }); }
         else PG.text(ctx, 'Press Train to start', W / 2, H / 2, { C, align: 'center', color: C.ink2 });
       } else {
         const split = st.score === 'net' && W > 260, b1 = split ? { x: 0, y: top, w: W * 0.55, h: H - top } : bx;
-        cap = split ? 'Schedule · training loss' : 'Noise schedule';
+        cap = split ? 'Schedule and loss' : 'Noise schedule';
+        const both = s && s.key === 'schedule';   // this scenario compares the two schedules: draw the signal of the other one too
+        const other = both ? A.schedule(st.T, st.sched === 'linear' ? 'cosine' : 'linear').abar.slice(0, st.T + 1).map((a, t) => [t, Math.sqrt(a)]) : null;
         const d1 = [], d2 = [], d3 = [], bm = Math.max(...sch.beta);
         for (let t = 0; t <= st.T; t++) { d1.push([t, Math.sqrt(sch.abar[t])]); d2.push([t, Math.sqrt(1 - sch.abar[t])]); d3.push([t, sch.beta[t] / bm]); }
-        plot(ctx, C, b1, { series: [{ d: d1, color: C.blue, name: '√ᾱ' }, { d: d2, color: C.orange, name: '√(1−ᾱ)' }, { d: d3, color: C.slate, dash: [3, 3], lw: 1.2, name: 'β / max β' }], xmin: 0, xmax: st.T, ymin: 0, ymax: 1, xlab: 't', left: '0', right: String(st.T), marks: [[curT(st.k), C.ink]], ticks: st.proc === 'rev' && res && res.ts.length <= 60 ? res.ts : [] });
+        plot(ctx, C, b1, { series: both ? [{ d: d1, color: C.blue, lw: 2.8, name: `signal √ᾱ, ${st.sched}` }, { d: other, color: C.purple, dash: [6, 4], name: `signal, ${st.sched === 'linear' ? 'cosine' : 'linear'}` }, { d: d2, color: C.orange, dash: [2, 3], name: `noise √(1−ᾱ), ${st.sched}` }] : [{ d: d1, color: C.blue, name: 'signal √ᾱ' }, { d: d2, color: C.orange, dash: [7, 3], name: 'noise √(1−ᾱ)' }].concat(split ? [] : [{ d: d3, color: C.slate, dash: [2, 3], lw: 1.6, name: 'β / max β' }]), xmin: 0, xmax: st.T, ymin: 0, ymax: 1, yt: [0, 0.5, 1], xlab: 'step t', marks: [[curT(st.k), C.ink]], ticks: st.proc === 'rev' && res && res.ts.length <= 60 ? res.ts : [] });
         if (split) { const b2 = { x: W * 0.55, y: top, w: W * 0.45, h: H - top }; if (netM && netM.hist.length > 1) plot(ctx, C, b2, { series: [{ d: thin(netM.hist, 'loss'), color: C.green, name: 'loss' }], ymin: 0, xlab: 'training step', hlines: [[2, C.ink2, 'guess 0']] }); else PG.text(ctx, 'not trained yet', W * 0.77, H / 2, { C, align: 'center', size: 11, color: C.ink2 }); }
       }
       if (capBot.textContent !== cap) capBot.textContent = cap;
+    }
+
+    /* ---------- scenarios: ready-made cases, all versions side by side ---------- */
+    const SCN_COL = PG.SCN_COL;
+    let scBar = null, cmpT = 0, runs = {}, track = [], keptF = [], yard = null, fillT = 0, stripSig = '';
+    const curS = () => A.scenario(st.scn), curE = () => { const s = curS(); return s && st.sv >= 0 ? A.scenarioRounds(s, st.sv) : 0; };
+    const itNow = () => (st.method === 'gan' ? (ganM ? ganM.optG.t : 0) : st.method === 'vae' ? (vaeM ? vaeM.it : 0) : st.score === 'net' ? (netM ? netM.it : 0) : 0);
+    const roundKey = () => `${xRound}|${zRound}`;
+    const runOf = i => (runs[i] && runs[i].rk === roundKey() ? runs[i] : null);
+    // the version on the screen trains now (or stopped before its budget)
+    const partial = () => { const e = curE(), it = itNow(); return !!e && !cmpT && it > 0 && it < e; };
+    function buildScen() {
+      scBar = PG.scenarios(body, {
+        list: A.SCENARIOS, state: () => ({ key: st.scn, v: st.sv }), pick: applyScen, leave: leaveScen,
+        compare: s => (s.variants.some((_, i) => A.scenarioRounds(s, i)) ? 'Train every version to the end and show the results side by side' : ''), onCompare: compareAll,
+        free: ['Every setting is yours. Or pick a scenario: it sets up one idea, with two to four versions whose new points you see side by side.', 'Changing a setting later never breaks anything: click the scenario again to get it back.'],
+        changed: 'You changed a setting. Compare your result with the versions below the plane; click one to go back to it.'
+      });
+    }
+    const store = (i, r, net) => { runs[i] = Object.assign({}, r, { rk: roundKey(), net }); };
+    const measureNow = i => { const set = A.scenarioSet(curS(), i), net = set.m === 'gan' ? ganM : set.m === 'vae' ? vaeM : set.m === 'diff' && set.sm === 'net' ? netM : null; return [A.measure(set, A.dataOf(set), net, { x: xRound, z: zRound }), net]; };
+    // the version on the screen has reached its budget: its result stays in the strip
+    function keepRun() { if (st.sv < 0 || !curS()) return; const [r, net] = measureNow(st.sv); r.track = track.slice(); store(st.sv, r, net); }
+    // versions with nothing to train are computed right away, one at a time so the page stays quick
+    function fillRuns() {
+      clearTimeout(fillT); fillT = 0;
+      const s = curS(); if (!s || dead) return;
+      const i = s.variants.findIndex((_, k) => !A.scenarioRounds(s, k) && !runOf(k));
+      if (i < 0) return;
+      fillT = setTimeout(() => { fillT = 0; if (dead || curS() !== s) return; const set = A.scenarioSet(s, i); store(i, A.measure(set, A.dataOf(set), null, { x: xRound, z: zRound }), null); paintResults(); drawStrip(); drawChart(); fillRuns(); }, 0);
+    }
+    function paintResults() {
+      const s = curS(); if (!s || !scBar) return;
+      scBar.results(i => { if (i === st.sv && partial()) return `round ${itNow()}`; const r = runOf(i); return r ? A.MEASURES[s.main].small(r[s.main]) : A.scenarioRounds(s, i) ? 'not trained' : '…'; });
+    }
+    function paintScen() {
+      if (!scBar) return;
+      scBar.paint(); paintResults();
+      const s = curS();
+      chartTabs.hidden = !s; chartTabs.querySelectorAll('[data-ch]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ch === st.ch)));
+      drawStrip(); fillRuns();
+    }
+    function stopCompare() { clearTimeout(cmpT); cmpT = 0; if (scBar) scBar.busy(''); }
+    function clearFit() { [gRun, L.rail, body].forEach(e => { e.style.minHeight = ''; }); fitW = 0; body.classList.remove('gn-fit'); }
+    function dropScen() { stopCompare(); clearFit(); st.scn = null; st.sv = -1; runs = {}; yard = null; }
+    function leaveScen() { runner.stop(); dropScen(); save(); update(true); }
+    // versions with other controls (another method or denoiser): measure every version and reserve the tallest height of each group,
+    // so the lab keeps its height when you click from one version to the next. It leaves the controls of the open version behind.
+    let fitW = 0;
+    function fitHeights() {
+      const s = mixOn() ? null : curS(), sets = s ? s.variants.map((_, i) => A.scenarioSet(s, i)) : [], fit = sets.some(a => a.m !== sets[0].m || a.sm !== sets[0].sm);
+      clearFit(); body.classList.toggle('gn-fit', fit);
+      if (fit) {
+        const keep = Object.assign({}, st), box = e => e.getBoundingClientRect(), all = [];
+        sets.forEach(a => {
+          Object.assign(st, parse(a)); buildOptions();
+          // the longest notes these versions can show
+          if (a.sm === 'net') runNote.textContent = 'Network: 2000 training steps (training…).';
+          metNote.textContent = 'A fresh sample from the target scores about 0.0000. 100% of the samples land within 3σ of a ring center.' + (a.m === 'diff' ? ' Copies: 100% of the samples lie within 0.01 of a training point (a fresh target sample: 10%): the model is copying its training data.' : '');
+          const run = box(gRun).height;
+          all.push({ run, rest: box(gMet).bottom - box(L.rail).top - (L.rail.contains(gRun) ? run : 0) });   // on a phone the kit moves Run above the pictures, soon after the start
+        });
+        Object.assign(st, keep);
+        const run = Math.ceil(Math.max(...all.map(q => q.run))), rest = Math.ceil(Math.max(...all.map(q => q.rest)));
+        gRun.style.boxSizing = L.rail.style.boxSizing = body.style.boxSizing = 'border-box';
+        gRun.style.minHeight = run + 'px';
+        // the room that is left over comes at the end: below the last control, and on a phone below the Inspector (its longest card: 64.5em)
+        // on a phone: the four parts, the gaps between them and the padding (5 em)
+        if (matchMedia('(max-width: 760px)').matches) body.style.minHeight = Math.ceil(run + box(L.stage).height + rest + 69.5 * parseFloat(getComputedStyle(body).fontSize)) + 'px';
+        else L.rail.style.minHeight = run + rest + 'px';
+        fitW = body.offsetWidth;
+      }
+      buildOptions();
+    }
+    function applyScen(key, vi) {
+      const s = A.scenario(key); if (!s) return;
+      runner.stop(); stopStory(); stopCompare(); stopNet();
+      if (st.scn !== key) { runs = {}; yard = null; xRound = zRound = 0; st.ch = s.chart === 'own' ? 'own' : 'vs'; st.field = false; }
+      const o = parse(A.scenarioSet(s, vi));
+      if (mixOn() && o.method !== 'diff') { st.m0 = null; setMix('classic'); }
+      Object.assign(st, o, { scn: key, sv: vi, spec: null, guess: null, gkey: '', f: 0, rev: -1 });
+      EXT = null; loading = ''; extMsg = ''; latentPick = null; res = resB = null; track = [];
+      selT.input.value = st.target; sN.set(st.n, true); segMeth.set(st.method, true);
+      ganM = vaeM = netM = null; gen = [];   // the old points belong to the old method: nothing may draw them again
+      const r = runOf(vi);   // a version that is trained already opens with its network
+      if (r && r.net) { if (st.method === 'gan') { ganM = r.net; track = r.track.slice(); } else if (st.method === 'vae') vaeM = r.net; else netM = r.net; if (itNow() !== A.scenarioRounds(s, vi)) { ganM = vaeM = netM = null; track = []; } }
+      syncRail(); newData(false); fitHeights();
+      runner.el._run.speed('Fast');
+      if (st.mx === 'guess') newQuestion(false); else if (st.mx === 'story') { setK(0); update(true); } else update(true);
+      trainVersion();
+    }
+    // a version that needs training starts by itself, as a method does when you choose it
+    function trainVersion() {
+      const e = curE(); if (!e || itNow() || !X.length || cmpT) return;
+      if (st.method === 'diff') startNet(); else runner.play();
+    }
+    // which version do the settings match? Other points: the scenario is over (its results would come from different data)
+    function matchScen() {
+      const s = curS(); if (!s) return;
+      const o = settings(), base = A.scenarioSet(s, Math.max(0, st.sv));
+      const m = PG.matchScenario(s, o, { set: A.scenarioSet, data: ['t', 'n', 'seed'], keys: Object.keys(base).filter(k => !(k === 'bw' && st.score !== 'smooth')), cur: st.sv });
+      if (m == null) dropScen(); else st.sv = m;
+    }
+    // train every version from the same start, in small pieces so the page stays alive
+    function compareAll() {
+      const s = curS(); if (!s || cmpT) return;
+      runner.stop(); stopNet(); runs = {};
+      scBar.busy('Training…');
+      let i = 0, j = null;
+      const go = () => {
+        if (dead || curS() !== s) return;
+        if (!j) j = A.scenarioJob(s, i);
+        const t0 = performance.now();
+        while (j.left > 0 && performance.now() - t0 < 24) j.step();
+        if (j.left <= 0) { store(i, xRound || zRound ? Object.assign(A.measure(j.set, j.D, j.net, { x: xRound, z: zRound }), { track: j.track }) : j.result(), j.net); j = null; i++; paintResults(); drawStrip(); drawChart(); }
+        if (i < s.variants.length) { cmpT = setTimeout(go, 0); return; }
+        stopCompare(); applyScen(s.key, Math.max(0, st.sv));
+      };
+      cmpT = setTimeout(go, 30);
+    }
+
+    /* the strip under the plane: every version of the scenario, or the results the reader keeps in free play */
+    const stripHead = strip2.querySelector('.gn-sh'), stripCells = strip2.querySelector('.gn-cells');
+    stripHead.addEventListener('click', e => {
+      const b = e.target.closest('[data-k]'); if (!b) return;
+      if (b.dataset.k === 'clear') keptF = [];
+      else if (gen.length) {
+        metrics();
+        const m = st.method, n = m === 'gmm' ? `Mixture, K = ${st.K}` : m === 'kde' ? `KDE, h = ${st.h}` : m === 'gan' ? `GAN, ${ganM.optG.t} rounds` : m === 'vae' ? `VAE, ${vaeM.it} steps` : st.proc === 'fwd' ? `Noised to t = ${curT(st.k)}` : `${st.sampler === 'ddim' ? 'DDIM' : 'DDPM'}, ${res.ts.length - 1} steps`;
+        keptF = keptF.slice(-3).concat([{ name: n, X: X.slice(), G: gen.map(g => g.x), E: metCache.E, inside: metCache.rm ? metCache.rm.quality : null }]);
+      }
+      drawStrip();
+    });
+    stripCells.addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b && curS()) applyScen(st.scn, +b.dataset.v); });
+    function miniPlane(cv, pts, G, col) {
+      const r = cv.getBoundingClientRect(); if (!r.width) return;
+      const dpr = Math.min(2, devicePixelRatio || 1), C = PG.col(); cv.width = r.width * dpr; cv.height = r.height * dpr;
+      const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const v = PG.view({ x0: -2.1, x1: 2.1, y0: -2.1, y1: 2.1 }, r.width, r.height, { equal: true, pad: 2 });
+      pts.forEach(x => dot(ctx, v, x, 1.5, PG.rgba(C.slate, C.dark ? 0.6 : 0.45)));
+      (G || []).forEach(x => dot(ctx, v, x, 1.8, col));
+    }
+    function drawStrip() {
+      if (mixOn() || dead) return;
+      const s = curS(), C = PG.col(), cells = s ? s.variants.length : 4, bare = !s && !keptF.length;
+      if (strip2.classList.contains('gn-bare') !== bare) { strip2.classList.toggle('gn-bare', bare); drawSoon(); }   // nothing to compare yet: the plane takes the room
+      const sig = s ? `${s.key}|${st.sv}` : `free|${keptF.length}`;
+      if (sig !== stripSig || !stripCells.firstChild) {
+        stripSig = sig;
+        stripHead.querySelector('b').textContent = s ? 'Versions side by side' : 'Results side by side';
+        stripHead.querySelector('span').textContent = s ? 'New points in color, training points in gray. Click a version to open it.' : 'Keep one, change something, keep the next: up to four, also from other methods and shapes.';
+        stripHead.querySelector('[data-k="keep"]').hidden = !!s; stripHead.querySelector('[data-k="clear"]').hidden = !!s || !keptF.length;
+        stripCells.style.setProperty('--n', cells);
+        const one = (tag, i, name, col, on) => `<${tag} class="gn-cell${on ? ' on' : ''}" style="--c:var(--p-${col})"${tag === 'button' ? ` type="button" data-v="${i}" aria-pressed="${on}"` : ''}><canvas aria-hidden="true"></canvas><b>${PG.esc(name)}</b><i>&nbsp;</i><span>&nbsp;</span></${tag}>`;
+        stripCells.innerHTML = s ? s.variants.map((v, i) => one('button', i, v.name, SCN_COL[i], i === st.sv)).join('')
+          : keptF.map((k, i) => one('div', i, k.name, SCN_COL[i], false)).join('') + (keptF.length && keptF.length < 4 ? '<div class="gn-cell gn-none">Room for another result</div>' : '');
+      }
+      const put = (el, t) => { if (el.textContent !== t) el.textContent = t; };
+      [...stripCells.children].forEach((c, i) => {
+        const cv = c.querySelector('canvas'); if (!cv) return;
+        const col = C[SCN_COL[i]], big = c.querySelector('i'), small = c.querySelector('span');
+        if (!s) { const k = keptF[i]; miniPlane(cv, k.X, k.G, col); put(big, isFinite(k.E) ? A.MEASURES.E.small(k.E) : '–'); put(small, k.inside == null ? ' ' : A.MEASURES.inside.small(k.inside)); return; }
+        const live = i === st.sv && partial(), r = runOf(i), b = s.bars.find(k => k !== s.main) || 'E';
+        miniPlane(cv, X, live ? gen.map(g => g.x) : r ? r.G : null, col);
+        put(big, live ? `round ${itNow()}` : r ? A.MEASURES[s.main].small(r[s.main]) : A.scenarioRounds(s, i) ? 'not trained' : '…');
+        put(small, live ? `of ${curE()}` : r ? A.MEASURES[b].small(r[b]) : ' ');
+      });
+    }
+    // the chart of a scenario: its measures as bars, one color per version, or a curve over the training rounds
+    function drawVersions(ctx, C, bx, s) {
+      const V = s.variants, col = i => C[SCN_COL[i]];
+      if (s.curve) {
+        const E = Math.max(...V.map((_, i) => A.scenarioRounds(s, i)));
+        const series = V.map((v, i) => { const live = i === st.sv && partial(), r = runOf(i); return { d: [[0, 0]].concat(live ? track : r ? r.track : []), color: col(i), name: v.name, dash: [[], [7, 4], [2, 3], [9, 3, 2, 3]][i], lw: 2.4 }; });
+        if (st.sv < 0 && track.length) series.push({ d: [[0, 0]].concat(track.filter(p => p[0] <= E)), color: C.ink, name: 'Yours', lw: 1.6 });
+        plot(ctx, C, bx, { series, xlab: 'training rounds', xmin: 0, xmax: E, ymin: 0, ymax: 8.4, yt: [0, 2, 4, 6, 8] });
+        return 'Groups reached, of 8';
+      }
+      if (!yard) yard = A.yardstick(A.scenarioSet(s, 0));
+      const rows = V.map((v, i) => ({ name: v.name.replace(/ \(.*\)$/, ''), r: i === st.sv && partial() ? null : runOf(i), col: col(i) }));
+      if (st.sv < 0 && gen.length && metCache && st.k >= (res && st.method === 'diff' ? res.ts.length - 1 : 0)) rows.push({ name: 'Yours', r: mine(s), col: C.slate });
+      const n = s.bars.length, unit = (bx.h - 4) / (n * (rows.length + 1.25)), bh = Math.min(20, unit), size = Math.max(11, Math.min(12.5, bh * 0.66));
+      ctx.font = `700 ${size}px ${C.font}`;
+      const nameW = Math.min(bx.w * 0.5, Math.max(...rows.map(r => ctx.measureText(r.name).width)) + 14), x0 = bx.x + nameW, x1 = bx.w - 52;
+      let y = bx.y + 2;
+      s.bars.forEach(k => {
+        const M_ = A.MEASURES[k], ys = yard[k], vals = rows.map(r => (r.r ? r.r[k] : NaN)), top = M_.max || (M_.unit === '%' ? 1 : 1.05 * Math.max(1e-9, ...vals.filter(isFinite), isFinite(ys) ? ys : 0));
+        PG.text(ctx, M_.name, bx.x + 8, y + bh * 0.6, { C, size, bold: true });
+        const w0 = ctx.measureText(M_.name).width; if (M_.good && bx.w > w0 + 130) PG.text(ctx, M_.good === 'low' ? 'lower is better' : 'higher is better', bx.x + 16 + w0, y + bh * 0.6, { C, size: 11, color: C.ink2 });
+        y += bh * 1.15; const yA = y;
+        rows.forEach((r, i) => {
+          const val = vals[i], w = isFinite(val) ? Math.max(1.5, Math.min(1, val / top) * (x1 - x0)) : 0;
+          PG.text(ctx, r.name, x0 - 6, y + bh / 2, { C, size, align: 'right', color: i === st.sv ? C.ink : C.ink2, bold: i === st.sv });
+          ctx.fillStyle = PG.rgba(C.slate, 0.13); ctx.beginPath(); ctx.roundRect(x0, y + bh * 0.14, x1 - x0, bh * 0.72, 4); ctx.fill();
+          if (w) { ctx.fillStyle = r.col; ctx.beginPath(); ctx.roundRect(x0, y + bh * 0.14, w, bh * 0.72, Math.min(4, w / 2)); ctx.fill(); }
+          PG.text(ctx, isFinite(val) ? M_.show(val) : '–', x1 + 6, y + bh / 2, { C, size, bold: true });
+          y += bh;
+        });
+        if (isFinite(ys)) { const X_ = x0 + Math.min(1, ys / top) * (x1 - x0); ctx.strokeStyle = C.ink; ctx.lineWidth = 1.6; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(X_, yA); ctx.lineTo(X_, y); ctx.stroke(); ctx.setLineDash([]); }
+        y += bh * 0.1;
+      });
+      return s.bars.some(k => isFinite(yard[k])) ? 'Dashed: true points' : 'Versions compared';
+    }
+    // the measures of what is on the plane now (a setting was changed by hand), kept until the points change
+    function mine(s) {
+      if (metCache.mine) return metCache.mine;
+      const G = gen.map(g => g.x), D = A.dataOf(A.scenarioSet(s, 0)), rm = st.target === 'ring' ? A.ringModes(G) : null;
+      const r = { E: A.energy(G, Xe), copies: A.copies(G, X), off: A.nearestDist(G, D.dense).reduce((a, q) => a + q.d, 0) / G.length, inside: rm ? rm.quality : NaN, modes: rm ? rm.covered : NaN, miss: st.method === 'vae' ? A.vaeMiss(vaeM, X) : NaN, far: resB && res ? A.pairStats(res.final, resB.final, 0.25).far : NaN, len: res && st.method === 'diff' ? A.pathLength(res) : NaN };
+      return (metCache.mine = r);
     }
 
     /* ---------- pointer ---------- */
@@ -1076,13 +1362,14 @@
       const b = id.startsWith('B|'); insp.hover({ kind: 'box', slot: b ? 'B' : 'A', id: b ? id.slice(2) : id });
     }
     function setMix(v) {
-      stopStory(); runner.stop();
+      stopStory(); runner.stop(); clearFit();
+      if (v !== 'classic' && curS() && st.method !== 'diff') dropScen();   // the explain modes are about diffusion
       if (v !== 'classic' && st.mx === 'classic') st.m0 = st.method;
       st.mx = v; st.rev = -1; st.guess = null; st.gkey = '';
       modeBar.set(v); grow.stick(v === 'classic'); L.stage.classList.toggle('gn-mx', v !== 'classic');
       insp.pin(null); insp.hover(null);
       if (v === 'classic') {
-        syncRail(); resample(); buildOptions();
+        syncRail(); resample(); fitHeights();
         if (st.m0 && st.m0 !== st.method) { setMethod(st.m0); return; }   // back to the method you had before the modes
         update(true); return;
       }
@@ -1292,20 +1579,27 @@
     });
 
     /* ---------- start ---------- */
+    buildScen();
     syncRail();
     ensureNets();
     newData(true);
-    buildOptions();
+    fitHeights();
     update(true);
+    if (st.scn) runner.el._run.speed('Fast');
     if (st.method === 'gan' || st.method === 'vae') { if (X.length) runner.play(); }
     if (st.method === 'diff' && st.score === 'net') startNet();
     if (st.mx === 'guess') newQuestion(false);
     runner.el.addEventListener('click', e => { if (e.target.closest('button')) stopStory(); }, true);   // the runner and the replay never run together
-    L.stage.style.position = 'relative';
     const offDrop = hasData() ? PG.data.dropTarget(L.stage, f => openData(f)) : () => {};
-    const offR = PG.onResize(L.stage, () => { for (const k in heatCache) delete heatCache[k]; draw(); }), offT = PG.onTheme(() => { draw(); renderPanel(); });
+    const offR = PG.onResize(L.stage, () => {
+      for (const k in heatCache) delete heatCache[k];
+      if (fitW && body.offsetWidth !== fitW) { if (runner.playing() || netTrain) { clearFit(); fitW = -1; } else { fitHeights(); update(false); } }   // never stop a run because the window changed
+      draw(); drawStrip();
+    }), offT = PG.onTheme(() => { if (fitW > 0 && !runner.playing() && !netTrain) { fitHeights(); update(false); } draw(); drawStrip(); renderPanel(); });   // also called when a font arrives: the text heights change then
     api.about(`<h2>How to use this lab</h2>
-<ul><li><b>Pick a target and a method:</b> a Gaussian mixture, a kernel density estimate (KDE), a generative adversarial network (GAN), a variational autoencoder (VAE) or a diffusion model. The faint dots are the training points; the colored dots are ${NG} generated samples. The same target works for all five methods, so you can compare them on equal terms. "Draw your own" lets you paint the training points (Paint, then drag; Erase removes them).</li>
+<ul><li><b>Scenarios.</b> Choose a ready-made case on top of the lab. Each has two to four versions that differ in one idea. Click a version to open it; one that needs training starts by itself. "Compare all" runs every version from the same start. The row of small pictures under the plane shows all versions side by side, and the chart has two views: "Versions" with the measures of all of them, and "This run". A changed setting is marked as yours, and other points bring you back to Free play.</li>
+<li><b>Compare your own results.</b> In Free play, press "Keep this result", change something and keep the next one: up to four results stay side by side.</li>
+<li><b>Pick a target and a method:</b> a Gaussian mixture, a kernel density estimate (KDE), a generative adversarial network (GAN), a variational autoencoder (VAE) or a diffusion model. The faint dots are the training points; the colored dots are ${NG} generated samples. The same target works for all five methods, so you can compare them on equal terms. "Draw your own" lets you paint the training points (Paint, then drag; Erase removes them).</li>
 <li><b>Inspect.</b> Hover anything to preview, click to pin: a generated sample, a training point, a mixture component (its center cross), a latent point (right panel, for the GAN and the VAE), a diffusion particle, or an empty place. The Inspector shows the formula with this point's numbers. Esc clears the pin.</li>
 <li><b>Run.</b> The run controls step expectation-maximization (EM) for the mixture, train the GAN and the VAE live, and play the diffusion timeline. The GAN also has single discriminator and generator steps.</li>
 <li><b>Diffusion.</b> Two samplers: DDPM (denoising diffusion probabilistic model, stochastic) and DDIM (denoising diffusion implicit model, deterministic: a step of the probability-flow ordinary differential equation, ODE). Drag the step slider (or use the arrow keys on the plane) to scrub time. Pin a particle to see its whole path with the score arrows along it. Compare two samplers or two step counts in the right panel, from the same starting noise.</li>
@@ -1313,11 +1607,12 @@
 <li><b>Explain modes.</b> The tabs above the lab take diffusion apart; "Classic" is the lab with all five methods. Click a particle on the plane to follow it. <i>Detective</i> draws one denoising step as a block diagram with the real numbers of the noise schedule (β, α, ᾱ), and shows how the step adds up: keep part of x<sub>t</sub>, remove part of the predicted noise, add fresh noise. <i>Step by step</i> replays the process one box at a time while the plane draws each piece. <i>Showdown</i> runs a rival from the same starting noise with one change (the sampler, the number of steps, or the exact against the smoothed score) and joins the endpoints that end far apart. <i>Guess first</i> asks where a noisy particle will land before it gets there. Click any box or bar for its math in the Inspector. The forward process works in Detective and Step by step too.</li>
 ${hasData() ? `<li><b>Your data.</b> “Your data…” opens a table: choose a .csv file, drop it on the plane, paste it, or start from real data (iris flowers, wine, breast cancer cells). Pick two number columns, or let principal component analysis (PCA) squeeze many columns into two; no answer column is needed. The points are rescaled to fit the plane and every method learns their shape. The table is read in your browser and never uploaded.</li>` : ''}</ul>
 <h2>Things to try</h2>
-<ul><li><b>Memorization.</b> Diffusion with the exact oracle (the defaults: T = 200, cosine schedule, 200 steps). Read the Copies tile and pin a particle near the end: why do so many samples land on training points? Then switch to Smoothed: what does the bandwidth trade?</li>
-<li><b>Deterministic versus stochastic.</b> Diffusion with the smoothed score, Compare: other sampler. Both panels start from the same noise \\(x_T\\). Press "New z only" a few times: which panel changes, and why? Then set 5 sampling steps: which sampler degrades less?</li>
-<li><b>Mode collapse.</b> GAN on the ring with the generator learning rate near 0.003 and the discriminator near 0.0003, then Reset and Train. Watch the generator chase one or two modes at a time. Then set both to 0.001 and Reset. How many modes does each run cover after about 1500 iterations?</li>
+<ul><li><b>Memorization.</b> Open the scenario "Learned by heart" and pin a generated point: why do so many of them land on training points? Then open the smoothed version and change its bandwidth: what does the blur trade?</li>
+<li><b>Deterministic versus stochastic.</b> Open "Noise on the way" and press "New z only" a few times: which panel changes, and why? Then go to Free play, choose Compare: other sampler, and set 5 sampling steps: which sampler degrades less?</li>
+<li><b>Mode collapse.</b> Open "Mode collapse" and press "Compare all". Then keep the fast generator, but train the discriminator more often (D steps per G step). Can that save the run?</li>
+<li><b>The best number of clouds.</b> Open "How many clouds?" and move K to 5, 6 and 7. When does the share of new points inside a group stop growing?</li>
 <li><b>Saturation.</b> GAN with the Minimax generator loss: pin a fake point where D is near 0 and compare \\(\\partial L_G/\\partial a\\) with the non-saturating loss.</li>
-<li><b>The KL trade-off.</b> VAE on two moons with β = 0.02, then β = 5. Watch the latent view and the samples: when does the encoder ignore the prior, and when does it ignore the data?</li>
+<li><b>The KL trade-off.</b> Open "How strong a pull?" and watch the latent view while each version trains: when does the encoder ignore the prior, and when does it ignore the data?</li>
 <li><b>Choosing h.</b> KDE on the Swiss roll: find the bandwidth with the lowest energy distance on the chart, then compare h = 0.01 (copies) and h = 0.5 (blur).</li>
 <li><b>EM step by step.</b> Mixture with K = 8 on the ring: press Reset, then EM step a few times and watch the soft assignments sharpen. Try K = 3: which modes get merged?</li>
 <li><b>When does a particle decide?</b> Guess first on the ring, from Pure noise, then Halfway, then Three quarters. How does your score change, and how far was the clean guess x̂₀ from the landing place each time?</li>
@@ -1336,7 +1631,7 @@ ${hasData() ? `<li><b>Your data.</b> “Your data…” opens a table: choose a 
 <li>A. Nichol and P. Dhariwal, <a href="https://arxiv.org/abs/2102.09672" target="_blank" rel="noopener">Improved denoising diffusion probabilistic models</a>, International Conference on Machine Learning, 2021. The cosine schedule.</li>
 <li>G. J. Székely and M. L. Rizzo, <a href="https://doi.org/10.1016/j.jspi.2013.03.018" target="_blank" rel="noopener">Energy statistics: a class of statistics based on distances</a>, Journal of Statistical Planning and Inference, 2013. Energy distance.</li></ul>`);
     return {
-      destroy() { dead = true; stopStory(); runner.destroy(); stopNet(); offs.forEach(f => f()); offR(); offT(); offDrop(); insp.destroy(); modeBar.destroy(); cancelAnimationFrame(dsoon); }
+      destroy() { dead = true; clearTimeout(cmpT); clearTimeout(fillT); if (scBar) scBar.remove(); stopStory(); runner.destroy(); stopNet(); offs.forEach(f => f()); offR(); offT(); offDrop(); insp.destroy(); modeBar.destroy(); cancelAnimationFrame(dsoon); }
     };
   });
 })();

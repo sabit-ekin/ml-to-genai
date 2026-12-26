@@ -254,6 +254,104 @@ def test_claims_part_b(js):
     assert r["dog"] == N and r["known"] == ["bring"]
 
 
+SCN = """const S = (key, i, more) => { const s = A.scenario(key), o = Object.assign(A.scenarioSet(s, i), more), x = A.scenarioResult(o), r = x.r; if (!r) return x;
+  const T = j => x.ix.chunks[j].text; return { N: x.ix.N, words: x.ix.chunks.reduce((n, c) => n + c.b - c.a, 0), pages: x.C.pages.length, st: r.tr.map(t => t.state), rank: r.tr.map(t => t.rank), sp: x.q.at.map(s => [s.p + 1, s.b - s.a]), list: r.list.map(z => [z.i, z.s]), top: r.list.slice(0, o.k).map(z => T(z.i)),
+    title: r.list.length ? x.C.pages[x.ix.chunks[r.list[0].i].p].t : '', n: r.pr.n, base: r.pr.base, used: r.pr.used, tok: r.pr.items.map(z => [z.tok, z.in]), found: r.ans.found, text: r.ans.best && r.ans.best.text, q: x.q.q, qw: A.L.tokens(x.q.q), ansWords: x.q.at.map(s => A.text(x.C, s.p, s.a, s.b)) }; };
+"""
+
+
+def test_scenarios_are_well_formed(js):
+    r = js("out = { L: A.SCENARIOS, D: A.SCN_DEF, none: A.scenario('nope'), S: A.SCENARIOS.map(s => s.variants.map((_, i) => A.scenarioSet(s, i))) };")
+    assert len(r["L"]) == 9 and len({s["key"] for s in r["L"]}) == 9 and r["none"] is None
+    for s, sets in zip(r["L"], r["S"]):
+        assert 2 <= len(s["variants"]) <= 4 and len({v["key"] for v in s["variants"]}) == len(s["variants"]) and s["watch"] and all(v["see"] for v in s["variants"])
+        for a in sets:                       # the versions differ only in what the scenario says it compares, and all differ
+            assert set(a) == set(r["D"]) and all(a[k] == sets[0][k] for k in a if k not in s["keys"]), s["key"]
+        assert len({json.dumps([a[k] for k in s["keys"]]) for a in sets}) == len(sets), s["key"]
+
+
+def test_scenario_cut(js):
+    mid, over, sent = js(GET + SCN + "out = [0, 1, 2].map(i => S('cut', i));")
+    assert mid["sp"] == [[5, 16]] and mid["st"] == ["cut"] and mid["words"] == 739 and "red stop button" not in mid["text"] and mid["ansWords"][0].startswith(mid["text"])
+    assert over["st"] == ["low"] and over["rank"] == [7] and over["N"] > mid["N"] and over["words"] > 739
+    assert sent["st"] == ["in"] and sent["rank"] == [3] and sent["words"] == 739 and sent["text"] == sent["ansWords"][0]
+
+
+def test_scenario_size(js):
+    r = js(GET + SCN + "out = [0, 1, 2].map(i => { const x = S('size', i), f = l => l.flatMap(r => r.tr.map(t => t.state)); return { N: x.ix.N, a: x.ma, b: x.mb, sa: f(x.a), sb: f(x.b), n: Math.max(...x.a.concat(x.b).map(r => r.pr.n)), len: x.a.flatMap(r => r.spans.map(s => s.b - s.a)), pages: x.C.pages.length, whole: x.ix.chunks.every(c => c.a === 0) }; });")
+    small, mid, large = r
+    assert small["a"]["n"] == 12 and small["N"] == 86 and len(small["sa"]) == 13 and small["sa"].count("cut") == small["sb"].count("cut") == 6 == sum(n > 12 for n in small["len"])
+    assert [round(100 * small[m]["inPrompt"]) for m in "ab"] == [54, 42]
+    assert "cut" not in mid["sa"] + mid["sb"] and round(100 * mid["a"]["inPrompt"]) == 92 and round(100 * mid["b"]["inPrompt"]) == 88
+    assert large["N"] == large["pages"] == 14 and large["whole"] and large["n"] == 2 and "cut" not in large["sa"]
+    assert [round(100 * large[m]["recall"]) for m in "ab"] == [88, 88] and [round(100 * large[m]["inPrompt"]) for m in "ab"] == [79, 79]
+    assert large["sa"].count("budget") == 1                        # found by A and never read
+
+
+def test_scenario_words(js):
+    k, m, h = js(GET + SCN + "out = [0, 1, 2].map(i => S('words', i));")
+    assert k["ansWords"][0].startswith("If a print does not stick to the bed, clean the build plate") and not set(k["qw"]) & set(toks(k["ansWords"][0]))
+    assert k["st"] == ["missed"] and len(k["list"]) == 2 and m["rank"] == [1] and m["st"] == ["in"] and h["rank"] == [3] and h["st"] == ["in"]
+    assert not any(x["found"] for x in (k, m, h))
+    a = m["list"][0][0]
+    assert a not in [i for i, _ in k["list"]] and a in [i for i, _ in m["list"]]              # only one of the two lists has it
+
+
+def test_scenario_code(js):
+    k, few, ten = js(GET + SCN + "out = [0, 1, 2].map(i => S('code', i));")
+    assert len(k["list"]) == 1 and k["st"] == ["in"] and k["used"] == 80 and "E-217" in k["top"][0]
+    assert few["rank"] == [3] and [("E-217" in t) for t in few["top"]] == [False, False, True, False] and all(s > 0.98 for _, s in few["list"][:4])
+    assert ten["rank"] == [1] and ten["n"] == 4 and ten["used"] == 210 and len(ten["list"]) == ten["N"] and sum("E-217" not in t for t in ten["top"]) == 3
+    # the tutorial: 10 dimensions find the code, 2 do not
+    assert js(GET + SCN + "out = [2, 10].map(l => S('code', 1, { l }).rank[0]);") == [3, 1]
+
+
+def test_scenario_dims(js):
+    r = js(GET + SCN + "out = [0, 1, 2].map(i => { const x = S('dims', i); return { N: x.ix.N, K: x.K, rank: x.rank, s: x.s, tie: x.tie, all: x.list.map(o => o.s) }; });")
+    one, ten, full = r
+    assert one["K"] == 1 and one["tie"] == one["N"] == 28 and np.allclose(one["all"], 1)
+    assert ten["rank"] == 1 and ten["tie"] == 1 and round(ten["s"], 2) == 0.87
+    assert full["K"] == 28 and abs(full["s"]) < 1e-9 and full["tie"] == 26 == sum(abs(s) < 1e-9 for s in full["all"])
+
+
+def test_scenario_keep(js):
+    r = js(GET + SCN + "out = [1, 4, 8].map((k, i) => S('keep', i)).concat([2, 3].map(k => S('keep', 0, { k })));")
+    one, four, eight, two, three = r
+    assert len(one["sp"]) == 2 and one["sp"][0][0] != one["sp"][1][0] and any("training" in t or "safety module" in t for t in one["ansWords"]) and any("air assist" in t for t in one["ansWords"])
+    assert sorted(four["rank"]) == [1, 4]
+    got = [sum(s == "in" for s in x["st"]) for x in (one, two, three, four, eight)]
+    assert got == [1, 1, 1, 2, 2] and four["used"] == 200 and eight["used"] == 360 and eight["n"] == 8
+
+
+def test_scenario_room(js):
+    big, more, short = js(GET + SCN + "out = [0, 1, 2].map(i => S('room', i));")
+    assert all(x["rank"] == [3] for x in (big, more, short))
+    assert big["st"] == ["budget"] and big["n"] == 2 and big["text"] == "The laser cutter is in room 114." and big["used"] + big["tok"][2][0] > 220
+    assert more["st"] == ["in"] and more["used"] == 275 and more["n"] == 3 and short["st"] == ["in"] and short["used"] == 159 and short["n"] == 3
+    assert more["text"] == short["text"] == big["ansWords"][0]
+
+
+def test_scenario_none(js):
+    r = js(GET + SCN + "out = { v: [0, 1, 2].map(i => S('none', i)), best: A.QS.map(q => [q.id, S('none', 0, { q: q.id }).list[0][1]]), min: A.ANS_MIN };")
+    kw, mean, yes = r["v"]
+    assert len(kw["list"]) == kw["n"] == 2 and all("bring" in t for t in kw["top"]) and round(kw["list"][0][1], 2) == 2.72 and set(kw["qw"]) == {"bring", "dog", "makerspace"}
+    assert mean["n"] == 4 and mean["title"] == "Laser cutter: materials" and round(mean["list"][0][1], 2) == 0.82
+    assert not kw["found"] and not mean["found"] and yes["found"] and yes["rank"] == [1] and round(yes["list"][0][1], 2) == 2.66 < 2.72
+    # the tutorial: only the error code has a lower best score than the question without an answer
+    dog = dict(r["best"])["dog"]
+    assert [k for k, s in r["best"] if s < dog] == ["code"] and r["min"] == 0.3
+
+
+def test_scenario_both(js):
+    r = js(GET + SCN + "out = [0, 1, 2].map(i => { const x = S('both', i), low = l => l.flatMap(r => r.tr.map(t => t.state)), kind = id => x.a[A.QS.findIndex(q => q.id === id)].tr[0].state; return { a: x.ma, b: x.mb, sa: low(x.a), sb: low(x.b), stick: kind('stick') }; });")
+    pc = [[round(100 * x[m]["recall"]) for m in "ab"] for x in r]
+    assert pc == [[92, 88], [79, 96], [71, 88]], pc
+    # at 32 words the second list pushes two answers below the top 4 that keyword search has inside it
+    assert sum(a == "in" and b == "low" for a, b in zip(r[0]["sa"], r[0]["sb"])) == 2
+    assert r[1]["stick"] == "missed"
+    assert [round(100 * r[2][m]["inPrompt"]) for m in "ab"] == [71, 71]
+
+
 def test_overlap_that_always_keeps_a_sentence(js):
     # a sentence of n words is whole in some chunk, wherever the cuts fall, when the overlap is at least n - 1 (and n <= size)
     n = js(GET + "const s = A.spansOf(C, Q('banned'))[0]; out = s.b - s.a;")
