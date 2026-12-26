@@ -7,6 +7,8 @@
    The made-up table: y = 3 x1 + 2 x1 x2 + noise; x3 plays no part; switches add a near-copy of x1 and a leaky column.
    Modes (link param mx): Classic; Inside Shapley (a coalition diagram with Replay); Shuffle replay (permutation
    importance step by step); LIME up close; Guess first.
+   Scenarios (PG.scenarios, link sn and sv): the cases of A.SCENARIOS, opened trained and shuffled. A chart below the plots
+     compares the versions (A.measure).
    Your data (catalog uses 'data', kind 'target'): a number to predict and up to five number columns.
    The math is in explain-algo.js (PGA.explain), on top of section 4.15's c4xplib (js/widgets-ch04f.js). */
 (function () {
@@ -50,7 +52,9 @@
       + '.xp-guess .btn:disabled{opacity:.5;cursor:default}.xp-guess .btn[aria-pressed=true]{opacity:1;background:color-mix(in srgb,var(--c) 18%,var(--surface));font-weight:700}'
       + '.xp-verdict b.ok{color:var(--good)}.xp-verdict b.no{color:var(--warn)}'
       + '@media (max-width:760px){.pg-stage.xp-c,.pg-stage.xp-m2{grid-template-columns:minmax(0,1fr);grid-template-rows:auto}.pg-stage.xp-m,.pg-stage.xp-l{grid-template-rows:auto}'
-      + '.pg-stage>.pg-cv.xp-cv{min-height:0;height:70vw}.pg-stage>.pg-cv.xp-big{min-height:0;height:86vw}}';
+      + '.pg-stage>.pg-cv.xp-cv{min-height:0;height:70vw}.pg-stage>.pg-cv.xp-big{min-height:0;height:86vw}}'
+      + '.pg-stage>.pg-cv.xp-vers{grid-column:1/-1}.pg-stage.xp-c.xp-withcmp{grid-template-rows:minmax(0,1fr) minmax(0,1fr) 9.8em}@media (min-width:761px){.pg-lab.pg-grow.xp-scn{--pg-h:max(43em,min(calc(100vh - 6em),55em))}}'
+      + '@media (max-width:760px){.pg-stage.xp-c.xp-withcmp{grid-template-rows:auto}.pg-stage>.pg-cv.xp-vers{min-height:0;height:12.5em}}';
     document.head.appendChild(s);
   }
 
@@ -64,27 +68,32 @@
       copy: Q.cp === '1', leak: Q.lk === '1',
       mdl: A.MODELS[Q.m] ? Q.m : 'boost', k: Math.round(num(Q.k, 1, 40, 10)),
       row: Math.round(num(Q.row, 0, 1e4, 0)), f: Math.round(num(Q.f, 0, 9, 0)), fs: 0,
+      ds: Math.round(num(Q.ds, 0, 999, 0)), pr: Q.pr === 'train' ? 'train' : 'test', tg: Q.tg === '1', scn: null, sv: -1,
       w: Q.w != null && isFinite(+Q.w) ? num(Q.w, 0.1, 6, 1.5) : null, ns: Math.round(num(Q.ns, 50, 600, 300)), lseed: 23,
       rev: -1, guess: null, gq: ['top', 'copy', 'agree'].includes(Q.gq) ? Q.gq : 'top', score: [0, 0]
     };
     let LINKP = isExt(st.d) ? { row: Q.row != null ? st.row : null, f: Q.f != null ? st.f : null } : null; // a shared link's row and feature, kept for the first table it loads
-    let D = null, m = null, nrep = NREP0, P = null, BG = null, E = {}, EXT = null, extMsg = '', dead = false, playT = 0, replayT = 0, loading = '';
+    let D = null, m = null, nrep = NREP0, P = null, PT = null, BG = null, E = {}, EXT = null, extMsg = '', dead = false, playT = 0, replayT = 0, loading = '';
+    let scBar = null, VER = null, verKey = '', vers = null;   // scenarios: the bar, the numbers of every version, and the chart that compares them
+    const curS = () => (st.scn ? A.scenario(st.scn) : null), withCmp = () => !!st.scn && st.mx === 'classic';
 
     /* ---------- layout and rail ---------- */
     const L = PG.layout(body);
     const grow = PG.grow(body, { stick: st.mx === 'classic' });
     const modeBar = PG.modes(body, MIXES, st.mx, v => setMix(v));
+    buildScen();
 
     const gRun = PG.ui.group(L.rail, 'Run · train, then shuffle', { run: true });
     const run = PG.runner(gRun, {
       playLabel: 'Run', stepLabel: 'Step', speeds: SPEEDS, speed: 1,
       step: () => {
         if (st.mx === 'guess' && st.guess == null) { guessNudge(); return false; }
+        if (st.scn && st.mx !== 'guess' && m.done() && nrep >= NREP) { m = A.model(st.mdl, D, { k: st.k }); nrep = NREP0; derive(); }   // a scenario opens finished: Run shows it from the start
         if (!m.done()) { m.train(m.chunk); derive(); return true; }
         if (nrep < NREP) { nrep++; derivePI(); return nrep < NREP; }
         return false;
       },
-      reset: () => { newModel(); },
+      reset: () => { newModel(true); },
       toEnd: () => { if (st.mx === 'guess' && st.guess == null) { guessNudge(); return; } m.train(1e9); nrep = NREP; derive(); },
       draw: () => { drawAll(); paintRun(); insp.refresh(); if (st.mx === 'guess') reveal(); else if (diag) paintDiag(); },
       done: () => { paintRun(); reveal(); },
@@ -103,12 +112,15 @@
     if (HAS_DATA) selData = PG.ui.select(gData, { label: 'Table', value: st.d, options: [['made', 'Made-up: y = 3x₁ + 2x₁x₂ + noise']].concat(SAMPLES.map(s => [s.id, s.name]), [['own', 'Your data (paste or upload)…']]), onChange: v => pickData(v) });
     const chkCopy = PG.ui.check(gData, { label: 'Add a near-copy of x₁', value: st.copy, onChange: v => { st.copy = v; newData(); } });
     const chkLeak = PG.ui.check(gData, { label: 'Add a leaky column (section 4.14)', value: st.leak, onChange: v => { st.leak = v; newData(); } });
+    const bNew = PG.ui.buttons(gData, [{ label: 'New table', title: 'Draw another table by the same rule', onClick: () => newTable() }]);
     const srcCard = PG.el(gData, 'div', 'xp-src'); srcCard.hidden = true;
     if (HAS_DATA) PG.ui.buttons(gData, [{ label: 'Your data…', primary: true, title: 'Paste or upload a table with a number to predict', onClick: () => openData() }]);
 
     const gGlob = PG.ui.group(L.rail, 'Global · the whole model');
     const selF = PG.ui.select(gGlob, { label: 'Partial dependence of', value: '0', options: [['0', 'x₁']], onChange: v => { st.f = +v; derivePD(); save(); drawAll(); insp.refresh(); } });
-    PG.ui.note(gGlob, 'Bars: the rise in test error when a column is shuffled; dots are single shuffles. Click a bar or a curve.');
+    const segPr = PG.ui.seg(gGlob, { label: 'Shuffle the', value: st.pr, options: [['test', 'Held-out rows', 'Rows the model has not seen'], ['train', 'Training rows', 'Rows the model was trained on']], onChange: v => { st.pr = v; derivePI(); save(); drawAll(); insp.refresh(); if (diag) paintDiag(); } });
+    const chkTg = PG.ui.check(gGlob, { label: 'Shuffle x₁ and its copy together', value: st.tg, onChange: v => { st.tg = v; derivePI(); save(); drawAll(); insp.refresh(); if (diag) paintDiag(); } });
+    PG.ui.note(gGlob, 'Bars: the rise in error when a column is shuffled; dots are single shuffles. Click a bar or a curve.');
 
     const gA = PG.ui.group(L.rail, 'Shapley values', { ab: 'A', color: 'blue' });
     const sRow = PG.ui.slider(gA, { label: 'Row to explain (test set)', min: 1, max: 100, value: st.row + 1, onInput: v => { st.row = v - 1; deriveLocal(); save(); drawAll(); insp.refresh(); if (diag) paintDiag(); } });
@@ -125,7 +137,8 @@
       offs.forEach(f => f()); offs = [];
       [...L.stage.children].forEach(c => { if (!c.classList.contains('pgd-ov')) c.remove(); });
       const mx = st.mx;
-      L.stage.className = 'pg-stage ' + (mx === 'classic' ? 'xp-c' : mx === 'lime' ? 'xp-l' : mx === 'guess' ? 'xp-m2' : 'xp-m');
+      L.stage.className = 'pg-stage ' + (mx === 'classic' ? 'xp-c' : mx === 'lime' ? 'xp-l' : mx === 'guess' ? 'xp-m2' : 'xp-m') + (withCmp() ? ' xp-withcmp' : '');
+      body.classList.toggle('xp-scn', withCmp());
       cv = {};
       const add = (key, label, big) => { cv[key] = PG.canvas(L.stage, { label, cls: big ? 'xp-big' : 'xp-cv' }); };
       if (mx === 'classic') { add('imp', 'Permutation importance'); add('pd', 'Partial dependence and ICE curves'); add('wf', 'Shapley waterfall'); add('cmp', 'Shapley and LIME compared'); }
@@ -133,6 +146,7 @@
       else if (mx === 'perm') add('imp', 'Permutation importance');
       else if (mx === 'lime') { add('lime', 'LIME samples along one feature', true); add('cmp', 'Shapley and LIME compared'); }
       else { add('imp', 'Permutation importance'); add('pd', 'Partial dependence and ICE curves'); }
+      vers = withCmp() ? PG.canvas(L.stage, { label: 'The versions of the scenario, compared', cls: 'xp-vers', passive: true }) : null;
       diag = null;
       if (mx === 'shap' || mx === 'perm' || mx === 'guess') {
         diag = PG.dpanel(L.stage, { onBox: id => onBox(id), onHover: id => { if (id && id.startsWith('xc') && id !== 'xcsum') insp.hover({ kind: 'coal', id: id.slice(2), mask: +id.slice(2) }); else if (!id) insp.hover(null); } });
@@ -177,11 +191,11 @@
     const isMade = () => st.d === 'made';
     function newData() {
       stopAll();
-      if (isMade()) D = A.makeData({ copy: st.copy, leak: st.leak });
+      if (isMade()) D = A.makeData({ seed: A.SEED(st.ds), copy: st.copy, leak: st.leak });
       else if (EXT) D = EXT.D;
       st.f = Math.min(st.f, d() - 1); st.fs = Math.min(st.fs, d() - 1);
       st.row = Math.min(st.row, D.Xte.length - 1);
-      P = A.permIdx(D.Xte.length, NREP, 11);
+      P = A.permIdx(D.Xte.length, NREP, 11); PT = A.permIdx(D.Xtr.length, NREP, 11);
       BG = A.background(D.Xtr, NBG, 17);
       selF.input.innerHTML = D.names.map((n, j) => `<option value="${j}">${esc(n)}</option>`).join(''); selF.set(String(st.f), true);
       sRow.input.max = String(D.Xte.length); sRow.set(st.row + 1, true);
@@ -191,18 +205,26 @@
       newModel();
     }
     function setW() { if (st.w == null) st.w = +A.kernelWidth(d()).toPrecision(2); sW.set(st.w, true); }
-    function newModel() {
+    // the settings of the page under their names in the link
+    const fNow = () => ({ d: 'made', ds: st.ds, cp: +st.copy, lk: +st.leak, m: st.mdl, k: st.k, row: st.row, f: st.f, w: st.wUser ? st.w : 0, ns: st.ns, pr: st.pr, tg: +st.tg });
+    function newModel(fresh) {
       stopAll();
-      m = A.model(st.mdl, D, { k: st.k });
-      nrep = NREP0; st.guess = null; st.rev = -1;
+      const ready = !fresh && !!st.scn && st.mx !== 'guess' && isMade();   // a scenario shows the finished model
+      m = ready ? A.world(fNow()).m : A.model(st.mdl, D, { k: st.k });
+      nrep = ready ? NREP : NREP0; st.guess = null; st.rev = -1;
       derive(); syncRail(); save(); drawAll(); paintRun(); insp.refresh(); if (diag) paintDiag();
     }
-    function derivePI() { E.pi = A.permImportance(m, D.Xte, D.yte, P.slice(0, nrep)); E.mse = E.pi.base; E.r2 = A.r2(m, D.Xte, D.yte); }
+    const onTrain = () => st.pr === 'train', pair = () => (isMade() && st.copy && st.tg ? [0, 3] : null), shX = () => (onTrain() ? D.Xtr : D.Xte), shY = () => (onTrain() ? D.ytr : D.yte), rowsN = () => (onTrain() ? 'training' : 'held-out');
+    function derivePI() {
+      E.pi = isMade() && nrep === NREP && m === A.world(fNow()).m ? A.importance(fNow()) : A.permImportance(m, shX(), shY(), (onTrain() ? PT : P).slice(0, nrep), pair());
+      E.mse = onTrain() ? A.mse(m, D.Xte, D.yte) : E.pi.base; E.r2 = A.r2(m, D.Xte, D.yte);
+    }
     function derivePD() { E.grid = A.pdGrid(D.Xte, st.f, 25); E.pd = A.pd(m, D.Xte, st.f, E.grid); E.dec = A.deciles(D.Xte, st.f); }
     function deriveLIME() {
       const x = D.Xte[st.row];
       E.U = (E.Ukey === `${st.ns}/${d()}/${st.lseed}`) ? E.U : A.limeDraw(st.ns, d(), st.lseed); E.Ukey = `${st.ns}/${d()}/${st.lseed}`;
       E.li = A.lime(m, x, D, { U: E.U, width: st.w || A.kernelWidth(d()) });
+      ['beta', 'contrib'].forEach(k => { E.li[k] = E.li[k].map(v => (Math.abs(v) < 1e-9 ? 0 : v)); });   // an untrained model is flat: 0, not a rounding rest
     }
     function deriveLocal() { E.S = A.shapley(m, D.Xte[st.row], BG); E.orders = null; deriveLIME(); }
     function derive() { derivePI(); derivePD(); deriveLocal(); }
@@ -215,7 +237,7 @@
     /* ---------- rail ---------- */
     function syncRail() {
       sK.el.hidden = st.mdl !== 'knn';
-      chkCopy.el.hidden = chkLeak.el.hidden = !isMade();
+      chkCopy.el.hidden = chkLeak.el.hidden = bNew.el.hidden = !isMade(); chkTg.el.hidden = !(isMade() && st.copy);
       modelNote.innerHTML = st.mdl === 'linear' ? `A straight-line model, ŷ = b + Σ w<sub>j</sub> x<sub>j</sub>, fitted by gradient descent (${m.steps} steps) with a small ridge penalty. ${isMade() ? 'It cannot see the product x₁x₂.' : 'It cannot see products or bends.'}`
         : st.mdl === 'boost' ? `Starts from the average of y; each step adds a depth-2 tree fitted to what is still wrong, shrunk by ${m.rate}. ${m.steps} trees in all.`
           : 'Predicts the average y of the k nearest training rows (distances in standard units). Nothing to train: Step only stores the rows.';
@@ -243,51 +265,58 @@
     }
 
     /* ---------- drawing ---------- */
-    function drawAll() { if (!m) return; drawImp(); drawPD(); drawWF(); drawCmp(); drawLime(); }
+    function drawAll() { if (!m) return; drawVers(); drawImp(); drawPD(); drawWF(); drawCmp(); drawLime(); }
     // a label that fits: shortened with an ellipsis when a long column name would run off the canvas
     const fitText = (ctx, C, s, maxW, size, bold) => { ctx.font = `${bold ? 700 : 600} ${size}px ${C.font}`; if (ctx.measureText(s).width <= maxW) return s; let t = s; while (t.length > 1 && ctx.measureText(t + '…').width > maxW) t = t.slice(0, -1); return t + '…'; };
     const head = (ctx, C, t, x, y) => PG.text(ctx, t, x, y, { C, size: 12, bold: true, color: C.ink2 });
+    // round values between lo and hi, about n of them
+    function yTicks(lo, hi, n) { const raw = (hi - lo) / n || 1, e = Math.pow(10, Math.floor(Math.log10(raw))), s = [1, 2, 5, 10].map(q => q * e).find(q => q >= raw * 0.999), out = []; for (let v = Math.ceil(lo / s - 1e-9) * s; v <= hi + 1e-9; v += s) out.push(+v.toPrecision(10) || 0); return out; }
+    const tick = v => String(v).replace('-', '−');
+    const grid = (ctx, C, x0, y0, x1, y1) => { ctx.strokeStyle = PG.rgba(C.line, 0.6); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); };
     function axisLine(ctx, C, x0, y0, x1, y1) { ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); }
     function drawImp() {
       const c = cv.imp; if (!c || !c.visible()) return;
       const { ctx, w, h } = c.fit(), C = PG.col(), pi = E.pi, n = d(), a = insp.active();
       ctx.clearRect(0, 0, w, h); c.hits = [];
       head(ctx, C, 'Permutation importance', 10, 14);
-      { ctx.font = `700 12px ${C.font}`; const hw = ctx.measureText('Permutation importance').width + 24, t1 = `test MSE ${F(pi.base, 3)} · rise when shuffled`, t2 = `test MSE ${F(pi.base, 3)}`;
+      { ctx.font = `700 12px ${C.font}`; const hw = ctx.measureText('Permutation importance').width + 24, tm = `${onTrain() ? 'training' : 'test'} MSE ${F(pi.base, 3)}`, t1 = tm + ' · rise when shuffled', t2 = tm;
         ctx.font = `600 11px ${C.font}`; const t = ctx.measureText(t1).width + hw < w - 10 ? t1 : ctx.measureText(t2).width + hw < w - 10 ? t2 : '';
         if (t) PG.text(ctx, t, w - 10, 14, { C, size: 11, align: 'right', color: C.ink2 }); }
-      const lab = Math.min(160, Math.max(104, w * 0.3)), x0 = lab + 8, x1 = w - 56, top = 30, rowH = Math.min(40, (h - top - 26) / n);
+      const lab = Math.min(160, Math.max(104, w * 0.3)), x0 = lab + 8, x1 = w - 56, top = 30, rowH = Math.min(96, (h - top - 40) / n);
       let mx = 1e-9; pi.imp.forEach(a2 => a2.forEach(v => (mx = Math.max(mx, v)))); mx *= 1.08;
       let mn = 0; pi.imp.forEach(a2 => a2.forEach(v => (mn = Math.min(mn, v))));
       const X = v => x0 + (x1 - x0) * (v - mn) / (mx - mn);
-      axisLine(ctx, C, X(0), top - 4, X(0), top + n * rowH);
+      if (!(mx > 1e-6)) mx = 1;   // untrained: nothing rises, so any scale will do
+      yTicks(mn, mx, 4).forEach(v => { if (v) grid(ctx, C, X(v), top - 4, X(v), top + n * rowH); PG.text(ctx, tick(v), X(v), top + n * rowH + 10, { C, size: 11, align: 'center', color: C.ink2 }); });
+      ctx.strokeStyle = C.ink2; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(X(0), top - 4); ctx.lineTo(X(0), top + n * rowH); ctx.stroke();
       for (let j = 0; j < n; j++) {
-        const y = top + j * rowH, yc = y + rowH / 2, on = a && a.kind === 'imp' && a.j === j, bh = Math.min(18, rowH * 0.5);
+        const y = top + j * rowH, yc = y + rowH * 0.42, on = a && a.kind === 'imp' && a.j === j, bh = Math.min(26, rowH * 0.46);
         ctx.fillStyle = PG.rgba(C.teal, on ? 0.95 : 0.7); ctx.fillRect(X(Math.min(0, pi.mean[j])), yc - bh / 2, Math.abs(X(pi.mean[j]) - X(0)), bh);
         if (on) { ctx.strokeStyle = C.gold; ctx.lineWidth = 2.5; ctx.strokeRect(X(Math.min(0, pi.mean[j])) - 2, yc - bh / 2 - 2, Math.abs(X(pi.mean[j]) - X(0)) + 4, bh + 4); }
         const lo = Math.min(...pi.imp[j]), hi = Math.max(...pi.imp[j]);
         ctx.strokeStyle = C.ink; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(X(lo), yc); ctx.lineTo(X(hi), yc); ctx.moveTo(X(lo), yc - 4); ctx.lineTo(X(lo), yc + 4); ctx.moveTo(X(hi), yc - 4); ctx.lineTo(X(hi), yc + 4); ctx.stroke();
-        pi.imp[j].forEach((v, r) => { ctx.beginPath(); ctx.arc(X(v), yc + bh / 2 + 4 + ((r * 7) % 5) - 2, 2.2, 0, 7); ctx.fillStyle = C.ink2; ctx.fill(); });
+        pi.imp[j].forEach((v, r) => { ctx.beginPath(); ctx.arc(X(v), yc + bh / 2 + 6 + ((r * 7) % 5) - 2, 2.4, 0, 7); ctx.fillStyle = C.ink2; ctx.fill(); });
         PG.text(ctx, fitText(ctx, C, D.names[j], lab - 6, 12.5, true), lab, yc - (D.role[j] ? 6 : 0), { C, size: 12.5, bold: true, align: 'right' });
-        if (D.role[j]) PG.text(ctx, fitText(ctx, C, D.role[j], lab - 6, 10, false), lab, yc + 8, { C, size: 10, align: 'right', color: C.ink2 });
+        if (D.role[j]) PG.text(ctx, fitText(ctx, C, pair() && pair().includes(j) ? 'shuffled together' : D.role[j], lab - 6, 11, false), lab, yc + 8, { C, size: 11, align: 'right', color: C.ink2 });
         PG.text(ctx, F(pi.mean[j], 2), x1 + 6, yc, { C, size: 11.5, bold: true });
         c.hits.push({ x0: 0, x1: w, y0: y, y1: y + rowH, sel: { kind: 'imp', id: 'i' + j, j } });
       }
-      PG.text(ctx, '0', X(0), top + n * rowH + 10, { C, size: 10, align: 'center', color: C.ink2 });
-      PG.text(ctx, '— min to max of the shuffles · • one shuffle', x0, h - 9, { C, size: 10, color: C.ink2 });
+      PG.text(ctx, w - x0 < 230 ? '— min to max · • one shuffle' : '— min to max of the shuffles · • one shuffle', x0, h - 9, { C, size: 11, color: C.ink2 });
       c.el.setAttribute('aria-label', 'Permutation importance: ' + D.names.map((nm, j) => `${nm} ${F(pi.mean[j], 2)}`).join(', ') + `, from ${nrep} shuffles each. Arrow keys move between features; Enter explains one.`);
     }
     function drawPD() {
       const c = cv.pd; if (!c || !c.visible()) return;
       const { ctx, w, h } = c.fit(), C = PG.col(), R = E.pd, a = insp.active();
       ctx.clearRect(0, 0, w, h); c.hits = [];
-      const b = { l: 46, r: w - 12, t: 30, b: h - 30 };
+      const b = { l: 46, r: w - 12, t: w > 330 ? 48 : 30, b: h - 34 };
       let lo = Infinity, hi = -Infinity; R.ice.forEach(cu => cu.forEach(v => { lo = Math.min(lo, v); hi = Math.max(hi, v); }));
       if (!(hi - lo > 1e-9)) { lo -= 1; hi += 1; }
       const pad = (hi - lo) * 0.06; lo -= pad; hi += pad;
       const g = R.grid, X = z => b.l + (b.r - b.l) * (z - g[0]) / (g[g.length - 1] - g[0]), Y = v => b.t + (b.b - b.t) * (hi - v) / (hi - lo);
       axisLine(ctx, C, b.l, b.b, b.r, b.b); axisLine(ctx, C, b.l, b.t, b.l, b.b);
       head(ctx, C, `Prediction as ${D.names[st.f]} varies`, 10, 14);
+      yTicks(lo, hi, 5).forEach(v => { grid(ctx, C, b.l, Y(v), b.r, Y(v)); PG.text(ctx, tick(v), b.l - 5, Y(v), { C, size: 11, align: 'right', color: C.ink2 }); });
+      yTicks(g[0], g[g.length - 1], 5).forEach(v => PG.text(ctx, tick(v), X(v), b.b + 12, { C, size: 11, align: 'center', color: C.ink2 }));
       const line = (cu, col, lw, dash) => { ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.setLineDash(dash || []); ctx.beginPath(); cu.forEach((v, i) => (i ? ctx.lineTo(X(g[i]), Y(v)) : ctx.moveTo(X(g[i]), Y(v)))); ctx.stroke(); ctx.restore(); };
       R.ice.forEach(cu => line(cu, PG.rgba(C.slate, 0.28), 1));
       line(R.ice[st.row], C.purple, 2.4, [6, 3]);
@@ -295,15 +324,13 @@
       if (a && a.kind === 'pd') { ctx.beginPath(); ctx.arc(X(g[a.g]), Y(R.pd[a.g]), 5, 0, 7); ctx.fillStyle = C.orange; ctx.fill(); ctx.strokeStyle = C.surface; ctx.lineWidth = 2; ctx.stroke(); }
       if (a && a.kind === 'ice' && a.i !== st.row) line(R.ice[a.i], C.ink, 1.8);
       E.dec.forEach(v => { if (v >= g[0] && v <= g[g.length - 1]) { ctx.strokeStyle = C.ink2; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(X(v), b.b); ctx.lineTo(X(v), b.b - 6); ctx.stroke(); } });
-      [lo + pad, hi - pad].forEach(v => PG.text(ctx, F(v, 1), b.l - 5, Y(v), { C, size: 10, align: 'right', color: C.ink2 }));
-      PG.text(ctx, F(g[0], 1), b.l, b.b + 12, { C, size: 10, align: 'left', color: C.ink2 }); PG.text(ctx, F(g[g.length - 1], 1), b.r, b.b + 12, { C, size: 10, align: 'right', color: C.ink2 });
-      PG.text(ctx, D.names[st.f] + ' →', (b.l + b.r) / 2, b.b + 12, { C, size: 10.5, align: 'center', color: C.ink2 });
+      PG.text(ctx, D.names[st.f] + ' →', b.r, b.b + 24, { C, size: 11, align: 'right', color: C.ink2 });
       // legend: thick = PD, thin = ICE, dashed = the row being explained
-      let lx = Math.max(b.l + 6, w - 290); const ly = b.t + 6;
-      if (w > 380) {
+      let lx = 12; const ly = 33;
+      if (w > 330) {
         [['partial dependence', C.orange, 3.2, []], ['ICE, one per row', PG.rgba(C.slate, 0.6), 1.2, []], [`row ${st.row + 1}`, C.purple, 2.4, [6, 3]]].forEach(([t, col, lw, dash]) => {
           ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.setLineDash(dash); ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx + 16, ly); ctx.stroke(); ctx.restore();
-          PG.text(ctx, t, lx + 20, ly, { C, size: 10, halo: true }); ctx.font = `600 10px ${C.font}`; lx += 30 + ctx.measureText(t).width;
+          PG.text(ctx, t, lx + 20, ly, { C, size: 11, halo: true }); ctx.font = `600 11px ${C.font}`; lx += 30 + ctx.measureText(t).width;
         });
       }
       g.forEach((z, i) => c.hits.push({ line: true, x0: X(z) - 1, x1: X(z) + 1, y0: Y(R.pd[i]) - 1, y1: Y(R.pd[i]) + 1, sel: { kind: 'pd', id: 'g' + i, g: i }, dist: (px, py) => Math.hypot(px - X(z), py - Y(R.pd[i])) - 2 }));
@@ -317,13 +344,13 @@
       PG.abBadge(ctx, 'A', 8, 14, C.blue, `Shapley values · row ${st.row + 1}`, { C, size: 12 });
       const ord = S.phi.map((_, j) => j).sort((p, q) => Math.abs(S.phi[q]) - Math.abs(S.phi[p]) || p - q);
       const rows = [{ kind: 'base' }].concat(ord.map(j => ({ kind: 'phi', j })), [{ kind: 'fx' }]);
-      const lab = Math.min(150, Math.max(84, w * 0.27)), x0 = lab + 10, x1 = w - 58, top = 32, rowH = Math.min(34, (h - top - 18) / rows.length);
+      const lab = Math.min(150, Math.max(84, w * 0.27)), x0 = lab + 10, x1 = w - 58, top = 32, rowH = Math.min(64, (h - top - 12) / rows.length);
       let cum = S.base, lo = S.base, hi = S.base; ord.forEach(j => { cum += S.phi[j]; lo = Math.min(lo, cum); hi = Math.max(hi, cum); });
       if (!(hi - lo > 1e-9)) { lo -= 1; hi += 1; }
       const pad = (hi - lo) * 0.08, X = v => x0 + (x1 - x0) * (v - lo + pad) / (hi - lo + 2 * pad);
       cum = S.base;
       rows.forEach((r, k) => {
-        const y = top + k * rowH, yc = y + rowH / 2, bh = Math.min(18, rowH * 0.62);
+        const y = top + k * rowH, yc = y + rowH / 2, bh = Math.min(24, rowH * 0.62);
         const sel = r.kind === 'phi' ? { kind: 'phi', id: 'p' + r.j, j: r.j } : { kind: r.kind, id: r.kind };
         const on = a && a.kind === sel.kind && (sel.kind !== 'phi' || a.j === r.j);
         if (r.kind === 'phi') {
@@ -340,8 +367,8 @@
           cum += v;
         } else {
           const v = r.kind === 'base' ? S.base : S.fx;
-          ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(X(v), yc, 5, 0, 7); ctx.fill();
-          ctx.strokeStyle = C.line; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(X(v), top); ctx.lineTo(X(v), top + rows.length * rowH); ctx.stroke(); ctx.setLineDash([]);
+          ctx.strokeStyle = PG.rgba(C.ink2, 0.5); ctx.lineWidth = 1.2; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(X(v), top); ctx.lineTo(X(v), top + rows.length * rowH); ctx.stroke(); ctx.setLineDash([]);
+          ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(X(v), yc, 5.5, 0, 7); ctx.fill();
           PG.text(ctx, r.kind === 'base' ? 'E f (average)' : 'f(x) (this row)', lab, yc, { C, size: 12, bold: true, align: 'right' });
           PG.text(ctx, F(v, 2), x1 + 6, yc, { C, size: 11.5, bold: true });
         }
@@ -356,13 +383,13 @@
       ctx.clearRect(0, 0, w, h); c.hits = [];
       PG.abBadge(ctx, 'A', 8, 14, C.blue, 'Shapley', { C, size: 11.5 });
       PG.abBadge(ctx, 'B', 96, 14, C.purple, 'LIME (dashed)', { C, size: 11.5 });
-      const lab = Math.min(120, Math.max(60, w * 0.2)), x0 = lab + 46, x1 = w - 46, top = 32, rowH = Math.min(40, (h - top - 22) / n);
+      const lab = Math.min(120, Math.max(60, w * 0.2)), x0 = lab + 46, x1 = w - 46, top = 32, rowH = Math.min(96, (h - top - 22) / n);
       let mx = 1e-9; for (let j = 0; j < n; j++) mx = Math.max(mx, Math.abs(S.phi[j]), li.ok ? Math.abs(li.contrib[j]) : 0);
       mx *= 1.1;
       const X = v => (x0 + x1) / 2 + (x1 - x0) / 2 * v / mx;
       axisLine(ctx, C, X(0), top - 4, X(0), top + n * rowH);
       for (let j = 0; j < n; j++) {
-        const y = top + j * rowH, yc = y + rowH / 2, bh = Math.min(12, rowH * 0.3);
+        const y = top + j * rowH, yc = y + rowH / 2, bh = Math.min(20, rowH * 0.32);
         const onA = a && a.kind === 'phi' && a.j === j, onB = a && a.kind === 'lime' && a.j === j;
         const va = S.phi[j], vb = li.contrib[j];
         ctx.fillStyle = PG.rgba(C.blue, 0.85); ctx.fillRect(Math.min(X(0), X(va)), yc - bh - 1, Math.abs(X(va) - X(0)), bh);
@@ -371,13 +398,13 @@
         ctx.setLineDash([4, 3]); ctx.strokeStyle = C.purple; ctx.lineWidth = 1.6; ctx.strokeRect(Math.min(X(0), X(vb)), yc + 1, Math.abs(X(vb) - X(0)), bh); ctx.restore(); }
         if (onA || onB) { ctx.strokeStyle = C.gold; ctx.lineWidth = 2; ctx.strokeRect(2, onA ? yc - bh - 3 : yc - 1, w - 4, bh + 4); }
         PG.text(ctx, fitText(ctx, C, D.names[j], lab - 6, 12, true), lab, yc, { C, size: 12, bold: true, align: 'right' });
-        PG.text(ctx, (va >= 0 ? '+' : '') + F(va, 2), va >= 0 ? Math.max(X(va), X(0)) + 4 : Math.min(X(va), X(0)) - 4, yc - bh / 2 - 1, { C, size: 10, align: va >= 0 ? 'left' : 'right', color: C.blue, halo: true });
-        if (!li.ok) PG.text(ctx, 'no fit', X(0) + 4, yc + bh / 2 + 1, { C, size: 10, color: C.purple, halo: true });
-        else PG.text(ctx, (vb >= 0 ? '+' : '') + F(vb, 2), vb >= 0 ? Math.max(X(vb), X(0)) + 4 : Math.min(X(vb), X(0)) - 4, yc + bh / 2 + 1, { C, size: 10, align: vb >= 0 ? 'left' : 'right', color: C.purple, halo: true });
+        PG.text(ctx, (va >= 0 ? '+' : '') + F(va, 2), va >= 0 ? Math.max(X(va), X(0)) + 4 : Math.min(X(va), X(0)) - 4, yc - bh / 2 - 1, { C, size: 11, align: va >= 0 ? 'left' : 'right', color: C.blue, halo: true });
+        if (!li.ok) PG.text(ctx, 'no fit', X(0) + 4, yc + bh / 2 + 1, { C, size: 11, color: C.purple, halo: true });
+        else PG.text(ctx, (vb >= 0 ? '+' : '') + F(vb, 2), vb >= 0 ? Math.max(X(vb), X(0)) + 4 : Math.min(X(vb), X(0)) - 4, yc + bh / 2 + 1, { C, size: 11, align: vb >= 0 ? 'left' : 'right', color: C.purple, halo: true });
         c.hits.push({ x0: 0, x1: w, y0: y, y1: yc, sel: { kind: 'phi', id: 'p' + j, j } });
         c.hits.push({ x0: 0, x1: w, y0: yc, y1: y + rowH, sel: { kind: 'lime', id: 'l' + j, j } });
       }
-      PG.text(ctx, !li.ok ? `width ${F(li.width, 2)} · only ${F(li.ess, 1)} samples count: too few for this line` : w > 420 ? `width ${F(li.width, 2)} · ${F(li.ess, 0)} samples count · line ${F(li.local, 2)}, model ${F(li.fx, 2)} at the row` : `width ${F(li.width, 2)} · ${F(li.ess, 0)} samples count`, 10, h - 9, { C, size: 10, color: C.ink2 });
+      PG.text(ctx, !li.ok ? `width ${F(li.width, 2)} · only ${F(li.ess, 1)} samples count: too few for this line` : w > 420 ? `width ${F(li.width, 2)} · ${F(li.ess, 0)} samples count · line ${F(li.local, 2)}, model ${F(li.fx, 2)} at the row` : `width ${F(li.width, 2)} · ${F(li.ess, 0)} samples count`, 10, h - 9, { C, size: 11, color: C.ink2 });
       c.el.setAttribute('aria-label', !li.ok ? 'Shapley values (A, solid blue) per feature: ' + D.names.map((nm, j) => `${nm} ${F(S.phi[j], 2)}`).join('; ') + '. LIME (B) has no fit: too few samples count.'
         : 'Shapley values (A, solid blue) and LIME contributions (B, dashed purple) per feature: ' + D.names.map((nm, j) => `${nm} ${F(S.phi[j], 2)} and ${F(li.contrib[j], 2)}`).join('; ') + '.');
     }
@@ -385,12 +412,14 @@
       const c = cv.lime; if (!c || !c.visible()) return;
       const { ctx, w, h } = c.fit(), C = PG.col(), li = E.li, j = st.fs, x = D.Xte[st.row], a = insp.active();
       ctx.clearRect(0, 0, w, h); c.hits = [];
-      const b = { l: 50, r: w - 14, t: 34, b: h - 30 };
+      const b = { l: 50, r: w - 14, t: 34, b: h - 34 };
       const zs = li.Zs.map(z => z[j]);
       let zlo = Math.min(...zs, x[j]), zhi = Math.max(...zs, x[j]), lo = Math.min(...li.ys, li.fx), hi = Math.max(...li.ys, li.fx);
       const pz = (zhi - zlo) * 0.04 || 1, py = (hi - lo) * 0.06 || 1; zlo -= pz; zhi += pz; lo -= py; hi += py;
       const X = z => b.l + (b.r - b.l) * (z - zlo) / (zhi - zlo), Y = v => b.t + (b.b - b.t) * (hi - v) / (hi - lo);
       axisLine(ctx, C, b.l, b.b, b.r, b.b); axisLine(ctx, C, b.l, b.t, b.l, b.b);
+      yTicks(lo, hi, 5).forEach(v => { grid(ctx, C, b.l, Y(v), b.r, Y(v)); PG.text(ctx, tick(v), b.l - 5, Y(v), { C, size: 11, align: 'right', color: C.ink2 }); });
+      yTicks(zlo, zhi, 6).forEach(v => PG.text(ctx, tick(v), X(v), b.b + 12, { C, size: 11, align: 'center', color: C.ink2 }));
       PG.abBadge(ctx, 'B', 8, 14, C.purple, `LIME around row ${st.row + 1}, seen along ${D.names[j]}`, { C, size: 12 });
       // the kernel: how fast the weight falls with distance (in standard units, all features)
       li.Zs.forEach((z, i) => { const wt = li.w[i]; ctx.beginPath(); ctx.arc(X(z[j]), Y(li.ys[i]), 1.6 + 4 * wt, 0, 7); ctx.fillStyle = PG.rgba(C.purple, 0.12 + 0.7 * wt); ctx.fill(); });
@@ -401,15 +430,13 @@
       if (li.ok) { ctx.save(); ctx.beginPath(); ctx.rect(b.l, b.t, b.r - b.l, b.b - b.t); ctx.clip();
       ctx.strokeStyle = C.purple; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(X(zlo), Y(li.local + li.beta[j] * (zlo - x[j]))); ctx.lineTo(X(zhi), Y(li.local + li.beta[j] * (zhi - x[j]))); ctx.stroke(); ctx.restore(); }
       ctx.beginPath(); ctx.arc(X(x[j]), Y(li.fx), 6, 0, 7); ctx.fillStyle = C.ink; ctx.fill(); ctx.strokeStyle = C.surface; ctx.lineWidth = 2; ctx.stroke();
-      PG.text(ctx, F(lo + py, 1), b.l - 5, Y(lo + py), { C, size: 10, align: 'right', color: C.ink2 }); PG.text(ctx, F(hi - py, 1), b.l - 5, Y(hi - py), { C, size: 10, align: 'right', color: C.ink2 });
-      PG.text(ctx, F(zlo + pz, 1), X(zlo + pz), b.b + 12, { C, size: 10, align: 'center', color: C.ink2 }); PG.text(ctx, F(zhi - pz, 1), X(zhi - pz), b.b + 12, { C, size: 10, align: 'center', color: C.ink2 });
-      PG.text(ctx, D.names[j] + ' →', (b.l + b.r) / 2, b.b + 12, { C, size: 10.5, align: 'center', color: C.ink2 });
+      PG.text(ctx, D.names[j] + ' →', b.r, b.b + 24, { C, size: 11, align: 'right', color: C.ink2 });
       let lx = b.l + 8; const ly = b.t + 4;
       [[li.ok ? 'LIME line, slope ' + F(li.beta[j], 2) : 'no LIME line: too few samples', C.purple, 3, []], ['the model along this feature (ICE)', C.teal, 2, [6, 4]]].forEach(([t, col, lw, dash]) => {
         ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.setLineDash(dash); ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx + 18, ly); ctx.stroke(); ctx.restore();
-        PG.text(ctx, t, lx + 22, ly, { C, size: 10.5, halo: true }); ctx.font = `600 10.5px ${C.font}`; lx += 34 + ctx.measureText(t).width;
+        PG.text(ctx, t, lx + 22, ly, { C, size: 11, halo: true }); ctx.font = `600 11px ${C.font}`; lx += 34 + ctx.measureText(t).width;
       });
-      PG.text(ctx, 'bigger, darker dot = more weight', b.r, b.b - 8, { C, size: 10, align: 'right', color: C.ink2, halo: true });
+      PG.text(ctx, 'bigger, darker dot = more weight', b.r, b.b - 8, { C, size: 11, align: 'right', color: C.ink2, halo: true });
       c.hits.push({ x0: X(x[j]) - 9, x1: X(x[j]) + 9, y0: Y(li.fx) - 9, y1: Y(li.fx) + 9, sel: { kind: 'lime', id: 'l' + j, j } });
       c.hits.push({ x0: b.l, x1: b.r, y0: b.t, y1: b.b, sel: { kind: 'lime', id: 'l' + j, j } });
       c.el.setAttribute('aria-label', `LIME samples for row ${st.row + 1} along ${D.names[j]}: ${st.ns} samples, dot size by weight; ${li.ok ? `LIME's line has slope ${F(li.beta[j], 2)}` : 'no LIME line, because too few samples count'}; the model's own curve is dashed. Enter explains LIME.`);
@@ -446,13 +473,13 @@
     }
     function impCard(j) {
       const pi = E.pi, v = pi.imp[j];
-      const copyNote = st.copy && isMade() && (j === 0 || j === 3) ? ` The near-copy carries almost the same information as x₁: shuffle one and the model still has the other, so the credit is split between them, and each looks less important than x₁ alone.` : '';
+      const copyNote = pair() && pair().includes(j) ? ' x₁ and its copy are shuffled together here, so the model has no way around, and both show the same number.' : st.copy && isMade() && (j === 0 || j === 3) ? ` The near-copy carries almost the same information as x₁: shuffle one and the model still has the other, so the credit is split between them, and each looks less important than x₁ alone.` : '';
       const leakNote = st.leak && isMade() && j === d() - 1 ? ` This column is y recorded after the fact (section 4.14): the model leans on it, ${M_argmax(pi.mean) === j ? 'so it tops the chart' : 'and it gets real credit'}. Importance cannot tell a leak from a real cause; only knowing how the column was made can.` : '';
       const zeroNote = Math.abs(pi.mean[j]) < 0.02 * Math.max(...pi.mean.map(Math.abs), 1e-9) ? ' Near zero: the model barely uses this column. That says nothing about whether it matters in the world.' : '';
       return { kicker: 'Global · permutation importance', title: `Shuffle ${nm(j)}`, color: C0('teal'),
-        body: `Shuffling a held-out column breaks its link to y but keeps its values. The rise in mean squared error (MSE) is how much the model relied on it. Each shuffle gives a different number; the mean of ${v.length} is the bar, the dots show the spread.${copyNote}${leakNote}${zeroNote}`,
+        body: `${onTrain() ? 'These are the training rows. The model has seen them, so the bars show what it learned, luck included, and not what helps on new rows. ' : ''}Shuffling a column breaks its link to y but keeps its values. The rise in mean squared error (MSE) is how much the model relied on it. Each shuffle gives a different number; the mean of ${v.length} is the bar, the dots show the spread.${copyNote}${leakNote}${zeroNote}`,
         tex: [`I_j = \\frac{1}{R}\\sum_{r=1}^{R}\\Big(\\mathrm{MSE}\\big(f, X^{(r)}_{\\text{shuffle } j}\\big) - \\mathrm{MSE}(f, X)\\Big)`, `I_{${texName(j)}} = \\tfrac{1}{${v.length}}(${v.slice(0, 3).map(t => T(t + pi.base, 2) + ' - ' + T(pi.base, 2)).join(') + (')}${v.length > 3 ? ' + \\dots' : ''}) = ${T(pi.mean[j], 3)}`],
-        rows: [['test MSE, unshuffled', F(pi.base, 4)]].concat(v.slice(0, 8).map((t, r) => [`shuffle ${r + 1}`, `MSE ${F(t + pi.base, 4)}, rise ${F(t, 4)}`]), v.length > 8 ? [['…', `${v.length - 8} more`]] : [], [['mean ± spread', `${F(pi.mean[j], 4)} ± ${F(pi.sd[j], 4)} (standard deviation)`]]),
+        rows: [[`${onTrain() ? 'training' : 'test'} MSE, unshuffled`, F(pi.base, 4)]].concat(v.slice(0, 8).map((t, r) => [`shuffle ${r + 1}`, `MSE ${F(t + pi.base, 4)}, rise ${F(t, 4)}`]), v.length > 8 ? [['…', `${v.length - 8} more`]] : [], [['mean ± spread', `${F(pi.mean[j], 4)} ± ${F(pi.sd[j], 4)} (standard deviation)`]]),
         foot: 'Shuffle replay (a mode above) walks through one shuffle row by row.' };
     }
     function pdCard(g) {
@@ -602,20 +629,20 @@
     /* ---------- Shuffle replay ---------- */
     const PSTEPS = 5;
     function paintPerm() {
-      const j = st.fs, p = P[0], one = A.shuffleOnce(m, D.Xte, D.yte, j, p), k = st.rev < 0 ? PSTEPS - 1 : st.rev, pi = E.pi;
+      const j = st.fs, X0 = shX(), y0 = shY(), one = A.shuffleOnce(m, X0, y0, j, (onTrain() ? PT : P)[0], pair()), withC = pair() && pair().includes(j), k = st.rev < 0 ? PSTEPS - 1 : st.rev, pi = E.pi;
       const ROWS = 8, cell = (v, on, cls) => `<td class="${on ? cls || '' : 'off'}">${on ? F(v, 2) : '·'}</td>`;
       let t = `<table class="xp-t"><thead><tr><th>row</th><th>${nm(j)}</th><th>y</th><th>f(x)</th><th>error²</th><th>${nm(j)} shuffled</th><th>f, shuffled</th><th>error², shuffled</th></tr></thead><tbody>`;
       for (let i = 0; i < ROWS; i++) {
-        const e0 = (one.before[i] - D.yte[i]) ** 2, e1 = (one.after[i] - D.yte[i]) ** 2;
-        t += `<tr><td>${i + 1}</td>${cell(D.Xte[i][j], true)}${cell(D.yte[i], true)}${cell(one.before[i], k >= 0)}${cell(e0, k >= 0)}${cell(one.Xs[i][j], k >= 1, 'sh')}${cell(one.after[i], k >= 2, 'hi')}${cell(e1, k >= 2, 'hi')}</tr>`;
+        const e0 = (one.before[i] - y0[i]) ** 2, e1 = (one.after[i] - y0[i]) ** 2;
+        t += `<tr><td>${i + 1}</td>${cell(X0[i][j], true)}${cell(y0[i], true)}${cell(one.before[i], k >= 0)}${cell(e0, k >= 0)}${cell(one.Xs[i][j], k >= 1, 'sh')}${cell(one.after[i], k >= 2, 'hi')}${cell(e1, k >= 2, 'hi')}</tr>`;
       }
       t += '</tbody></table>';
       const say = [
-        `<b>1. The held-out rows.</b> The model predicts each of the ${D.Xte.length} test rows. Mean squared error: <b>${F(one.base, 3)}</b>.`,
-        `<b>2. Shuffle ${nm(j)}.</b> Its column is shuffled (teal): every value is still a real value of ${nm(j)}, but now in the wrong row, so its link to y is broken. The other columns stay.`,
-        `<b>3. Predict again.</b> Rows where ${nm(j)} mattered get worse (gold). New MSE over all ${D.Xte.length} rows: <b>${F(one.shuf, 3)}</b>.`,
+        `<b>1. The ${rowsN()} rows.</b> The model predicts each of the ${X0.length} rows. Mean squared error: <b>${F(one.base, 3)}</b>.`,
+        `<b>2. Shuffle ${nm(j)}.</b> Its column is shuffled (teal)${withC ? ', and its near-copy moves with it' : ''}: every value is still a real value of ${nm(j)}, but now in the wrong row, so its link to y is broken. The other columns stay.`,
+        `<b>3. Predict again.</b> Rows where ${nm(j)} mattered get worse (gold). New MSE over all ${X0.length} rows: <b>${F(one.shuf, 3)}</b>.`,
         `<b>4. Compare.</b> Importance from this one shuffle: ${F(one.shuf, 3)} − ${F(one.base, 3)} = <b>${F(one.imp, 3)}</b>.`,
-        `<b>5. Repeat.</b> ${nrep} shuffles give ${pi.imp[j].map(v => F(v, 2)).join(', ')}. Mean <b>${F(pi.mean[j], 3)}</b>, spread ${F(pi.sd[j], 3)}. ${st.copy && isMade() && (j === 0 || j === 3) ? 'With the near-copy in the table, the model still sees x₁ through the copy, so each looks less important than x₁ alone.' : Math.abs(pi.mean[j]) < 0.02 * Math.max(...pi.mean.map(Math.abs), 1e-9) ? 'About zero: the model ignores this column. That is a fact about the model, not about the world.' : 'Run adds shuffles until there are 20; watch the spread settle.'}`
+        `<b>5. Repeat.</b> ${nrep} shuffles give ${pi.imp[j].map(v => F(v, 2)).join(', ')}. Mean <b>${F(pi.mean[j], 3)}</b>, spread ${F(pi.sd[j], 3)}. ${st.copy && isMade() && !withC && (j === 0 || j === 3) ? 'With the near-copy in the table, the model still sees x₁ through the copy, so each looks less important than x₁ alone.' : Math.abs(pi.mean[j]) < 0.02 * Math.max(...pi.mean.map(Math.abs), 1e-9) ? 'About zero: the model ignores this column. That is a fact about the model, not about the world.' : 'Run adds shuffles until there are 20; watch the spread settle.'}`
       ];
       const tabs = `<div class="xp-tabs" role="group" aria-label="Feature">${D.names.map((nn, q) => `<button type="button" class="btn" data-act="feat" data-f="${q}" aria-pressed="${q === j}">${esc(nn)}</button>`).join('')}</div>`;
       diag.innerHTML = `<div class="xp-rp">${tabs}<div class="xp-bar"><button type="button" class="btn primary" data-act="replay">${replayT ? '<span aria-hidden="true">❚❚</span> Pause' : '<span aria-hidden="true">▶&#xFE0E;</span> Replay'}</button><button type="button" class="btn" data-act="prev" aria-label="Previous step">‹</button><button type="button" class="btn" data-act="next" aria-label="Next step">›</button><span>Step ${k + 1} of ${PSTEPS} · the first ${ROWS} of ${D.Xte.length} rows</span></div><div class="xp-tw">${t}</div><p class="xp-say" aria-live="polite">${say[k]}</p></div>`;
@@ -629,8 +656,7 @@
     }
     function truthAnswer() {
       if (st.gq === 'copy' && isMade()) {
-        const D0 = A.makeData({ copy: false, leak: st.leak }), m0 = A.model(st.mdl, D0, { k: st.k }); m0.train(1e9);
-        const a = A.permImportance(m0, D0.Xte, D0.yte, A.permIdx(D0.Xte.length, NREP, 11)).mean[0], b = E.pi.mean[0];
+        const a = A.importance(Object.assign(fNow(), { cp: 0, tg: 0 })).mean[0], b = E.pi.mean[0];
         st.gx = { a, b };
         return b > 1.2 * a ? 'up' : b < 0.8 * a ? 'down' : 'same';
       }
@@ -720,40 +746,151 @@
     }
     const offDrop = HAS_DATA ? PG.data.dropTarget(L.stage, f => openData(f)) : () => {};
 
+    /* ---------- scenarios ---------- */
+    function buildScen() {
+      scBar = PG.scenarios(body, {
+        list: A.SCENARIOS, state: () => ({ key: st.scn, v: st.sv }), pick: applyScen, leave: () => { endScen(); save(); },
+        free: ['Every setting is yours. Or pick a scenario: it opens a trained model with one idea and three versions to compare.', 'Changing a setting later never breaks anything: click a version again to get it back.'],
+        changed: 'You changed a setting. Compare with the versions above, or click one to go back to it.'
+      });
+    }
+    const pm = v => (v >= 0 ? '+' : '−') + F(Math.abs(v), 2);
+    const RES = { copy: r => 'x₁: ' + F(r.imp[0], 1), train: r => 'x₃: ' + F(r.imp[2], 2), hide: r => 'importance ' + F(Math.abs(r.impF) < 0.005 ? 0 : r.impF, 2), row: r => 'x₂: ' + pm(r.phi[1]), draws: r => 'x₁: ± ' + F(r.sd[0], 2), width: r => 'x₂ slope ' + F(r.mean[1], 2), leak: r => 'R² ' + F(r.r2, 2) };
+    function paintScen() { if (!scBar) return; scBar.paint(); if (curS() && VER) scBar.results(i => RES[st.scn](VER[i])); }
+    const railEls = () => [gRun, gModel, gData, gGlob, gA, gB];
+    function endScen() { if (!st.scn) return; st.scn = null; st.sv = -1; VER = null; railEls().concat([L.insp]).forEach(e => { e.style.minHeight = ''; }); buildStage(); drawAll(); if (diag) paintDiag(); paintScen(); }
+    // the settings of a version → the lab's state and its controls, with the trained model
+    function take(f) {
+      Object.assign(st, { copy: !!f.cp, leak: !!f.lk, mdl: f.m, k: f.k, row: f.row, f: f.f, w: f.w || null, wUser: !!f.w, ns: f.ns, pr: f.pr, tg: !!f.tg });
+      chkCopy.set(st.copy, true); chkLeak.set(st.leak, true); chkTg.set(st.tg, true); segM.set(st.mdl, true); sK.set(st.k, true); segPr.set(st.pr, true); sNs.set(st.ns, true);
+      const W = A.world(f); D = W.D; BG = W.BG; m = W.m; P = A.permIdx(D.Xte.length, NREP, 11); PT = A.permIdx(D.Xtr.length, NREP, 11);
+      selF.input.innerHTML = D.names.map((n, j) => `<option value="${j}">${esc(n)}</option>`).join(''); selF.set(String(st.f), true);
+      sRow.input.max = String(D.Xte.length); sRow.set(st.row + 1, true); setW();
+      nrep = NREP; if (st.mx === 'guess') { m = A.model(st.mdl, D, { k: st.k }); nrep = NREP0; }
+      derive(); syncRail(); paintRun();
+    }
+    const fullOf = (s, i) => Object.assign(A.full(A.scenarioSet(s, i, st.ds)), { ds: st.ds });
+    function applyScen(key, vi, start) {
+      const s = A.scenario(key); if (!s) return;
+      const stay = st.scn === key && !start;   // another version of the same scenario keeps the table
+      stopAll(); st.guess = null; st.rev = -1; insp.pin(null);
+      Object.assign(st, { scn: key, sv: vi, d: 'made' }); EXT = null; if (selData) selData.set('made', true);
+      if (!stay) { VER = null; if (!start) st.ds = 0; st.fs = { row: 1, width: 1, hide: 1, train: 2 }[key] || 0; }
+      const f = start ? Object.assign(A.full(Q), { ds: st.ds }) : fullOf(s, vi);   // a link may have changed a setting since
+      runVersions(); buildStage();
+      if (!stay) reserve();
+      take(f); save(); drawAll(); insp.refresh(); if (diag) paintDiag();
+    }
+    function newTable() {
+      st.ds = (st.ds + 1) % 1000;
+      if (st.scn && st.sv >= 0) { stopAll(); insp.pin(null); st.rev = -1; st.guess = null; take(fullOf(curS(), st.sv)); save(); drawAll(); insp.refresh(); if (diag) paintDiag(); } else newData();
+    }
+    // which version do the settings match? Your data: the scenario is over
+    function matchScen(o) {
+      const s = curS(); if (!s) return;
+      const full = l => { const f = A.full(l); return Object.fromEntries(Object.keys(f).map(k => [k, k + f[k]])); };   // with its name in front no value counts as empty
+      const i = PG.matchScenario(s, full(o), { set: (q, v) => full(A.scenarioSet(q, v, st.ds)), data: ['d'], keys: ['d'].concat(s.keys), cur: st.sv });
+      if (i == null) endScen(); else { if (st.sv !== i) { st.sv = i; drawAll(); } o.sn = s.key; if (i >= 0) o.sv = s.variants[i].key; }
+    }
+    function runVersions() {
+      const s = curS(); if (!s) return;
+      const key = s.key + st.ds; if (VER && key === verKey) return;
+      verKey = key; VER = s.variants.map((_, i) => A.measure(s.key, fullOf(s, i)));
+    }
+    // the rail keeps one height for all versions of a scenario
+    function reserve() {
+      const els = railEls(); els.concat([L.insp]).forEach(e => { e.style.minHeight = ''; });
+      if (!st.scn || !L.stage.offsetParent) return;
+      const s = curS(), back = fNow(), top = els.map(() => 0);
+      s.variants.forEach((v, i) => { take(fullOf(s, i)); els.forEach((e, j) => { top[j] = Math.max(top[j], Math.ceil(e.getBoundingClientRect().height)); }); });
+      take(Object.assign(A.full({}), back, { w: back.w || 0 }));
+      els.forEach((e, j) => { if (top[j]) e.style.minHeight = top[j] + 'px'; });
+      if (matchMedia('(max-width: 760px)').matches) L.insp.style.minHeight = '36em';
+    }
+    const vBadge = (ctx, i, x, y, C) => { const on = i === st.sv; ctx.beginPath(); ctx.arc(x, y, on ? 9.5 : 8, 0, 7); ctx.fillStyle = C[PG.SCN_COL[i]]; ctx.fill(); ctx.strokeStyle = on ? C.ink : C.surface; ctx.lineWidth = 2; ctx.stroke(); PG.text(ctx, String(i + 1), x, y + 0.5, { C, bold: true, size: 11, align: 'center', color: C.surface }); };
+    // the versions side by side: one row each, one column per number. [value, name, digits, kind]: kind 'g' columns share one
+    // scale, '1' goes from 0 to 1, '±' has its zero in the middle, 'dots' shows one dot per LIME run and the true slope as a line
+    const COLS = {
+      copy: [[r => r.imp[0], 'importance of x₁', 2, 'g'], [r => r.imp[3], 'of its copy', 2, 'g'], [r => r.r2, 'test R²', 2, '1'], [r => r.imp[1], 'importance of x₂', 2, 'g']],
+      train: [[r => r.imp[2], 'importance of x₃', 2], [r => r.imp[0], 'importance of x₁', 1], [r => r.r2, 'R² on these rows', 2, '1']],
+      hide: [[r => r.avg, 'change of the average', 2, 'g'], [r => r.one, 'mean change of one row', 2, 'g'], [r => r.impF, 'importance', 2]],
+      row: [[r => r.phi[1], 'share of x₂', 2, '±'], [r => r.phi[0], 'share of x₁', 2, '±'], [r => r.fx, 'prediction', 2, '±']],
+      draws: [[r => r.s1, 'slope x₁, 20 runs · dashed: true', 2, 'dots', 0], [r => r.s2, 'slope x₂, 20 runs · dashed: true', 2, 'dots', 1], [r => r.ess, 'samples that count', 0]],
+      leak: [[r => r.imp[3], 'importance: leak', 2, 'g'], [r => r.imp[0], 'x₁', 2, 'g'], [r => r.r2, 'test R²', 2, '1'], [r => r.imp[1], 'x₂', 2, 'g']] };
+    COLS.width = COLS.draws;
+    function drawVers() {
+      if (!vers || !vers.visible() || !curS() || !VER) return;
+      const { ctx, w, h } = vers.fit(), C = PG.col(), all = COLS[st.scn], cols = w < 460 ? all.slice(0, 3) : all, dots = cols[0][3] === 'dots', top = 25, bot = dots ? 17 : 5, rh = (h - top - bot) / VER.length, y = j => top + rh * (j + 0.5), l = 34, gap = 14, cw = (w - l - 8) / cols.length;
+      ctx.clearRect(0, 0, w, h);
+      VER.forEach((r, j) => { if (j === st.sv) { ctx.fillStyle = PG.rgba(C[PG.SCN_COL[j]], 0.12); ctx.fillRect(3, y(j) - rh / 2 + 1, w - 6, rh - 2); } vBadge(ctx, j, 17, y(j), C); });
+      const big = kind => Math.max(1e-9, ...cols.filter(c => c[3] === kind).flatMap(c => VER.map(r => Math.abs(c[0](r) || 0))));
+      cols.forEach(([get, name, dg, kind, ax], q) => {
+        const x = l + q * cw;
+        PG.text(ctx, fitText(ctx, C, w < 460 ? name.replace('importance of ', 'imp. ').replace('importance: ', '').replace(', 20 runs · dashed: true', '').replace('change of the ', '').replace('mean change of ', '').replace('samples that count', 'count').replace(' on these rows', '') : name, cw - 6, 11.5, true), x, 12, { C, size: 11.5, bold: true });
+        if (kind === 'dots') {
+          const vals = VER.flatMap(get).concat(VER.map(r => r.tru[ax])), a = Math.min(...vals), b = Math.max(...vals), pad = 0.06 * (b - a), X = v => x + 4 + (cw - gap - 12) * (v - a + pad) / (b - a + 2 * pad), y1 = h - bot, tx = X(VER[0].tru[ax]);
+          yTicks(a - pad, b + pad, w < 460 ? 2 : 4).forEach(v => { grid(ctx, C, X(v), top, X(v), y1); PG.text(ctx, tick(v), X(v), h - 8, { C, size: 11, align: 'center', color: C.ink2 }); });
+          ctx.save(); ctx.strokeStyle = C.ink; ctx.lineWidth = 1.8; ctx.setLineDash([5, 3]); ctx.beginPath(); ctx.moveTo(tx, top); ctx.lineTo(tx, y1); ctx.stroke(); ctx.restore();
+          VER.forEach((r, j) => { const col = C[PG.SCN_COL[j]]; get(r).forEach((v, i) => { ctx.beginPath(); ctx.arc(X(v), y(j) + ((i * 7) % 5 - 2) * Math.min(3, rh * 0.1), 3, 0, 7); ctx.fillStyle = PG.rgba(col, 0.6); ctx.fill(); }); });
+          return;
+        }
+        const nW = 44, W0 = cw - gap - nW, own = Math.max(1e-9, ...VER.map(r => Math.abs(get(r) || 0))), mx = kind === '1' ? 1 : kind ? big(kind) : own, bh = Math.min(15, rh * 0.6), zero = kind === '±' ? x + W0 / 2 : x;
+        if (kind === '±') axisLine(ctx, C, zero, top, zero, h - 4);
+        VER.forEach((r, j) => {
+          const v0 = get(r), col = C[PG.SCN_COL[j]];
+          if (v0 == null) { PG.text(ctx, 'not there', x, y(j) + 0.5, { C, size: 11, color: C.ink2 }); return; }
+          const v = Math.abs(v0) < 0.005 ? 0 : v0, len = Math.max(1.5, (kind === '±' ? W0 / 2 : W0) * Math.min(1, Math.abs(v) / mx));
+          if (kind === '1') { ctx.fillStyle = PG.rgba(C.slate, 0.13); ctx.beginPath(); ctx.roundRect(x, y(j) - bh / 2, W0, bh, 3); ctx.fill(); }
+          ctx.fillStyle = PG.rgba(col, 0.85); ctx.beginPath(); ctx.roundRect(kind === '±' && v < 0 ? zero - len : zero, y(j) - bh / 2, len, bh, 3); ctx.fill();
+          PG.text(ctx, kind === '±' ? pm(v) : F(v, dg), x + (kind === '1' || kind === '±' ? W0 : len) + 5, y(j) + 0.5, { C, size: 11, bold: j === st.sv });
+        });
+      });
+      vers.el.setAttribute('aria-label', 'The versions compared. ' + VER.map((r, i) => `${curS().variants[i].name}: ${cols.map(([get, n, dg, kind, ax]) => (kind === 'dots' ? `${n}: mean ${F(r.mean[ax], 2)}, spread ${F(r.sd[ax], 2)}, true ${F(r.tru[ax], 2)}` : get(r) == null ? '' : `${n} ${F(get(r), dg)}`)).filter(Boolean).join(', ')}`).join('. ') + '.');
+    }
+
     /* ---------- link ---------- */
     function save() {
-      api.save({ mx: st.mx === 'classic' ? null : st.mx, d: st.d === 'made' ? null : st.d, cp: isMade() && st.copy ? 1 : null, lk: isMade() && st.leak ? 1 : null,
-        m: st.mdl === 'boost' ? null : st.mdl, k: st.mdl === 'knn' ? st.k : null, row: st.row || null, f: st.f || null, w: st.wUser && st.w != null ? st.w : null, ns: st.ns === 300 ? null : st.ns, gq: st.mx === 'guess' && st.gq !== 'top' ? st.gq : null });
+      const o = { mx: st.mx === 'classic' ? null : st.mx, d: st.d === 'made' ? null : st.d, cp: isMade() && st.copy ? 1 : null, lk: isMade() && st.leak ? 1 : null,
+        m: st.mdl === 'boost' ? null : st.mdl, k: st.mdl === 'knn' ? st.k : null, row: st.row || null, f: st.f || null, w: st.wUser && st.w != null ? st.w : null, ns: st.ns === 300 ? null : st.ns, gq: st.mx === 'guess' && st.gq !== 'top' ? st.gq : null,
+        ds: isMade() && st.ds ? st.ds : null, pr: onTrain() ? 'train' : null, tg: pair() ? 1 : null };
+      matchScen(o); if (st.scn) runVersions(); paintScen();
+      api.save(o);
     }
 
     /* ---------- start ---------- */
     sW.input.addEventListener('input', () => { st.wUser = true; });
     buildStage();
-    D = A.makeData({ copy: st.copy, leak: st.leak });
+    D = A.makeData({ seed: A.SEED(st.ds), copy: st.copy, leak: st.leak });
     if (st.w != null) st.wUser = true;
     newData();
     if (st.d === 'own') {
       const mm = HAS_DATA && PG.data.recall('explain');
       if (!(mm && mm.text && useTable(PGA.data.build(PGA.data.parse(mm.text), Object.assign({ maxRows: 400, seed: 1 }, mm.spec, { kind: 'target' })), mm))) { extMsg = 'Your own table is not part of the link and was not remembered in this browser, so the lab opened the made-up table.'; back(); }
     } else if (st.d !== 'made') loadSample(st.d);
-    const offR = PG.onResize(L.stage, () => drawAll());
+    if (st.d === 'made' && A.scenario(Q.sn)) applyScen(Q.sn, A.scenario(Q.sn).variants.findIndex(v => v.key === Q.sv), true);
+    paintScen();
+    let w0 = L.stage.clientWidth;
+    const offR = PG.onResize(L.stage, () => { if (L.stage.clientWidth !== w0) { w0 = L.stage.clientWidth; reserve(); } drawAll(); });
     const offT = PG.onTheme(() => drawAll());
 
     api.about(`<h2>How to use this lab</h2>
-<ul><li><b>Run.</b> Run trains the model (one tree, a few gradient steps, or storing the rows per step), then shuffles each held-out column again and again until there are 20 shuffles. Step does one of these at a time.</li>
-<li><b>Global.</b> The importance bars show how much the test error rises when one column is shuffled; the dots are single shuffles. The partial dependence plot (PDP) averages the thin individual conditional expectation (ICE) curves, one per held-out row.</li>
+<ul><li><b>Scenarios.</b> Each one opens a trained model with one idea and three versions. The chart under the plots compares the versions. New table draws other rows by the same rule and keeps the scenario.</li>
+<li><b>Run.</b> Run trains the model (one tree, a few gradient steps, or storing the rows per step), then shuffles each column again and again until there are 20 shuffles. Step does one of these at a time.</li>
+<li><b>Global.</b> The importance bars show how much the error rises when one column is shuffled; the dots are single shuffles. Choose whether the held-out rows or the training rows are shuffled. With the near-copy in the table, you can also shuffle x₁ and its copy together. The partial dependence plot (PDP) averages the thin individual conditional expectation (ICE) curves, one per held-out row.</li>
 <li><b>Local.</b> Pick a row (or click its ICE curve). A: its exact Shapley values, the base and the prediction as a waterfall; click a bar for the coalition table. B: LIME (Local Interpretable Model-agnostic Explanations) fits a weighted line around the row; set the kernel width and compare with A.</li>
 <li><b>Modes.</b> Inside Shapley builds one value from its coalitions; Shuffle replay walks through one shuffle; LIME up close shows the samples and the line; Guess first asks before the model trains.</li>
 ${HAS_DATA ? '<li><b>Your data.</b> “Your data…” opens a table (a comma-separated values, CSV, file, dropped on the plots or pasted): choose the number to predict; the lab keeps up to five other number columns. The table is read in your browser and never uploaded.</li>' : ''}</ul>
 <h2>Things to try</h2>
-<ul><li>Boosted trees on the made-up table: x₂ matters (importance well above x₃) yet its partial dependence is almost flat. Look at the ICE curves: they fan both ways.</li>
+<ul><li>Pick a scenario above the lab and click its versions. The chart below the plots compares them. Then press New table: which differences stay, and which were luck?</li>
+<li>Boosted trees on the made-up table: x₂ matters (importance well above x₃) yet its partial dependence is almost flat. Look at the ICE curves: they fan both ways.</li>
 <li>Switch to the linear model: it cannot use x₁x₂, so x₂'s importance drops to about zero. Importance describes the model, not the world.</li>
-<li>Add the near-copy of x₁. What happens to x₁'s importance? Where does its Shapley value go?</li>
+<li>Add the near-copy of x₁. What happens to x₁'s importance? Where does its Shapley value go? Then shuffle both together.</li>
+<li>k-NN with k = 1: compare the training rows with the held-out rows. Why does x₃ get a bar on the training rows?</li>
 <li>Add the leaky column (section 4.14): every model grabs it. Nothing in the explanation says it is a leak.</li>
 <li>LIME up close: drag the kernel width from narrow to wide and press New samples. When does LIME agree with Shapley?</li></ul>
 <p>Shapley values here are exact (every coalition, interventional, over ${NBG} background rows), the quantity the SHAP library estimates. The math is that of section 4.15.</p>
 <h2>What is simplified</h2>
-<p>The made-up table is small and always the same: 200 rows to train on and 100 to test on. The dots on an importance bar show only the luck of the shuffling, for one model and one test set. A new table can change the bar far more: over 30 new tables, with the boosted trees trained again each time, the importance of x₁ ran from 16.5 to 39.8. The settings of the trees and of the linear model are fixed, not tuned on validation data.</p>
+<p>The made-up table is small: 200 rows to train on and 100 to test on. It stays the same until you press New table. The dots on an importance bar show only the luck of the shuffling, for one model and one test set. A new table can change the bar far more: over 30 new tables, with the boosted trees trained again each time, the importance of x₁ ran from 16.5 to 39.8. The settings of the trees and of the linear model are fixed, not tuned on validation data.</p>
 <p>Shapley values here also mix values from different rows, so with linked columns the model must answer for rows that never occur. LIME here fits one plane to the plain values of all features. The lime package by default cuts each number into four ranges first and draws 5,000 samples, so its numbers differ.</p>
 <h2>References</h2>
 <ul><li>L. Breiman, <a href="https://doi.org/10.1023/A:1010933404324" target="_blank" rel="noopener">Random forests</a>, Machine Learning, 2001. Importance by shuffling a column.</li>
@@ -764,6 +901,6 @@ ${HAS_DATA ? '<li><b>Your data.</b> “Your data…” opens a table (a comma-se
 <li>S. M. Lundberg and S.-I. Lee, <a href="https://arxiv.org/abs/1705.07874" target="_blank" rel="noopener">A unified approach to interpreting model predictions</a>, Advances in Neural Information Processing Systems, 2017. SHAP.</li>
 <li>M. T. Ribeiro, S. Singh and C. Guestrin, <a href="https://arxiv.org/abs/1602.04938" target="_blank" rel="noopener">“Why should I trust you?” Explaining the predictions of any classifier</a>, KDD, 2016. LIME.</li></ul>`);
 
-    return { destroy() { dead = true; stopAll(); offs.forEach(f => f()); offR(); offT(); offDrop(); insp.destroy(); modeBar.destroy(); } };
+    return { destroy() { dead = true; stopAll(); offs.forEach(f => f()); offR(); offT(); offDrop(); insp.destroy(); modeBar.destroy(); scBar.remove(); body.classList.remove('xp-scn'); } };
   });
 })();
