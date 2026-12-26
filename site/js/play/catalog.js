@@ -674,7 +674,7 @@
 
     { slug: 'graph', ready: true, topic: 'deep', title: 'Graph neural network lab', scripts: ['js/widgets-ch09.js'],
       tagline: 'Edit a small graph, step through message passing and train a node classifier.',
-      blurb: 'Edit a small graph and watch each message, weight × value, add up. Train a graph network against one that cannot see the edges, then stack layers until the nodes look alike.',
+      blurb: 'Edit a small graph and watch each message, weight × value, add up. Train a graph network against one that cannot see the edges, then stack layers until the nodes look alike. Ten scenarios compare rules, edges and depths side by side.',
       methods: ['graph neural network (GNN)', 'message passing', 'node classification', 'over-smoothing'],
       notes: ['9.3'],
       thumb: TH.graph() },
