@@ -7,6 +7,8 @@
      and the score (same width |y − ŷ| or scaled width |y − ŷ| / σ̂(x)); Run repeats random splits and builds the
      coverage histogram.
    Modes (link param mx): Classic; Inside the math (a block diagram with Replay); Guess first.
+   Scenarios (PG.scenarios, link sn and sv): the cases of A.SCENARIOS, opened with the maps fitted or 200 splits drawn. A chart
+     below the plots compares the versions (A.measure), and the plots mark the other versions with numbered badges.
    Your data (catalog uses 'data'): Part A a 0/1 label and a probability or score; Part B x and y, or y and a prediction. */
 (function () {
   'use strict';
@@ -17,8 +19,8 @@
     ['guess', 'Guess first', 'Make a guess, then the lab fits or repeats the splits and shows whether you were right.']
   ];
   const KINDS = Object.keys(A.KINDS);
-  const METH = [['none', 'No calibration'], ['temp', 'Temperature scaling'], ['platt', 'Platt scaling'], ['iso', 'Isotonic regression']];
-  const SHORT = { none: 'raw', temp: 'temperature', platt: 'Platt', iso: 'isotonic' };
+  const METH = [['none', 'No calibration'], ['temp', 'Temperature scaling'], ['platt', 'Platt scaling'], ['iso', 'Isotonic regression'], ['base', 'Always the average']];
+  const SHORT = { none: 'raw', temp: 'temperature', platt: 'Platt', iso: 'isotonic', base: 'the average' };
   const NCS = [5, 10, 15, 20, 30, 40, 50, 75, 100, 150, 200, 300, 500, 750, 1000];
   const SPLITS = 1000, GUESS_SPLITS = 200;
   const C0 = n => `var(--p-${n})`;
@@ -36,7 +38,9 @@
       + '.cb-guess{min-height:15em}.cb-guess .pg-guess{padding:.6em .4em}.cb-verdict{text-align:center;margin:.4em 0 0;min-height:3em}'
       + '.cb-guess .btn:disabled{opacity:.5;cursor:default}.cb-guess .btn[aria-pressed=true]{opacity:1;background:color-mix(in srgb,var(--c) 18%,var(--surface));font-weight:700}'
       + '.cb-verdict b.ok{color:var(--good)}.cb-verdict b.no{color:var(--warn)}'
-      + '@media (max-width:760px){.pg-stage.cb-stage,.pg-stage.cb-mix{grid-template-columns:minmax(0,1fr);grid-template-rows:auto}.pg-stage>.pg-cv.cb-big{min-height:0;height:78vw}.pg-stage>.pg-cv.cb-small{min-height:0;height:60vw}}';
+      + '@media (max-width:760px){.pg-stage.cb-stage,.pg-stage.cb-mix{grid-template-columns:minmax(0,1fr);grid-template-rows:auto}.pg-stage>.pg-cv.cb-big{min-height:0;height:78vw}.pg-stage>.pg-cv.cb-small{min-height:0;height:60vw}}'
+      + '@media (min-width:761px){.pg-lab.pg-grow.cb-scn{--pg-h:max(43em,min(calc(100vh - 6em),55em))}}.pg-stage.cb-stage.cb-withcmp{grid-template-rows:minmax(0,1.45fr) minmax(0,1fr) 9.8em}'
+      + '@media (max-width:760px){.pg-stage.cb-stage.cb-withcmp{grid-template-rows:auto}.pg-stage.cb-stage>.pg-cv.cb-cmp{min-height:0;height:12.5em}}';
     document.head.appendChild(s);
   }
 
@@ -52,20 +56,25 @@
       T: 1, raw: Q.raw !== '0', tru: Q.tru !== '0',
       dB: HAS_DATA && ['own', 'sxy', 'spred'].includes(Q.dB) ? Q.dB : 'sec',
       al: Math.round(num(Q.al, 0.01, 0.5, 0.1) * 100) / 100, nc: Math.round(num(Q.nc, 5, 1000, 100)), sc: ['abs', 'scaled', 'both'].includes(Q.sc) ? Q.sc : 'both',
+      ds: Math.round(num(Q.ds, 0, 999, 0)), Tm: Q.T ? Math.round(100 * num(Q.T, 0.1, 10, 1)) / 100 : 0, dr: ['1', '2'].includes(Q.dr) ? +Q.dr : 0, scn: null, sv: -1,
       bm: Q.bm === 'pred' ? 'pred' : 'x', showCal: Q.cal === '1',
       rev: -1, guess: null, score: { A: [0, 0], B: [0, 0] }, gq: 0
     };
 
+    const curS = () => (st.scn ? A.scenario(st.scn) : null), withCmp = () => !!st.scn && st.mx === 'classic';
+    let scBar = null, VER = null, verKey = '';   // scenarios: the bar, and the numbers of every version
+
     /* ---------- state ---------- */
     let VA = null, TA = null, fits = null, EA = null, nllCache = null;
     let EXTA = null, EXTB = null, extMsgA = '', extMsgB = '';
-    let split = 0, RB = null, covA = [], covB = [], dead = false, playT = 0, replayT = 0;
+    let split = 0, shown = 0, RB = null, covA = [], covB = [], dead = false, playT = 0, replayT = 0;
     let pSel = 0.8, xSel = null;
 
     /* ---------- layout ---------- */
     const L = PG.layout(body);
     const grow = PG.grow(body, { stick: st.mx === 'classic' });
     const modeBar = PG.modes(body, MIXES, st.mx, v => setMix(v));
+    buildScen();
 
     const gPart = PG.ui.group(L.rail, 'Part', { lead: true });
     const segPart = PG.ui.seg(gPart, { label: '', value: st.part, options: [['A', 'A · Calibration', 'Are the probabilities honest? Fix them with a calibration map'], ['B', 'B · Conformal', 'Prediction bands with a guaranteed hit rate']], onChange: v => setPart(v) });
@@ -77,7 +86,7 @@
       playLabel: 'Fit', stepLabel: 'Step', speeds: [['Slow', 0.25], ['Normal', 1], ['Fast', 4]], speed: 1,
       step: () => {
         if (st.mx === 'guess' && st.guess == null) { guessNudge(); return false; }
-        if (allDone()) return false;
+        if (allDone()) { if (!st.scn || st.mx === 'guess') return false; resetFits(); }   // a scenario opens fitted: Fit shows the steps
         stepA(); return !allDone();
       },
       reset: () => { resetFits(); refreshA(); },
@@ -98,14 +107,15 @@
 
     const gT = PG.ui.group(L.rail, 'Temperature T');
     const sT = PG.ui.slider(gT, { label: 'T (divides the logit)', min: -100, max: 100, value: st.T, map: v => Math.pow(10, v / 100), unmap: T0 => Math.round(100 * Math.log10(T0)), fmt: v => v.toFixed(2),
-      onInput: v => { st.T = v; fits.T = A.tempInit(v); EA = null; save(); refreshA(); } });
-    PG.ui.buttons(gT, [{ label: 'Fit T on validation', title: 'Newton steps on 1/T until the validation log loss is smallest', onClick: () => { fits.T = A.fitT(VA.z, VA.y, st.T); syncT(); changedA(); insp.pin({ kind: 'T', id: 'T' }); } }]);
+      onInput: v => { st.T = v; st.Tm = Math.round(100 * v) / 100; fits.T = A.tempInit(v); EA = null; save(); refreshA(); } });
+    PG.ui.buttons(gT, [{ label: 'Fit T on validation', title: 'Newton steps on 1/T until the validation log loss is smallest', onClick: () => { fits.T = A.fitT(VA.z, VA.y, st.T); st.Tm = 0; syncT(); changedA(); insp.pin({ kind: 'T', id: 'T' }); } }]);
     const noteT = PG.ui.note(gT, '');
 
     const gDA = PG.ui.group(L.rail, 'Classifier and data');
     const selDA = PG.ui.select(gDA, { label: 'Source', value: st.dA, options: KINDS.map(k => [k, A.KINDS[k].name + ' (made up)']).concat(HAS_DATA ? [['sprob', 'Spam filter table (made up)'], ['ssvm', 'Defect detector scores (made up)'], ['own', 'Your data (paste or upload)…']] : []), onChange: v => pickDataA(v) });
     const srcA = PG.el(gDA, 'div', 'cb-src'); srcA.hidden = true;
     const sNv = PG.ui.slider(gDA, { label: 'Validation examples', min: 50, max: 2000, step: 50, value: st.nv, onChange: v => { st.nv = v; buildA(); } });
+    const bNew = PG.ui.buttons(gDA, [{ label: 'New examples', title: 'Draw another validation set and another test set from the same source', onClick: () => { st.ds = (st.ds + 1) % 1000; const fitted = !!st.scn && allDone(); buildA(); if (fitted) fitNow(); save(); refreshA(); } }]);
     if (HAS_DATA) PG.ui.buttons(gDA, [{ label: 'Your data…', primary: true, title: 'Paste or upload a table with a 0/1 label column and a predicted probability (or score) column', onClick: () => openDataA() }, { label: 'Download CSV', title: 'Save the test set with the probabilities of each map', onClick: () => exportA() }]);
 
     const gRel = PG.ui.group(L.rail, 'Reliability diagram');
@@ -127,7 +137,7 @@
         for (let i = 0; i < k && covA.length < cap; i++) { split++; runSplit(); }
         return covA.length < cap;
       },
-      reset: () => { resetSplits(); },
+      reset: () => { runB.stop(); split = 0; covA = []; covB = []; runSplit(); if (st.mx === 'guess') st.guess = null; save(); refreshB(); paintGuess(); },
       toEnd: () => { if (st.mx === 'guess' && st.guess == null) { guessNudge(); return; } const cap = st.mx === 'guess' ? GUESS_SPLITS : SPLITS; while (covA.length < cap) { split++; runSplit(); } },
       draw: () => { refreshB(); if (st.mx === 'guess' && covA.length >= GUESS_SPLITS) reveal(); },
       done: () => reveal(),
@@ -149,17 +159,19 @@
     const selDB = PG.ui.select(gDB, { label: 'Source', value: st.dB, options: [['sec', 'Section 8.3’s model']].concat(HAS_DATA ? [['sxy', 'Section 8.3’s process as a table'], ['spred', 'Power forecasts (made up)'], ['own', 'Your data (paste or upload)…']] : []), onChange: v => pickDataB(v) });
     const srcB = PG.el(gDB, 'div', 'cb-src'); srcB.hidden = true;
     const segBm = PG.ui.seg(gDB, { label: 'The second column is', value: st.bm, options: [['x', 'Input x', 'The lab trains a model on 40% of the rows'], ['pred', 'Prediction ŷ', 'A model already predicted it: the score is |y − ŷ|']], onChange: v => { st.bm = v; if (EXTB) useTableB(EXTB.meta, null, EXTB.raw); } });
+    const segDr = PG.ui.seg(gDB, { label: 'New points', value: String(st.dr), options: [['0', 'Same source', 'Calibration and test points come from the same source'], ['1', `Only x > ${A.X_NEW}`, 'The test points come from the noisy right side; the calibration points do not know it'], ['2', 'Calibrated again', 'The test points and the calibration points come from the right side']], onChange: v => { st.dr = +v; resetSplits(); } });
     if (HAS_DATA) PG.ui.buttons(gDB, [{ label: 'Your data…', primary: true, title: 'Paste or upload a table with x and y columns, or y and a prediction column', onClick: () => openDataB() }, { label: 'Download CSV', title: 'Save this split’s test points with their bands', onClick: () => exportB() }]);
     PG.ui.check(gDB, { label: 'Show calibration points (○)', value: st.showCal, onChange: v => { st.showCal = v; save(); drawAll(); } });
 
     const groupsA = [gRunA, gA, gB, gT, gDA, gRel], groupsB = [gRunB, gConf, gBA, gBB, gDB];
 
     /* ---------- stage ---------- */
-    let cv = [], diag = null, offs = [];
+    let cv = [], cmp = null, diag = null, offs = [];
     function buildStage() {
       offs.forEach(f => f()); offs = [];
       [...L.stage.children].forEach(c => { if (!c.classList.contains('pgd-ov')) c.remove(); });
-      L.stage.className = 'pg-stage ' + (st.mx === 'classic' ? 'cb-stage' : 'cb-mix');
+      L.stage.className = 'pg-stage ' + (st.mx === 'classic' ? 'cb-stage' : 'cb-mix') + (withCmp() ? ' cb-withcmp' : '');
+      body.classList.toggle('cb-scn', withCmp());
       if (st.part === 'A') {
         cv = [PG.canvas(L.stage, { label: 'Reliability diagram', cls: 'cb-big' }), PG.canvas(L.stage, { label: 'Calibration maps', cls: 'cb-big' }),
           PG.canvas(L.stage, { label: 'Validation log loss against the temperature', cls: 'cb-small' }), PG.canvas(L.stage, { label: 'Scores on the test set', cls: 'cb-small' })];
@@ -167,6 +179,7 @@
         cv = [PG.canvas(L.stage, { label: 'Prediction bands and test points', cls: 'cb-big cb-wide' }), PG.canvas(L.stage, { label: 'Sorted calibration scores and the quantile', cls: 'cb-small' }),
           PG.canvas(L.stage, { label: 'Coverage over repeated splits', cls: 'cb-small' })];
       }
+      cmp = withCmp() ? PG.canvas(L.stage, { label: 'The versions of the scenario, compared', cls: 'cb-wide cb-cmp', passive: true }) : null;
       diag = null;
       if (st.mx !== 'classic') {
         diag = PG.dpanel(L.stage, { onBox: id => onBox(id), onHover: id => { if (st.mx === 'pipe') insp.hover(id && id.startsWith('cb') ? { kind: 'box', id: id.slice(2) } : null); } });
@@ -199,17 +212,20 @@
     const ownA = () => st.dA !== 'over' && st.dA !== 'under' && st.dA !== 'shift' && st.dA !== 'warp' && EXTA;
     function buildA() {
       if (ownA()) { VA = EXTA.split.val; TA = EXTA.split.test; }
-      else { const k = KINDS.includes(st.dA) ? st.dA : 'over'; VA = A.makeA(k, st.nv, A.VAL_SEED); TA = A.makeA(k, A.N_TEST, A.TEST_SEED); }
+      else { const k = KINDS.includes(st.dA) ? st.dA : 'over'; const D = A.drawA(k, st.nv, st.ds); VA = D.V; TA = D.T; }
       nllCache = null; resetFits(); guessReset(); syncA(); refreshA();
     }
     function resetFits() {
       runA.stop();
-      st.T = 1; sT.set(1, true);
-      fits = { T: A.tempInit(1), P: A.plattInit(), I: A.isoInit(VA.z.map(A.sig), VA.y) };
+      st.T = 1; st.Tm = 0; sT.set(1, true);
+      fits = { T: A.tempInit(1), P: A.plattInit(), I: A.isoInit(VA.z.map(A.sig), VA.y), base: VA.y.reduce((s, v) => s + v, 0) / VA.y.length };
       EA = null;
     }
+    // all maps at once, with T0 as the temperature when it is set by hand
+    function fitNow(T0) { runA.stop(); fits = A.fitAll(VA, T0); st.T = 1 / fits.T.beta; st.Tm = T0 || 0; sT.set(st.T, true); EA = null; }
     const isoChunk = () => Math.max(1, Math.ceil(fits.I.xs.length / 24));
     function stepA() {
+      st.Tm = 0;
       if (!fits.T.done) A.tempStep(fits.T, VA.z, VA.y);
       if (!fits.P.done) A.plattStep(fits.P, VA.z, VA.y);
       if (!fits.I.done) A.isoStep(fits.I, isoChunk());
@@ -237,6 +253,7 @@
       if (m === 'temp') return `p̂ = σ(z / T) with T = ${F(1 / fits.T.beta, 3)}${fits.T.done ? ' (fitted)' : fits.T.it ? ` (Newton step ${fits.T.it})` : ' (not fitted yet)'}.`;
       if (m === 'platt') return `p̂ = σ(a z + b) with a = ${F(fits.P.a, 3)}, b = ${F(fits.P.b, 3)}${fits.P.done ? (fits.P.sep ? ' (the score separates the classes: no finite fit)' : ' (fitted)') : fits.P.it ? ` (Newton step ${fits.P.it})` : ' (not fitted yet: a = 1, b = 0 leaves p unchanged)'}.`;
       if (m === 'iso') return `A rising staircase: ${fits.I.blocks.length} blocks from ${fits.I.next} of ${fits.I.xs.length} distinct validation scores${fits.I.done ? '' : ' (still pooling)'}.`;
+      if (m === 'base') return `The share of class 1 among the validation examples, ${F(fits.base, 3)}, for every example.`;
       return 'The model’s own probability p = σ(z).';
     }
     function paintRailA() {
@@ -254,7 +271,7 @@
     }
     function syncA() {
       selDA.set(st.dA, true);
-      sNv.el.hidden = !!ownA();
+      sNv.el.hidden = !!ownA(); bNew.el.hidden = !!ownA(); segBn.set(st.bn, true);
       paintSrcA();
     }
     function paintSrcA() {
@@ -278,27 +295,32 @@
     const showA = () => st.sc !== 'scaled' || !scaledOK();
     const showB = () => st.sc !== 'abs' && scaledOK();
     function modelB() { return ownB() ? EXTB.prep.model : A.secModel(); }
-    function splitOf(s) { return ownB() ? A.ownSplit(EXTB.prep, st.nc, s) : A.secSplit(st.nc, s); }
-    function runSplit() {
-      const m = modelB(), sp = splitOf(split);
+    function splitOf(s) { return ownB() ? A.ownSplit(EXTB.prep, st.nc, s) : A.secSplit(st.nc, s, st.dr); }
+    function runSplit(s) {
+      shown = s == null ? split : s;
+      const m = modelB(), sp = splitOf(shown);
       RB = { model: m, split: sp, A: A.runB(m, sp, st.al, 'abs'), B: scaledOK() ? A.runB(m, sp, st.al, 'scaled') : null };
       covA.push(RB.A.cov); if (RB.B) covB.push(RB.B.cov);
     }
-    function resetSplits() { runB.stop(); split = 0; covA = []; covB = []; runSplit(); if (st.mx === 'guess') st.guess = null; save(); refreshB(); paintGuess(); }
+    // a scenario opens with the splits behind the numbers of its versions; the picture shows the first one
+    function manySplits() { for (let s = A.SPL - 1; s >= 0; s--) runSplit(s); covA.reverse(); covB.reverse(); split = A.SPL - 1; }
+    function resetSplits() { runB.stop(); split = 0; covA = []; covB = []; if (st.scn && st.mx === 'classic') manySplits(); else runSplit(); if (st.mx === 'guess') st.guess = null; save(); refreshB(); paintGuess(); }
     function refreshB() { if (st.part !== 'B') return; paintRailB(); drawAll(); insp.refresh(); paintDiag(); }
     const mean = a => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : NaN);
     const pct = v => (isFinite(v) ? (100 * v).toFixed(1) + '%' : '–');
     function paintRailB() {
       const a = RB.A, b = RB.B, lvl = 1 - st.al;
       metB.set(covA.length.toLocaleString('en-US'), showA() ? pct(mean(covA)) : '–', showB() ? pct(mean(covB)) : '–');
-      runB.info(covA.length > 1 ? `${covA.length} splits; this one is split ${split + 1}.` : 'One split. Repeat draws new calibration and test sets.');
-      runNoteB.innerHTML = `Mean coverage over the splits, aim ${Math.round(100 * lvl)}%. With n = ${a.n} the guarantee gives ${a.k > a.n ? '100% (k > n: the band is infinite)' : `k/(n + 1) = ${a.k}/${a.n + 1} = ${pct(a.expected)}`} on average.`;
+      runB.info(covA.length > 1 ? `${covA.length} splits; this one is split ${shown + 1}.` : 'One split. Repeat draws new calibration and test sets.');
+      runNoteB.innerHTML = `Mean coverage over the splits, aim ${Math.round(100 * lvl)}%. With n = ${a.n} the guarantee gives ${a.k > a.n ? '100% (k > n: the band is infinite)' : `k/(n + 1) = ${a.k}/${a.n + 1} = ${pct(a.expected)}`} on average${shifted() ? ', but only for new points from the same source. These are not' : ''}.`;
       const q = r => (isFinite(r.q) ? F(r.q, 3) : '∞');
       noteBA.innerHTML = `Score |y − ŷ|. This split: q̂ = ${q(a)}, band ŷ ± ${q(a)}, coverage ${pct(a.cov)} (left half ${pct(a.covL)}, right half ${pct(a.covR)}).`;
       noteBB.innerHTML = b ? `Score |y − ŷ| / σ̂(x). This split: q̂ = ${q(b)}, band ŷ ± ${q(b)}·σ̂(x), coverage ${pct(b.cov)} (left half ${pct(b.covL)}, right half ${pct(b.covR)}).` : '';
       gBA.hidden = !showA(); gBB.hidden = !showB();
     }
+    const shifted = () => st.dr === 1 && !ownB();   // the new points come from another source than the calibration points
     function syncB() {
+      segDr.el.hidden = !!ownB(); segDr.set(String(st.dr), true); segSc.set(st.sc, true);
       selDB.set(st.dB, true);
       segBm.el.hidden = !(ownB() && st.dB === 'own');
       segSc.el.hidden = !scaledOK();
@@ -334,6 +356,7 @@
       stopAll(); st.mx = v; st.rev = -1; st.guess = null; modeBar.set(v); grow.stick(v === 'classic');
       insp.pin(null); buildStage(); save();
       if (v === 'guess') { if (st.part === 'A') resetFits(); else { split = 0; covA = []; covB = []; runSplit(); } }
+      else if (withCmp()) { if (st.part === 'A') { if (!allDone()) fitNow(); } else if (covA.length < A.SPL) { covA = []; covB = []; manySplits(); } }   // a scenario shows the finished versions
       if (st.part === 'A') refreshA(); else refreshB();
       paintDiag();
     }
@@ -343,6 +366,7 @@
       if (!cv.length) return;
       if (st.part === 'A') { if (!VA) return; drawRel(); drawMap(); drawNLL(); drawScores(); }
       else { if (!RB) return; drawBand(); drawQuant(); drawCov(); }
+      drawCmp();
     }
     const axes = (ctx, C, b) => { ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(b.l, b.t); ctx.lineTo(b.l, b.b); ctx.lineTo(b.r, b.b); ctx.stroke(); };
     const dashLine = (ctx, pts, color, w, dash) => { ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = w; ctx.setLineDash(dash || []); ctx.beginPath(); pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); ctx.restore(); };
@@ -359,7 +383,7 @@
       ctx.clearRect(0, 0, w, h);
       const X = p => b.l + (b.r - b.l) * p, Y = f => b.b - (b.b - b.t) * f;
       ctx.strokeStyle = PG.rgba(C.line, 0.7); ctx.lineWidth = 1;
-      for (let k = 0; k <= 5; k++) { const v = k / 5; ctx.beginPath(); ctx.moveTo(X(v), b.t); ctx.lineTo(X(v), b.b); ctx.moveTo(b.l, Y(v)); ctx.lineTo(b.r, Y(v)); ctx.stroke(); PG.text(ctx, v.toFixed(1), X(v), b.b + 11, { C, size: 10, align: 'center', color: C.ink2 }); PG.text(ctx, v.toFixed(1), b.l - 5, Y(v), { C, size: 10, align: 'right', color: C.ink2 }); }
+      for (let k = 0; k <= 5; k++) { const v = k / 5; ctx.beginPath(); ctx.moveTo(X(v), b.t); ctx.lineTo(X(v), b.b); ctx.moveTo(b.l, Y(v)); ctx.lineTo(b.r, Y(v)); ctx.stroke(); PG.text(ctx, v.toFixed(1), X(v), b.b + 11, { C, size: 11, align: 'center', color: C.ink2 }); PG.text(ctx, v.toFixed(1), b.l - 5, Y(v), { C, size: 11, align: 'right', color: C.ink2 }); }
       axes(ctx, C, b);
       dashLine(ctx, [[X(0), Y(0)], [X(1), Y(1)]], C.ink2, 1.3, [5, 4]);
       const S = seriesA(C), EA_ = S.find(s => s.key === 'A').e, bins = EA_.m.bins, maxn = Math.max(1, ...bins.map(q => q.n)), sel = insp.active();
@@ -387,8 +411,8 @@
       PG.abBadge(ctx, 'A', lx, 15, C.blue, SHORT[st.ma], { C, size: 11.5 }); lx += 36 + ctx.measureText(SHORT[st.ma]).width;
       PG.abBadge(ctx, 'B', lx, 15, C.purple, SHORT[st.mb], { C, size: 11.5 }); lx += 36 + ctx.measureText(SHORT[st.mb]).width;
       if (st.raw && w > 380) { PG.marker(ctx, lx + 6, 15, 4, 2, C.slate); PG.text(ctx, 'raw', lx + 14, 15, { C, size: 11, color: C.ink2 }); lx += 44; }
-      PG.text(ctx, w < 420 ? 'mean p̂ in bin →' : 'mean predicted probability in the bin →', b.r, b.b + 23, { C, size: 10.5, align: 'right', color: C.ink2 });
-      PG.text(ctx, 'fraction of 1s', b.l + 4, b.t + 8, { C, size: 10.5, color: C.ink2, halo: true });
+      PG.text(ctx, w < 420 ? 'mean p̂ in bin →' : 'mean predicted probability in the bin →', b.r, b.b + 23, { C, size: 11, align: 'right', color: C.ink2 });
+      PG.text(ctx, 'fraction of 1s', b.l + 4, b.t + 8, { C, size: 11, color: C.ink2, halo: true });
       c.map = { X, Y, b, marks, bins };
       c.el.setAttribute('aria-label', `Reliability diagram of the test set, ${st.M} ${st.bn === 'count' ? 'equal-count' : 'equal-width'} bins. ECE raw ${F(evalA().R.m.ece, 3)}, A (${SHORT[st.ma]}) ${F(evalA().A.m.ece, 3)}, B (${SHORT[st.mb]}) ${F(evalA().B.m.ece, 3)}. Arrow keys step through A's bins.`);
     }
@@ -398,7 +422,7 @@
       ctx.clearRect(0, 0, w, h);
       const X = p => b.l + (b.r - b.l) * p, Y = f => b.b - (b.b - b.t) * f;
       ctx.strokeStyle = PG.rgba(C.line, 0.7); ctx.lineWidth = 1;
-      for (let k = 0; k <= 5; k++) { const v = k / 5; ctx.beginPath(); ctx.moveTo(X(v), b.t); ctx.lineTo(X(v), b.b); ctx.moveTo(b.l, Y(v)); ctx.lineTo(b.r, Y(v)); ctx.stroke(); PG.text(ctx, v.toFixed(1), X(v), b.b + 11, { C, size: 10, align: 'center', color: C.ink2 }); PG.text(ctx, v.toFixed(1), b.l - 5, Y(v), { C, size: 10, align: 'right', color: C.ink2 }); }
+      for (let k = 0; k <= 5; k++) { const v = k / 5; ctx.beginPath(); ctx.moveTo(X(v), b.t); ctx.lineTo(X(v), b.b); ctx.moveTo(b.l, Y(v)); ctx.lineTo(b.r, Y(v)); ctx.stroke(); PG.text(ctx, v.toFixed(1), X(v), b.b + 11, { C, size: 11, align: 'center', color: C.ink2 }); PG.text(ctx, v.toFixed(1), b.l - 5, Y(v), { C, size: 11, align: 'right', color: C.ink2 }); }
       axes(ctx, C, b);
       // validation outcomes: 1s along the top, 0s along the bottom
       const nshow = Math.min(VA.z.length, 600);
@@ -406,17 +430,19 @@
       dashLine(ctx, [[X(0), Y(0)], [X(1), Y(1)]], C.slate, 1.3, [2, 3]);
       if (madeUp() && st.tru) { const pts = []; for (let i = 1; i < 100; i++) { const p = i / 100; pts.push([X(p), Y(A.truth(kindA(), p))]); } dashLine(ctx, pts, C.green, 1.8, [9, 3, 2, 3]); }
       const curve = (m, color, dash) => { const g = A.mapper(m, fits), pts = []; for (let i = 1; i < 400; i++) { const p = i / 400; pts.push([X(p), Y(g(A.logit(p)))]); } dashLine(ctx, pts, color, 2.4, dash); };
-      curve(st.ma, C.blue, []); curve(st.mb, C.purple, [7, 4]);
+      if (withCmp()) others((v, i, f, col) => { if (!v.map || f.M !== 10 || curS().key === 'bins') return; dashLine(ctx, v.map.map((q, j) => [X(A.GRID[j]), Y(q)]), PG.rgba(col, 0.75), 1.6); });
+      curve(st.mb, C.purple, [7, 4]); curve(st.ma, C.blue, []);
+      if (withCmp() && curS().key !== 'bins') VER.forEach((v, i) => { if (v.map) vBadge(ctx, i, X(0.9 - 0.13 * i), Y(v.map[Math.round(100 * (0.9 - 0.13 * i)) - 1]), C); });
       const sel = insp.active();
       if (sel && sel.kind === 'mapAt') {
         const p = sel.p; ctx.save(); ctx.setLineDash([3, 3]); ctx.strokeStyle = C.ink2; ctx.beginPath(); ctx.moveTo(X(p), b.t); ctx.lineTo(X(p), b.b); ctx.stroke(); ctx.restore();
         [[st.ma, C.blue, 0], [st.mb, C.purple, 1]].forEach(([m, col, sh]) => PG.marker(ctx, X(p), Y(A.mapper(m, fits)(A.logit(p))), 4.5, sh, col, C.surface, 1.4));
       }
       PG.text(ctx, 'calibration maps', b.l + 4, 15, { C, size: 11.5, bold: true, color: C.ink2 });
-      if (madeUp() && st.tru && w > 300) { ctx.font = `700 11.5px ${C.font}`; const lx = b.l + 16 + ctx.measureText('calibration maps').width; dashLine(ctx, [[lx, 15], [lx + 18, 15]], C.green, 1.8, [9, 3, 2, 3]); PG.text(ctx, 'ideal', lx + 22, 15, { C, size: 10.5, color: C.ink2 }); }
-      if (w > 360) PG.text(ctx, '▮ 1s on top, 0s below', b.r, 15, { C, size: 10.5, align: 'right', color: C.ink2 });
-      PG.text(ctx, 'raw probability p →', b.r, b.b + 23, { C, size: 10.5, align: 'right', color: C.ink2 });
-      PG.text(ctx, 'calibrated p̂', b.l + 4, b.t + 14, { C, size: 10.5, color: C.ink2, halo: true });
+      if (madeUp() && st.tru && w > 300) { ctx.font = `700 11.5px ${C.font}`; const lx = b.l + 16 + ctx.measureText('calibration maps').width; dashLine(ctx, [[lx, 15], [lx + 18, 15]], C.green, 1.8, [9, 3, 2, 3]); PG.text(ctx, 'ideal', lx + 22, 15, { C, size: 11, color: C.ink2 }); }
+      if (w > 360) PG.text(ctx, '▮ 1s on top, 0s below', b.r, 15, { C, size: 11, align: 'right', color: C.ink2 });
+      PG.text(ctx, 'raw probability p →', b.r, b.b + 23, { C, size: 11, align: 'right', color: C.ink2 });
+      PG.text(ctx, 'calibrated p̂', b.l + 4, b.t + 14, { C, size: 11, color: C.ink2, halo: true });
       c.map = { X, Y, b };
       c.el.setAttribute('aria-label', `Calibration maps from raw probability to calibrated probability: A ${SHORT[st.ma]} solid blue, B ${SHORT[st.mb]} dashed purple, fitted on ${VA.y.length} validation examples. Arrow keys move a marker; Enter explains it.`);
     }
@@ -425,18 +451,20 @@
       const { ctx, w, h } = c.fit(), C = PG.col(), b = { l: 44, r: w - 12, t: 28, b: h - 26 };
       ctx.clearRect(0, 0, w, h);
       const pts = nllCurve(), lo = Math.min(...pts.map(p => Math.min(p[1], p[2]))), at1 = Math.max(A.nllT(VA.z, VA.y, 1), A.nllT(TA.z, TA.y, 1)), hi = Math.min(Math.max(...pts.map(p => Math.max(p[1], p[2]))), lo + Math.max(0.12, 2.5 * (at1 - lo)));   // zoomed on the minimum and T = 1
-      const X = t => b.l + (b.r - b.l) * (Math.log10(t) + 1) / 2, Y = v => b.t + (b.b - b.t) * (hi - Math.min(hi, v)) / (hi - lo || 1);
+      const X = t => b.l + (b.r - b.l) * (Math.log10(t) + 1) / 2, Y = v => b.t + (b.b - b.t) * (hi - v) / (hi - lo || 1);
       axes(ctx, C, b);
-      [0.1, 0.2, 0.5, 1, 2, 5, 10].forEach(t => { ctx.strokeStyle = PG.rgba(C.line, 0.6); ctx.beginPath(); ctx.moveTo(X(t), b.t); ctx.lineTo(X(t), b.b); ctx.stroke(); PG.text(ctx, String(t), X(t), b.b + 11, { C, size: 10, align: 'center', color: C.ink2 }); });
-      [lo, hi].forEach(v => PG.text(ctx, F(v, 2), b.l - 5, Y(v), { C, size: 10, align: 'right', color: C.ink2 }));
+      [0.1, 0.2, 0.5, 1, 2, 5, 10].forEach(t => { ctx.strokeStyle = PG.rgba(C.line, 0.6); ctx.beginPath(); ctx.moveTo(X(t), b.t); ctx.lineTo(X(t), b.b); ctx.stroke(); PG.text(ctx, String(t), X(t), b.b + 11, { C, size: 11, align: 'center', color: C.ink2 }); });
+      yTicks(lo, hi, 4).forEach(v => { ctx.strokeStyle = PG.rgba(C.line, 0.6); ctx.beginPath(); ctx.moveTo(b.l, Y(v)); ctx.lineTo(b.r, Y(v)); ctx.stroke(); PG.text(ctx, F(v, 2), b.l - 5, Y(v), { C, size: 11, align: 'right', color: C.ink2 }); });
+      ctx.save(); ctx.beginPath(); ctx.rect(b.l, b.t, b.r - b.l, b.b - b.t + 6); ctx.clip();
       dashLine(ctx, pts.map(p => [X(p[0]), Y(p[2])]), C.slate, 1.5, [5, 4]);
       dashLine(ctx, pts.map(p => [X(p[0]), Y(p[1])]), C.teal, 2.4);
       const path = fits.T.path, sel = insp.active();
       path.forEach((q, j) => { if (q.T < 0.1 || q.T > 10) return; ctx.beginPath(); ctx.arc(X(q.T), Y(q.nll), j === path.length - 1 ? 0 : 3, 0, 7); ctx.fillStyle = C.orange; ctx.fill(); if (j) { ctx.strokeStyle = PG.rgba(C.orange, 0.7); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(X(path[j - 1].T), Y(path[j - 1].nll)); ctx.lineTo(X(q.T), Y(q.nll)); ctx.stroke(); } });
+      ctx.restore();
       const Tn = Math.max(0.1, Math.min(10, 1 / fits.T.beta)), on = sel && sel.kind === 'T';
-      PG.marker(ctx, X(Tn), Y(A.nllT(VA.z, VA.y, Tn)), on ? 6.5 : 5.5, 0, C.orange, on ? C.ink : C.surface, on ? 2.4 : 1.4);
+      PG.marker(ctx, X(Tn), Math.max(b.t, Y(A.nllT(VA.z, VA.y, Tn))), on ? 6.5 : 5.5, 0, C.orange, on ? C.ink : C.surface, on ? 2.4 : 1.4);
       PG.text(ctx, `validation log loss (test dashed) · T = ${F(1 / fits.T.beta, 2)}`, b.l + 4, 13, { C, size: 11, bold: true, color: C.ink2 });
-      PG.text(ctx, 'temperature T (log scale) →', b.r, b.b + 21, { C, size: 10, align: 'right', color: C.ink2 });
+      PG.text(ctx, 'temperature T (log scale) →', b.r, b.b + 21, { C, size: 11, align: 'right', color: C.ink2 });
       c.map = { X, Y, b };
       c.el.setAttribute('aria-label', `Validation log loss against the temperature T, with the test log loss dashed; the current T is ${F(1 / fits.T.beta, 2)} and the Newton steps of the fit are marked. Arrow keys change T.`);
     }
@@ -453,8 +481,8 @@
           const v = vals[j], x = x0 + j * (bw + 3), y = b.b - (b.b - b.t - 14) * v / mx;
           ctx.fillStyle = PG.rgba(col, k === 'R' ? 0.35 : 0.75); ctx.fillRect(x, y, bw, b.b - y);
           if (k === 'B') { ctx.save(); ctx.setLineDash([4, 2]); ctx.strokeStyle = col; ctx.lineWidth = 1.4; ctx.strokeRect(x, y, bw, b.b - y); ctx.restore(); }
-          PG.text(ctx, F(v, 3), x + bw / 2, y - 7, { C, size: bw < 34 ? 8.5 : 10, align: 'center', color: C.ink });
-          PG.text(ctx, k === 'R' ? 'raw' : k, x + bw / 2, b.b + 9, { C, size: 9.5, align: 'center', color: C.ink2 });
+          PG.text(ctx, bw < 34 ? F(v, 3).replace(/^0\./, '.') : F(v, 3), x + bw / 2, y - 7, { C, size: 11, align: 'center', color: C.ink });
+          PG.text(ctx, k === 'R' ? 'raw' : k, x + bw / 2, b.b + 9, { C, size: 11, align: 'center', color: C.ink2 });
         });
         PG.text(ctx, name, b.l + g * gw + gw / 2, 13, { C, size: 11, bold: true, align: 'center', color: C.ink2 });
         rects.push({ id, x0: b.l + g * gw, x1: b.l + (g + 1) * gw });
@@ -473,8 +501,8 @@
       const X = x => b.l + (b.r - b.l) * (x - m.lo) / (m.hi - m.lo || 1), Y = y => b.t + (b.b - b.t) * (y1 - y) / (y1 - y0);
       const clipY = y => Math.max(b.t - 4, Math.min(b.b + 4, Y(y)));
       axes(ctx, C, b);
-      for (let k = 0; k <= 5; k++) { const x = m.lo + (m.hi - m.lo) * k / 5; PG.text(ctx, F(x, Math.abs(m.hi - m.lo) > 20 ? 0 : 1), X(x), b.b + 11, { C, size: 10, align: 'center', color: C.ink2 }); }
-      for (let k = 0; k <= 4; k++) { const y = y0 + (y1 - y0) * k / 4; PG.text(ctx, F(y, Math.abs(y1 - y0) > 20 ? 0 : 1), b.l - 5, Y(y), { C, size: 10, align: 'right', color: C.ink2 }); }
+      for (let k = 0; k <= 5; k++) { const x = m.lo + (m.hi - m.lo) * k / 5; PG.text(ctx, F(x, Math.abs(m.hi - m.lo) > 20 ? 0 : 1), X(x), b.b + 11, { C, size: 11, align: 'center', color: C.ink2 }); }
+      yTicks(y0, y1, 5).forEach(y => { ctx.strokeStyle = PG.rgba(C.line, 0.6); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(b.l, Y(y)); ctx.lineTo(b.r, Y(y)); ctx.stroke(); PG.text(ctx, String(y).replace('-', '−'), b.l - 5, Y(y), { C, size: 11, align: 'right', color: C.ink2 }); });
       ctx.save(); ctx.beginPath(); ctx.rect(b.l, b.t - 2, b.r - b.l, b.b - b.t + 4); ctx.clip();
       const N = 160, xs = []; for (let i = 0; i <= N; i++) xs.push(m.lo + (m.hi - m.lo) * i / N);
       const band = (half, fill, stroke, dash) => {
@@ -484,8 +512,11 @@
       };
       if (showA()) band(() => a.q, PG.rgba(C.blue, 0.13), C.blue, []);
       if (showB() && bb) band(x => bb.q * m.sig(x), PG.rgba(C.purple, 0.13), C.purple, [7, 4]);
+      if (withCmp()) others((v, i, f, col) => { if (!isFinite(v.q)) return; const half = x => v.q * (v.mode === 'scaled' ? m.sig(x) : 1); [1, -1].forEach(s => dashLine(ctx, xs.map(x => [X(x), Y(m.mu(x) + s * half(x))]), PG.rgba(col, 0.9), 1.4, [2, 3])); });
       dashLine(ctx, xs.map(x => [X(x), Y(m.mu(x))]), C.ink, 2.2);
       ctx.restore();
+      if (withCmp()) VER.forEach((v, i) => { if (isFinite(v.q)) vBadge(ctx, i, X(0.35 + 0.42 * i), Y(m.mu(0.35 + 0.42 * i) + v.q * (v.mode === 'scaled' ? m.sig(0.35 + 0.42 * i) : 1)), C); });
+      if (st.dr && !ownB()) { dashLine(ctx, [[X(A.X_NEW), b.t], [X(A.X_NEW), b.b]], C.gold, 1.6, [6, 3]); PG.text(ctx, w < 420 ? 'new points →' : 'all new points are on this side →', X(A.X_NEW) + 6, b.b - 9, { C, size: 11.5, bold: true, halo: true }); }
       const sel = insp.active();
       if (sel && sel.kind === 'x') { ctx.save(); ctx.setLineDash([3, 3]); ctx.strokeStyle = C.ink2; ctx.beginPath(); ctx.moveTo(X(sel.x), b.t); ctx.lineTo(X(sel.x), b.b); ctx.stroke(); ctx.restore(); }
       if (st.showCal) RB.A.cal.forEach((q, i) => { const on = sel && sel.kind === 'cal' && sel.i === i; ctx.beginPath(); ctx.arc(X(q.x), Y(q.y), on ? 5 : 3.2, 0, 7); ctx.strokeStyle = on ? C.ink : C.slate; ctx.lineWidth = on ? 2.2 : 1.3; ctx.stroke(); });
@@ -506,10 +537,10 @@
         if (showA() && showB() && bb) { PG.marker(ctx, lx + 4, 15, 3.6, 2, C.gold); PG.text(ctx, 'one band only', lx + 11, 15, { C, size: 11, color: C.ink2 }); }
       }
       const xn = ownB() ? (EXTB.prep.asPred ? `prediction ŷ (${EXTB.names[0]})` : EXTB.names[0]) : 'x';
-      PG.text(ctx, xn + ' →', b.r, b.b + 22, { C, size: 10.5, align: 'right', color: C.ink2 });
-      PG.text(ctx, ownB() ? EXTB.names[1] : 'y', b.l + 4, b.t + 8, { C, size: 10.5, color: C.ink2, halo: true });
+      PG.text(ctx, xn + ' →', b.r, b.b + 22, { C, size: 11, align: 'right', color: C.ink2 });
+      PG.text(ctx, ownB() ? EXTB.names[1] : 'y', b.l + 4, b.t + 8, { C, size: 11, color: C.ink2, halo: true });
       c.map = { X, Y, b, m };
-      c.el.setAttribute('aria-label', `Prediction bands of split ${split + 1}: the model in black, ${showA() ? `A, same width, covers ${pct(a.cov)} of ${a.pts.length} test points` : ''}${showA() && showB() && bb ? '; ' : ''}${showB() && bb ? `B, scaled width, covers ${pct(bb.cov)}` : ''}. Arrow keys move a marker; Enter explains the band there.`);
+      c.el.setAttribute('aria-label', `Prediction bands of split ${shown + 1}: the model in black, ${showA() ? `A, same width, covers ${pct(a.cov)} of ${a.pts.length} test points` : ''}${showA() && showB() && bb ? '; ' : ''}${showB() && bb ? `B, scaled width, covers ${pct(bb.cov)}` : ''}. Arrow keys move a marker; Enter explains the band there.`);
     }
     function drawQuant() {
       const c = cv[1]; if (!c.visible()) return;
@@ -519,11 +550,11 @@
       let smax = 0; ser.forEach(([, r]) => { smax = Math.max(smax, r.scores[r.scores.length - 1], isFinite(r.q) ? r.q : 0); }); smax = smax * 1.05 || 1;
       const X = s => b.l + (b.r - b.l) * Math.min(1, s / smax), Y = f => b.b - (b.b - b.t) * f;
       axes(ctx, C, b);
-      [0, 0.5, 1].forEach(f => PG.text(ctx, f.toFixed(1), b.l - 5, Y(f), { C, size: 10, align: 'right', color: C.ink2 }));
-      for (let k = 0; k <= 4; k++) PG.text(ctx, F(smax * k / 4, 2), X(smax * k / 4), b.b + 11, { C, size: 10, align: 'center', color: C.ink2 });
+      [0, 0.5, 1].forEach(f => PG.text(ctx, f.toFixed(1), b.l - 5, Y(f), { C, size: 11, align: 'right', color: C.ink2 }));
+      yTicks(0, smax * 0.96, 4).forEach(v => PG.text(ctx, String(v), X(v), b.b + 11, { C, size: 11, align: 'center', color: C.ink2 }));
       const lvl = 1 - st.al;
       dashLine(ctx, [[b.l, Y(lvl)], [b.r, Y(lvl)]], C.ink2, 1.1, [4, 4]);
-      PG.text(ctx, `1 − α = ${lvl.toFixed(2)}`, b.r - 2, Y(lvl) - 8, { C, size: 10, align: 'right', color: C.ink2, halo: true });
+      const lab = `1 − α = ${lvl.toFixed(2)}`;
       const sel = insp.active();
       ser.forEach(([k, r, col, dash]) => {
         const n = r.n, pts = [[X(0), Y(0)]];
@@ -536,15 +567,16 @@
           PG.marker(ctx, X(r.q), Y(r.k / n), on ? 6 : 5, k === 'A' ? 0 : 1, col, on ? C.ink : C.surface, on ? 2.2 : 1.3);
         }
       });
+      PG.text(ctx, lab, b.r - 2, Y(lvl) + (lvl > 0.62 ? 12 : -10), { C, size: 11, align: 'right', color: C.ink2, halo: true });
       const r0 = ser[0] ? ser[0][1] : RB.A;
       PG.text(ctx, (w > 420 ? 'sorted scores · k = ⌈(n + 1)(1 − α)⌉ = ' : 'sorted scores · k = ') + `${r0.k} of ${r0.n}${r0.k > r0.n ? ': q̂ = ∞' : ''}`, b.l + 2, 13, { C, size: 11, bold: true, color: C.ink2 });
-      PG.text(ctx, 'score →', b.r, b.b + 21, { C, size: 10, align: 'right', color: C.ink2 });
+      PG.text(ctx, 'score →', b.r, b.b + 21, { C, size: 11, align: 'right', color: C.ink2 });
       c.map = { b };
       c.el.setAttribute('aria-label', `The ${r0.n} calibration scores sorted, as a staircase from 0 to 1; q̂ is score number k = ${r0.k}${isFinite(r0.q) ? ` = ${F(r0.q, 3)}` : ', past the last one, so the band is infinite'}. Enter explains it.`);
     }
     function drawCov() {
       const c = cv[2]; if (!c.visible()) return;
-      const { ctx, w, h } = c.fit(), C = PG.col(), b = { l: 34, r: w - 12, t: 28, b: h - 26 };
+      const { ctx, w, h } = c.fit(), C = PG.col(), b = { l: 34, r: w - 18, t: 28, b: h - 26 };
       ctx.clearRect(0, 0, w, h);
       const lvl = 1 - st.al, all = (showA() ? covA : []).concat(showB() ? covB : []);
       const x0 = Math.max(0, Math.min(lvl - 0.12, ...all.map(v => v - 0.01))), x1 = 1.0001, BW = 0.01, nb = Math.ceil((x1 - x0) / BW);
@@ -553,7 +585,8 @@
       const H = ser.map(s => hist(s[1])), mx = Math.max(1, ...H.flat());
       const X = v => b.l + (b.r - b.l) * (v - x0) / (x1 - x0), Y = n => b.b - (b.b - b.t - 6) * n / mx;
       axes(ctx, C, b);
-      for (let v = Math.ceil(x0 * 20) / 20; v <= 1.0001; v += 0.05) PG.text(ctx, Math.round(100 * v) + '%', X(v), b.b + 11, { C, size: 10, align: 'center', color: C.ink2 });
+      if (mx > 1) yTicks(0, mx, 3).forEach(v => { if (v % 1) return; ctx.strokeStyle = PG.rgba(C.line, 0.6); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(b.l, Y(v)); ctx.lineTo(b.r, Y(v)); ctx.stroke(); PG.text(ctx, String(v), b.l - 5, Y(v), { C, size: 11, align: 'right', color: C.ink2 }); });
+      for (let v = Math.ceil(x0 * 20) / 20; v <= 1.0001; v += 0.05) PG.text(ctx, Math.round(100 * v) + '%', X(v), b.b + 11, { C, size: 11, align: 'center', color: C.ink2 });
       ser.forEach(([k, , col, dash], j) => {
         const hh = H[j];
         hh.forEach((n, i) => { if (!n) return; const xa = X(x0 + i * BW), xb = X(x0 + (i + 1) * BW); if (k === 'A') { ctx.fillStyle = PG.rgba(col, 0.3); ctx.fillRect(xa, Y(n), xb - xa, b.b - Y(n)); } });
@@ -564,7 +597,7 @@
       dashLine(ctx, [[X(lvl), b.t], [X(lvl), b.b]], C.ink, 1.3, [4, 3]);
       const s0 = ser[0];
       PG.text(ctx, `coverage of ${covA.length} split${covA.length === 1 ? '' : 's'}` + (w > 420 ? ' · ▼ mean · dashed 1 − α' : ' · ▼ mean'), b.l + 2, 13, { C, size: 11, bold: true, color: C.ink2 });
-      if (s0 && covA.length > 1 && w > 330) PG.text(ctx, `${k0Label(s0)} below ${Math.round(100 * lvl)}%: ${pct(A.shareBelow(s0[1], lvl))}`, b.r, b.t + 12, { C, size: 10.5, align: 'right', color: C.ink2, halo: true });
+      if (s0 && covA.length > 1 && w > 330) PG.text(ctx, `${k0Label(s0)} below ${Math.round(100 * lvl)}%: ${pct(A.shareBelow(s0[1], lvl))}`, A.shareBelow(s0[1], lvl) < 0.5 && mean(s0[1]) > lvl - 0.05 ? b.l + 6 : b.r, b.t + 12, { C, size: 11, align: A.shareBelow(s0[1], lvl) < 0.5 && mean(s0[1]) > lvl - 0.05 ? 'left' : 'right', color: C.ink2, halo: true });
       c.map = { b };
       c.el.setAttribute('aria-label', `Histogram of the coverage of ${covA.length} random splits; mean ${ser.map(s => s[0] + ' ' + pct(mean(s[1]))).join(', ')}; the aim 1 − α = ${lvl.toFixed(2)} dashed. Enter explains it.`);
     }
@@ -687,8 +720,8 @@
       }
       if (sel.kind === 'cov') {
         const lvl = 1 - st.al, ser = (showA() ? [['A', covA]] : []).concat(showB() && b ? [['B', covB]] : []);
-        return { kicker: 'Coverage over repeated splits', title: 'The guarantee is about the average', color: C0('purple'),
-          body: `Each split draws new calibration and test points, so its coverage scatters. The guarantee is about the average over splits: at least \\(1-\\alpha\\), and at most \\(1-\\alpha + 1/(n+1)\\) when the scores have no ties. A single split falls short of \\(1-\\alpha\\) often, sometimes half the time. ${ser.length > 1 ? 'Both scores obey the same guarantee; they differ in where the misses fall (compare the left and right halves in the rail).' : ''}`,
+        return { kicker: 'Coverage over repeated splits', title: shifted() ? 'No guarantee here: the data changed' : 'The guarantee is about the average', color: C0('purple'),
+          body: (shifted() ? `The new points come only from x above ${A.X_NEW}, the calibration points from everywhere. The promise below holds only when both come from the same source. ` : '') + `Each split draws new calibration and test points, so its coverage scatters. The guarantee is about the average over splits: at least \\(1-\\alpha\\), and at most \\(1-\\alpha + 1/(n+1)\\) when the scores have no ties. A single split falls short of \\(1-\\alpha\\) often, sometimes half the time. ${ser.length > 1 ? 'Both scores obey the same guarantee; they differ in where the misses fall (compare the left and right halves in the rail).' : ''}`,
           tex: `1-\\alpha \\le \\mathbb{E}[\\text{coverage}] = \\frac{k}{n+1} \\le 1 - \\alpha + \\frac{1}{n+1}:\\quad ${T(lvl, 3)} \\le ${T(a.expected, 4)} \\le ${T(lvl + 1 / (a.n + 1), 4)}`,
           rows: [['splits', covA.length]].concat(...ser.map(([k, cs]) => [[`${k}: mean coverage`, pct(mean(cs))], [`${k}: splits below ${Math.round(100 * lvl)}%`, pct(A.shareBelow(cs, lvl))], [`${k}: lowest / highest`, `${pct(Math.min(...cs))} / ${pct(Math.max(...cs))}`]])) };
       }
@@ -709,7 +742,7 @@
       let s = '', label = '';
       if (st.part === 'A') {
         if (!VA) return;
-        const E = evalA(), e = E.A, par = st.ma === 'temp' ? `T = ${F(1 / fits.T.beta, 2)}` : st.ma === 'platt' ? `a ${F(fits.P.a, 2)}, b ${F(fits.P.b, 2)}` : st.ma === 'iso' ? `${fits.I.blocks.length} blocks` : 'nothing to fit';
+        const E = evalA(), e = E.A, par = st.ma === 'temp' ? `T = ${F(1 / fits.T.beta, 2)}` : st.ma === 'platt' ? `a ${F(fits.P.a, 2)}, b ${F(fits.P.b, 2)}` : st.ma === 'iso' ? `${fits.I.blocks.length} blocks` : st.ma === 'base' ? `p̂ = ${F(fits.base, 3)}` : 'nothing to fit';
         s += D.edge(118, 120, 134, 44, true) + D.edge(118, 120, 134, 164, true) + `<path class="pg-e lit" d="M192 68 L192 140"/>`;
         s += D.edge(252, 164, 272, 120, true) + D.edge(376, 120, 400, 120, true) + D.edge(252, 164, 272, 200, true) + D.edge(376, 200, 400, 200, true);
         s += D.node('raw', 4, 96, 114, 48, 'slate', 'raw scores z', `${VA.y.length} val, ${TA.y.length} test`);
@@ -733,7 +766,7 @@
         s += D.node('qhat', 412, 140, 116, 48, 'purple', 'threshold q̂', isFinite(r.q) ? F(r.q, 3) : '∞');
         s += D.node('band', 412, 16, 116, 48, 'blue', sc ? 'ŷ ± q̂ σ̂(x)' : 'ŷ ± q̂', `mean width ${isFinite(r.width) ? F(r.width, 2) : '∞'}`);
         s += D.node('cover', 548, 90, 88, 48, 'green', 'coverage', `${pct(r.cov)} test`);
-        s += D.lab(320, 222, `aim 1 − α = ${(1 - st.al).toFixed(2)} · guarantee k/(n + 1) = ${r.k > r.n ? '1' : F(r.expected, 3)}`, 's', 'middle');
+        s += D.lab(320, 222, `aim 1 − α = ${(1 - st.al).toFixed(2)} · ${shifted() ? 'no guarantee: the data changed' : `guarantee k/(n + 1) = ${r.k > r.n ? '1' : F(r.expected, 3)}`}`, 's', 'middle');
         label = 'Split conformal: scores on the calibration set, their k-th smallest, and the band';
       }
       const rv = st.rev >= 0 ? `Step ${st.rev + 1} of ${ord.length}` : 'Click a box, or Replay to go through it in order.';
@@ -767,9 +800,9 @@
         const cards = {
           raw: { kicker: 'Input', title: 'Raw scores and labels', color: C0('slate'), body: `Every example has the model’s raw score \\(z\\), a logit, so its raw probability is \\(p = \\sigma(z)\\), and a true label \\(y \\in \\{0, 1\\}\\). The examples are split in two: the validation set fits the map, the test set judges it. Fitting and judging on the same examples would flatter the map.`, tex: 'p = \\sigma(z) = \\frac{1}{1 + e^{-z}}', rows: [['validation examples', VA.y.length], ['test examples', TA.y.length], ['share of 1s (test)', F(E.R.m.rate, 3)]] },
           fit: { kicker: 'Fit', title: A.METHODS[mm], color: C0('orange'),
-            body: mm === 'temp' ? 'One parameter: the T with the lowest validation log loss. Newton’s method on 1/T.' : mm === 'platt' ? 'Two parameters: logistic regression of the labels on the logit, by Newton’s method (iteratively reweighted least squares).' : mm === 'iso' ? 'The best rising staircase in squared error, by pool adjacent violators: take the scores in order; whenever a block’s mean is not below the next one’s, pool them.' : 'No map: p̂ = p.',
-            tex: mm === 'temp' ? `\\min_T\\; \\mathrm{NLL}(T) \\Rightarrow T = ${T(Tn, 3)}` : mm === 'platt' ? `\\hat p = \\sigma(a z + b),\\; a = ${T(fits.P.a, 3)},\\; b = ${T(fits.P.b, 3)}` : mm === 'iso' ? '\\min_{f\\ \\text{nondecreasing}} \\sum_i (f(p_i) - y_i)^2' : '\\hat p = p',
-            rows: mm === 'iso' ? [['scores processed', `${fits.I.next} of ${fits.I.xs.length}`], ['blocks', fits.I.blocks.length], ['pools so far', fits.I.merges]] : mm === 'none' ? null : [['Newton steps', mm === 'temp' ? fits.T.it : fits.P.it]] },
+            body: mm === 'temp' ? 'One parameter: the T with the lowest validation log loss. Newton’s method on 1/T.' : mm === 'platt' ? 'Two parameters: logistic regression of the labels on the logit, by Newton’s method (iteratively reweighted least squares).' : mm === 'iso' ? 'The best rising staircase in squared error, by pool adjacent violators: take the scores in order; whenever a block’s mean is not below the next one’s, pool them.' : mm === 'base' ? 'One number for all examples: the share of class 1 among the validation examples.' : 'No map: p̂ = p.',
+            tex: mm === 'temp' ? `\\min_T\\; \\mathrm{NLL}(T) \\Rightarrow T = ${T(Tn, 3)}` : mm === 'platt' ? `\\hat p = \\sigma(a z + b),\\; a = ${T(fits.P.a, 3)},\\; b = ${T(fits.P.b, 3)}` : mm === 'iso' ? '\\min_{f\\ \\text{nondecreasing}} \\sum_i (f(p_i) - y_i)^2' : mm === 'base' ? `\\hat p = \\bar y = ${T(fits.base, 3)}` : '\\hat p = p',
+            rows: mm === 'iso' ? [['scores processed', `${fits.I.next} of ${fits.I.xs.length}`], ['blocks', fits.I.blocks.length], ['pools so far', fits.I.merges]] : mm === 'none' || mm === 'base' ? null : [['Newton steps', mm === 'temp' ? fits.T.it : fits.P.it]] },
           map: { kicker: 'Apply', title: 'Calibrated probabilities on the test set', color: C0('blue'), body: 'The fitted map is applied to every test example. Accuracy at the threshold 0.5 does not change under temperature scaling (it keeps the sign of z), and it may shift slightly under the others.', rows: [['mean p̂', F(e.m.meanP, 3)], ['share of 1s', F(e.m.rate, 3)], ['accuracy raw → A', `${F(E.R.m.acc, 3)} → ${F(e.m.acc, 3)}`]] },
           bins: { kicker: 'Bins', title: `${st.M} ${st.bn === 'count' ? 'equal-count' : 'equal-width'} bins`, color: C0('teal'), body: st.bn === 'count' ? 'Sort the test examples by p̂ and cut them into M groups of (almost) equal size: no empty bins, no tiny noisy bins.' : 'Cut [0, 1] into M equal intervals; an example with p̂ goes to bin ⌊p̂ M⌋. Bins near 0.5 may be crowded and others empty.', rows: e.m.bins.slice(0, 6).map((q, i) => [`bin ${i + 1}`, q.n ? `${q.n} ex., conf ${F(q.conf, 2)}, frac ${F(q.frac, 2)}` : 'empty']) },
           ece: { kicker: 'Score 1', title: 'Expected calibration error', color: C0('rose'), body: 'The bin gaps, weighted by bin size. Calibration only: it ignores how sharp or accurate the probabilities are.', tex: `\\mathrm{ECE} = \\sum_m \\tfrac{|B_m|}{n}|\\mathrm{frac}(B_m) - \\mathrm{conf}(B_m)| = ${T(e.m.ece, 4)}`, rows: [['raw', F(E.R.m.ece, 4)], ['A', F(e.m.ece, 4)], ['B', F(E.B.m.ece, 4)]] },
@@ -816,7 +849,7 @@
         const ans = truthAnswer(g), ok = ans === st.guess, name = g.opts.find(o => o[0] === ans)[1];
         const E = st.part === 'A' ? evalA() : null;
         verdict = `<b class="${ok ? 'ok' : 'no'}">${ok ? 'Right.' : 'Not this time.'}</b> The answer: ${esc(name)}. `
-          + (g.id === 'T' ? `T = ${F(1 / fits.T.beta, 3)}.` : g.id === 'ab' ? `Test ECE: A ${F(E.A.m.ece, 3)}, B ${F(E.B.m.ece, 3)}.` : `${pct(A.shareBelow(showA() ? covA : covB, 1 - st.al))} of the splits fell short, yet the mean coverage is ${pct(mean(showA() ? covA : covB))}.`)
+          + (g.id === 'T' ? `T = ${F(1 / fits.T.beta, 3)}.` : g.id === 'ab' ? `Test ECE: A ${F(E.A.m.ece, 3)}, B ${F(E.B.m.ece, 3)}.` : `${pct(A.shareBelow(showA() ? covA : covB, 1 - st.al))} of the splits fell short, and the mean coverage is ${pct(mean(showA() ? covA : covB))}.`)
           + ' Change a setting, then guess again.';
       } else if (st.guess != null) verdict = st.part === 'A' ? 'Fitting…' : 'Repeating splits…';
       else verdict = st.part === 'A' ? 'Pick a classifier and the maps, then an answer. Fitting starts when you do.' : 'Set α and n, then pick an answer. The splits start when you do.';
@@ -946,13 +979,125 @@
     }
     const offDrop = HAS_DATA ? PG.data.dropTarget(L.stage, f => (st.part === 'A' ? openDataA(f) : openDataB(f))) : () => {};
 
+    /* ---------- scenarios ---------- */
+    function buildScen() {
+      scBar = PG.scenarios(body, {
+        list: A.SCENARIOS, state: () => ({ key: st.scn, v: st.sv }), pick: applyScen, leave: () => { endScen(); save(); },
+        free: ['Every setting is yours, in both Parts. Or pick a scenario: it opens the right Part with one idea and two or three versions to compare.', 'Changing a setting later never breaks anything: click a version again to get it back.'],
+        changed: 'You changed a setting. Compare with the versions above, or click one to go back to it.'
+      });
+    }
+    const p0 = v => Math.round(100 * v) + '%';
+    const RES = { sure: m => 'ECE ' + F(m.ece, 3), few: m => 'log loss ' + F(m.ll, 2), lazy: m => 'log loss ' + F(m.ll, 2), npts: m => (isFinite(m.width) ? `${p0(m.lo)} to ${p0(m.hi)}` : 'infinite band'), width: m => `L ${p0(m.covL)}, R ${p0(m.covR)}`, drift: m => 'holds ' + p0(m.cov) };
+    function paintScen() { if (!scBar) return; scBar.paint(); if (curS() && VER) scBar.results(i => (RES[st.scn] || RES.sure)(VER[i])); }
+    const railEls = () => [gRunA, gA, gB, gT, gDA, gRel, gRunB, gConf, gBA, gBB, gDB];
+    function endScen() { if (!st.scn) return; st.scn = null; st.sv = -1; VER = null; railEls().concat([L.insp]).forEach(e => { e.style.minHeight = ''; }); buildStage(); drawAll(); paintDiag(); paintScen(); }
+    // the settings of a version → the lab's state, its controls, and the data with the maps fitted (Part A) or 200 splits (Part B)
+    function take(f) {
+      if (f.p === 'A') {
+        Object.assign(st, { dA: f.d, ds: f.ds, nv: f.nv, M: f.M, bn: f.bn, ma: f.ma });
+        selMA.set(st.ma, true); selMB.set(st.mb, true); sNv.set(st.nv, true); sM.set(st.M, true);
+        const D = A.drawA(st.dA, st.nv, st.ds); VA = D.V; TA = D.T; nllCache = null; syncA();
+        if (st.mx === 'guess') resetFits(); else fitNow(f.T);
+        paintRailA();
+      } else {
+        Object.assign(st, { dB: f.dB, al: f.al, nc: f.nc, sc: f.sc, dr: f.dr });
+        sAl.set(st.al, true); syncB(); split = 0; covA = []; covB = [];
+        if (st.mx === 'classic') manySplits(); else runSplit();
+        paintRailB();
+      }
+    }
+    const fullOf = (s, i) => Object.assign(A.full(A.scenarioSet(s, i)), { ds: st.ds });
+    function applyScen(key, vi, start) {
+      const s = A.scenario(key); if (!s) return;
+      const stay = st.scn === key && !start;   // another version of the same scenario keeps the examples
+      stopAll(); st.guess = null; st.rev = -1; insp.pin(null);
+      const f = start ? A.full(Q) : A.full(A.scenarioSet(s, vi));   // a link may have changed a setting since
+      Object.assign(st, { scn: key, sv: vi });
+      if (stay || start) f.ds = st.ds; else { st.ds = f.ds; st.raw = !!f.raw; st.mb = f.mb; }
+      if (!stay) { VER = null; st.part = f.p; xSel = null; syncPart(); }
+      runVersions(); buildStage(); take(f);
+      if (!stay) reserve();
+      save(); if (st.part === 'A') refreshA(); else refreshB();
+      paintDiag();
+    }
+    // which version do the settings match? Another Part or another model: the scenario is over
+    function matchScen(o) {
+      const s = curS(); if (!s) return;
+      const full = l => { const f = A.full(l); return Object.fromEntries(Object.keys(f).map(k => [k, k + f[k]])); }, data = s.set.p === 'B' ? ['p', 'dB'] : ['p', 'd'];   // with its name in front no value counts as empty
+      const m = PG.matchScenario(s, full(o), { set: (q, i) => full(A.scenarioSet(q, i)), data, keys: data.concat(s.keys), cur: st.sv });
+      if (m == null) endScen(); else { if (st.sv !== m) { st.sv = m; drawAll(); } o.sn = s.key; if (m >= 0) o.sv = s.variants[m].key; }
+    }
+    function runVersions() {
+      const s = curS(); if (!s) return;
+      const key = s.key + st.ds; if (VER && key === verKey) return;
+      verKey = key; VER = s.variants.map((_, i) => A.measure(fullOf(s, i)));
+    }
+    const others = fn => { const C = PG.col(), s = curS(); if (VER) VER.forEach((v, i) => { if (i !== st.sv) fn(v, i, fullOf(s, i), C[PG.SCN_COL[i]]); }); };
+    // the rail keeps one height for all versions of a scenario
+    function reserve() {
+      const els = railEls(); els.concat([L.insp]).forEach(e => { e.style.minHeight = ''; });
+      if (!st.scn || !L.stage.offsetParent) return;
+      const s = curS(), top = els.map(() => 0), keep = { sv: st.sv, T: st.Tm, set: st.sv >= 0 };
+      if (!keep.set) return;
+      s.variants.forEach((v, i) => { take(fullOf(s, i)); els.forEach((e, j) => { top[j] = Math.max(top[j], Math.ceil(e.getBoundingClientRect().height)); }); });
+      take(fullOf(s, keep.sv));
+      if (s.set.p === 'B') { const m = Math.max(top[8], top[9]); if (s.key === 'width') top[8] = top[9] = m; }   // one of the two notes shows
+      els.forEach((e, j) => { if (top[j]) e.style.minHeight = top[j] + 'px'; });
+      if (matchMedia('(max-width: 760px)').matches) L.insp.style.minHeight = '36em';
+    }
+    // round values between lo and hi, about n of them
+    function yTicks(lo, hi, n) { const raw = (hi - lo) / n || 1, e = Math.pow(10, Math.floor(Math.log10(raw))), st_ = [1, 2, 5, 10].map(q => q * e).find(q => q >= raw * 0.999), out = []; for (let v = Math.ceil(lo / st_ - 1e-9) * st_; v <= hi + 1e-9; v += st_) out.push(+v.toPrecision(10)); return out; }
+    const vBadge = (ctx, i, x, y, C) => { const on = i === st.sv; ctx.beginPath(); ctx.arc(x, y, on ? 9.5 : 8, 0, 7); ctx.fillStyle = C[PG.SCN_COL[i]]; ctx.fill(); ctx.strokeStyle = on ? C.ink : C.surface; ctx.lineWidth = 2; ctx.stroke(); PG.text(ctx, String(i + 1), x, y + 0.5, { C, bold: true, size: 11, align: 'center', color: C.surface }); };
+    // the versions side by side: one row each, one column per number. Part B adds the coverage of the 200 splits as a small histogram
+    const n3 = v => F(v, 3), COLS = {
+      A: [['ece', 'calibration error (ECE)', n3], ['ll', 'log loss', n3], ['acc', 'accuracy', v => pct(v), 1]],
+      npts: [['covs', 'hit rate of 200 bands'], ['width', 'mean width', v => (isFinite(v) ? F(v, 2) : '∞')]], drift: [['covs', 'hit rate of 200 bands'], ['width', 'mean width', v => F(v, 2)]],
+      width: [['covL', 'holds, left half', v => pct(v), 1], ['covR', 'holds, right half', v => pct(v), 1], ['width', 'mean width', v => F(v, 2)]] };
+    function drawCmp() {
+      if (!cmp || !cmp.visible() || !curS() || !VER) return;
+      const { ctx, w, h } = cmp.fit(), C = PG.col(), cols = COLS[st.scn] || COLS.A, top = 25, strip = cols[0][0] === 'covs', rh = (h - top - (strip ? 17 : 5)) / VER.length, y = j => top + rh * (j + 0.5), l = 34, gap = 14;
+      ctx.clearRect(0, 0, w, h);
+      VER.forEach((m, j) => { if (j === st.sv) { ctx.fillStyle = PG.rgba(C[PG.SCN_COL[j]], 0.12); ctx.fillRect(3, y(j) - rh / 2 + 1, w - 6, rh - 2); } vBadge(ctx, j, 17, y(j), C); });
+      const wide = strip ? 0.68 : 0, at = q => (strip ? (q ? l + (w - l - 8) * wide : l) : l + q * (w - l - 8) / cols.length), cwOf = q => (strip ? (w - l - 8) * (q ? 1 - wide : wide) : (w - l - 8) / cols.length);
+      cols.forEach(([k, name, f, mode], q) => {
+        const x = at(q), cw = cwOf(q);
+        ctx.font = `700 11.5px ${C.font}`;
+        const short = ctx.measureText(name).width > cw - 6 ? name.replace('calibration error (ECE)', 'ECE').replace('holds, ', '').replace(' of 200 bands', '') : name;
+        PG.text(ctx, short, x, 12, { C, size: 11.5, bold: true });
+        if (k === 'covs') {
+          const X = v => x + 6 + (cw - gap - 12) * (v - 0.65) / 0.35, y1 = h - 17;
+          [0.7, 0.8, 0.9, 1].forEach(v => { dashLine(ctx, [[X(v), top], [X(v), y1]], v === 1 - st.al ? C.ink : C.line, v === 0.9 ? 1.5 : 1, v === 0.9 ? [4, 3] : []); PG.text(ctx, p0(v), X(v), h - 8, { C, size: 11, align: 'center', color: C.ink2 }); });
+          VER.forEach((m, j) => {
+            const col = C[PG.SCN_COL[j]], H = new Array(71).fill(0), base = y(j) + rh / 2 - 3; m.covs.forEach(c => { H[Math.max(0, Math.min(70, Math.round((c - 0.65) * 200)))]++; });
+            const mx = Math.max(...H), bw = (X(0.655) - X(0.65)); H.forEach((n, i) => { if (!n) return; const hh = Math.max(2, (rh - 8) * n / mx); ctx.fillStyle = PG.rgba(col, 0.6); ctx.fillRect(X(0.65 + i / 200) - bw / 2, base - hh, Math.max(1.5, bw - 0.6), hh); });
+            ctx.fillStyle = C.ink; ctx.beginPath(); ctx.moveTo(X(m.cov), base - 1); ctx.lineTo(X(m.cov) - 5, base + 4); ctx.lineTo(X(m.cov) + 5, base + 4); ctx.closePath(); ctx.fill();
+          });
+          return;
+        }
+        const W0 = cw - gap - 44, mx = mode === 1 ? 1 : Math.max(...VER.map(m => (isFinite(m[k]) ? m[k] : 0))) || 1, bh = Math.min(15, rh * 0.6);
+        if (mode === 1 && st.part === 'B') dashLine(ctx, [[x + W0 * (1 - st.al), top], [x + W0 * (1 - st.al), h - 4]], C.ink, 1.4, [4, 3]);
+        VER.forEach((m, j) => {
+          const v = m[k], inf = !isFinite(v), len = Math.max(1.5, W0 * (inf ? 1 : Math.min(1, v / mx))), col = C[PG.SCN_COL[j]];
+          if (mode === 1) { ctx.fillStyle = PG.rgba(C.slate, 0.13); ctx.beginPath(); ctx.roundRect(x, y(j) - bh / 2, W0, bh, 3); ctx.fill(); }
+          ctx.fillStyle = PG.rgba(col, inf ? 0.3 : 0.85); ctx.beginPath(); ctx.roundRect(x, y(j) - bh / 2, len, bh, 3); ctx.fill();
+          PG.text(ctx, f(v), x + (mode === 1 ? W0 : len) + 5, y(j) + 0.5, { C, size: 11, bold: j === st.sv });
+        });
+        if (mode === 1 && st.part === 'B') dashLine(ctx, [[x + W0 * (1 - st.al), top], [x + W0 * (1 - st.al), h - 4]], C.ink, 1.4, [4, 3]);
+      });
+      cmp.el.setAttribute('aria-label', 'The versions compared. ' + VER.map((m, i) => `${curS().variants[i].name}: ${cols.map(([k, n, f]) => (k === 'covs' ? `mean hit rate ${pct(m.cov)}, 9 of 10 bands between ${p0(m.lo)} and ${p0(m.hi)}` : `${n} ${f(m[k])}`)).join(', ')}`).join('. ') + '.');
+    }
+
     /* ---------- link ---------- */
     function save() {
-      api.save({ p: st.part === 'B' ? 'B' : null, mx: st.mx === 'classic' ? null : st.mx,
+      const o = { p: st.part === 'B' ? 'B' : null, mx: st.mx === 'classic' ? null : st.mx,
         d: st.dA === 'over' ? null : st.dA, nv: st.nv === 500 ? null : st.nv, M: st.M === 10 ? null : st.M, bn: st.bn === 'width' ? null : st.bn,
         ma: st.ma === 'temp' ? null : st.ma, mb: st.mb === 'iso' ? null : st.mb, raw: st.raw ? null : 0, tru: st.tru ? null : 0,
         dB: st.dB === 'sec' ? null : st.dB, al: st.al === 0.1 ? null : st.al, nc: st.nc === 100 ? null : st.nc, sc: st.sc === 'both' ? null : st.sc,
-        bm: st.bm === 'x' ? null : st.bm, cal: st.showCal ? 1 : null });
+        bm: st.bm === 'x' ? null : st.bm, cal: st.showCal ? 1 : null,
+        ds: st.ds || null, T: st.Tm || null, dr: st.dr || null };
+      matchScen(o); if (st.scn) runVersions(); paintScen();
+      api.save(o);
     }
 
     /* ---------- start ---------- */
@@ -967,7 +1112,11 @@
     else if (SAMPLES_B.some(s => s.id === wantB)) pickDataB(wantB);
     if (st.part === 'A') refreshA(); else refreshB();
     paintDiag();
-    const offR = PG.onResize(L.stage, () => drawAll());
+    if (A.scenario(Q.sn) && !ownA() && !ownB()) applyScen(Q.sn, A.scenario(Q.sn).variants.findIndex(v => v.key === Q.sv), true);
+    else if (Q.T) { const v = Math.round(100 * num(Q.T, 0.1, 10, 1)) / 100; fits.T = A.tempInit(v); st.T = v; st.Tm = v; sT.set(v, true); save(); if (st.part === 'A') refreshA(); }
+    paintScen();
+    let w0 = L.stage.clientWidth;
+    const offR = PG.onResize(L.stage, () => { if (L.stage.clientWidth !== w0) { w0 = L.stage.clientWidth; reserve(); } drawAll(); });
     const offT = PG.onTheme(() => drawAll());
 
     api.about(`<h2>How to use this lab</h2>
@@ -977,7 +1126,9 @@
 <li><b>Inspect.</b> Hover or click anything: a bin, a place on the maps, the log-loss curve, a test point, the staircase, the histogram. The Inspector shows the formula with the current numbers.</li>
 ${HAS_DATA ? '<li><b>Your data.</b> Part A: a comma-separated values (CSV) table with a 0/1 label and a predicted probability (or a raw score such as a margin); half fits the maps, half tests them. Part B: a measured y and an input x (the lab trains a small polynomial on 40% of the rows) or a model’s prediction ŷ. The table is read in your browser and never uploaded.</li>' : ''}</ul>
 <h2>Things to try</h2>
-<ul><li>Overconfident network: fit, and read T. Then switch to the underconfident model and guess T before you fit.</li>
+<ul><li>Pick a scenario above the lab and click its versions. The chart below the plots compares them, and the badges 1, 2, 3 mark them in the plots. Then change one setting yourself.</li>
+<li>In any scenario of Part A, press New examples a few times. Which differences stay, and which were luck?</li>
+<li>Overconfident network: fit, and read T. Then switch to the underconfident model and guess T before you fit.</li>
 <li>Overconfident and biased: temperature cannot fix it, Platt can. Not a sigmoid shape: Platt helps, isotonic follows it best.</li>
 <li>Underconfident model, isotonic with 50 validation examples: a jumpy staircase, and a log loss worse than raw. Then 2,000.</li>
 <li>Set the bins to 25 with equal width, then equal count: the ECE changes though the model did not.</li>
@@ -986,7 +1137,7 @@ ${HAS_DATA ? '<li><b>Your data.</b> Part A: a comma-separated values (CSV) table
 <p>The conformal model, its data and the threshold come from section 8.3 (the same code as its playground).</p>
 <h2>What is simplified</h2>
 <p>No network is trained in Part A: the scores are drawn at random and the labels follow a formula. For the overconfident and the underconfident model this formula is exactly a temperature, and for “Overconfident and biased” exactly Platt scaling, so the repairs work better here than on a real model. The bins use the probability of class 1. Many papers bin by the probability of the predicted class instead, and then the biased classifier has an ECE of 0.134 instead of 0.182.</p>
-<p>In Part B the model is trained once, and only the calibration and test points change. They always come from the same source, as the guarantee requires. On the made-up data each split is tested on only ${A.N_TEST_B} points, so with many calibration points much of the spread in the histogram is luck in the test points.</p>
+<p>In Part B the model is trained once, and only the calibration and test points change. They come from the same source, as the guarantee requires, unless you choose “Only x > 6” under New points. On the made-up data each split is tested on only ${A.N_TEST_B} points, so with many calibration points much of the spread in the histogram is luck in the test points.</p>
 <h2>References</h2>
 <ul><li>C. Guo, G. Pleiss, Y. Sun and K. Q. Weinberger, <a href="https://arxiv.org/abs/1706.04599" target="_blank" rel="noopener">On calibration of modern neural networks</a>, International Conference on Machine Learning, 2017. Temperature scaling.</li>
 <li>J. C. Platt, Probabilistic outputs for support vector machines and comparisons to regularized likelihood methods, Advances in Large Margin Classifiers, MIT Press, 1999. Platt scaling.</li>
@@ -996,6 +1147,6 @@ ${HAS_DATA ? '<li><b>Your data.</b> Part A: a comma-separated values (CSV) table
 <li>H. Papadopoulos, K. Proedrou, V. Vovk and A. Gammerman, <a href="https://doi.org/10.1007/3-540-36755-1_29" target="_blank" rel="noopener">Inductive confidence machines for regression</a>, European Conference on Machine Learning, 2002. Split conformal prediction.</li>
 <li>J. Lei, M. G’Sell, A. Rinaldo, R. J. Tibshirani and L. Wasserman, <a href="https://arxiv.org/abs/1604.04173" target="_blank" rel="noopener">Distribution-free predictive inference for regression</a>, Journal of the American Statistical Association, 2018. The scaled score.</li></ul>`);
 
-    return { destroy() { dead = true; stopAll(); offR(); offT(); offDrop(); offs.forEach(f => f()); insp.destroy(); modeBar.destroy(); } };
+    return { destroy() { dead = true; stopAll(); offR(); offT(); offDrop(); offs.forEach(f => f()); insp.destroy(); modeBar.destroy(); scBar.remove(); body.classList.remove('cb-scn'); } };
   });
 })();
