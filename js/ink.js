@@ -1528,7 +1528,7 @@
   // wait in the list until that is open again.
   const openUnits = () => new Map(state.layers.filter(L => L.unit.isConnected).map(L => [keyOf(L.unit), L.unit]));
   const keysOf = a => (a.type === 'clear' ? a.items.map(i => i[0]) : [a.key]);
-  function lastHere(list) { const here = openUnits(); let i = list.length - 1; while (i >= 0 && !keysOf(list[i]).some(k => here.has(k))) i--; return i; }
+  function lastHere(list) { const here = openUnits(); let i = list.length - 1; while (i >= 0 && !list[i].both && !keysOf(list[i]).some(k => here.has(k))) i--; return i; }   // both: deleted in the notes and the slides at once, taken back from anywhere
   function stepHere(from, to) {
     const i = lastHere(from);
     if (i < 0) return;
@@ -1554,6 +1554,20 @@
     return (units || state.layers.map(L => L.unit)).reduce((n, u) => n + strokes(u).length, 0);
   }
 
+  // The marks of the notes and the slides together (instructor, Dec 2026), from the store: also of units that are not on the
+  // page. ids = the units' data-ids, or null for every section.
+  const bothLists = ids => (ids ? [].concat(...ids.map(id => ['notes:' + id, 'slides:' + id])) : Object.keys(state.store)).map(k => [k, state.store[k] || []]).filter(([, v]) => v.length);
+  const countBoth = ids => bothLists(ids).reduce((n, [, v]) => n + v.length, 0);
+  function clearBoth(ids) {   // one undo brings all of it back
+    const items = bothLists(ids);
+    if (!items.length) return;
+    if (group) setGroup(null);
+    if (sel) select(sel.L, null);
+    items.forEach(([k]) => (state.store[k] = []));
+    record({ type: 'clear', items, both: true });
+    save(); redrawAll(); state.onChange();
+  }
+
   window.Ink = {
     init(units, opts) {
       Object.assign(state, opts || {});
@@ -1567,7 +1581,7 @@
       PICS.load([].concat(...units.map(u => ['notes:', 'slides:'].map(m => state.store[m + u.dataset.id] || [])).flat()).filter(s => s.img).map(s => s.img));
     },
     configure(opts) { Object.assign(state, opts || {}); },
-    redrawAll, setTool, undo, redo, clear, count,
+    redrawAll, setTool, undo, redo, clear, count, clearBoth, countBoth,
     // How far the ink of these units reaches sideways, in unit widths: [0, 1] when none is in the margins.
     span(units) { const b = reach([].concat(...units.map(seen))); return [b[0], b[2]]; },
     // Put the handles away (Escape); false when no shape has them.
