@@ -57,6 +57,7 @@
       N: +P.n || 150, t: 0, view: P.view === '3d' ? '3d' : '2d', noise: +P.noise || 0, batch: +P.batch || 8,
       on: new Set((P.on || 'gd,momentum,rmsprop,adam').split(',').filter(k => KEYS.includes(k))),
       lr: {}, mu: P.mu != null ? +P.mu : 0.9, b1: P.b1 != null ? +P.b1 : 0.9, b2: P.b2 != null ? +P.b2 : 0.999, rho: P.rho != null ? +P.rho : 0.9, sd: +P.sd || 7,
+      sched: A.SCHEDS[P.sc] ? P.sc : 'none', plan: +P.sl > 0 && +P.sl !== (+P.n || 150) ? +P.sl : null,   // the learning-rate schedule and the length of its plan (null: all steps)
       scn: A.scenario(P.sn) ? P.sn : null, sv: -1,   // the scenario and the version shown (−1: changed by hand)
       start: P.x0 != null && P.y0 != null ? [+P.x0, +P.y0] : null, yaw: -0.7, pitch: 0.95,
       // the mode, the optimizer looked inside (io), the box reached in Step by step (rev), the guess and the score
@@ -77,16 +78,21 @@
         + '.op-hint{color:var(--ink-2);margin:0 0 .5em;line-height:1.45}.op-who{display:flex;flex-wrap:wrap;gap:.3em;margin:.1em 0 .45em}.op-who .btn{font-size:.85em;padding:.25em .7em}.op-who .btn[aria-pressed="true"]{border-color:var(--c);box-shadow:inset 0 0 0 1px var(--c);background:color-mix(in srgb,var(--c) 14%,var(--surface))}'
         + '.op-bar{display:flex;gap:.4em;align-items:center;flex-wrap:wrap;margin:.1em 0 .5em;font-size:.9em;color:var(--ink-2)}.op-wf .pg-n rect{fill:color-mix(in srgb,var(--c) 42%,var(--surface))}.op-wf .pg-n.on rect{fill:color-mix(in srgb,var(--c) 72%,var(--surface))}.op-wrow{cursor:pointer}.op-dim{opacity:.22}'
         + '.op-gbox{min-height:20em}.op-gbox .pg-verdict{min-height:4.6em}.op-rank{width:100%;border-collapse:collapse;font-size:.92em}.op-rank th{text-align:left;color:var(--ink-2);font-weight:700;padding:.2em .35em;vertical-align:bottom}.op-rank td{padding:.2em .35em;border-top:1px solid var(--line);white-space:nowrap}.op-rank td.n{font-family:var(--mono)}.op-empty{color:var(--ink-2);padding:2em 1em;text-align:center}'
-        + '.op-draw{margin-top:.5em}.op-scn .op-left{grid-template-rows:minmax(0,1fr) 16em}.op-scn .op-board{display:none}.op-scn .op-side{grid-template-columns:minmax(0,1fr) minmax(0,1.75fr)}.op-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.45em;min-width:0;min-height:0}.op-strip[data-n="4"]{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}.op-strip .pg-cv{cursor:pointer;min-height:0;border-bottom:4px solid var(--vc)}.op-strip .pg-cv.on{border-color:var(--vc);box-shadow:0 0 0 1px var(--vc)}'
-        + '@media (max-width:760px){.op-scn .op-left{grid-template-rows:auto auto}.op-scn .op-side{grid-template-columns:minmax(0,1fr)}.pg-stage.op-scn .op-strip .pg-cv{min-height:0;height:13em}.pg-stage.op-scn .op-strip[data-n="4"] .pg-cv{height:6.3em}.op-scn .op-strip{order:-1}.pg-lab.pg-grow .op-scn ~ .pg-insp{min-height:28em}.pg-stage.op-stage,.pg-stage.op-stage.op-mix{grid-template-rows:auto}.op-left,.op-mix .op-left{grid-template-rows:auto auto}.pg-stage.op-stage .op-map{min-height:72vw}.op-side{grid-template-columns:1fr}.op-side .pg-cv{min-height:50vw}.op-gbox{min-height:27em}}';
+        + '.op-ch{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:.45em;min-width:0;min-height:0}.op-rate{display:none}.op-sch .op-rate{display:block}.op-sch .op-ch{grid-template-rows:minmax(0,1fr) 6.6em}.op-sch:not(.op-mix) .op-left{grid-template-rows:minmax(0,1fr) 18em}.op-mix.op-sch .op-ch{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr)}.op-off{opacity:.45}'
+        + '.op-draw{margin-top:.5em}.op-scn .op-left{grid-template-rows:minmax(0,1fr) 16em}.op-scn.op-sch .op-left{grid-template-rows:minmax(0,1fr) 20em}.op-scn .op-board{display:none}.op-scn .op-side{grid-template-columns:minmax(0,1fr) minmax(0,1.75fr)}.op-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.45em;min-width:0;min-height:0}.op-strip[data-n="4"]{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}.op-strip .pg-cv{cursor:pointer;min-height:0;border-bottom:4px solid var(--vc)}.op-strip .pg-cv.on{border-color:var(--vc);box-shadow:0 0 0 1px var(--vc)}'
+        + '@media (max-width:760px){.op-scn .op-left,.op-scn.op-sch .op-left,.op-sch:not(.op-mix) .op-left{grid-template-rows:auto auto}.pg-stage.op-sch .op-ch{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto}.pg-stage.op-stage .op-side .op-rate{min-height:0;height:8.5em}.op-scn .op-side{grid-template-columns:minmax(0,1fr)}.pg-stage.op-scn .op-strip .pg-cv{min-height:0;height:13em}.pg-stage.op-scn .op-strip[data-n="4"] .pg-cv{height:6.3em}.op-scn .op-strip{order:-1}.pg-lab.pg-grow .op-scn ~ .pg-insp{min-height:28em}.pg-stage.op-stage,.pg-stage.op-stage.op-mix{grid-template-rows:auto}.op-left,.op-mix .op-left{grid-template-rows:auto auto}.pg-stage.op-stage .op-map{min-height:72vw}.op-side{grid-template-columns:1fr}.op-side .pg-cv{min-height:50vw}.op-gbox{min-height:27em}}';
       document.head.appendChild(s);
     }
     const left = PG.el(L.stage, 'div', 'op-left');
     const map = PG.canvas(left, { label: 'Loss surface with the optimizer paths', drag: true, cls: 'op-map' });
     const side = PG.el(left, 'div', 'op-side');
-    const chart = PG.canvas(side, { label: 'Loss against step for each optimizer', caption: 'Loss above the minimum, log scale' });
+    const ch = PG.el(side, 'div', 'op-ch'), chart = PG.canvas(ch, { label: 'Loss against step for each optimizer', caption: 'Loss above the minimum, log scale' });
+    const rate = PG.canvas(ch, { label: 'Learning rate against step', caption: 'Learning rate η', cls: 'op-rate' });
     const board = PG.el(side, 'div', 'op-board');
     const modeBar = PG.modes(body, MODES, st.mx, v => setMode(v));
+
+    // the learning-rate chart is there when a schedule is on, or when the open scenario compares schedules
+    const schOn = () => st.sched !== 'none' || (scnOn() && curS().variants.some(v => v.set.sc)), planN = () => st.plan || st.N;
 
     /* ---------- scenarios ---------- */
     const curS = () => (st.scn ? A.scenario(st.scn) : null), scnOn = () => !!st.scn && st.mx === 'classic';
@@ -102,16 +108,16 @@
     // versions on different surfaces have different sliders: keep the room of the tallest, so nothing moves
     function reserve(S0) {
       gSx.style.minHeight = ''; const own = st.surf, all = [...new Set(S0.variants.map((_, i) => A.full(A.scenarioSet(S0, i)).s))]; if (all.length < 2) return;
-      const h = Math.max(...all.map(k => { st.surf = k; buildSurfaceControls(); return gSx.offsetHeight; })); st.surf = own; buildSurfaceControls(); gSx.style.minHeight = h + 'px';
+      const h = Math.max(...all.map(k => { st.surf = k; buildSurfaceControls(); return Math.ceil(gSx.getBoundingClientRect().height); })); st.surf = own; buildSurfaceControls(); gSx.style.minHeight = h + 'px';
     }
     function applyScen(key, i) {
       const S0 = A.scenario(key); if (!S0) return;
       const same = st.scn === key, t = st.t, at0 = same && t < st.N, o = A.scenarioSet(S0, i), q = A.full(o);
       insp.hover(null); insp.pin(null); if (!same) { run.stop(); st.sd = 7; }
       if (st.mx === 'guess') { st.mx = 'classic'; modeBar.set('classic'); grow.stick(true); }
-      Object.assign(st, { scn: key, sv: i, surf: q.s, N: q.n, on: new Set(q.on.split(',')), start: [q.x0, q.y0], noise: +q.noise || 0, batch: q.batch || st.batch, mu: q.mu === '' ? 0.9 : q.mu, b1: 0.9, b2: 0.999, rho: 0.9 });
+      Object.assign(st, { scn: key, sv: i, surf: q.s, N: q.n, on: new Set(q.on.split(',')), start: [q.x0, q.y0], noise: +q.noise || 0, batch: q.batch || st.batch, mu: q.mu === '' ? 0.9 : q.mu, b1: 0.9, b2: 0.999, rho: 0.9, sched: q.sc || 'none', plan: q.sl !== '' && q.sl !== q.n ? q.sl : null });
       if (q.kappa !== '') { st.kappa = q.kappa; st.theta = q.theta; }
-      selS.set(st.surf, true); sMu.set(st.mu, true); sB1.set(st.b1, true); sB2.set(st.b2, true); sRho.set(st.rho, true); sN.set(st.N, true);
+      selS.set(st.surf, true); sMu.set(st.mu, true); sB1.set(st.b1, true); sB2.set(st.b2, true); sRho.set(st.rho, true); sN.set(st.N, true); paintSched();
       buildSurfaceControls(); reserve(S0); q.rates.split(',').forEach(u => { const [k, v] = u.split(':'); if (+v !== S.lrs[k]) st.lr[k] = +v; }); optControls();
       rebuild(true);
       if (at0 || (same && focus())) { st.t = M.clamp(t, focus() ? 1 : 0, st.N); scrub.set(st.t, true); draw(); insp.refresh(); }   // another version at the same step
@@ -139,12 +145,16 @@
 
     const gO = PG.ui.group(L.rail, 'Optimizers');
     const optBox = PG.el(gO, 'div', '');
+    const sSc = PG.ui.select(gO, { label: 'Learning-rate schedule (for every optimizer)', value: st.sched, options: Object.entries(A.SCHEDS), onChange: v => { st.sched = v; paintSched(); rebuild(); } });
+    const sSl = PG.ui.slider(gO, { label: 'Length of the plan (steps)', min: 10, max: 1000, step: 10, value: planN(), onInput: v => { st.plan = v === st.N ? null : v; rebuild(); } });
+    function paintSched() { const off = st.sched === 'none'; sSc.set(st.sched, true); sSl.set(planN(), true); sSl.el.classList.toggle('op-off', off); sSl.el.inert = off; }
+    paintSched();
     const gH = PG.ui.group(L.rail, 'Settings shared by the optimizers');
     const sMu = PG.ui.slider(gH, { label: 'Momentum μ', min: 0, max: 0.99, step: 0.01, value: st.mu, fmt: v => v.toFixed(2), onInput: v => { st.mu = v; rebuild(); } });
     const sB1 = PG.ui.slider(gH, { label: 'Adam β₁', min: 0, max: 0.99, step: 0.01, value: st.b1, fmt: v => v.toFixed(2), onInput: v => { st.b1 = v; rebuild(); } });
     const sB2 = PG.ui.slider(gH, { label: 'Adam β₂', min: 0.9, max: 0.9999, step: 0.0001, value: st.b2, fmt: v => v.toFixed(4), onInput: v => { st.b2 = v; rebuild(); } });
     const sRho = PG.ui.slider(gH, { label: 'RMSProp ρ', min: 0, max: 0.999, step: 0.001, value: st.rho, fmt: v => v.toFixed(3), onInput: v => { st.rho = v; rebuild(); } });
-    const sN = PG.ui.slider(gH, { label: 'Steps', min: 10, max: 1000, step: 10, value: st.N, onChange: v => { st.N = v; rebuild(true); } });
+    const sN = PG.ui.slider(gH, { label: 'Steps', min: 10, max: 1000, step: 10, value: st.N, onChange: v => { st.N = v; if (st.plan === v) st.plan = null; paintSched(); rebuild(true); } });
 
     const gR = PG.ui.group(L.rail, 'Run', { run: true });
     const run = PG.runner(gR, {
@@ -193,7 +203,7 @@
       if (!st.start) st.start = S.start.slice();
       const hp = { mu: st.mu, b1: st.b1, b2: st.b2, rho: st.rho, eps: 1e-8, damp: 1e-3 };
       paths = {};
-      st.on.forEach(k => { paths[k] = A.run(S, k, st.start, st.N, { lr: st.lr[k] || S.lrs[k], hp, noise: S.stochastic ? 0 : st.noise * NOISE[st.surf], batch: S.stochastic ? st.batch : 0, seed: st.sd }); });
+      st.on.forEach(k => { paths[k] = A.run(S, k, st.start, st.N, { lr: st.lr[k] || S.lrs[k], hp, noise: S.stochastic ? 0 : st.noise * NOISE[st.surf], batch: S.stochastic ? st.batch : 0, seed: st.sd, sched: st.sched, plan: planN() }); });
       fmin = Math.min(...S.minima.map(m => S.f(m[0], m[1])));
       gen++; anMemo = null; stopStory(); st.rev = -1;
       if (st.mx === 'guess' && st.guess != null) { st.guess = null; run.stop(); }   // a new race: guess again
@@ -208,6 +218,7 @@
       if (st.surf === 'bowl') { o.kappa = st.kappa; o.theta = st.theta; }
       if (st.surf === 'linreg') o.batch = st.batch; else if (st.noise) o.noise = st.noise;
       if (st.mu !== 0.9) o.mu = st.mu; if (st.b1 !== 0.9) o.b1 = st.b1; if (st.b2 !== 0.999) o.b2 = st.b2; if (st.rho !== 0.9) o.rho = st.rho;
+      if (st.sched !== 'none') { o.sc = st.sched; if (st.plan) o.sl = st.plan; }
       if (st.mx !== 'classic') o.mx = st.mx;
       if (focus() && st.io) o.io = st.io;
       const lrs = [...st.on].filter(k => st.lr[k] && st.lr[k] !== S.lrs[k]).map(k => `${k}:${st.lr[k]}`).join(',');   // only the rates the reader changed
@@ -246,7 +257,7 @@
     function layoutMode() {
       const mix = st.mx !== 'classic';
       buildStrip();
-      L.stage.classList.toggle('op-mix', mix);
+      L.stage.classList.toggle('op-mix', mix); L.stage.classList.toggle('op-sch', schOn());
       L.stage.classList.toggle('op-wide', mix && L.stage.clientWidth > 1100);   // a wide stage puts the panel beside the map
       run.el.style.display = st.mx === 'story' ? 'none' : '';                    // Step by step has its own Play
       gR.style.visibility = hidden() ? 'hidden' : '';                            // no scrubbing before the guess; keeps its space
@@ -323,7 +334,7 @@
       if (id === 'u1') return two(a.key === 'adam' ? a.m : a.v);
       if (id === 'u2') return two(a.u);
       if (id === 'r1') return a.key === 'newton' ? [`λ₁  ${F(a.eig[0], 3)}`, `λ₂  ${F(a.eig[1], 3)}`] : two(a.key === 'adam' ? a.v : a.s);
-      if (id === 'r2') return a.key === 'newton' ? [`λ  ${F(a.lam, 3)}`, `min eig. ${F(a.minEig, 3)}`] : a.key === 'adam' || a.key === 'adagrad' || a.key === 'rmsprop' ? two(a.r) : [`η  ${F(a.lr, 4)}`, 'every coordinate'];
+      if (id === 'r2') return a.key === 'newton' ? [`λ  ${F(a.lam, 3)}`, `min eig. ${F(a.minEig, 3)}`] : a.key === 'adam' || a.key === 'adagrad' || a.key === 'rmsprop' ? two(a.r) : [`η  ${+a.lr.toPrecision(3)}`, 'every coordinate'];
       return ['', ''];
     }
     // the update as two lanes, direction u on top and rate r below, that meet at the step: same layout for every optimizer
@@ -441,7 +452,7 @@
       if (!map.visible()) return;
       const C = PG.col();
       if (st.view === '3d') draw3d(C); else draw2d(C);
-      drawChart(C);
+      drawChart(C); drawRate(C);
       board.innerHTML = st.mx === 'classic' && !st.scn ? boardHTML() : '';
       if (st.scn) { const V = versions(); scBar.results(i => A.scnResult(curS(), V[i], st.t)); if (strip && strip.key === st.scn) V.forEach((R, i) => drawMini(strip.cv[i], R, i, C)); }
       renderPanel();
@@ -614,6 +625,24 @@
       PG.text(ctx, hidden() ? 'The race is hidden until you guess. Drag to rotate.' : focus() ? 'Switch the view to the contour map to see the step drawn. Drag to rotate.' : 'Height: log of the loss above its minimum. Drag to rotate.', 10, f.h - 12, { C, size: 11, halo: true, color: C.ink2 });
     }
 
+    /* ---------- the learning rate, step by step ---------- */
+    // a line for every version, or for the one optimizer that is on; several optimizers have different η, so then in % of each one's η
+    function drawRate(C) {
+      if (!schOn() || !rate.visible()) return;
+      const f = rate.fit(), ctx = f.ctx, pad = { l: 46, r: 10, t: 30, b: 10 }, ks = order(), one = ks.length === 1, tx = { C, size: 11, color: C.ink2, bold: true };
+      ctx.fillStyle = C.surface; ctx.fillRect(0, 0, f.w, f.h); if (!ks.length) return;
+      const lr0 = one ? st.lr[ks[0]] || S.lrs[ks[0]] : 100, me = { at: t => A.lrAt(st.sched, lr0, t, planN()), col: one ? C[colOf(ks[0])] : C.ink, dash: [], lw: 2.6, top: lr0 };
+      const lines = (scnOn() && one ? versions().map((R, i) => ({ at: t => A.lrAt(R.sched, R.lr, t, R.plan), col: C[PG.SCN_COL[i]], dash: DASH[i], lw: 1.8, top: R.lr, i })).filter(q => q.i !== st.sv) : []).concat(me);
+      const top = Math.max(...lines.map(q => q.top)), X = k => pad.l + (f.w - pad.l - pad.r) * k / st.N, Y = v => pad.t + (f.h - pad.t - pad.b) * (1 - v / top), num = v => (one ? String(+v.toPrecision(2)) : Math.round(v) + '%');
+      ctx.strokeStyle = C.line; ctx.lineWidth = 1;
+      [0, top].forEach(v => { ctx.beginPath(); ctx.moveTo(pad.l, Y(v)); ctx.lineTo(f.w - pad.r, Y(v)); ctx.stroke(); PG.text(ctx, num(v), pad.l - 5, Y(v), Object.assign({}, tx, { align: 'right' })); });
+      lines.forEach(q => { ctx.beginPath(); for (let k = 1; k <= st.N; k++) { const y = Y(q.at(k - 1)); k > 1 ? ctx.lineTo(X(k), y) : ctx.moveTo(X(k), y); } ctx.setLineDash(q.dash); ctx.strokeStyle = q.col; ctx.lineWidth = q.lw; ctx.stroke(); ctx.setLineDash([]); });
+      const k = Math.max(1, focus() ? curK() || st.t : st.t), v = me.at(k - 1);   // step k uses the rate after k − 1 updates
+      ctx.strokeStyle = C.ink; ctx.lineWidth = 1.6; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(X(k), pad.t); ctx.lineTo(X(k), f.h - pad.b); ctx.stroke(); ctx.setLineDash([]);
+      ctx.beginPath(); ctx.arc(X(k), Y(v), 4.5, 0, 7); ctx.fillStyle = me.col; ctx.fill(); ctx.strokeStyle = C.surface; ctx.lineWidth = 1.5; ctx.stroke();
+      PG.text(ctx, `step ${k}: ${num(v)}`, f.w - pad.r, 13, Object.assign({}, tx, { align: 'right', color: C.ink, size: 12 }));
+    }
+
     /* ---------- the loss chart ---------- */
     let chartGeom = null;
     function drawChart(C) {
@@ -716,6 +745,7 @@
       }
       const ratio = [0, 1].map(i => Math.abs(I.g[i]) > 1e-12 ? -I.d[i] / I.g[i] : NaN);
       rows.push(['loss before → after', `${F(prev.f, 5)} → ${F(q.f, 5)}`]);
+      if (st.sched !== 'none') rows.push([`η at this step (${A.SCHEDS[st.sched]})`, `${+lr.toPrecision(3)}, ${Math.round(100 * lr / I.lr0)}% of ${I.lr0}`]);
       rows.push(['gradient g', `(${F(I.g[0], 3)}, ${F(I.g[1], 3)})`]);
       rows.push(['step Δθ', `(${F(I.d[0], 4)}, ${F(I.d[1], 4)})`]);
       rows.push(['step length', F(Math.hypot(I.d[0], I.d[1]), 4)]);
@@ -734,7 +764,7 @@
         tex: [`f=${T.n(f, 4)},\\quad \\nabla f=${T.vec(g, 3)}`, `H=\\nabla^2 f=${T.mat(H, 2)},\\quad \\lambda_{1,2}=${T.n(ev[0], 3)},\\ ${T.n(ev[1], 3)}`],
         rows: [['|∇f|', F(Math.hypot(g[0], g[1]), 4)], ['largest stable GD rate 2/λ_max', ev[0] > 0 ? F(2 / ev[0], 4) : '–']] };
     }
-    const classicIdle = () => ({ kicker: S.name, title: 'The race', body: `<p>${S.note}</p><p>All optimizers start at the same point with their own learning rate η. Click any dot on a path to see how that step was computed; hover the map to read the slope and curvature there.</p>`, tex: [...st.on].flatMap(k => RULE[k]) });
+    const classicIdle = () => ({ kicker: S.name, title: 'The race', body: `<p>${S.note}</p><p>All optimizers start at the same point with their own learning rate η. Click any dot on a path to see how that step was computed; hover the map to read the slope and curvature there.</p>${st.sched === 'none' ? '' : `<p>The schedule (${A.SCHEDS[st.sched]}) changes every η from step to step, by a plan of ${planN()} steps.</p>`}`, tex: [...st.on].flatMap(k => RULE[k]) });
     // a mode with no box chosen: the update as a whole, or the guess
     function modeIdle() {
       const C = PG.col();
@@ -775,7 +805,7 @@
       if (id === 'r2' && key === 'newton') return card('damping', 'Damping: H + λI', `λ is raised until H + λI is positive definite, so the step points downhill even at a saddle or a hilltop (a step that is too long can still end higher). Its smallest eigenvalue is now λ₂ + λ = ${F(a.minEig, 4)}.`, [`\\lambda=${T.n(a.lam, 4)}`, `H+\\lambda I=${T.mat(a.Hd, 3)}`]);
       if (id === 'r2' && key === 'adam') return card('rate', 'A rate for each coordinate', 'The bias-corrected mean square v̂ sets the rate: coordinates with large gradients lately get small rates. So Adam\'s steps are about η long in every coordinate, whatever the scale of the gradient.', [`\\hat v_{${k}}=\\frac{v_{${k}}}{1-\\beta_2^{${k}}}=${vecT(a.vh, 5)}`, `r_i=\\frac{\\eta}{\\sqrt{\\hat v_i}+\\epsilon}=\\frac{${T.n(a.lr, 4)}}{\\sqrt{\\hat v_i}+10^{-8}}:\\ ${vecT(a.r, 4)}`]);
       if (id === 'r2' && (key === 'adagrad' || key === 'rmsprop')) return card('rate', 'A rate for each coordinate', 'Each coordinate gets its own rate: η divided by the root of s. Steep coordinates get small rates, flat ones large rates.', `r_i=\\frac{\\eta}{\\sqrt{s_i}+\\epsilon}=\\frac{${T.n(a.lr, 4)}}{\\sqrt{s_i}+10^{-8}}:\\ ${vecT(a.r, 4)}`);
-      if (id === 'r2') return card('rate', 'The learning rate η', 'One rate for every coordinate, set by the slider under the optimizer\'s name.', `r=\\eta=${T.n(a.lr, 4)}`);
+      if (id === 'r2') return card('rate', 'The learning rate η', 'One rate for every coordinate, set by the slider under the optimizer\'s name.' + (st.sched === 'none' ? '' : ` The schedule (${A.SCHEDS[st.sched]}) then changes it from step to step: this is the η of step ${k}.`), `r=\\eta=${T.n(a.lr, 4)}`);
       if (id === 'step') return card('step', 'The step', 'The colored arrow on the map. The dashed arrow is plain gradient descent, −η g, with the same η: compare the two.', key === 'newton' ? `\\Delta\\theta=-\\eta\\,u=-${T.n(a.lr, 3)}${vecT(a.u)}=${vecT(a.d, 4)}` : `\\Delta\\theta=-r\\odot u=-${vecT(a.r, 4)}\\odot${vecT(a.u)}=${vecT(a.d, 4)}`,
         [['step length', F(a.len, 4)], ['plain gradient step −ηg', `(${F(a.gdStep[0], 4)}, ${F(a.gdStep[1], 4)})`], ['effective rate −Δθᵢ/gᵢ', a.eff.map(e => (e == null ? '–' : F(e, 4))).join(', ')]]);
       if (id === 'th1') return card('new position', 'Where the update lands', `The new parameters. The loss went from ${F(a.f0, 5)} to ${F(a.f1, 5)}${a.f1 > a.f0 ? ': up, so this step overshot.' : '.'}`, `\\theta_{${k}}=\\theta_{${k - 1}}+\\Delta\\theta=${vecT(a.th0)}+${vecT(a.d, 4)}=${vecT(a.th1)}`, [['loss change', F(a.df, 5)]]);
@@ -826,10 +856,11 @@
     rebuild(true);
     const offR = PG.onResize(L.stage, () => { L.stage.classList.toggle('op-wide', st.mx !== 'classic' && L.stage.clientWidth > 1100); draw(); }), offT = PG.onTheme(() => { field = field && Object.assign(field, { img: null }); draw(); });
     api.about(`<h2>How to use this lab</h2>
-<ul><li><b>Scenarios.</b> The bar at the top holds ten ready-made cases. Each one shows a single idea with three or four versions of the same run. The small pictures, the lines under the version names and the loss chart follow the same step, so you can compare them while they play. “There at step 53” means that the loss first came within 0.001 of the lowest one at that step. Click a small picture to open that version. Change anything you like; click the scenario again to get it back, or “Free play” for your own race.</li>
+<ul><li><b>Scenarios.</b> The bar at the top holds twelve ready-made cases. Each one shows a single idea with three or four versions of the same run. The small pictures, the lines under the version names and the loss chart follow the same step, so you can compare them while they play. “There at step 53” means that the loss first came within 0.001 of the lowest one at that step. Click a small picture to open that version. Change anything you like; click the scenario again to get it back, or “Free play” for your own race.</li>
 <li><b>Pick a surface</b> and the optimizers to race. Each has its own learning rate η (the slider under its name; the default is a reasonable first value for that surface).</li>
 <li><b>Move the start</b> by dragging the white start marker, or Shift-click anywhere on the map. All paths recompute at once.</li>
 <li><b>Replay and scrub.</b> Play animates the race from step 0; the "Show up to step" slider, or a click on the loss chart, jumps to any step. The chart shows how far the loss is above its lowest value on a log scale, where each grid line is a fixed factor. The green dashed line marks 0.001, the limit for “there”.</li>
+<li><b>Learning-rate schedule.</b> Under the optimizers you can choose a plan that changes η during the run: step decay, exponential decay, cosine, warm-up + cosine or one-cycle. It works on every optimizer that is on. The chart “Learning rate η” shows the plan and the rate at the current step; with several optimizers it shows the share of each one's η. “Length of the plan” is the number of steps the plan is made for. After it, η stays at its last value.</li>
 <li><b>Random numbers.</b> With gradient noise or small batches, “New random draw” repeats the run with other random numbers.</li>
 <li><b>Inspect.</b> Click a dot on a path to pin that step: the Inspector shows the update with every number, and the map draws the actual step (colored arrow) next to what plain gradient descent would have done (dashed arrow). Hover the map for the gradient and the curvature (Hessian eigenvalues) at any point.</li>
 <li><b>3-D view.</b> Switch the view to see the same surface in perspective; drag to rotate.</li>
@@ -842,13 +873,15 @@
 <li>Himmelblau: drag the start around the middle. Which of the four minima does each optimizer pick, and why does momentum sometimes go to a different one?</li>
 <li>Scenario “Stuck at the pass”: drag the start a tiny bit off the ridge. How long does plain gradient descent stay near the pass now?</li>
 <li>Scenario “A few points per step”: with batches of 1, lower η to 0.02. The path settles closer to the lowest point; what does it cost? Pin steps of the batch-1 path and see the random minibatch each step used.</li>
+<li>Scenario “Smaller steps later”: choose Cosine and set the length of the plan to 1000 steps. Why is the end restless again? Then set η to 0.05 and the length to 20. Why does the path stop so early?</li>
+<li>Scenario “A gentle start”: with Warm-up + cosine, raise η one notch at a time. Which values still arrive? Does the switch from “arrives” to “diverges” happen only once?</li>
 <li>Scenario “Where you start”: move the start and see how the answer changes. Can you find another place that leads to loss 0?</li>
 <li>Scenario “The valley, turned”: move the valley angle from 0° to 90° with AdaGrad. At which angles is it better than plain gradient descent?</li>
 <li>Inside the update, momentum on the narrow valley: step through the first ten updates and watch the bars. The gradients across the valley flip sign and cancel; the ones along it pile up.</li>
 <li>Inside the update, Adam: compare the rate r at update 1 and at update 50. Why are Adam's first steps about η long whatever the gradient?</li></ul>
 <p>The update rules follow the PyTorch documentation, and the paths are checked against an independent NumPy implementation.</p>
 <h2>What is simplified</h2>
-<p>Every surface has two parameters, while a real network has thousands to billions. The suggested learning rates are fixed numbers for each method and surface, so a race compares these settings, not the methods alone. They ignore κ: with its suggested η = ${A.SURF.bowl.lrs.gd}, gradient descent diverges in the narrow valley above κ = 44. The noise slider adds random numbers to the gradient; only the linear regression surface draws real minibatches.</p>
+<p>Every surface has two parameters, while a real network has thousands to billions. The suggested learning rates are fixed numbers for each method and surface, so a race compares these settings, not the methods alone. They ignore κ: with its suggested η = ${A.SURF.bowl.lrs.gd}, gradient descent diverges in the narrow valley above κ = 44. The noise slider adds random numbers to the gradient; only the linear regression surface draws real minibatches. The schedules have fixed shapes: step decay halves η five times, cosine ends at 1% of η, warm-up takes 10% of the plan, and one-cycle rises for 30% of it.</p>
 <p>The leaderboard counts steps, not time, although a Newton step costs more because it also needs the curvature. Newton takes its step without checking the loss, so it can go uphill: from the opening start on the saddle point, its third step raises the loss from 0.09 to 6.92 before it settles.</p>
 <h2>References</h2>
 <ul><li>I. Goodfellow, Y. Bengio and A. Courville, <a href="https://www.deeplearningbook.org/" target="_blank" rel="noopener">Deep Learning</a>, MIT Press, 2016. Chapter 8 covers all of these methods.</li>
@@ -857,7 +890,9 @@
 <li>I. Sutskever, J. Martens, G. Dahl and G. Hinton, <a href="https://proceedings.mlr.press/v28/sutskever13.html" target="_blank" rel="noopener">On the importance of initialization and momentum in deep learning</a>, International Conference on Machine Learning, 2013. Nesterov momentum for networks.</li>
 <li>J. Duchi, E. Hazan and Y. Singer, <a href="https://www.jmlr.org/papers/v12/duchi11a.html" target="_blank" rel="noopener">Adaptive subgradient methods for online learning and stochastic optimization</a>, Journal of Machine Learning Research, 2011. AdaGrad.</li>
 <li>T. Tieleman and G. Hinton, <a href="https://www.cs.toronto.edu/~tijmen/csc321/slides/lecture_slides_lec6.pdf" target="_blank" rel="noopener">Lecture 6 of Neural Networks for Machine Learning</a>, online course, 2012. RMSProp.</li>
-<li>D. P. Kingma and J. Ba, <a href="https://arxiv.org/abs/1412.6980" target="_blank" rel="noopener">Adam: a method for stochastic optimization</a>, International Conference on Learning Representations, 2015.</li></ul>`);
+<li>D. P. Kingma and J. Ba, <a href="https://arxiv.org/abs/1412.6980" target="_blank" rel="noopener">Adam: a method for stochastic optimization</a>, International Conference on Learning Representations, 2015.</li>
+<li>I. Loshchilov and F. Hutter, <a href="https://arxiv.org/abs/1608.03983" target="_blank" rel="noopener">SGDR: stochastic gradient descent with warm restarts</a>, International Conference on Learning Representations, 2017. The cosine schedule.</li>
+<li>L. N. Smith and N. Topin, <a href="https://arxiv.org/abs/1708.07120" target="_blank" rel="noopener">Super-convergence: very fast training of neural networks using large learning rates</a>, 2017. The one-cycle policy.</li></ul>`);
     return { destroy() { run.destroy(); stopStory(); offR(); offT(); insp.destroy(); modeBar.destroy(); scBar.remove(); } };
   });
 })();
