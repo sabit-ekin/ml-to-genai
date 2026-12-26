@@ -41,7 +41,7 @@ Open course notes, developed for **ENTC 689 and ESET 489 at Texas A&M University
 
 ## What's inside
 
-| 90+ sections | 2,200+ slides | 150+ simulations | 29 playgrounds | 210+ Python cells | 900+ practice questions | 300+ concepts in the Atlas |
+| 100+ sections | 2,200+ slides | 150+ simulations | 29 playgrounds | 210+ Python cells | 900+ practice questions | 300+ concepts in the Atlas |
 |:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 
 ### See it in action
@@ -79,17 +79,17 @@ Recorded from the live site. Click a clip to open that slide and try it yourself
 
 | Part | Chapter | Sections |
 |---|---|:---:|
-| **Introduction** | [1 · Foundations of AI, ML, generative AI and tools](https://sabit-ekin.github.io/ml-to-genai/#lecture-1) | 12 |
+| **Introduction** | [1 · Foundations of AI, ML, generative AI and tools](https://sabit-ekin.github.io/ml-to-genai/#lecture-1) | 13 |
 | | [2 · Math refreshers: linear algebra, calculus and probability](https://sabit-ekin.github.io/ml-to-genai/#lecture-2) (self-study) | 5 |
 | **Machine learning** | [3 · Machine learning fundamentals](https://sabit-ekin.github.io/ml-to-genai/#lecture-3) | 6 |
-| | [4 · Supervised machine learning](https://sabit-ekin.github.io/ml-to-genai/#lecture-4) | 13 |
+| | [4 · Supervised machine learning](https://sabit-ekin.github.io/ml-to-genai/#lecture-4) | 15 |
 | | [5 · Unsupervised machine learning](https://sabit-ekin.github.io/ml-to-genai/#lecture-5) | 8 |
 | **Deep learning** | [6 · Neural network fundamentals](https://sabit-ekin.github.io/ml-to-genai/#lecture-6) | 4 |
-| | [7 · Training neural networks](https://sabit-ekin.github.io/ml-to-genai/#lecture-7) | 7 |
-| | [8 · Generalization in deep networks](https://sabit-ekin.github.io/ml-to-genai/#lecture-8) | 2 |
-| | [9 · Deep learning architectures](https://sabit-ekin.github.io/ml-to-genai/#lecture-9) | 3 |
+| | [7 · Training neural networks](https://sabit-ekin.github.io/ml-to-genai/#lecture-7) | 8 |
+| | [8 · Generalization in deep networks](https://sabit-ekin.github.io/ml-to-genai/#lecture-8) | 3 |
+| | [9 · Deep learning architectures](https://sabit-ekin.github.io/ml-to-genai/#lecture-9) | 9 |
 | | [10 · Reinforcement learning](https://sabit-ekin.github.io/ml-to-genai/#lecture-10) | 6 |
-| **Modern (generative) AI** | [11 · Transformers and large language models](https://sabit-ekin.github.io/ml-to-genai/#lecture-11) | 12 |
+| **Modern (generative) AI** | [11 · Transformers and large language models](https://sabit-ekin.github.io/ml-to-genai/#lecture-11) | 13 |
 | | [12 · Generative models: VAEs, GANs and diffusion](https://sabit-ekin.github.io/ml-to-genai/#lecture-12) | 6 |
 | | [13 · Multimodal and agentic AI](https://sabit-ekin.github.io/ml-to-genai/#lecture-13) | 7 |
 
