@@ -144,7 +144,7 @@
     MINI.forEach((m, i) => {
       const x = 16 + (i % 3) * 152, y = 52 + Math.floor(i / 3) * 122, on = i === hot;
       s += R(x + 6, y, 58, 11, 2, '', fill('p-blue')) + T(x + 35, y + 8.5, 'INTERACTIVE', 'hi-tab hi-mid');
-      s += R(x, y + 10, 144, 104, 8, '', `style="fill:var(--p-blue-soft);stroke:var(--p-blue);stroke-width:${on ? 3 : 1.4}px"`);
+      s += R(x, y + 10, 144, 104, 8, '', `style="fill:var(--surface);stroke:var(--p-blue);stroke-width:${on ? 3 : 1.4}px"`);
       s += m.g(x + 10, y + 18, ph + i) + T(x + 72, y + 104, m.n, 'hi-ts hi-mid');
     });
     return s;
@@ -272,14 +272,14 @@
     for (let i = 0; i < 7; i++) { const y = 54 + i * 15; if (i === 3) s += R(284, y - 4, 172, 14, 3, 'hi-soft', op(hl)); s += R(288, y, i === 6 ? 90 : 160 - (i % 2) * 18, 6, 3, 'hi-bar'); }
     const bq = seg(t, 0.62, 0.7);
     s += `<g ${op(bq)}>${P('M300 178h150a8 8 0 0 1 8 8v52a8 8 0 0 1-8 8H322l-12 12v-12h-10a8 8 0 0 1-8-8v-52a8 8 0 0 1 8-8z', 'hi-cf')}${C(300, 108, 6, 'hi-cf')}${Ln(300, 114, 300, 178, 'hi-cs', 'stroke-dasharray="3 3"')}</g>`;
-    s += T(304, 204, typed('Why does a big step', seg(t, 0.7, 0.8)), 'hi-tw hi-b') + T(304, 224, typed('zig-zag instead of', seg(t, 0.8, 0.88)), 'hi-tw hi-b') + T(304, 244, typed('converging?', seg(t, 0.88, 0.94)), 'hi-tw hi-b');
+    s += T(304, 199, typed('Why does a big step', seg(t, 0.7, 0.8)), 'hi-tw hi-b') + T(304, 216, typed('zig-zag instead of', seg(t, 0.8, 0.88)), 'hi-tw hi-b') + T(304, 233, typed('converging?', seg(t, 0.88, 0.94)), 'hi-tw hi-b');
     s += `<g ${op(seg(t, 0.94, 0.98))}>${T(288, 278, 'Pinned to this paragraph', 'hi-ts')}</g>`;
     return s;
   };
 
   /* You: the three layers flow into you, and the site keeps your progress in this browser */
   SC.you = t => {
-    let s = R(10, 22, 212, 256, 10, 'hi-soft', 'opacity=".55"');
+    let s = R(10, 22, 212, 256, 10, 'hi-pg');
     const L = [['Read', 'p-slate', 70], ['Explore', 'p-teal', 150], ['Practise', 'p-rose', 230]], cx = 168, cy = 150, r = 38, circ = 2 * Math.PI * r;
     L.forEach(([n, col, y], k) => {
       s += Ln(98, y, cx - r * 0.95, cy + (y - cy) * 0.35, 'hi-ax');
@@ -290,7 +290,7 @@
     s += C(cx, cy, r, 'hi-pg') + `<circle cx="${cx}" cy="${cy}" r="${r}" class="hi-cs" style="stroke-width:5px" stroke-dasharray="${f1(circ)}" stroke-dashoffset="${f1(circ * (1 - g))}" transform="rotate(-90 ${cx} ${cy})"/>`;
     s += T(cx, cy + 6, 'You', 'hi-th hi-mid') + T(cx, 210, 'your pace,', 'hi-ts hi-mid') + T(cx, 224, 'your path', 'hi-ts hi-mid');
     s += R(234, 22, 236, 256, 10, 'hi-pg') + T(250, 50, 'Your progress', 'hi-th hi-sm') + T(250, 68, 'kept in this browser', 'hi-ts');
-    [['Sections read', 'p-slate', 23, 91], ['Exercises passed', 'py-blue', 14, 96], ['Practice sets done', 'p-rose', 9, 91]].forEach(([n, col, v, of], k) => {
+    [['Sections read', 'p-slate', 23, 103], ['Exercises passed', 'py-blue', 14, 116], ['Practice sets done', 'p-rose', 9, 103]].forEach(([n, col, v, of], k) => {
       const y = 100 + k * 44, u = ez(seg(t, 0.3 + 0.1 * k, 0.62 + 0.1 * k));
       s += T(250, y, n, 'hi-t') + T(454, y, `${Math.round(v * u)} / ${of}`, 'hi-tm hi-end');
       s += R(250, y + 9, 204, 8, 4, 'hi-sk') + R(250, y + 9, (204 * v * u) / of, 8, 4, '', fill(col));
@@ -466,7 +466,7 @@
 .hi-b { font-weight: 700; } .hi-big { font-size: 15px; } .hi-huge { font-size: 26px; font-weight: 700; }
 .hi-mid { text-anchor: middle; } .hi-end { text-anchor: end; }
 .hi-ic { width: 1.25em; height: 1.25em; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-.hi-screen { background: var(--cs); border: 2px solid var(--c); border-radius: 12px; padding: .5em; transition: background .3s, border-color .3s; }
+.hi-screen { background: var(--surface); border: 2px solid var(--c); border-radius: 12px; padding: .5em; transition: background .3s, border-color .3s; }
 .hi-cap { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; gap: .2em 1em; align-items: center; padding: .8em .2em 0; min-height: 6.4em; }
 .hi-num { grid-row: 1 / 3; display: flex; flex-direction: column; align-items: flex-start; min-width: 6.5em; }
 .hi-num b { font: 700 2.3em/1 var(--head); color: var(--c); }
