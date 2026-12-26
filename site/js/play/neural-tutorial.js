@@ -14,14 +14,11 @@
   const DEEP = { seed: 9, h: '8-8-8-8', act: 'sigmoid', opt: 'sgd', lr: 0.3 }, DEEPOK = Object.assign({}, DEEP, { act: 'relu', init: 'he' });
   const OVER = { d: 'overlap', noise: 0.3, n: 100, test: 0.5, seed: 3, h: '8-8', act: 'relu', init: 'he', lr: 0.01 };
   // exploding gradients: the first version of the lab's scenario. Starting weights 13: one of the draws in which the error grows at every layer
-  const BOOM = A.scenarioSet(A.scenario('explode'), 0), BSTEPS = 1000; ['l2', 'drop', 'nm', 'cl', 'sd', 'se'].forEach(k => delete BOOM[k]);   // (switched off, as in the lab)
+  const BOOM = A.scenarioSet(A.scenario('explode'), 0), BSTEPS = 1000; ['l2', 'drop', 'nm', 'cl', 'sd', 'se', 'au', 'es'].forEach(k => delete BOOM[k]);   // (switched off, as in the lab)
   const STEPS = 1000, OSTEPS = 2000;   // training steps behind the pictures (OSTEPS: the lesson on overfitting)
 
   /* ---------- the runs ---------- */
-  function trainer(o) {   // as rebuild() in neural.js
-    const s = set(o), D = A.makeData({ task: s.task, data: s.d, n: s.n, noise: s.noise, seed: s.seed, testFrac: s.test });
-    return A.trainer({ X: D.X, y: D.y, isTest: D.isTest, task: s.task, feats: s.f.split(','), hidden: s.h === 'none' ? [] : s.h.split('-').map(Number), act: s.act, init: s.init, seed: s.ws, opt: s.opt, lr: s.lr, batch: s.bs, l2: s.l2 || 0, drop: s.drop || 0, norm: s.nm || 'none', clip: s.cl || 0 });
-  }
+  const trainer = o => A.fromLink(set(o));   // as rebuild() in neural.js
   // the network after `steps` training steps, never changed afterwards; path = the weight (l, j, i) after every step
   const run = (o, steps, watch) => once(JSON.stringify([set(o), steps, watch || 0]), () => {
     const T = trainer(o), w = () => T.net.W[watch[0]][watch[1]][watch[2]], path = watch ? [w()] : null;
@@ -29,6 +26,8 @@
     const X = T.cfg.X, y = T.cfg.y; let best = T.hist[0]; T.hist.forEach(h => { if (h.test < best.test) best = h; });
     return { T, net: T.net, X, y, isTest: T.cfg.isTest, loss: T.losses(), score: T.scores(), last: T.last, hist: T.hist, best, epoch: T.epoch, path };
   });
+  // trained until `epochs` passes are complete, as a version of the scenario “Epochs” that stops by itself
+  const till = (o, epochs) => run(o, once('till' + JSON.stringify([o, epochs]), () => { const T = trainer(o); while (T.epoch < epochs && T.step()); return T.iter; }));
   const J = 0, I = 1;                                      // the followed weight: from input x₂ (I) to the first hidden neuron (J)
   const start = () => run(BASE, 0), one = () => run(BASE, 1), end = () => run(BASE, STEPS, [1, J, I]);
   const FEATS = ['x1', 'x2'], sg = M.sigmoid, slope = a => 1 - a * a;
@@ -258,6 +257,204 @@
   };
   const loss = (o, k, d) => f(run(o, k).loss.train, d == null ? 2 : d), with_ = (b, o) => Object.assign({}, b, o);
 
+  /* ---------- one lesson per scenario of the lab: its versions side by side ---------- */
+  // version i of a scenario as link parameters, without the ones that are switched off; o changes some of them
+  const V = (key, i, o) => { const s = Object.assign({}, A.scenarioSet(A.scenario(key), i), o); if (s.sd === 'none') delete s.se; ['l2', 'drop', 'nm', 'cl', 'sd', 'au', 'es'].forEach(k => { if (!s[k] || s[k] === 'none') delete s[k]; }); return s; };
+  const open = (key, i) => set(Object.assign(V(key, i), { sn: key, sv: A.scenario(key).variants[i].key }));   // the example of a lesson: the scenario itself
+  const ends = (key, i, o, w) => { const p = V(key, i, o), E = A.scenario(key).E; return run(p, once('n' + JSON.stringify(p), () => Math.round(E * trainer(p).perEpoch())), w); };   // trained as “Compare all” does it
+  const WT = [1, 0, 1], VC = PG.SCN_COL, fx = (v, d) => v.toFixed(d).replace('-', '−'), vtr = r => N(r.T.diverged ? 'NaN' : fx(r.loss.train, 3)), vte = r => N(fx(r.loss.test, 2)), lg = v => Math.log10(Math.max(v, 1e-4));
+  // several loss curves in one chart: L = [[run, color, name, x, y (place of the name, as shares of the chart)], …]; o = { key, max, log: [low, high], yt, e (epochs shown), more }
+  const many = (L, o) => (ctx, w, h, C) => {
+    const e = o.e || Math.max(...L.map(q => q[0].hist[q[0].hist.length - 1].epoch)), y0 = o.log ? o.log[0] : 0, y1 = o.log ? o.log[1] : o.max, Y = q => Math.max(y0, Math.min(y1, o.log ? lg(q) : q));
+    const v = K.axes(ctx, w, h, C, { x0: 0, x1: e > 99 ? e * 1.05 : e, y0, y1 }, {   // (room for a label of three digits)
+ x: 'epochs', y: (o.key === 'test' ? 'test loss' : 'training loss') + (o.log ? ', log scale' : ''), yt: o.yt, xt: [[e / 2, String(e / 2)], [e, String(e)]] });
+    L.forEach(([r, c]) => K.line(ctx, v, r.hist.filter(q => q.epoch <= e).map(q => [q.epoch, Y(q[o.key || 'train'])]), C[c], 2.6, o.key === 'test' ? [6, 4] : []));
+    if (o.more) o.more(ctx, v, C);
+    // names: moved left where they would leave the picture; the ones marked `wide` are left out of small pictures (the caption names their color)
+    ctx.font = `700 12px ${PG.css ? PG.css('--ui') : 'sans-serif'}`;
+    L.forEach(([, c, s, x, y, wide]) => s && !(wide && w < 200) && PG.text(ctx, s, Math.min(v.X(x * e), w - 8 - ctx.measureText(s).width * 1.05), v.Y(y0 + y * (y1 - y0)), { C, size: 12, bold: true, halo: true, color: C[c] }));
+  };
+  // the mean size of what each hidden layer passes on, before training: one bar per layer
+  const signal = p => once('sig' + JSON.stringify(p), () => { const r = run(p, 0), c = r.T.train.map(i => A.forward(r.net, r.X[i])); return r.net.sizes.slice(1, -1).map((n, l) => { let s = 0; c.forEach(q => q.a[l + 1].forEach(a => { s += Math.abs(a); })); return s / n / c.length; }); });
+  const layers = (p, col) => (ctx, w, h, C) => K.hbars(ctx, w, h, C, signal(p).map((v, l) => ({ name: 'hidden ' + (l + 1), v, text: v === 0 ? '0' : v < 0.01 ? sci(v) : f(v), color: C[col] })), { name: 62, num: 56, max: 1 });
+
+  const MORE = {
+    batch: { id: 'batch', scn: ['batch'], short: 'Batch size', title: 'How many points per step?', color: 'purple',
+      def: 'The <b>batch size</b> is the number of training points used for one step. One point: <b>stochastic</b> gradient descent. All points: <b>full batch</b>. Something in between: <b>mini-batch</b>.',
+      idea: 'A small batch gives a rough gradient, quickly. A large batch gives a smooth one, slowly. The question is what you get for the same amount of work.',
+      film: () => {
+        const E = A.scenario('batch').E, top = 2.4, R = [0, 1, 2].map(i => ends('batch', i)), pic = i => (ctx, w, h, C) => { const r = R[i], v = K.axes(ctx, w, h, C, { x0: 0, x1: E, y0: 0, y1: top }, { x: 'epochs', y: 'loss', yt: [[0, '0'], [1, '1'], [2, '2']], xt: [[E / 2, String(E / 2)], [E, String(E)]] }); K.line(ctx, v, r.T.steps.map(q => [q.e, Math.min(top, q.loss)]), PG.rgba(C[VC[i]], 0.6), 1); K.line(ctx, v, r.hist.map(q => [q.epoch, q.train]), C.ink, 2.6); };
+        const cap = (i, name) => `<b>${name}.</b> ${int(R[i].T.iter)} steps in ${E} epochs. Training loss at the end: ${vtr(R[i])}.`;
+        return [[pic(0), cap(0, 'One point per step'), 'The loss of every step jumps up and down, the training loss falls'], [pic(1), cap(1, 'Ten points per step'), 'The loss of every step wobbles a little, the training loss falls'], [pic(2), cap(2, 'All points, one step per epoch'), 'A smooth curve that falls slowly'],
+          [many([[R[0], VC[0], '', 0, 0], [R[1], VC[1], '1 and 10 points', 0.3, 0.12], [R[2], VC[2], 'all points', 0.4, 0.93]], { max: 0.8, yt: [[0, '0'], [0.4, '0.4'], [0.8, '0.8']] }), '<b>The three training losses together.</b> After the same number of epochs, the full batch is far behind.']];
+      },
+      tex: '\\text{steps per epoch}=\\frac{N}{B}', sym: () => { const n = ends('batch', 1).T.train.length; return `\\(N\\) is the number of training points and \\(B\\) the batch size. Here ${W(`${n} / 10 = ${f(n / 10, 1)}`)} steps per epoch, ${W(`${n} / 1 = ${n}`)} with single points, and 1 with the full batch. In the pictures the thin colored line is the loss of each batch, and the thick dark line the loss of all training points after each epoch.`; },
+      facts: () => [['How to pick', 'Start with 10 to 100 points. On a graphics processor (GPU) larger batches cost little extra time, so 32 to 512 is common there.'],
+        ['Small batches', 'many steps per epoch, and the noise can shake the network out of a bad place', 'g'], ['Very small', 'the loss never quite settles, and the computer cannot work on many points at once', 'b'],
+        ['Go together', 'A larger batch gives a calmer gradient, so it often allows a larger learning rate. Change one, then check the other.']],
+      set: open('batch', 0), run: '5×',
+      watch: 'The scenario “Batch size” is open, with one point per step. The thin line jumps with every step. Press “Compare all” in the bar above to see the three curves together.',
+      ask: ['Is a step with the full batch worse than a step with one point?', () => { const a = run(V('batch', 0), 40), b = run(V('batch', 2), 40), n = b.T.train.length; return `No. After 40 steps each, the loss is ${N(f(a.loss.train))} with single points and ${N(f(b.loss.train))} with the full batch: almost the same. But 40 full steps look at ${W(`40 · ${n} = ${int(40 * n)}`)} points, and 40 single steps at only 40.`; }] },
+
+    lr: { id: 'lr', scn: ['lr'], short: 'Learning rate', title: 'Too small, good, too large', color: 'gold',
+      def: 'The <b>learning rate</b> η (eta) decides how far each step goes. It is the first setting to get right, and the loss curve tells you whether it fits.',
+      idea: 'Walking downhill again: with tiny steps you hardly move. With giant steps you jump across the valley and land on the other side, perhaps higher than before.',
+      film: () => {
+        const E = A.scenario('lr').E, R = [0, 1, 2].map(i => ends('lr', i)), P1 = i => many([[R[i], VC[i], '', 0, 0]], { max: 1.6, yt: [[0, '0'], [0.8, '0.8'], [1.6, '1.6']] }), LR = [0.001, 0.003, 0.01, 0.03, 0.1, 0.3, 1, 3, 10];
+        return [[P1(0), `<b>Too small, η = 0.01.</b> Almost flat. After ${E} epochs the loss is still ${vtr(R[0])}.`, 'A loss curve that is almost flat'], [P1(1), `<b>Good, η = 0.3.</b> A steady fall that levels off. The loss ends at ${vtr(R[1])}.`, 'A loss curve that falls and levels off near 0'], [P1(2), `<b>Too large, η = 3.</b> The curve leaps up and down. It ends at ${vtr(R[2])}.`, 'A loss curve that leaps up and down'],
+          [(ctx, w, h, C) => { const v = K.axes(ctx, w, h, C, { x0: -3.15, x1: 1.15, y0: 0, y1: 1.1 }, { x: 'learning rate, log scale', y: `loss after ${E} epochs`, yt: [[0, '0'], [0.5, '0.5'], [1, '1']], xt: [[-3, '0.001'], [-1, '0.1'], [1, '10']] }), Q = LR.map(lr => [Math.log10(lr), Math.min(1.1, ends('lr', 1, { lr }).loss.train)]); K.line(ctx, v, Q, C.gold, 2.6); K.dots(ctx, v, Q, C.gold, { r: 4 }); PG.text(ctx, 'good', v.X(-0.26), v.Y(0.17), { C, size: 12.5, bold: true, halo: true, align: 'center' }); PG.text(ctx, 'too small', v.X(-3), v.Y(w < 200 ? 0.45 : 0.82), { C, size: 12.5, bold: true, halo: true }); PG.text(ctx, 'too large', v.X(0.72), v.Y(0.82), { C, size: 12.5, bold: true, halo: true, align: 'right' }); },
+            '<b>Nine networks, nine learning rates.</b> Each point is one training run. The good values lie in a wide valley. The last point is off the chart.', 'The final loss for nine learning rates: high, low in the middle, high again']];
+      },
+      tex: 'w\\leftarrow w-\\eta\\,\\frac{\\partial J}{\\partial w}', sym: '\\(w\\) is one weight, \\(J\\) the mean loss of the batch, and \\(\\partial J/\\partial w\\) its gradient. A learning rate that is 10 times larger makes every plain step 10 times longer.',
+      facts: () => [['How to pick', `Try values 3 times apart and keep the largest one whose curve still falls smoothly. Here: ${[0.1, 0.3, 1].map(lr => `${vtr(ends('lr', 1, { lr }))} for η = ${lr}`).join(', ')}.`],
+        ['Flat curve', 'too small, or another problem such as a vanishing gradient (lesson 8)', 'b'], ['Leaping curve', 'too large: divide η by 3', 'b'],
+        ['Other optimizers', 'need other values. For Adam, start with 0.001 to 0.03.'], ['No single best', 'The right value depends on the network, the data and the batch size. Check again when you change them.']],
+      set: open('lr', 1), run: '5×',
+      watch: 'The scenario “Learning rate” is open with a good value. Press “Compare all” to see the three curves together. Then move the learning-rate slider yourself and look for the edge where the curve starts to leap.',
+      ask: ['The loss falls quickly at first, then jumps around the same level. What now?', () => 'Lower the learning rate from here on. The steps were right for the way down and are too long for the bottom of the valley. A schedule (lesson 13) does this for you.'] },
+
+    init: { id: 'init', scn: ['init'], short: 'Initialization', title: 'Starting weights of the right size', color: 'slate',
+      def: '<b>Initialization</b> is the rule for the random weights a network starts with. Good starting weights keep the signal about the same size in every layer.',
+      idea: 'Each layer multiplies the numbers by its weights. If that makes them a little smaller, four layers make them much smaller. The bars show how large the results of each hidden layer are, before any training.',
+      film: () => {
+        const R = [0, 1, 2, 3].map(i => ends('init', i)), s = [1, 2, 3].map(i => signal(V('init', i)));
+        return [[layers(V('init', 1), VC[1]), `<b>Too small.</b> Weights around 0.01. Hidden layer 1 passes on ${N(sci(s[0][0]))}, hidden layer 4 only ${N(sci(s[0][3]))}. The signal is gone.`, 'Bars of almost no length in all four hidden layers'],
+          [layers(V('init', 2), VC[2]), `<b>Xavier.</b> ${N(f(s[1][0]))} in hidden layer 1 and ${N(f(s[1][3]))} in hidden layer 4: the signal arrives.`, 'Bars of similar length in all four hidden layers'],
+          [layers(V('init', 3), VC[3]), `<b>Too large.</b> Weights around 1.5. The results come close to 1, the flat end of tanh, where the slope is almost 0.`, 'Bars that grow toward 1'],
+          [many([[R[0], VC[0], '', 0, 0], [R[1], VC[1], 'zeros, too small', 0.3, 0.97], [R[2], VC[2], 'Xavier', 0.42, 0.25], [R[3], VC[3], 'too large', 0.03, 0.1]], { max: 0.75, yt: [[0, '0'], [0.35, '0.35'], [0.7, '0.7']] }), `<b>Training.</b> With zeros or tiny weights the loss stays at ${vtr(R[1])}. “Too large” still learns here, on a rougher path.`]];
+      },
+      tex: '\\sigma_{\\text{Xavier}}=\\sqrt{\\frac{2}{n_\\text{in}+n_\\text{out}}}\\quad \\sigma_{\\text{He}}=\\sqrt{\\frac{2}{n_\\text{in}}}', sym: `\\(\\sigma\\) is the spread (standard deviation) of the random weights, \\(n_\\text{in}\\) the number of inputs of a neuron and \\(n_\\text{out}\\) the number of neurons in its layer. Between two layers of 8 neurons, Xavier gives ${W(`√(2 / 16) = ${f(Math.sqrt(2 / 16), 3)}`)} and He ${W('√(2 / 8) = 0.5')}. A bar is the mean size of all results in one layer, over the training points.`,
+      facts: () => [['How to pick', '<b>Xavier</b> for tanh and sigmoid, <b>He</b> for ReLU and leaky ReLU. Biases can start at 0.'],
+        ['Why random?', 'Neurons that start with equal weights get equal gradients and stay copies of each other.'], ['Why He is larger', 'ReLU turns about half of the sums into 0. Larger weights make up for it.'],
+        ['Zeros', 'all results are 0, so no weight gets a gradient. Only the bias of the output learns.', 'b']],
+      set: open('init', 1), run: '5×',
+      watch: 'The scenario “Initialization” is open with weights that are too small. Press Play: the loss does not move. Then click “Xavier” in the bar above and press Play again.',
+      ask: ['Why did “too large” still learn here, when the large weights of lesson 9 broke the network?', () => 'Because of the activation. tanh never passes on more than 1, so the results cannot run away. The leaky ReLU of lesson 9 has no upper end, and both the signal and the error grew at every layer.'] },
+
+    norm: { id: 'norm', scn: ['norm'], short: 'Normalization', title: 'Normalization: rescale at every layer', color: 'blue',
+      def: '<b>Layer normalization</b> shifts and scales the sums of a layer, for each point, so that their mean is 0 and their spread about 1. Only then come the activations.',
+      idea: 'Good starting weights fix the size of the signal once. Normalization fixes it at every layer and at every step, whatever the weights do. Here it rescues the starting weights that were too small in lesson 10.',
+      film: () => {
+        const R = [0, 1].map(i => ends('norm', i)), s = [0, 1].map(i => signal(V('norm', i)));
+        return [[layers(V('norm', 0), VC[0]), `<b>Without.</b> The mean result falls from ${N(sci(s[0][0]))} to ${N(sci(s[0][3]))}.`, 'Bars of almost no length in all hidden layers'], [layers(V('norm', 1), VC[1]), `<b>With layer normalization.</b> The same weights, but every layer passes on a healthy signal: ${N(f(s[1][0]))} to ${N(f(Math.max(...s[1])))}.`, 'Bars of similar, healthy length in all hidden layers'],
+          [many([[R[0], VC[0], 'without', 0.4, 0.97], [R[1], VC[1], 'with', 0.5, 0.3]], { max: 0.75, yt: [[0, '0'], [0.35, '0.35'], [0.7, '0.7']] }), `<b>Training.</b> After ${A.scenario('norm').E} epochs of Adam the loss is ${vtr(R[0])} without and ${vtr(R[1])} with it.`]];
+      },
+      tex: 'n_j=\\frac{z_j-\\mu}{\\sqrt{s^2+\\varepsilon}}\\qquad a_j=f(n_j)', sym: '\\(z_j\\) is the sum of neuron \\(j\\). \\(\\mu\\) (mu) is the mean and \\(s^2\\) the variance of all sums in this layer, for this one point. \\(\\varepsilon=0.00001\\) prevents a division by 0. \\(n_j\\) is the new sum, which goes into the activation \\(f\\).',
+      work: () => {
+        const r = run(V('norm', 1), 0), i = r.T.train[0], c = A.forward(r.net, r.X[i]), L = c.ln[1], z = c.z[1], j = K.pickBest(8, j => same((rd(z[j], 5) - rd(L.mean, 5)) / rd(L.sd, 5), L.n[j], 2), j => -Math.abs(L.n[j]));
+        return { ok: j >= 0, alt: 'The eight sums of hidden layer 1 after normalization, to the left and right of 0', intro: 'One training point, hidden layer 1, before training. The picture shows its eight sums after normalization.',
+          draw: (ctx, w, h, C) => K.hbars(ctx, w, h, C, L.n.map((v, q) => ({ name: H(q), v, text: f(v), color: C[q === j ? 'orange' : 'blue'], on: q === j })), { name: 34, num: 40, zero: true }),
+          steps: [`The sum of neuron ${H(j)} is tiny: ${N(`z = ${fx(z[j], 5)}`)}.`, `The mean of all eight sums is ${N(fx(L.mean, 5))}, and the root in the formula is ${N(fx(L.sd, 5))}.`, W(`n = (${fx(z[j], 5)} − ${L.mean < 0 ? `(${fx(L.mean, 5)})` : fx(L.mean, 5)}) / ${fx(L.sd, 5)} = ${f(L.n[j])}`)], so: `Without normalization, tanh gets ${N(fx(z[j], 5))} and passes on almost nothing. With it, tanh gets ${N(f(L.n[j]))}.` };
+      },
+      facts: () => [['Good at', 'keeping deep networks trainable, even with poor starting weights', 'g'], ['Used in', 'transformers, the networks behind chatbots, normalize in every block'],
+        ['Batch normalization', 'the older relative. It uses the mean and spread of each neuron over the batch, not over the layer. The lab leaves it out, because then the points of a batch would affect each other.'],
+        ['In real networks', 'each neuron also learns its own scale and shift afterwards. The lab leaves this out as well.']],
+      set: open('norm', 1), run: '5×',
+      watch: 'The scenario “Normalization” is open with layer normalization on. Press Play, then click “Without” in the bar above and press Play again: the same weights, and the loss stays flat.',
+      ask: ['Do you still need good starting weights?', () => { const a = ends('norm', 0, { init: 'xavier' }), b = ends('norm', 1, { init: 'xavier' }); return `They still help, but less depends on them. With Xavier weights this network reaches ${vtr(a)} without normalization and ${vtr(b)} with it. So in a small network with good weights you can leave it out. In deep ones it is almost always used.`; }] },
+
+    opt: { id: 'opt', scn: ['opt'], short: 'Optimizers', title: 'Four ways to use a gradient', color: 'purple',
+      def: 'An <b>optimizer</b> is the rule that turns gradients into steps. The four in this lab get the same gradients at the start, but they move the weights by very different amounts.',
+      idea: 'The plain step is long where the gradient is large and tiny where it is small. The other three remember earlier gradients and use them to step better.',
+      film: () => {
+        const R = [0, 1, 2, 3].map(i => ends('opt', i, null, WT)), names = ['SGD', 'momentum', 'RMSProp', 'Adam'], n = 60;
+        return [[(ctx, w, h, C) => { const Q = R.map(r => r.path.slice(0, n + 1)), lo = Math.min(...Q.flat()), hi = Math.max(...Q.flat()), v = K.axes(ctx, w, h, C, { x0: 0, x1: n, y0: lo - 0.05, y1: hi + 0.12 * (hi - lo) + 0.05 }, { x: 'steps', y: 'one weight', xt: [[n / 2, String(n / 2)], [n, String(n)]], yt: [[Q[0][0], f(Q[0][0], 1)]] }); Q.forEach((q, i) => K.line(ctx, v, q.map((y, k) => [k, y]), C[VC[i]], 2.6)); },
+          `<b>One weight, first ${n} steps.</b> Blue SGD hardly moves, orange momentum is a little faster. Green RMSProp and purple Adam move far.`, 'The value of one weight under four optimizers'],
+          [many(R.map((r, i) => [r, VC[i], names[i], [0.55, 0.58, 0.03, 0.2][i], [0.8, 0.56, 0.07, 0.16][i], i === 2]), { max: 0.8, yt: [[0, '0'], [0.4, '0.4'], [0.8, '0.8']] }), `<b>Training loss.</b> Same start, same learning rate η = 0.01, ${A.scenario('opt').E} epochs.`, 'Four loss curves'],
+          [map(R[0], { dots: true }), `<b>SGD at the end.</b> Loss ${vtr(R[0])}. The boundary is still nearly straight.`, 'The boundary found by SGD'], [map(R[3], { dots: true }), `<b>Adam at the end.</b> Loss ${vtr(R[3])}. The boundary follows the spirals.`, 'The boundary found by Adam']];
+      },
+      how: (() => {
+        const mv = i => { const r = run(V('opt', i), 1, WT); return N(fx(r.path[1] - r.path[0], i < 2 ? 6 : 3)); }, L = i => vtr(ends('opt', i, null, WT));
+        return [() => `<b>SGD:</b> step = −η · g. First move of this weight: ${mv(0)}. Loss at the end: ${L(0)}.`, () => `<b>Momentum:</b> keeps 0.9 of its last move, like a rolling ball. The first move is the same, ${mv(1)}; later ones add up. Loss: ${L(1)}.`,
+          () => `<b>RMSProp:</b> divides by the recent size of the gradients of this weight. First move: ${mv(2)}. Loss: ${L(2)}.`, () => `<b>Adam:</b> does both, and corrects for the short memory at the start. First move: ${mv(3)}. Loss: ${L(3)}.`];
+      })(),
+      tex: '\\Delta w=-\\eta\\,\\frac{\\hat m}{\\sqrt{\\hat v}+\\epsilon}\\quad\\text{(Adam)}', sym: () => { const r = run(V('opt', 0), 1, WT); return `\\(\\Delta w\\) is the move of the weight. \\(\\hat m\\) is the average of its recent gradients, \\(\\hat v\\) the average of their squares, and \\(\\epsilon\\) a tiny number that prevents a division by 0. The followed weight goes from x₂ to ${H(0)}. Its first gradient is ${N(`g = ${f(r.last.g[1][0][1], 6)}`)}, so SGD moves it by ${W(`0.01 · ${f(-r.last.g[1][0][1], 6)}`)}.`; },
+      facts: () => [['How to pick', 'Start with <b>Adam</b>. SGD with momentum can end as well or better, but it needs a more careful learning rate.'],
+        ['Fair race?', `Not quite: SGD wants a larger η. With η = 0.3 it reaches ${vtr(ends('opt', 0, { lr: 0.3 }))} here, with η = 1 even ${vtr(ends('opt', 0, { lr: 1 }))}. Adam gets ${vtr(ends('opt', 3, null, WT))} without that search.`],
+        ['More', 'The <a href="#play-optimize">Optimizer arena</a> races these methods on surfaces you can see.']],
+      set: open('opt', 0), run: '25×',
+      watch: 'The scenario “Optimizers” is open with SGD. Press “Compare all” in the bar above: four networks train from the same start. Then click a connection in the network to see its last step.',
+      ask: ['In the first step Adam moves almost every weight by about η, whatever its gradient. Why?', () => { const r = run(V('opt', 3), 1, WT); return `In step 1 the average of the gradients is the gradient g itself, and the average of the squares is g². So the fraction is g divided by |g|, which is +1 or −1. The followed weight moves by ${N(f(r.path[1] - r.path[0], 3))} with η = 0.01.`; }] },
+
+    sched: { id: 'sched', scn: ['sched'], short: 'Schedules', title: 'Large steps first, small steps last', color: 'gold',
+      def: 'A <b>schedule</b> changes the learning rate during training: large at the start to get far quickly, small at the end to settle.',
+      idea: 'No single learning rate is right all the time. Here Adam starts with η = 0.1, which is large for it. The network learns to predict a number, the height of a wave over the plane.',
+      film: () => {
+        const E = A.scenario('sched').E, R = [0, 1, 2, 3].map(i => ends('sched', i)), KS = ['none', 'step', 'cosine', 'warmcos'], P1 = i => many([[R[0], VC[0], i ? '' : 'constant', 0.5, 0.75]].concat(i ? [[R[i], VC[i], ['', 'step decay', 'cosine'][i], 0.3, 0.12]] : []), { log: [-3, 0], yt: [[-3, '0.001'], [-2, '0.01'], [-1, '0.1'], [0, '1']] });
+        return [[(ctx, w, h, C) => { const v = K.axes(ctx, w, h, C, { x0: 0, x1: E, y0: 0, y1: 0.112 }, { x: 'epochs', y: 'learning rate η', xt: [[E / 2, String(E / 2)], [E, String(E)]], yt: [[0, '0'], [0.05, '0.05'], [0.1, '0.1']] }); KS.forEach((k, i) => K.line(ctx, v, Array.from({ length: 241 }, (_, q) => [q * E / 240, A.lrAt(k, 0.1, q * E / 240 * 100, E * 100)]), C[VC[i]], 2.6, i === 3 ? [6, 4] : [])); },
+          '<b>Four plans.</b> Blue: constant. Orange: halved five times. Green: cosine. Purple, dashed: a short warm-up, then cosine.', 'The learning rate over 60 epochs for four schedules'],
+          [P1(0), `<b>Constant.</b> On this log scale you see the loss jump until the end: ${vtr(R[0])}.`, 'A loss curve that keeps jumping'], [P1(1), `<b>Step decay.</b> After each halving the curve is calmer. It ends at ${vtr(R[1])}.`, 'Step decay against the constant rate'], [P1(2), `<b>Cosine.</b> It calms down smoothly and ends at ${vtr(R[2])}. With warm-up: ${vtr(R[3])}.`, 'Cosine schedule against the constant rate']];
+      },
+      tex: '\\eta_t=\\eta_{\\min}+\\tfrac12(\\eta-\\eta_{\\min})\\Bigl(1+\\cos\\frac{\\pi t}{T}\\Bigr)', sym: () => `The cosine plan. \\(t\\) is the current step, \\(T\\) the number of steps of the plan, and \\(\\eta_{\\min}\\) the final rate, here 1% of η. Halfway the cosine is 0, so ${W(`η = 0.001 + 0.5 · (0.1 − 0.001) · 1 = ${f(A.lrAt('cosine', 0.1, 500, 1000), 4)}`)}.`,
+      facts: () => [['How to pick', 'Cosine is a good first choice. You only choose the first learning rate and the length.'], ['Warm-up', 'starts with short steps, while the random weights sort themselves out. Large networks often need it; this small one does not.'],
+        ['Is it needed?', `Not always. A well-chosen constant rate does well here too: ${vtr(ends('sched', 0, { lr: 0.01 }))} with η = 0.01. A schedule forgives a start that is too large.`],
+        ['Mind the length', 'When the plan is over, η stays at its final value, and training almost stops.', 'b']],
+      set: open('sched', 2), run: '5×',
+      watch: 'The scenario “Schedules” is open with the cosine plan. The thin gold line in the loss chart is the learning rate. Press “Compare all” to see how each plan calms the curve.',
+      ask: ['What is the difference between a schedule and Adam?', () => 'Adam gives every weight its own step size, from its recent gradients. A schedule changes one number, η, for all weights together, by a plan made before training. They work well together, and most large networks use both.'] },
+
+    under: { id: 'under', scn: ['under'], short: 'Underfitting', title: 'Underfitting: too simple for the job', color: 'blue',
+      def: '<b>Underfitting</b> means that a network is too simple, or trained too little, to learn the pattern. It does badly even on the points it trained on.',
+      idea: 'Three networks try to separate two spirals. Each neuron of the first hidden layer makes one cut, so with few neurons the boundary cannot wind.',
+      film: () => {
+        const R = [0, 1, 2].map(i => ends('under', i)), c = (i, name) => `<b>${name}.</b> Training loss ${vtr(R[i])}, test loss ${N(fx(R[i].loss.test, 3))}. ${pct(R[i].score.test)} of the test points are right.`;
+        return [[map(R[0], { dots: true }), c(0, 'No hidden layer'), 'One straight boundary through two spirals'], [map(R[1], { dots: true }), c(1, 'Two neurons'), 'Still an almost straight boundary'], [map(R[2], { dots: true }), c(2, 'Two layers of 8'), 'A boundary that follows the spirals'],
+          [many([[R[0], VC[0], 'no hidden layer', 0.36, 0.7], [R[1], VC[1], '', 0, 0], [R[2], VC[2], 'two layers of 8', 0.3, 0.1]], { max: 0.8, yt: [[0, '0'], [0.4, '0.4'], [0.8, '0.8']] }), `<b>The training losses.</b> The blue and the orange curve (2 neurons) go flat early, far above 0. That is the sign of underfitting.`]];
+      },
+      facts: () => [['How to tell', 'training loss and test loss are <b>both</b> high, and the curves have gone flat', 'b'],
+        ['Repair', 'more neurons or layers, better input features, less L2 penalty or dropout', 'g'],
+        ['More epochs?', `Only if the curve still falls. Without a hidden layer the loss is ${vtr(run(V('under', 0), 715))} after 50 epochs and ${vtr(ends('under', 0))} after 100.`],
+        ['Better features', `also help. Give the network without a hidden layer sin x₁ and sin x₂ as extra inputs, and its training loss drops to ${vtr(ends('under', 0, { f: 'x1,x2,sin1,sin2' }))}.`]],
+      set: open('under', 0), run: '25×',
+      watch: 'The scenario “Underfitting” is open without a hidden layer. Press Play: both losses go flat and stay high. Then click “Fix: two layers of 8” in the bar above and press Play again.',
+      ask: ['Would more training points help?', () => { const a = ends('under', 0), b = ends('under', 0, { n: 400 }); return `No. With ${a.T.train.length} training points the straight line reaches a training loss of ${N(f(a.loss.train, 3))}. With ${b.T.train.length} points it is ${N(f(b.loss.train, 3))}. A straight line stays a straight line. More data helps against overfitting (lesson 16).`; }] },
+
+    epochs: { id: 'epochs', scn: ['epochs'], short: 'Epochs', title: 'How long should you train?', color: 'teal',
+      def: 'An <b>epoch</b> is one pass over all training points. Too few epochs and the network has not learned enough. Too many and it starts to learn the noise.',
+      idea: 'One network, stopped at three moments. The test loss, on points it never trains on, tells you when to stop.',
+      film: () => {
+        const S = A.scenario('epochs').variants, R = S.map((v, i) => till(V('epochs', i), v.stop)), Z = R[2], c = (i, t) => `<b>After ${S[i].stop} epochs.</b> Training loss ${N(f(R[i].loss.train))}, test loss ${N(f(R[i].loss.test))}. ${t}`;
+        return [[map(R[0], { dots: true }), c(0, 'Both still fall: too early.'), 'A simple boundary, not yet in the right place'], [map(R[1], { dots: true }), c(1, 'About right.'), 'A smooth boundary between the classes'], [map(R[2], { dots: true }), c(2, 'Too long.'), 'A boundary that bends around single points'],
+          [(ctx, w, h, C) => { const e = 100, v = K.axes(ctx, w, h, C, { x0: 0, x1: e * 1.05, y0: 0, y1: 1.05 }, { x: 'epochs', y: 'loss', yt: [[0, '0'], [0.5, '0.5'], [1, '1']], xt: [[50, '50'], [e, String(e)]] }), H_ = Z.hist.filter(q => q.epoch <= e); K.line(ctx, v, H_.map(q => [q.epoch, Math.min(1.05, q.test)]), C.rose, 2.6, [6, 4]); K.line(ctx, v, H_.map(q => [q.epoch, q.train]), C.teal, 2.6); K.seg(ctx, v, [Z.best.epoch, 0], [Z.best.epoch, 1.05], C.ink2, 1.2, [2, 3]); K.ring(ctx, v, [Z.best.epoch, Z.best.test], C, 6); PG.text(ctx, 'test', v.X(46), v.Y(0.74), { C, size: 12.5, bold: true, halo: true, color: C.rose }); PG.text(ctx, 'training', v.X(46), v.Y(0.17), { C, size: 12.5, bold: true, halo: true, color: C.teal }); },
+            `<b>The first 100 epochs.</b> The test loss is lowest at epoch ${Z.best.epoch} (ringed), at ${N(f(Z.best.test))}. After that it rises: time to stop.`, 'The test loss falls, reaches its lowest point and rises again']];
+      },
+      facts: () => { const Z = till(V('epochs', 2), 300), n = Z.T.train.length; return [['Count', `${n} training points in batches of 10: ${W(`${n} / 10 = ${f(n / 10, 1)}`)} steps per epoch. A batch that runs out of points takes the rest from the next epoch.`],
+        ['Early stopping', 'Keep a copy of the network each time the test loss reaches a new low. Stop when there was no new low for a while, and go back to the copy.', 'g'],
+        ['The wait', `is called <b>patience</b>. A curve can rise for an epoch or two and fall again. With a patience of 10 this run would stop at epoch ${Z.best.epoch + 10} and return to epoch ${Z.best.epoch}.`],
+        ['Fair score', 'Stopping by the test loss uses these points to make a choice. For a final score, keep a third set (lesson 16).'],
+        ['In the lab', 'The slider “Early stopping: wait” does all this for you (lesson 17).']]; },
+      set: open('epochs', 1), run: '1×',
+      watch: 'The scenario “Epochs” is open. Press Play: training stops by itself after 15 epochs. Press Play again to go on, and watch the dashed test loss turn.',
+      ask: ['Does every network need the same number of epochs?', () => { const a = till(V('epochs', 2), 300), b = till(V('epochs', 2, { lr: 0.003 }), 300); return `No. It depends on the learning rate, the data and the network. With η = ${A.scenario('epochs').set.lr} the lowest test loss comes at epoch ${a.best.epoch}. With η = 0.003 it comes at epoch ${b.best.epoch}. So watch the curve, not the number.`; }] }
+  };
+
+  MORE.regul = { id: 'regul', scn: ['regul'], short: 'Regularization', title: 'Dropout, early stopping, augmentation', color: 'purple',
+    def: '<b>Regularization</b> is everything that helps a network do well on new points, even if it then fits the training points less exactly.',
+    idea: 'The network of lesson 16 is so large that it learns the noise in its 48 training points. We keep its size, and make that harder or stop before it happens.',
+    film: () => {
+      const E = A.scenario('regul').E, R = [0, 1, 2, 3].map(i => ends('regul', i)), T0 = trainer(V('regul', 3)), i0 = K.pickBest(T0.train.length, k => { const x = T0.cfg.X[T0.train[k]]; return Math.hypot(x[0], x[1]) < 0.5; }, k => k), i = T0.train[Math.max(0, i0)], x = T0.cfg.X[i], Q = Array.from({ length: 40 }, () => T0.jitter(i));
+      return [[many([[R[0], VC[0], 'nothing', 0.52, 0.86], [R[1], VC[1], 'dropout', 0.6, 0.42], [R[2], VC[2], 'early stopping', 0.13, 0.09, true], [R[3], VC[3], 'augmentation', 0.52, 0.16]], { key: 'test', max: 2.1, yt: [[0, '0'], [1, '1'], [2, '2']], more: (ctx, v, C) => { const h = R[2].hist[R[2].hist.length - 1]; K.dots(ctx, v, [[h.epoch, h.test]], C[VC[2]], { r: 5 }); } }), `<b>Test loss over ${E} epochs.</b> Without help it climbs. The green curve ends where early stopping ends the training.`, 'The test loss climbs without help and stays much lower with dropout, early stopping or augmentation'],
+        [(ctx, w, h, C) => { const v = view(w, h); points(ctx, v, R[3], C, { alpha: () => 0.3, only: k => !R[3].isTest[k] }); Q.forEach(q => { if (Math.max(Math.abs(q[0]), Math.abs(q[1])) < 0.98) PG.marker(ctx, v.X(q[0]), v.Y(q[1]), 3.4, T0.cfg.y[i], PG.rgba(C.cls[T0.cfg.y[i]], 0.6), C.surface, 0.8); }); PG.marker(ctx, v.X(x[0]), v.Y(x[1]), 6, T0.cfg.y[i], C.cls[T0.cfg.y[i]], C.ink, 1.6); K.ring(ctx, v, x, C, 11); }, '<b>Augmentation.</b> The ringed training point and its copies from 40 epochs. The network never sees the same place twice.', 'One training point with a cloud of moved copies around it'],
+        [map(R[0], { dots: true }), `<b>Nothing.</b> Training loss ${N(fx(R[0].loss.train, 2))}, test loss ${vte(R[0])}. The boundary bends around single points.`, 'A boundary that bends around single points'],
+        [map(R[3], { dots: true }), `<b>With augmentation.</b> Training loss ${N(fx(R[3].loss.train, 2))}, test loss ${vte(R[3])}. The boundary is smoother and less sure of itself.`, 'A smoother boundary with wide pale zones']];
+    },
+    how: [() => { const r = ends('regul', 1); return `<b>Dropout:</b> in every step, switch each hidden neuron off with probability p = 0.3. No neuron can rely on one other. Test loss ${vte(r)}. The numbers are in lesson 16.`; },
+      () => { const r = ends('regul', 2); return `<b>Early stopping:</b> watch the test loss and go back to the best network. Test loss ${vte(r)}, after only ${r.epoch} epochs of work.`; },
+      () => `<b>Augmentation:</b> change each training point a little every time, and keep its class. Here: move it by about 0.2. Test loss ${vte(ends('regul', 3))}.`,
+      () => `<b>L2 penalty:</b> make large weights cost something (lesson 16). With λ = 0.01 the test loss is ${vte(ends('over', 1))}.`],
+    work: () => {
+      const r = ends('regul', 2), S = r.T.stopped, h = r.hist, b = h[S.best], late = h.filter(q => q.epoch > S.best), low = late.reduce((a, q) => (q.test < a.test ? q : a));
+      return { ok: S.at - S.best === 10 && late.length === 10 && low.test > b.test && fx(low.test, 3) !== fx(b.test, 3) && Math.abs(r.loss.test - b.test) < 1e-12, alt: 'The test loss with its lowest point ringed and the ten epochs of waiting shaded', intro: 'Early stopping with a wait of 10 epochs, as the lab does it:',
+        draw: (ctx, w, hh, C) => { const v = K.axes(ctx, w, hh, C, { x0: 0, x1: S.at + 2, y0: 0.4, y1: 0.75 }, { x: 'epochs', y: 'test loss', yt: [[0.4, '0.4'], [0.6, '0.6']], xt: [[S.best, String(S.best)], [S.at, String(S.at)]] }); ctx.fillStyle = PG.rgba(C.gold, 0.22); ctx.fillRect(v.X(S.best), v.Y(0.75), v.X(S.at) - v.X(S.best), v.Y(0.4) - v.Y(0.75)); K.line(ctx, v, h.map(q => [q.epoch, Math.min(0.75, q.test)]), C.rose, 2.4); K.ring(ctx, v, [b.epoch, b.test], C, 6); PG.text(ctx, 'wait', v.X((S.best + S.at) / 2), v.Y(0.7), { C, size: 12, bold: true, align: 'center', halo: true }); },
+        steps: [`Epoch ${S.best}: the test loss is ${N(fx(b.test, 3))}, lower than ever. Keep a copy of the network.`, `Epochs ${S.best + 1} to ${S.at}: the lowest value is ${N(fx(low.test, 3))}. No new low, 10 times in a row.`, `${W(`${S.best} + 10 = ${S.at}`)}: stop, and take the copy back.`], so: `You get the network of epoch ${S.best}, for the price of ${S.at} epochs instead of ${A.scenario('regul').E}.` };
+    },
+    facts: () => { const a = ends('regul', 3, { au: 0.6 }), n = ends('regul', 3); return [['How to pick', 'Early stopping only needs some held-out points, so use it almost always. Then add augmentation if you know changes that keep the class, and dropout or L2 if a gap remains.'],
+      ['For pictures', 'flip, crop, rotate a little, change the brightness: a cat stays a cat', 'g'], ['Wrong changes', 'must be avoided: a 6 turned upside down is a 9', 'b'],
+      ['Too much', `is underfitting (lesson 14). Moved by 0.6 instead of 0.2, the training loss rises from ${N(fx(n.loss.train, 2))} to ${N(fx(a.loss.train, 2))}, and the test loss from ${vte(n)} to ${vte(a)}.`, 'b']]; },
+    set: open('regul', 0), run: '5×',
+    watch: 'The scenario “Regularization” is open without any help. Press “Compare all” in the bar above. Then click “Augmentation” and press Play: the faint small marks are the moved copies.',
+    ask: ['Should you move the test points too?', () => 'No. The test points stand for the real points the network will meet later, so they stay as they are. Dropout is also switched off when the network is tested. Regularization belongs to training only.'] };
+
   /* ---------- the lessons ---------- */
   const FIRST = { h: '4-4' }, FSTEPS = 300;   // the lab's settings on a first visit
   const T = {
@@ -265,6 +462,7 @@
     lead: 'No notes needed. The networks in the pictures are trained by the lab’s own code, and every button opens the same network in the lab above.',
     lab: s => {
       const layers = s.h === 'none' ? 0 : String(s.h || '').split('-').length;
+      const own = !s.mx && (+s.es || +s.au ? 'regul' : s.nm === 'layer' ? 'norm' : s.sd && s.sd !== 'none' ? 'sched' : s.init === 'zeros' || s.init === 'small' ? 'init' : s.opt === 'momentum' || s.opt === 'rmsprop' ? 'opt' : s.bs === 'all' || +s.bs === 1 ? 'batch' : ''); if (own) return own;   // a setting with a lesson of its own
       return s.mx === 'detective' ? 'forward' : s.mx === 'story' ? 'backprop' : +s.l2 || +s.drop || s.d === 'overlap' ? 'overfit' : s.init === 'large' && layers >= 4 || +s.cl ? 'explode' : layers >= 4 ? 'vanish' : s.d === 'spiral' || s.d === 'xor' ? 'choose' : String(s.h) === '3' && s.opt === 'sgd' ? 'train' : s.d === 'circles' && String(s.h) === '4-4' ? 'start' : 'train';
     },
     lessons: [
@@ -289,7 +487,7 @@
       { id: 'neuron', short: 'One neuron', title: 'One neuron: add up, then bend', color: 'blue', choose: 'the <b>activation function</b> of the hidden neurons',
         def: 'A <b>neuron</b> multiplies each input by a weight, adds the products and a <b>bias</b>, and sends the sum through a curve, its <b>activation function</b>. The bias is one more number that the neuron learns.',
         idea: 'The network here has three hidden neurons. We open the first one. It reads only x₁ and x₂, so its sum is zero along a straight line. That makes <b>one cut</b> through the plane: positive on one side, negative on the other.',
-        sym: () => '', pick: () => 'Start with ReLU or tanh. ReLU suits deep networks, because its slope is 1 for every positive sum (lesson 6).',
+        sym: () => '', pick: () => 'Start with ReLU or tanh. ReLU suits deep networks, because its slope is 1 for every positive sum (lesson 8).',
         good: 'one straight cut: this side or that side', bad: 'anything curved, if it reads only x₁ and x₂: that takes several neurons together',
         how: () => 0,
         set: set(BASE),
@@ -300,7 +498,7 @@
         def: 'The <b>forward pass</b> runs one point through the network, layer by layer, from the input to the answer. The <b>loss</b> then says with one number how bad the answer is.',
         idea: 'Every layer works with the results of the layer before it. Here the answer is <b>p(B)</b>, the probability that the point belongs to class B. Above ½ the network says B, otherwise A.',
         sym: '\\(a^{(l)}\\) holds the results of layer \\(l\\), and \\(a^{(0)}\\) is the input. \\(W^{(l)}\\) is the table of weights into layer \\(l\\), \\(b^{(l)}\\) its biases, and \\(f\\) the activation. \\(\\hat y\\) is the answer. The true class \\(y\\) is 0 for A and 1 for B. \\(\\log\\) is the natural logarithm, and this loss is called <b>cross-entropy</b>.',
-        facts: () => [['You choose', 'the number of <b>layers</b> and <b>neurons</b> (lesson 9), and the <b>input features</b>'], ['Input features', 'Besides x₁ and x₂ you can feed in ready-made curves such as x₁², x₁x₂ or sin x₁. Then the hidden layers have less to build.'],
+        facts: () => [['You choose', 'the number of <b>layers</b> and <b>neurons</b> (lesson 18), and the <b>input features</b>'], ['Input features', 'Besides x₁ and x₂ you can feed in ready-made curves such as x₁², x₁x₂ or sin x₁. Then the hidden layers have less to build.'],
           ['Predict a number', 'Choose <b>Regress</b> under Task. The output is then the sum z itself, and the loss is half the squared error, ½(ŷ − y)². The tiles show R²: 1 is a perfect fit.']],
         set: set(with_(BASE, { mx: 'detective' })),
         watch: 'The panel shows the same calculation, box by box, for the point under the diamond ◆. Here a line shows weight times incoming result: orange adds, blue subtracts. Drag ◆ to another place.',
@@ -311,7 +509,7 @@
         idea: 'The error starts at the output and travels <b>back</b> through the same weights. Each step multiplies by one simple factor. That is the <b>chain rule</b> of calculus.',
         sym: '\\(\\delta\\) (delta) is the <b>error signal</b> of a neuron: how the loss changes with its sum \\(z\\). \\(f\'\\) is the slope of the activation, \\(\\odot\\) multiplies entry by entry, and \\(\\top\\) turns the table of weights around, because we walk back. \\(\\partial L/\\partial w\\) means how much \\(L\\) changes per small change of \\(w\\). \\(w_{ji}\\) is the weight from neuron \\(i\\) to neuron \\(j\\).',
         facts: () => { const u = A.sgdOne(P().net, P().x, P().y, BASE.lr); return [['Reading a gradient', 'Positive: a larger weight makes the loss worse, so the weight should go down. Negative: it should go up. Near 0: moving this weight a little changes almost nothing.'],
-          ['Good at', 'all gradients at once, exactly, for about the work of a few forward passes', 'g'], ['Struggles with', 'many layers with small slopes: the signal can fade away (lesson 6)', 'b'],
+          ['Good at', 'all gradients at once, exactly, for about the work of a few forward passes', 'g'], ['Struggles with', 'many layers with small slopes: the signal can fade away (lesson 8)', 'b'],
           ['One step', `Move every weight and every bias by −0.3 times its gradient (0.3 is the learning rate η of lesson 5). For this point p(B) falls from ${N(f(u.before.yhat, 3))} to ${N(f(u.after.yhat, 3))}, and the loss from ${N(f(u.before.loss, 3))} to ${N(f(u.after.loss, 3))}.`]]; },
         set: set(with_(BASE, { mx: 'story' })),
         watch: 'Press Replay in the panel. The network runs forward, then the rose error signals travel back. The last step moves all weights and biases once, on a copy: compare p(B) before and after.',
@@ -327,7 +525,9 @@
           ['Batch size', 'Small batches: quick, noisy steps. “all”: one smooth step per epoch.']],
         set: set(BASE), run: '1×',
         watch: 'The loss hardly moves at first, then falls, and the boundary closes. “step” in the Run row counts the updates. Click a line in the network to see its gradient and its last step.',
-        ask: ['Why not use all points for every step?', () => `You can: choose “all” and press Reset. With dropout (lesson 8) off, every step then uses each of the ${start().T.train.length} training points once, but it costs more than 10 times the work. A batch of 10 gives a rough gradient, and the network takes many more steps in the same time.`] },
+        ask: ['Why not use all points for every step?', () => `You can: choose “all” and press Reset. With dropout (lesson 16) off, every step then uses each of the ${start().T.train.length} training points once, but it costs more than 10 times the work. A batch of 10 gives a rough gradient, and the network takes many more steps in the same time.`] },
+
+      MORE.batch, MORE.lr,   // 6, 7
 
       { id: 'vanish', scn: ['vanish'], short: 'Vanishing gradients', title: 'When the gradient vanishes', color: 'orange',
         def: 'A <b>vanishing gradient</b> is an error signal that shrinks at every layer on its way back, until the first layers receive almost nothing and stop learning.',
@@ -335,15 +535,15 @@
         sym: '\\(\\sigma(z)\\) is the sigmoid, a curve from 0 to 1. \\(l\\) counts the layers. \\(\\sigma^2_{\\text{weights}}\\) is the variance (squared spread) of the random starting weights, and \\(n_\\text{in}\\) the number of inputs of a neuron. In steps 3 and 4 a bar is the average size of the gradients in one layer, for the first batch; 5.8e−5 means 0.000058. The bars share one <b>log scale</b>: each time a gradient is 10 times smaller, its bar loses the same length.',
         facts: () => { const Z = run(with_(DEEP, { act: 'tanh', init: 'zeros' }), 1).last.layerAbs; return [['You choose', 'the <b>activation</b> and the <b>initialization</b>, the rule for the random starting weights'],
           ['How to pick', '<b>He</b> for ReLU and leaky ReLU, <b>Xavier</b> for tanh. They keep the signal about the same size from layer to layer. Xavier is also the usual start for sigmoid, but there the small slope still shrinks the signal, as you see here.'],
-          ['Zeros', `Without dropout (lesson 8), all neurons of a layer stay twins. With tanh, W¹ to W⁵ all get a gradient of ${Z.slice(1).every(v => v === 0) ? 'exactly 0' : 'almost 0'}.`, 'b'],
-          ['Too small or large', 'Small random: the signal fades. Large random: tanh and sigmoid work on their flat ends, and with other activations the gradients can <b>explode</b> (lesson 7).', 'b']]; },
-        set: set(DEEP), run: '1×',
-        watch: 'Look at the gradient bars at the bottom right: W¹ is far below W⁵, and the loss settles near 0.69. For the numbers of the lesson, press Reset and Step once. Then set Activation to ReLU and Initialization to He, and press Play.',
+          ['Zeros', `Without dropout (lesson 16), all neurons of a layer stay twins. With tanh, W¹ to W⁵ all get a gradient of ${Z.slice(1).every(v => v === 0) ? 'exactly 0' : 'almost 0'}.`, 'b'],
+          ['Too small or large', 'Small random: the signal fades. Large random: tanh and sigmoid work on their flat ends, and with other activations the gradients can <b>explode</b> (lesson 9).', 'b']]; },
+        set: open('vanish', 0), run: '1×',
+        watch: 'Look at the gradient bars at the bottom right: W¹ is far below W⁵, and the loss settles near 0.69. For the numbers of the lesson, press Reset and Step once. Then click “Fix: ReLU and He” in the bar above and press Play.',
         ask: ['Does a better optimizer help?', () => { const a = run(with_(DEEP, { opt: 'adam', lr: 0.03 }), 250), b = run(with_(DEEP, { opt: 'adam', lr: 0.03 }), STEPS), c = run(with_(DEEP, { opt: 'adam', lr: 0.03, init: 'small' }), STEPS); return `Often. Adam scales up tiny gradients. With η = 0.03 this sigmoid network has a loss of ${N(f(a.loss.train))} after 250 steps and ${b.loss.train < 0.01 ? 'less than ' + N('0.01') : N(f(b.loss.train))} after ${int(STEPS)}. It is no cure for everything: with small random starting weights it still has ${N(f(c.loss.train))} after ${int(STEPS)} steps. Good starting weights and ReLU repair the cause.`; }] },
 
       { id: 'explode', scn: ['explode'], short: 'Exploding gradients', title: 'When the gradient explodes', color: 'rose',
         def: 'An <b>exploding gradient</b> is an error signal that grows from layer to layer on its way back, until one step throws the weights so far away that the network breaks.',
-        idea: 'The opposite of lesson 6. Here: four hidden layers of 8 <b>leaky ReLU</b> neurons that learn to predict a number, with starting weights about three times too large.',
+        idea: 'The opposite of lesson 8. Here: four hidden layers of 8 <b>leaky ReLU</b> neurons that learn to predict a number, with starting weights about three times too large.',
         sym: '\\(l\\) counts the layers, and \\(\\eta\\) is the learning rate. In step 2 the error \\(\\delta\\) of one layer turns into the error of the layer before it. \\(g\\) stands for all gradients of the network in one long list. \\(\\lVert g\\rVert\\) is its length: square every number, add, take the root. \\(c\\) is the limit you choose. 10¹² means a 1 with 12 zeros.',
         facts: () => { const t = o => f(run(with_(BOOM, o), BSTEPS).loss.train, 3); return [['You choose', 'the <b>initialization</b>, and the limit <b>c</b> under “Clip gradients at length”'],
           ['How to pick c', `Look at the usual length in the Inspector (click the gradient bars) and set c a little above it. Training loss here after ${int(BSTEPS)} steps: ${[1, 5, 20].map(cl => `${N(t({ cl }))} for c = ${cl}`).join(', ')}.`],
@@ -353,6 +553,8 @@
         watch: 'The scenario “Exploding gradients” is open. For the numbers of the lesson, press Reset, then Step, one step at a time. Then click “Fix: clip gradients” or “Fix: He weights” in the bar above and press Play.',
         ask: ['Is it enough to lower the learning rate?', () => { const s = lr => run(with_(BOOM, { lr }), BSTEPS), a = s(0.01), b = s(0.001); return `Smaller steps can keep the network alive, but the cause stays. With η = 0.01 it ${a.T.diverged ? `still breaks, after ${a.T.iter} steps` : `ends at a loss of ${N(f(a.loss.train, 3))}`}. With η = 0.001 it ${b.T.diverged ? `breaks as well, after ${b.T.iter} steps` : `survives, and the loss after ${int(BSTEPS)} steps is ${N(f(b.loss.train, 3))}`}. With He weights and the larger η = 0.03 the loss is ${N(f(run(with_(BOOM, { init: 'he' }), BSTEPS).loss.train, 3))}.`; }] },
 
+      MORE.init, MORE.norm, MORE.opt, MORE.sched, MORE.under, MORE.epochs,   // 10 to 15
+
       { id: 'overfit', scn: ['over'], short: 'Overfitting', title: 'Overfitting, and how to stop it', color: 'green',
         def: '<b>Overfitting</b> means that a network learns the training points by heart, noise included, and gets worse on new points.',
         idea: 'What counts is the loss on points the network has never seen. Three remedies: stop earlier, keep the weights small (<b>L2</b>), or switch off neurons at random (<b>dropout</b>).',
@@ -360,9 +562,11 @@
         facts: () => { const t = l2 => f(run(with_(OVER, l2 ? { l2 } : {}), OSTEPS).loss.test); return [['You choose', '<b>λ</b> and the <b>dropout rate p</b>; also fewer neurons or fewer steps'],
           ['How to pick λ', `Try values 3 to 10 times apart and compare the loss on the held-out points. Here it is ${N(t(0))} without a penalty, ${N(t(0.003))} for λ = 0.003, ${N(t(0.01))} for 0.01, and ${N(t(0.1))} for 0.1, which is so strong that it shrinks all weights to almost 0.`],
           ['Good sign', 'training and test loss stay close together', 'g'], ['Bad sign', 'the dashed test curve turns up while the solid one falls', 'b'], ['More data', 'helps too: noise is harder to learn by heart']]; },
-        set: set(OVER), run: '5×',
-        watch: `The dashed test loss turns up while the training loss falls. After about ${int(OSTEPS)} steps press Pause. Then set L2 penalty λ to 0.01, press Reset and Play again.`,
+        set: open('over', 0), run: '5×',
+        watch: `The dashed test loss turns up while the training loss falls. After about ${int(OSTEPS)} steps press Pause. Then click “Fix: L2 penalty” in the bar above and press Play again.`,
         ask: ['If you pick λ by the test loss, is that loss still a fair score?', () => 'Not quite. You chose the value that happened to suit these points, so the score is a little too good. In real work you use three sets: one to train, one to choose settings (the validation set), and a test set that you open once, at the end. The lab has only two, to keep it simple.'] },
+
+      MORE.regul,   // 17
 
       { id: 'choose', short: 'Choose a network', title: 'How large should the network be?', color: 'gold',
         def: '<b>Choosing a network</b> means finding the smallest one that does well on held-out points. Too small, and it cannot bend enough. Too large, and it is slower and overfits more easily.',
@@ -381,9 +585,9 @@
         own: '<b>On your own data:</b> press “Your data…” to load a table with two classes. Start with one hidden layer of 4 to 8 neurons and Adam with η = 0.01 or 0.03. Train a network without a hidden layer as well. If the large one is not clearly better on the held-out points, keep the small one. For a fair final score, keep some rows out of the lab and test on them once.',
         set: set({ d: 'spiral', h: '8-8', seed: 9, ws: 3 }), run: '5×',
         watch: `Two layers of 8 neurons on the spirals. The first hidden layer makes straight cuts, the second already has curves. After about ${int(STEPS)} steps, press “− layer” and train again.`,
-        ask: ['Is a larger network always better?', () => { const s = h => pct(size('blobs', h).score.test), a = run(OVER, OSTEPS), b = run(with_(OVER, { h: '2' }), OSTEPS); return `No. On the two blobs a single straight line is enough: ${s('none')} without a hidden layer, ${s('8-8')} with two. On the overlapping points of lesson 8, one hidden layer of 2 neurons ends with a test loss of ${N(f(b.loss.test))}, and the large network with ${N(f(a.loss.test))}.`; }] }
+        ask: ['Is a larger network always better?', () => { const s = h => pct(size('blobs', h).score.test), a = run(OVER, OSTEPS), b = run(with_(OVER, { h: '2' }), OSTEPS); return `No. On the two blobs a single straight line is enough: ${s('none')} without a hidden layer, ${s('8-8')} with two. On the overlapping points of lesson 16, one hidden layer of 2 neurons ends with a test loss of ${N(f(b.loss.test))}, and the large network with ${N(f(a.loss.test))}.`; }] }
     ],
-    words: [['activation', 'the number a neuron passes on, after its curve; also short for the curve itself'], ['accuracy', 'the share of points that get the right class'], ['Adam', 'adaptive moment estimation, an optimizer that gives every weight its own step size'], ['backward', 'from the output to the input: the direction of the error signals'], ['batch (minibatch)', 'the few training points used for one step'], ['bias', 'a number added to the weighted sum; it shifts the cut of a neuron'], ['classify', 'answer with a class, A or B'], ['clipping', 'shortening a gradient that is longer than a chosen limit; its direction stays'], ['convergence', 'the loss has stopped falling, so training can end'], ['dead neuron', 'a ReLU neuron that puts out 0 everywhere and no longer learns'], ['decision boundary', 'the line where p(B) is ½ and the answer changes'], ['depth and width', 'the number of layers, and the number of neurons in a layer'], ['epoch', 'one pass over all training points'], ['exploding gradient', 'an error signal that grows from layer to layer on its way back'], ['features', 'the numbers that go into the network; x₁² or sin x₁ are features made from x₁'], ['full batch', 'every step uses all training points'], ['gradient', 'how fast the loss changes when a weight grows'], ['held out', 'kept away from training, to test with'], ['hidden layer', 'a layer between input and output'], ['h¹₂', 'hidden layer 1, neuron 2'], ['initialization', 'the rule for the random starting weights'], ['layer normalization', 'shifting and scaling the sums of a layer to mean 0 and variance 1, for every point'], ['leaky ReLU', 'like ReLU, but negative sums keep a slope of 0.01'], ['NaN', 'not a number: what the computer shows when a result is too large to write or has no meaning'], ['New random weights', 'a button that starts again from other starting weights, on the same points'], ['New sample', 'a button that draws other points from the same shape'], ['noise', 'random shifts added to the made-up points'], ['optimizer', 'the rule that turns gradients into steps'], ['output sum', 'the sum z of the last neuron: the bias plus one part (weight × activation) per neuron before it'], ['parameters', 'all weights and biases together'], ['pinned', 'chosen by a click, and kept until the next one'], ['principal components', 'new axes that squeeze many columns into two; for your own tables'], ['R²', 'coefficient of determination: 1 is a perfect fit, 0 is no better than the mean'], ['regress', 'answer with a number'], ['RMSProp', 'root mean square propagation, an optimizer that divides each step by the recent size of the gradient'], ['saturated', 'on the flat end of tanh or sigmoid, where the slope is almost 0'], ['schedule', 'a plan that changes the learning rate during training'], ['seed', 'the number that fixes the random draws, so that a run can be repeated'], ['share of all |parts|', 'how much of the output sum one part makes up, signs ignored'], ['sin x₁', 'in this lab: sin(πx₁)'], ['Step through', 'a button that walks one point forward and the error back, one layer at a time'], ['target', 'the true answer y'], ['Xavier (Glorot), He (Kaiming)', 'two rules for the size of the starting weights, named after their authors'], ['◆', 'the place that the panel explains; drag it on the plane']]
+    words: [['activation', 'the number a neuron passes on, after its curve; also short for the curve itself'], ['accuracy', 'the share of points that get the right class'], ['Adam', 'adaptive moment estimation, an optimizer that gives every weight its own step size'], ['backward', 'from the output to the input: the direction of the error signals'], ['batch (minibatch)', 'the few training points used for one step'], ['augmentation', 'extra training examples made by small changes that keep the class'], ['batch size', 'the number of points in a batch'], ['bias', 'a number added to the weighted sum; it shifts the cut of a neuron'], ['classify', 'answer with a class, A or B'], ['clipping', 'shortening a gradient that is longer than a chosen limit; its direction stays'], ['convergence', 'the loss has stopped falling, so training can end'], ['dead neuron', 'a ReLU neuron that puts out 0 everywhere and no longer learns'], ['decision boundary', 'the line where p(B) is ½ and the answer changes'], ['depth and width', 'the number of layers, and the number of neurons in a layer'], ['epoch', 'one pass over all training points'], ['exploding gradient', 'an error signal that grows from layer to layer on its way back'], ['features', 'the numbers that go into the network; x₁² or sin x₁ are features made from x₁'], ['full batch', 'every step uses all training points'], ['gradient', 'how fast the loss changes when a weight grows'], ['held out', 'kept away from training, to test with'], ['hidden layer', 'a layer between input and output'], ['h¹₂', 'hidden layer 1, neuron 2'], ['initialization', 'the rule for the random starting weights'], ['layer normalization', 'shifting and scaling the sums of a layer to mean 0 and variance 1, for every point'], ['leaky ReLU', 'like ReLU, but negative sums keep a slope of 0.01'], ['NaN', 'not a number: what the computer shows when a result is too large to write or has no meaning'], ['New random weights', 'a button that starts again from other starting weights, on the same points'], ['New sample', 'a button that draws other points from the same shape'], ['noise', 'random shifts added to the made-up points'], ['optimizer', 'the rule that turns gradients into steps'], ['output sum', 'the sum z of the last neuron: the bias plus one part (weight × activation) per neuron before it'], ['parameters', 'all weights and biases together'], ['patience', 'how many epochs you wait for a new lowest test loss before you stop'], ['pinned', 'chosen by a click, and kept until the next one'], ['principal components', 'new axes that squeeze many columns into two; for your own tables'], ['R²', 'coefficient of determination: 1 is a perfect fit, 0 is no better than the mean'], ['regress', 'answer with a number'], ['RMSProp', 'root mean square propagation, an optimizer that divides each step by the recent size of the gradient'], ['saturated', 'on the flat end of tanh or sigmoid, where the slope is almost 0'], ['schedule', 'a plan that changes the learning rate during training'], ['seed', 'the number that fixes the random draws, so that a run can be repeated'], ['share of all |parts|', 'how much of the output sum one part makes up, signs ignored'], ['sin x₁', 'in this lab: sin(πx₁)'], ['Step through', 'a button that walks one point forward and the error back, one layer at a time'], ['target', 'the true answer y'], ['underfitting', 'a network that is too simple, or trained too little, to learn the pattern'], ['warm-up', 'a few short steps at the start of training, before the full learning rate'], ['Xavier (Glorot), He (Kaiming)', 'two rules for the size of the starting weights, named after their authors'], ['◆', 'the place that the panel explains; drag it on the plane']]
   };
 
   // the five activation functions, for one positive and one negative sum
@@ -400,7 +604,9 @@
     W_(DEEP, 0), W_(DEEP, 1), W_(DEEPOK, 1), W_(DEEP, STEPS), W_(DEEPOK, STEPS), W_(with_(DEEP, { act: 'tanh', init: 'zeros' }), 1), W_(with_(DEEP, { opt: 'adam', lr: 0.03 }), 250), W_(with_(DEEP, { opt: 'adam', lr: 0.03 }), STEPS), W_(with_(DEEP, { opt: 'adam', lr: 0.03, init: 'small' }), STEPS),
     W_(BOOM, 0), W_(BOOM, 1), W_(BOOM, 6), W_(with_(BOOM, { lr: 0.01 }), BSTEPS), W_(with_(BOOM, { lr: 0.001 }), BSTEPS), W_(with_(BOOM, { init: 'he' }), BSTEPS), W_(with_(BOOM, { nm: 'layer' }), BSTEPS), W_(with_(BOOM, { cl: 1 }), BSTEPS), W_(with_(BOOM, { cl: 5 }), BSTEPS), W_(with_(BOOM, { cl: 20 }), BSTEPS),
     W_(OVER, OSTEPS), W_(with_(OVER, { drop: 0.3 }), OSTEPS), W_(with_(OVER, { h: '2' }), OSTEPS)]
+    // the lessons of the scenarios: every version, then the pictures and texts, which find these runs already made
+    .concat(['batch', 'lr', 'init', 'norm', 'opt', 'sched', 'under', 'regul'].flatMap(k => A.scenario(k).variants.map((_, i) => () => ends(k, i, null, k === 'opt' ? WT : undefined))), [4, 15, 300].map((e, i) => () => till(V('epochs', i), e)), Object.keys(MORE).flatMap(k => ['film', 'facts', 'work', 'sym'].filter(q => typeof MORE[k][q] === 'function').map(q => () => MORE[k][q]())))
     .concat([0.003, 0.01, 0.1].map(l2 => W_(with_(OVER, { l2 }), OSTEPS)), SHAPES.flatMap(([d]) => SIZES.map(([h]) => () => size(d, h))), Object.keys(STEP).map(k => () => STEP[k]()));
-  T._check = { run, P, STEP, COUNT, size, set, BASE, DEEP, DEEPOK, OVER, BOOM, nudged };   // for the tests
+  T._check = { MORE, V, ends, till, signal, run, P, STEP, COUNT, size, set, BASE, DEEP, DEEPOK, OVER, BOOM, nudged };   // for the tests
   (window.PG_TUT = window.PG_TUT || {}).neural = T;
 })();
