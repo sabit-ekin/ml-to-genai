@@ -565,7 +565,7 @@
 
     { slug: 'language', ready: true, topic: 'language', title: 'Tokens and decoding lab',
       tagline: 'Build a tokenizer, train a small model and generate text five ways.',
-      blurb: 'Watch byte-pair encoding build a vocabulary merge by merge, train a small n-gram model on a text, then generate with greedy, beam search, temperature, top-k and top-p. Click a token to see the distribution it came from. Three modes take one decoding step apart: a block diagram from logits to the sampled token, a step-by-step replay, and a game where you guess the next token.',
+      blurb: 'Watch byte-pair encoding build a vocabulary merge by merge, train a small n-gram model on a text, then generate with greedy, beam search, temperature, top-k and top-p. Click a token to see the distribution it came from. Nine ready-made scenarios compare two to four versions side by side, from letters or words to loops, temperature and cutting the tail. Three modes take one decoding step apart: a block diagram from logits to the sampled token, a step-by-step replay, and a game where you guess the next token.',
       methods: ['byte-pair encoding', 'n-gram language model', 'greedy decoding', 'beam search', 'temperature', 'top-k', 'top-p (nucleus)', 'min-p', 'repetition penalty'],
       notes: ['11.1', '11.9'],
       thumb: TH.language() },

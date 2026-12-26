@@ -11,6 +11,8 @@
                  the top tokens at every stage and the kept tokens laid end to end (their q add up to 1);
      Storyteller the same diagram lit one stage at a time while the text is written token by token;
      Guess first the student picks the next token from five candidates before the diagram is shown; a score is kept.
+   Scenarios (bar above the lab, link parameters sn and sv): nine ready-made comparisons from language-algo.js; the Inspector
+   shows the versions side by side while nothing is selected. A typed prompt or sentence never goes into the link.
    No panel scrolls inside: long texts are paged (‹ ›) and long tables show what fits with "+ n more".
    Every number comes from the objects in language-algo.js (tested in tools/play_tests/test_language.py). */
 (function () {
@@ -34,6 +36,10 @@
   const SEQ_G = ['ctx', 'model', 'pen', 'token'];
   const STAGE = { ctx: 'Context', model: 'Model', pen: 'Repetition penalty', temp: 'Temperature', topk: 'Top-k', topp: 'Top-p', minp: 'Min-p', renorm: 'Renormalize', sample: 'Inverse CDF', token: 'Next token' };
   const KROWS = 8, NOPT = 5;   // rows of the step table; choices in Guess first
+  const SENT = 'The White Rabbit hurried down the rabbit-hole.';
+  // a link may carry these ready-made texts only: what a student types stays on the page and is never written into a link
+  const SETS = A.SCENARIOS.flatMap(s => s.variants.map((_, i) => A.scenarioSet(s, i)));
+  const READY = { p: new Set(A.CORPORA.map(c => c.prompt).concat(SETS.map(o => o.p))), s: new Set([SENT].concat(SETS.map(o => o.s))) };
 
   function injectStyle() {
     if (document.getElementById('language-style')) return;
@@ -41,7 +47,7 @@
     const soft = ['blue', 'teal', 'orange', 'purple', 'gold', 'green', 'rose'];
     s.textContent = `
 .pg-stage.lg-tok{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,.8fr) 4.4em;grid-template-areas:"text pairs" "chart vocab" "own own"}
-.pg-stage.lg-lm{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-rows:minmax(0,.95fr) minmax(0,1fr);grid-template-areas:"held held" "bars curve"}
+.pg-stage.lg-lm{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-rows:minmax(0,.62fr) minmax(0,1.38fr);grid-template-areas:"held held" "bars curve"}
 .pg-stage.lg-dec{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,.8fr) minmax(0,1.2fr);grid-template-areas:"a b" "view view"}
 .lg-pn{position:relative;min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:8px;overflow:hidden}
 .lg-pn.lg-ab{border-left:4px solid var(--abc)}
@@ -50,7 +56,7 @@
 .lg-pn.lg-ab .lg-pi{margin-left:auto}
 .lg-ph{display:flex;justify-content:space-between;gap:.6em;align-items:baseline;padding:.32em .6em;border-bottom:1px solid var(--line);font:700 .72em var(--ui);letter-spacing:.03em;color:var(--ink-2);white-space:nowrap;overflow:hidden}
 .lg-ph .lg-pi{font-weight:600;overflow:hidden;text-overflow:ellipsis}
-.lg-ph .lg-pt{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.lg-ph .lg-pt{flex:none}.lg-ab .lg-ph .lg-pt{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .lg-pb{flex:1;min-height:0;overflow:hidden;position:relative;padding:.45em .6em}
 .lg-txt{font:500 .84em/1.9 var(--mono);white-space:pre-wrap;word-break:break-word;color:var(--ink)}
 .lg-clip{overflow:hidden}.lg-clip>.lg-txt{position:relative}
@@ -100,12 +106,17 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
 .lg-msg{color:var(--warn)}
 .lg-ib .pg-ieq{font-size:.92em}
 .lg-ib table{margin:.3em 0 .6em}
+.lg-cmp{border:1px solid var(--line);border-left:4px solid var(--c);border-radius:7px;padding:.4em .55em .45em;margin:0 0 .5em}.lg-cmp.on{background:color-mix(in srgb,var(--c) 10%,var(--surface));border-color:var(--c)}.lg-cmp>b{display:block;font:600 .92em var(--ui);margin-bottom:.2em}
+.lg-cmp .lg-vb{margin-top:0}.lg-cmp .lg-chip{font-size:.8em}.lg-chip.lg-unk{background:color-mix(in srgb,var(--p-rose) 45%,var(--surface));border:1.5px dashed var(--p-rose);font-weight:700}
+.lg-cl{display:grid;grid-template-columns:8.2em minmax(0,1fr) 4.4em;gap:.4em;align-items:center;font-size:.84em;line-height:1.5}.lg-cl span{white-space:nowrap}.lg-cl i{display:block;height:.75em;border-radius:3px;background:linear-gradient(90deg,var(--k) var(--w),var(--sunk) 0)}.lg-cl em{font:600 .95em var(--mono);text-align:right;white-space:nowrap}.lg-cl i[style^="--w:0.0%"]{background:none}.lg-vb+.lg-cl{margin-top:.35em}
+.lg-cx{font:500 .82em/1.45 var(--mono);overflow-wrap:anywhere;margin-bottom:.25em}.lg-cx b{color:var(--ink-2);font-weight:500;font-style:italic}.lg-cx mark{background:color-mix(in srgb,var(--p-rose) 34%,transparent);color:inherit;border-radius:3px}
+.lg-kp{display:flex;align-items:flex-end;gap:1px;height:2.6em;border-bottom:1px solid var(--ink-2)}.lg-kp i{flex:1;background:var(--k);border-radius:2px 2px 0 0}
 .lg-leg{display:inline-flex;gap:.15em;align-items:center}
 .lg-leg i{display:inline-block;width:1.1em;height:.75em;border-radius:2px}
 @media (max-width:760px){
-.pg-stage.lg-tok{grid-template-columns:minmax(0,1fr);grid-template-rows:19em 15em 14em 13em 7em;grid-template-areas:"text" "pairs" "chart" "vocab" "own"}
-.pg-stage.lg-lm{grid-template-columns:minmax(0,1fr);grid-template-rows:17em 15em 13em;grid-template-areas:"held" "bars" "curve"}
-.pg-stage.lg-dec{grid-template-columns:minmax(0,1fr);grid-template-rows:11em 11em 20em;grid-template-areas:"a" "b" "view"}
+.pg-stage.lg-tok{grid-template-columns:minmax(0,1fr);grid-template-rows:19em 15em 16em 13em 7em;grid-template-areas:"text" "pairs" "chart" "vocab" "own"}
+.pg-stage.lg-lm{grid-template-columns:minmax(0,1fr);grid-template-rows:15em 18em 18em;grid-template-areas:"held" "bars" "curve"}
+.pg-stage.lg-dec{grid-template-columns:minmax(0,1fr);grid-template-rows:11em 11em 22em;grid-template-areas:"a" "b" "view"}
 .pg-stage.lg-tok .pg-cv,.pg-stage.lg-lm .pg-cv,.pg-stage.lg-dec .pg-cv{min-height:0}
 .pg-stage.lg-mx{grid-template-rows:9.6em auto}
 .lg-ptbl{font-size:.74em}
@@ -116,14 +127,17 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
 
   PG.register('language', function (body, api) {
     injectStyle();
-    const P = api.params;
-    const num = (v, d, lo, hi) => { const x = +v; return v == null || v === '' || !isFinite(x) ? d : Math.max(lo, Math.min(hi, x)); };
+    // a scenario in the link: its settings, then what the link changes on top
+    const S0 = api.params.sn ? A.scenario(api.params.sn) : null, v0 = S0 ? Math.max(0, S0.variants.findIndex(v => v.key === api.params.sv)) : -1;
+    const P = S0 ? Object.assign(A.scenarioSet(S0, v0), api.params) : api.params;
+    const num =(v, d, lo, hi) => { const x = +v; return v == null || v === '' || !isFinite(x) ? d : Math.max(lo, Math.min(hi, x)); };
     const readSide = s => { const o = {}, pre = s.toLowerCase(); for (const key of Object.keys(DEF[s])) { const v = P[pre + key]; o[key] = key === 'm' ? (METH[v] ? v : DEF[s].m) : num(v, DEF[s][key], RANGE[key][0], RANGE[key][1]); } o.b = Math.round(o.b); o.k = Math.round(o.k); return o; };
     const st = {
       part: PARTS.some(p => p[0] === P.part) ? P.part : 'tok',
       corpus: A.CORPORA.some(c => c.id === P.c) ? P.c : 'alice',
       j: P.j != null && P.j !== '' ? Math.round(num(P.j, 100, 0, 400)) : null,
-      sent: typeof P.s === 'string' ? P.s.slice(0, 160) : 'The White Rabbit hurried down the rabbit-hole.',
+      scn: S0 ? S0.key : null, sv: v0,
+      sent: typeof P.s === 'string' ? P.s.slice(0, 160) : SENT,
       unit: P.u === 'bpe' ? 'bpe' : 'char', n: Math.round(num(P.n, 4, 1, 4)), sm: P.sm === 'addk' ? 'addk' : 'abs', k: num(P.k, 0.1, 0.001, 5), d: num(P.d, 0.75, 0.05, 0.95),
       prompt: typeof P.p === 'string' ? P.p.slice(0, 120) : null, len: Math.round(num(P.len, 60, 5, 120)), seed: Math.round(num(P.seed, 1, 1, 999999)),
       dec: { A: readSide('A'), B: readSide('B') }, edit: P.e === 'B' ? 'B' : 'A',
@@ -259,24 +273,114 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
       const o = cur();
       PG.ui.abHead(gSet, st.edit, 'Setting ' + st.edit, abCol(st.edit));
       segMeth.set(o.m, true); sB.set(o.b, true); sT.set(o.t, true); sTK.set(o.k, true); sTP.set(o.p, true); sMP.set(o.mp, true); sR.set(o.r, true);
-      sB.el.hidden = o.m !== 'beam';
-      [sT, sTK, sTP, sMP].forEach(s => (s.el.hidden = o.m !== 'sample'));
-      sR.el.hidden = o.m === 'beam';
-      decNote.textContent = methodNote();
+      const show = m => { sB.el.hidden = m !== 'beam'; [sT, sTK, sTP, sMP].forEach(s => (s.el.hidden = m !== 'sample')); sR.el.hidden = m === 'beam'; decNote.textContent = methodNote({ m }); };
+      // versions with other methods have fewer or more controls: the card keeps the height of the tallest one, so that nothing below it jumps
+      gSet.style.minHeight = '';
+      const ms = curS() && curS().set.part !== 'tok' ? [...new Set(curS().variants.map((_, i) => A.scenarioSet(curS(), i).bm))] : [];
+      if (ms.length > 1 && gSet.offsetParent) { const H = Math.max(...ms.map(m => { show(m); return gSet.offsetHeight; })); gSet.style.minHeight = H + 'px'; }
+      show(o.m);
     }
-    function methodNote() {
-      const o = cur();
+    function methodNote(o) {
       return o.m === 'greedy' ? 'Greedy takes the most likely token at every step (after the repetition penalty). Temperature and the filters do not matter.'
         : o.m === 'beam' ? 'Beam search keeps the best few partial texts by their total log probability, then returns the best one. It uses no random numbers.'
           : 'Sampling draws each token with the uniform number of its step, after the penalty, the temperature and the filters.';
     }
     function save() {
-      const o = { part: mixOn() ? st.part0 || 'dec' : st.part, c: st.corpus === 'own' ? '' : st.corpus, j: st.j, s: st.sent, u: st.unit, n: st.n, sm: st.sm, len: st.len, seed: st.seed, e: st.edit };
+      matchScen();
+      const base = curS() ? A.scenarioSet(curS(), Math.max(0, st.sv)) : null;   // with a scenario, the link holds what differs from it
+      const o = { part: partNow(), c: st.corpus === 'own' ? '' : st.corpus, j: st.j, u: st.unit, n: st.n, sm: st.sm, len: st.len, seed: st.seed, e: st.edit };
+      if (base) { o.sn = st.scn; o.sv = (curS().variants[st.sv] || curS().variants[0]).key; }
       if (mixOn()) o.mx = st.mx;
       if (st.sm === 'addk') o.k = st.k; else o.d = st.d;
-      if (st.prompt != null && st.prompt !== defPrompt()) o.p = st.prompt;
-      for (const s of ['A', 'B']) for (const [key, v] of Object.entries(st.dec[s])) if (v !== DEF[s][key]) o[s.toLowerCase() + key] = v;
+      if (READY.s.has(st.sent) && st.sent !== (base ? base.s : SENT)) o.s = st.sent;
+      if (st.prompt != null && READY.p.has(st.prompt) && st.prompt !== (base ? base.p : defPrompt())) o.p = st.prompt;
+      for (const s of ['A', 'B']) for (const [key, v] of Object.entries(st.dec[s])) if (v !== (base ? base[s.toLowerCase() + key] : DEF[s][key])) o[s.toLowerCase() + key] = v;
       api.save(o);
+      paintScen();
+    }
+
+    /* ---------- scenarios (their settings, claims and results: language-algo.js) ---------- */
+    let scBar = null; const scRes = new Map();
+    const curS = () => (st.scn ? A.scenario(st.scn) : null), partNow = () => (mixOn() ? st.part0 || 'dec' : st.part);
+    function curSet() {
+      const o = { part: partNow(), c: st.corpus, j: st.j, s: st.sent, u: st.unit, n: st.n, sm: st.sm, k: st.k, d: st.d, p: st.prompt == null ? defPrompt() : st.prompt, len: st.len, seed: st.seed };
+      for (const s of ['A', 'B']) for (const [key, v] of Object.entries(st.dec[s])) o[s.toLowerCase() + key] = v;
+      return o;
+    }
+    // does a setting change anything here? (the beam width only for beam search, k only with add-k …)
+    const counts = (o, k) => (k === 'k' ? o.sm === 'addk' : k === 'd' ? o.sm === 'abs' : k === 'bb' ? o.bm === 'beam' : k === 'br' ? o.bm !== 'beam' : ['bt', 'bk', 'bp', 'bmp'].includes(k) ? o.bm === 'sample' : true);
+    // which version do the settings match now? Another text, or a text of the reader's own, ends the scenario
+    function matchScen() {
+      const s = curS(); if (!s) return;
+      const now = curSet(), ok = i => { const o = A.scenarioSet(s, i); return o.part === now.part && s.keys.every(k => !counts(o, k) || o[k] === now[k]); };
+      if (s.data.some(k => A.scenarioSet(s, 0)[k] !== now[k]) || (s.key === 'words' && !s.variants.some((_, i) => A.scenarioSet(s, i).s === now.s))) { st.scn = null; st.sv = -1; return; }
+      if (st.sv < 0 || !ok(st.sv)) st.sv = s.variants.findIndex((_, i) => ok(i));
+    }
+    // the numbers of version i: its own settings, and for everything it does not compare the settings of the lab now
+    function scResult(s, i) {
+      const o = A.scenarioSet(s, i), now = curSet();
+      for (const k of Object.keys(now)) if (k !== 'part' && k !== 'c' && !s.keys.includes(k)) o[k] = now[k];
+      const key = s.key + JSON.stringify(o);
+      if (!scRes.has(key)) { scRes.set(key, A.scenarioResult(s, o)); cap(scRes, 40); }
+      return scRes.get(key);
+    }
+    const pc0 = p => (p > 0 && p < 0.01 ? '<1' : p > 0.99 && p < 1 ? '>99' : Math.round(100 * p)) + '%', keeps = r => (r.lo === r.hi ? String(r.lo) : `${r.lo} to ${r.hi}`), neg = v => v.toFixed(3).replace('-', '−');
+    function scSmall(s, i) {
+      const r = scResult(s, i);
+      return s.res === 'tokens' ? `${r.tokens} tokens` : s.res === 'cut' ? (r.unknown ? `${r.ids.length}, ${r.unknown} unknown` : `${r.ids.length} tokens`) : s.res === 'pp' ? `perplexity ${r.held.toFixed(r.held < 100 ? 1 : 0)}`
+        : s.res === 'score' ? 'score ' + neg(r.score) : s.res === 'loop' ? pc0(r.share) + ' repeated' : s.res === 'kept' ? 'keeps ' + keeps(r) : pc0(r.share) + ' real';
+    }
+    function paintScen() { const s = curS(); if (!scBar) return; scBar.paint(); if (s) scBar.results(i => scSmall(s, i)); }
+    function buildScen() {
+      scBar = PG.scenarios(L.stage.parentNode, {
+        list: A.SCENARIOS, state: () => ({ key: st.scn, v: st.sv }), pick: applyScen, leave: () => { st.scn = null; st.sv = -1; save(); insp.refresh(); draw(); },
+        compare: () => '',   // every version is computed at once: there is nothing to wait for
+        free: ['Every setting is yours, and you can bring your own text. Or pick a scenario: it sets up a text and the settings for one idea, with two to four versions to compare.', 'Changing a setting later never breaks anything: click the scenario again to get it back.'],
+        changed: 'You changed a setting. Compare with the versions above, or click one to go back to it.'
+      });
+    }
+    // the step the picture opens on: in “Look ahead” the third one, where greedy and beam search part
+    const scSel = key => ({ s: 'B', t: key === 'search' ? 2 : key === 'memory' ? 1 : 0 });
+    function applyScen(key, vi) {
+      const s = A.scenario(key); if (!s) return;
+      const o = A.scenarioSet(s, vi), same = st.scn === key, put = k => !same || s.keys.includes(k);   // what is not part of the comparison stays as the reader set it
+      stopAll();
+      if (mixOn() && o.part !== 'dec') { st.scn = null; setMix('classic'); }   // the other tabs explain decoding only
+      const built = partNow() === o.part, text = st.corpus !== o.c;
+      if (mixOn()) st.part0 = 'dec'; else st.part = o.part;
+      const F1 = { j: 'j', s: 'sent', u: 'unit', n: 'n', sm: 'sm', k: 'k', d: 'd', p: 'prompt', len: 'len', seed: 'seed' };
+      for (const k of Object.keys(F1)) if (put(k)) st[F1[k]] = o[k];
+      for (const sd of ['A', 'B']) for (const k of Object.keys(DEF[sd])) if (put(sd.toLowerCase() + k)) st.dec[sd][k] = o[sd.toLowerCase() + k];
+      if (!same) { st.edit = 'B'; st.sel = scSel(key); }
+      if (mixOn()) { st.edit = st.dec.B.m === 'beam' ? 'A' : 'B'; resetPlay(); }   // beam search has no single step to take apart
+      Object.assign(st, { corpus: o.c, scn: key, sv: vi, shown: st.len });
+      if (text) retrain();
+      gen = null; st.lmPos = key === 'unseen' ? A.unseenPos(o) : null;
+      insp.hover(null); if (insp.pinned) insp.pin(null);   // the Inspector compares the versions
+      segPart.set(st.part, true); selText.set(st.corpus, true); ownBox.hidden = true; sJ.set(st.j, true); sentIn.input.value = st.sent;
+      segUnit.set(st.unit, true); sN.set(st.n, true); segSm.set(st.sm, true); sK.set(st.k, true); sD.set(st.d, true);
+      promptIn.input.value = st.prompt == null ? defPrompt() : st.prompt; sLen.set(st.len, true); segEdit.set(st.edit, true);
+      if (built) renderStage(); else buildStage();
+      syncRail(); save(); insp.refresh();
+    }
+    // the versions side by side, in the Inspector while nothing is selected
+    function scenCard() {
+      const s = curS(), RS = s.variants.map((_, i) => scResult(s, i)), o0 = A.scenarioSet(s, 0), vars = i => PG.SCN_COL[i];
+      const line = (t, p, c, note) => `<div class="lg-cl"><span>${t}</span><i style="--w:${(100 * Math.max(0, Math.min(1, p))).toFixed(1)}%;--k:var(--p-${c})"></i><em>${note}</em></div>`;
+      const text = (parts, cls) => `<div class="lg-cx">${cls || ''}${parts}…</div>`, start = `<b>${esc(A.normalize(o0.p).slice(-11))}</b>`;
+      const inner = (r, i) => {
+        if (s.res === 'tokens') return `<div class="lg-vb">${r.first.map(t => chip(t)).join('')}</div>` + line('text', r.tokens / r.chars, vars(i), r.tokens) + line('token list', r.vocab / r.chars, 'slate', r.vocab);
+        if (s.res === 'cut') return `<div class="lg-vb">${r.ids.map(t => (t >= 0 ? chip(t) : `<span class="lg-chip lg-unk">${esc(bpe.tok(t))}</span>`)).join('')}</div>`;
+        if (s.res === 'pp') { const top = Math.max(...RS.map(x => x.held)); return line('hidden text', r.held / top, vars(i), r.held.toFixed(1)) + line('text it has read', r.train / top, 'slate', r.train.toFixed(1)) + (r.tok != null ? line(`chance of ${chipL(r.tok)} after ${chipL(r.ctx)}`, 0, 'gold', r.p < 0.001 ? r.p.toFixed(5) : r.p.toFixed(3)) : ''); }
+        const cut = list => { const m = 26; return list.length > m ? list.slice(0, m) : list; };
+        if (s.res === 'loop') return text(start + cut(r.ids).map((t, j) => (r.marks[j] ? `<mark>${esc(ltok(t))}</mark>` : esc(ltok(t)))).join('')) + line('repeated', r.share, vars(i), pc0(r.share));
+        if (s.res === 'score') return text(start + esc(r.text));
+        if (s.res === 'kept') return `<div class="lg-kp" style="--k:var(--p-${vars(i)})" role="img" aria-label="Tokens kept at each step: ${r.kept.join(', ')}">${r.kept.map(k => `<i style="height:${(100 * Math.max(0.03, k / 90)).toFixed(0)}%"></i>`).join('')}</div>` + line('kept per step', 0, 'slate', keeps(r));
+        let n = 0; return text(start + r.words.filter(w => (n += w.text.length) < 95).map(w => (w.word && !w.ok ? `<mark>${esc(w.text)}</mark>` : esc(w.text))).join('')) + line('real words', r.share, vars(i), pc0(r.share));
+      };
+      const foot = { tokens: 'The first seven words, and the length of the whole text and of the list of tokens (both against the number of letters).', cut: 'Red: a sign that the tokenizer has never seen.', pp: 'Perplexity: as unsure as a fair choice among this many tokens. Lower is better.', score: 'The sum of the logarithms of the probabilities.', loop: 'Marked: a token that ends a run of four tokens which came before. The bar counts the whole text.', kept: 'One bar for each token written: how many tokens were left to choose from.', real: 'Marked: not a word of the rhymes. The bar counts the whole text.' }[s.res];
+      return { kicker: 'Scenario · the versions side by side', color: PG.col()[s.color], title: esc(s.name), foot,
+        body: s.variants.map((v, i) => `<div class="lg-cmp${i === st.sv ? ' on' : ''}" style="--c:var(--p-${vars(i)})"><b>${esc(v.name)}</b>${inner(RS[i], i)}</div>`).join('') };
     }
 
     /* ---------- text, BPE and the model (cached, rebuilt lazily) ---------- */
@@ -438,8 +542,8 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
         return;
       }
       if (st.part === 'tok') {
-        V.text = panel('text', 'The text, cut into tokens', { paged: true });
-        V.pairs = panel('pairs', 'Most frequent adjacent pairs');
+        V.text = panel('text', 'Text in tokens', { paged: true });
+        V.pairs = panel('pairs', 'Pairs');
         V.chart = cvs('chart', 'Chart of the number of tokens in the text as merges are learned, for characters, words and BPE', '');
         V.vocab = panel('vocab', 'Vocabulary');
         V.own = panel('own', 'Your sentence');
@@ -456,7 +560,7 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
         }));
         V.chart.el.addEventListener('keydown', e => { const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (d) { e.preventDefault(); stopAll(); setJ(st.j + d * (e.shiftKey ? 10 : 1)); } });
       } else if (st.part === 'lm') {
-        V.held = panel('held', 'Held-out text, colored by surprisal', { paged: true });
+        V.held = panel('held', 'Hidden (held-out) text', { paged: true });
         V.bars = cvs('bars', 'Bar chart of the next-token distribution after the selected context', '');
         V.curve = cvs('curve', 'Perplexity on the training and held-out text for n = 1 to 4', '');
         tokenEvents(V.held.body, '.lg-t', el => ({ kind: 'ho', id: +el.dataset.i }), sel => { st.lmPos = sel.id; drawBars(); markContext(); }, () => { drawBars(); markContext(); });
@@ -518,7 +622,7 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
     const chipL = (t, extra) => `<span class="lg-chip c${(t >= 0 ? t : 0) % 7}"${extra || ''}>${esc(vis(ltok(t)))}</span>`;
     function renderPairs() {
       const tab = bpe.pairsAt(st.j), done = st.j >= bpe.merges.length, mx = tab.length ? tab[0].n : 1;
-      V.pairs.info.textContent = done ? (tab.length && tab[0].n >= 2 ? 'stopped at the merge limit' : 'no pair occurs twice: training stopped') : `merge ${st.j + 1} joins the top pair`;
+      V.pairs.info.textContent = done ? (tab.length && tab[0].n >= 2 ? 'stopped at the merge limit' : 'no pair occurs twice') : `merge ${st.j + 1}: the top pair`;
       V.pairs.body.innerHTML = tab.length ? `<table class="lg-tbl"><tr><th>#</th><th>pair</th><th>new token</th><th style="text-align:right">count</th></tr>${tab.map((p, r) => `<tr class="${r === 0 && !done ? 'top' : ''}" data-a="${p.a}" data-b="${p.b}"><td>${r + 1}</td><td>${chip(p.a)} + ${chip(p.b)}</td><td><span class="lg-chip">${esc(vis(bpe.tok(p.a) + bpe.tok(p.b)))}</span></td><td class="n"><i class="bar" style="width:${(3 * p.n / mx).toFixed(2)}em"></i>${p.n}</td></tr>`).join('')}</table>` : '<p class="pg-note">Every word is a single token: there are no pairs left.</p>';
       const rs = [...V.pairs.body.querySelectorAll('tr[data-a]')];
       clipItems(V.pairs.body, rs, n => moreRow(rs[0], 4, `+ ${n} more of the top ${rs.length} pairs`));
@@ -526,20 +630,20 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
     function renderVocab() {
       const Vs = bpe.vsize[st.j], rows = [], lo = Math.max(0, st.j - 40);   // the panel never holds more than 40 rows
       for (let m = st.j - 1; m >= lo; m--) { const g = bpe.merges[m]; rows.push(`<tr data-m="${m}"><td class="n">${g.id}</td><td>${chip(g.a)} + ${chip(g.b)} → ${chip(g.id)}</td><td class="n">${g.n}</td></tr>`); }
-      V.vocab.info.textContent = `${Vs} tokens = ${bpe.base.length} characters + ${Vs - bpe.base.length} merged`;
+      V.vocab.info.textContent = `${Vs} = ${bpe.base.length} characters + ${Vs - bpe.base.length} merges`;
       V.vocab.body.innerHTML = `<p class="lg-vbh">${bpe.base.length} base characters (ids 0 to ${bpe.base.length - 1})</p><div class="lg-vb lg-vb2" aria-label="Base characters">${bpe.base.map((c, i) => chip(i, ` title="id ${i}"`)).join('')}</div>`
         + (rows.length ? `<table class="lg-tbl"><tr><th style="text-align:right">id</th><th>merge (newest first)</th><th style="text-align:right">count</th></tr>${rows.join('')}</table>` : '<p class="pg-note">No merges yet: the vocabulary is just the characters.</p>');
       const vb = V.vocab.body.querySelector('.lg-vb');
       clipItems(vb, [...vb.children], n => moreChip(vb, `+ ${n}`));
       const rs = [...V.vocab.body.querySelectorAll('tr[data-m]')];
-      clipItems(V.vocab.body, rs, n => { const k = n + lo; moreRow(rs[0], 3, `+ ${k} earlier merge${k === 1 ? '' : 's'}: drag "Merges learned" back to see ${k === 1 ? 'it' : 'them'}`); });
+      clipItems(V.vocab.body, rs, n => { const k = n + lo; moreRow(rs[0], 3, `+ ${k} earlier merge${k === 1 ? '' : 's'}`); });
     }
     function ownEnc() { return A.encode(bpe, st.sent, st.j, true); }
     function renderOwn() {
       if (V.part !== 'tok') return;
       const e = ownEnc();
       V.own.info.textContent = e.ids.length ? `${e.ids.length} tokens for ${e.normalized.length} characters${e.unknown ? ` · ${e.unknown} unknown character${e.unknown > 1 ? 's' : ''}` : ''} · click to see each merge applied` : 'type a sentence in the rail';
-      V.own.body.innerHTML = `<div class="lg-own">${e.ids.map(t => t >= 0 ? chip(t, ` title="id ${t}"`) : `<span class="lg-chip lg-msg" title="not in the vocabulary">${esc(bpe.tok(t))}?</span>`).join('')}</div>`;
+      V.own.body.innerHTML = `<div class="lg-own">${e.ids.map(t => t >= 0 ? chip(t, ` title="id ${t}"`) : `<span class="lg-chip lg-unk" title="not in the vocabulary">${esc(bpe.tok(t))}?</span>`).join('')}</div>`;
       const ow = V.own.body.firstChild;
       clipItems(V.own.body, [...ow.children], n => moreChip(ow, `+ ${n} more: click to see all`));
     }
@@ -568,6 +672,10 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
       if (V.part === 'lm' && V.held && (a.kind === 'ho')) { const e = V.held.body.querySelector(`.lg-t[data-i="${a.id}"]`); e && e.classList.add('hl'); }
       if (V.part === 'dec' && a.kind === 'gtok') { const pn = a.s === 'A' ? V.a : V.b, e = pn && pn.body.querySelector(`.lg-t[data-t="${a.t}"]`); e && e.classList.add('hl'); }
     }
+    // round tick values from 0 up to max, about n of them
+    function ticks(max, n) { const r = max / n, p = Math.pow(10, Math.floor(Math.log10(r))), s = [1, 2, 5, 10].map(q => q * p).find(q => q >= r) || 10 * p, out = []; for (let v = 0; v <= max * 1.0001; v += s) out.push(+v.toPrecision(6)); return out; }
+    const barBox = (ctx, x, y, w, h, r) => { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); };
+    const pc = (p, whole) => (p > 0 && p < 0.0005 ? '<0.1' : (100 * p).toFixed(p >= 0.0995 || whole ? 0 : 1)) + '%';
     // the chart of token counts against merges
     let chartBox = null;
     function chartJ(p) { if (!chartBox) return null; const { x0, x1, Mx } = chartBox; if (p.x < x0 - 8 || p.x > x1 + 8) return null; return Math.max(0, Math.min(Mx, Math.round((p.x - x0) / (x1 - x0) * Mx))); }
@@ -575,25 +683,28 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
       if (V.part !== 'tok' || !V.chart.visible()) return;
       const C = PG.col(), { ctx, w, h } = V.chart.fit(), Mx = Math.max(1, bpe.merges.length);
       ctx.fillStyle = C.surface; ctx.fillRect(0, 0, w, h);
-      const x0 = 46, x1 = w - 44, y0 = 24, y1 = h - 26, top = bpe.nChars * 1.06, vtop = Math.max(bpe.vsize[bpe.vsize.length - 1], bpe.base.length) * 1.15;
+      const x0 = 46, x1 = w - 42, y0 = 26, y1 = h - 28, top = bpe.nChars * 1.12, vtop = Math.max(bpe.vsize[bpe.vsize.length - 1], bpe.base.length) * 1.15;
       chartBox = { x0, x1, Mx };
       const X = j => x0 + (x1 - x0) * j / Mx, Y = v => y1 - (y1 - y0) * v / top, YV = v => y1 - (y1 - y0) * v / vtop;
-      ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0, y1); ctx.lineTo(x1, y1); ctx.lineTo(x1, y0); ctx.stroke();
-      for (let i = 0; i <= 4; i++) { const v = top * i / 4.24; PG.text(ctx, String(Math.round(v)), x0 - 4, Y(v), { C, size: 10, align: 'right', color: C.ink2 }); const vv = vtop * i / 4.6; PG.text(ctx, String(Math.round(vv)), x1 + 4, YV(vv), { C, size: 10, color: C.purple }); }
-      PG.text(ctx, '0', x0, y1 + 10, { C, size: 10, align: 'center', color: C.ink2 }); PG.text(ctx, `${Mx} merges`, x1, y1 + 10, { C, size: 10, align: 'right', color: C.ink2 });
-      const hline = (v, col, lab) => { ctx.strokeStyle = col; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(x0, Y(v)); ctx.lineTo(x1, Y(v)); ctx.stroke(); ctx.setLineDash([]); PG.text(ctx, lab, x0 + 6, Y(v) - 7, { C, size: 10.5, color: col, halo: true, bold: true }); };
-      hline(bpe.nChars, C.slate, `character level: ${bpe.nChars} tokens`);
-      hline(bpe.nChunks, C.orange, `word level: ${bpe.nChunks} tokens (${bpe.nWordTypes}-word vocabulary)`);
-      ctx.beginPath(); bpe.tokensAt.forEach((v, j) => (j ? ctx.lineTo(X(j), Y(v)) : ctx.moveTo(X(j), Y(v)))); ctx.strokeStyle = C.blue; ctx.lineWidth = 2.4; ctx.stroke();
-      ctx.beginPath(); bpe.vsize.forEach((v, j) => (j ? ctx.lineTo(X(j), YV(v)) : ctx.moveTo(X(j), YV(v)))); ctx.strokeStyle = C.purple; ctx.lineWidth = 1.8; ctx.stroke();
+      for (const v of ticks(top, 4)) { ctx.strokeStyle = PG.rgba(C.line, 0.7); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0, Y(v)); ctx.lineTo(x1, Y(v)); ctx.stroke(); PG.text(ctx, String(v), x0 - 5, Y(v), { C, size: 11, align: 'right', color: C.ink2 }); }
+      for (const v of ticks(vtop, 4)) PG.text(ctx, String(v), x1 + 5, YV(v), { C, size: 11, color: C.purple });
+      ctx.strokeStyle = C.ink2; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0, y1); ctx.lineTo(x1, y1); ctx.lineTo(x1, y0); ctx.stroke();
+      const jt = ticks(Mx, 4); jt.forEach((v, i) => PG.text(ctx, i === jt.length - 1 ? `${v} merges` : String(v), X(v), y1 + 13, { C, size: 11, align: i === jt.length - 1 && X(v) > x1 - 30 ? 'right' : 'center', color: C.ink2 }));
+      const hline = (v, col, lab, below) => { ctx.strokeStyle = col; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(x0, Y(v)); ctx.lineTo(x1, Y(v)); ctx.stroke(); ctx.setLineDash([]); PG.text(ctx, lab, x1 - 6, Y(v) + (below ? 11 : -9), { C, size: 11, color: col, halo: true, bold: true, align: 'right' }); };
+      hline(bpe.nChars, C.slate, `all letters: ${bpe.nChars} tokens`);
+      hline(bpe.nChunks, C.orange, `whole words: ${bpe.nChunks} tokens, list of ${bpe.nWordTypes}`, true);
+      ctx.beginPath(); bpe.tokensAt.forEach((v, j) => (j ? ctx.lineTo(X(j), Y(v)) : ctx.moveTo(X(j), Y(v)))); ctx.strokeStyle = C.blue; ctx.lineWidth = 3; ctx.stroke();
+      ctx.setLineDash([8, 4]); ctx.beginPath(); bpe.vsize.forEach((v, j) => (j ? ctx.lineTo(X(j), YV(v)) : ctx.moveTo(X(j), YV(v)))); ctx.strokeStyle = C.purple; ctx.lineWidth = 2.2; ctx.stroke(); ctx.setLineDash([]);
+      // the other versions of the scenario stay visible as dots in their own colors
+      if (st.scn === 'pieces') curS().variants.forEach((_, i) => { const j = A.scenarioSet(curS(), i).j; if (j !== st.j && j <= Mx) PG.marker(ctx, X(j), Y(bpe.tokensAt[j]), 5, 0, C[PG.SCN_COL[i]], C.surface, 1.5); });
       const a = insp.active(), hj = a && a.kind === 'chart' ? a.id : null;
       for (const [j, strong] of [[st.j, true], [hj, false]]) {
         if (j == null) continue;
         ctx.strokeStyle = strong ? C.ink : PG.rgba(C.ink, 0.35); ctx.lineWidth = strong ? 1.4 : 1; ctx.beginPath(); ctx.moveTo(X(j), y0); ctx.lineTo(X(j), y1); ctx.stroke();
         if (strong) { PG.marker(ctx, X(j), Y(bpe.tokensAt[j]), 4.5, 0, C.blue, C.surface, 1.5); PG.marker(ctx, X(j), YV(bpe.vsize[j]), 4, 1, C.purple, C.surface, 1.5); }
       }
-      PG.text(ctx, `BPE tokens: ${bpe.tokensAt[st.j]}`, x0 + 6, 12, { C, size: 11, bold: true, color: C.blue });
-      PG.text(ctx, `vocabulary: ${bpe.vsize[st.j]} (right axis)`, x1, 12, { C, size: 11, bold: true, color: C.purple, align: 'right' });
+      PG.text(ctx, `● text: ${bpe.tokensAt[st.j]} tokens`, 10, 13, { C, size: 12, bold: true, color: C.blue });
+      PG.text(ctx, `■ token list: ${bpe.vsize[st.j]}`, w - 8, 13, { C, size: 12, bold: true, color: C.purple, align: 'right' });
     }
 
     /* ---------- (b) language model views ---------- */
@@ -610,7 +721,7 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
       V.held.body.innerHTML = `<div class="lg-clip"><div class="lg-txt">${out.join('') || '<span class="pg-note">The text is too short to hold out a part.</span>'}</div></div>`;
       fitPage(V.held, V.held.body.querySelector('.lg-t.sel'));   // the page that holds the selected token
       const sw = [0, 1, 2, 3, 4, 5].map(k => `<i class="lg-t h${k}" style="cursor:default"></i>`).join('');
-      V.held.info.innerHTML = `${cs.seq.length - cs.split} tokens the model never saw · <span class="lg-leg">0 ${sw} 8+ bits</span>`;
+      V.held.info.innerHTML = `${cs.seq.length - cs.split} tokens · surprise <span class="lg-leg">0 ${sw} 8+ bits</span>`;
       markContext(); applyHL();
     }
     function markContext() {
@@ -630,31 +741,37 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
       if (V.part !== 'lm' || !V.bars.visible()) return;
       const C = PG.col(), { ctx, w, h } = V.bars.fit(), d = nextDist(), ord = A.rank(d.p);
       ctx.fillStyle = C.surface; ctx.fillRect(0, 0, w, h);
-      const nb = Math.max(6, Math.min(18, Math.floor((w - 60) / 30)));
+      const nb = Math.max(5, Math.min(12, Math.floor((w - 60) / 42)));
       let show = ord.slice(0, nb); const inTop = show.includes(d.actual);
       if (!inTop) show = show.slice(0, nb - 1).concat([d.actual]);
       const rest = 1 - show.reduce((s, i) => s + d.p[i], 0);
-      const x0 = 34, x1 = w - 10, y0 = 40, y1 = h - 40, slot = (x1 - x0) / (show.length + 1), mx = Math.max(...show.map(i => d.p[i]), rest, 0.05);
+      const x0 = 42, x1 = w - 10, y0 = 84, y1 = h - 46, slot = (x1 - x0) / (show.length + (inTop ? 0 : 0.3)), mx = Math.max(...show.map(i => d.p[i]), 0.14);   // never magnified more than that, so that flat bars look flat
       const Y = v => y1 - (y1 - y0) * v / mx;
-      ctx.strokeStyle = C.line; ctx.beginPath(); ctx.moveTo(x0, y1); ctx.lineTo(x1, y1); ctx.stroke();
-      for (const v of [mx / 2, mx]) { PG.text(ctx, v.toFixed(2), x0 - 4, Y(v), { C, size: 9.5, align: 'right', color: C.ink2 }); ctx.strokeStyle = PG.rgba(C.line, 0.6); ctx.beginPath(); ctx.moveTo(x0, Y(v)); ctx.lineTo(x1, Y(v)); ctx.stroke(); }
+      for (const v of ticks(mx, 3)) { PG.text(ctx, pc(v, mx > 0.05), x0 - 5, Y(v), { C, size: 11, align: 'right', color: C.ink2 }); ctx.strokeStyle = v ? PG.rgba(C.line, 0.7) : C.ink2; ctx.beginPath(); ctx.moveTo(x0, Y(v)); ctx.lineTo(x1, Y(v)); ctx.stroke(); }
       const a = insp.active(), hw = a && a.kind === 'cand' ? a.id : null;
       barRects = [];
       show.forEach((i, r) => {
         const x = x0 + r * slot + slot * 0.15, bw = slot * 0.7, act = i === d.actual, gap = !inTop && r === show.length - 1 ? slot * 0.3 : 0;
         const col = act ? C.teal : C.blue;
-        ctx.fillStyle = PG.rgba(col, hw == null || hw === i ? 0.88 : 0.45); ctx.fillRect(x + gap, Y(d.p[i]), bw, y1 - Y(d.p[i]));
+        const top = Math.min(Y(d.p[i]), y1 - 1.5);
+        ctx.fillStyle = PG.rgba(col, hw == null || hw === i ? 0.88 : 0.45); barBox(ctx, x + gap, top, bw, y1 - top, [3, 3, 0, 0]); ctx.fill();
+        PG.text(ctx, pc(d.p[i]), x + gap + bw / 2, top - 8, { C, size: 11, align: 'center', bold: act, color: act ? C.teal : C.ink2 });
         if (hw === i) { ctx.strokeStyle = C.purple; ctx.lineWidth = 2; ctx.strokeRect(x + gap - 1, Y(d.p[i]) - 1, bw + 2, y1 - Y(d.p[i]) + 2); }
         barRects.push({ x: x + gap, w: bw, y0, y1: h, w0: i });
         const lab = vis(ltok(i)); ctx.save(); ctx.translate(x + gap + bw / 2, y1 + 6); if (lab.length > 2) ctx.rotate(-0.6);
         PG.text(ctx, lab.length > 8 ? lab.slice(0, 7) + '…' : lab, 0, 0, { C, size: 11, mono: true, align: lab.length > 2 ? 'right' : 'center', base: 'top', color: act ? C.teal : C.ink, bold: act }); ctx.restore();
       });
-      const xr = x0 + show.length * slot + slot * 0.15;
-      ctx.fillStyle = PG.rgba(C.slate, 0.35); ctx.fillRect(xr, Y(rest), slot * 0.7, y1 - Y(rest));
-      PG.text(ctx, 'rest', xr + slot * 0.35, y1 + 8, { C, size: 10, align: 'center', base: 'top', color: C.ink2 });
+      PG.text(ctx, `the other ${d.p.length - show.length} tokens together: ${pc(Math.max(0, rest), true)}`, 10, 50, { C, size: 11.5, color: C.ink2 });
       const ctxs = d.hist.map(t => ltok(t)).join('');
-      PG.text(ctx, `P(next token | "${vis(ctxs)}")`, 10, 13, { C, size: 12, bold: true, mono: true });
-      PG.text(ctx, `actual next: "${vis(ltok(d.actual))}" p = ${d.p[d.actual].toFixed(3)} · ${(-Math.log2(d.p[d.actual])).toFixed(2)} bits${inTop ? '' : ' (outside the top bars)'}`, 10, 29, { C, size: 11, color: C.teal, bold: true });
+      PG.text(ctx, ctxs ? `What comes after "${vis(ctxs)}"?` : 'What comes next? (no context)', 10, 14, { C, size: 12.5, bold: true });
+      PG.text(ctx, `the hidden text goes on with "${vis(ltok(d.actual))}": ${(-Math.log2(d.p[d.actual])).toFixed(1)} bits`, 10, 32, { C, size: 11.5, color: C.teal, bold: true });
+    }
+    // the hidden-text perplexity of a version of “Never seen before” at order n
+    const unseenPP = new Map();
+    function scUnseen(o, n) {
+      const k = [o.sm, o.k, o.d, st.j, n].join();
+      if (!unseenPP.has(k)) { const m = A.scenarioModel(Object.assign({}, o, { n, j: st.j })); unseenPP.set(k, A.perplexity(m.lm, m.cs.seq, m.cs.split, m.cs.seq.length, m.sm).pp); }
+      return unseenPP.get(k);
     }
     let curvePts = [];
     function curveHit(p) { let b = null, bd = 30; curvePts.forEach(q => { const dd = Math.abs(p.x - q.x); if (dd < bd) { bd = dd; b = q.n; } }); return b; }
@@ -662,21 +779,26 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
       if (V.part !== 'lm' || !V.curve.visible()) return;
       const C = PG.col(), { ctx, w, h } = V.curve.fit(), j = lmJ(), E = [1, 2, 3, 4].map(n => getEval(j, n));
       ctx.fillStyle = C.surface; ctx.fillRect(0, 0, w, h);
-      const vals = E.flatMap(e => [e.held.pp, e.train.pp]).filter(isFinite), lo = Math.max(1, Math.min(...vals) * 0.8), hi = Math.max(...vals) * 1.25;
-      const x0 = 46, x1 = w - 18, y0 = 30, y1 = h - 28, X = n => x0 + (x1 - x0) * (n - 1) / 3, Y = v => y1 - (y1 - y0) * (Math.log(v) - Math.log(lo)) / (Math.log(hi) - Math.log(lo));
-      ctx.strokeStyle = C.line; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0, y1); ctx.lineTo(x1, y1); ctx.stroke();
-      const ticks = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000].filter(v => v >= lo && v <= hi);
-      ticks.forEach(v => { PG.text(ctx, String(v), x0 - 4, Y(v), { C, size: 9.5, align: 'right', color: C.ink2 }); ctx.strokeStyle = PG.rgba(C.line, 0.5); ctx.beginPath(); ctx.moveTo(x0, Y(v)); ctx.lineTo(x1, Y(v)); ctx.stroke(); });
+      // “Never seen before”: the hidden-text lines of the other versions stay in the picture, each in the color of its version
+      const others = st.scn === 'unseen' && st.unit === 'bpe' ? curS().variants.map((v, i) => { const o = A.scenarioSet(curS(), i); return { i, name: v.name, on: i === st.sv, H: [1, 2, 3, 4].map(n => scUnseen(o, n)) }; }) : [];
+      const vals = E.flatMap(e => [e.held.pp, e.train.pp]).concat(others.flatMap(v => v.H)).filter(isFinite), lo = Math.max(1, Math.min(...vals) * 0.8), hi = Math.max(...vals) * 1.35;
+      const x0 = 46, x1 = w - 34, y0 = 54, y1 = h - 28, X = n => x0 + 12 + (x1 - x0 - 12) * (n - 1) / 3, Y = v => y1 - (y1 - y0) * (Math.log(v) - Math.log(lo)) / (Math.log(hi) - Math.log(lo));
+      [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000].filter(v => v >= lo && v <= hi).forEach(v => { PG.text(ctx, String(v), x0 - 5, Y(v), { C, size: 11, align: 'right', color: C.ink2 }); ctx.strokeStyle = PG.rgba(C.line, 0.7); ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0, Y(v)); ctx.lineTo(w - 10, Y(v)); ctx.stroke(); });
+      ctx.strokeStyle = C.ink2; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0, y1); ctx.lineTo(w - 10, y1); ctx.stroke();
       curvePts = [1, 2, 3, 4].map(n => ({ n, x: X(n) }));
       const a = insp.active(), hn = a && a.kind === 'pp' ? a.id : null;
-      [1, 2, 3, 4].forEach(n => PG.text(ctx, `n = ${n}`, X(n), y1 + 12, { C, size: 10.5, align: 'center', bold: n === st.n, color: n === st.n ? C.ink : C.ink2 }));
-      if (hn) { ctx.fillStyle = PG.rgba(C.purple, 0.08); ctx.fillRect(X(hn) - 18, y0, 36, y1 - y0); }
-      for (const [key, col, lab] of [['train', C.blue, 'training text'], ['held', C.orange, 'held-out text']]) {
-        ctx.beginPath(); E.forEach((e, i) => { const v = e[key].pp, x = X(i + 1), y = Y(v); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.strokeStyle = col; ctx.lineWidth = 2.2; ctx.stroke();
-        E.forEach((e, i) => { const v = e[key].pp; PG.marker(ctx, X(i + 1), Y(v), i + 1 === st.n ? 5.5 : 3.6, key === 'train' ? 0 : 1, col, C.surface, 1.4); if (i + 1 === st.n || i + 1 === hn) PG.text(ctx, v.toFixed(1), X(i + 1) + 8, Y(v) + (key === 'train' ? 9 : -9), { C, size: 10.5, bold: true, color: col, halo: true }); });
-        PG.text(ctx, lab, key === 'train' ? x0 + 6 : x1, 12, { C, size: 11, bold: true, color: col, align: key === 'train' ? 'left' : 'right' });
+      [1, 2, 3, 4].forEach(n => PG.text(ctx, `n = ${n}`, X(n), y1 + 14, { C, size: 11.5, align: 'center', bold: n === st.n, color: n === st.n ? C.ink : C.ink2 }));
+      ctx.fillStyle = PG.rgba(C.ink, 0.06); barBox(ctx, X(st.n) - 17, y0, 34, y1 - y0, 6); ctx.fill();
+      if (hn) { ctx.fillStyle = PG.rgba(C.purple, 0.1); barBox(ctx, X(hn) - 17, y0, 34, y1 - y0, 6); ctx.fill(); }
+      const curve = (vs, col, cls, lw, dash) => { ctx.setLineDash(dash || []); ctx.beginPath(); vs.forEach((v, i) => (i ? ctx.lineTo(X(i + 1), Y(v)) : ctx.moveTo(X(1), Y(v)))); ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.stroke(); ctx.setLineDash([]); vs.forEach((v, i) => PG.marker(ctx, X(i + 1), Y(v), i + 1 === st.n ? 6 : 4, cls, col, C.surface, 1.4)); };
+      others.filter(v => !v.on).forEach(v => curve(v.H, PG.rgba(C[PG.SCN_COL[v.i]], 0.75), 1, 1.8, [4, 3]));
+      const now = others.find(v => v.on), heldC = now ? C[PG.SCN_COL[now.i]] : C.orange, trainC = now ? C.slate : C.blue;
+      for (const [key, col, cls] of [['train', trainC, 0], ['held', heldC, 1]]) {
+        const vs = E.map(e => e[key].pp); curve(vs, col, cls, 2.8);
+        vs.forEach((v, i) => { if (i + 1 === st.n || i + 1 === hn) PG.text(ctx, v.toFixed(v < 100 ? 1 : 0), X(i + 1), Y(v) + (key === 'train' && Y(v) + 26 < y1 ? 17 : -15), { C, size: 12, bold: true, align: 'center', color: col, halo: true }); });
       }
-      PG.text(ctx, `perplexity (log scale) · ${st.unit === 'char' ? 'characters' : 'BPE tokens'}`, w / 2, y0 - 8, { C, size: 10, align: 'center', color: C.ink2 });
+      PG.text(ctx, 'Perplexity: lower is better', 10, 14, { C, size: 12.5, bold: true });
+      PG.text(ctx, '■ hidden text', 10, 32, { C, size: 11.5, bold: true, color: heldC }); PG.text(ctx, '● text it has read', w - 8, 32, { C, size: 11.5, bold: true, color: trainC, align: 'right' });
     }
     function metricsLM() {
       const j = lmJ(), e = getEval(j, st.n), cs = getCS(j);
@@ -704,12 +826,12 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
     function metricsDec() {
       const g = getGen(), avg = b => b.length ? (b.reduce((x, y) => x + y, 0) / b.length).toFixed(2) : '–';
       let same = 0; while (same < st.len && g.A.ids[same] === g.B.ids[same]) same++;
-      metDec.set(avg(g.A.bits), avg(g.B.bits), same >= st.len ? 'all steps' : `${same} step${same === 1 ? '' : 's'}`);
+      metDec.set(avg(g.A.bits), avg(g.B.bits), `${same}/${st.len}`);
       const pr = g.pr, msgs = [];
       if (pr.unknown) msgs.push(`${pr.unknown} prompt character${pr.unknown > 1 ? 's are' : ' is'} not in the vocabulary and ${pr.unknown > 1 ? 'were' : 'was'} dropped.`);
       if (pr.dropped) msgs.push('The trailing space of the prompt was dropped: BPE glues a space to the next word, so a bare space token almost never occurs in its training text.');
       if (!pr.ids.length) msgs.push('The prompt is empty, so the first tokens come from the unigram (n = 1) counts.');
-      decNote.textContent = msgs.length ? msgs.join(' ') : methodNote();
+      decNote.textContent = msgs.length ? msgs.join(' ') : methodNote(cur());
     }
     const selStep = () => { const a = insp.active(); return a && a.kind === 'gtok' ? { s: a.s, t: a.t } : st.sel; };
     function drawView() {
@@ -721,57 +843,60 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
       if (r.m === 'beam') drawBeam(ctx, w, h, C, r.beam, t, sel.s);
       else drawPipe(ctx, w, h, C, r.steps[t], r.m, sel.s);
     }
-    function barsPanel(ctx, C, x, y, pw, ph, vals, ids, opt) {
-      const mx = Math.max(...ids.map(i => vals[i]), 1e-9), bw = pw / ids.length;
-      PG.text(ctx, opt.title, x, y - 10, { C, size: 11, bold: true, color: opt.color || C.ink });
-      ctx.strokeStyle = C.line; ctx.beginPath(); ctx.moveTo(x, y + ph); ctx.lineTo(x + pw, y + ph); ctx.stroke();
+    // one column of bars: the tokens ids are the rows, all columns share one scale (mx), a removed token keeps a dashed outline
+    function barsCol(ctx, C, x, y0, cw, rh, vals, ids, mx, o) {
+      PG.text(ctx, o.title, x, y0 - 14, { C, size: 11.5, bold: true, color: o.color });
+      const len = Math.max(10, cw - 46), bh = Math.min(20, rh * 0.68);
+      ctx.strokeStyle = C.ink2; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y0 + rh * ids.length); ctx.stroke();
       ids.forEach((i, r) => {
-        const v = vals[i], bh = ph * v / mx, bx = x + r * bw + bw * 0.12, off = opt.off && opt.off(i);
-        ctx.fillStyle = off ? PG.rgba(C.slate, 0.25) : PG.rgba(i === opt.pick ? C.gold : (opt.color || C.blue), 0.85);
-        ctx.fillRect(bx, y + ph - bh, bw * 0.76, bh);
-        if (i === opt.pick) { ctx.strokeStyle = C.ink; ctx.lineWidth = 1.6; ctx.strokeRect(bx - 0.5, y + ph - bh - 0.5, bw * 0.76 + 1, bh + 1); }
-        if (off) PG.text(ctx, off, bx + bw * 0.38, y + ph - 7, { C, size: 9, align: 'center', bold: true, color: C.ink2 });
-        if (bw > 13) { const lab = vis(ltok(i)); PG.text(ctx, lab.length > 5 ? lab.slice(0, 4) + '…' : lab, bx + bw * 0.38, y + ph + 9, { C, size: bw > 26 ? 10.5 : 9, mono: true, align: 'center', color: i === opt.pick ? C.ink : C.ink2, bold: i === opt.pick }); }
+        const y = y0 + (r + 0.5) * rh, off = o.off && o.off(i), pick = i === o.pick, bw = Math.max(1.5, len * Math.min(1, (off ? o.was[i] : vals[i]) / mx));
+        barBox(ctx, x, y - bh / 2, bw, bh, [0, 4, 4, 0]);
+        if (off) { ctx.setLineDash([3, 2]); ctx.strokeStyle = C.ink2; ctx.lineWidth = 1; ctx.stroke(); ctx.setLineDash([]); PG.text(ctx, off, x + bw + 5, y, { C, size: 11, color: C.ink2 }); return; }
+        ctx.fillStyle = PG.rgba(pick ? C.gold : o.color, 0.85); ctx.fill();
+        if (pick) { ctx.strokeStyle = C.ink; ctx.lineWidth = 1.6; ctx.stroke(); }
+        PG.text(ctx, pc(vals[i]), x + bw + 5, y, { C, size: 11.5, bold: pick, color: C.ink });
       });
-      ctx.font = `700 11px ${C.font}`; const tw = ctx.measureText(opt.title).width; ctx.font = `400 9.5px ${C.font}`;
-      const lab = `max ${mx.toFixed(3)}`; if (tw + ctx.measureText(lab).width + 12 < pw) PG.text(ctx, lab, x + pw, y - 10, { C, size: 9.5, align: 'right', color: C.ink2 });
     }
     function drawPipe(ctx, w, h, C, s, m, side) {
-      const tr = s.tr, R = Math.max(5, Math.min(14, Math.floor((w - 60) / 3 / 18)));
+      const tr = s.tr, greedy = m === 'greedy', wide = w > 520, foot = greedy ? 34 : 84, y0 = 62, nc = greedy ? 2 : 3;
+      const R = Math.max(4, Math.min(10, Math.floor((h - y0 - foot) / 21))), rh = Math.min(32, (h - y0 - foot) / R);
       let ids = tr.order.slice(0, R); if (!ids.includes(s.pick)) ids = ids.slice(0, R - 1).concat([s.pick]);
-      const top = 34, ph = Math.max(40, h * 0.5 - top), gap = 18, pw = (w - 24 - 2 * gap) / 3;
-      PG.text(ctx, `${side} · step ${s.t + 1}: after "${vis(s.ctx.map(t => ltok(t)).join(''))}" the model picked "${vis(ltok(s.pick))}"`, 12, 12, { C, size: 12, bold: true });
-      const why = i => (tr.keep[i] ? '' : !tr.keepK[i] ? 'k' : !tr.keepP[i] ? 'p' : 'm');
-      barsPanel(ctx, C, 12, top + 14, pw, ph, s.p, ids, { title: '1 · model p', color: C.blue, pick: s.pick });
-      if (m === 'greedy') {
-        barsPanel(ctx, C, 12 + pw + gap, top + 14, pw, ph, tr.pen, ids, { title: tr.rep > 1 ? `2 · penalty θ = ${tr.rep}` : '2 · no penalty', color: C.teal, pick: s.pick });
-        barsPanel(ctx, C, 12 + 2 * (pw + gap), top + 14, pw, ph, tr.pen, ids, { title: '3 · argmax: the tallest bar', color: C.purple, pick: s.pick });
-        PG.text(ctx, 'Greedy decoding draws no random number: it always takes the most likely token, so it can loop.', 12, h - 22, { C, size: 11.5, color: C.ink2 });
+      const lx = wide ? 86 : 58, gap = wide ? 16 : 7, cw = (w - lx - 10 - (nc - 1) * gap) / nc, cx = k => lx + k * (cw + gap), short = (i, n) => { const l = vis(ltok(i)); return l.length > n ? l.slice(0, n - 1) + '…' : l; };
+      PG.text(ctx, `${side} · step ${s.t + 1}: after "${vis(s.ctx.map(t => ltok(t)).join(''))}" ${wide ? 'the rule picked' : '→'} "${vis(ltok(s.pick))}"`, 12, 15, { C, size: 12.5, bold: true });
+      ids.forEach((i, r) => PG.text(ctx, short(i, wide ? 9 : 6), lx - 6, y0 + (r + 0.5) * rh, { C, size: 12, mono: true, align: 'right', bold: i === s.pick, color: i === s.pick ? C.ink : C.ink2 }));
+      const mx = Math.max(...ids.flatMap(i => [s.p[i], tr.pen[i]].concat(greedy ? [] : [tr.temp[i], tr.q[i]])), 0.05);
+      barsCol(ctx, C, cx(0), y0, cw, rh, s.p, ids, mx, { title: wide ? '1 · what the model says' : '1 model', color: C.blue, pick: s.pick });
+      if (greedy) {
+        barsCol(ctx, C, cx(1), y0, cw, rh, tr.pen, ids, mx, { title: tr.rep > 1 ? `2 · ${wide ? 'after the penalty' : 'penalty'} θ = ${tr.rep}` : '2 · no penalty', color: C.teal, pick: s.pick });
+        PG.text(ctx, wide ? 'Greedy draws no random number. It always takes the longest bar, so it can go in circles.' : 'Greedy takes the longest bar.', 12, h - 14, { C, size: 11.5, color: C.ink2 });
         return;
       }
-      barsPanel(ctx, C, 12 + pw + gap, top + 14, pw, ph, tr.temp, ids, { title: `2 · ${tr.rep > 1 ? `penalty ${tr.rep}, ` : ''}T = ${PG.fmt(tr.T, 2)}`, color: C.teal, pick: s.pick });
-      barsPanel(ctx, C, 12 + 2 * (pw + gap), top + 14, pw, ph, tr.q, ids, { title: `3 · filtered, renormalized (${tr.nKeep} kept)`, color: C.purple, pick: s.pick, off: i => why(i) });
-      // 4 · the inverse CDF: kept tokens laid end to end in rank order, and the uniform u
-      const yb = top + 14 + ph + 40, bh = Math.min(30, h - yb - 30), x0 = 12, x1 = w - 12, X = v => x0 + (x1 - x0) * v;
-      PG.text(ctx, '4 · inverse CDF: the token whose segment holds u wins', x0, yb - 12, { C, size: 11, bold: true });
-      if (bh < 8) return;
-      (s.walk || []).forEach((sg, r) => { ctx.fillStyle = PG.rgba(sg.i === s.pick ? C.gold : r % 2 ? C.purple : C.teal, sg.i === s.pick ? 0.9 : 0.35); ctx.fillRect(X(sg.lo), yb, Math.max(0.5, X(sg.hi) - X(sg.lo)), bh); });
+      barsCol(ctx, C, cx(1), y0, cw, rh, tr.temp, ids, mx, { title: `2 ${wide ? '· ' : ''}${tr.rep > 1 ? (wide ? `penalty ${tr.rep}, ` : 'θ, ') : ''}T = ${PG.fmt(tr.T, 2)}`, color: C.teal, pick: s.pick });
+      barsCol(ctx, C, cx(2), y0, cw, rh, tr.q, ids, mx, { title: wide ? (tr.nKeep < tr.q.length ? `3 · after the cuts: ${tr.nKeep} left` : `3 · no cuts: all ${tr.nKeep} left`) : `3 ${tr.nKeep} left`, color: C.purple, pick: s.pick, was: tr.temp, off: i => (tr.keep[i] ? '' : 'cut') });
+      // 4 · the inverse CDF: the kept tokens laid end to end in rank order, and the uniform u
+      const yb = h - 54, bh = 28, x0 = 12, x1 = w - 12, X = v => x0 + (x1 - x0) * v;
+      PG.text(ctx, wide ? '4 · all bars of column 3 end to end: the token that holds u wins (inverse CDF)' : '4 · the token that holds u wins', x0, yb - 14, { C, size: 11.5, bold: true });
       let cum = 0; const kept = tr.order.filter(i => tr.keep[i]);
-      kept.forEach(i => { const lo = cum; cum += tr.q[i]; if (X(cum) - X(lo) > 18) PG.text(ctx, vis(ltok(i)).slice(0, Math.floor((X(cum) - X(lo)) / 7)), (X(lo) + X(cum)) / 2, yb + bh / 2, { C, size: 10.5, mono: true, align: 'center', color: C.ink }); });
-      ctx.strokeStyle = C.line; ctx.strokeRect(x0, yb, x1 - x0, bh);
+      ctx.save(); barBox(ctx, x0, yb, x1 - x0, bh, 5); ctx.clip();
+      kept.forEach((i, r) => {
+        const lo = cum; cum += tr.q[i]; const wd = X(cum) - X(lo);
+        ctx.fillStyle = i === s.pick ? PG.rgba(C.gold, 0.9) : PG.rgba(C.purple, r % 2 ? 0.16 : 0.34); ctx.fillRect(X(lo), yb, Math.max(0.3, wd), bh);
+        if (wd > 22) PG.text(ctx, vis(ltok(i)).slice(0, Math.floor((wd - 4) / 7)), (X(lo) + X(cum)) / 2, yb + bh / 2, { C, size: 11, mono: true, align: 'center', color: C.ink });
+      });
+      ctx.restore(); ctx.strokeStyle = C.ink2; ctx.lineWidth = 1; barBox(ctx, x0, yb, x1 - x0, bh, 5); ctx.stroke();
       const pk = (s.walk || []).find(sg => sg.i === s.pick);
       if (pk) { ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.strokeRect(X(pk.lo), yb - 1, X(pk.hi) - X(pk.lo), bh + 2); }
       const xu = X(s.u);
       ctx.strokeStyle = C.rose; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(xu, yb - 8); ctx.lineTo(xu, yb + bh + 8); ctx.stroke();
-      PG.text(ctx, `u = ${s.u.toFixed(3)}`, Math.min(x1 - 50, Math.max(x0 + 30, xu)), yb + bh + 16, { C, size: 11, bold: true, align: 'center', color: C.rose, halo: true });
-      PG.text(ctx, '0', x0, yb + bh + 16, { C, size: 10, color: C.ink2 }); PG.text(ctx, '1', x1, yb + bh + 16, { C, size: 10, align: 'right', color: C.ink2 });
+      PG.text(ctx, `u = ${s.u.toFixed(3)}`, Math.min(x1 - 46, Math.max(x0 + 46, xu)), yb + bh + 16, { C, size: 12, bold: true, align: 'center', color: C.rose, halo: true });
+      PG.text(ctx, '0', x0, yb + bh + 16, { C, size: 11, color: C.ink2 }); PG.text(ctx, '1', x1, yb + bh + 16, { C, size: 11, align: 'right', color: C.ink2 });
     }
     function drawBeam(ctx, w, h, C, b, t, side) {
       const L2 = b.levels.length, W = Math.min(L2, Math.max(3, Math.floor((w - 40) / 92))), t0 = Math.max(0, Math.min(t - Math.floor(W / 2), L2 - W));
       const Bw = b.levels[0].kept.length, rows = Math.max(...b.levels.slice(t0, t0 + W).map(l => l.kept.length)) + 2;
-      const top = 34, colW = (w - 70) / W, rowH = Math.min(34, (h - top - 16) / rows), nh = Math.min(24, rowH - 6), nw = Math.min(86, colW - 14);
+      const top = 34, colW = (w - 70) / W, rowH = Math.min(46, (h - top - 30) / rows), nh = Math.min(28, rowH - 4), nw = Math.min(112, colW - 14);
       const X = c => 62 + c * colW + colW / 2, Y = r => top + 8 + r * rowH + rowH / 2;
-      PG.text(ctx, `${side} · beam search, width ${Bw}: levels ${t0 + 1}–${t0 + W} of ${L2}; node = token and total log p; purple = the returned text`, 12, 12, { C, size: 11.5, bold: true });
+      PG.text(ctx, w > 640 ? `${side} · beam search, B = ${Bw} · each box: a token and the total score so far · purple: the returned text · dashed: cut` : w > 420 ? `${side} · beam B = ${Bw}: token, total score · purple: returned` : `${side} · beam B = ${Bw} · purple: returned`, 12, 15, { C, size: 12, bold: true });
       ctx.fillStyle = PG.rgba(C.gold, 0.12); ctx.fillRect(X(t - t0) - colW / 2, top, colW, h - top - 4);
       // root or stubs
       const px = 30;
@@ -796,16 +921,16 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
           ctx.fillStyle = kind === 'path' ? PG.rgba(C.purple, 0.2) : kind === 'cut' ? PG.rgba(C.rose, 0.08) : C.surface;
           ctx.strokeStyle = kind === 'path' ? C.purple : kind === 'cut' ? PG.rgba(C.rose, 0.7) : C.line; ctx.lineWidth = kind === 'path' ? 2 : 1;
           if (kind === 'cut') ctx.setLineDash([3, 3]);
-          ctx.beginPath(); ctx.rect(x, y - nh / 2, nw, nh); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
-          const lab = vis(ltok(n.tok));
-          PG.text(ctx, lab.length > 7 ? lab.slice(0, 6) + '…' : lab, x + 4, y, { C, size: 11, mono: true, bold: kind === 'path', color: kind === 'cut' ? C.ink2 : C.ink });
-          PG.text(ctx, n.score.toFixed(1), x + nw - 3, y, { C, size: 9.5, align: 'right', color: C.ink2 });
+          barBox(ctx, x, y - nh / 2, nw, nh, 5); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+          const lab = vis(ltok(n.tok)), fit = Math.max(3, Math.floor((nw - 36) / 7));
+          PG.text(ctx, lab.length > fit ? lab.slice(0, fit - 1) + '…' : lab, x + 5, y, { C, size: 11.5, mono: true, bold: kind === 'path', color: kind === 'cut' ? C.ink2 : C.ink });
+          PG.text(ctx, n.score.toFixed(1), x + nw - 4, y, { C, size: 11, align: 'right', color: C.ink2 });
         };
         lev.kept.forEach((n, k) => node(n, Y(k), onPath(lv, k) ? 'path' : 'kept'));
         lev.pruned.slice(0, Math.max(0, rows - lev.kept.length)).forEach((n, k) => node(n, Y(lev.kept.length + k), 'cut'));
-        PG.text(ctx, `step ${lv + 1}`, X(c), h - 8, { C, size: 10, align: 'center', color: lv === t ? C.ink : C.ink2, bold: lv === t });
+        PG.text(ctx, `step ${lv + 1}`, X(c), h - 10, { C, size: 11, align: 'center', color: lv === t ? C.ink : C.ink2, bold: lv === t });
       }
-      if (t0 + W < L2) PG.text(ctx, '→', w - 10, h / 2, { C, size: 16, align: 'right', color: C.ink2 });
+      if (t0 + W < L2) PG.text(ctx, '→', w - 6, h - 10, { C, size: 15, align: 'right', color: C.ink2 });
     }
 
     /* ---------- explain modes: Detective, Storyteller, Guess first (the edited setting, one step at a time) ---------- */
@@ -819,7 +944,7 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
         st.part0 = st.part; st.part = 'dec'; segPart.set('dec', true);
         // the modes explain the setting being edited: start on a sampling one when this one does not sample
         const o = st.edit === 'A' ? 'B' : 'A';
-        if (st.dec[st.edit].m !== 'sample' && st.dec[o].m === 'sample') { st.edit = o; segEdit.set(o, true); }
+        if ((st.dec[st.edit].m !== 'sample' && st.dec[o].m === 'sample') || (st.dec[st.edit].m === 'beam' && st.dec[o].m !== 'beam')) { st.edit = o; segEdit.set(o, true); }
       }
       if (v === 'classic' && st.mx !== 'classic') { st.part = st.part0 || 'dec'; segPart.set(st.part, true); st.shown = st.len; }
       st.mx = v; modeBar.set(v); grow.stick(v === 'classic');
@@ -1241,7 +1366,7 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
     }
     const insp = PG.inspector(L.insp, {
       same: (a, b) => a && b && a.kind === b.kind && a.id === b.id,
-      idle: () => (mixOn() && bpe ? mixIdle() : IDLE[st.part]()),   // (the Inspector paints once before the text is trained)
+      idle: () => (mixOn() && bpe ? mixIdle() : bpe && curS() && A.scenarioSet(curS(), 0).part === st.part ? scenCard() : IDLE[st.part]()),   // (the Inspector paints once before the text is trained)
       // in a mode only the diagram's boxes have cards, and none while a guess is open (the answer must not leak)
       explain: sel => (mixOn() && bpe ? (sel.kind === 'box' && !hiddenAns() && stageCard(sel.id)) || mixIdle() : explainAny(sel) || IDLE[st.part]()),
       onPin: () => { applyHL(); draw(); if (mixOn()) renderMix(); }
@@ -1260,19 +1385,24 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
     /* ---------- start ---------- */
     retrain();
     if (st.prompt == null) promptIn.input.value = defPrompt();
-    st.shown = st.part === 'dec' && !mixOn() ? 0 : st.len;   // decoding opens on the prompt; Write reveals the tokens
-    buildStage(); syncRail(); save(); insp.refresh();
+    if (st.scn && !mixOn()) st.sel = scSel(st.scn);
+    if (st.scn === 'unseen') st.lmPos = A.unseenPos(A.scenarioSet(curS(), 0));
+    // decoding opens on the prompt, and Write reveals the tokens; a scenario opens on the whole text, because its versions compare texts
+    st.shown = st.part === 'dec' && !mixOn() && !st.scn ? 0 : st.len;
+    buildScen(); buildStage(); syncRail(); save(); insp.refresh();
     // a new size: re-fit the pages and the "+ n more" lists as well as the canvases
     const offR = PG.onResize(L.stage, () => { tokKey = ''; renderStage(); }), offT = PG.onTheme(() => draw());
     api.about(`<h2>How to use this lab</h2>
-<ul><li><b>Pick a text</b> in the rail, or paste your own. The same text feeds all three parts: switch between them with the buttons at the top of the rail.</li>
+<ul><li><b>Pick a scenario</b> in the bar at the top. Each one shows a single idea in three or four versions: click them one after the other. The number under each version and the cards in the Inspector let you compare them. Every scenario links to its lesson in the tutorial. "Free play" gives you the lab without a scenario, and any setting can still be changed.</li>
+<li><b>Pick a text</b> in the rail, or paste your own. The same text feeds all three parts: switch between them with the buttons at the top of the rail.</li>
 <li><b>(a) Tokenizer.</b> Press Play to watch byte-pair encoding (BPE) learn merges, or drag "Merges learned". The gold row of the pair table is the next merge; the newest token is underlined in gold in the text. Hover a token to light up all its copies; click a pair, a merge, a point on the chart or your own sentence to see the counts behind it.</li>
 <li><b>(b) Language model.</b> Choose characters or BPE tokens, the order n and the smoothing. The held-out text is shaded by how many bits each token cost the model; click a token to see the counts and the formula behind its probability, and the full next-token distribution as bars. The chart compares training and held-out perplexity for n = 1 to 4.</li>
-<li><b>(c) Decoding.</b> Two settings, A and B, write from the same prompt with the same model and the same uniform random numbers. "The controls below change" picks Setting A (blue card) or Setting B (purple card). Click any generated token to see the distribution at that step after each transform, the cumulative bar and the u that picked it (or the beam tree for beam search). Write reveals the text one token at a time.</li>
+<li><b>(c) Decoding.</b> Two settings, A and B, write from the same prompt with the same model and the same uniform random numbers. "The controls below change" picks Setting A (blue card) or Setting B (purple card). Click any generated token: the bars below show the likeliest tokens at that step as the model sees them, after the penalty and the temperature, and after the cuts, all on one scale. The bar under them shows where the random number u landed. For beam search you see the tree of texts instead. Write reveals the text one token at a time.</li>
 <li><b>Modes.</b> The tabs above the lab pick a mode. "Classic" is the three parts above. The other modes take one decoding step apart, for the setting you are editing: <i>Detective</i> draws the step as a block diagram (context, model, repetition penalty, temperature, top-k, top-p, min-p, renormalizing, and the inverse of the cumulative distribution function (CDF) that turns u into a token), with a table of the most likely tokens at every stage and a bar where the kept probabilities add up to 1; <i>Storyteller</i> writes the text one token at a time and lights one box per step; <i>Guess first</i> asks you for the next token before showing the step, and keeps score. Click any box for its formula with the real numbers.</li>
 <li><b>Your text.</b> Choose "Your own text" as the corpus and paste a text, or open a plain-text (.txt) file or drop it on the box. The text stays in this page: nothing is uploaded, and it is not saved in the link. Your prompt and your sentence work the same way.</li></ul>
 <h2>Things to try</h2>
-<ul><li><b>When does BPE stop helping?</b> In (a), play all merges on the nursery rhymes and watch the chart. How many merges does it take to halve the number of tokens, and how big is the vocabulary then compared with the word vocabulary?</li>
+<ul><li><b>Predict, then click.</b> Open the scenario "How far back?". Before you click n = 4, guess: will the hidden text surprise the model more or less than with n = 2? Then do the same in "Never seen before" with the three kinds of smoothing.</li>
+<li><b>Beat the loop.</b> Open "Round in circles" and choose "A penalty". Can you find a setting for B that repeats less than "Some chance" without breaking more words?</li><li><b>When does BPE stop helping?</b> In (a), play all merges on the nursery rhymes and watch the chart. How many merges does it take to halve the number of tokens, and how big is the vocabulary then compared with the word vocabulary?</li>
 <li><b>Subwords for new words.</b> In (a), type a word that is not in the text (for example "unrabbitlike"). Which pieces does BPE use, and what happens to a letter that never occurs in the text?</li>
 <li><b>Overfitting with n.</b> In (b), with characters and add-k, k = 0.1, click n = 1 to 4 on the chart. Training perplexity keeps falling; where does held-out perplexity turn up? Switch to discounting: does the turn go away?</li>
 <li><b>Characters or tokens?</b> In (b), compare bits per character for characters (n = 4) and BPE tokens (n = 2, with 100 merges). Why is per-token perplexity the wrong number to compare?</li>
@@ -1290,6 +1420,6 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
 <li>A. Holtzman et al., <a href="https://arxiv.org/abs/1904.09751" target="_blank" rel="noopener">The curious case of neural text degeneration</a>, International Conference on Learning Representations, 2020. Top-p.</li>
 <li>M. N. Nguyen et al., <a href="https://arxiv.org/abs/2407.01082" target="_blank" rel="noopener">Turning up the heat: min-p sampling for creative and coherent LLM outputs</a>, International Conference on Learning Representations, 2025. Min-p.</li>
 <li>N. S. Keskar et al., <a href="https://arxiv.org/abs/1909.05858" target="_blank" rel="noopener">CTRL: a conditional transformer language model for controllable generation</a>, 2019. The repetition penalty.</li></ul>`);
-    return { destroy() { stopAll(); offs.splice(0).forEach(f => f()); offR(); offT(); insp.destroy(); modeBar.destroy(); clearTimeout(soonT); cancelAnimationFrame(rafT); } };
+    return { destroy() { stopAll(); offs.splice(0).forEach(f => f()); offR(); offT(); insp.destroy(); modeBar.destroy(); if (scBar) scBar.remove(); clearTimeout(soonT); cancelAnimationFrame(rafT); } };
   });
 })();
