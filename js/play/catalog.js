@@ -530,7 +530,7 @@
 
     { slug: 'dimred', ready: true, topic: 'unsupervised', title: 'Dimensionality reduction lab', uses: ['data'],
       tagline: 'Flatten a Swiss roll and digits into two dimensions with four methods.',
-      blurb: 'Unroll a Swiss roll and squeeze digits into two dimensions with principal component analysis (PCA), multidimensional scaling (MDS), Isomap and t-SNE (t-distributed stochastic neighbor embedding) side by side. Brush a neighborhood and see which neighbors each method keeps, loses or invents, or load your own table. Four modes open each method as a block diagram, replay it step by step, pit two methods against each other and ask you to guess which keeps the most neighbors.',
+      blurb: 'Unroll a Swiss roll and squeeze digits into two dimensions with principal component analysis (PCA), multidimensional scaling (MDS), Isomap and t-SNE (t-distributed stochastic neighbor embedding) side by side. Brush a neighborhood and see which neighbors each method keeps, loses or invents, or load your own table. Ten ready-made scenarios set up one idea each, such as scaling, perplexity or gaps that mean nothing, and show their versions side by side. Four modes open each method as a block diagram, replay it step by step, pit two methods against each other and ask you to guess which keeps the most neighbors.',
       methods: ['PCA', 'SVD reconstruction', 'MDS', 'Isomap', 't-SNE'],
       notes: ['5.6', '5.7'],
       thumb: TH.dimred() },
