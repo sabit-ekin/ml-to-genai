@@ -31,21 +31,34 @@
 
   PG.register('rl', function (body, api) {
     const P = api.params;
-    const st = {
+    // the settings of the method and of the world, from link parameters (a shared link or a scenario)
+    const parse = P => ({
       preset: A.PRESETS[P.p] ? P.p : 'maze', method: NAMES[P.m] ? P.m : 'q', cmp: NAMES[P.cmp] && LEARN.includes(P.cmp) ? P.cmp : '',
       alpha: P.a != null ? +P.a : 0.5, eps: P.e != null ? +P.e : 0.1, decay: P.dc != null ? +P.dc : 1, n: P.n != null ? +P.n : 10, cap: P.cap != null ? +P.cap : 500,
-      view: ['v', 'q', 'n'].includes(P.v) ? P.v : 'v', pe: P.pe === 'custom' ? 'custom' : 'random', pie: P.pie === 'exact' ? 'exact' : 'sweeps',
+      pe: P.pe === 'custom' ? 'custom' : 'random', pie: P.pie === 'exact' ? 'exact' : 'sweeps'
+    });
+    function worldOf(P, preset) {
+      let g = A.fromPreset(preset), edited = false;
+      if (P.g) { const d = A.decode(P.g, g); if (d) { g = d; edited = true; } }
+      if (P.slip != null) g.slip = M.clamp(+P.slip, 0, 0.5);
+      if (P.step != null) g.step = +P.step;
+      if (P.gam != null) g.gamma = M.clamp(+P.gam, 0, 1);
+      if (P.pit != null) g.pitReset = P.pit === 'reset';
+      return { g, edited };
+    }
+    const S0 = A.scenario(P.sn);
+    const st = Object.assign(parse(P), {
+      view: ['v', 'q', 'n'].includes(P.v) ? P.v : 'v',
       seed: +P.seed || 1, tool: 'inspect', nums: P.nums !== '0', path: P.path !== '0', edited: false,
+      // the scenario and its version (an index; -1: the settings were changed by hand), null: free play
+      scn: S0 ? S0.key : null, sv: S0 ? Math.max(0, S0.variants.findIndex(v => v.key === P.sv)) : -1,
+      // the chart: every episode as a thin line, and for dynamic programming the value of the start or the largest change
+      thin: true, dpv: S0 ? 'start' : 'change', yv: S0 && S0.raw ? 'len' : 'ret',
       // the explain mode, its cell (and action in the Q view), replay stage and record, guess and score
       mx: MIXES.some(x => x[0] === P.mx) ? P.mx : 'classic', cell: -1, act: null, rev: -1, srec: null, guess: null, score: [0, 0], sd: null, settled: true
-    };
+    });
     if (!P.m && !P.p) { st.method = 'sarsa'; st.cmp = 'q'; }
-    let g = A.fromPreset(st.preset);
-    if (P.g) { const d = A.decode(P.g, g); if (d) { g = d; st.edited = true; } }
-    if (P.slip != null) g.slip = M.clamp(+P.slip, 0, 0.5);
-    if (P.step != null) g.step = +P.step;
-    if (P.gam != null) g.gamma = M.clamp(+P.gam, 0, 1);
-    if (P.pit != null) g.pitReset = P.pit === 'reset';
+    let { g, edited } = worldOf(P, st.preset); st.edited = edited;
     let mdp = A.build(g);
     // dynamic programming state
     let V = new Float64Array(mdp.n), prevV = null, k = 0, dpHist = [], acts = null, piState = null, peExact = null, lastKind = null, piCur = null;
@@ -57,28 +70,33 @@
     const cmpOn = () => !!(st.cmp && LEARN.includes(st.method) && (st.mx === 'classic' || st.mx === 'showdown'));
     // the table's version: every sweep, step, reset or edit changes it, so a revealed guess hides again
     let ver = 0, storyT = 0, diag = null, ready = false;
+    // the scenario bar, the kept runs (curve, route and score), the timer of "Compare all", the buttons on the chart, the start's
+    // value before the first sweep
+    let scBar = null, kept = [], keptN = 0, cmpT = 0, chartTools = null, dpV0 = 0;
+    const KEEP_COL = ['gold', 'green', 'rose', 'slate'];
 
     /* ---------- layout ---------- */
     const L = PG.layout(body);
     const grow = PG.grow(body, { stick: st.mx === 'classic' });   // no scrolling inside; in a mode the lab grows with the panel
     if (!document.getElementById('rl-style')) {
       const s = document.createElement('style'); s.id = 'rl-style';
-      s.textContent = '.pg-stage.rl-stage{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 8.6em}.pg-stage.rl-stage.rl-two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.pg-stage.rl-stage .rl-curve{grid-column:1/-1}.rl-opts,.rl-run{display:flex;flex-direction:column;gap:.55em}.rl-opts:empty{display:none}'
+      s.textContent = '.pg-stage.rl-stage{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 15em}.pg-stage.rl-stage .rl-curve{position:relative}.rl-ct{position:absolute;top:.35em;right:.4em;display:flex;gap:.25em}.rl-ct button{font:600 .74em/1.1 var(--ui);padding:.35em .6em;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--ink);cursor:pointer}.rl-ct button:hover{border-color:var(--iv)}.rl-ct button[aria-pressed="true"]{background:var(--iv-fill);border-color:var(--iv-fill);color:var(--on-maroon)}.rl-ct button[hidden]{display:none}.rl-ct button:disabled{opacity:.45;cursor:default}.pg-stage.rl-stage.rl-two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.pg-stage.rl-stage .rl-curve{grid-column:1/-1}.rl-opts,.rl-run{display:flex;flex-direction:column;gap:.55em}.rl-opts:empty{display:none}.rl-run .pg-runinfo{height:1.5em;line-height:1.5}'
         + '.rl-q{font:700 1em var(--mono)}.rl-star{color:var(--p-purple);font-weight:700}.rl-sw{display:inline-block;width:.8em;height:.8em;border-radius:2px;background:var(--c);vertical-align:-.1em;margin-right:.3em}.rl-diff{border-left:3px solid var(--p-purple);padding:.1em 0 .1em .6em;margin:.4em 0}'
         + '.rl-metnote{min-height:5.8em}.rl-run .pg-runinfo{flex-basis:100%;min-height:1.3em}'
         // the modes: the grid (and curve) in a fixed-height block, the panel beside it (wide) or under it
         + '.pg-stage.rl-stage.rl-mixs{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;align-content:start;align-items:start}'
-        + '.rl-left{display:grid;gap:.6em;grid-template-columns:minmax(0,1fr);grid-template-rows:22em 7.5em;min-width:0}.rl-left.rl-two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.rl-left .rl-curve{grid-column:1/-1}'
+        + '.rl-left{display:grid;gap:.6em;grid-template-columns:minmax(0,1fr);grid-template-rows:22em 13em;min-width:0}.rl-left.rl-two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.rl-left .rl-curve{grid-column:1/-1}'
         + '.pg-stage.rl-stage.rl-mixs.rl-side{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);grid-template-rows:auto}'
-        + '.pg-stage.rl-mixs.rl-side .rl-left{position:sticky;top:var(--pg-top);height:min(calc(100vh - 54px - 1.6em),36em);grid-template-rows:minmax(0,1fr) 7.5em}'
+        + '.pg-stage.rl-mixs.rl-side .rl-left{position:sticky;top:var(--pg-top);height:min(calc(100vh - 54px - 1.6em),36em);grid-template-rows:minmax(0,1fr) 13em}'
         + '.rl-mixd .pg-gwrap{min-height:15em}.rl-bar2{display:flex;gap:.4em;align-items:center;flex-wrap:wrap;margin:.1em 0 .3em;font-size:.9em;color:var(--ink-2)}.rl-cap{min-height:4.4em;margin:.2em 0 .4em;font-size:.92em;line-height:1.45}.rl-mixd .pg-verdict.rl-vs{min-height:5.6em}'
         + '.rl-wr{cursor:pointer}.rl-wr .rl-hit{fill:transparent}.rl-wr:hover .rl-hit{fill:color-mix(in srgb,var(--ink) 7%,transparent)}.rl-wr.on .rl-hit{fill:color-mix(in srgb,var(--p-purple) 16%,transparent)}.rl-wr.dim{opacity:.18}.rl-wz{stroke:var(--ink-2);stroke-dasharray:3 3;opacity:.6}.rl-wc{stroke:var(--ink-2);opacity:.5}'
-        + '@media (max-width:760px){.pg-stage.rl-stage{grid-template-rows:none}.pg-stage.rl-stage.rl-two{grid-template-columns:minmax(0,1fr)}.pg-stage.rl-stage .pg-cv.rl-curve{min-height:9em}'
-        + '.rl-left,.rl-left.rl-two{grid-template-columns:minmax(0,1fr);grid-template-rows:none}.pg-stage .rl-left .pg-cv{min-height:72vw}.pg-stage .rl-left .pg-cv.rl-curve{min-height:8em}}';
+        + '@media (max-width:760px){.pg-stage.rl-stage{grid-template-rows:none}.pg-stage.rl-stage.rl-two{grid-template-columns:minmax(0,1fr)}.pg-stage.rl-stage .pg-cv.rl-curve{min-height:16em}'
+        + '.rl-left,.rl-left.rl-two{grid-template-columns:minmax(0,1fr);grid-template-rows:none}.pg-stage .rl-left .pg-cv{min-height:72vw}.pg-stage .rl-left .pg-cv.rl-curve{min-height:16em}}';
       document.head.appendChild(s);
     }
     L.stage.classList.add('rl-stage');
     const modeBar = PG.modes(body, MIXES, st.mx, v => setMode(v));
+    buildScen();
 
     const gWorld = PG.ui.group(L.rail, 'World');
     const selPreset = PG.ui.select(gWorld, { label: 'Start from', value: st.preset, options: Object.entries(A.PRESETS).map(([key, p]) => [key, p.name]), onChange: v => { st.preset = v; st.edited = false; g = A.fromPreset(v); syncWorldControls(); rebuild(true); } });
@@ -144,6 +162,119 @@
       PG.ui.abHead(gMeth, cmpOn() ? 'A' : null, cmpOn() ? 'Method A' : 'Method', 'blue');
     }
 
+    /* ---------- scenarios: ready-made settings with a few versions each; finished runs stay in the chart and on the grid ----------
+       A run is { L: a learner } or { D: a sweeper } as rl-algo.js builds it for a link; live() is the one on the page.
+       The live run of a version has that version's color, a kept one the same color and a thinner line. */
+    function curS() { return A.scenario(st.scn); }
+    const verOn = () => st.scn && st.sv >= 0;
+    const shortName = v => v.name.replace(/^(Fix|Mistake): /, '');
+    const live = () => (isDP() ? { mdp, D: { V, hist: dpHist, k, pi: piState } } : { mdp, L: LA });
+    const scoreOf = (s, R) => Object.assign(A.scenarioScore(s, R), { pi: !!(R.D && R.D.pi) });
+    function scoreText(s, r) {
+      if (!r || r.v == null) return 'not run yet';
+      const n = (v, w) => `${v} ${w}${v === 1 ? '' : 's'}`;
+      if (s.res === 'avg') return `reward ${F(r.v, Math.abs(r.v) < 10 ? 2 : 1)}`;
+      return s.res === 'moves' ? `${r.v} moves` : s.res === 'sweeps' ? n(r.v, r.pi ? 'round' : 'sweep') : `S worth ${F(r.v, 3)}`;
+    }
+    // everything a finished (or left) run needs to stay in the picture: its curve, its route and its score
+    function record(R, id, name, color, s) {
+      const dp = !!R.D, h = dp ? R.D.hist.filter(o => !o.imp) : null, q = dp ? x => (R.mdp.out[x] ? A.qRow(R.mdp, R.D.V, x) : [0, 0, 0, 0]) : R.L.qs;
+      return { id, name, color, dp, exact: dp && !!R.D.pi && R.D.pi.exact, cells: R.mdp.n, hist: h, ret: dp ? null : R.L.returns.slice(), len: dp ? null : R.L.lengths.slice(), route: A.greedyRoute(R.mdp, q), score: s ? scoreOf(s, R) : null };
+    }
+    const started = R => (R.D ? R.D.hist.length > 0 : !!R.L && R.L.returns.length > 0);
+    const keepRun = (R, i) => { const s = curS(); kept = kept.filter(q => q.id !== 'v' + i).concat([record(R, 'v' + i, shortName(s.variants[i]), PG.SCN_COL[i], s)]); };
+    // the kept runs to draw: not the version that is on the page right now, and none beside a second learner (its colors are A and B)
+    const ghosts = () => (cmpOn() ? [] : kept.filter(q => q.dp === isDP() && !(verOn() && q.id === 'v' + st.sv && started(live()))));
+    function buildScen() {
+      scBar = PG.scenarios(body, {
+        list: A.SCENARIOS, state: () => ({ key: st.scn, v: st.sv }), pick: applyScen, leave: leaveScen,
+        compare: s => (s.E ? `Run every version for ${s.E} episodes and draw the curves and routes together` : 'Run every version until its values settle and draw the curves and routes together'), onCompare: compareAll,
+        free: ['Every setting is yours. Or pick a scenario: it sets up the world and the method for one idea, with three or four versions to compare.', 'Changing a setting later never breaks anything: click the scenario again to get it back.'],
+        changed: 'You changed a setting. Press Play, and compare with the versions above; click one to go back to it.'
+      });
+    }
+    function paintScen() { if (scBar) { scBar.paint(); paintResults(); } }
+    // the small line under each version: its score, live for the version on the page
+    function paintResults() {
+      const s = curS(); if (!s || !scBar || !ready) return;
+      scBar.results(i => {
+        const q = kept.find(x => x.id === 'v' + i), R = live();
+        if (i === st.sv && (started(R) || !q)) return scoreText(s, scoreOf(s, R));
+        return scoreText(s, q && q.score);
+      });
+    }
+    function stopCompare() { clearTimeout(cmpT); cmpT = 0; if (scBar) scBar.busy(''); }
+    function leaveScen() { stopCompare(); st.scn = null; st.sv = -1; kept = kept.filter(q => q.id[0] === 'k'); fitHeights(); save(); draw(); }
+    function applyScen(key, vi) {
+      const s = A.scenario(key); if (!s) return;
+      runner.stop(); stopCompare();
+      if (st.scn === key) { if (verOn() && started(live())) keepRun(live(), st.sv); }
+      else { kept = []; st.dpv = 'start'; st.yv = s.raw ? 'len' : 'ret'; }
+      const o = A.scenarioSet(s, vi), two = cmpOn(), seed = st.scn === key ? st.seed : s.seed || 1;
+      // Showdown compares two learners: it keeps its rival, and a scenario about known rules opens in Classic
+      if (st.mx === 'showdown') { if (DP.includes(o.m)) { modeBar.set('classic'); setMode('classic'); } else { o.cmp = st.cmp && st.cmp !== o.m ? st.cmp : o.m === 'q' ? 'sarsa' : 'q'; st.sd = { cmp: '' }; } }
+      Object.assign(st, parse(o), { scn: key, sv: vi, seed, guess: null, act: null });
+      const w = worldOf(o, st.preset); g = w.g; st.edited = w.edited;
+      syncControls(); makeRunner();
+      if (two !== cmpOn()) buildStage();
+      rebuild(true); fitHeights(); insp.pin(null);
+      runner.el._run.speed(s.variants[vi].speed || s.speed || (isDP() ? 'Normal' : 'Fast'));
+    }
+    // every control shows the settings again after a scenario changed them
+    function syncControls() { selPreset.set(st.preset, true); selAlg.set(st.method, true); syncAlg(); methodControls(); }
+    // the versions of one scenario can use different methods with different controls and texts: reserve the room of the tallest,
+    // so that the page below never jumps when you switch between them
+    function fitHeights() {
+      gOpts.style.minHeight = gOpts.style.display = L.insp.style.minHeight = '';
+      const s = curS(); if (!s) return;
+      const now = [st.method, st.pie], ms = s.variants.map((_, i) => { const o = A.scenarioSet(s, i); return [o.m, o.pie]; }).filter((x, i, a) => a.findIndex(y => y[0] === x[0] && y[1] === x[1]) === i);
+      if (ms.length < 2) return;
+      let h = 0; for (const [m, pie] of ms) { st.method = m; st.pie = pie; methodControls(); h = Math.max(h, gOpts.getBoundingClientRect().height); }
+      [st.method, st.pie] = now; methodControls(); gOpts.style.minHeight = Math.ceil(h) + 'px'; gOpts.style.display = 'flex';   // also with no control in it
+      if (window.innerWidth <= 760) L.insp.style.minHeight = '50em';   // on a phone the Inspector grows with its card
+    }
+    // which version do the settings match? In another world the scenario is over (its curves would compare different things)
+    function matchScen(o) {
+      const s = curS(); if (!s) return;
+      const keys = A.scenarioKeys(st.method).filter(q => q !== 'cmp' || st.mx !== 'showdown'), m = PG.matchScenario(s, o, { set: A.scenarioSet, data: ['p', 'g'], keys, cur: st.sv });
+      if (m == null) { st.scn = null; st.sv = -1; kept = []; stopCompare(); } else st.sv = m;
+    }
+    // run every version from the same seed and draw them together, in small pieces so the page stays alive. The version on the
+    // page is adopted at the end, so the grid shows its values and the Inspector explains them.
+    function compareAll() {
+      const s = curS(); if (!s || cmpT) return;
+      runner.stop(); kept = []; applyScen(s.key, Math.max(0, st.sv)); kept = [];
+      scBar.busy('Running…');
+      let i = 0, R = null; const mine = st.sv; let own = null;
+      const go = () => {
+        if (!R) R = A.fromLink(Object.assign({}, A.scenarioSet(s, i), { seed: st.seed }));
+        const t0 = performance.now(); let more = true;
+        while (more && performance.now() - t0 < 24) { if (R.D) more = R.D.step(); else { R.L.step(); more = R.L.ep < s.E; } }
+        if (!more) { keepRun(R, i); if (i === mine) own = R; R = null; i++; draw(); paintResults(); }
+        if (i < s.variants.length) cmpT = setTimeout(go, 0); else { stopCompare(); adopt(own); }
+      };
+      cmpT = setTimeout(go, 30);
+    }
+    function adopt(R) {
+      if (!R) return;
+      ver++; st.srec = null; st.rev = -1; stopStory();
+      if (R.D) { V = R.D.V; prevV = R.D.prevV; k = R.D.k; dpHist = R.D.hist; lastKind = R.D.kind; piState = R.D.pi; }
+      else { LA = R.L; if (cmpOn()) { LB = A.learner(mdp, st.cmp, learnerOpts(), st.seed); while (LB.ep < LA.ep) LB.step(); } }
+      frame(true);
+    }
+    function chartTool(b) {
+      const w = b.dataset.c;
+      if (w === 'thin') st.thin = !st.thin;
+      if (w === 'dpv') st.dpv = st.dpv === 'start' ? 'change' : 'start';
+      if (w === 'len') st.yv = st.yv === 'len' ? 'ret' : 'len';
+      if (w === 'clear') kept = [];
+      if (w === 'keep' && started(live())) {
+        keptN++; const m = isDP() ? `γ ${F(g.gamma, 2)}` : st.method === 'mc' ? `ε ${F(st.eps, 2)}` : `α ${F(st.alpha, 2)}, ε ${F(st.eps, 2)}`;
+        kept = kept.filter(q => q.id[0] === 'v').concat(kept.filter(q => q.id[0] === 'k').slice(-3), [record(live(), 'k' + keptN, `${keptN}: ${NAMES[st.method]}, ${m}`, KEEP_COL[(keptN - 1) % 4], null)]);
+      }
+      paintResults(); draw();
+    }
+
     /* ---------- runner ---------- */
     let runner = null;
     function makeRunner() {
@@ -169,7 +300,8 @@
       if (st.method === 'pe') { try { peExact = A.evalExact(mdp, currentPi()); } catch (e) { peExact = null; } }
       LA = LB = null;
       if (LEARN.includes(st.method)) { LA = A.learner(mdp, st.method, learnerOpts(), st.seed); if (cmpOn()) LB = A.learner(mdp, st.cmp, learnerOpts(), st.seed); }
-      ver++; st.srec = null; st.rev = -1; stopStory();
+      ver++; st.srec = null; st.rev = -1; stopStory(); dpV0 = g.start >= 0 ? V[g.start] : 0;
+      kept = kept.filter(q => q.cells === mdp.n);   // a route of a grid of another size has no place on this one
       if (st.mx === 'guess') prepGuess();
       save(); frame(true);
     }
@@ -202,17 +334,18 @@
       if (st.method === 'pi') {
         if (piState.done) return false;
         const ph = piState.phase; prevV = piState.V; const more = piState.step(); V = piState.V; k = piState.totalSweeps;
-        if (ph === 'eval') { lastKind = piState.exact ? 'exact' : 'eval'; if (piState.exact) prevV = V; else dpHist.push({ d: piState.delta }); }
+        if (ph === 'eval') { lastKind = piState.exact ? 'exact' : 'eval'; if (!piState.exact) dpHist.push({ d: piState.delta, v: V[g.start] }); else { prevV = V; if (!piState.error) dpHist.push({ v: V[g.start] }); } }
         else { lastKind = 'improve'; prevV = V; dpHist.push({ imp: true, changed: piState.changed.length }); }
         return more;
       }
       if (dpHist.length && dpHist[dpHist.length - 1].d <= 1e-10) return false;   // converged: more sweeps change nothing, so they are not counted
       const r = st.method === 'vi' ? A.viSweep(mdp, V) : A.evalSweep(mdp, V, currentPi());
-      prevV = V; V = r.V; k++; dpHist.push({ d: r.delta });
+      prevV = V; V = r.V; k++; dpHist.push({ d: r.delta, v: V[g.start] });
       return r.delta > 1e-10 && k < 100000;
     }
     function dpToEnd() { let i = 0; while (dpStep() && i++ < 100000); }
-    function learnStep() { if (!LA.ok()) return false; LA.step(); if (LB) LB.step(); return true; }
+    // in a scenario Play stops after the scenario's number of episodes, so that the versions can be compared; Play again goes on
+    function learnStep() { if (!LA.ok()) return false; const e0 = LA.ep, s = curS(); LA.step(); if (LB) LB.step(); return !(s && s.E && LA.ep > e0 && LA.ep === s.E); }
     function runEpisodes(nEp, quiet) {
       ver++; if (!quiet) stopStory();
       if (!LA.ok()) { if (!quiet) frame(true); return; }
@@ -320,7 +453,8 @@
           ctx.fillStyle = heat(Vd[s], vmax, C); ctx.fillRect(x0, y0, cs, cs);
           if (!mdp.term[s]) {
             const pi = policyOf(slot, s);
-            if (pi) for (let a = 0; a < 4; a++) if (pi[a] > 1e-9) { const cx = x0 + cs / 2, cy = y0 + cs / 2, len = cs * (0.14 + 0.22 * Math.sqrt(pi[a])); PG.arrow(ctx, cx, cy, cx + [0, 1, 0, -1][a] * len, cy + [-1, 0, 1, 0][a] * len, { color: PG.rgba(C.ink, 0.72), lw: Math.max(1, cs * 0.035), head: Math.max(4, cs * 0.11) }); }
+            // one best move: an arrow through the middle of the cell; several: arrows from the middle, longer for a more likely move
+            if (pi) for (let a = 0; a < 4; a++) if (pi[a] > 1e-9) { const cx = x0 + cs / 2, cy = y0 + cs / 2, len = cs * (0.14 + 0.22 * Math.sqrt(pi[a])), bk = pi[a] > 0.999 ? len * 0.6 : 0, fw = len - bk * 0.4, dx = [0, 1, 0, -1][a], dy = [-1, 0, 1, 0][a]; PG.arrow(ctx, cx - dx * bk, cy - dy * bk, cx + dx * fw, cy + dy * fw, { color: PG.rgba(C.ink, 0.75), lw: Math.max(1.3, Math.min(3, cs * 0.045)), head: Math.max(4.5, Math.min(11, cs * 0.14)) }); }
             if (st.nums && cs >= 30) PG.text(ctx, fmtV(Vd[s], cs), x0 + 3, y0 + fs * 0.75, { C, size: fs * 0.88, color: C.ink, halo: true });
           }
         }
@@ -359,12 +493,18 @@
         if (to !== r.s) PG.arrow(ctx, x1, y1, x2 - (x2 - x1) * 0.25, y2 - (y2 - y1) * 0.25, { color: C.gold, lw: Math.max(2, cs * 0.07), head: Math.max(6, cs * 0.16) });
         else { ctx.beginPath(); ctx.arc(x1, y1 - cs * 0.28, cs * 0.14, 0.3, 2 * Math.PI - 0.3); ctx.strokeStyle = C.gold; ctx.lineWidth = Math.max(2, cs * 0.06); ctx.stroke(); }
       }
+      // the greedy routes of the kept runs, side by side in the color of their curves (each a little off the middle of the cells)
+      if (!hid && st.path && st.view !== 'n') ghosts().forEach((q, i) => {
+        const d = (i - 1.5) * Math.max(3, cs * 0.09); ctx.beginPath();
+        q.route.cells.forEach((s, j) => { const [x, y] = cxy(G, s); j ? ctx.lineTo(x + d, y + d) : ctx.moveTo(x + d, y + d); });
+        ctx.strokeStyle = PG.rgba(C[q.color], 0.85); ctx.lineWidth = Math.max(2, Math.min(4, cs * 0.05)); ctx.stroke();
+      });
       // the greedy path from the start
       if (!hid && st.path && st.view !== 'n' && g.start >= 0) {
         const path = A.greedyPath(mdp, s => qOf(slot, s), g.start, g.W * g.H * 2);
         if (path.length > 1 && (isDP() || (l && l.updates))) {
           ctx.beginPath(); path.forEach((s, i) => { const [x, y] = cxy(G, s); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
-          ctx.strokeStyle = PG.rgba(C.purple, 0.85); ctx.lineWidth = Math.max(2, Math.min(4.5, cs * 0.06)); ctx.setLineDash([Math.min(12, cs * 0.18), Math.min(7, cs * 0.12)]); ctx.stroke(); ctx.setLineDash([]);
+          ctx.strokeStyle = PG.rgba(st.scn && !cmpOn() ? C[liveColor()] : C.purple, 0.85); ctx.lineWidth = Math.max(2.4, Math.min(4.5, cs * 0.06)); ctx.setLineDash([Math.min(12, cs * 0.18), Math.min(7, cs * 0.12)]); ctx.stroke(); ctx.setLineDash([]);
         }
       }
       // the agent and the trail of its current episode
@@ -388,58 +528,85 @@
       if (st.view === 'n' && !l) PG.text(ctx, 'Visit counts come from a learning agent: choose a learning method.', f.w / 2, G.oy + 14, { C, align: 'center', size: 12.5, halo: true, color: C.ink2 });
       o.G = G;
     }
-    // learning curve (return per episode) or, for dynamic programming, the convergence plot max |ΔV| per sweep
+    /* the chart: the reward (or the moves) of every episode; for dynamic programming the value of the start, or the largest
+       change, after every sweep. Kept runs stay in it, each with its name at the end of its curve. */
+    const ticks = (lo, hi, n) => { const raw = (hi - lo) / n, p = Math.pow(10, Math.floor(Math.log10(raw))), m = [1, 2, 5, 10].find(q => q * p >= raw * 0.999) * p, o = []; for (let v = Math.ceil(lo / m - 1e-6) * m; v <= hi + m * 1e-6; v += m) o.push(+v.toPrecision(6) || 0); return o; };
+    const liveColor = () => (cmpOn() ? 'blue' : verOn() ? PG.SCN_COL[st.sv] : st.scn ? 'teal' : 'blue');
+    function rolling(R, n) { const o = []; let s = 0; for (let i = 0; i < R.length; i++) { s += R[i]; if (i >= n) s -= R[i - n]; o.push(s / Math.min(n, i + 1)); } return o; }
     function drawCurve() {
       if (!curve || !curve.visible()) return;
-      const f = curve.fit(), ctx = f.ctx, C = PG.col(), padL = 46, padR = 10, padT = 18, padB = 18, w = f.w - padL - padR, h = f.h - padT - padB;
+      const f = curve.fit(), ctx = f.ctx, C = PG.col(), dp = isDP(), len = !dp && st.yv === 'len', start = st.dpv === 'start', small = f.w < 520, exact = dp && st.method === 'pi' && piState.exact, gs = ghosts();
+      const s0 = curS(), win = s0 && s0.raw ? 1 : 10, LS = dp ? [] : [[LA, liveColor()], [LB, 'orange']].filter(([l]) => l && l.returns.length);
+      chartTools.querySelectorAll('[data-c]').forEach(b => { const w = b.dataset.c; if (w === 'thin') { b.hidden = dp || win === 1; b.setAttribute('aria-pressed', String(st.thin)); } if (w === 'len') { b.hidden = dp; b.setAttribute('aria-pressed', String(len)); } if (w === 'dpv') { b.hidden = !dp; b.setAttribute('aria-pressed', String(start)); } if (w === 'clear') b.hidden = !kept.length || cmpOn(); if (w === 'keep') { b.hidden = cmpOn(); b.disabled = !started(live()); } });
       ctx.fillStyle = C.surface; ctx.fillRect(0, 0, f.w, f.h);
-      ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.strokeRect(padL, padT, w, h);
-      if (isDP()) {
-        const ds = dpHist.map(o => o.d).filter(d => d > 0 && isFinite(d));
-        if (st.method === 'pi' && piState.exact) {
-          const im = dpHist.filter(o => o.imp);
-          PG.text(ctx, 'Policy iteration with exact evaluation: cells whose action changed at each improvement', padL, 9, { C, size: 11, color: C.ink2 });
-          if (!im.length) { PG.text(ctx, 'Press Sweep or Play: each press evaluates exactly or improves once.', padL + w / 2, padT + h / 2, { C, align: 'center', size: 12, color: C.ink2 }); return; }
-          const mx = Math.max(1, ...im.map(o => o.changed)), bw = Math.min(60, w / Math.max(4, im.length));
-          im.forEach((o, i) => { const hh = (h - 15) * o.changed / mx;   // room for the number over the tallest bar
-            ctx.fillStyle = C.purple; ctx.fillRect(padL + 8 + i * bw, padT + h - hh, bw * 0.7, hh); PG.text(ctx, String(o.changed), padL + 8 + i * bw + bw * 0.35, padT + h - hh - 7, { C, size: 10, align: 'center', color: C.ink2 }); });
-          return;
-        }
-        PG.text(ctx, st.method === 'pi' ? 'Largest change max |ΔV| per evaluation sweep (log scale); purple lines: policy improvements' : 'Largest change max |ΔV| per sweep (log scale)', padL, 9, { C, size: 11, color: C.ink2 });
-        if (!ds.length) { PG.text(ctx, 'Press Sweep or Play.', padL + w / 2, padT + h / 2, { C, align: 'center', size: 12, color: C.ink2 }); return; }
-        const lo = Math.floor(Math.log10(Math.min(...ds))), hi = Math.ceil(Math.log10(Math.max(...ds))) + (Math.min(...ds) === Math.max(...ds) ? 1 : 0), n = Math.max(2, dpHist.length);
-        const X = i => padL + w * i / (n - 1), Y = d => padT + h * (1 - (Math.log10(d) - lo) / Math.max(1e-9, hi - lo));
-        PG.text(ctx, `1e${hi}`, padL - 4, padT + 4, { C, size: 10, align: 'right', color: C.ink2, mono: true }); PG.text(ctx, `1e${lo}`, padL - 4, padT + h - 4, { C, size: 10, align: 'right', color: C.ink2, mono: true });
-        dpHist.forEach((o, i) => { if (o.imp) { ctx.strokeStyle = PG.rgba(C.purple, 0.7); ctx.beginPath(); ctx.moveTo(X(i), padT); ctx.lineTo(X(i), padT + h); ctx.stroke(); } });
-        ctx.beginPath(); let started = false;
-        dpHist.forEach((o, i) => { if (!(o.d > 0)) return; const x = X(i), y = Y(o.d); started ? ctx.lineTo(x, y) : ctx.moveTo(x, y); started = true; });
-        ctx.strokeStyle = C.blue; ctx.lineWidth = 2; ctx.stroke();
-        PG.text(ctx, `sweep ${k}`, padL + w, padT + h + 10, { C, size: 10, align: 'right', color: C.ink2 });
+      let x1 = f.w - 14; const x0 = 50, y0 = 58, y1 = f.h - 30, mid = [(x0 + f.w - 14) / 2, (y0 + y1) / 2], title = (t, sub) => { PG.text(ctx, t, 10, small ? 42 : 15, { C, size: 12.5, bold: true }); if (sub && !small) PG.text(ctx, sub, 10, 36, { C, size: 11.5, color: C.ink2 }); };
+      const none = t => PG.text(ctx, t, mid[0], mid[1], { C, align: 'center', size: 13, color: C.ink2 });
+      curve.X = null;
+      // policy iteration with exact evaluation has no sweeps to measure: bars with the number of arrows that turned
+      if (exact && !start) {
+        const im = dpHist.filter(o => o.imp), mx = Math.max(1, ...im.map(o => o.changed)), bw = Math.min(70, (x1 - x0) / Math.max(4, im.length));
+        title('Cells whose arrow turned, per round');
+        ctx.strokeStyle = C.ink2; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x0, y1); ctx.lineTo(x1, y1); ctx.stroke(); PG.text(ctx, 'round', x1, y1 + 22, { C, size: 11, bold: true, align: 'right', color: C.ink2 });
+        if (!im.length) return none('Press Sweep or Play: each press solves for the values or improves once');
+        im.forEach((o, i) => { const hh = (y1 - y0 - 8) * o.changed / mx, x = x0 + 8 + i * bw; ctx.fillStyle = C.purple; ctx.fillRect(x, y1 - hh, bw * 0.7, Math.max(1, hh)); PG.text(ctx, String(o.changed), x + bw * 0.35, y1 - hh - 9, { C, size: 12, bold: true, align: 'center' }); PG.text(ctx, String(i + 1), x + bw * 0.35, y1 + 12, { C, size: 11, align: 'center', color: C.ink2, mono: true }); });
         return;
       }
-      const sets = [[LA, C.blue], [LB, C.orange]].filter(([l]) => l && l.returns.length);
-      PG.text(ctx, 'Sum of rewards per episode (undiscounted); thin: each episode, thick: average of the last 10' + (sets.length > 1 ? ' · blue A, orange B' : ''), padL, 9, { C, size: 11, color: C.ink2 });
-      if (!sets.length) { PG.text(ctx, 'Run some episodes to see the learning curve.', padL + w / 2, padT + h / 2, { C, align: 'center', size: 12, color: C.ink2 }); return; }
-      const all = sets.flatMap(([l]) => l.returns), sorted = all.slice().sort((a, b) => a - b);
-      let lo = sorted[Math.floor(0.04 * (sorted.length - 1))], hi = sorted[sorted.length - 1];
-      if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
-      const n = Math.max(2, ...sets.map(([l]) => l.returns.length)), X = i => padL + w * i / (n - 1), Y = v => padT + h * (1 - (M.clamp(v, lo, hi) - lo) / (hi - lo));
-      PG.text(ctx, F(hi, 1), padL - 4, padT + 5, { C, size: 10, align: 'right', color: C.ink2, mono: true }); PG.text(ctx, F(lo, 1), padL - 4, padT + h - 5, { C, size: 10, align: 'right', color: C.ink2, mono: true });
-      if (lo < 0 && hi > 0) { ctx.strokeStyle = C.line; ctx.beginPath(); ctx.moveTo(padL, Y(0)); ctx.lineTo(padL + w, Y(0)); ctx.stroke(); }
-      for (const [l, col] of sets) {
-        const R = l.returns, step = Math.max(1, Math.floor(R.length / 600));
-        ctx.beginPath(); for (let i = 0; i < R.length; i += step) { i ? ctx.lineTo(X(i), Y(R[i])) : ctx.moveTo(X(i), Y(R[i])); } ctx.strokeStyle = PG.rgba(col, 0.3); ctx.lineWidth = 1; ctx.stroke();
-        ctx.beginPath(); let s = 0; for (let i = 0; i < R.length; i++) { s += R[i]; if (i >= 10) s -= R[i - 10]; const m = s / Math.min(10, i + 1); if (i % step === 0 || i === R.length - 1) { i ? ctx.lineTo(X(i), Y(m)) : ctx.moveTo(X(i), Y(m)); } } ctx.strokeStyle = col; ctx.lineWidth = 2.2; ctx.stroke();
+      // the curves: [x, y] with x counted from 1 (0: before the first sweep)
+      const dpPts = (h, v0) => (start ? [[0, v0]] : []).concat(h.filter(o => !o.imp).map((o, j) => [j + 1, start ? o.v : o.d])).filter(q => isFinite(q[1]) && (start || q[1] > 0));
+      const epPts = R => rolling(R, win).map((v, i) => [i + 1, v]);
+      const SR = gs.map(q => ({ name: q.name, c: C[q.color], w: 2.4, pts: dp ? dpPts(q.hist, 0) : epPts(len ? q.len : q.ret) }));
+      if (dp && dpHist.length) SR.push({ name: verOn() ? shortName(s0.variants[st.sv]) : '', c: C[liveColor()], w: 3.2, pts: dpPts(dpHist, dpV0), live: true });
+      LS.forEach(([l, c], i) => SR.push({ name: cmpOn() ? 'AB'[i] + ' · ' + NAMES[i ? st.cmp : st.method] : verOn() ? shortName(s0.variants[st.sv]) : '', c: C[c], w: 3.2, pts: epPts(len ? l.lengths : l.returns), raw: st.thin && win > 1 ? (len ? l.lengths : l.returns) : null, live: true }));
+      // names stand to the right of the curves where there is room for them
+      const names = SR.map(q => q.name).filter(Boolean), beside = names.length > 0 && !small;
+      if (beside) { ctx.font = `700 12px ${C.font}`; x1 -= Math.max(...names.map(n => ctx.measureText(n).width)) + 12; }
+      const log = dp && !start, unit = dp ? (exact && !gs.length ? 'round' : gs.some(q => q.exact) || exact ? 'sweep (policy iteration: round)' : 'sweep') : 'episode';
+      title(dp ? (start ? 'Value of the start S' : 'Largest change of a value') : len ? 'Moves per episode' : 'Reward per episode',
+        dp ? (start ? 'after every sweep over the cells' : `max |ΔV| of every sweep, log scale${st.method === 'pi' ? '; purple lines: the arrows were improved' : ''}`) : win === 1 ? 'every episode' : (len ? 'moves until the episode ended' : 'sum of its rewards') + (st.thin ? '; thick: average of the last 10' : ', average of the last 10'));
+      // the range of the picture
+      const ys = SR.flatMap(q => q.pts.map(r => r[1]).concat(q.raw || [])).sort((a, b) => a - b);
+      let lo = 0, hi = 1, xe = 10;
+      if (ys.length && log) { lo = Math.floor(Math.log10(ys[0])); hi = Math.max(lo + 1, Math.ceil(Math.log10(ys[ys.length - 1]))); }
+      else if (ys.length) { lo = dp || len ? Math.min(0, ys[0]) : ys[Math.floor(0.04 * (ys.length - 1))]; hi = Math.max(dp || len ? 0 : -Infinity, ys[ys.length - 1]); if (hi - lo < 1e-9) { lo -= 1; hi += 1; } const pad = (hi - lo) * 0.06; hi += pad; if (lo < 0 || !(dp || len)) lo -= pad; }
+      if (SR.length) xe = Math.max(...SR.map(q => q.pts.length ? q.pts[q.pts.length - 1][0] : 2));
+      // the value of the start: the axis ends soon after the last curve has settled, not at the last invisible change
+      if (dp && start && SR.length) { let e = 6; SR.forEach(q => { const v = q.pts[q.pts.length - 1][1]; q.pts.forEach(r => { if (Math.abs(r[1] - v) > 0.01 * (hi - lo)) e = Math.max(e, r[0] + 1); }); }); xe = Math.min(xe, Math.ceil(e * 1.25)); }
+      xe = Math.max(xe, dp ? 2 : 2);
+      if (dp && start) SR.forEach(q => { const e = q.pts[q.pts.length - 1]; if ((!q.live || dpHist[dpHist.length - 1].d <= 1e-10) && e[0] < xe) q.pts.push([xe, e[1]]); });   // a settled value stays: its curve goes on to the edge
+      const from = dp && start ? 0 : 1, X = v => x0 + (x1 - x0) * (v - from) / (xe - from), Y = v => { const t = ((log ? Math.log10(Math.max(1e-300, v)) : v) - lo) / (hi - lo); return y1 - (y1 - y0) * M.clamp(t, 0, 1); };
+      // grid and axes
+      ctx.lineWidth = 1;
+      if (ys.length) {
+        const yt = log ? Array.from({ length: hi - lo + 1 }, (_, i) => lo + i).filter((_, i) => i % Math.ceil((hi - lo + 1) / 6) === 0).map(e => Math.pow(10, e)) : ticks(lo, hi, y1 - y0 > 110 ? 5 : 3);
+        yt.forEach(v => { ctx.strokeStyle = PG.rgba(!log && v === 0 ? C.ink2 : C.line, !log && v === 0 ? 0.6 : 0.8); ctx.beginPath(); ctx.moveTo(x0, Y(v)); ctx.lineTo(x1, Y(v)); ctx.stroke(); PG.text(ctx, log ? (v >= 0.01 && v <= 100 ? String(+v.toPrecision(1)) : '1e' + Math.round(Math.log10(v))) : String(v).replace('-', '−'), x0 - 6, Y(v), { C, size: 11, align: 'right', color: C.ink2, mono: true }); });
+        const xt = ticks(from, xe, small ? 4 : 7).filter(v => v % 1 === 0); if (from === 1 && xt[0] !== 1 && (!xt.length || X(xt[0]) - x0 > 22)) xt.unshift(1);
+        xt.forEach(v => { ctx.strokeStyle = C.ink2; ctx.beginPath(); ctx.moveTo(X(v), y1); ctx.lineTo(X(v), y1 + 4); ctx.stroke(); PG.text(ctx, String(v), X(v), y1 + 12, { C, size: 11, align: 'center', color: C.ink2, mono: true }); });
       }
+      ctx.strokeStyle = C.ink2; ctx.beginPath(); ctx.moveTo(x0, y0 - 4); ctx.lineTo(x0, y1); ctx.lineTo(x1, y1); ctx.stroke();
+      PG.text(ctx, unit, x1, y1 + 23, { C, size: 11, bold: true, align: 'right', color: C.ink2 });
+      if (!SR.length) return none(dp ? 'Press Sweep or Play: the curve appears here' : 'Press Play or run some episodes: the curve appears here');
+      // the curves, thinned to the width of the picture
+      ctx.save(); ctx.beginPath(); ctx.rect(x0, y0 - 5, x1 - x0 + 3, y1 - y0 + 8); ctx.clip();
+      const line = (pts, c, w) => { const st1 = Math.max(1, Math.floor(pts.length / 900)); ctx.beginPath(); pts.forEach((q, i) => { if (i % st1 && i !== pts.length - 1) return; i ? ctx.lineTo(X(q[0]), Y(q[1])) : ctx.moveTo(X(q[0]), Y(q[1])); }); ctx.strokeStyle = c; ctx.lineWidth = w; ctx.stroke(); };
+      if (dp && st.method === 'pi' && !exact) { let j = 0; dpHist.forEach(o => { if (!o.imp) { j++; return; } ctx.strokeStyle = PG.rgba(C.purple, 0.55); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(X(j + 0.5), y0); ctx.lineTo(X(j + 0.5), y1); ctx.stroke(); }); }
+      SR.forEach(q => { if (q.raw) line(q.raw.map((v, i) => [i + 1, v]), PG.rgba(q.c, 0.32), 1); });
+      SR.forEach(q => { line(q.pts, q.c, q.w); if (q.pts.length < 16) q.pts.forEach(r => { if (dp && start && !q.live && r[0] === xe) return; ctx.beginPath(); ctx.arc(X(r[0]), Y(r[1]), q.live ? 3.6 : 2.8, 0, 7); ctx.fillStyle = q.c; ctx.fill(); }); });
+      ctx.restore();
+      // names at the ends, moved apart where they would overlap
+      const tags = SR.filter(q => q.name).map(q => { const e = q.pts.filter(r => r[0] <= xe).pop(); return { s: q.name, x: X(e[0]), y: Y(e[1]) - (beside ? 0 : 9), c: q.c }; }).sort((a, b) => b.y - a.y);
+      tags.forEach((t, i) => { t.y = Math.min(t.y, i ? tags[i - 1].y - 14 : y1 - 8); }); for (let i = tags.length - 1, lim = y0 + 3; i >= 0; i--, lim += 14) if (tags[i].y < lim) tags[i].y = lim;
+      tags.forEach(t => { const r = !beside && t.x > x1 - 130; PG.text(ctx, t.s, r ? Math.min(t.x, x1 - 2) : t.x + 6, t.y, { C, size: 12, bold: true, halo: true, color: t.c, align: r ? 'right' : 'left' }); });
       const sel = insp.active();
-      if (sel && sel.kind === 'ep') { ctx.strokeStyle = C.purple; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(X(sel.id), padT); ctx.lineTo(X(sel.id), padT + h); ctx.stroke(); }
-      PG.text(ctx, `episode ${Math.max(1, ...sets.map(([l]) => l.returns.length))}`, padL + w, padT + h + 10, { C, size: 10, align: 'right', color: C.ink2 });
-      curve.X = X; curve.n = n; curve.padL = padL; curve.w = w;
+      if (!dp && sel && sel.kind === 'ep' && LS.length) {
+        const x = X(sel.id + 1), rt = x > mid[0]; ctx.strokeStyle = C.purple; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y1); ctx.stroke();
+        PG.text(ctx, `episode ${sel.id + 1}: ` + LS.filter(([l]) => sel.id < l.returns.length).map(([l]) => F(l.returns[sel.id], 1) + ` in ${l.lengths[sel.id]} moves`).join(' and '), x + (rt ? -7 : 7), y1 - 12, { C, size: 12, bold: true, halo: true, align: rt ? 'right' : 'left' });
+      }
+      curve.X = X; curve.from = from; curve.xe = xe; curve.x0 = x0; curve.w = x1 - x0;
     }
     function draw() { cvs.forEach(drawGrid); drawCurve(); }
     let lastRefresh = 0;
     function frame(force) {
-      draw(); metrics();
+      draw(); metrics(); paintResults();
       const now = performance.now();
       if (force === true || !runner || !runner.playing() || now - lastRefresh > 350) { lastRefresh = now; insp.refresh(); renderMix(); }
     }
@@ -529,7 +696,10 @@
       });
     }
     function attachCurve() {
-      const sel = p => { if (mixOn() || isDP() || !curve.X || !LA || !LA.returns.length) return null; const i = Math.round((p.x - curve.padL) / curve.w * (curve.n - 1)); if (i < 0 || i >= curve.n) return null; return { kind: 'ep', id: i }; };
+      chartTools = PG.el(curve.wrap, 'div', 'rl-ct');
+      chartTools.innerHTML = '<button type="button" data-c="thin" title="Also draw every single episode as a thin line">Each episode</button><button type="button" data-c="len" title="Draw how many moves each episode took instead of its reward">Moves</button><button type="button" data-c="dpv" title="Draw what the start is worth after every sweep instead of the largest change">Value of S</button><button type="button" data-c="keep" title="Keep this curve in the chart, then change a setting and run again">Keep curve</button><button type="button" data-c="clear" title="Remove the kept curves and routes" hidden>Clear</button>';
+      chartTools.addEventListener('click', e => { const b = e.target.closest('button'); if (b) chartTool(b); });
+      const sel = p => { if (mixOn() || isDP() || !curve.X || !LA || !LA.returns.length) return null; const i = Math.round((p.x - curve.x0) / curve.w * (curve.xe - 1)); if (i < 0 || i >= Math.max(LA.returns.length, LB ? LB.returns.length : 0)) return null; return { kind: 'ep', id: i }; };
       PG.pointer(curve.el, { click: p => { insp.toggle(sel(p)); draw(); }, hover: p => { insp.hover(sel(p)); if (!insp.pinned) drawSoon(); }, leave: () => { insp.hover(null); drawSoon(); } });
     }
     let dsoon = 0;
@@ -1012,28 +1182,34 @@
       if (st.method === 'pe') o.pe = st.pe; if (st.method === 'pi') o.pie = st.pie;
       if (!st.nums) o.nums = 0; if (!st.path) o.path = 0;
       if (st.mx !== 'classic') o.mx = st.mx;   // left out for Classic, so old links open unchanged
-      api.save(o);
+      matchScen(o);
+      if (st.scn) { o.sn = st.scn; if (st.sv >= 0) o.sv = curS().variants[st.sv].key; }
+      api.save(o); paintScen();
     }
 
     /* ---------- start ---------- */
     if (st.mx === 'showdown') { if (!LEARN.includes(st.method)) st.method = 'sarsa'; if (!st.cmp || st.cmp === st.method) st.cmp = st.method === 'q' ? 'sarsa' : 'q'; selAlg.set(st.method, true); }
     if (st.pe === 'custom') optimalArrows();
     validCell(); syncAlg();
-    syncWorldControls(); methodControls(); makeRunner(); buildStage(); ready = true; resetRun();
-    const offR = PG.onResize(L.stage, () => { sideBySide(); draw(); }), offT = PG.onTheme(() => draw());
+    syncWorldControls(); methodControls(); makeRunner(); buildStage(); ready = true; resetRun(); fitHeights();
+    let iw = window.innerWidth;
+    const offR = PG.onResize(L.stage, () => { if (iw !== window.innerWidth) { iw = window.innerWidth; fitHeights(); } sideBySide(); draw(); }), offT = PG.onTheme(() => draw());
     api.about(`<h2>How to use this lab</h2>
-<ul><li><b>Pick a world and a method.</b> "Start from" loads a classic world. Dynamic programming methods (policy evaluation, value iteration, policy iteration) know the world's rules and sweep over all cells; press Sweep or Play. Learning methods (Monte Carlo, SARSA, expected SARSA, Q-learning, Dyna-Q) do not know the rules: a yellow agent walks the grid and learns from what happens. Step moves it once; Play at "Fast" or "Max" runs many episodes per frame.</li>
+<ul><li><b>Start with a scenario.</b> The bar above the lab sets up the world, the method and every setting for one idea, with three or four versions to compare. Press Play, then click the next version: the finished one stays in the chart and on the grid, in its own color. "Compare all" runs all of them. The small line under a version is its result: what the start is worth, how many sweeps it took, the average reward of the last 20 episodes, or the number of real moves. "Tutorial" opens the lesson that explains the idea. "Free play" gives you back the empty bar; your settings stay.</li>
+<li><b>Pick a world and a method.</b> "Start from" loads a classic world. Dynamic programming methods (policy evaluation, value iteration, policy iteration) know the world's rules and sweep over all cells; press Sweep or Play. Learning methods (Monte Carlo, SARSA, expected SARSA, Q-learning, Dyna-Q) do not know the rules: a yellow agent walks the grid and learns from what happens. Step moves it once; Play at "Fast" or "Max" runs many episodes per frame.</li>
 <li><b>Inspect.</b> Hover or click a cell. For dynamic programming you see its Bellman backup: every action's probability-weighted sum of reward plus discounted next value, with the numbers. For a learner you see the last update of Q at that cell, and the SARSA, Q-learning and expected SARSA targets of that same transition. In the Q(s,a) view each cell has four triangles, one per action: click one. Click the agent for its episode so far, or the learning curve for one episode. Esc clears a pin. Cells are numbered (column, row) from the top left.</li>
+<li><b>Read the chart.</b> For a learner it shows the sum of rewards of every episode (thin) and the average of the last 10 (thick); "Moves" shows how long the episodes were instead. For dynamic programming "Value of S" switches between what the start is worth and the largest change of a sweep. "Keep curve" leaves a run in the picture, with its route, while you try another setting; "Clear" removes the kept runs.</li>
 <li><b>Edit the world.</b> Choose a tool (Wall, Pit, Goal, Start, Wind) and click or drag on the grid. Wind cycles a column's upward push 0, 1, 2. The sliders set the goal and pit rewards, the slip probability (moves go to either side), the reward per step and the discount γ. Dynamic programming keeps its values when you edit, so you can watch them re-flow.</li>
 <li><b>Compare.</b> With a learning method, "Compare with" runs a second learner on the same world with the same random seed and draws both, with both learning curves.</li>
 <li><b>Modes.</b> The tabs above the lab pick a mode. "Classic" is the grid and the Inspector. The other modes add a panel about one cell (click a cell, or move with the arrow keys; the purple frame marks it). <i>Detective</i> draws the cell's Bellman backup as a block diagram (each action, its possible landings with their slip probabilities, r + γ V(s′), the expected value Q, then the max or the policy's average), or for a learner its last update (reward, next values, target, error, new Q), and shows the parts that add up to the value. <i>Storyteller</i> replays that backup, or the agent's next update, one box at a time. <i>Showdown</i> runs two learners on the same world and seed, frames the cells where their greedy actions disagree, and compares their routes and returns. <i>Guess first</i> hides the values and arrows: guess which way the policy goes in a cell, then see why; it keeps your score. Click any box or row for its math in the Inspector.</li>
 <li><b>Your own world.</b> The lab's data is the world itself: "Empty 8 × 6 (draw your own)" starts from an empty room, and the Wall, Pit, Goal, Start and Wind tools paint any preset. Edited worlds are saved in the link, so you can share them.</li></ul>
 <h2>Things to try</h2>
-<ul><li><b>Safe or optimal?</b> Cliff walking, SARSA compared with Q-learning, ε = 0.1, α = 0.5, Play at Fast for 500 episodes. Which path does each greedy route (purple) take, and which learner collects more reward per episode while learning? Then set ε decay to 0.99: what happens to the difference?</li>
+<ul><li><b>Safe or optimal?</b> Open the scenario “SARSA or Q-learning” and press “Compare all”. Which route does each method take, and which one collects the most reward? Then pick SARSA and set ε decay to 0.98: which route does it learn now?</li>
 <li><b>Textbook values.</b> Small 4 × 4 classic, policy evaluation of the uniform random policy, Play until converged. Click cells: do you get −14, −20 and −22? Switch to value iteration: how many sweeps until it stops?</li>
 <li><b>Risk.</b> The 4 × 3 world with value iteration. Set the reward per step to −0.04, then −0.4, then 0. Why does the policy next to the pit change, and why does it walk into the wall at 0?</li>
 <li><b>Discounting.</b> Four rooms with value iteration at γ = 0.95, then 0.7. Read V(start) and watch how fast the values fade with distance from the goal: what is V two cells from the goal, and why is it γ?</li>
-<li><b>Planning pays.</b> Four rooms, Dyna-Q with n = 20 against Q-learning (Compare with), 50 episodes. How many episodes does each need before the curve flattens?</li>
+<li><b>Your own scenario.</b> Free play, Four rooms, Q-learning. Play 50 episodes at Fast, press “Keep curve”, choose Dyna-Q with n = 20 and play again. How many episodes does each need before the curve flattens?</li>
+<li><b>Find the switch.</b> Scenario “Discount”, version 0.5. Move γ up in small steps: at which value does the arrow in S turn to the large goal? Lesson 3 of the tutorial has the answer.</li>
 <li><b>Wind.</b> Windy grid world with SARSA for 200 episodes. Then raise the slip to 0.2: why do the arrows near the goal change?</li>
 <li><b>Policy iteration is fast.</b> Maze with traps, policy iteration with exact evaluation: count the rounds (purple dots mark cells whose action changed).</li></ul>
 <p>Every algorithm is written from scratch for this page and checked against an independent NumPy model of the same world: the policy evaluation matches the linear solve \\((I-\\gamma P_\\pi)V=r_\\pi\\), value iteration satisfies the Bellman optimality equation and equals policy iteration, and in a world without slip Q-learning converges to the optimal Q.</p>
@@ -1049,6 +1225,6 @@
 <li>G. A. Rummery and M. Niranjan, On-line Q-learning using connectionist systems, Technical report, Cambridge University, 1994. SARSA.</li>
 <li>H. van Seijen, H. van Hasselt, S. Whiteson and M. Wiering, <a href="https://doi.org/10.1109/ADPRL.2009.4927542" target="_blank" rel="noopener">A theoretical and empirical analysis of Expected Sarsa</a>, IEEE Symposium on Adaptive Dynamic Programming and Reinforcement Learning, 2009.</li>
 <li>R. S. Sutton, <a href="https://doi.org/10.1016/B978-1-55860-141-3.50030-4" target="_blank" rel="noopener">Integrated architectures for learning, planning, and reacting based on approximating dynamic programming</a>, International Conference on Machine Learning, 1990. Dyna-Q.</li></ul>`);
-    return { destroy() { runner && runner.stop(); stopStory(); offR(); offT(); insp.destroy(); modeBar.destroy(); cancelAnimationFrame(dsoon); } };
+    return { destroy() { runner && runner.stop(); stopCompare(); scBar.remove(); stopStory(); offR(); offT(); insp.destroy(); modeBar.destroy(); cancelAnimationFrame(dsoon); } };
   });
 })();
