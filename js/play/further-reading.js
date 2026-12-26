@@ -30,6 +30,13 @@
       ['paper', 'Understanding the difficulty of training deep feedforward neural networks', 'X. Glorot, Y. Bengio, AISTATS 2010', 'https://proceedings.mlr.press/v9/glorot10a.html', 'Why signals fade in deep networks, and the starting weights that prevent it.'],
       ['paper', 'Dropout: a simple way to prevent neural networks from overfitting', 'N. Srivastava et al., Journal of Machine Learning Research, 2014', 'https://www.jmlr.org/papers/v15/srivastava14a.html', 'The full story of the dropout switch in this lab, with many experiments.']
     ],
+    activation: [
+      ['web', 'A visual proof that neural nets can compute any function', 'M. Nielsen, Neural Networks and Deep Learning, 2015. Chapter 4', 'http://neuralnetworksanddeeplearning.com/chap4.html', 'Build curves from sigmoid neurons by hand, with small interactive figures. The best next step after “Neurons added up”.'],
+      ['web', 'Neural networks, part 1: commonly used activation functions', 'Stanford course CS231n, notes', 'https://cs231n.github.io/neural-networks-1/#actfun', 'One short paragraph with the good and the bad side of each function.'],
+      ['book', 'Deep Learning', `${GBC}. Sections 6.2 and 6.3`, DL, 'Which output units fit which question, and why ReLU became the usual hidden unit. Free online.'],
+      ['paper', 'Gaussian error linear units (GELUs)', 'D. Hendrycks, K. Gimpel, 2016', ax('1606.08415'), 'The short paper behind the function in most transformers.'],
+      ['paper', 'Activation functions in deep learning: a comprehensive survey and benchmark', 'S. R. Dubey, S. K. Singh, B. B. Chaudhuri, Neurocomputing, 2022', ax('2109.14545'), 'Many more functions in one family tree, compared on images, text and speech.']
+    ],
     cluster: [
       ['web', 'Visualizing k-means clustering', 'N. Harris', 'https://www.naftaliharris.com/blog/visualizing-k-means-clustering/', 'Place the first centers yourself and step through the algorithm. A second page does the same for DBSCAN.'],
       ['book', 'An Introduction to Statistical Learning', `${JWHT}. Section 12.4`, ISL, 'k-means and hierarchical clustering with worked pictures, and advice on what to trust. Free online.'],
