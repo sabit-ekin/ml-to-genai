@@ -19,14 +19,20 @@
   const R = i => { const x = Math.sin(i * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); };
   const HALO = 'var(--surface)';
   const f1 = n => +n.toFixed(1);
-  const dot = (x, y, r, c, i) => `<circle class="pop" style="--i:${i}" cx="${f1(x)}" cy="${f1(y)}" r="${r}" fill="${v(c)}" stroke="${HALO}" stroke-width="1.2"/>`;
-  const box = (x, y, r, c, i) => `<rect class="pop" style="--i:${i}" x="${f1(x - r)}" y="${f1(y - r)}" width="${2 * r}" height="${2 * r}" rx="1" fill="${v(c)}" stroke="${HALO}" stroke-width="1.2"/>`;
+  /* Light look (instructor, Dec 26, 2026: the lines and shapes were too thick and filled). The drawings below keep their own
+     numbers; `light` turns every one of them down in the same way: lines above 1 unit get thinner (3.4 becomes 1.7) and
+     palette fills paler (solid becomes 0.55). Bands of 8 units and more are areas, not lines, and stay. Marks are small rings. */
+  const light = b => b.replace(/stroke-width="([\d.]+)"/g, (m, w) => (w <= 1 || w >= 8 ? m : `stroke-width="${+(1 + (w - 1) * 0.3).toFixed(2)}"`))
+    .replace(/(fill="var\(--p-\w+\)" fill-opacity=")([\d.]+)"/g, (m, a, o) => `${a}${+(o <= 0.25 ? o * 0.76 : 0.19 + (o - 0.25) * 0.48).toFixed(3)}"`);
+  const mark = (r, c) => (r < 2.6 ? [f1(r * 0.7), v(c), 'none'] : [f1(r * 0.76), s(c), v(c)]);   // radius, fill, outline: the smallest marks stay solid
+  const dot = (x, y, r, c, i) => { const [q, f, e] = mark(r, c); return `<circle class="pop" style="--i:${i}" cx="${f1(x)}" cy="${f1(y)}" r="${q}" fill="${f}" stroke="${e}"/>`; };
+  const box = (x, y, r, c, i) => { const [q, f, e] = mark(r, c); return `<rect class="pop" style="--i:${i}" x="${f1(x - q)}" y="${f1(y - q)}" width="${2 * q}" height="${2 * q}" rx=".8" fill="${f}" stroke="${e}"/>`; };
   const tx = (x, y, t, size, fill, extra) => `<text x="${f1(x)}" y="${f1(y)}" font-size="${size}" fill="${fill}" font-family="Noto UI, Open Sans, Arial, sans-serif"${extra ? ' ' + extra : ''}>${t}</text>`;
   const pd = p => 'M' + p.map(q => f1(q[0]) + ' ' + f1(q[1])).join('L');
   const draw = (d, c, w, extra) => `<path class="an" pathLength="1" d="${d}" fill="none" stroke="${v(c)}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"${extra ? ' ' + extra : ''}/>`;
   const gauss = (mu, sg, amp, base) => { const p = []; for (let x = 6; x <= 154; x += 2) p.push([x, base - amp * Math.exp(-0.5 * ((x - mu) / sg) ** 2)]); return p; };
   const grid = `<g opacity=".5">${Array.from({ length: 9 }, (_, i) => `<line x1="${16 * (i + 1)}" y1="0" x2="${16 * (i + 1)}" y2="96" stroke="var(--surface)" stroke-width=".6"/>`).join('')}</g>`;
-  const B = (bg, body) => svg(`<rect width="160" height="96" fill="${s(bg)}"/>` + grid + body);
+  const B = (bg, body) => svg(`<rect width="160" height="96" fill="${s(bg)}"/>` + grid + light(body));
 
   const TH = {
     classify: () => {
@@ -61,12 +67,12 @@
       [50, 40, 31, 23, 15, 8].forEach(r => (o += `<ellipse cx="110" cy="56" rx="${r * 1.6}" ry="${r}" fill="${v('teal')}" fill-opacity=".1" stroke="${v('teal')}" stroke-opacity=".45"/>`));
       const gd = [[14, 12], [36, 48], [48, 20], [64, 54], [74, 36], [86, 60], [96, 50], [110, 56]];
       o += draw(pd(gd), 'orange', 2);
-      gd.slice(1, -1).forEach(([x, y], i) => (o += `<circle class="pop" style="--i:${i + 4}" cx="${x}" cy="${y}" r="2.2" fill="${v('orange')}"/>`));
+      gd.slice(1, -1).forEach(([x, y], i) => (o += `<circle class="pop" style="--i:${i + 4}" cx="${x}" cy="${y}" r="1.6" fill="${v('orange')}"/>`));
       o += draw('M14 12C40 18 58 74 92 64S106 54 110 56', 'purple', 2.2);
       o += draw(pd([[14, 12], [44, 26], [72, 40], [96, 51], [110, 56]]), 'blue', 2.2);
-      o += `<circle cx="14" cy="12" r="4" fill="${v('slate')}" stroke="${HALO}" stroke-width="1.2"/>`;
+      o += dot(14, 12, 4, 'slate', 0);
       o += `<path class="pop" style="--i:12" d="M110 49l2 4.6 5 .4-3.8 3.3 1.2 4.9-4.4-2.6-4.4 2.6 1.2-4.9-3.8-3.3 5-.4z" fill="${v('gold')}" stroke="${HALO}" stroke-width=".8"/>`;
-      [['GD', 'orange'], ['momentum', 'purple'], ['Adam', 'blue']].forEach(([t, c], i) => (o += `<rect x="112" y="${8 + i * 10}" width="7" height="2.4" fill="${v(c)}"/>` + tx(121, 11 + i * 10, t, 6.2, v(c), 'font-weight="700"')));
+      [['GD', 'orange'], ['momentum', 'purple'], ['Adam', 'blue']].forEach(([t, c], i) => (o += `<rect x="112" y="${8.2 + i * 10}" width="7" height="1.4" fill="${v(c)}"/>` + tx(121, 11 + i * 10, t, 6.2, v(c), 'font-weight="700"')));
       return B('teal', o);
     },
     neural: () => {
@@ -80,7 +86,7 @@
       k = 0;
       L.forEach(([x, ys], i) => ys.forEach(y => {
         const a = 0.3 + 0.7 * R(100 + k), c = ['blue', 'purple', 'purple', 'orange'][i];
-        o += `<g class="pop" style="--i:${k++}"><circle cx="${x}" cy="${y}" r="7.5" fill="${s(c)}" stroke="${v(c)}" stroke-width="1.6"/><circle cx="${x}" cy="${y}" r="${(2 + 4 * a).toFixed(1)}" fill="${v(c)}"/></g>`;
+        o += `<g class="pop" style="--i:${k++}"><circle cx="${x}" cy="${y}" r="6.4" fill="${HALO}" stroke="${v(c)}" stroke-width="1.6"/><circle cx="${x}" cy="${y}" r="${(1.5 + 3 * a).toFixed(1)}" fill="${v(c)}" fill-opacity=".9"/></g>`;
       }));
       return B('purple', o);
     },
@@ -89,7 +95,7 @@
       let o = '', k = 0; const ans = [['blue', 26], ['teal', 20], ['purple', 23]];
       ans.forEach(([c, w], i) => {
         const y = 10 + i * 27;
-        o += `<g class="pop" style="--i:${k++}"><rect x="8" y="${y}" width="44" height="21" rx="6" fill="${HALO}" stroke="${v(c)}" stroke-width="1.6"/><circle cx="17" cy="${y + 10.5}" r="4.6" fill="${v(c)}"/>` + tx(17, y + 13.2, '?', 7.4, HALO, 'text-anchor="middle" font-weight="700"') + `<rect x="25" y="${y + 6}" width="${w - 4}" height="3" rx="1.5" fill="${v(c)}" fill-opacity=".75"/><rect x="25" y="${y + 12}" width="${w - 10}" height="3" rx="1.5" fill="${v(c)}" fill-opacity=".35"/></g>`;
+        o += `<g class="pop" style="--i:${k++}"><rect x="8" y="${y}" width="44" height="21" rx="6" fill="${HALO}" stroke="${v(c)}" stroke-width="1.6"/><circle cx="17" cy="${y + 10.5}" r="4.6" fill="${s(c)}"/>` + tx(17, y + 13.2, '?', 7.4, v(c),'text-anchor="middle" font-weight="700"') + `<rect x="25" y="${y + 6}" width="${w - 4}" height="3" rx="1.5" fill="${v(c)}" fill-opacity=".75"/><rect x="25" y="${y + 12}" width="${w - 10}" height="3" rx="1.5" fill="${v(c)}" fill-opacity=".35"/></g>`;
         o += draw(`M53 ${y + 10.5}C62 ${y + 10.5} 58 34 68 34`, c, 1.6);
       });
       [['teal', 40, 13], ['gold', 28, 11], ['blue', 17, 11], ['rose', 9, 11]].forEach(([c, h, w], i) => {
@@ -99,7 +105,7 @@
         if (i < 3) o += draw(`M${x + w + (i < 2 ? 4.5 : 1)} 34H${x + 20.5}`, 'slate', 1.5);
       });
       o += `<rect x="70" y="62" width="82" height="26" rx="5" fill="${HALO}" stroke="${v('slate')}" stroke-opacity=".5"/>`;
-      [[0, 14, 'purple', 26, 'blue'], [6, 10, 'teal', 34, 'slate'], [6, 18, 'orange', 18, 'slate']].forEach(([a, w1, c1, w2, c2], i) => (o += `<g class="pop" style="--i:${k++}"><rect x="${76 + a}" y="${67 + i * 6.4}" width="${w1}" height="2.8" rx="1.4" fill="${v(c1)}"/><rect x="${79 + a + w1}" y="${67 + i * 6.4}" width="${w2}" height="2.8" rx="1.4" fill="${v(c2)}" fill-opacity=".55"/></g>`));
+      [[0, 14, 'purple', 26, 'blue'], [6, 10, 'teal', 34, 'slate'], [6, 18, 'orange', 18, 'slate']].forEach(([a, w1, c1, w2, c2], i) => (o += `<g class="pop" style="--i:${k++}"><rect x="${76 + a}" y="${67 + i * 6.4}" width="${w1}" height="2.8" rx="1.4" fill="${v(c1)}" fill-opacity="1"/><rect x="${79 + a + w1}" y="${67 + i * 6.4}" width="${w2}" height="2.8" rx="1.4" fill="${v(c2)}" fill-opacity=".55"/></g>`));
       return B('gold', o);
     },
     cluster: () => {
@@ -136,8 +142,8 @@
       let o = '', k = 0;
       for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
         const x = 10 + i * 20, y = 8 + j * 20;
-        if (wall(i, j)) { o += `<rect x="${x}" y="${y}" width="19" height="19" fill="${v('slate')}"/>`; continue; }
-        if (term(i, j)) { const g = i === G[0] && j === G[1]; o += `<rect class="pop" style="--i:${30}" x="${x}" y="${y}" width="19" height="19" fill="${v(g ? 'gold' : 'rose')}"/>` + tx(x + 9.5, y + 13, g ? '+1' : '−1', 7.5, 'var(--surface)', 'text-anchor="middle" font-weight="700"'); continue; }
+        if (wall(i, j)) { o += `<rect x="${x}" y="${y}" width="19" height="19" fill="${v('slate')}" fill-opacity="1"/>`; continue; }
+        if (term(i, j)) { const g = i === G[0] && j === G[1]; o += `<rect class="pop" style="--i:${30}" x="${x}" y="${y}" width="19" height="19" fill="${v(g ? 'gold' : 'rose')}" fill-opacity=".5"/>` + tx(x + 9.5, y + 13, g ? '+1' : '−1', 7.5, 'var(--ink)','text-anchor="middle" font-weight="700"'); continue; }
         o += `<rect class="pop" style="--i:${k++}" x="${x}" y="${y}" width="19" height="19" fill="${v('teal')}" fill-opacity="${(0.1 + 0.75 * Math.max(0, V[i][j])).toFixed(2)}"/>`;
         let best = 0; M.forEach((m, q) => { if (val(...nb(i, j, m)) > val(...nb(i, j, M[best]))) best = q; });
         const [dx, dy] = M[best], cx = x + 9.5, cy = y + 9.5;
@@ -161,14 +167,14 @@
       let o = '';
       for (let i = 0; i < W; i++) for (let j = 0; j < H; j++) {
         const x = 5 + i * 15, y = 3 + j * 15;
-        if (wall(i, j)) o += `<rect x="${x}" y="${y}" width="14" height="14" fill="${v('slate')}"/>`;
+        if (wall(i, j)) o += `<rect x="${x}" y="${y}" width="14" height="14" fill="${v('slate')}" fill-opacity="1"/>`;
         else o += `<rect x="${x}" y="${y}" width="14" height="14" fill="var(--surface)" fill-opacity=".55"/>`;
       }
       closed.forEach(([i, j], n) => (o += `<rect class="pop" style="--i:${n}" x="${5 + i * 15}" y="${3 + j * 15}" width="14" height="14" fill="${v('orange')}" fill-opacity=".55"/>`));
       open.filter(([i, j]) => !closed.some(c => c[0] === i && c[1] === j)).forEach(([i, j]) => (o += `<rect x="${5.8 + i * 15}" y="${3.8 + j * 15}" width="12.4" height="12.4" fill="${v('gold')}" fill-opacity=".35"/>`));
       const path = []; let c = Gl; while (c) { path.unshift([cx(c[0]), cy(c[1])]); c = par[key(...c)]; }
       o += draw(pd(path), 'purple', 3);
-      o += `<circle cx="${cx(S[0])}" cy="${cy(S[1])}" r="5" fill="${v('green')}" stroke="${HALO}" stroke-width="1.2"/><circle cx="${cx(Gl[0])}" cy="${cy(Gl[1])}" r="5" fill="${v('rose')}" stroke="${HALO}" stroke-width="1.2"/>`;
+      o += dot(cx(S[0]), cy(S[1]), 5, 'green', 0) + dot(cx(Gl[0]), cy(Gl[1]), 5, 'rose', 0);
       return B('orange', o);
     },
     generative: () => {
@@ -179,7 +185,7 @@
       [[10, 22, 1], [24, 90, -1], [154, 8, 1]].forEach(([x0, y0, ang], n) => {
         const a = Math.atan2((y0 - 48) / 32, (x0 - 96) / 46) + ang * 0.15, x1 = 96 + 46 * Math.cos(a), y1 = 48 + 32 * Math.sin(a), p = [];
         for (let k = 0; k <= 10; k++) { const u = k / 10, jit = (1 - u) * 7; p.push([x0 + (x1 - x0) * u + jit * (R(n * 20 + k) - 0.5), y0 + (y1 - y0) * u + jit * (R(n * 20 + k + 50) - 0.5)]); }
-        o += draw(pd(p), 'orange', 1.6) + `<circle cx="${x0}" cy="${y0}" r="3" fill="${v('slate')}"/><circle cx="${f1(x1)}" cy="${f1(y1)}" r="3.2" fill="${v('orange')}" stroke="${HALO}" stroke-width="1.2"/>`;
+        o += draw(pd(p), 'orange', 1.6) + dot(x0, y0, 3, 'slate', 0) + dot(x1, y1, 3.2, 'orange', 0);
       });
       o += tx(6, 10, 'noise → data', 6.8, v('orange'), 'font-weight="700"');
       return B('rose', o);
@@ -191,7 +197,7 @@
       const out = Array.from({ length: 5 }, (_, r) => Array.from({ length: 5 }, (_, c) => K.reduce((s0, kr, a) => s0 + kr.reduce((s1, kv, b) => s1 + kv * img[r + a][c + b], 0), 0)));
       let o = '';
       img.forEach((row, r) => row.forEach((p, c) => (o += `<rect x="${6 + c * 10}" y="${13 + r * 10}" width="9.4" height="9.4" fill="${v('slate')}" fill-opacity="${p ? 0.85 : 0.12}"/>`)));
-      K.forEach((row, r) => row.forEach((kv, c) => (o += `<rect x="${84 + c * 9}" y="${34 + r * 9}" width="8.4" height="8.4" fill="${kv > 0 ? v('teal') : kv < 0 ? v('rose') : 'var(--surface)'}" fill-opacity="${kv ? 0.8 : 1}"/>` + tx(88.2 + c * 9, 40.4 + r * 9, kv > 0 ? '1' : kv < 0 ? '−1' : '0', 4.6, kv ? 'var(--surface)' : 'var(--ink)', 'text-anchor="middle" font-weight="700"'))));
+      K.forEach((row, r) => row.forEach((kv, c) => (o += `<rect x="${84 + c * 9}" y="${34 + r * 9}" width="8.4" height="8.4" fill="${kv > 0 ? v('teal') : kv < 0 ? v('rose') : 'var(--surface)'}" fill-opacity="${kv ? 0.8 : 1}"/>` + tx(88.2 + c * 9, 40.4 + r * 9, kv > 0 ? '1' : kv < 0 ? '−1' : '0', 4.6, 'var(--ink)','text-anchor="middle" font-weight="700"'))));
       o += tx(97.5, 29, 'kernel', 6, 'var(--ink)', 'text-anchor="middle" font-weight="700"');
       let k = 0;
       out.forEach((row, r) => row.forEach((y, c) => (o += `<rect class="pop" style="--i:${k++}" x="${118 + c * 8}" y="${28 + r * 8}" width="7.4" height="7.4" fill="${v(y >= 0 ? 'teal' : 'rose')}" fill-opacity="${(0.12 + 0.88 * Math.min(1, Math.abs(y) / 3)).toFixed(2)}"/>`)));
@@ -205,7 +211,7 @@
     language: () => {
       const P = [['on', 0.46], ['down', 0.22], ['there', 0.14], ['up', 0.1], ['still', 0.08]];
       let o = '';
-      [['the', 'blue'], ['cat', 'teal'], ['sat', 'orange']].forEach(([t, c], i) => (o += `<rect class="pop" style="--i:${i}" x="${10 + i * 34}" y="8" width="30" height="16" rx="4" fill="${v(c)}"/>` + tx(25 + i * 34, 19.6, t, 9, 'var(--surface)', 'text-anchor="middle" font-weight="700"')));
+      [['the', 'blue'], ['cat', 'teal'], ['sat', 'orange']].forEach(([t, c], i) => (o += `<rect class="pop" style="--i:${i}" x="${10 + i * 34}" y="8" width="30" height="16" rx="4" fill="${s(c)}" stroke="${v(c)}"/>` + tx(25 + i * 34, 19.2, t, 8.4, v(c),'text-anchor="middle" font-weight="700"')));
       o += `<rect x="112" y="8" width="38" height="16" rx="4" fill="none" stroke="${v('purple')}" stroke-width="1.6" stroke-dasharray="3 2"/>` + tx(131, 19.6, '?', 9, v('purple'), 'text-anchor="middle" font-weight="700"');
       P.forEach(([t, p], i) => { const y = 33 + i * 12; o += tx(36, y + 6.6, t, 7, 'var(--ink)', 'text-anchor="end"') + `<rect class="pop" style="--i:${i + 3}" x="40" y="${y}" width="${f1(p * 180)}" height="8" rx="1.5" fill="${v(i ? 'slate' : 'purple')}" fill-opacity="${i ? 0.5 : 1}"/>` + tx(44 + p * 180, y + 6.6, p.toFixed(2), 5.6, 'var(--ink)'); });
       o += `<path d="M134 31.5h4v35h-4" fill="none" stroke="${v('orange')}" stroke-width="1.4"/>` + tx(141, 47, 'top-p', 6, v('orange'), 'font-weight="700"') + tx(141, 55, '0.82', 6, v('orange'), 'font-weight="700"');
@@ -223,7 +229,7 @@
       o += `<rect x="${x0 - 1}" y="${y0 + 2 * d - 1}" width="${3 * d + 1}" height="${d + 1}" fill="none" stroke="${v('orange')}" stroke-width="1.8"/>`;
       const bx = 112;
       o += `<line x1="${bx - 4}" y1="84" x2="154" y2="84" stroke="${v('slate')}"/>`;
-      Wt[2].forEach((w, j) => (o += `<rect class="pop" style="--i:${36 + j}" x="${bx + j * 14}" y="${f1(84 - w * 70)}" width="10" height="${f1(w * 70)}" fill="${v(j === 1 ? 'orange' : 'teal')}"/>` + tx(bx + j * 14 + 5, 91.5, Tk[j], 5.4, 'var(--ink)', 'text-anchor="middle"')));
+      Wt[2].forEach((w, j) => (o += `<rect class="pop" style="--i:${36 + j}" x="${bx + j * 14}" y="${f1(84 - w * 70)}" width="10" height="${f1(w * 70)}" fill="${v(j === 1 ? 'orange' : 'teal')}" fill-opacity="1"/>` + tx(bx + j * 14 + 5, 91.5, Tk[j], 5.4, 'var(--ink)', 'text-anchor="middle"')));
       o += draw(`M${x0 + 3 * d + 2} ${y0 + 2.5 * d}C96 ${y0 + 2.5 * d} 100 40 ${bx + 4} 40`, 'orange', 1.4);
       o += tx(bx + 20, 14, 'softmax', 6.5, v('orange'), 'text-anchor="middle" font-weight="700"');
       return B('teal', o);
@@ -234,7 +240,7 @@
       [['The', 'blue'], ['sky', 'teal'], ['is', 'gold'], ['so', 'purple']].forEach(([t, c], i) => {
         const y = 14 + i * 18;
         o += `<path d="M34 ${y + 5.5}C40 ${y + 5.5} 38 50 44 50" fill="none" stroke="${v(c)}" stroke-opacity=".6" stroke-width="1.2"/>`;
-        o += `<rect class="pop" style="--i:${i}" x="6" y="${y}" width="28" height="11" rx="3" fill="${v(c)}"/>` + tx(20, y + 8.2, t, 6.8, 'var(--surface)', 'text-anchor="middle" font-weight="700"');
+        o += `<rect class="pop" style="--i:${i}" x="6" y="${y}" width="28" height="11" rx="3" fill="${s(c)}" stroke="${v(c)}"/>` + tx(20, y + 7.8, t, 6.6, v(c),'text-anchor="middle" font-weight="700"');
       });
       o += draw('M44 50H118', 'purple', 3);
       [[52, 'attention', 'teal'], [84, 'MLP', 'gold']].forEach(([x, t, c], i) => {
@@ -270,7 +276,7 @@
       o += `<path d="${pd(prior)}" fill="none" stroke="${v('slate')}" stroke-width="1.8" stroke-dasharray="4 3"/>`;
       o += draw(pd(lik), 'gold', 1.8) + draw(pd(post), 'purple', 2.6);
       o += `<line x1="6" y1="${base}" x2="154" y2="${base}" stroke="${v('slate')}"/>`;
-      [86, 96, 104, 110, 100].forEach((x, i) => (o += `<circle class="pop" style="--i:${i}" cx="${x}" cy="${base + 6}" r="2.6" fill="${v('gold')}"/>`));
+      [86, 96, 104, 110, 100].forEach((x, i) => (o += `<circle class="pop" style="--i:${i}" cx="${x}" cy="${base + 6}" r="1.9" fill="${v('gold')}"/>`));
       [['prior', 'slate', 10], ['likelihood', 'gold', 20], ['posterior', 'purple', 30]].forEach(([t, c, y]) => (o += tx(10, y, t, 6.8, v(c), 'font-weight="700"')));
       return B('blue', o);
     },
@@ -287,7 +293,7 @@
       o += draw(pd(DATA_ONLY.map((u, i) => [X(i / 24), Y(u)])), 'orange', 2);
       o += draw(pd(pts(U)), 'blue', 2.4);
       for (let i = 0; i < 10; i++) { const t = REACH * i / 9; o += dot(X(t), Y(U(t)), 2.8, 'slate', i); }
-      for (let i = 0; i < 12; i++) { const x = X(i / 11); o += `<path class="pop" style="--i:${10 + i}" d="M${f1(x)} 85l-2.6 5h5.2z" fill="${v('blue')}"/>`; }
+      for (let i = 0; i < 12; i++) { const x = X(i / 11); o += `<path class="pop" style="--i:${10 + i}" d="M${f1(x)} 85.6l-2 3.9h4z" fill="${v('blue')}" fill-opacity="1"/>`; }
       o += tx(152, 14, 'u″ + c u′ + k u = 0', 7.4, v('blue'), 'text-anchor="end" font-weight="700"');
       o += tx(X(REACH) + 3, 22, 'measured', 6, 'var(--ink)', 'font-weight="600"');
       return B('teal', o);
@@ -410,11 +416,11 @@
       let o = '';
       [0.05, 0.25, 0.65, 1.3].forEach(lv => (o += `<path d="${ring(lv)}" fill="none" stroke="${v('slate')}" stroke-opacity=".45"/>`));
       W.forEach(([c, p]) => { o += draw(pd(p.map(at)), c, 2.4); });
-      W.forEach(([c, p]) => { const e = at(p[p.length - 1]); o += `<circle class="pop" cx="${f1(e[0])}" cy="${f1(e[1])}" r="4.6" fill="${v(c)}" stroke="var(--surface)" stroke-width="1.2"/>`; });
+      W.forEach(([c, p]) => { const e = at(p[p.length - 1]); o += dot(e[0], e[1], 4.6, c, 0); });
       const s0 = at([-1.5, -1]), a = at(avg), b = at(best);
-      o += `<rect x="${f1(s0[0] - 4.5)}" y="${f1(s0[1] - 4.5)}" width="9" height="9" rx="2" fill="var(--ink)"/><circle class="pop" cx="${f1(a[0])}" cy="${f1(a[1])}" r="5.4" fill="${v('purple')}" stroke="var(--surface)" stroke-width="1.4"/>`;
-      o += `<path d="M${f1(b[0])} ${f1(b[1] - 6)}l5.4 6l-5.4 6l-5.4 -6z" fill="${v('gold')}" stroke="var(--ink)" stroke-width=".9"/>`;
-      return B('teal', o + tx(118, 88, 'best', 8, 'var(--ink)') + tx(6, 14, 'average', 8, v('purple'), 'font-weight="700"') + `<circle cx="44" cy="11.2" r="3" fill="${v('purple')}"/><path d="M112 82l3 3.2l-3 3.2l-3 -3.2z" fill="${v('gold')}"/>`);
+      o += box(s0[0], s0[1], 4.5, 'slate', 0) + dot(a[0], a[1], 5.2, 'purple', 0);
+      o += `<path d="M${f1(b[0])} ${f1(b[1] - 5)}l4.4 5l-4.4 5l-4.4 -5z" fill="${v('gold')}" stroke="var(--ink)" stroke-width=".9"/>`;
+      return B('teal', o + tx(118, 88, 'best', 8, 'var(--ink)') + tx(6, 14, 'average', 8, v('purple'), 'font-weight="700"') + dot(44, 11.2, 3.4, 'purple', 0) + `<path d="M112 82l3 3.2l-3 3.2l-3 -3.2z" fill="${v('gold')}"/>`);
     },
     graph: () => {
       // one message-passing step of a graph convolutional network at the target node (gold ring): the four neighbors and the
