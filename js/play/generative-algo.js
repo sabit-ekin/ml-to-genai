@@ -429,7 +429,152 @@
     return { ids: slots, opts: slots.map(p => finals[p].slice()), answer: slots.indexOf(i) };
   }
 
-  return { TARGETS, RING_R, RING_S, ringCenters, target, energy, ringModes, nearestDist, copies, inv2, det2, chol2, logN2,
+  /* ---------- scenarios: ready-made cases for the bar above the lab (generative.js), its tutorial and the tests ----------
+     set / variants[].set = settings of the lab, named as in its link, on top of SCN_DEF: t = shape, n = training points, m = method,
+     K, h, lrd, lrg, kd, loss, beta, dn = its settings; T, S, sc, sm, bw, sp = diffusion (steps, sampling steps, schedule, score,
+     smoothing, sampler); cmp = the right panel. E = training rounds or steps (0: nothing to train).
+     main = the number under each version, bars = the measures drawn side by side, chart 'own' = open the method's own chart. */
+  const NS = 300;   // new points per run
+  const SCN_DEF = { t: 'ring', n: 300, seed: 1, m: 'diff', K: 8, h: 0.1, lrd: 0.001, lrg: 0.001, kd: 1, loss: 'ns', beta: 1, dn: 1, proc: 'rev', T: 50, S: 50, sc: 'cosine', sm: 'smooth', bw: 0.1, sp: 'ddpm', cmp: 'off' };
+  const SCENARIOS = [
+    { key: 'copy', name: 'Copy or blur?', color: 'orange', notes: '12.1', set: { t: 'smiley', m: 'kde' }, main: 'copies', bars: ['copies', 'off'],
+      watch: 'Kernel density makes a new point by nudging a training point. The width h sets the size of the nudge. Watch the copies, and the face.',
+      variants: [
+        { key: 'tiny', name: 'Tiny nudge', set: { h: 0.01 }, see: 'The face is sharp, but about 4 in 10 new points are near copies: closer than 0.01 to a training point.' },
+        { key: 'fair', name: 'Fair nudge', set: { h: 0.1 }, see: 'Few near copies, no more than fresh points of the true face have by chance. Eyes, mouth and outline are still there.' },
+        { key: 'huge', name: 'Huge nudge', set: { h: 0.5 }, see: 'Almost no copies, but no face either. The new points lie far from the lines of the true shape.' }] },
+    { key: 'clouds', name: 'How many clouds?', color: 'purple', notes: '12.1', set: { m: 'gmm' }, main: 'inside', bars: ['inside', 'E'],
+      watch: 'A Gaussian mixture explains the points with K clouds, and draws new points from them. The ring has 8 groups. How many new points land in a group?',
+      variants: [
+        { key: 'one', name: 'One cloud', set: { K: 1 }, see: 'One cloud must cover the whole ring. Most new points land where the training data has nothing.' },
+        { key: 'three', name: 'Three clouds', set: { K: 3 }, see: 'Each cloud has to cover several groups, so many new points fall into the gaps between them.' },
+        { key: 'eight', name: 'Eight clouds', set: { K: 8 }, see: 'Enough clouds for every group, and with this start each group gets one. Nearly all new points land inside a group.' }] },
+    { key: 'collapse', name: 'Mode collapse', color: 'rose', notes: '12.3', set: { m: 'gan' }, E: 1500, main: 'modes', bars: ['modes'], curve: true,
+      watch: 'A generative adversarial network (GAN) can settle on a few kinds of points and forget the rest. Train, and count the groups the fakes reach.',
+      variants: [
+        { key: 'fast', name: 'Fast generator', set: { lrd: 0.00032, lrg: 0.0032 }, see: 'The generator learns ten times faster than the discriminator. After 1,500 rounds the fakes miss most of the 8 groups.' },
+        { key: 'equal', name: 'Equal speed', set: { lrd: 0.001, lrg: 0.001 }, see: 'With equal learning rates the fakes spread out and reach more groups.' },
+        { key: 'judge', name: 'Fast discriminator', set: { lrd: 0.002, lrg: 0.001 }, see: 'The discriminator learns twice as fast as the generator. After 1,500 rounds the fakes reach all 8 groups.' }] },
+    { key: 'pull', name: 'How strong a pull?', color: 'green', notes: '12.2', set: { t: 'moons', m: 'vae' }, E: 1000, main: 'E', bars: ['E', 'miss'],
+      watch: 'A variational autoencoder (VAE) pulls all codes toward the middle; β sets how hard. Train, and compare the new points and the copies.',
+      variants: [
+        { key: 'weak', name: 'Weak, β = 0.02', set: { beta: 0.02 }, see: 'The best copies, but the worst new points. The codes leave gaps, and a random code often falls into one.' },
+        { key: 'mid', name: 'Balanced, β = 1', set: { beta: 1 }, see: 'The copies miss a little more, and the new points follow the moons much better.' },
+        { key: 'strong', name: 'Strong, β = 10', set: { beta: 10 }, see: 'The codes crowd together, and the decoder can hardly tell the points apart. The copies miss by the most.' }] },
+    { key: 'schedule', name: 'Fast or slow fade', color: 'teal', notes: '12.4', main: 'inside', bars: ['inside', 'E'], chart: 'own',
+      watch: 'The noise schedule says how much of a point is left at each step t. The way back is short here: 5 steps. Which schedule copes better?',
+      variants: [
+        { key: 'lin5', name: 'Linear, 5 steps', set: { sc: 'linear', S: 5 }, see: 'Linear wipes out most of the shape early. Five big steps cannot bring it back: few particles reach a group.' },
+        { key: 'cos5', name: 'Cosine, 5 steps', set: { sc: 'cosine', S: 5 }, see: 'Cosine keeps the shape visible longer. The same five steps now bring more than half of the particles into a group.' },
+        { key: 'lin50', name: 'Linear, 50 steps', set: { sc: 'linear', S: 50 }, see: 'With 50 small steps the linear schedule works too. The schedule matters most when the steps are few.' }] },
+    { key: 'steps', name: 'How many steps?', color: 'blue', notes: '12.4', main: 'inside', bars: ['inside', 'E'],
+      watch: 'Diffusion cleans noise step by step, and every step runs the denoiser once more. How many steps are enough?',
+      variants: [
+        { key: 's1', name: '1 step', set: { S: 1 }, see: 'One jump lands on the average of all training points. Every particle ends in the empty middle.' },
+        { key: 's5', name: '5 steps', set: { S: 5 }, see: 'The ring appears, but many particles stop between the groups.' },
+        { key: 's10', name: '10 steps', set: { S: 10 }, see: 'Now about 9 in 10 particles reach a group.' },
+        { key: 's50', name: '50 steps', set: { S: 50 }, see: 'Five times the work of 10 steps, and nearly the same result on this small problem.' }] },
+    { key: 'fresh', name: 'Noise on the way', color: 'gold', notes: '12.4', set: { cmp: 'z' }, main: 'far', bars: ['far', 'len'],
+      watch: 'The right panel repeats the run from the same start, with other random numbers on the way. Do the particles land in the same places?',
+      variants: [
+        { key: 'ddpm', name: 'New noise (DDPM)', set: { sp: 'ddpm' }, see: 'Every step adds a little new noise. The paths zigzag, and about 9 in 10 particles land somewhere else in the second run.' },
+        { key: 'ddim', name: 'No noise (DDIM)', set: { sp: 'ddim' }, see: 'Nothing is added. The paths are short and smooth, and every particle lands in exactly the same place again.' }] },
+    { key: 'heart', name: 'Learned by heart', color: 'slate', notes: '12.6', set: { n: 40 }, main: 'copies', bars: ['copies', 'inside'],
+      watch: 'Only 40 training points. A model that knows them by heart looks perfect and makes little that is new. Watch the share of near copies.',
+      variants: [
+        { key: 'exact', name: 'Exact formula', set: { sm: 'oracle' }, see: 'The best denoiser for these 40 points leads many particles back to them: at least 1 in 5 is a near copy.' },
+        { key: 'soft', name: 'Smoothed formula', set: { sm: 'smooth' }, see: 'Each training point is blurred a little first. Hardly any near copies, and the 8 groups are still clear.' },
+        { key: 'net', name: 'Trained network', set: { sm: 'net' }, E: 2000, see: 'A small network after 2,000 training steps. Hardly any near copies, but more than half of its points still miss the groups.' }] },
+    { key: 'methods', name: 'Four methods', color: 'orange', notes: '12.6', main: 'inside', bars: ['inside', 'E'],
+      watch: 'Four methods learn the same ring. Compare their new points side by side. This is one easy shape in two dimensions, not a ranking.',
+      variants: [
+        { key: 'gmm', name: 'Mixture', set: { m: 'gmm' }, see: 'Eight clouds for eight groups. This shape is made for a Gaussian mixture.' },
+        { key: 'gan', name: 'GAN', set: { m: 'gan', lrd: 0.002, lrg: 0.001 }, E: 1500, see: 'After 1,500 rounds the fakes reach the groups, but some still lie on the way from one group to the next.' },
+        { key: 'vae', name: 'VAE', set: { m: 'vae' }, E: 1000, see: 'The decoder bends one smooth cloud of codes into a ring. It fills the gaps too: after 1,000 steps, less than half of its points lie inside a group.' },
+        { key: 'diff', name: 'Diffusion', set: {}, see: 'Fifty small steps bring most particles into a group. The denoiser here is a formula, not a trained network.' }] }
+  ];
+  const scenario = key => SCENARIOS.find(s => s.key === key) || null;
+  const scenarioSet = (s, i) => Object.assign({}, SCN_DEF, s.set, (s.variants[i] || s.variants[0]).set);
+  const scenarioRounds = (s, i) => { const e = s.variants[i].E; return e != null ? e : s.E || 0; };
+
+  // the points and the random numbers of a setting, seeded as in the lab
+  const seeds = (set, x, z) => ({ seed: 31 * set.seed + 7 + 104729 * (x || 0), zseed: 977 * set.seed + 7919 * (z || 0) + 13 });
+  function dataOf(set) {
+    const s = +set.seed;
+    return { X: target(set.t, +set.n, s), Xe: target(set.t, 400, 9000 + s), bank: noiseBank(NS, 1000 + s), bank2: noiseBank(NS, 2000 + s), dense: target(set.t, 3000, 6000 + s), sch: schedule(+set.T, set.sc) };
+  }
+  function gmmFit(X, K, seed) {   // EM to convergence, as the lab runs it
+    let g = gmmInit(X, Math.min(K, X.length), seed), ll = gmmLogLik(X, g), it = 0;
+    while (it < 400) { g = gmmStep(X, g, 1e-6); it++; const l = gmmLogLik(X, g), stop = Math.abs(l - ll) < 1e-7; ll = l; if (stop) break; }
+    return { g, ll, it };
+  }
+  // the network of a setting, not trained yet (null: the method has none)
+  function netOf(set) {
+    if (set.m === 'gan') return gan({ seed: +set.seed, lrD: +set.lrd, lrG: +set.lrg, loss: set.loss });
+    if (set.m === 'vae') return vae({ seed: +set.seed, beta: +set.beta });
+    return set.m === 'diff' && set.sm === 'net' ? epsNet({ seed: +set.seed }) : null;
+  }
+  const trainOne = (set, D, net) => (set.m === 'gan' ? net.step(D.X, +set.kd) : set.m === 'vae' ? net.step(D.X) : net.step(D.X, D.sch));
+  const rounds = (set, net) => (net ? (set.m === 'gan' ? net.optG.t : net.it) : 0);
+  // the new points of a setting. o = { x, z }: how often new starting noise and new step noise were drawn
+  function newPoints(set, D, net, o) {
+    o = o || {};
+    if (set.m === 'kde') return { G: kdeSample(D.X, +set.h, D.bank).map(s => s.x) };
+    if (set.m === 'gmm') { const f = gmmFit(D.X, +set.K, +set.seed); return { G: gmmSample(f.g, D.bank).map(s => s.x), gmm: f }; }
+    if (set.m === 'gan') return { G: D.bank.map(b => net.gen(b.z)) };
+    if (set.m === 'vae') return { G: D.bank.map((b, i) => { const q = net.decode(b.z), e = D.bank2[i].z; return +set.dn ? [q[0] + net.sx * e[0], q[1] + net.sx * e[1]] : q; }) };
+    const run = sample(Object.assign({ sch: D.sch, steps: +set.S, N: NS, sampler: set.sp, model: scoreModel(set.sm, { X: D.X, h: +set.bw, net }) }, seeds(set, o.x, o.z)));
+    return { G: run.final, run };
+  }
+  const mean = a => a.reduce((s, v) => s + v, 0) / a.length;
+  // how far a rebuilt training point lies from the original, on average (the code is the center of its cloud)
+  const vaeMiss = (v, X) => mean(X.map(x => { const q = v.decode(v.encode(x).mu); return Math.hypot(q[0] - x[0], q[1] - x[1]); }));
+  const pathLength = run => mean(run.final.map((_, i) => { let s = 0; for (let k = 1; k < run.path.length; k++) s += Math.hypot(run.path[k][i][0] - run.path[k - 1][i][0], run.path[k][i][1] - run.path[k - 1][i][1]); return s; }));
+  // every measure of one run: E energy distance, copies, inside / modes (the ring), off = mean distance to the nearest of 3,000 points
+  // of the true shape, miss (VAE), far / len (diffusion that runs twice), ll (mixture)
+  function measure(set, D, net, o) {
+    const p = newPoints(set, D, net, o), G = p.G, rm = set.t === 'ring' ? ringModes(G) : null;
+    const r = { G, E: energy(G, D.Xe), copies: copies(G, D.X), off: mean(nearestDist(G, D.dense).map(q => q.d)), it: rounds(set, net) };
+    if (rm) { r.inside = rm.quality; r.modes = rm.covered; }
+    if (p.gmm) r.ll = p.gmm.ll;
+    if (set.m === 'vae') r.miss = vaeMiss(net, D.X);
+    if (set.cmp === 'z' && p.run) {
+      const b = newPoints(set, D, net, { x: o && o.x, z: ((o && o.z) || 0) + 1 });
+      r.far = pairStats(G, b.G, 0.25).far; r.len = pathLength(p.run); r.G2 = b.G; r.run = p.run; r.run2 = b.run;
+    }
+    return r;
+  }
+  // how the measures are named and written
+  const pc = v => `${Math.round(100 * v)}%`;
+  const MEASURES = {
+    copies: { name: 'Near copies', unit: '%', show: pc, small: v => `${pc(v)} copies`, good: 'low' },
+    inside: { name: 'New points inside a group', unit: '%', show: pc, small: v => `${pc(v)} inside`, good: 'high' },
+    modes: { name: 'Groups reached', max: 8, show: v => String(v), small: v => `${v} of 8 groups`, good: 'high' },
+    E: { name: 'Energy distance', show: v => v.toFixed(v < 0.1 ? 3 : 2), small: v => `energy ${v.toFixed(v < 0.1 ? 3 : 2)}`, good: 'low' },
+    off: { name: 'Distance to the true shape', show: v => v.toFixed(2), small: v => `${v.toFixed(2)} from shape`, good: 'low' },
+    miss: { name: 'Copies miss by', show: v => v.toFixed(2), small: v => `misses by ${v.toFixed(2)}`, good: 'low' },
+    far: { name: 'Particles that land elsewhere', unit: '%', show: pc, small: v => `${pc(v)} elsewhere`, good: '' },
+    len: { name: 'Length of a path', show: v => v.toFixed(1), small: v => `path ${v.toFixed(1)}`, good: '' }
+  };
+  // one version as a job: call step() until left is 0, then result(). track = groups reached every 50 rounds (GAN on the ring)
+  const TRACK = 50, trackPoint = (D, net) => [net.optG.t, ringModes(D.bank.map(b => net.gen(b.z))).covered];
+  function scenarioJob(s, i) {
+    const set = scenarioSet(s, i), D = dataOf(set), net = netOf(set), track = [];
+    const j = { set, D, net, track, left: scenarioRounds(s, i),
+      step() { if (j.left <= 0) return false; trainOne(set, D, net); j.left--; if (s.curve && net.optG.t % TRACK === 0) track.push(trackPoint(D, net)); return j.left > 0; },
+      result: () => Object.assign(measure(set, D, net), { net, track }) };
+    return j;
+  }
+  function scenarioResult(s, i) { const j = scenarioJob(s, i); while (j.left > 0) j.step(); return j.result(); }
+  // points as a short text and back: two base-36 digits per coordinate, 0.01 apart, from -6.48 to 6.47 (the tutorial keeps the
+  // pictures of its long training runs in this form)
+  const pack = P => P.map(p => [0, 1].map(j => Math.max(0, Math.min(1295, Math.round(100 * p[j]) + 648)).toString(36).padStart(2, '0')).join('')).join('');
+  const unpack = s => Array.from({ length: s.length / 4 }, (_, i) => [0, 2].map(j => (parseInt(s.substr(4 * i + j, 2), 36) - 648) / 100));
+  // the same measures for a fresh sample of the true shape: the yardstick
+  const yardstick = set => { const D = dataOf(set), G = target(set.t, NS, 7000 + (+set.seed)), rm = set.t === 'ring' ? ringModes(G) : null; return { G, E: energy(G, D.Xe), copies: copies(G, D.X), off: mean(nearestDist(G, D.dense).map(q => q.d)), inside: rm ? rm.quality : NaN, modes: rm ? rm.covered : NaN }; };
+
+  return { NS, SCN_DEF, SCENARIOS, scenario, scenarioSet, scenarioRounds, scenarioJob, scenarioResult, dataOf, gmmFit, netOf, trainOne, newPoints, measure, MEASURES, TRACK, trackPoint, yardstick, pack, unpack, vaeMiss, pathLength,
+    TARGETS, RING_R, RING_S, ringCenters, target, energy, ringModes, nearestDist, copies, inv2, det2, chol2, logN2,
     gmmInit, gmmStep, gmmLogLik, gmmLogResp, gmmSample, gmmExplain, kdeSample, kdeLogDensity, kdeExplain, noiseBank,
     ACTS, mlp, adam, softplus, gan, vae, schedule, timesteps, noisy, mixScore, mixLogDensity, tFeat, epsNet, scoreModel,
     stepCoef, reverseStep, sample, ddimInvert, stepParts, fwdParts, pairStats, guessOptions };
