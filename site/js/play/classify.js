@@ -988,7 +988,7 @@
 
     /* ---------- start ---------- */
     buildScen(); buildStage(); syncRail(); newData(); reserve();
-    L.stage.style.position = 'relative';
+    if (getComputedStyle(L.stage).position === 'static') L.stage.style.position = 'relative';   // (an inline value would switch off the sticky stage)
     const offDrop = PG.data.dropTarget(L.stage, f => openData(f));
     let lastW = 0;
     const offR = PG.onResize(L.stage, () => { sideBySide(); if (L.stage.clientWidth !== lastW) { lastW = L.stage.clientWidth; reserve(); } repaintAll(); }), offT = PG.onTheme(() => { repaintAll(); renderMix(); });
