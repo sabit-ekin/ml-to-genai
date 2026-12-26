@@ -149,10 +149,10 @@
 html.slides .c13f-svg { max-height: 12.6em; }
 .c13f-svg text { font: 700 13px var(--ui); fill: var(--ink); }
 .c13f-svg text.s { font: 500 11px var(--ui); fill: var(--ink-2); }
-.c13f-nd rect { fill: var(--ps); stroke: var(--pc); stroke-width: 1.4; transition: stroke-width .25s, opacity .3s; }
+.c13f-nd rect { fill: var(--surface); stroke: var(--pc); stroke-width: 1.4; transition: stroke-width .25s, opacity .3s; }
 .c13f-nd { transition: opacity .3s; }
 .c13f-nd.dim { opacity: .35; }
-.c13f-nd.on rect { stroke-width: 3.4; }
+.c13f-nd.on rect { fill: var(--ps); stroke-width: 3.4; }
 .c13f-nd.hid { opacity: 0; }
 .c13f-ed { fill: none; stroke: var(--line); stroke-width: 2.2; transition: stroke .25s, opacity .3s; }
 .c13f-ed.dash { stroke-dasharray: 6 5; }
@@ -166,7 +166,7 @@ html.slides .c13f-svg { max-height: 12.6em; }
 .c13f-msg { font: 400 .86em/1.5 var(--ui); background: var(--sunk); border-radius: 8px; padding: .5em .75em; }
 .c13f-msg b { color: var(--ink); }
 .c13f-card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .4em .9em; font: 400 .84em/1.45 var(--ui); }
-.c13f-card > div { background: var(--ps); border-radius: 8px; padding: .45em .7em; border-left: 4px solid var(--pc); }
+.c13f-card > div { border-radius: 8px; padding: .45em .7em; border-left: 4px solid var(--pc); }
 .c13f-card b { display: block; font: 700 .82em var(--ui); letter-spacing: .06em; text-transform: uppercase; color: var(--pc); }
 @media (max-width: 560px) { .c13f-card { grid-template-columns: minmax(0, 1fr); } }
 .c13f-scroll { overflow-x: auto; }

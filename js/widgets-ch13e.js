@@ -113,17 +113,17 @@
 .c13e-rt { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: .9em; align-items: start; }
 @container (max-width: 600px) { .c13e-rt { grid-template-columns: minmax(0, 1fr); } }
 .c13e-rt svg { width: 100%; height: auto; display: block; max-height: 12em; }
-.c13e-rt .nd rect { fill: var(--ps); stroke: var(--pc); stroke-width: 1.6; }
+.c13e-rt .nd rect { fill: var(--surface); stroke: var(--pc); stroke-width: 1.6; }
 .c13e-rt .nd text { font: 700 13px var(--ui); fill: var(--ink); }
 .c13e-rt .nd text.s { font: 500 10.5px var(--ui); fill: var(--ink-2); }
-.c13e-rt .nd.on rect { stroke-width: 3.6; }
+.c13e-rt .nd.on rect { fill: var(--ps); stroke-width: 3.6; }
 .c13e-rt .ar { fill: none; stroke: var(--line); stroke-width: 2.2; }
 .c13e-rt .ar.on { stroke: var(--pc); stroke-width: 3.6; }
 .c13e-rt .metrics { margin-top: .5em; }
 .c13e-stack { display: grid; }
 .c13e-stack > * { grid-area: 1 / 1; visibility: hidden; }
 .c13e-stack > .on { visibility: visible; }
-.c13e-card { border: 1.5px solid var(--pc); border-left-width: 5px; background: var(--ps); border-radius: 8px; padding: .45em .65em .55em; min-width: 0; }
+.c13e-card { border: 1.5px solid var(--pc); border-left-width: 5px; background: var(--surface); border-radius: 8px; padding: .45em .65em .55em; min-width: 0; }
 .c13e-card .who { display: block; font: 700 .7em var(--ui); letter-spacing: .08em; text-transform: uppercase; color: var(--pc); margin-bottom: .25em; }
 .c13e-card pre { margin: 0; font: 400 .74em/1.42 var(--mono); color: var(--ink); white-space: pre-wrap; word-break: break-word; }
 .c13e-card .say { font: 500 .95em/1.45 var(--ui); color: var(--ink); background: var(--surface); border-radius: 12px; padding: .45em .7em; display: inline-block; }

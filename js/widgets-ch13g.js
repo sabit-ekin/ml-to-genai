@@ -87,8 +87,8 @@
 .c13g-wrap { padding: .8em .9em; display: grid; gap: .6em; }
 .c13g-wrap > * { min-width: 0; }
 .c13g-research svg { width: 100%; height: auto; display: block; max-height: 15.5em; }
-.c13g-research .nd rect { stroke-width: 1.6; transition: stroke-width .2s; }
-.c13g-research .nd.on rect { stroke-width: 3.6; }
+.c13g-research .nd rect { fill: var(--surface); stroke-width: 1.6; transition: stroke-width .2s; }
+.c13g-research .nd.on rect { fill: var(--ps); stroke-width: 3.6; }
 .c13g-research .nd text { font: 700 13px var(--ui); fill: var(--ink); pointer-events: none; }
 .c13g-research .nd text.s { font: 500 11px var(--ui); fill: var(--ink-2); }
 .c13g-research .ed { fill: none; stroke: var(--line); stroke-width: 2; transition: stroke .2s; }
@@ -114,13 +114,13 @@
 .c13g-trace { list-style: none; margin: .5em 0 0; padding: 0; display: grid; gap: .3em; font: 400 .76em/1.35 var(--mono); }
 .c13g-trace > li { display: grid; grid-template-columns: 1.4em minmax(0, 1fr); gap: .4em; align-items: start; }
 .c13g-trace > li > b { font: 700 .95em var(--ui); color: var(--ink-2); text-align: right; padding-top: .25em; }
-.c13g-trace .c13g-stack > span { padding: .25em .5em; border-radius: 6px; border-left: 4px solid var(--pc); background: var(--ps); color: var(--ink); overflow-wrap: anywhere; }
+.c13g-trace .c13g-stack > span { padding: .25em .5em; border-radius: 6px; border-left: 4px solid var(--pc); color: var(--ink); overflow-wrap: anywhere; }
 .c13g-chks { display: grid; gap: .3em; font: 600 .82em var(--ui); }
 .c13g-chks label { display: flex; gap: .45em; align-items: flex-start; cursor: pointer; }
 .c13g-chks input { margin-top: .2em; accent-color: var(--p-blue); }
 .c13g-chks small { display: block; font-weight: 400; color: var(--ink-2); }
 .c13g-grp { font: 700 .7em var(--ui); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2); margin-top: .2em; }
-.c13g-verdict { font: 400 .84em/1.45 var(--ui); border-radius: 8px; padding: .5em .7em; border: 1.5px solid var(--pc); background: var(--ps); }
+.c13g-verdict { font: 400 .84em/1.45 var(--ui); border-radius: 8px; padding: .5em .7em; border: 1.5px solid var(--pc); background: var(--surface); }
 .c13g-verdict b { color: var(--pc); display: block; font: 700 1em var(--ui); }
 html.slides .c13g-inbox { font-size: .72em; }
 html.slides .c13g-trace { font-size: .68em; }
@@ -161,7 +161,7 @@ html.slides .c13g-chks small { display: none; }`;
       { n: ['user'], e: ['lead-user'], c: 'p-green', m: '<b>You get the report,</b> with citations. Five agents worked on it, and it cost many more tokens than one chat answer.' }
     ];
     const mid = 'c13gm' + (++uid);
-    const nodes = Object.entries(N).map(([k, v]) => `<g class="nd ${v.c}" data-n="${k}"><rect x="${v.x}" y="${v.y}" width="${v.w}" height="${v.h}" rx="10" style="fill:var(--ps);stroke:var(--pc)"/><text x="${v.x + v.w / 2}" y="${v.y + v.h / 2 - 3}" text-anchor="middle">${v.t}</text><text class="s" x="${v.x + v.w / 2}" y="${v.y + v.h / 2 + 14}" text-anchor="middle">${v.s}</text></g>`).join('');
+    const nodes = Object.entries(N).map(([k, v]) => `<g class="nd ${v.c}" data-n="${k}"><rect x="${v.x}" y="${v.y}" width="${v.w}" height="${v.h}" rx="10" style="stroke:var(--pc)"/><text x="${v.x + v.w / 2}" y="${v.y + v.h / 2 - 3}" text-anchor="middle">${v.t}</text><text class="s" x="${v.x + v.w / 2}" y="${v.y + v.h / 2 + 14}" text-anchor="middle">${v.s}</text></g>`).join('');
     const edges = Object.entries(E).map(([k, d]) => `<path class="ed" data-e="${k}" d="${d}" marker-end="url(#${mid})"/>`).join('');
     const lps = Object.entries(loops).map(([k, d]) => `<path class="lp p-blue" data-l="${k}" d="${d}" marker-end="url(#${mid})"/>`).join('');
     el.innerHTML = `

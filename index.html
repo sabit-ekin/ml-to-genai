@@ -336,7 +336,7 @@ svg.fig .fo.pt { color: var(--pc); } svg.fig .fo.ink { color: var(--ink); } svg.
 svg.fig .fo.lbl { color: var(--ink); }
 svg.fig .fo mjx-container { font-size: 86%; }
 /* section map: a whole-section overview whose entries open their subsection */
-svg.fig.secmap .pf { fill: var(--surface); }
+svg.fig.secmap .pf, svg.fig.plain rect.pf[rx], svg.fig.plain.all .pf { fill: var(--surface); }   /* .plain: js/plain-figs.js, or on the figure itself */
 svg.secmap [data-unit] { cursor: pointer; border-radius: 4px; padding: 0 3px; }
 svg.secmap [data-unit]:hover, svg.secmap [data-unit]:focus-visible { background: color-mix(in srgb, var(--pc, var(--maroon-ink)) 14%, transparent); outline: none; }
 svg.secmap .secno { color: var(--maroon-ink); font-weight: 700; margin-right: .35em; font-variant-numeric: tabular-nums; }   /* typeset math runs wider than the UI font at the same size */
@@ -2445,6 +2445,7 @@ ready: [ ..., '4.11' ]</pre>
 <script src="js/ink-pics.js?v=202612261126"></script>
 <script src="js/ink.js?v=202612261126"></script>
 <script src="js/icons-data.js?v=202612261126"></script>
+<script src="js/plain-figs.js?v=202612261126"></script>
 <script src="js/code.js?v=202612261126"></script>
 <script src="js/widgets-gd.js?v=202612261126"></script>
 <script src="js/practice.js?v=202612261126"></script>
