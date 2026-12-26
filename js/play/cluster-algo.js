@@ -12,7 +12,17 @@
   const LOG2PI = Math.log(2 * Math.PI);
 
   /* ---------- datasets: true group labels kept for scoring (null for uniform noise) ---------- */
-  const DATASETS = { blobs: 'Blobs of different sizes', aniso: 'Stretched blobs', moons: 'Two moons', circles: 'Circles', smiley: 'Smiley', uniform: 'Uniform noise' };
+  const DATASETS = { blobs: 'Blobs of different sizes', aniso: 'Stretched blobs', moons: 'Two moons', circles: 'Circles', smiley: 'Smiley', uniform: 'Uniform noise',
+    five: 'Five round groups', many: 'Eight small groups', wide: 'Wide and narrow', dens: 'Dense and sparse', outliers: 'Two groups and outliers', bridge: 'Two groups and a bridge' };
+  // the simple mixtures behind five of them: [center x, center y, spread, share of the points]
+  const ROUND = {
+    five: [[-0.62, 0.55, 0.09, 0.2], [0.05, 0.62, 0.09, 0.2], [0.6, 0.35, 0.09, 0.2], [-0.35, -0.5, 0.09, 0.2], [0.45, -0.52, 0.09, 0.2]],
+    many: [[-0.7, 0.62], [0, 0.7], [0.7, 0.6], [-0.45, -0.05], [0.4, 0], [-0.65, -0.68], [0.05, -0.66], [0.72, -0.62]].map(c => c.concat(0.06, 1 / 8)),
+    wide: [[-0.35, 0, 0.27, 0.7], [0.5, 0.05, 0.07, 0.3]],
+    dens: [[-0.68, 0.25, 0.035, 0.3], [-0.42, 0.25, 0.035, 0.3], [0.42, 0, 0.25, 0.4]],
+    outliers: [[-0.7, 0.2, 0.09, 0.47], [-0.22, 0.6, 0.09, 0.47]],
+    bridge: [[-0.55, 0.1, 0.13, 0.45], [0.55, -0.1, 0.13, 0.45]]
+  };
   function makeData(name, o) {
     o = o || {};
     const n = Math.max(0, o.n == null ? 240 : o.n), noise = o.noise == null ? 0.3 : o.noise, r = rng(o.seed || 1), X = [], y = [];
@@ -38,6 +48,12 @@
       for (let i = 0; i < cnt[1]; i++) push(-0.3 + 0.05 * r.normal(), 0.3 + 0.05 * r.normal(), 1);
       for (let i = 0; i < cnt[2]; i++) push(0.3 + 0.05 * r.normal(), 0.3 + 0.05 * r.normal(), 2);
       for (let i = 0; i < cnt[3]; i++) { const t = (1.18 + 0.64 * r()) * Math.PI; push(0.5 * Math.cos(t), 0.05 + 0.5 * Math.sin(t), 3); }
+    } else if (ROUND[name]) {
+      const G = ROUND[name], extra = name === 'outliers' ? 0.06 : name === 'bridge' ? 0.1 : 0, cnt = split(G.map(g => g[3]).concat(extra || [])); groups = G.length;
+      G.forEach((g, c) => { for (let i = 0; i < cnt[c]; i++) push(g[0] + g[2] * r.normal(), g[1] + g[2] * r.normal(), c); });
+      const m = extra ? cnt[groups] : 0;
+      // outliers: far from both groups and from each other, a "group" of their own in the true labels; a bridge: a thin line of points, half to each group
+      for (let i = 0; i < m; i++) { if (name === 'outliers') push(0.25 + 0.7 * r(), -0.95 + 0.7 * r(), groups); else { const t = (i + 0.5) / m; push(t - 0.5, 0.09 - 0.18 * t + 0.03 * r.normal(), t < 0.5 ? 0 : 1); } }
     } else {   // uniform noise: no groups at all
       for (let i = 0; i < n; i++) X.push([1.9 * r() - 0.95, 1.9 * r() - 0.95]);
       return { X, y: null, k: 0 };
@@ -236,6 +252,13 @@
     const roots = new Map(), labels = new Array(n), top = new Array(n);
     for (const i of order || [...Array(n).keys()]) { const r = find(i); if (!roots.has(r)) roots.set(r, roots.size); labels[i] = roots.get(r); top[i] = r; }
     return { labels, top, k: roots.size };
+  }
+  // a color number per tree node that stays put while the cut moves: going down from the root, the larger part of every
+  // split keeps its number and the smaller part takes the next one, so k clusters always use the numbers 0 .. k − 1
+  function treeColors(L) {
+    const n = L.n, col = new Int32Array(Math.max(1, 2 * n - 1)), size = id => (id < n ? 1 : L.Z[id - n][3]); let next = 1;
+    for (let s = n - 2; s >= 0; s--) { const z = L.Z[s], big = size(z[0]) >= size(z[1]) ? z[0] : z[1], small = big === z[0] ? z[1] : z[0]; col[big] = col[n + s]; col[small] = next++; }
+    return col;
   }
   // the first merge that takes in leaf i, and the merge that made its cluster at the cut (k clusters)
   function mergeOf(L, i, k) {
@@ -518,6 +541,112 @@
     return { ru, cv, N, a, b, n, same, sa, sb, total, expected, max, ari: n < 2 ? NaN : max === expected ? 1 : (same - expected) / (max - expected), match: best.map(i => ru[i]), mismatch, nMismatch: mismatch.filter(Boolean).length };
   }
 
-  return { DATASETS, makeData, kmAssign, kmUpdate, kmeans, inertiaOf, seedProbs, seed, sample, logN, gmmE, gmmM, gmmInit, axes2, dbscan, kDistance, linkage, linkDist, dendroLayout, cutTree, mergeOf, msShift, meanShift, kde, eigh, affinity, spectralEmbed, silhouette, ari, wcss, elbow,
-    kmWhy, inertiaParts, kmStepInfo, gmmWhy, dbWhy, mergeChain, msWhy, msProgress, affWhy, agree };
+  /* ---------- a whole run from link parameters: what the page shows for the same link, with no page (made-up data only) ---------- */
+  const ORDER = ['kmeans', 'gmm', 'dbscan', 'agglo', 'meanshift', 'spectral'];   // the position seeds the runs
+  const USES = { kmeans: ['k', 'init', 'ns'], gmm: ['k', 'ginit', 'reg', 'ns'], dbscan: ['eps', 'mp'], agglo: ['link', 'k'], meanshift: ['bw'], spectral: ['g', 'k'] };
+  const EM_TOL = 1e-5;   // EM stops when an E-step raises the log-likelihood by less than this per point
+  // the random numbers of start number `sub` of a run: seed = the data seed, reseed = presses of "New seeds"
+  const startRng = (seedNum, reseed, key, sub, slotB) => rng(seedNum * 7919 + (reseed || 0) * 104729 + (slotB ? 55 : 0) + ORDER.indexOf(key) * 13 + 1 + (sub || 0) * 1299709);
+  function gmmRun(X, K, floor, r) {
+    let G = gmmInit(X, seed(X, K, 'plusplus', r).C), prev = null, e = null, it = 0; const G0 = G, hist = [];
+    for (; it < 600; it++) { e = gmmE(X, G); hist.push(e.ll); if (prev != null && Math.abs(e.ll - prev) < EM_TOL * X.length) break; prev = e.ll; G = gmmM(X, e.R, floor); }
+    return { G, G0, R: e.R, ll: e.ll, hist, iters: it, labels: e.R.map(g => M.argmax(g)) };
+  }
+  // "best of ns starts": which of the starts 0 .. ns − 1 ends best (lowest inertia, or highest log-likelihood)
+  function bestStart(X, key, o, rngOf) {
+    let b = 0, bv = Infinity; const all = [];
+    for (let t = 0; t < (o.ns || 1); t++) {
+      const v = key === 'gmm' ? -gmmRun(X, o.k, o.reg, rngOf(t)).ll : kmeans(X, seed(X, o.k, o.init === 'random' ? 'random' : 'plusplus', rngOf(t)).C).inertia;
+      all.push(v); if (v < bv - 1e-9) { bv = v; b = t; }
+    }
+    return { sub: b, all };
+  }
+  const SCN_DEF = { d: 'blobs', n: 240, noise: 0.2, seed: 4, m: 'kmeans', k: 3, init: 'plusplus', ginit: 'plusplus', reg: 0.001, ns: 1, eps: 0.1, mp: 5, link: 'ward', bw: 0.2, g: 40 };
+  function fromLink(o) {
+    const s = Object.assign({}, SCN_DEF, o), D = makeData(s.d, { n: +s.n, noise: +s.noise, seed: +s.seed }), X = D.X, k = Math.min(+s.k, X.length), key = s.m, out = { X, y: D.y, key, s };
+    const p = { k, init: s.init, reg: +s.reg, ns: +s.ns || 1 }, rngOf = t => startRng(+s.seed, +s.rs || 0, key, t);
+    if (key === 'kmeans') {
+      const r = rngOf(p.ns > 1 ? bestStart(X, key, p, rngOf).sub : 0); let C = seed(X, k, s.init === 'random' ? 'random' : 'plusplus', r).C, l = null; const hist = []; out.C0 = C;
+      for (let t = 0; t < 1000; t++) { const a = kmAssign(X, C); hist.push(a.inertia); if (l && a.labels.every((v, i) => v === l[i])) break; l = a.labels; C = kmUpdate(X, l, C).C; hist.push(inertiaOf(X, l, C)); }
+      Object.assign(out, { C, labels: l, hist });
+    } else if (key === 'gmm') { const g = gmmRun(X, k, p.reg, rngOf(p.ns > 1 ? bestStart(X, key, p, rngOf).sub : 0)); Object.assign(out, g); }
+    else if (key === 'dbscan') { out.res = dbscan(X, +s.eps, +s.mp); out.labels = out.res.labels; }
+    else if (key === 'agglo') { out.L = linkage(X, s.link); const col = treeColors(out.L); out.labels = cutTree(out.L, k).top.map(id => col[id]); }
+    else if (key === 'meanshift') { out.res = meanShift(X, +s.bw); out.labels = out.res.labels; }
+    else { out.emb = spectralEmbed(X, +s.g, k); out.labels = kmeans(out.emb.Y, seed(out.emb.Y, k, 'plusplus', startRng(+s.seed, +s.rs || 0, key)).C).labels; }
+    const l = out.labels;
+    return Object.assign(out, { clusters: new Set(l.filter(v => v >= 0)).size, noise: l.filter(v => v < 0).length, inertia: key === 'kmeans' ? inertiaOf(X, l, out.C) : wcss(X, l), sil: silhouette(X, l).mean, ari: D.y ? ari(D.y, l) : NaN });
+  }
+
+  /* ---------- the ready-made scenarios (one source for the page, the tutorial and the tests) ----------
+     set / variants[].set = link parameters on top of SCN_DEF. show = the number under each version ('J' inertia, 'ari', 'sil', 'n' clusters
+     and noise), side = the chart under the plane. Every claim is checked over several samples in tools/play_tests/test_cluster.py. */
+  const SCENARIOS = [
+    { key: 'start', name: 'Unlucky start', color: 'rose', notes: '5.1', show: 'J', set: { d: 'many', seed: 1, k: 8 },
+      watch: 'Eight clear groups and eight centers. Where the centers start decides where they end. Press New seeds a few times and watch the inertia.',
+      variants: [{ key: 'random', name: 'Random start', set: { init: 'random' }, see: 'Some groups get two centers, and one center has to share itself between two groups. k-means cannot get out of this.' },
+        { key: 'pp', name: 'Better: k-means++', set: {}, see: 'The starting centers are spread out, so most starts find all eight groups. A few still fail.' },
+        { key: 'best', name: 'Fix: best of 10', set: { ns: 10 }, see: 'Ten k-means++ starts, and only the run with the lowest inertia is kept. This is the usual way to run k-means.' }] },
+    { key: 'k', name: 'How many clusters?', color: 'gold', notes: '5.1', show: 'sil', side: 'elbow', set: { d: 'five', ns: 10 },
+      watch: 'Five groups, three guesses. Look at the chart under the points: the blue inertia always falls, but it stops falling fast at the right k, and the orange silhouette is highest there.',
+      variants: [{ key: 'few', name: 'Too few: k = 3', set: { k: 3 }, see: 'Neighboring groups are melted together, and the inertia can still fall a lot.' },
+        { key: 'right', name: 'Right: k = 5', set: { k: 5 }, see: 'One center per group: the bend of the blue curve and the top of the orange one.' },
+        { key: 'many', name: 'Too many: k = 8', set: { k: 8 }, see: 'Round groups are cut into pieces. The inertia is lower, but the pieces mean nothing.' }] },
+    { key: 'none', name: 'No groups at all', color: 'slate', notes: '5.1', show: 'sil', side: 'elbow', set: { d: 'uniform' },
+      watch: 'These points are spread at random: there is nothing to find. Which method tells you so?',
+      variants: [{ key: 'km', name: 'k-means, k = 4', set: { k: 4 }, see: 'Four tidy pieces, as asked. k-means always gives k clusters, so tidy pieces prove nothing: the silhouette is low and the chart has no clear bend.' },
+        { key: 'gmm', name: 'Gaussian mixture', set: { m: 'gmm', k: 4 }, see: 'Four clouds, drawn where there are none. It also gives the number you ask for.' },
+        { key: 'db', name: 'DBSCAN', set: { m: 'dbscan', eps: 0.25 }, see: 'One cluster that covers everything: the density is the same everywhere. That is the honest answer.' }] },
+    { key: 'outliers', name: 'Outliers', color: 'orange', notes: '5.3', show: 'ari', set: { d: 'outliers', k: 2, ns: 10 },
+      watch: 'Two groups and a handful of far points at the bottom right. Squared distances make far points count a lot.',
+      variants: [{ key: 'km', name: 'k-means, k = 2', set: {}, see: 'One center leaves the groups to please the few far points, and the two real groups become one.' },
+        { key: 'three', name: 'k-means, k = 3', set: { k: 3 }, see: 'The groups are right again, but the far points now form a “cluster” of things that have nothing in common.' },
+        { key: 'db', name: 'Fix: DBSCAN', set: { m: 'dbscan', eps: 0.12 }, see: 'Far points have too few neighbors, so they are marked as noise (×) and the two groups stay clean.' }] },
+    { key: 'spread', name: 'Unequal spread', color: 'purple', notes: '5.4', show: 'ari', set: { d: 'wide', k: 2 },
+      watch: 'A wide group next to a narrow one. k-means puts the border halfway between the two centers, however wide the groups are.',
+      variants: [{ key: 'km', name: 'k-means', set: {}, see: 'The right side of the wide group is cut off and given to the narrow one.' },
+        { key: 'gmm', name: 'Fix: Gaussian mixture', set: { m: 'gmm' }, see: 'Each cloud has its own size, so the border bends around the narrow group.' }] },
+    { key: 'long', name: 'Long groups', color: 'blue', notes: '5.4', show: 'ari', set: { d: 'aniso', seed: 1 },
+      watch: 'Three long, tilted groups. A center and a distance cannot describe them; a stretched cloud can.',
+      variants: [{ key: 'km', name: 'k-means', set: {}, see: 'Round regions cut across the long groups.' },
+        { key: 'one', name: 'Mixture, one start', set: { m: 'gmm' }, see: 'The clouds can stretch, but this start got stuck: one cloud lies across two groups.' },
+        { key: 'best', name: 'Fix: best of 10', set: { m: 'gmm', ns: 10 }, see: 'Ten starts, and the one with the highest log-likelihood is kept: every group has its own long cloud.' }] },
+    { key: 'curve', name: 'Rings', color: 'green', notes: '5.3', show: 'ari', set: { d: 'circles', k: 2 },
+      watch: 'Two rings with the same middle. “Close to a center” means nothing here; “connected to its neighbors” does.',
+      variants: [{ key: 'km', name: 'k-means', set: {}, see: 'It cuts both rings in half: no better than chance.' },
+        { key: 'db', name: 'DBSCAN', set: { m: 'dbscan', eps: 0.25 }, see: 'It walks along each ring from neighbor to neighbor.' },
+        { key: 'single', name: 'Single linkage', set: { m: 'agglo', link: 'single' }, see: 'It always joins the two closest clusters, so each ring grows together before the rings meet.' },
+        { key: 'spectral', name: 'Spectral', set: { m: 'spectral' }, see: 'It redraws the points so that linked ones land together. There k-means is enough.' }] },
+    { key: 'eps', name: 'The radius ε', color: 'teal', notes: '5.3', show: 'n', set: { d: 'moons', m: 'dbscan' },
+      watch: 'DBSCAN with three radii. In the chart under the points, the ε line should lie just above the flat part of the curve.',
+      variants: [{ key: 'small', name: 'Too small: 0.05', set: { eps: 0.05 }, see: 'The circles do not reach the next point: the moons break into pieces and many points are noise.' },
+        { key: 'good', name: 'Good: 0.15', set: { eps: 0.15 }, see: 'The circles bridge the gaps inside a moon, but not the gap between the moons.' },
+        { key: 'large', name: 'Too large: 0.35', set: { eps: 0.35 }, see: 'The circles reach across, and the two moons become one cluster.' }] },
+    { key: 'dens', name: 'Dense and sparse', color: 'orange', notes: '5.3', show: 'n', set: { d: 'dens', m: 'dbscan' },
+      watch: 'Two dense groups close together and one sparse group. One radius has to fit all three.',
+      variants: [{ key: 'small', name: 'Small ε: 0.05', set: { eps: 0.05 }, see: 'The dense groups are found, but most of the sparse group is called noise.' },
+        { key: 'large', name: 'Large ε: 0.16', set: { eps: 0.16 }, see: 'The sparse group holds together, but the two dense groups are now one.' },
+        { key: 'gmm', name: 'Fix: Gaussian mixture', set: { m: 'gmm', reg: 0.0001, ns: 10 }, see: 'No radius: every cloud has its own size, so dense and sparse groups fit together. You have to say how many there are.' }] },
+    { key: 'chain', name: 'Linkage and chains', color: 'purple', notes: '5.2', show: 'ari', set: { d: 'bridge', m: 'agglo', k: 2 },
+      watch: 'Two groups with a thin line of points between them. The linkage is the rule for “how far apart are two clusters?”.',
+      variants: [{ key: 'single', name: 'Single linkage', set: { link: 'single' }, see: 'Only the closest pair counts, so the thin line ties the groups together. This is called chaining: the second cluster is a leftover point or two.' },
+        { key: 'average', name: 'Average linkage', set: { link: 'average' }, see: 'All pairs count, so a few points in between cannot join two large groups.' },
+        { key: 'ward', name: 'Ward linkage', set: { link: 'ward' }, see: 'It joins the clusters that raise the inertia least, and that keeps the two compact groups apart.' }] },
+    { key: 'bw', name: 'Bandwidth', color: 'rose', show: 'n', set: { m: 'meanshift' },
+      watch: 'Mean shift finds the hills of the density. The bandwidth h decides how smooth the landscape is. Press Reset, then Play, to watch the points climb.',
+      variants: [{ key: 'small', name: 'Too small: 0.05', set: { bw: 0.05 }, see: 'Every bump becomes a hill, so there are far too many clusters.' },
+        { key: 'good', name: 'Good: 0.2', set: { bw: 0.2 }, see: 'Three hills for three groups.' },
+        { key: 'large', name: 'Too large: 0.45', set: { bw: 0.45 }, see: 'All hills melt into one.' }] }
+  ];
+  const scenario = key => SCENARIOS.find(s => s.key === key) || null;
+  // the full settings of one version, as link parameters: only the ones its method uses (what the page saves)
+  function scenarioSet(s, v) {
+    const all = Object.assign({}, SCN_DEF, s.set, s.variants[v].set), o = {};
+    ['d', 'n', 'noise', 'seed', 'm'].concat(USES[all.m]).forEach(k => (o[k] = all[k]));
+    return o;
+  }
+
+  return { DATASETS, makeData, kmAssign, kmUpdate, kmeans, inertiaOf, seedProbs, seed, sample, logN, gmmE, gmmM, gmmInit, axes2, dbscan, kDistance, linkage, linkDist, dendroLayout, cutTree, treeColors, mergeOf, msShift, meanShift, kde, eigh, affinity, spectralEmbed, silhouette, ari, wcss, elbow,
+    kmWhy, inertiaParts, kmStepInfo, gmmWhy, dbWhy, mergeChain, msWhy, msProgress, affWhy, agree,
+    ORDER, USES, EM_TOL, startRng, gmmRun, bestStart, fromLink, SCN_DEF, SCENARIOS, scenario, scenarioSet };
 });

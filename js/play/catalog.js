@@ -523,7 +523,7 @@
 
     { slug: 'cluster', ready: true, topic: 'unsupervised', title: 'Clustering lab', uses: ['data'],
       tagline: 'Run six clustering methods on the same points, step by step.',
-      blurb: 'Run k-means, Gaussian mixtures, DBSCAN (density-based clustering), agglomerative clustering, mean shift and spectral clustering on the same points, step by step. Click a point to see its distances, responsibilities or neighborhood, or load your own table. Four modes show why a point is in its cluster, replay each method step by step, pit two methods against each other and ask you to guess first.',
+      blurb: 'Run k-means, Gaussian mixtures, DBSCAN (density-based clustering), agglomerative clustering, mean shift and spectral clustering on the same points, step by step. Eleven scenarios show what goes wrong and how to fix it, from an unlucky start to a bad radius. Click a point to see its distances, responsibilities or neighborhood, or load your own table. Four modes show why a point is in its cluster, replay each method step by step, pit two methods against each other and ask you to guess first.',
       methods: ['k-means', 'k-means++', 'Gaussian mixture (EM)', 'DBSCAN', 'agglomerative', 'mean shift', 'spectral clustering', 'silhouette and adjusted Rand index'],
       notes: ['5.1', '5.2', '5.3', '5.4'],
       thumb: TH.cluster() },
