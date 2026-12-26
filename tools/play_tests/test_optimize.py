@@ -251,3 +251,142 @@ out = {ks}.map(k => A.anatomy('{opt}', p, k));""")
                 close(a["Hd"], Hd, 1e-14, f"{surf}/newton update {k}: H + lambda I")
                 close(a["minEig"], np.linalg.eigvalsh(Hd).min(), 1e-9, f"{surf}/newton update {k}: smallest eigenvalue of H + lambda I")
                 assert a["minEig"] > 0, f"{surf}/newton update {k}: H + lambda I must be positive definite"
+
+
+# ---------- the scenarios ----------
+def scenario_runs(js, key, seeds=(7,), extra=""):
+    """Every version of a scenario for each seed: path, losses above the lowest, first step within 0.001, average of the second half."""
+    r = js(f"""const s = A.scenario({key!r}); out = {list(seeds)}.map(sd => s.variants.map((v, i) => {{ const R = A.fromLink(Object.assign({{}}, A.scenarioSet(s, i), {{sd}}{extra}));
+  return {{ k: R.k, lr: R.lr, q: R.q, x: R.path.map(p => p.x), gap: R.path.map(p => p.f - R.low), hit: R.hit, avg: R.avg, div: !!R.path.diverged, line: A.scnResult(s, R) }}; }}));""")
+    return r if len(seeds) > 1 else r[0]
+
+
+GRADS = {
+    "bowl": lambda q: (lambda Q: (lambda x, y: Q @ np.array([x, y])))(bowl_matrix(q["kappa"], q["theta"])),
+    "saddle": lambda q: (lambda x, y: [x, y ** 3 - y]),
+    "rosenbrock": lambda q: (lambda x, y: [-2 * (1 - x) - 400 * x * (y - x * x), 200 * (y - x * x)]),
+    "rastrigin": lambda q: (lambda x, y: [2 * x + 20 * np.pi * np.sin(2 * np.pi * x), 2 * y + 20 * np.pi * np.sin(2 * np.pi * y)]),
+    "beale": lambda q: (lambda x, y: [sum(2 * (c - x + x * y ** p) * (y ** p - 1) for p, c in ((1, 1.5), (2, 2.25), (3, 2.625))),
+                                      sum(2 * (c - x + x * y ** p) * p * x * y ** (p - 1) for p, c in ((1, 1.5), (2, 2.25), (3, 2.625)))]),
+}
+
+
+def bowl_matrix(kappa, theta):
+    c, s = np.cos(theta), np.sin(theta); R = np.array([[c, -s], [s, c]])
+    return R @ np.diag([1 / np.sqrt(kappa), np.sqrt(kappa)]) @ R.T
+
+
+def test_scenario_settings(js):
+    r = js("""out = A.SCENARIOS.map(s => ({ k: s.key, v: s.variants.map((v, i) => { const o = A.scenarioSet(s, i), R = A.fromLink(o), full = A.full(o);
+  const lines = R.path.map((_, t) => A.scnResult(s, R, t)).concat(A.scnResult(s, R)); return { key: v.key, see: v.see, id: JSON.stringify(full), at: A.matchVersion(s, o, i), any: A.matchVersion(s, o, -1), other: A.matchVersion(s, Object.assign({}, o, { x0: 0.123 }), i), gone: A.matchVersion(s, Object.assign({}, o, { s: 'himmelblau' }), i), long: Math.max(...lines.map(l => l.length)), surf: o.s, on: o.on, x0: o.x0, y0: o.y0, n: o.n }; }) }));""")
+    assert 5 <= len(r) <= 12
+    for s in r:
+        assert 2 <= len(s["v"]) <= 4 and len({v["id"] for v in s["v"]}) == len(s["v"]), f"{s['k']}: two versions are the same"
+        for i, v in enumerate(s["v"]):
+            assert v["at"] == v["any"] == i and v["other"] == -1 and v["gone"] is None, f"{s['k']}/{v['key']}: {v}"
+            assert v["long"] <= 17, f"{s['k']}/{v['key']}: a result line of {v['long']} characters"
+            assert all(v[k] is not None for k in ("surf", "on", "x0", "y0", "n")), f"{s['k']}/{v['key']}: a setting is left to the lab"
+
+
+def test_scenario_paths_match_numpy(js):
+    seen = 0
+    for key in ["rate", "valley", "ball", "saddle", "uneven", "turned", "dips", "newton", "curved"]:
+        for v in scenario_runs(js, key):
+            q = v["q"]
+            if v["k"] == "newton" or q["noise"]:
+                continue
+            n = min(len(v["x"]) - 1, 1000)
+            ref = numpy_run(v["k"], GRADS[q["s"]](q), v["x"][0], n, v["lr"], {"mu": q["mu"] or 0, "rho": q["rho"] or 0.9})
+            # a run that flies off grows a rounding error too: compare it while it is small
+            m = next((i for i, x in enumerate(ref) if np.max(np.abs(x)) > 1e3), n + 1)
+            close(v["x"][:m], ref[:m], 1e-6, f"{key}: {v['k']}"); seen += 1
+    assert seen >= 24, seen
+
+
+def test_scenario_step_size(js):
+    small, good, large = scenario_runs(js, "rate")
+    assert small["hit"] < 0 and good["hit"] == 53 and large["div"] and max(large["gap"]) > 1e3
+    lam = np.linalg.eigvalsh(bowl_matrix(40, 0.5))[1]
+    assert abs(2 / lam - 0.316) < 5e-4 and 0.3 < 2 / lam < 0.34, "the edge 2/lambda"
+    # the chart of the lesson: more rate, fewer steps, until just before the edge
+    r = js("""const S = A.surface('bowl', { kappa: 40, theta: 0.5 }); out = [0.03, 0.05, 0.1, 0.15, 0.2, 0.25, 0.285, 0.3, 0.305, 0.31, 0.313, 0.317].map(lr => A.run(S, 'gd', [-1.9, 0.5], 3000, { lr }).findIndex(p => p.f < 1e-3));""")
+    assert all(a > b for a, b in zip(r[:7], r[1:8])) and r[7] < r[8] < r[9] < r[10] and r[11] == -1, r
+
+
+def test_scenario_valleys_and_ball(js):
+    a, b, c = scenario_runs(js, "valley")
+    assert 0 < a["hit"] < b["hit"] < c["hit"] == 53
+    x = np.array(a["x"][:12]); assert np.max(np.abs(x[:, 0] * x[0, 1] - x[:, 1] * x[0, 0])) < 1e-12, "kappa = 1: a straight line"
+    none, good, heavy = scenario_runs(js, "ball")
+    assert none["hit"] < 0 and good["hit"] == 52 and heavy["hit"] < 0
+    assert max(heavy["gap"][250:]) > 0.1 and max(good["gap"][250:]) < 1e-3, "0.99 is still swinging, 0.9 has settled"
+    x = js("const S = A.surface('bowl', { kappa: 40, theta: 0.5 }), R = A.fromLink(A.scenarioSet(A.scenario('ball'), 0)), G = A.run(S, 'gd', [-1.9, 0.5], 300, { lr: 0.03 }); out = [R.path[300].x, G[300].x];")
+    close(x[0], x[1], 1e-12, "mu = 0 is plain gradient descent")
+
+
+def test_scenario_saddle(js):
+    down, up = 0, 0
+    for gd, mom, noisy in scenario_runs(js, "saddle", range(1, 31)):
+        for v in (gd, mom):
+            assert v["hit"] < 0 and all(x[1] == 0 for x in v["x"]) and abs(v["gap"][-1] - 0.25) < 1e-3, "it stays on the ridge and ends at the pass"
+        assert max(x[0] for x in mom["x"]) > 0.3, "momentum swings past the pass"
+        assert 0 < noisy["hit"] < 150, "noise pushes it off the ridge"
+        up += noisy["x"][-1][1] > 0.8; down += noisy["x"][-1][1] < -0.8
+    assert up + down == 30 and up >= 5 and down >= 5, f"to one lowest point or the other: {up}, {down}"
+    # all seven methods, started exactly on the ridge, end at the pass; beside it, damped Newton is quick
+    r = js("const S = A.surface('saddle', {}), go = (k, y) => A.run(S, k, [-1.8, y], 150, { lr: S.lrs[k] }); out = [Object.keys(S.lrs).map(k => { const p = go(k, 0); return [Math.max(...p.map(q => Math.abs(q.x[1]))), Math.hypot(...p[150].x)]; }), go('newton', 0.002).findIndex(q => q.f + 0.25 < 1e-3)];")
+    assert len(r[0]) == 7 and all(y == 0 and d < 0.01 for y, d in r[0]) and r[1] == 7, r
+    # beside the ridge the distance grows by 1.1 in every step
+    r = js("const S = A.surface('saddle', {}); out = [0.002, 0.0001, 0.1].map(y => { const p = A.run(S, 'gd', [-1.8, y], 300, { lr: 0.1 }); return [p.slice(0, 20).map(q => q.x[1]), p.findIndex(q => q.f + 0.25 < 1e-3), p.findIndex(q => q.x[1] >= 0.1)]; });")
+    y = np.array(r[0][0]); assert np.max(np.abs(y[1:] / y[:-1] - 1.1)) < 1e-4
+    assert r[0][1] == 78 and abs(r[0][2] - np.log(50) / np.log(1.1)) < 2 and r[2][1] < r[0][1] < r[1][1]
+
+
+def test_scenario_batches(js):
+    for full, eight, one in scenario_runs(js, "batch", range(1, 31)):
+        assert full["avg"] < 1e-4 and 0.003 < eight["avg"] < 0.02 and 0.03 < one["avg"] < 0.2
+        assert full["avg"] < eight["avg"] < one["avg"] / 2, "smaller batches end higher, for every draw"
+
+
+def test_scenario_rates_per_direction(js):
+    gd, ada, rms = scenario_runs(js, "uneven")
+    assert ada["hit"] < rms["hit"] < gd["hit"]
+    assert max(rms["gap"][70:]) > 0.01 and max(gd["gap"][70:]) < 1e-3 and max(ada["gap"][20:]) < 1e-3, "RMSProp keeps jittering"
+    y = np.array(gd["x"][:20])[:, 1]; assert np.all(y[1:] * y[:-1] < 0), "plain descent zig-zags along y"
+    along, slanted, plain = scenario_runs(js, "turned")
+    assert along["hit"] == 8 and slanted["hit"] > 10 * along["hit"] and along["hit"] < plain["hit"] < slanted["hit"]
+    r = js("""out = [...Array(19)].map((_, i) => { const S = A.surface('bowl', { kappa: 40, theta: i * Math.PI / 36 }); return ['adagrad', 'gd', 'rmsprop'].map(k => A.run(S, k, [-2.4, 1.2], 300, { lr: S.lrs[k] }).findIndex(p => p.f < 1e-3)); });""")
+    a, g = np.array(r)[:, 0], np.array(r)[:, 1]
+    assert min(a.min(), g.min()) > 0 and max(a[0], a[-1]) < 15 and a[7:13].min() > 3 * a[-1] and 7 <= a.argmax() <= 12, a
+    assert g.max() - g.min() < 20, "plain descent hardly notices the angle"
+    # turn the valley and the start together: these methods take the same path, only turned; AdaGrad does not
+    r = js("""const t = 0.5, c = Math.cos(t), s = Math.sin(t), turn = x => [c * x[0] - s * x[1], s * x[0] + c * x[1]], V = [-2.4, 1.2], S0 = A.surface('bowl', { kappa: 40, theta: 0 }), S1 = A.surface('bowl', { kappa: 40, theta: t });
+out = ['gd', 'momentum', 'newton', 'adagrad'].map(k => { const a = A.run(S0, k, V, 60, { lr: S0.lrs[k] }), b = A.run(S1, k, turn(V), 60, { lr: S0.lrs[k] }); return Math.max(...a.map((p, i) => { const q = turn(p.x); return Math.hypot(q[0] - b[i].x[0], q[1] - b[i].x[1]); })); });""")
+    assert max(r[:3]) < 1e-9 and r[3] > 0.1, r
+
+
+def test_scenario_dips(js):
+    runs = scenario_runs(js, "dips"); g = GRADS["rastrigin"]({})
+    for v, want in zip(runs, ["0.00", "1.99", "4.97", "31.84"]):
+        assert v["line"] == f"loss {want}" and np.hypot(*g(*v["x"][-1])) < 1e-3, "it stands still at the bottom of a dip"
+    for k in ("momentum", "adam"):   # with the rates the lab suggests, 1000 steps
+        ends = js(f"const S = A.surface('rastrigin', {{}}); out = A.scenario('dips').variants.map((_, i) => {{ const o = A.scenarioSet(A.scenario('dips'), i); return A.run(S, '{k}', [o.x0, o.y0], 1000, {{ lr: S.lrs['{k}'] }}).pop().x; }});")
+        for e, v in zip(ends, runs):
+            assert np.hypot(e[0] - v["x"][-1][0], e[1] - v["x"][-1][1]) < 0.3, f"{k} ends in another dip"
+    # the share of starts that reach the lowest dip: NumPy on the grid of the lesson
+    c = -5.12 + 10.24 * (np.arange(60) + 0.5) / 60; X = np.array(np.meshgrid(c, c)).reshape(2, -1)
+    for _ in range(40):
+        X = X - 0.002 * (2 * X + 20 * np.pi * np.sin(2 * np.pi * X))
+    share = np.mean(np.hypot(*X) < 0.05)
+    mine = js("const S = A.surface('rastrigin', {}); let n = 0; for (let j = 0; j < 60; j++) for (let i = 0; i < 60; i++) n += A.run(S, 'gd', [-5.12 + 10.24 * (i + 0.5) / 60, -5.12 + 10.24 * (j + 0.5) / 60], 40, { lr: 0.002 }).pop().f < 1e-3; out = n / 3600;")
+    assert abs(share - mine) < 1e-12 and round(100 * share) == 1
+
+
+def test_scenario_newton_and_curved(js):
+    gdv, nv, gdp, np_ = scenario_runs(js, "newton")
+    assert nv["hit"] == 1 and gdv["hit"] == 53 and gdp["hit"] < 0 and gdp["gap"][-1] > 5 and 1 < np_["hit"] < 10
+    gd, mom, rms, adam = scenario_runs(js, "curved")
+    assert [v["hit"] >= 0 for v in (gd, mom, rms, adam)] == [False, False, False, True] and adam["hit"] == 927
+    floor = lambda v: max(i for i, x in enumerate(v["x"]) if abs(x[1] - x[0] ** 2) > 0.1) + 1   # from here on it stays on the floor
+    assert max(floor(v) for v in (gd, mom, rms, adam)) < 50, "all four find the floor within 50 of the 1000 steps"
+    assert gd["gap"][-1] > 3 and gd["gap"][-1] > 20 * rms["gap"][-1] > 20 * mom["gap"][-1]
