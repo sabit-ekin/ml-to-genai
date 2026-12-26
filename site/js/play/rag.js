@@ -70,6 +70,11 @@
       + '.rg-tab tbody tr{cursor:pointer;height:2.35em}.rg-tab tbody tr:hover{background:color-mix(in srgb,var(--p-teal) 7%,var(--surface))}.rg-tab tbody tr.on{background:color-mix(in srgb,var(--p-teal) 15%,var(--surface));box-shadow:inset 4px 0 0 var(--p-teal)}.rg-tab tr.wait td{color:transparent}.rg-tab .ok{color:var(--good)}.rg-tab .no{color:var(--warn)}.rg-tab tr.topk td:first-child{font-weight:700}'
       + '.rg-wait span{visibility:hidden}.rg-wait::before{content:"…";position:absolute;color:var(--ink-2)}@media (max-width:1399px){.rg-chip{min-height:4.7em}}'
       + '.rg-tab.rg-wrap td,.rg-rank td:nth-child(2){white-space:normal}.rg-tab.rg-rank tbody tr{height:2.9em}.rg-tab.rg-rank td{padding-top:0;padding-bottom:0}.rg-2l{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-height:2.6em}.rg-tab.rg-rank .rg-tagl{margin:0 .3em 0 0;padding:.05em .35em}.rg-tab .rg-tagl{font-size:.85em;margin-left:.35em}'
+      // the versions of a scenario side by side
+      + '.rg-cmp{border:1px solid var(--line);border-left:4px solid var(--c);border-radius:7px;padding:.4em .55em .45em;margin:0 0 .5em}.rg-cmp.on{background:color-mix(in srgb,var(--c) 10%,var(--surface));border-color:var(--c)}.rg-cmp>b{display:block;font:600 .92em var(--ui);margin-bottom:.25em}'
+      + '.rg-cts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.25em}.rg-ct{--k:var(--p-slate);font:600 .74em/1.25 var(--ui);text-align:center;border-radius:5px;padding:.15em 0;color:var(--ink);background:color-mix(in srgb,var(--k) 17%,var(--surface))}.rg-ct b{display:block;font-weight:700;color:color-mix(in srgb,var(--k) 70%,var(--ink))}.rg-ct.ok{--k:var(--p-green)}.rg-ct.warn{--k:var(--p-gold)}.rg-ct.bad{--k:var(--p-rose)}'
+      + '.rg-cm{position:relative;display:flex;gap:1px;height:.8em;margin:.5em 0 .35em;background:var(--sunk);border-radius:3px}.rg-cm i{--k:var(--p-teal);background:color-mix(in srgb,var(--k) 60%,var(--surface));border-radius:2px}.rg-cm i.s{--k:var(--p-slate)}.rg-cm i.a{--k:var(--p-green);background:var(--k)}.rg-cm u{position:absolute;top:-.2em;bottom:-.2em;border-left:2.5px solid var(--ink);margin-left:-2px}'
+      + '.rg-cq{font:400 .84em/1.4 var(--ui)}.rg-cl{display:grid;grid-template-columns:5.6em minmax(0,1fr) 2.8em;gap:.4em;align-items:center;font-size:.84em;line-height:1.5}.rg-cl i{display:block;height:.85em;border-radius:3px;background:linear-gradient(90deg,var(--k) var(--w),transparent 0),linear-gradient(90deg,transparent var(--w2),var(--sunk) 0),repeating-linear-gradient(135deg,var(--k) 0 2px,var(--sunk) 2px 5px)}.rg-cl em{font:600 .95em var(--mono);text-align:right}'
       // own text
       + '.rg-in{width:100%;box-sizing:border-box;font:400 .88em/1.4 var(--ui);padding:.4em .5em;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);margin-top:.2em}textarea.rg-in{height:9em;resize:vertical}.rg-lb{font:600 .86em var(--ui);display:block}.rg-msg{color:var(--warn)}'
       + '.rg-bar{display:flex;gap:.4em;align-items:center;flex-wrap:wrap;margin:.1em 0 .4em;font-size:.92em;color:var(--ink-2)}'
@@ -82,16 +87,22 @@
     const Q = api.params;
     const int = (v, lo, hi, d, s) => { const x = +v; return v != null && v !== '' && isFinite(x) ? Math.max(lo, Math.min(hi, Math.round(x / (s || 1)) * (s || 1))) : d; }, one = (v, list, d) => (list.includes(v) ? v : d), ids = A.QS.map(q => q.id);
     const DEF = { p: 'A', mx: 'classic', qa: 'banned', qb: 'stick', cq: 'banned', sp: 'fixed', sz: 32, ov: 0, r: 'bm25', k: 4, b: 220, l: 10, sim: 'cos', ra: 'bm25', rb: 'hybrid' };
+    // the settings of version i of a scenario as settings of the page: its question belongs to the part it opens
+    const scPage = (s, i) => { const o = A.scenarioSet(s, i), x = Object.assign({}, DEF, o); delete x.q; if (o.p === 'A') x.qa = o.q; if (o.p === 'B') x.qb = o.q; return x; };
+    const sc0 = Q.sn ? A.scenario(Q.sn) : null, sv0 = sc0 ? Math.max(0, sc0.variants.findIndex(v => v.key === Q.sv)) : -1, D0 = sc0 ? scPage(sc0, sv0) : DEF;   // a link holds only what differs from this
     const st = {
-      p: one(Q.p, ['A', 'B', 'C'], DEF.p), mx: one(Q.mx, MIXES.map(m => m[0]), DEF.mx), qa: one(Q.qa, ids, DEF.qa), qb: one(Q.qb, ids, DEF.qb), cq: one(Q.cq, ids, DEF.cq),
-      sp: one(Q.sp, ['fixed', 'sent'], DEF.sp), sz: int(Q.sz, 12, 100, DEF.sz, 2), ov: int(Q.ov, 0, 40, DEF.ov), r: one(Q.r, METH, DEF.r), k: int(Q.k, 1, 8, DEF.k), b: int(Q.b, 60, 400, DEF.b, 10), l: int(Q.l, 1, KMAX, DEF.l), sim: one(Q.sim, Object.keys(SIMS), DEF.sim), ra: one(Q.ra, METH, DEF.ra), rb: one(Q.rb, METH, DEF.rb),
+      scn: sc0 ? sc0.key : null, sv: sv0,
+      p: one(Q.p, ['A', 'B', 'C'], D0.p), mx: one(Q.mx, MIXES.map(m => m[0]), DEF.mx), qa: one(Q.qa, ids, D0.qa), qb: one(Q.qb, ids, D0.qb), cq: one(Q.cq, ids, DEF.cq),
+      sp: one(Q.sp, ['fixed', 'sent'], D0.sp), sz: int(Q.sz, 12, 100, D0.sz, 2), ov: int(Q.ov, 0, 40, D0.ov), r: one(Q.r, METH, D0.r), k: int(Q.k, 1, 8, D0.k), b: int(Q.b, 60, 400, D0.b, 10), l: int(Q.l, 1, KMAX, D0.l), sim: one(Q.sim, Object.keys(SIMS), D0.sim), ra: one(Q.ra, METH, D0.ra), rb: one(Q.rb, METH, D0.rb),
       pg: null, rev: -1, guess: null, gObj: null, scored: false, score: { A: [0, 0], B: [0, 0], C: [0, 0] }, gq: { A: 0, B: 0, C: 0 }
     };
     st.ov = A.clampOv(st.sz, st.ov);
     let dead = false, playT = 0, replayT = 0, raf = 0, OWN = null, ownQ = '', ownMsg = '', cur = null, run = -1;      // run: -1 finished, else the step of the part's pipeline
     const guessing = () => st.mx === 'guess', hidden = () => guessing() && !st.scored;
     // the settings in force: the student's, or the guessing card's
-    const cfg = () => Object.assign({ q: st.p === 'A' ? st.qa : st.qb, sp: st.sp, sz: st.sz, ov: st.ov, r: st.r, k: st.k, b: st.b, l: st.l, sim: st.sim, ra: st.ra, rb: st.rb }, guessing() ? (st.gObj || guessQ()).set : null);
+    let scBar = null, roomK = ''; const scRes = new Map();                      // the scenario bar, the settings its cards were measured for, the results of the versions
+    let force = null;                                                         // while the room for a scenario is measured: the settings of another version
+    const cfg = () => Object.assign({ q: st.p === 'A' ? st.qa : st.qb, sp: st.sp, sz: st.sz, ov: st.ov, r: st.r, k: st.k, b: st.b, l: st.l, sim: st.sim, ra: st.ra, rb: st.rb }, guessing() ? (st.gObj || guessQ()).set : force);
     const own = () => !!OWN && st.p !== 'C' && !guessing(), corpus = () => (own() ? OWN.C : HB);
     const opt = c => ({ method: c.r, K: c.l, k: c.k, budget: c.b });
 
@@ -164,7 +175,7 @@
     const segSp = PG.ui.seg(gCh, { label: 'Where to cut', value: st.sp, options: [['fixed', 'Every n words', 'Cut after a fixed number of words, also inside a sentence'], ['sent', 'At sentence ends', 'Pack whole sentences up to the size']], onChange: change('sp') });
     const slSz = PG.ui.slider(gCh, { label: 'Chunk size (words)', min: 12, max: 100, step: 2, value: st.sz, onInput: v => { stopRun(); st.sz = v; st.ov = A.clampOv(v, st.ov); slOv.set(st.ov, true); st.pg = null; save(); later(); } });
     const slOv = PG.ui.slider(gCh, { label: 'Overlap (words)', min: 0, max: 40, step: 1, value: st.ov, onInput: v => { stopRun(); st.ov = A.clampOv(st.sz, v); if (st.ov !== v) slOv.set(st.ov, true); st.pg = null; save(); later(); } });
-    const noteCh = PG.ui.note(gCh, '', 'rg-n2');
+    const noteCh = PG.ui.note(gCh, '', 'rg-n3');
 
     const mOpts = METH.map(m => [m, A.METHODS[m]]);
     const gA = PG.ui.group(L.rail, 'Retriever A', { ab: 'A', color: 'blue' }), selA = PG.ui.select(gA, { label: 'Method', value: st.ra, options: mOpts, onChange: change('ra') });
@@ -183,7 +194,7 @@
     const btOwn = PG.ui.buttons(gOwn, [{ label: 'Use this text', primary: true, onClick: () => useOwn() }, { label: 'Back to the handbook', onClick: () => { OWN = null; ownMsg = ''; fresh(); } }]);
     const noteOwn = PG.ui.note(gOwn, '', 'rg-n3');
     const gReset = PG.ui.group(L.rail, '');
-    PG.ui.buttons(gReset, [{ label: 'Reset the settings', title: 'Back to the opening settings of this lab', onClick: () => { ['sp', 'sz', 'ov', 'r', 'k', 'b', 'l', 'sim', 'ra', 'rb', 'qa', 'qb', 'cq'].forEach(k => (st[k] = DEF[k])); fresh(); } }]);
+    PG.ui.buttons(gReset, [{ label: 'Reset the settings', title: 'Back to the opening settings of this lab', onClick: () => { ['sp', 'sz', 'ov', 'r', 'k', 'b', 'l', 'sim', 'ra', 'rb', 'qa', 'qb', 'cq'].forEach(k => (st[k] = DEF[k])); st.scn = null; st.sv = -1; fresh(); } }]);
 
     function useOwn() {
       const X = A.fromText(inT.value); if (!X.words) { ownMsg = 'There is no text to use yet. Paste a few sentences first.'; paintOwn(); return; }
@@ -208,7 +219,8 @@
       [gRunA, gRunB, gRunC, gQ, gCh, gA, gB, gRet, gOwn, gReset].forEach(e => (e.hidden = !on.has(e)));
       metA.el.hidden = metB.el.hidden = abT.hidden = g;
       selR.el.hidden = p !== 'A'; segSim.el.hidden = p !== 'B'; slB.el.hidden = p === 'B';
-      slL.el.hidden = !(p === 'B' || (p === 'A' ? [st.r] : [st.ra, st.rb]).some(m => m === 'lsa' || m === 'hybrid'));
+      const sR = !g && curS() ? curS().variants.map((_, i) => A.scenarioSet(curS(), i)).filter(o => o.p === 'A').map(o => o.r) : [];   // a scenario keeps the slider that one of its versions needs
+      slL.el.hidden = !(p === 'B' || (p === 'A' ? [st.r].concat(sR) : [st.ra, st.rb]).some(m => m === 'lsa' || m === 'hybrid'));
       PG.ui.retitle(gRet, p === 'B' ? 'Search' : 'Search and prompt');
     }
     function paintRail() {
@@ -235,7 +247,7 @@
     const DRAW = { strip: drawStrip, map: drawMap, dim: drawDim, bars: drawBars, curve: drawCurve };
     const selOf = t => { const e = t.closest && t.closest('[data-sel]'); if (!e) return null; const [kind, a, b] = e.dataset.sel.split(':'); return { kind, id: b == null ? (/^\d+$/.test(a) ? +a : a) : a + ':' + b, a, b }; };
     function buildStage() {
-      offs.forEach(f => f()); offs = []; L.stage.innerHTML = '';
+      roomK = ''; offs.forEach(f => f()); offs = []; L.stage.innerHTML = '';
       L.stage.className = `pg-stage rg-stage rg-${st.p}` + (st.mx === 'classic' ? '' : ' rg-mix') + (guessing() ? ' rg-g' : ''); cv = {}; el = {}; diag = null;
       if (st.mx !== 'classic') {
         diag = PG.dpanel(L.stage, { onBox: id => onBox(id), onHover: id => { if (st.mx === 'pipe') insp.hover(id && id.startsWith('rg') ? { kind: 'box', id: id.slice(2) } : null); } });
@@ -310,9 +322,9 @@
 
     /* ---------- Part A: HTML ---------- */
     const allOf = (v, f) => v.every(f), OK = '✓', NO = '✕';
-    function chips() {
-      const { r, c, q } = cur, t = r.tr, two = t.length > 1, some = n => `${n} of ${t.length}`;
-      if (!t.length) { const why = q.kind === 'none' ? 'no answer exists' : 'no answer marked', k = r.pr.n; return [['split', 's', pl(cur.ix.N, 'chunk')], ['search', 's', r.list.length ? pl(r.list.length, 'match').replace('matchs', 'matches') : 'no match'], ['top', 's', pl(Math.min(c.k, r.list.length), 'chunk') + ' kept'], ['budget', 's', k ? pl(k, 'chunk') + (k > 1 ? ' fit' : ' fits') : 'no source'], ['reader', r.ans.found ? (q.kind === 'none' ? 'bad' : 's') : (q.kind === 'none' ? 'ok' : 's'), r.ans.found ? 'quotes a sentence' : 'not found']].map(x => x.concat(why)); }
+    function chips(x0) {
+      const { r, c, q, ix } = x0 || cur, t = r.tr, two = t.length > 1, some = n => `${n} of ${t.length}`;
+      if (!t.length) { const why = q.kind === 'none' ? 'no answer exists' : 'no answer marked', k = r.pr.n; return [['split', 's', pl(ix.N, 'chunk')], ['search', 's', r.list.length ? pl(r.list.length, 'match').replace('matchs', 'matches') : 'no match'], ['top', 's', pl(Math.min(c.k, r.list.length), 'chunk') + ' kept'], ['budget', 's', k ? pl(k, 'chunk') + (k > 1 ? ' fit' : ' fits') : 'no source'], ['reader', r.ans.found ? (q.kind === 'none' ? 'bad' : 's') : (q.kind === 'none' ? 'ok' : 's'), r.ans.found ? 'quotes a sentence' : 'not found']].map(x => x.concat(why)); }
       const cut = t.filter(x => x.state === 'cut').length, rk = t.map(x => (x.rank ? x.rank : x.part ? x.part + (x.whole ? '' : '½') : '–')), top = t.filter(x => x.top).length, piece = t.some(x => !x.whole && x.part > 0 && x.part <= c.k), inn = t.filter(x => x.in).length, pin = t.some(x => !x.whole && x.partIn), gone = t.some(x => !x.rank && !x.part);
       const b = r.ans.best, qOk = r.ans.found && b && t.some(x => x.span.p === b.p && b.a <= x.span.a && b.b >= x.span.b), qPart = r.ans.found && b && t.some(x => x.span.p === b.p && b.j === x.span.j);
       const lvl = (n, pc) => (n === t.length ? 'ok' : n || pc ? 'warn' : 'bad'), sg = s => ({ ok: OK, warn: '◐', bad: NO }[s]);
@@ -343,7 +355,7 @@
       const w = el.pg.clientWidth, c = cur.c, key = [w, own() ? 'o' + ver : 'h', c.sp, c.sz, c.ov, cur.q.q].join('|'); if (!w || el.pg._k === key) return; el.pg._k = key;
       let h = 0; el.pg.style.minHeight = ''; el.pg._h = null; el.pg.style.alignSelf = 'start';
       cur.C.pages.map((P, i) => [P.n, i]).sort((x, y) => y[0] - x[0]).slice(0, 24).forEach(([n, i]) => { el.pg.innerHTML = pageHtml(i, true); h = Math.max(h, el.pg.offsetHeight + (n > 66 ? 24 : 0)); });
-      el.pg.style.alignSelf = ''; el.pg.style.minHeight = h + 'px';
+      el.pg.style.alignSelf = ''; el.pg.style.minHeight = Math.max(h, el.pg._room || 0) + 'px';
     }
     function pageHtml(p, cut) {
       const P = cur.C.pages[p], cs = cur.ix.chunks.filter(c => c.p === p), W = 66, pin = insp.pinned && insp.pinned.kind === 'ch' ? cur.ix.chunks[insp.pinned.id] : null, sp = spans().find(s => s.p === p);
@@ -417,8 +429,10 @@
     const wid = (ctx, C, s, z, bold) => { ctx.font = `${bold ? 700 : 600} ${z}px ${C.font}`; return ctx.measureText(s).width; };
     const fitT = (ctx, C, list, room, z, bold) => list.find(s => wid(ctx, C, s, z, bold) <= room) || '';
     const hatch = (ctx, x, y, w, h, color) => { ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip(); ctx.strokeStyle = color; ctx.lineWidth = 1.2; ctx.beginPath(); for (let k = x - h; k < x + w; k += 5) { ctx.moveTo(k, y + h); ctx.lineTo(k + h, y); } ctx.stroke(); ctx.restore(); };
+    const rbox = (ctx, x, y, w, h, r) => { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); };
     // all chunks in the order of the text: width = words, height = score
     function drawStrip() {
+      const nums = [];   // the ranks, drawn last, on top of the lines around the answer
       const { c, ctx, w, h, C } = start('strip', [0, 0, 0, 0]), ph = phase(), { ix, r } = cur, P = cur.C.pages, n = P.length, gap = n > 30 ? 1 : 4, l = 8, W = w - 16 - gap * (n - 1), u = W / Math.max(1, cur.C.n), X = (p, a) => l + p * gap + (P[p].at + a) * u, t = 34, b = h - 18, sel = insp.active();
       title(ctx, C, own() ? 'Your text' : 'The handbook', l, 11); small(ctx, C, fitT(ctx, C, ['each box is a chunk; the bar is its score; numbers are ranks', 'bars: scores; numbers: ranks', ''], w - 130, 11), w - 8, 11, 'right');
       const sc = new Map(), mx = Math.max(1e-12, ...r.list.map(o => o.s)); r.list.forEach((o, j) => sc.set(o.i, [o.s, j]));
@@ -428,10 +442,11 @@
       ix.chunks.forEach((ch, i) => {
         const nx = ix.chunks[i + 1], e = nx && nx.p === ch.p ? nx.a : ch.b, x0 = X(ch.p, ch.a), x1 = X(ch.p, e), cut = ch.p < ph.cut; boxes.push({ i, x0, x1 }); if (!cut) return;
         const s = ch.p < ph.scored ? sc.get(i) : null, it = r.pr.items.findIndex(y => y.i === i), kept = ph.top && it >= 0, no = kept && !r.pr.items[it].in && it < ph.fill;
-        if (s) { const bh = Math.max(2, (b - t - 13) * Math.max(0, s[0]) / mx); if (no) hatch(ctx, x0, b - bh, x1 - x0, bh, C.rose); else { ctx.fillStyle = PG.rgba(C.teal, kept ? 0.85 : 0.35); ctx.fillRect(x0, b - bh, x1 - x0, bh); } if (s[1] < TOPN && x1 - x0 > 8 && (kept || !ph.top)) PG.text(ctx, String(s[1] + 1), (x0 + x1) / 2, Math.max(t + 7, b - bh - 7), { C, size: 11, bold: true, align: 'center', halo: true }); }
-        ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.strokeRect(x0, t, x1 - x0, b - t);
+        if (s) { const bh = Math.max(2, (b - t - 13) * Math.max(0, s[0]) / mx); if (no) hatch(ctx, x0, b - bh, x1 - x0, bh, C.rose); else { ctx.fillStyle = PG.rgba(C.teal, kept ? 0.85 : 0.35); rbox(ctx, x0, b - bh, x1 - x0, bh, [Math.min(3, bh / 2), Math.min(3, bh / 2), 0, 0]); ctx.fill(); } if (s[1] < TOPN && x1 - x0 > 8 && (kept || !ph.top)) nums.push([String(s[1] + 1), (x0 + x1) / 2, Math.max(t + 7, b - bh - 7)]); }
+        ctx.strokeStyle = C.line; ctx.lineWidth = 1; rbox(ctx, x0, t, x1 - x0, b - t, 3); ctx.stroke();
       });
       spans().forEach(s => { const x0 = X(s.p, s.a), x1 = X(s.p, s.b); ctx.fillStyle = C.green; ctx.fillRect(x0, b + 1, x1 - x0, 4); line(ctx, [[x0, t], [x0, b]], C.green, 1.4, [3, 2]); line(ctx, [[x1, t], [x1, b]], C.green, 1.4, [3, 2]); const lx = Math.max(l + 20, Math.min(w - 28, (x0 + x1) / 2)); PG.text(ctx, 'answer', lx, t - 7, { C, size: 11, bold: true, align: 'center', color: C.green, halo: true }); });
+      nums.forEach(([s, x, y]) => PG.text(ctx, s, x, y, { C, size: 12, bold: true, align: 'center', halo: true }));
       if (sel && sel.kind === 'ch' && boxes[sel.id]) { const q = boxes[sel.id]; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.4; ctx.strokeRect(q.x0, t, q.x1 - q.x0, b - t); }
       c.map = { boxes, t, b };
       c.el.setAttribute('aria-label', `${NAME.strip}. ${pl(ix.N, 'chunk')}, ${r.list.length} with a score. Left and right arrow keys step through the chunks.`);
@@ -477,6 +492,8 @@
       ['dist', 'dot', 'cos'].sort((p, q) => (p === g.sim) - (q === g.sim)).forEach(s => { const [col, dash, sh] = DS[s], on = s === g.sim, p = dim[s].r.slice(0, upto).map((r, i) => [X(i + 1), Y(r)]); ctx.globalAlpha = on ? 1 : 0.5; line(ctx, p, C[col], on ? 2.8 : 1.6, dash); p.forEach(([x, y], i) => { if (on || i % 3 === 0) PG.marker(ctx, x, y, on ? 3.8 : 3, sh, C[col], C.surface, 1); }); ctx.globalAlpha = 1; });
       // a tie: a bar over all the ranks that share the answer's score, any of which could be its rank
       dim[g.sim].tie.slice(0, upto).forEach(([a, z], i) => { if (z > a) line(ctx, [[X(i + 1), Y(a)], [X(i + 1), Y(z)]], PG.rgba(C[DS[g.sim][0]], 0.45), 6); });
+      // the other versions of the scenario, in their colors
+      if (st.scn === 'dims' && !guessing()) curS().variants.forEach((v, i) => { const k = A.dims(ix, scSet(curS(), i).l), rk = dim[g.sim].r[k - 1]; if (k !== K && k <= upto && rk) { line(ctx, [[X(k), b.t], [X(k), b.b]], C[PG.SCN_COL[i]], 1.6, [5, 4]); PG.marker(ctx, X(k), Y(rk), 6, 0, C[PG.SCN_COL[i]], C.surface, 1.5); const e = X(k) > w * 0.6; PG.text(ctx, v.name, X(k) + (e ? -9 : 9), b.b - 9, { C, size: 11.5, bold: true, align: e ? 'right' : 'left', color: C[PG.SCN_COL[i]], halo: true }); } });
       const r = dim[g.sim].r[K - 1]; if (r) { PG.marker(ctx, X(K), Y(r), 6.5, DS[g.sim][2], C[DS[g.sim][0]], C.ink, 2); PG.text(ctx, `K = ${K}: rank ${r}${cur.tie > 1 ? `, tied with ${cur.tie - 1} others` : ''}`, X(K) + (X(K) > w * 0.6 ? -10 : 10), Y(r) + (Y(r) > b.b - 22 ? -14 : 15), { C, size: 12, bold: true, align: X(K) > w * 0.6 ? 'right' : 'left', halo: true }); }
       let lx = w - 10; ['dist', 'dot', 'cos'].forEach(s => { const t = { cos: 'cosine', dot: 'dot', dist: 'distance' }[s], tw = wid(ctx, C, t, 11, s === g.sim); PG.text(ctx, t, lx, 13, { C, size: 11, bold: s === g.sim, align: 'right', color: s === g.sim ? C.ink : C.ink2 }); line(ctx, [[lx - tw - 24, 13], [lx - tw - 5, 13]], C[DS[s][0]], 2.4, DS[s][1]); PG.marker(ctx, lx - tw - 14.5, 13, 3.4, DS[s][2], C[DS[s][0]]); lx -= tw + 36; });
       small(ctx, C, w > 420 ? 'latent dimensions kept, K →' : 'dimensions kept, K →', b.r, h - 8, 'right'); small(ctx, C, w > 420 ? `shaded: inside the top ${g.k}` : `shaded: top ${g.k}`, b.l + 2, h - 8, 'left');
@@ -488,15 +505,15 @@
       const { c, ctx, w, h, C } = start('bars', [0, 0, 0, 0]), hide = hidden() && st.guess == null, sel = insp.active(), t = 28, rh = (h - t - 6) / 4, l = 32, bw = w - l - 52, rows = []; title(ctx, C, w > 260 ? `Means over ${cur.ma.n} answerable questions` : `Means, ${cur.ma.n} questions`, 10, 14);
       MET.forEach(([k, name], i) => { const y = t + i * rh, bh = Math.max(9, Math.min(17, (rh - 21) / 2)); if (sel && sel.kind === 'm' && sel.id === k) { ctx.fillStyle = PG.rgba(C.ink, 0.07); ctx.fillRect(4, y, w - 8, rh - 2); }
         PG.text(ctx, name(), 10, y + 9, { C, size: 11.5, bold: true });
-        [cur.ma[k], cur.mb[k]].forEach((v, j) => { const yy = y + 18 + j * (bh + 2.5), col = gc(C, j); PG.marker(ctx, 19, yy + bh / 2, 4.5, j, col); ctx.fillStyle = PG.rgba(C.slate, 0.1); ctx.fillRect(l, yy, bw, bh); if (!hide && isFinite(v)) { ctx.fillStyle = PG.rgba(col, j ? 0.35 : 0.6); ctx.fillRect(l, yy, bw * v, bh); if (v > 0) { ctx.save(); ctx.setLineDash(j ? [4, 2.5] : []); ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.strokeRect(l, yy, bw * v, bh); ctx.restore(); } } PG.text(ctx, hide ? '?' : num(v), w - 10, yy + bh / 2, { C, size: 11.5, bold: true, align: 'right' }); });
+        [cur.ma[k], cur.mb[k]].forEach((v, j) => { const yy = y + 18 + j * (bh + 2.5), col = gc(C, j); PG.marker(ctx, 19, yy + bh / 2, 4.5, j, col); ctx.fillStyle = PG.rgba(C.slate, 0.1); rbox(ctx, l, yy, bw, bh, 4); ctx.fill(); if (!hide && isFinite(v) && v > 0) { ctx.save(); ctx.fillStyle = PG.rgba(col, j ? 0.35 : 0.6); rbox(ctx, l, yy, bw * v, bh, 4); ctx.fill(); ctx.setLineDash(j ? [4, 2.5] : []); ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.stroke(); ctx.restore(); } PG.text(ctx, hide ? '?' : num(v), w - 10, yy + bh / 2, { C, size: 11.5, bold: true, align: 'right' }); });
         rows.push({ k, y0: y, y1: y + rh }); });
       c.map = { rows };
       c.el.setAttribute('aria-label', `${NAME.bars}: ` + (hide ? 'hidden until you guess.' : MET.map(([k, n]) => `${n()}: A ${num(cur.ma[k])}, B ${num(cur.mb[k])}`).join('; ')) + ' Arrow keys step through them.');
     }
     function drawCurve() {
-      const { c, ctx, w, h, C, b } = start('curve', [36, 14, 46, 32]), hide = hidden() && st.guess == null, X = k => b.l + (b.r - b.l) * (k - 1) / (TOPN - 1), Y = v => b.b - (b.b - b.t) * v, sel = insp.active(); c.map = null;
-      title(ctx, C, w > 300 ? 'More chunks kept: found, and in the prompt?' : 'Found, and in the prompt?', 10, 14);
-      [0, 0.25, 0.5, 0.75, 1].forEach(v => { line(ctx, [[b.l, Y(v)], [b.r, Y(v)]], PG.rgba(C.line, 0.7), 1); small(ctx, C, String(v), b.l - 6, Y(v), 'right'); }); for (let k = 1; k <= TOPN; k++) small(ctx, C, String(k), X(k), b.b + 11);
+      const { c, ctx, w, h, C, b } = start('curve', [44, 14, 46, 32]), hide = hidden() && st.guess == null, X = k => b.l + (b.r - b.l) * (k - 1) / (TOPN - 1), Y = v => b.b - (b.b - b.t) * v, sel = insp.active(); c.map = null;
+      title(ctx, C, w > 330 ? 'Share of the answers found, and in the prompt' : 'Answers found, and in the prompt', 10, 14);
+      [0, 0.25, 0.5, 0.75, 1].forEach(v => { line(ctx, [[b.l, Y(v)], [b.r, Y(v)]], PG.rgba(C.line, 0.7), 1); small(ctx, C, 100 * v + '%', b.l - 6, Y(v), 'right'); }); for (let k = 1; k <= TOPN; k++) small(ctx, C, String(k), X(k), b.b + 11);
       line(ctx, [[34, 31], [58, 31]], C.ink2, 2.2); PG.text(ctx, 'recall@k', 63, 31, { C, size: 11, color: C.ink2 }); line(ctx, [[130, 31], [154, 31]], C.ink2, 2.2, [4, 4]); PG.text(ctx, 'in the prompt', 159, 31, { C, size: 11, color: C.ink2 });
       small(ctx, C, 'chunks kept, k →', b.r, h - 8, 'right');
       if (hide || !cur.ma.n) { PG.text(ctx, hide ? 'Shown after your guess.' : 'No question asked yet.', (b.l + b.r) / 2, (b.t + b.b) / 2, { C, size: 12, align: 'center', color: C.ink2 }); return; }
@@ -518,7 +535,7 @@
 
     /* ---------- refresh ---------- */
     function refresh() {
-      cancelAnimationFrame(raf); raf = 0; if (dead) return; compute(); const p = insp && insp.pinned;
+      cancelAnimationFrame(raf); raf = 0; if (dead) return; compute(); scenRoom(); const p = insp && insp.pinned;
       if (p && ((p.kind === 'ch' && p.id >= cur.ix.N) || (p.kind === 'pp' && +p.id > cur.r.pr.items.length))) insp.pin(null);
       syncGroups(); paintRail();
       if (st.p === 'A') { paintQ(); paintPage(); paintList(); paintPrompt(); } else if (st.p === 'B') paintTab(); else paintEv();
@@ -530,7 +547,7 @@
     function stopAll() { stopRun(); clearTimeout(playT); stopReplay(); run = -1; }
     function open() { st.rev = -1; st.guess = null; st.gObj = null; st.scored = false; st.pg = null; run = -1; syncAll(); buildStage(); refresh(); }
     function leaveQ() { if (st.scored) st.gq[st.p]++; st.scored = false; }
-    function setPart(v) { if (v === st.p) return; leaveQ(); stopAll(); insp.pin(null); st.p = v; open(); save(); }
+    function setPart(v) { if (v === st.p) return; leaveQ(); stopAll(); insp.pin(null); st.p = v; matchScen(); open(); save(); }
     function setMix(v) { leaveQ(); stopAll(); insp.pin(null); st.mx = v; modeBar.set(v); open(); save(); }
 
     /* ---------- Inspector ---------- */
@@ -539,6 +556,7 @@
     const MTXT = { bm25: 'BM25 (Best Matching 25) adds one term for every question word that the chunk contains. A rare word weighs more, a repeated word adds less each time, and a long chunk is marked down.', tfidf: 'TF-IDF (term frequency times inverse document frequency) turns a chunk into one weight per word, rare words higher, and scales the vector to length 1. The score is the cosine of the angle to the question’s vector.', lsa: 'Latent semantic analysis (LSA) compresses the TF-IDF vectors to K numbers with a singular value decomposition (SVD). Words that occur in the same chunks end up in the same directions, so a chunk can match without sharing a word.', hybrid: 'The hybrid runs BM25 and LSA and adds 1 / (60 + rank) from both lists (reciprocal rank fusion, RRF). It uses ranks because the two scores have different scales.' };
     function idle() {
       if (!cur) return null;
+      if (scBar && curS() && st.mx === 'classic' && A.scenarioSet(curS(), 0).p === st.p) return scenCard();
       if (hidden()) return card('Guess first', 'Make a guess', 'teal', 'Pick an answer on the card. The lab then runs with its own settings and explains what happened.');
       if (st.p === 'A') return card('Part A · one question', 'Follow the answer to the prompt', 'teal', `Retrieval-augmented generation (RAG) looks text up first and lets a language model answer from it. The model sees only the prompt, so the green answer sentence must survive four steps: the split, the search, the top k and the token budget. The five buttons under the question show where it stands.<p style="margin-top:.55em">${MTXT[cur.c.r]}</p>`, METEX[cur.c.r], [['Chunks', cur.ix.N], ['Known words', cur.ix.vocab.length], ['Tokens used', `${cur.r.pr.used} of ${cur.c.b}`]], 'Token: a piece of a word. The lab estimates 4 tokens for every 3 words. Click any chunk, prompt part or button.');
       if (st.p === 'B') return card('Part B · embedding map', 'Text as points', 'teal', `An embedding turns a text into a list of numbers. Here each chunk gets ${cur.K} of them from latent semantic analysis (LSA). The map shows only the first two, so it is a 2-D shadow: chunks that look close may be far apart in the other dimensions. The ranking uses all ${cur.K}.`, ['X\\approx U_K\\Sigma_KV_K^{\\top}', '\\mathbf{\\hat x}=\\mathbf xV_K,\\qquad \\mathbf{\\hat q}=\\mathbf qV_K'], [['TF-IDF matrix X', `${cur.ix.N} × ${cur.ix.vocab.length}`], [`Share of Σσ² that K = ${cur.K} keeps`, pct(energy(cur.K), 0)], ['Share that the map keeps', pct(energy(2), 0)]], 'TF-IDF: term frequency times inverse document frequency. A real system uses a neural embedding model trained on a huge amount of text. LSA knows only this one.');
@@ -710,12 +728,80 @@
     function reveal() { if (!guessing() || st.guess == null || st.scored) return; st.answer = st.gObj.ans(); st.why = st.gObj.why(); st.scored = true; const s = st.score[st.p]; s[1]++; if (st.answer === st.guess) s[0]++; refresh(); }
 
     /* ---------- link and start ---------- */
-    function save() { const o = {}; Object.keys(DEF).forEach(k => { o[k] = st[k] === DEF[k] || st[k] === 'own' ? null : st[k]; }); api.save(o); }
-    open(); save();
-    const offR = PG.onResize(L.stage, () => { if (st.p === 'A' && el.pg && el.pg.offsetParent) paintPage(); drawAll(); }), offT = PG.onTheme(() => { drawAll(); insp.refresh(); });
+    // with a scenario, the link holds what differs from it; the question 'own' and a pasted text are never written
+    function save() {
+      matchScen(); const s = curS(), B = s ? scPage(s, Math.max(0, st.sv)) : DEF, o = s ? { sn: s.key, sv: (s.variants[st.sv] || s.variants[0]).key } : {};
+      Object.keys(DEF).forEach(k => { o[k] = st[k] === B[k] || st[k] === 'own' ? null : st[k]; }); api.save(o); paintScen();
+    }
+
+    /* ---------- scenarios (settings, claims and results: rag-algo.js) ---------- */
+    function curS() { return st.scn ? A.scenario(st.scn) : null; }
+    const setNow = () => ({ p: st.p, q: st.p === 'A' ? st.qa : st.qb, sp: st.sp, sz: st.sz, ov: st.ov, r: st.r, k: st.k, b: st.b, l: st.l, sim: st.sim, ra: st.ra, rb: st.rb });
+    // which version do the settings match now? Another question, or a text of the reader's own, ends the scenario
+    function matchScen() {
+      const s = curS(); if (!s) return; const n = setNow(), O = s.variants.map((_, i) => A.scenarioSet(s, i)), end = () => { st.scn = null; st.sv = -1; };
+      if (own() || (n.p === O[0].p && n.p !== 'C' && !O.some(o => o.q === n.q))) return end();
+      const same = (o, k) => (k === 'l' ? (o.p === 'A' && o.r !== 'lsa' && o.r !== 'hybrid') || A.dims(index(cfgOf(o)), o.l) === A.dims(index(cfgOf(o)), n.l) : o[k] === n[k]), ok = o => o.p === n.p && (n.p === 'C' || o.q === n.q) && s.keys.every(k => same(o, k));
+      if (st.sv < 0 || !ok(O[st.sv])) st.sv = O.findIndex(ok);
+    }
+    const cfgOf = o => ({ sp: o.sp, sz: o.sz, ov: o.ov });
+    // version i with what it does not compare as the reader has it now
+    const scSet = (s, i) => { const o = A.scenarioSet(s, i), n = setNow(); if (n.p === o.p) Object.keys(n).forEach(k => { if (k !== 'p' && k !== 'q' && !s.keys.includes(k)) o[k] = n[k]; }); return o; };
+    function scResult(s, i) { const o = scSet(s, i), key = JSON.stringify(o); if (!scRes.has(key)) { if (scRes.size > 40) scRes.clear(); const x = A.scenarioResult(o); x.c = x.o; if (x.r) x.qset = new Set(L0.tokens(x.q.q)); scRes.set(key, x); } return scRes.get(key); }
+    function scSmall(s, i) {
+      const x = scResult(s, i), t = x.r && x.r.tr[0];
+      return s.res === 'means' ? `${pct(x.ma.inPrompt)} in prompt` : s.res === 'pair' ? `A ${pct(x.ma.recall)}, B ${pct(x.mb.recall)}` : s.res === 'dims' ? (x.tie > 1 ? `tie of ${x.tie}` : `rank ${x.rank}`) : s.res === 'keep' ? `${x.r.tr.filter(y => y.in).length} of ${x.r.tr.length}, ${x.r.pr.used} tok` : s.res === 'score' ? (x.r.list.length ? 'best score ' + F(x.r.list[0].s, 2) : 'no match')
+        : { cut: '✕ cut in two', missed: '✕ no match', low: `✕ rank ${t.rank} of ${x.r.list.length}`, budget: '✕ no room', in: `✓ rank ${t.rank} of ${x.r.list.length}` }[t.state];
+    }
+    function paintScen() { const s = curS(); if (!scBar) return; scBar.paint(); if (s) scBar.results(i => scSmall(s, i)); }
+    function applyScen(key, vi) {
+      const s = A.scenario(key); if (!s) return; const x = scPage(s, vi), o = A.scenarioSet(s, vi), same = st.scn === key, part = st.p === o.p && !guessing();
+      stopAll(); insp.hover(null); insp.pin(null);
+      if (guessing()) { leaveQ(); st.mx = 'classic'; modeBar.set('classic'); }                        // a guess has settings of its own
+      ['sp', 'sz', 'ov', 'r', 'k', 'b', 'l', 'sim', 'ra', 'rb'].forEach(k => { if (!same || s.keys.includes(k)) st[k] = x[k]; });
+      if (o.p === 'A') st.qa = o.q; if (o.p === 'B') st.qb = o.q; if (OWN) { OWN = null; ownMsg = ''; }
+      Object.assign(st, { p: o.p, scn: key, sv: vi, pg: null });
+      if (part) { run = -1; st.rev = -1; syncAll(); save(); refresh(); } else { open(); save(); insp.refresh(); }
+    }
+    // the cards are as tall as in the tallest version, so changing the version moves nothing
+    function scenRoom() {
+      const s = curS(), on = s && !guessing() && A.scenarioSet(s, 0).p === st.p, E = { A: ['q', 'pg', 'list', 'pr'], B: ['qb', 'tab'], C: ['ev'] }[st.p].map(k => el[k]).filter(Boolean);
+      if (!on) { if (roomK) { roomK = ''; E.forEach(e => { e.style.minHeight = ''; e._k = ''; e._room = 0; }); } return; }
+      const w = L.stage.clientWidth, key = [w, s.key].concat(s.variants.map((_, i) => JSON.stringify(scSet(s, i)))).join('|'); if (!w || key === roomK) return; roomK = key;
+      const H = E.map(() => 0), run0 = run; run = -1; E.forEach(e => { e.style.minHeight = ''; e.style.alignSelf = 'start'; e._room = 0; });
+      s.variants.forEach((_, i) => {
+        force = scSet(s, i); compute();
+        if (st.p === 'A') { paintQ(); el.pg._k = ''; pageRoom(); paintList(); paintPrompt(); } else if (st.p === 'B') paintTab(); else paintEv();
+        E.forEach((e, j) => { H[j] = Math.max(H[j], e === el.pg ? parseFloat(e.style.minHeight) : Math.ceil(e.getBoundingClientRect().height)); });
+      });
+      force = null; run = run0; compute(); E.forEach((e, j) => { e.style.alignSelf = ''; e.style.minHeight = H[j] + 'px'; e._room = H[j]; e._k = ''; });
+    }
+    // the versions side by side, in the Inspector while nothing is selected
+    function scenCard() {
+      const s = curS(), RS = s.variants.map((_, i) => scResult(s, i)), LAB = { split: 'split', search: 'search', top: 'top k', budget: 'budget', reader: 'reader' };
+      const bar = (t, p, col, note, p2) => `<div class="rg-cl"><span>${t}</span><i style="--w:${(100 * Math.max(0, Math.min(1, p))).toFixed(1)}%;--w2:${(100 * Math.max(0, Math.min(1, p2 == null ? p : p2))).toFixed(1)}%;--k:var(--p-${col})"></i><em>${note}</em></div>`, big = Math.max(...RS.filter(x => x.r).map(x => Math.max(x.o.b, x.r.pr.used)));
+      const inner = x => {
+        if (x.ma) return bar('A ' + SHORT[x.o.ra], x.ma.inPrompt, 'blue', pct(x.ma.inPrompt), x.ma.recall) + bar('B ' + SHORT[x.o.rb], x.mb.inPrompt, 'purple', pct(x.mb.inPrompt), x.mb.recall);
+        if (x.list) return bar('its cosine', x.s, 'green', F(Math.abs(x.s) < 1e-9 ? 0 : x.s, 2)) + `<div class="rg-cq">${x.tie > 1 ? `${x.tie} chunks have this cosine: a tie.` : `Rank ${x.rank} of ${x.ix.N}.`}</div>`;
+        const T5 = chips(x).map(([id, l, , sg]) => `<span class="rg-ct ${l}"><b>${l === 's' || (id === 'reader' && x.q.kind === 'none') ? '·' : sg}</b>${LAB[id]}</span>`).join(''), pr = x.r.pr, b = x.r.ans.best, at = i => x.q.at.some(z => A.holds(x.ix.chunks[i], z) === 'whole');
+        const seg = (t, cls) => `<i class="${cls}" style="width:${(100 * t / big).toFixed(2)}%"></i>`;
+        return `<div class="rg-cts">${T5}</div><div class="rg-cm" role="img" aria-label="${pr.used} tokens in the prompt, ${pr.n} chunks">${seg(pr.base, 's')}${pr.items.filter(y => y.in).map(y => seg(y.tok, at(y.i) ? 'a' : '')).join('')}<u style="left:${(100 * x.o.b / big).toFixed(2)}%"></u></div><div class="rg-cq ${NOTEX}">${pr.used} tokens. ${x.r.ans.found ? `Reader: “${esc(b.text)}”` : 'Reader: not found.'}</div>`;
+      };
+      const foot = RS[0].ma ? 'Solid: the share of the answers that reach the prompt. Striped: found among the best k, but there is no room in the prompt.' : RS[0].list ? 'The bar is the cosine of the answer chunk with the question.' : 'The bar is the prompt: gray for the rules and the question, green for a chunk with an answer, teal for the others. The black line is the budget.';
+      return { kicker: 'Scenario · the versions side by side', color: C0(s.color), title: esc(s.name), foot, body: s.variants.map((v, i) => `<div class="rg-cmp${i === st.sv ? ' on' : ''}" style="--c:var(--p-${PG.SCN_COL[i]})"><b>${esc(v.name)}</b>${inner(RS[i])}</div>`).join('') };
+    }
+    scBar = PG.scenarios(L.stage.parentNode, {
+      list: A.SCENARIOS, state: () => ({ key: st.scn, v: st.sv }), pick: applyScen, leave: () => { st.scn = null; st.sv = -1; save(); refresh(); },
+      compare: () => '',   // every version is computed at once: there is nothing to wait for
+      free: ['Every setting is yours, and you can bring your own document. Or pick a scenario: it sets up a question and the settings for one idea, with three versions to compare.', 'Changing a setting later never breaks anything: click the scenario again to get it back.'],
+      changed: 'You changed a setting. Compare with the versions above, or click one to go back to it.'
+    });
+    open(); save(); insp.refresh();
+    const offR = PG.onResize(L.stage, () => { if (roomK && L.stage.offsetParent) { refresh(); return; } if (st.p === 'A' && el.pg && el.pg.offsetParent) paintPage(); drawAll(); }), offT = PG.onTheme(() => { drawAll(); insp.refresh(); });
 
     api.about(`<h2>How to use this lab</h2>
-<ul><li><b>Part A, one question.</b> The five buttons under the question follow the answer sentence: split, search, top k, budget, reader. Change the chunk size and the overlap, then k and the budget, and watch which button changes. <i>Walk</i> goes through the pipeline step by step. <i>Copy</i> takes the exact prompt to your own chatbot.</li>
+<ul><li><b>Scenarios.</b> The bar at the top has nine ready-made comparisons. Pick one, then click its versions one after the other. The results stand under their names and side by side in the Inspector. Each scenario has a lesson in the tutorial below.</li>
+<li><b>Part A, one question.</b> The five buttons under the question follow the answer sentence: split, search, top k, budget, reader. Change the chunk size and the overlap, then k and the budget, and watch which button changes. <i>Walk</i> goes through the pipeline step by step. <i>Copy</i> takes the exact prompt to your own chatbot.</li>
 <li><b>Part B, embedding map.</b> Chunks and question are points. Choose cosine, dot product or distance, and the number of latent dimensions. The map shows two dimensions; the table ranks in all of them. <i>Sweep</i> adds dimensions one by one.</li>
 <li><b>Part C, evaluate.</b> Two retrievers answer the same 13 questions with the same chunks. <i>Evaluate</i> asks them one after the other.</li>
 <li><b>Your text (Parts A and B).</b> Paste a document and type a question. Both stay in this page. The search reads only the letters a to z and digits, so English text works best.</li></ul>
@@ -732,6 +818,6 @@
 <h2>References</h2>
 <ul><li>P. Lewis et al., Retrieval-augmented generation for knowledge-intensive NLP tasks, Advances in Neural Information Processing Systems, 2020.</li><li>S. Robertson and H. Zaragoza, The probabilistic relevance framework: BM25 and beyond, Foundations and Trends in Information Retrieval, 2009.</li><li>S. Deerwester, S. T. Dumais, G. W. Furnas, T. K. Landauer and R. Harshman, Indexing by latent semantic analysis, Journal of the American Society for Information Science, 1990.</li><li>G. V. Cormack, C. L. A. Clarke and S. Büttcher, Reciprocal rank fusion outperforms Condorcet and individual rank learning methods, SIGIR, 2009.</li><li>K. Järvelin and J. Kekäläinen, Cumulated gain-based evaluation of IR techniques, ACM Transactions on Information Systems, 2002.</li></ul>`);
 
-    return { destroy() { dead = true; body.classList.remove('rg-lab'); stopAll(); cancelAnimationFrame(raf); offR(); offT(); offs.forEach(f => f()); insp.destroy(); modeBar.destroy(); api.share(null); } };
+    return { destroy() { dead = true; body.classList.remove('rg-lab'); stopAll(); cancelAnimationFrame(raf); offR(); offT(); offs.forEach(f => f()); insp.destroy(); scBar.remove(); modeBar.destroy(); api.share(null); } };
   });
 })();

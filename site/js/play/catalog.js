@@ -646,7 +646,7 @@
 
     { slug: 'rag', ready: true, topic: 'language', title: 'Retrieval and RAG lab', scripts: ['js/widgets-ch13d.js'],
       tagline: 'Follow an answer from the page to the prompt, and see where it gets lost.',
-      blurb: 'Split a handbook into chunks, search it by keywords or by meaning, and see exactly what retrieval-augmented generation (RAG) puts into the prompt. Then test two retrievers on 13 questions.',
+      blurb: 'Split a handbook into chunks, search it by keywords or by meaning, and see exactly what retrieval-augmented generation (RAG) puts into the prompt. Then test two retrievers on 13 questions. Nine ready-made scenarios show where an answer gets lost and what brings it back.',
       methods: ['chunking', 'BM25', 'TF-IDF', 'latent semantic analysis (LSA)', 'hybrid search', 'recall@k and nDCG', 'retrieval-augmented generation (RAG)'],
       notes: ['13.3', '13.4'],
       thumb: TH.rag() },

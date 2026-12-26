@@ -307,5 +307,72 @@
     });
     return { level, r, tie };
   };
+
+  /* ---------------- ready-made scenarios (page, tutorial and tests read them here) ---------------- */
+  // p: part of the lab, q: question, sp/sz/ov: the cut, r: retriever, k: chunks kept, b: budget, l: latent dimensions,
+  // ra/rb: the two retrievers of Part C. keys: what the versions compare; res: how a result is shown
+  A.SCN_DEF = { p: 'A', q: 'banned', sp: 'fixed', sz: 32, ov: 0, r: 'bm25', k: 4, b: 220, l: 10, sim: 'cos', ra: 'bm25', rb: 'hybrid' };
+  A.SCENARIOS = [
+    { key: 'cut', name: 'Cut in half', color: 'orange', notes: '13.4', res: 'rank', keys: ['sp', 'ov'], set: { q: 'fire' },
+      watch: 'The answer is one sentence of 16 words on page 5. The same handbook, cut in three ways. Look at the text of the page and at the five buttons: where does the answer get lost?',
+      variants: [{ key: 'mid', name: 'Every 32 words', set: {}, see: 'The cut falls inside the answer. The reader quotes only its start and leaves out the red stop button.' },
+        { key: 'over', name: 'Overlap: 15 words', set: { ov: 15 }, see: 'Neighbors share 15 words now, so one chunk holds the whole answer. But more chunks compete: it is only number 7, and 4 are kept.' },
+        { key: 'sent', name: 'At sentence ends', set: { sp: 'sent' }, see: 'No sentence is broken, and no word is stored twice. The answer is number 3 and reaches the reader whole.' }] },
+    { key: 'size', name: 'Small or large chunks', color: 'gold', notes: '13.4', res: 'means', keys: ['sz'], set: { p: 'C', sp: 'sent' },
+      watch: 'Twelve test questions, and three chunk sizes, always cut at sentence ends. A is keyword search (BM25), B is hybrid search. How many answers reach the prompt?',
+      variants: [{ key: 'small', name: '12 words', set: { sz: 12 }, see: '86 tiny chunks. Six of the 13 answer sentences are longer than a chunk and get cut. No search can repair that.' },
+        { key: 'mid', name: '32 words', set: { sz: 32 }, see: 'Every answer sentence is whole, and a chunk stays on one topic. A brings 92% of the answers into the prompt.' },
+        { key: 'large', name: '100 words', set: { sz: 100 }, see: 'One chunk for each page. Nothing is cut, but at most two chunks fit into the prompt. One answer is found and never read.' }] },
+    { key: 'words', name: 'Other words', color: 'purple', notes: '13.4', res: 'rank', keys: ['r'], set: { q: 'stick' },
+      watch: 'The handbook says “If a print does not stick to the bed, clean the build plate …”. The question says it in other words. Which search finds it? (The simple reader of this lab only matches words, so it misses the answer every time.)',
+      variants: [{ key: 'bm25', name: 'Keywords (BM25)', set: { r: 'bm25' }, see: 'The question shares no search word with the answer, so keyword search does not return it. It brings two other chunks.' },
+        { key: 'lsa', name: 'Meaning (LSA)', set: { r: 'lsa' }, see: 'The answer is number 1. This search learned from the handbook which words appear together.' },
+        { key: 'hybrid', name: 'Both (hybrid)', set: { r: 'hybrid' }, see: 'Only one of the two lists has the answer, so it drops to number 3. That is still inside the prompt.' }] },
+    { key: 'code', name: 'An exact code', color: 'blue', notes: '13.4', res: 'rank', keys: ['r', 'l'], set: { q: 'code' },
+      watch: 'The question is only an error code, and one chunk of the handbook contains it. Look at the ranked chunks and at the prompt: what else comes along?',
+      variants: [{ key: 'bm25', name: 'Keywords (BM25)', set: { r: 'bm25' }, see: 'Exactly one chunk comes back, the right one. The whole prompt needs only 80 tokens.' },
+        { key: 'few', name: 'Meaning, 2 numbers', set: { r: 'lsa', l: 2 }, see: 'Two numbers for each chunk are too few to keep a rare code apart. Two chunks without the code rank above the right one.' },
+        { key: 'ten', name: 'Meaning, 10 numbers', set: { r: 'lsa', l: 10 }, see: 'Now the right chunk is first. But a search by meaning ranks everything, so three chunks without the code go into the prompt too.' }] },
+    { key: 'dims', name: 'How many dimensions?', color: 'rose', notes: '13.3', res: 'dims', keys: ['l'], set: { p: 'B', q: 'stick' },
+      watch: 'The answer shares no word with the question. Search by meaning keeps K numbers (latent dimensions) for each chunk. How many does it need? Follow the curve below, or press Sweep.',
+      variants: [{ key: 'one', name: 'K = 1', set: { l: 1 }, see: 'One number can only say plus or minus. All 28 chunks get the same cosine, 1, so the order means nothing.' },
+        { key: 'ten', name: 'K = 10', set: { l: 10 }, see: 'Words that appear together share their numbers. The answer is number 1, with a cosine of 0.87.' },
+        { key: 'all', name: 'All 28', set: { l: 40 }, see: 'Nothing is compressed any more, so only shared words count. The answer has none: its cosine is 0, like that of 25 others.' }] },
+    { key: 'keep', name: 'How many chunks?', color: 'teal', notes: '13.4', res: 'keep', keys: ['k'], set: { q: 'first', sp: 'sent', b: 400 },
+      watch: 'This question needs two sentences from two pages: one about the training, one about the air assist. How many chunks must be kept to have both?',
+      variants: [{ key: 'one', name: 'k = 1', set: { k: 1 }, see: 'The best chunk holds one of the two sentences. The other one is number 4, so half of the answer is missing.' },
+        { key: 'four', name: 'k = 4', set: { k: 4 }, see: 'Both sentences are in the prompt now, with two chunks that do not help. It takes 200 tokens.' },
+        { key: 'eight', name: 'k = 8', set: { k: 8 }, see: 'Nothing new is found. Six chunks do not help, and the prompt grows to 360 tokens.' }] },
+    { key: 'room', name: 'No room left', color: 'green', notes: '13.4', res: 'rank', keys: ['sz', 'b'], set: { sp: 'sent' },
+      watch: 'The search puts the answer at number 3 in every version. But the prompt has a limit: chunks go in by rank until one does not fit.',
+      variants: [{ key: 'big', name: '60 words, 220 tokens', set: { sz: 60 }, see: 'Two long chunks fill the prompt. The answer was found, but the reader never sees it and quotes a sentence about the room.' },
+        { key: 'more', name: 'A larger budget: 300', set: { sz: 60, b: 300 }, see: 'The third chunk fits, and the answer with it. The price: 275 tokens for one question.' },
+        { key: 'short', name: 'Shorter chunks: 32', set: { sz: 32 }, see: 'The old budget is enough: three short chunks need only 159 tokens.' }] },
+    { key: 'none', name: 'No answer', color: 'slate', notes: '13.4', res: 'score', keys: ['q', 'r'], set: { sp: 'sent' },
+      watch: 'The handbook says nothing about dogs. A search cannot tell you that: it returns the best chunks it has. Does the score give a warning?',
+      variants: [{ key: 'kw', name: 'Dog, keywords', set: { q: 'dog' }, see: 'One shared word, “bring”, is enough to send two chunks into the prompt. The better one scores 2.72.' },
+        { key: 'mean', name: 'Dog, meaning', set: { q: 'dog', r: 'lsa' }, see: 'Search by meaning fills all four places. The first one, about materials for the laser cutter, has a cosine of 0.82.' },
+        { key: 'yes', name: 'E-217, keywords', set: { q: 'code' }, see: 'Here the answer exists and is number 1. Its score is 2.66, lower than for the dog. The score alone cannot warn you.' }] },
+    { key: 'both', name: 'Is both better?', color: 'blue', notes: '13.4', res: 'pair', keys: ['sp', 'sz', 'ov'], set: { p: 'C', sp: 'sent' },
+      watch: 'Keyword search (A) against hybrid search (B) on the same questions. Only the cut changes. Is the combination always the better one?',
+      variants: [{ key: 's32', name: 'Sentences, 32 words', set: { sz: 32 }, see: 'A finds 92% of the answers, B only 88%. The second list pushes two good chunks out of the top 4.' },
+        { key: 's44', name: 'Sentences, 44 words', set: { sz: 44 }, see: 'Now B wins, 96% against 79%. A does not even return the answer that uses other words.' },
+        { key: 'over', name: 'Overlap: 16 words', set: { sp: 'fixed', ov: 16 }, see: 'B finds more, 88% against 71%. But the prompt fills up too early: both bring only 71% to the reader.' }] }
+  ];
+  A.scenario = key => A.SCENARIOS.find(s => s.key === key) || null;
+  A.scenarioSet = (s, i) => Object.assign({}, A.SCN_DEF, s.set, (s.variants[i] || s.variants[0]).set);
+  const kept = new Map(), once = (key, f) => { if (!kept.has(key)) { if (kept.size > 60) kept.clear(); kept.set(key, f()); } return kept.get(key); };
+  // everything a version shows, with its settings o: Part A one run, Part B one ranking, Part C the runs of both retrievers
+  A.scenarioResult = o => {
+    const C = once('C', () => A.corpus(A.PAGES)), ov = A.clampOv(+o.sz, +o.ov), ix = once(['ix', o.sp, o.sz, ov].join(), () => A.index(A.split(C, { mode: o.sp, size: +o.sz, overlap: ov })));
+    const opt = m => ({ method: m, K: +o.l, k: +o.k, budget: +o.b }), q0 = A.QS.find(x => x.id === o.q), q = Object.assign({ at: A.spansOf(C, q0) }, q0);
+    if (o.p === 'A') return { o, C, ix, q, r: A.run(C, ix, q, opt(o.r)) };
+    if (o.p === 'B') {
+      const K = A.dims(ix, +o.l), list = A.search(ix, q.q, { method: 'lsa', K, sim: o.sim }), d = A.rankByDim(ix, q.q, q.at, o.sim, K), rank = d.r[K - 1], [a, b] = d.tie[K - 1];
+      return { o, C, ix, q, K, list, rank, s: rank ? list[rank - 1].s : NaN, tie: b - a + 1 };
+    }
+    const go = m => A.QS.map(x => A.run(C, ix, x, opt(m))), a = go(o.ra), b = go(o.rb);
+    return { o, C, ix, a, b, ma: A.means(a), mb: A.means(b) };
+  };
   return A;
 });
