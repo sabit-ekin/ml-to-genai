@@ -258,3 +258,88 @@ def test_showdown_settle_gap_and_rules(js):
     assert r["bad"] == 0, r
     mean, median, trim = r["d"]
     assert mean[0] < 0.2 and mean[1] > 1 and median[2] < 0.5 and median[3] > 1 and trim[1] < 0.5 and trim[2] > 1, r["d"]
+
+
+# ---------- the scenarios of the bar ----------
+def scen(js, keys, seeds=(1, 2, 3, 4, 5)):
+    """results[scenario][version] = one summary per random draw of clients"""
+    return js("""out = {}; for (const k of %s) { const s = A.scenario(k); out[k] = {}; s.variants.forEach((v, i) => { out[k][v.key] = %s.map(q => A.scenarioResult(s, i, { sd: q, sc: q, sb: q })); }); }""" % (list(keys), list(seeds)))
+
+
+def test_scenarios_are_complete(js):
+    r = js("""out = A.SCENARIOS.map(s => ({ key: s.key, part: s.part, n: s.variants.length, words: s.watch.length, see: s.variants.every(v => v.see && v.name.length <= 16),
+      same: s.variants.map((v, i) => { const o = A.scenarioSet(s, i); return JSON.stringify(A.scenarioKeys(s, o).map(k => o[k])); }), known: s.variants.every((v, i) => Object.keys(A.scenarioSet(s, i)).every(k => k in A.DEF[s.part])) }));""")
+    assert [q["key"] for q in r] == ["mix", "steps", "cure", "few", "drift", "leash", "cheat", "many", "silent"]
+    for q in r:
+        assert 3 <= q["n"] <= 4 and q["see"] and q["known"] and len(set(q["same"])) == q["n"], q
+
+
+def test_scenarios_alike_and_steps(js):
+    r = scen(js, ["mix", "steps"])
+    never = lambda v: 999 if v is None else v
+    for a, b, c in zip(*(r["mix"][k] for k in ("same", "some", "very"))):
+        assert a["first"] < 10 and a["acc"] > 0.97                       # more than 90% after ten rounds
+        assert 20 < b["first"] < 60 and b["acc"] > 0.9                   # gets there too, in more than twenty rounds
+        assert never(c["first"]) > b["first"] and c["acc"] < b["acc"] + 0.01
+    assert min(q["acc"] for q in r["mix"]["very"]) < 0.7                 # some draws stay far behind
+    D = js("out = [1,2,3,4,5].map(s => [0.3, 0.1].map(al => A.makeA({ task: 'rings', alpha: al, sizes: 'equal', seed: s }).clients.map(c => Math.max(...c.count) / c.n)));")
+    assert all(sum(v > 0.5 for v in q[0]) >= 7 for q in D)               # most clients have one main class
+    assert all(sum(v == 1 for v in q[1]) >= 2 for q in D)                # some clients see a single class
+    for a, b, c in zip(*(r["steps"][k] for k in ("s1", "s5", "s20"))):
+        assert a["acc"] < 0.8 and a["first"] is None and a["acc"] < b["acc"] < c["acc"]
+        assert a["kb"] == b["kb"] == c["kb"]                             # the same traffic
+
+
+def test_scenario_methods(js):
+    r = scen(js, ["cure"])["cure"]
+    pool = js("out = [1,2,3,4,5].map(s => A.pooledA(A.makeA({ task: 'rings', alpha: 0.1, sizes: 'equal', seed: s })).acc);")
+    for a, p, m, s, best in zip(r["avg"], r["prox"], r["mom"], r["scaf"], pool):
+        assert p["acc"] < a["acc"] < m["acc"] and a["acc"] < s["acc"]
+        assert m["first"] < (a["first"] or 999) and m["kb"] == a["kb"]   # faster, for the same traffic
+        assert s["acc"] > best - 0.02 and s["kb"] == pytest_approx(2 * a["kb"])
+
+
+def pytest_approx(v):
+    class Q(float):
+        def __eq__(self, o): return abs(o - float(self)) < 1e-6
+    return Q(v)
+
+
+def test_scenario_few_clients(js):
+    r = scen(js, ["few"])["few"]
+    for a, b, c, s in zip(*(r[k] for k in ("m8", "m2", "m1", "fix"))):
+        assert a["hi"] - a["lo"] < 0.12 < b["hi"] - b["lo"] + 0.12 and a["lo"] > b["lo"]
+        assert abs(b["kb"] / a["kb"] - 0.25) < 1e-9 and c["acc"] < 0.8 and b["acc"] < 0.9 < s["acc"] and s["lo"] > b["lo"]
+    # "Whole classes are forgotten and learned again": how often a class falls below 5% after it was above 50%
+    n = js("""const go = (m, s) => { const D = A.makeA({ task: 'rings', alpha: 0.1, sizes: 'equal', seed: s }), had = [0, 0, 0]; let n = 0;
+      A.runA(D, { alg: 'avg', steps: 20, m, rounds: 60 }).hist.forEach(h => [0, 1, 2].forEach(c => { let k = 0, t = 0; D.test.y.forEach((y, i) => { if (y === c) { t++; if (A.netClass(h.w, D.test.X[i]) === c) k++; } }); const a = k / t; if (a > 0.5) had[c] = 1; if (a < 0.05 && had[c]) { n++; had[c] = 0; } })); return n; };
+      out = [8, 2, 1].map(m => [1, 2, 3, 4, 5].map(s => go(m, s)));""")
+    assert max(n[0]) <= 1 and min(n[1]) >= 10 and min(n[2]) >= 10
+
+
+def test_scenarios_of_part_b(js):
+    r = scen(js, ["drift", "leash"])
+    d, le = r["drift"], r["leash"]
+    for i in range(5):
+        g = [d[k][i]["gap"] for k in ("e1", "e5", "e20", "e50")]
+        assert g[0] < 1e-6 and g == sorted(g) and g[1] < 0.03 and g[2] > 0.08
+        a, s, h, c = (le[k][i] for k in ("none", "soft", "hard", "corr"))
+        assert 6 < a["gap"] / s["gap"] < 10 and h["gap"] < s["gap"] / 3 and c["gap"] < 1e-4
+        assert h["early"] > a["early"] and h["early"] > 10 * s["early"]   # the short leash is slow at first
+    q = js("""const P = A.makeB(1); out = [1, 5, 20, 50].map(e => { const h = A.runB(P, { alg: 'avg', steps: e, lr: 0.3, rounds: 40 }).hist; return { one: h[1].gap, min: Math.min(...h.slice(2).map(v => v.gap)), d: h[40].d,
+      way: h[40].ys.map((y, k) => 1 - A.dist(y, P.clients[k].opt) / A.dist(h[40].from, P.clients[k].opt)) }; });""")
+    assert q[0]["one"] > 1 and q[2]["one"] < 0.1 and q[2]["min"] > 0.9 * q[2]["one"]       # 20 steps: close after one round, no closer later
+    assert [v["d"] for v in q] == sorted(v["d"] for v in q)              # the path ends further from the star
+    assert all(a < b for a, b in zip(q[2]["way"], q[3]["way"]))          # with 50 steps every client gets closer to its own best line than with 20
+
+
+def test_scenarios_of_part_c(js):
+    r = scen(js, ["cheat", "many", "silent"])
+    for i in range(5):
+        c, m, s = ({k: v[i]["d"] for k, v in r[q].items()} for q in ("cheat", "many", "silent"))
+        assert c["none"] < 0.02 and c["mean"] > 1.5 and c["trim"] < 0.15 and c["med"] < 0.15
+        assert m["b1"] < 0.2 and m["b1"] <= m["b2"] < 0.2 and m["b3"] > 5
+        assert s["all"] < 0.02 and s["rec"] < 0.1 and s["lost"] > 2.5
+    q = js("""const cl = A.makeC(1, 0.1), sr = (b, r) => A.runC({ clients: cl, bad: b, kind: 'push', rule: r, seed: 1 }).hist; const u = sr(3, 'median')[1].U.map(v => v[0]).sort((a, b) => a - b), h = A.runC({ clients: cl, bad: 0, kind: 'push', rule: 'mean', secure: true, seed: 1, drop: 0 }).hist;
+      out = { u, moved: h.map(v => A.dist(v.w, A.C.w0)) };""")
+    assert q["u"][2] < 2 and q["u"][3:] == [4, 4, 4] and max(q["moved"]) == 0        # half of the middle is false; a silent client stops everything

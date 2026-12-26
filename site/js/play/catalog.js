@@ -639,7 +639,7 @@
 
     { slug: 'federated', ready: true, topic: 'deep', title: 'Federated learning lab',
       tagline: 'Train one model while everybody keeps their data.',
-      blurb: 'Eight clients with different data train one network together: compare FedAvg, FedProx, SCAFFOLD and server momentum. Watch every local step pull a small model off course, hide updates with masks that cancel in the sum, and keep cheating clients out.',
+      blurb: 'Eight clients with different data train one network together: compare FedAvg, FedProx, SCAFFOLD and server momentum. Watch every local step pull a small model off course, hide updates with masks that cancel in the sum, and keep cheating clients out. Nine scenarios draw their versions into the same pictures.',
       methods: ['federated averaging (FedAvg)', 'FedProx', 'SCAFFOLD', 'server momentum (FedAvgM)', 'non-IID clients', 'Dirichlet split', 'client drift', 'communication cost', 'secure aggregation', 'robust aggregation'],
       notes: ['7.8', '7.2'],
       thumb: TH.federated() },
