@@ -170,7 +170,7 @@
 .c13d-seg button.on { background: var(--p-blue); color: var(--surface); }
 .c13d-ctl { display: inline-grid; grid-template-columns: auto 9em auto; gap: .5em; align-items: center; }
 .c13d-ctl output { font: 600 1em var(--mono); color: var(--p-blue); min-width: 2.2em; }
-.c13d-q { font: 400 .9em/1.4 var(--ui); background: var(--p-blue-soft); border: 1px solid color-mix(in srgb, var(--p-blue) 35%, transparent); border-radius: 10px; padding: .4em .7em; color: var(--ink); min-height: 2.8em; height: 2.8em; overflow: hidden; display: flex; align-items: center; }
+.c13d-q { font: 400 .9em/1.4 var(--ui); background: var(--surface); border: 1px solid color-mix(in srgb, var(--p-blue) 35%, transparent); border-radius: 10px; padding: .4em .7em; color: var(--ink); min-height: 2.8em; height: 2.8em; overflow: hidden; display: flex; align-items: center; }
 .c13d-q b { color: var(--p-blue); font-weight: 700; margin-right: .4em; }
 /* step-through */
 .c13d-steps { display: flex; flex-wrap: wrap; gap: .3em; }

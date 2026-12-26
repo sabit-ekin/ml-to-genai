@@ -459,6 +459,11 @@
       span.textContent = no; u.dataset.no = no;
     });
   }
+  // Diagrams whose colored outlines are enough lose the fill of their boxes: the units listed in js/plain-figs.js (rule: svg.fig.plain in index.html).
+  function plainFigs() {
+    const list = new Map((window.PLAIN_FIGS || []).map(id => [id.replace('*', ''), id.endsWith('*')]));
+    units.forEach(u => { if (list.has(u.dataset.id)) u.querySelectorAll('svg.fig').forEach(s => { if (s.closest('[data-widget]')) return; s.classList.add('plain'); s.classList.toggle('all', list.get(u.dataset.id)); }); });
+  }
   // Section maps (.secmap): every [data-unit] entry shows that unit's number and opens it (the slide, or its place in the notes).
   function linkMaps() {
     $('chap').querySelectorAll('.secmap [data-unit]').forEach(el => {
@@ -621,6 +626,7 @@
       });
       footNums();
       numberHeadings(s);
+      plainFigs();
       linkMaps();
     }
     // code cells and exercises
