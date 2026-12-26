@@ -99,18 +99,15 @@ Each part ends with a **Mixed review**: shuffled practice questions from all its
 
 Full-page labs where you choose the data and the methods and compare them side by side. Click anything and the Inspector explains why it came out that way.
 
-| | | |
-|---|---|---|
-| [Neural network lab](https://sabit-ekin.github.io/ml-to-genai/#play-neural) | [Classifier studio](https://sabit-ekin.github.io/ml-to-genai/#play-classify) | [Optimizer arena](https://sabit-ekin.github.io/ml-to-genai/#play-optimize) |
-| [Clustering lab](https://sabit-ekin.github.io/ml-to-genai/#play-cluster) | [Dimensionality reduction lab](https://sabit-ekin.github.io/ml-to-genai/#play-dimred) | [Grid world lab](https://sabit-ekin.github.io/ml-to-genai/#play-rl) |
-| [Search and planning lab](https://sabit-ekin.github.io/ml-to-genai/#play-search) | [Diffusion and generative lab](https://sabit-ekin.github.io/ml-to-genai/#play-generative) | [Convolution lab](https://sabit-ekin.github.io/ml-to-genai/#play-cnn) |
-| [Tokens and decoding lab](https://sabit-ekin.github.io/ml-to-genai/#play-language) | [Attention lab](https://sabit-ekin.github.io/ml-to-genai/#play-attention) | [Inside a GPT](https://sabit-ekin.github.io/ml-to-genai/#play-gpt) |
-| [Regression lab](https://sabit-ekin.github.io/ml-to-genai/#play-regression) | [Bayesian inference and sampling lab](https://sabit-ekin.github.io/ml-to-genai/#play-bayes) | [Physics-informed networks](https://sabit-ekin.github.io/ml-to-genai/#play-pinn) |
-| [Explainability lab](https://sabit-ekin.github.io/ml-to-genai/#play-explain) | [Calibration and conformal lab](https://sabit-ekin.github.io/ml-to-genai/#play-calibrate) | [Evaluation and overfitting lab](https://sabit-ekin.github.io/ml-to-genai/#play-evaluate) |
-| [Privacy-preserving learning lab](https://sabit-ekin.github.io/ml-to-genai/#play-privacy) | [Federated learning lab](https://sabit-ekin.github.io/ml-to-genai/#play-federated) | [Retrieval and RAG lab](https://sabit-ekin.github.io/ml-to-genai/#play-rag) |
-| [Sequence models lab](https://sabit-ekin.github.io/ml-to-genai/#play-sequence) | [Agents and tool calling lab](https://sabit-ekin.github.io/ml-to-genai/#play-agents) | [Fairness and bias lab](https://sabit-ekin.github.io/ml-to-genai/#play-fairness) |
-| [Graph neural network lab](https://sabit-ekin.github.io/ml-to-genai/#play-graph) | [VAE and GAN lab](https://sabit-ekin.github.io/ml-to-genai/#play-vaegan) | [Activation function lab](https://sabit-ekin.github.io/ml-to-genai/#play-activation) |
-| [Loss function lab](https://sabit-ekin.github.io/ml-to-genai/#play-loss) | [Neural network designer](https://sabit-ekin.github.io/ml-to-genai/#play-designer) |  |
+| Category | Labs |
+|---|---|
+| **Neural network basics** | [Neural network lab](https://sabit-ekin.github.io/ml-to-genai/#play-neural) · [Neural network designer](https://sabit-ekin.github.io/ml-to-genai/#play-designer) · [Activation function lab](https://sabit-ekin.github.io/ml-to-genai/#play-activation) · [Loss function lab](https://sabit-ekin.github.io/ml-to-genai/#play-loss) · [Optimizer arena](https://sabit-ekin.github.io/ml-to-genai/#play-optimize) |
+| **Deep learning architectures** | [Convolution lab](https://sabit-ekin.github.io/ml-to-genai/#play-cnn) · [Sequence models lab](https://sabit-ekin.github.io/ml-to-genai/#play-sequence) · [Graph neural network lab](https://sabit-ekin.github.io/ml-to-genai/#play-graph) · [Physics-informed networks](https://sabit-ekin.github.io/ml-to-genai/#play-pinn) |
+| **Machine learning** | [Regression lab](https://sabit-ekin.github.io/ml-to-genai/#play-regression) · [Classifier studio](https://sabit-ekin.github.io/ml-to-genai/#play-classify) · [Clustering lab](https://sabit-ekin.github.io/ml-to-genai/#play-cluster) · [Dimensionality reduction lab](https://sabit-ekin.github.io/ml-to-genai/#play-dimred) · [Bayesian inference and sampling lab](https://sabit-ekin.github.io/ml-to-genai/#play-bayes) |
+| **Language models and agents** | [Tokens and decoding lab](https://sabit-ekin.github.io/ml-to-genai/#play-language) · [Attention lab](https://sabit-ekin.github.io/ml-to-genai/#play-attention) · [Inside a GPT](https://sabit-ekin.github.io/ml-to-genai/#play-gpt) · [Retrieval and RAG lab](https://sabit-ekin.github.io/ml-to-genai/#play-rag) · [Agents and tool calling lab](https://sabit-ekin.github.io/ml-to-genai/#play-agents) |
+| **Generative models** | [VAE and GAN lab](https://sabit-ekin.github.io/ml-to-genai/#play-vaegan) · [Diffusion and generative lab](https://sabit-ekin.github.io/ml-to-genai/#play-generative) |
+| **Reinforcement learning and search** | [Grid world lab](https://sabit-ekin.github.io/ml-to-genai/#play-rl) · [Search and planning lab](https://sabit-ekin.github.io/ml-to-genai/#play-search) |
+| **Evaluation and trust** | [Evaluation and overfitting lab](https://sabit-ekin.github.io/ml-to-genai/#play-evaluate) · [Calibration and conformal lab](https://sabit-ekin.github.io/ml-to-genai/#play-calibrate) · [Explainability lab](https://sabit-ekin.github.io/ml-to-genai/#play-explain) · [Fairness and bias lab](https://sabit-ekin.github.io/ml-to-genai/#play-fairness) · [Privacy-preserving learning lab](https://sabit-ekin.github.io/ml-to-genai/#play-privacy) · [Federated learning lab](https://sabit-ekin.github.io/ml-to-genai/#play-federated) |
 
 ## Features
 

@@ -1792,11 +1792,15 @@ html.print-solutions .exercise .print-sol { display: block; }
 
 /* ===== PLAYGROUNDS (#playgrounds gallery, #play-slug labs; js/play/core.js builds the inner parts) ===== */
 .pg-gal { max-width: 1280px; }
-.pg-filter { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 18px; }
+.pg-filter { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 30px; }
 .pg-filter button { font: 600 13px var(--ui); padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
 .pg-filter button[aria-pressed="true"] { background: var(--iv-fill); border-color: var(--iv-fill); color: var(--on-maroon); }
 .pg-filter input { margin-left: auto; font: 400 14px var(--ui); padding: 7px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink); min-width: 15em; }
-.pg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 18px; }
+.pg-sec + .pg-sec { margin-top: 38px; }
+.pg-sh { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; margin: 0 0 14px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.pg-sh h2 { margin: 0; font: 600 20px/1.25 var(--head); letter-spacing: .03em; text-transform: uppercase; color: var(--maroon-ink); }
+.pg-sh p { margin: 0; font-size: 14px; color: var(--ink-2); }
+.pg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 16px; }   /* five in a row on a wide window: most categories fit in one row */
 .pg-card { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; text-decoration: none; color: var(--ink); box-shadow: var(--shadow); transition: transform .15s, border-color .15s; }
 a.pg-card:hover { transform: translateY(-2px); border-color: var(--iv); }
 .pg-card .pg-th { aspect-ratio: 160 / 96; border-bottom: 1px solid var(--line); }
@@ -1809,8 +1813,7 @@ a.pg-card:hover { transform: translateY(-2px); border-color: var(--iv); }
   a.pg-card:hover .pg-th .pop, a.pg-card:focus-visible .pg-th .pop { transform-box: fill-box; transform-origin: center; animation: pgpop .45s ease-out both; animation-delay: calc(var(--i, 0) * 35ms); }
 }
 .pg-card .pg-cb { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
-.pg-card .pg-tp { font: 600 11px var(--head); letter-spacing: .12em; text-transform: uppercase; color: var(--iv); }
-.pg-card h2 { margin: 0; font: 700 18px/1.2 var(--ui); }
+.pg-card h3 { margin: 0; font: 700 18px/1.2 var(--ui); }
 .pg-card p { margin: 0; font-size: 13.5px; color: var(--ink-2); line-height: 1.45; }
 .pg-card .pg-ms { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
 .pg-card .pg-ms span { font: 600 11px var(--ui); padding: 2px 7px; border-radius: 999px; background: var(--iv-soft); color: var(--iv); }
@@ -2169,7 +2172,7 @@ html:not(.slides) .spill:not(.vs) .pseg { display: none; }
     <h1>Playgrounds</h1>
     <p class="sub">Full-page labs where you set up the data, choose the methods and run them side by side. Click anything in a lab, a point, a neuron, a step or a cell, and the Inspector explains why it came out that way, with the math and the numbers.</p>
     <div id="pgFilter" class="pg-filter"></div>
-    <div id="pgGrid" class="pg-grid"></div>
+    <div id="pgGrid"></div>
   </div>
 </main>
 <main id="v-play" class="gut view" hidden>
