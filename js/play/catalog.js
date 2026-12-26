@@ -509,8 +509,8 @@
 
     { slug: 'optimize', ready: true, topic: 'optimization', title: 'Optimizer arena',
       tagline: 'Race seven optimizers across famous loss surfaces, one step at a time.',
-      blurb: 'Race gradient descent, momentum, Nesterov, AdaGrad, RMSProp, Adam and Newton\'s method across famous loss surfaces in 2-D and 3-D. Ten scenarios compare three or four versions of one idea side by side. Click any step to see the update with its numbers. Three modes look inside one update as a block diagram, replay it box by box, or ask you to guess the winner before the race.',
-      methods: ['gradient descent', 'stochastic gradient descent', 'momentum', 'Nesterov', 'AdaGrad', 'RMSProp', 'Adam', 'Newton\'s method'],
+      blurb: 'Race gradient descent, momentum, Nesterov, AdaGrad, RMSProp, Adam and Newton\'s method across famous loss surfaces in 2-D and 3-D. Add a learning-rate schedule and watch η change. Twelve scenarios compare three or four versions of one idea side by side. Click any step to see the update with its numbers. Three modes look inside one update as a block diagram, replay it box by box, or ask you to guess the winner before the race.',
+      methods: ['gradient descent', 'stochastic gradient descent', 'momentum', 'Nesterov', 'AdaGrad', 'RMSProp', 'Adam', 'Newton\'s method', 'learning-rate schedules'],
       notes: ['4.2', '7.2', '7.6', '7.7'],
       thumb: TH.optimize() },
 
