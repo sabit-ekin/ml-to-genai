@@ -64,9 +64,16 @@
         return { x, y: TASKS.induction.target(x) };
       },
       target: x => { const T = x.length, P = Math.floor(T / 2); return x.map((_, i) => (i >= P - 1 && i < T - 1 ? x[i + 1] : -1)); }
+    },
+    // needs two separate pieces of information at once: which digit is on the left and which one is on the right
+    compare: {
+      name: 'Compare the neighbors', causal: false, vin: 10, vout: () => 3, inLabels: DIG(10), outLabels: () => ['<', '=', '>'],
+      desc: 'Compare the two neighbors: position i outputs <, = or > for the token on its left against the token on its right (the two ends are not scored).',
+      gen(r, T) { const x = Array.from({ length: T }, () => r.int(10)); return { x, y: TASKS.compare.target(x) }; },
+      target: x => x.map((_, i) => (i === 0 || i === x.length - 1 ? -1 : Math.sign(x[i - 1] - x[i + 1]) + 1))
     }
   };
-  const TASK_ORDER = ['reverse', 'sort', 'copy', 'max', 'count', 'induction'];
+  const TASK_ORDER = ['reverse', 'sort', 'copy', 'max', 'count', 'induction', 'compare'];
   function makeSet(task, T, n, r) {
     const tk = TASKS[task], out = [];
     for (let k = 0; k < n; k++) out.push(tk.gen(r, T));
@@ -134,7 +141,8 @@
   }
 
   /* ---------- the model ---------- */
-  // cfg: task, T (sequence length), d (width), H (heads), L (blocks), mlp (MLP width = mlp × d), pos ('learned' | 'sin' | 'none'), causal
+  // cfg: task, T (sequence length), d (width), H (heads), L (blocks), mlp (MLP width = mlp × d), pos ('learned' | 'sin' | 'none'), causal,
+  // noScale (true: the model never divides its scores by √d_k, in training too)
   function createModel(cfg, seed) {
     const c = Object.assign({ task: 'reverse', T: 6, d: 32, H: 2, L: 1, mlp: 2, pos: 'learned' }, cfg);
     const tk = TASKS[c.task];
@@ -165,13 +173,14 @@
     // the position vectors added to the token embeddings (row i), whatever the encoding
     function posRow(i) { if (c.pos === 'learned') return by.pos.w.subarray(i * d, (i + 1) * d); if (sinT) return sinT.subarray(i * d, (i + 1) * d); return new Float64Array(d); }
 
-    /* forward pass of one sequence x (length n ≤ T). o.noScale: scores not divided by √d_k (inference only);
-       o.temp: every score also divided by this temperature τ (inference only, default 1); o.causal: override the mask.
+    /* forward pass of one sequence x (length n ≤ T). o.noScale: override how the model was built (true: scores not divided
+       by √d_k, false: divided); o.temp: every score also divided by this temperature τ (default 1); o.causal: override the
+       mask; o.noAtt: every attention sublayer hands back zeros (its maps are still computed). All four are for inference only.
        Returns everything the page shows and the backward pass needs. */
     function forward(x, o) {
       o = o || {};
-      const temp = o.temp > 0 ? o.temp : 1;
-      const n = x.length, H = c.H, dk = c.dk, scale = (o.noScale ? 1 : 1 / Math.sqrt(dk)) / temp, causal = o.causal == null ? c.causal : o.causal;
+      const temp = o.temp > 0 ? o.temp : 1, noScale = !!(o.noScale == null ? c.noScale : o.noScale);
+      const n = x.length, H = c.H, dk = c.dk, scale = (noScale ? 1 : 1 / Math.sqrt(dk)) / temp, causal = o.causal == null ? c.causal : o.causal;
       const X0 = new Float64Array(n * d), E = new Float64Array(n * d), PE = new Float64Array(n * d);
       for (let i = 0; i < n; i++) { const pr = posRow(i); for (let j = 0; j < d; j++) { E[i * d + j] = by.tok.w[x[i] * d + j]; PE[i * d + j] = pr[j]; X0[i * d + j] = E[i * d + j] + PE[i * d + j]; } }
       let X = X0; const layers = [];
@@ -195,7 +204,7 @@
           }
           S.push(Sh); att.push(Ah);
         }
-        const attOut = mm(Ocat, g('Wo'), n, d, d, g('bo'));
+        const attOut = o.noAtt ? new Float64Array(n * d) : mm(Ocat, g('Wo'), n, d, d, g('bo'));
         const X1 = new Float64Array(n * d); for (let k = 0; k < n * d; k++) X1[k] = X[k] + attOut[k];
         const ln2 = lnFwd(X1, n, d, g('ln2.g'), g('ln2.b'));
         const Hpre = mm(ln2.Y, g('W1'), n, d, F, g('b1')), Hact = Hpre.map(gelu);
@@ -208,7 +217,7 @@
       const logits = mm(lnf.Y, by.Wout.w, n, d, vout, by.bout.w);
       const probs = [];
       for (let i = 0; i < n; i++) probs.push(softmaxRow(Array.from(logits.subarray(i * vout, (i + 1) * vout))));
-      return { x, n, d, H, dk, vout, scale, temp, causal, noScale: !!o.noScale, E, PE, X0, layers, Xf: X, lnf, logits, probs };
+      return { x, n, d, H, dk, vout, scale, temp, causal, noScale, noAtt: !!o.noAtt, E, PE, X0, layers, Xf: X, lnf, logits, probs };
     }
 
     // cross-entropy summed over the scored positions (y_i ≥ 0) of one sequence; adds the gradients × w to p.g
@@ -392,7 +401,7 @@
     const c = model.cfg, out = [];
     for (let l = 0; l < c.L; l++) {
       const row = [];
-      for (let h = 0; h < c.H; h++) row.push({ l, h, self: 0, mirror: 0, prev: 0, first: 0, back: 0, same: 0, source: 0, srcN: 0, entropy: 0, maxEnt: 0, mean: null, n: 0 });
+      for (let h = 0; h < c.H; h++) row.push({ l, h, self: 0, mirror: 0, prev: 0, next: 0, first: 0, back: 0, same: 0, source: 0, srcN: 0, entropy: 0, maxEnt: 0, mean: null, n: 0 });
       out.push(row);
     }
     const P = c.task === 'induction' ? TASKS.induction.period(c.T) : 0;
@@ -406,21 +415,23 @@
           for (let j = 0; j < n; j++) r.mean[i * n + j] += a[j] / set.length;
           if (b.y[i] < 0) continue;   // the scores use the scored positions only
           r.n++;
-          r.self += a[i]; r.mirror += a[n - 1 - i]; r.prev += i > 0 ? a[i - 1] : a[0]; r.first += a[0];
+          r.self += a[i]; r.mirror += a[n - 1 - i]; r.prev += i > 0 ? a[i - 1] : a[0]; r.next += i < n - 1 ? a[i + 1] : a[i]; r.first += a[0];
           if (P) r.back += i - P + 1 >= 0 ? a[i - P + 1] : 0;
           r.entropy += entropy(Array.from(a)); r.maxEnt += Math.log(allowed);
           { let m = 0; for (let j = 0; j < n; j++) if (b.x[j] === b.x[i] && (!f.causal || j <= i)) m += a[j]; r.same += m; }
           const t = b.y[i];
-          if (t >= 0 && c.task !== 'count') { let m = 0; for (let j = 0; j < n; j++) if (b.x[j] === t && (!f.causal || j <= i)) m += a[j]; r.source += m; r.srcN++; }
+          // (in Count and Compare the answer is not a token of the input)
+          if (t >= 0 && c.task !== 'count' && c.task !== 'compare') { let m = 0; for (let j = 0; j < n; j++) if (b.x[j] === t && (!f.causal || j <= i)) m += a[j]; r.source += m; r.srcN++; }
         }
       }
     }
     for (const row of out) for (const r of row) {
-      for (const k of ['self', 'mirror', 'prev', 'first', 'back', 'same', 'entropy', 'maxEnt']) r[k] /= Math.max(1, r.n);
+      for (const k of ['self', 'mirror', 'prev', 'next', 'first', 'back', 'same', 'entropy', 'maxEnt']) r[k] /= Math.max(1, r.n);
       r.source = r.srcN ? r.source / r.srcN : 0;
       r.uniformity = r.maxEnt > 0 ? r.entropy / r.maxEnt : 0;
       // the best-matching description
       const cand = [['mirror', r.mirror, 'attends to the mirrored position n − 1 − i (the anti-diagonal)'], ['self', r.self, 'attends to its own position (the diagonal)'], ['prev', r.prev, 'attends to the previous position'], ['first', r.first, 'attends to the first position']];
+      if (c.task === 'compare') cand.push(['next', r.next, 'attends to the next position']);
       if (P) cand.push(['back', r.back, `attends ${P - 1} positions back, to the token after the earlier copy (an induction-style lookup; with a fixed pattern length a lookup by position also works)`]);
       // content patterns count only when they beat every position pattern clearly (the mirrored position always holds the answer in reverse)
       const posBest = Math.max(...cand.map(t => t[1]));
@@ -450,5 +461,65 @@
     return tr;
   }
 
-  return { TASKS, TASK_ORDER, makeSet, explainCell, explainQuery, compareRows, rowStats, comparePredictions, explainToken, createModel, Trainer, headPatterns, sinusoid, lnFwd, softmaxRow, entropy, gelu, LN_EPS };
+  /* ---------- the ready-made scenarios (one source for the page, the tutorial and the tests) ----------
+     set / variants[].set = link parameters of the lab on top of SCN_DEF (mask '' = the task's own setting). E = training steps
+     behind “Compare all”, after which Train also stops once. res = the small number under each version (scenarioResult),
+     pin = the position whose prediction the Inspector shows from the start.
+     Every claim is checked for five random starts in tools/play_tests/test_attention.py. */
+  const SCN_DEF = { task: 'reverse', n: 6, L: 1, H: 2, d: 16, mlp: 2, pos: 'learned', mask: '', sc: '', lr: 0.01, seed: 1, x: '495768' };
+  const SCENARIOS = [
+    { key: 'places', name: 'Word order', color: 'gold', notes: '11.4', E: 150, res: 'acc', set: {},
+      watch: 'The task is to write the digits backwards. Attention by itself compares contents and does not know where a digit stands.',
+      variants: [{ key: 'none', name: 'No positions', set: { pos: 'none' }, see: 'The model sees a bag of digits. It stays near one third right, and both maps stay pale, however long you train.' },
+        { key: 'learned', name: 'Fix: learned positions', set: {}, see: 'Every position gets its own trained vector. A dark line grows across the maps: each position looks at its mirror image.' },
+        { key: 'sin', name: 'Fix: sinusoidal', set: { pos: 'sin' }, see: 'Fixed waves of different speeds do the job as well. Nothing has to be learned about them, and the line appears again.' }] },
+    { key: 'mask', name: 'Causal mask', color: 'purple', notes: '11.6', E: 150, res: 'acc', set: {},
+      watch: 'A causal mask hides every later position (hatched cells). It is right for writing text, and wrong when the answer stands further on.',
+      variants: [{ key: 'all', name: 'Sees everything', set: {}, see: 'Every position can reach its mirror image, so all answers become right.' },
+        { key: 'mask', name: 'Fails: mask on', set: { mask: '1' }, see: 'The first three positions cannot see their answer and can only guess. The last three still get it right.' },
+        { key: 'fits', name: 'A task that fits', set: { task: 'max' }, see: 'Running maximum asks for the largest digit so far. No answer lies in the future, so the mask costs nothing.' }] },
+    { key: 'peek', name: 'Cheating', color: 'rose', notes: '11.6', E: 100, res: 'peek', pin: 3, set: { task: 'induction', x: '495425' },
+      watch: 'Both models learned “the pattern repeats, what comes next?”. This input breaks the pattern: after 4 comes 2, not 9. Look at the answer at position 3.',
+      variants: [{ key: 'open', name: 'No mask: it peeks', set: { mask: '0' }, see: 'It answers 2, the digit that really comes next: it looks one step ahead and copies. Some other random starts look back instead, but nothing forces them to.' },
+        { key: 'mask', name: 'Fix: causal mask', set: {}, see: 'It answers 9, as the pattern says. It had to learn the pattern, because it could not look ahead.' }] },
+    { key: 'look', name: 'Place or content', color: 'teal', notes: '11.2', E: 150, res: 'head', set: {},
+      watch: 'Three tasks, three kinds of looking. Train, then type other digits in the strip: do the dark cells stay where they are, or do they move?',
+      variants: [{ key: 'place', name: 'By place: Reverse', set: {}, see: 'The dark cells stay on the same line for every input. The heads look at a place, whatever digit is there.' },
+        { key: 'content', name: 'By content: Maximum', set: { task: 'max' }, see: 'The dark column stands under the largest digit so far, so it moves with the digits. The heads look for a content.' },
+        { key: 'back', name: 'Two back: Repeat', set: { task: 'induction', x: '495495' }, see: 'Position 3 looks at position 1, position 4 at position 2: always the digit that came next the first time.' }] },
+    { key: 'heads', name: 'Number of heads', color: 'blue', notes: '11.3', E: 300, res: 'acc', set: { task: 'compare', seed: 3 },
+      watch: 'Is the left neighbor smaller (<) or larger (>) than the right one? The answer needs two digits at once, and one head hands back only one average.',
+      variants: [{ key: 'one', name: 'One head', set: { H: 1 }, see: 'It looks mostly at one neighbor and guesses the rest: about 70 to 80% right after 300 steps.' },
+        { key: 'two', name: 'Two heads', set: {}, see: 'One head takes the left neighbor, the other one the right. Two dark lines appear, and the answers become right.' },
+        { key: 'four', name: 'Four heads', set: { H: 4 }, see: 'Also right. Some heads do the same job twice, and each has only 4 numbers per query instead of 8.' }] },
+    { key: 'scale', name: 'Scaling the scores', color: 'orange', notes: '11.2', E: 200, res: 'acc', set: { task: 'sort', d: 32, H: 1, lr: 0.0032 },
+      watch: 'Same model, same random start. Look at the map before you train: without the division, single cells take almost everything.',
+      variants: [{ key: 'off', name: 'Without division', set: { sc: '0' }, see: 'The scores are √32, about 5.7 times, as large. The softmax starts near 0 or 100%, hardly any learning signal gets through, and training is slow.' },
+        { key: 'on', name: 'Fix: with division', set: {}, see: 'The first map is softer: most rows share their weight among several keys. The same number of steps gets much further.' }] },
+    { key: 'why', name: 'Map or reason?', color: 'slate', notes: '11.2', E: 150, res: 'off', set: {},
+      watch: 'A map shows where a head looks, not whether the answer needs it. The test: switch the attention off after training (a box under View). The number under a version is what is still right then.',
+      variants: [{ key: 'reverse', name: 'Needed: Reverse', set: {}, see: 'Without attention only about one digit in ten is right. The map told the truth about this model.' },
+        { key: 'max', name: 'Partly: Maximum', set: { task: 'max' }, see: 'The own digit is often the largest so far. The model keeps a part of the answers, and attention finds the rest.' },
+        { key: 'copy', name: 'Not needed: Copy', set: { task: 'copy' }, see: 'Still 100% right. The maps show something, but the answers do not come from there.' }] }
+  ];
+  const scenario = key => SCENARIOS.find(s => s.key === key) || null;
+  // the full settings of one version of a scenario, as link parameters
+  const scenarioSet = (s, v) => Object.assign({}, SCN_DEF, s.set, s.variants[v].set);
+  const NEVAL = 100;   // evaluation sequences of the page
+  // the training run behind link parameters: the page, “Compare all”, the tutorial and the tests all build it here
+  function fromLink(o) {
+    const s = Object.assign({}, SCN_DEF, o);
+    return Trainer({ task: s.task, T: +s.n, d: +s.d, H: +s.H, L: +s.L, mlp: +s.mlp, pos: s.pos, causal: s.mask === '1' ? true : s.mask === '0' ? false : TASKS[s.task].causal, noScale: s.sc === '0' }, { seed: +s.seed, lr: +s.lr, batch: 32, nEval: NEVAL });
+  }
+  // the number under a version of scenario s: { acc } (percent of the tokens right), and off (attention switched off), says (the
+  // answer at position 3 of the input) or head (the pattern of the clearest head) where the scenario asks for it
+  function scenarioResult(s, tr, x) {
+    const r = { acc: tr.hist[tr.hist.length - 1].acc };
+    if (s.res === 'off') r.off = tr.m.evaluate(tr.evalSet, { noAtt: true }).acc;
+    if (s.res === 'peek') r.says = M.argmax(tr.m.forward(x).probs[3]);
+    if (s.res === 'head') { const p = headPatterns(tr.m, tr.evalSet.slice(0, 30)).flat().sort((a, b) => b.bestScore - a.bestScore)[0]; r.head = p.best; r.share = p.bestScore; }
+    return r;
+  }
+
+  return { SCN_DEF, SCENARIOS, scenario, scenarioSet, fromLink, scenarioResult, NEVAL, TASKS, TASK_ORDER, makeSet, explainCell, explainQuery, compareRows, rowStats, comparePredictions, explainToken, createModel, Trainer, headPatterns, sinusoid, lnFwd, softmaxRow, entropy, gelu, LN_EPS };
 });

@@ -28,7 +28,9 @@
   const RIVALS = [['noscale', 'No √d_k', 'B: the same weights, scores not divided by √d_k'], ['mask', 'Flip the mask', 'B: causal mask added, or removed if the model was trained with one'], ['temp', 'Temperature', 'B: every score also divided by a temperature τ'], ['head', 'Other head', 'B: another head of the same model']];
 
   PG.register('attention', function (body, api) {
-    const P = api.params || {};
+    // a short link that names only a scenario (sn, sv) gets all of its settings
+    const S0 = A.scenario((api.params || {}).sn), V0 = S0 ? Math.max(0, S0.variants.findIndex(v => v.key === api.params.sv)) : -1;
+    const P = S0 && api.params.task == null ? Object.assign(A.scenarioSet(S0, V0), api.params) : api.params || {};
     const pick = (v, list, def) => (list.includes(v) ? v : def);
     const pickN = (v, list, def) => { const k = +v; return list.includes(k) ? k : def; };
     const task0 = pick(P.task, A.TASK_ORDER, 'reverse');
@@ -39,14 +41,19 @@
       causal: P.mask === '1' ? true : P.mask === '0' ? false : A.TASKS[task0].causal,
       lr: isFinite(lr0) && lr0 >= 1e-4 && lr0 <= 0.033 ? lr0 : 3e-3,
       seed: Math.max(1, Math.min(9999, Math.floor(+P.seed) || 1)),
-      view: pick(P.view, ['heat', 'lines'], 'heat'), noScale: P.ns === '1',
+      raw: P.sc === '0',   // the model is trained without the division by √d_k
+      view: pick(P.view, ['heat', 'lines'], 'heat'), noScale: P.ns === '1', noAtt: P.na === '1',
+      // the scenario and its version (an index; -1: the settings were changed by hand), null: free play
+      scn: S0 ? S0.key : null, sv: V0,
       // explain modes: the query position, block and head in focus, the Showdown rival, the replay step, the guess
       mix: pick(P.mx, MIXES.map(m => m[0]), 'classic'), qi: Math.max(0, Math.floor(+P.qi) || 0), fl: Math.max(0, Math.floor(+P.fl) || 0), fh: Math.max(0, Math.floor(+P.fh) || 0),
       rv: pick(P.rv, RIVALS.map(r => r[0]), 'noscale'), tau: (t => (isFinite(t) && t >= 0.25 && t <= 4 ? t : 3))(+P.tau),
       rev: -1, guess: null, gk: '', score: [0, 0]
     };
     const mixOn = () => st.mix !== 'classic';
-    const ns = () => st.noScale && !mixOn();   // the "without √d_k" view option belongs to Classic; Showdown has its own
+    // the two "inference only" options of the View group belong to Classic (Showdown has its own); a model trained
+    // without the division has nothing to switch off
+    const ns = () => st.noScale && !st.raw && !mixOn(), na = () => st.noAtt && !mixOn();
     let tr = null, x = [], editPos = -1, inSeed = 17, patCache = null, hidden = new Set(), oneH = 0;
     const cur = { f: null, f1: null };
     const hits = { seq: [], att: [], cur: [] };
@@ -63,14 +70,14 @@
     const grow = PG.grow(body, { stick: st.mix === 'classic' });   // no scrolling inside; in a mode the lab grows with the panel
     if (!document.getElementById('at-style')) {
       const s = document.createElement('style'); s.id = 'at-style';
-      s.textContent = '.pg-stage.at-stage{grid-template-rows:10.8em minmax(0,1fr) 8.4em}'
+      s.textContent = '.pg-stage.at-stage{grid-template-rows:10.8em minmax(0,1fr) 13em}.pg-note.at-n1{min-height:8.8em}.pg-note.at-n2{min-height:4.6em}'
         + '.pg-stage.at-stage.at-mix{grid-template-rows:10.8em auto;align-content:start}.at-mix .pg-cv.at-att,.at-mix .pg-cv.at-cur,.pg-stage.at-stage:not(.at-mix) .pg-dpanel{display:none}'
         + '.at-bar2{display:flex;gap:.4em;align-items:center;flex-wrap:wrap;margin:.2em 0 .5em;font-size:.9em;color:var(--ink-2)}.at-bar2 .btn[data-act=play]{min-width:6.2em}.at-sep{border-top:1px solid var(--line);margin:.7em 0 .4em}'
-        + '.at-why{font-size:.92em;line-height:1.45;margin:.2em 0 .5em}.at-mix .pg-verdict{min-height:2.9em}.at-cellt{font:600 9px var(--mono);fill:var(--ink);pointer-events:none}.at-cellt.inv{fill:var(--surface)}'
+        + '.at-why{font-size:.92em;line-height:1.45;margin:.2em 0 .5em}.at-mix .pg-verdict{min-height:2.9em}.at-cellt{font:600 10px var(--mono);fill:var(--ink);pointer-events:none}.at-cellt.inv{fill:var(--surface)}'
         + '.at-hit{cursor:pointer}.at-hit:hover rect{stroke:var(--ink)!important;stroke-width:1.4!important}.at-vtx{font:600 12px var(--ui);fill:var(--ink)}.at-q rect{stroke:var(--ink)}'
         + '.at-inp{display:flex;flex-direction:column;gap:.2em;font:600 .82em var(--ui)}.at-inp input{font:700 1.05em var(--mono);letter-spacing:.18em;padding:.3em .45em;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);width:100%;box-sizing:border-box}'
         + '.at-bar{display:inline-block;height:.62em;background:var(--c);border-radius:2px;vertical-align:middle;margin-right:.35em}.at-hi{color:var(--c);font-weight:700}.at-cc .btn{padding:.38em .6em;font-size:.8em}'
-        + '@media (max-width:760px){.pg-stage.at-stage{grid-template-rows:auto auto auto}.pg-stage.at-stage.at-mix{grid-template-rows:auto auto}.pg-stage.at-stage .pg-cv.at-seq{min-height:12.5em}.pg-stage.at-stage .pg-cv.at-att{min-height:96vw}.pg-stage.at-stage .pg-cv.at-cur{min-height:10em}}';
+        + '@media (max-width:760px){.pg-stage.at-stage{grid-template-rows:auto auto auto}.pg-stage.at-stage.at-mix{grid-template-rows:auto auto}.pg-stage.at-stage .pg-cv.at-seq{min-height:12.5em}.pg-stage.at-stage .pg-cv.at-att{min-height:96vw}.pg-stage.at-stage .pg-cv.at-cur{min-height:14em}}';
       document.head.appendChild(s);
     }
     L.stage.classList.add('at-stage');
@@ -92,18 +99,19 @@
     const gFocus = PG.ui.group(L.rail, '', { lead: true });   // the query, block and head of the explain modes (rebuilt by buildFocus)
     gFocus.hidden = !mixOn();
     const gTask = PG.ui.group(L.rail, 'Task');
-    PG.ui.select(gTask, { label: 'Toy task', value: st.task, options: A.TASK_ORDER.map(k => [k, A.TASKS[k].name]), onChange: v => { st.task = pick(v, A.TASK_ORDER, 'reverse'); st.causal = tk().causal; chkMask.set(st.causal, true); newInput(); rebuild(); } });
-    const taskNote = PG.ui.note(gTask, '');
-    PG.ui.slider(gTask, { label: 'Sequence length n', min: 5, max: 8, step: 1, value: st.T, onChange: v => { st.T = v; newInput(); rebuild(); } });
+    const selTask = PG.ui.select(gTask, { label: 'Toy task', value: st.task, options: A.TASK_ORDER.map(k => [k, A.TASKS[k].name]), onChange: v => { st.task = pick(v, A.TASK_ORDER, 'reverse'); st.causal = tk().causal; chkMask.set(st.causal, true); newInput(); rebuild(); } });
+    const taskNote = PG.ui.note(gTask, '', 'at-n1');
+    const sLen = PG.ui.slider(gTask, { label: 'Sequence length n', min: 5, max: 8, step: 1, value: st.T, onChange: v => { st.T = v; newInput(); rebuild(); } });
 
     const gModel = PG.ui.group(L.rail, 'Model');
-    PG.ui.seg(gModel, { label: 'Blocks (layers)', value: String(st.L), options: [['1', '1'], ['2', '2']], onChange: v => { st.L = +v; rebuild(); } });
-    PG.ui.seg(gModel, { label: 'Heads per block', value: String(st.H), options: [['1', '1'], ['2', '2'], ['4', '4']], onChange: v => { st.H = +v; hidden.clear(); rebuild(); } });
-    PG.ui.seg(gModel, { label: 'Model width d<sub>model</sub>', value: String(st.d), options: [['16', '16'], ['32', '32']], onChange: v => { st.d = +v; rebuild(); } });
-    PG.ui.seg(gModel, { label: 'Multilayer perceptron (MLP) width', value: String(st.mlp), options: [['2', '2 × d'], ['4', '4 × d']], onChange: v => { st.mlp = +v; rebuild(); } });
-    PG.ui.seg(gModel, { label: 'Position information', value: st.pos, options: [['learned', 'Learned'], ['sin', 'Sinusoidal'], ['none', 'None']], onChange: v => { st.pos = v; rebuild(); } });
+    const sgL = PG.ui.seg(gModel, { label: 'Blocks (layers)', value: String(st.L), options: [['1', '1'], ['2', '2']], onChange: v => { st.L = +v; rebuild(); } });
+    const sgH = PG.ui.seg(gModel, { label: 'Heads per block', value: String(st.H), options: [['1', '1'], ['2', '2'], ['4', '4']], onChange: v => { st.H = +v; hidden.clear(); rebuild(); } });
+    const sgD = PG.ui.seg(gModel, { label: 'Model width d<sub>model</sub>', value: String(st.d), options: [['16', '16'], ['32', '32']], onChange: v => { st.d = +v; rebuild(); } });
+    const sgM = PG.ui.seg(gModel, { label: 'Multilayer perceptron (MLP) width', value: String(st.mlp), options: [['2', '2 × d'], ['4', '4 × d']], onChange: v => { st.mlp = +v; rebuild(); } });
+    const sgPos = PG.ui.seg(gModel, { label: 'Position information', value: st.pos, options: [['learned', 'Learned'], ['sin', 'Sinusoidal'], ['none', 'None']], onChange: v => { st.pos = v; rebuild(); } });
     const chkMask = PG.ui.check(gModel, { label: 'Causal mask (decoder-style)', value: st.causal, onChange: v => { st.causal = v; rebuild(); } });
-    const modelNote = PG.ui.note(gModel, '');
+    const chkSc = PG.ui.check(gModel, { label: 'Divide the scores by √d<sub>k</sub>', value: !st.raw, onChange: v => { st.raw = !v; rebuild(); } });
+    const modelNote = PG.ui.note(gModel, '', 'at-n2');
 
     const gTrain = PG.ui.group(L.rail, 'Run · training', { run: true });
     let frameT0 = null;
@@ -114,24 +122,28 @@
         if (tr.m.steps() >= MAXSTEP) return false;
         const now = performance.now();
         if (frameT0 === null) frameT0 = now; else if (now - frameT0 > 18) return true;
-        tr.step(); if (tr.m.steps() % REC === 0) tr.record();
+        stopCompare(); oneStep();
+        if (atStop()) return false;   // this version of the scenario ends here; Train goes on past it
         return tr.m.steps() < MAXSTEP;
       },
-      reset: () => rebuild(true),
+      reset: () => { if (st.sv >= 0) delete runs[st.sv]; rebuild(true); },
       draw: () => { frameT0 = null; changed(); },
-      toEnd: () => { const t0 = performance.now(); while (tr.m.steps() < MAXSTEP && performance.now() - t0 < 1200) { tr.step(); if (tr.m.steps() % REC === 0) tr.record(); } if (tr.hist[tr.hist.length - 1].s !== tr.m.steps()) tr.record(); },
+      toEnd: () => { stopCompare(); const t0 = performance.now(); while (tr.m.steps() < MAXSTEP && performance.now() - t0 < 1200) { oneStep(); if (atStop()) break; } if (tr.hist[tr.hist.length - 1].s !== tr.m.steps()) tr.record(); },
       done: () => { if (tr.hist[tr.hist.length - 1].s !== tr.m.steps()) tr.record(); changed(true); },
       visible: () => cvSeq.visible()
     });
-    PG.ui.slider(gTrain, { label: 'Learning rate (Adam)', min: -80, max: -30, step: 1, value: st.lr, map: v => +Math.pow(10, v / 20).toPrecision(2), unmap: v => Math.round(Math.log10(v) * 20), fmt: v => v.toPrecision(2), onInput: v => { st.lr = v; if (tr) tr.lr = v; save(); } });
-    PG.ui.buttons(gTrain, [{ label: 'New random start', title: 'Initialize the weights from another seed', onClick: () => { st.seed = st.seed % 9999 + 1; rebuild(true); } }]);
+    // (a run that goes on at another rate is no longer the scenario's own run, so it leaves the comparison)
+    const sLr = PG.ui.slider(gTrain, { label: 'Learning rate (Adam)', min: -80, max: -30, step: 1, value: st.lr, map: v => +Math.pow(10, v / 20).toPrecision(2), unmap: v => Math.round(Math.log10(v) * 20), fmt: v => v.toPrecision(2), onInput: v => { st.lr = v; if (tr) { tr.lr = v; if (tr._tag != null) { delete runs[tr._tag]; tr._tag = null; } } save(); draw(); } });
+    PG.ui.buttons(gTrain, [{ label: 'New random start', title: 'Initialize the weights from another seed', onClick: () => { st.seed = st.seed % 9999 + 1; runs = {}; rebuild(true); } }]);
     const met = PG.ui.metrics(gTrain, ['Step', 'Loss', 'Token accuracy', 'Sequence accuracy']);
     PG.ui.note(gTrain, 'Each step: Adam on 32 fresh random sequences. Loss and accuracy are measured on 100 fixed sequences, drawn separately. (Repeat a pattern has so few sequences that most of them also turn up in training.)');
 
     const gView = PG.ui.group(L.rail, 'View');
     gView.hidden = mixOn();
     PG.ui.seg(gView, { label: 'Attention picture', value: st.view, options: [['heat', 'Heat maps'], ['lines', 'Lines']], onChange: v => { st.view = v; save(); draw(); } });
-    PG.ui.check(gView, { label: 'Without the √d<sub>k</sub> scaling (inference only)', value: st.noScale, onChange: v => { st.noScale = v; patCache = null; save(); changed(true); } });
+    const chkNs = PG.ui.check(gView, { label: 'Without the √d<sub>k</sub> scaling (inference only)', value: st.noScale, onChange: v => { st.noScale = v; patCache = null; save(); changed(true); } });
+    const chkNa = PG.ui.check(gView, { label: 'Attention switched off (inference only)', value: st.noAtt, onChange: v => { st.noAtt = v; save(); changed(true); } });
+    chkNa.el.title = 'Every attention layer hands back zeros. The maps are still drawn, but nothing they collect reaches the answer.';
     const gCon = PG.ui.group(L.rail, 'Explain', { cls: 'at-cc' });
     PG.ui.buttons(gCon, CONCEPTS.map(([k, t]) => ({ label: t, onClick: () => insp.toggle({ kind: 'concept', id: k }) })));
 
@@ -149,11 +161,88 @@
     PG.ui.note(gIn, 'Or click a token in the strip above the heat maps, then type a digit or click one of the chips. Arrow keys move along the sequence.');
     function syncInput() { if (document.activeElement !== inEl) inEl.value = x.map(t => tk().inLabels[t]).join(''); inEl.maxLength = st.T; }
 
+    /* ---------- scenarios: ready-made settings with a few versions each, and the trained runs kept for comparison ---------- */
+    let runs = {}, cmpT = 0, scBar = null;   // runs: version index → its training run (weights and history)
+    const curS = () => A.scenario(st.scn), shortName = v => v.name.replace(/^(Fix|Fails): /, '').replace(/^./, c => c.toUpperCase());
+    function oneStep() { tr.step(); if (tr._tag != null) runs[tr._tag] = tr; if (tr.m.steps() % REC === 0) tr.record(); }
+    function atStop() { const s = curS(); if (!s || tr._tag == null || tr._passed || tr.m.steps() < s.E) return false; tr._passed = true; return true; }
+    function buildScen() {
+      scBar = PG.scenarios(body, {
+        list: A.SCENARIOS, state: () => ({ key: st.scn, v: st.sv }), pick: applyScen, leave: leaveScen, onCompare: compareAll,
+        compare: s => `Train every version for ${s.E} steps from the same random start and draw the curves together`,
+        free: ['Every setting is yours. Or pick a scenario: it sets up the task and the model for one idea, with two or three versions to compare.', 'Changing a setting later never breaks anything: click the scenario again to get it back.'],
+        changed: 'You changed a setting. Train, and compare with the versions above; click one to go back to it.'
+      });
+    }
+    // the small number under each version, live for the one that trains now
+    function resultOf(s, T) {
+      const k = T.hist.length + '|' + (s.res === 'peek' ? T.m.steps() + x.join('') : '');
+      if (!T._res || T._res.k !== k) T._res = { k, r: A.scenarioResult(s, T, x) };
+      const r = T._res.r;
+      if (s.res === 'peek') return `answers ${tk().outLabels(st.T)[r.says]}`;
+      if (s.res === 'head') return `${{ mirror: 'mirrored', source: 'largest', back: 'two back', self: 'itself', prev: 'left', first: 'first', same: 'same digit' }[r.head]} ${Math.round(100 * r.share)}%`;
+      if (s.res === 'off') return `off: ${Math.round(100 * r.off)}% right`;
+      return `${(100 * r.acc).toFixed(1)}% right`;
+    }
+    function paintScen() {
+      const s = curS(); if (!scBar) return;
+      scBar.paint();
+      if (s) scBar.results(i => (runs[i] ? resultOf(s, runs[i]) : 'not trained yet'));
+    }
+    function stopCompare() { if (cmpT) { clearTimeout(cmpT); cmpT = 0; scBar.busy(''); } }
+    function leaveScen() { stopCompare(); st.scn = null; st.sv = -1; runs = {}; if (tr) tr._tag = null; runner.stop(); save(); draw(); }
+    function applyScen(key, vi) {
+      const s = A.scenario(key); if (!s) return;
+      runner.stop(); stopCompare();
+      const same = st.scn === key, o = A.scenarioSet(s, vi), task0 = st.task;
+      if (!same) { runs = {}; st.seed = +o.seed; st.noScale = st.noAtt = false; hidden.clear(); }   // the random start stays the student's own while they compare versions
+      Object.assign(st, { task: o.task, T: +o.n, L: +o.L, H: +o.H, d: +o.d, mlp: +o.mlp, pos: o.pos, causal: o.mask === '1' ? true : o.mask === '0' ? false : A.TASKS[o.task].causal, raw: o.sc === '0', lr: +o.lr, scn: key, sv: vi });
+      if (!same || st.task !== task0 || !validInput(x)) x = [...o.x].map(Number);
+      editPos = -1; syncControls();
+      rebuild(true, runs[vi]);
+      if (s.pin != null && !mixOn()) insp.pin({ kind: 'pred', id: 'p' + s.pin, i: s.pin });
+    }
+    // every control shows the settings again after a scenario changed them
+    function syncControls() {
+      selTask.set(st.task, true); sLen.set(st.T, true); sgL.set(st.L, true); sgH.set(st.H, true); sgD.set(st.d, true); sgM.set(st.mlp, true); sgPos.set(st.pos, true);
+      chkMask.set(st.causal, true); chkSc.set(!st.raw, true); sLr.set(st.lr, true); chkNs.set(st.noScale, true); chkNa.set(st.noAtt, true);
+    }
+    // which version do the settings match? A task or a length the scenario does not use: it is over
+    function matchScen() {
+      const s = curS(); if (!s) return;
+      const canon = o => ({ task: o.task, n: o.n, L: o.L, H: o.H, d: o.d, mlp: o.mlp, pos: 'p-' + o.pos, mask: 'm-' + (o.mask === '1' ? true : o.mask === '0' ? false : A.TASKS[o.task].causal), sc: 's-' + (o.sc === '0'), lr: o.lr });
+      const o = canon(link()), m = PG.matchScenario(s, o, { set: (q, i) => canon(A.scenarioSet(q, i)), data: ['n'], keys: Object.keys(o), cur: st.sv });
+      if (m == null || !s.variants.some((_, i) => A.scenarioSet(s, i).task === st.task)) { st.scn = null; st.sv = -1; runs = {}; stopCompare(); } else st.sv = m;
+      if (tr && tr._tag == null && st.sv >= 0 && tr.m.steps() === 0) tr._tag = st.sv;
+    }
+    // train every version from the same start and draw the curves together, in small pieces so the page stays alive
+    function compareAll() {
+      const s = curS(); if (!s || cmpT) return;
+      runner.stop(); if (st.sv < 0) applyScen(s.key, 0);
+      runs = {}; scBar.busy('Training…');
+      let i = 0, T = null;
+      const go = () => {
+        if (!T) T = A.fromLink(Object.assign({}, A.scenarioSet(s, i), { seed: st.seed }));
+        const t0 = performance.now();
+        while (T.m.steps() < s.E && performance.now() - t0 < 24) { T.step(); if (T.m.steps() % REC === 0) T.record(); }
+        if (T.m.steps() >= s.E) {
+          T._tag = i; T._passed = true; runs[i] = T;
+          if (i === st.sv) { const pin = insp.pinned; rebuild(true, T); if (pin) insp.pin(pin); } else { paintScen(); draw(); }
+          T = null; i++;
+        }
+        if (i < s.variants.length) cmpT = setTimeout(go, 0); else { cmpT = 1; stopCompare(); }
+      };
+      cmpT = setTimeout(go, 30);
+    }
+
     /* ---------- model ---------- */
-    function rebuild(keepInput) {
+    // the settings as link parameters that A.fromLink understands
+    const link = () => ({ task: st.task, n: st.T, L: st.L, H: st.H, d: st.d, mlp: st.mlp, pos: st.pos, mask: st.causal ? '1' : '0', sc: st.raw ? '0' : '', lr: st.lr, seed: st.seed });
+    // run: a training run made before with these settings (a version of a scenario); without it training starts again
+    function rebuild(keepInput, run) {
       runner.stop();
       if (!keepInput || !validInput(x)) { if (!validInput(x)) newInput(); }
-      tr = A.Trainer({ task: st.task, T: st.T, d: st.d, H: st.H, L: st.L, mlp: st.mlp, pos: st.pos, causal: st.causal }, { seed: st.seed, lr: st.lr, batch: 32, nEval: 100 });
+      tr = run || A.fromLink(link());
       patCache = null; shortCache = null; nsCache = null; sdCache = null; editPos = Math.min(editPos, st.T - 1);
       stopStory(); st.rev = -1; st.guess = null; clampFocus(); buildFocus();
       compute();
@@ -161,32 +250,34 @@
       const t = tk(), c = tr.m.cfg;
       taskNote.innerHTML = `${esc(t.desc)} ${c.causal ? '<b>Causal mask on.</b>' : '<b>Bidirectional</b> (every position sees every other).'}`;
       modelNote.innerHTML = `${c.L} block${c.L > 1 ? 's' : ''} × ${c.H} head${c.H > 1 ? 's' : ''}, d<sub>k</sub> = ${c.dk} per head, MLP width ${c.F}: ${tr.m.nParams().toLocaleString()} trainable weights. Changing the model starts training again.`;
+      chkNs.input.disabled = st.raw;
       syncInput(); save(); changed(true);
     }
     function save() {
       const m = mixOn();
-      api.save({ task: st.task, n: st.T, L: st.L, H: st.H, d: st.d, mlp: st.mlp, pos: st.pos, mask: st.causal === tk().causal ? '' : st.causal ? '1' : '0', lr: st.lr, seed: st.seed === 1 ? '' : st.seed, view: st.view, ns: st.noScale ? '1' : '', x: x.join(''),
+      matchScen(); paintScen();
+      api.save({ sn: st.scn || '', sv: st.scn && st.sv >= 0 ? curS().variants[st.sv].key : '', sc: st.raw ? '0' : '', na: st.noAtt ? '1' : '', task: st.task, n: st.T, L: st.L, H: st.H, d: st.d, mlp: st.mlp, pos: st.pos, mask: st.causal === tk().causal ? '' : st.causal ? '1' : '0', lr: st.lr, seed: st.seed === 1 ? '' : st.seed, view: st.view, ns: st.noScale ? '1' : '', x: x.join(''),
         mx: m ? st.mix : '', qi: m ? st.qi : '', fl: m && st.fl ? st.fl : '', fh: m && st.fh ? st.fh : '', rv: m && st.mix === 'showdown' ? st.rv : '', tau: m && st.mix === 'showdown' && st.rv === 'temp' ? st.tau : '' });
     }
     function compute() {
-      cur.f = tr.m.forward(x, { noScale: ns() });
-      cur.f1 = ns() ? tr.m.forward(x) : cur.f;
+      cur.f = tr.m.forward(x, { noScale: ns() || undefined, noAtt: na() });
+      cur.f1 = ns() ? tr.m.forward(x, { noAtt: na() }) : cur.f;
     }
     // short pattern names under each heat-map title, refreshed at the evaluation cadence
-    const SHORT = { self: 'own position', mirror: 'mirrored position', prev: 'previous position', first: 'first position', back: 'looks back', same: 'same token', source: 'answer token' };
+    const SHORT = { self: 'own position', mirror: 'mirrored position', prev: 'previous position', next: 'next position', first: 'first position', back: 'looks back', same: 'same token', source: 'answer token' };
     let shortCache = null;
     function shortLabel(l, h) {
       const key = tr.hist[tr.hist.length - 1].s + (ns() ? 'u' : 's');
-      if (!shortCache || shortCache.key !== key) shortCache = { key, p: A.headPatterns(tr.m, tr.evalSet.slice(0, 30), { noScale: ns() }) };
+      if (!shortCache || shortCache.key !== key) shortCache = { key, p: A.headPatterns(tr.m, tr.evalSet.slice(0, 30), { noScale: ns() || undefined }) };
       const r = shortCache.p[l][h];
       return r.uniformity > 0.85 ? 'spread evenly' : r.bestScore >= 0.45 ? SHORT[r.best] : 'mixed';
     }
     let nsCache = null;
-    // accuracy with and without the scaling, both at the current step
-    function evalBoth() { const key = tr.m.steps(); if (!nsCache || nsCache.key !== key) nsCache = { key, acc: tr.m.evaluate(tr.evalSet).acc, accNS: tr.m.evaluate(tr.evalSet, { noScale: true }).acc }; return nsCache; }
+    // accuracy with and without the scaling, both at the current step (whichever way the model was trained)
+    function evalBoth() { const key = tr.m.steps(); if (!nsCache || nsCache.key !== key) nsCache = { key, acc: tr.m.evaluate(tr.evalSet, { noScale: false }).acc, accNS: tr.m.evaluate(tr.evalSet, { noScale: true }).acc }; return nsCache; }
     function patterns() {
       const key = tr.m.steps() + (ns() ? 'u' : 's');
-      if (!patCache || patCache.key !== key) patCache = { key, p: A.headPatterns(tr.m, tr.evalSet.slice(0, NPAT), { noScale: ns() }) };
+      if (!patCache || patCache.key !== key) patCache = { key, p: A.headPatterns(tr.m, tr.evalSet.slice(0, NPAT), { noScale: ns() || undefined }) };
       return patCache.p;
     }
     // after any change of weights, input or view options: recompute, redraw, and (throttled while training) re-explain
@@ -254,7 +345,7 @@
       const nar = w < 520, lw = nar ? 34 : 78, gx = lw + 6, colW = (w - gx - 6) / n, editing = editPos >= 0;
       const hIdx = 13, yIn = hIdx + 4, hIn = Math.max(22, Math.min(34, h * 0.21)), hPal = editing ? Math.max(18, Math.min(24, h * 0.15)) : 0, hTgt = 15;
       const yPred = yIn + hIn + 6, hPred = Math.max(24, h - yPred - hTgt - hPal - (editing ? 10 : 4)), yTgt = yPred + hPred + 1, yPal = yTgt + hTgt + 5;
-      const lab = (s, yy) => PG.text(ctx, s, 4, yy, { C, size: nar ? 10.5 : 11.5, color: C.ink2 });
+      const lab = (s, yy) => PG.text(ctx, s, 4, yy, { C, size: nar ? 11 : 11.5, color: C.ink2 });
       lab(nar ? 'pos' : 'position', hIdx / 2 + 2); lab(nar ? 'in' : 'input', yIn + hIn / 2); lab(nar ? 'pred' : 'prediction', yPred + 10); lab(nar ? 'tgt' : 'target', yTgt + hTgt / 2);
       let right = 0, scored = 0;
       for (let i = 0; i < n; i++) {
@@ -262,7 +353,7 @@
         if (sc) { scored++; if (ok) right++; }
         const colHi = fo.pred === i || fo.tok === i;
         if (colHi) { ctx.fillStyle = PG.rgba(C.purple, 0.08); ctx.fillRect(x0 + 1, 0, colW - 2, h); }
-        PG.text(ctx, String(i), cx, hIdx / 2 + 2, { C, size: 10.5, align: 'center', color: C.ink2 });
+        PG.text(ctx, String(i), cx, hIdx / 2 + 2, { C, size: 11, align: 'center', color: C.ink2 });
         // input chip
         let stroke = C.line, lwid = 1, dash = [];
         if (fo.cell && fo.cell.i === i) { stroke = headCol(C, fo.cell.h); lwid = 2.6; }
@@ -275,7 +366,7 @@
         // prediction: label, probability and a bar per output class
         const col = !sc ? C.ink2 : ok ? C.green : C.rose;
         PG.text(ctx, outL[k], cx - 2, yPred + 9, { C, mono: true, bold: true, size: 14, align: 'right', color: col });
-        PG.text(ctx, pct(p[k]), cx + 2, yPred + 9, { C, size: 10.5, color: C.ink2 });
+        PG.text(ctx, pct(p[k]), cx + 2, yPred + 9, { C, size: 11, color: C.ink2 });
         const bx = x0 + 5, bw = (colW - 10) / p.length, by = yPred + 20, bh = hPred - 22;
         ctx.fillStyle = C.sunk; ctx.fillRect(bx, by, colW - 10, bh);
         p.forEach((q, cc) => {
@@ -284,9 +375,9 @@
           if (cc === y[i]) { ctx.strokeStyle = C.ink; ctx.lineWidth = 1; ctx.strokeRect(bx + cc * bw + 0.5, by, Math.max(1, bw - 1), bh); }
         });
         hits.seq.push({ x: x0 + 2, y: yPred, w: colW - 4, h: hPred, sel: { kind: 'pred', id: 'p' + i, i } });
-        PG.text(ctx, sc ? outL[y[i]] : '–', cx, yTgt + hTgt / 2, { C, mono: true, bold: true, size: 12, align: 'center', color: sc ? (ok ? C.green : C.rose) : C.ink2 });
+        PG.text(ctx, sc ? `${outL[y[i]]} ${ok ? '✓' : '✗'}` : '–', cx, yTgt + hTgt / 2, { C, mono: true, bold: true, size: 12, align: 'center', color: sc ? (ok ? C.green : C.rose) : C.ink2 });
       }
-      if (scored) PG.text(ctx, nar ? `${right}/${scored}` : `${right} of ${scored} right`, nar ? 4 : 6, yPred + 27, { C, size: 10.5, bold: true, color: right === scored ? C.green : C.ink2 });
+      if (scored) PG.text(ctx, nar ? `${right}/${scored}` : `${right} of ${scored} right`, nar ? 4 : 6, yPred + 27, { C, size: 11, bold: true, color: right === scored ? C.green : C.ink2 });
       // the selected cell as an arc from key j to query i (information flows from j into i)
       if (fo.cell && fo.cell.j !== fo.cell.i && !(cur.f.causal && fo.cell.j > fo.cell.i)) {
         const a = cur.f.layers[fo.cell.l].att[fo.cell.h][fo.cell.i * n + fo.cell.j];
@@ -319,7 +410,7 @@
       // narrow screens: one head at a time (tabs on top), so the query and key labels stay readable
       const one = Hc > 1 && (w - 8) / Hc - 30 < n * 11;
       if (fo.h >= 0) oneH = Math.min(fo.h, Hc - 1); if (oneH >= Hc) oneH = 0;
-      const heads = one ? [oneH] : [...Array(Hc).keys()], top = (ns() ? 18 : 2) + (one ? 26 : 0);
+      const heads = one ? [oneH] : [...Array(Hc).keys()], top = (ns() || na() ? 18 : 2) + (one ? 26 : 0);
       if (one) {
         let lx = 6; const tw = Math.min(64, (w - 12) / Hc - 4);
         for (let hh = 0; hh < Hc; hh++) {
@@ -339,20 +430,21 @@
         const title = fitText(ctx, C, [`Block ${l + 1} · head ${hh + 1}`, `B${l + 1} · h${hh + 1}`, `h${hh + 1}`], mw, 12, true);
         const isHead = fo.l === l && fo.h === hh && !fo.cell;
         PG.text(ctx, title, ox - 16, oy - 22, { C, size: 12, bold: true, color: col });
-        if (tr.m.steps() > 0) { ctx.font = `700 12px ${C.font}`; const tw = ctx.measureText(title).width, sl = fitText(ctx, C, [shortLabel(l, hh)], mw - tw - 6, 10.5); if (sl) PG.text(ctx, sl, ox - 16 + tw + 6, oy - 22, { C, size: 10.5, color: C.ink2 }); }
+        if (tr.m.steps() > 0) { ctx.font = `700 12px ${C.font}`; const tw = ctx.measureText(title).width, sl = fitText(ctx, C, [shortLabel(l, hh)], mw - tw - 6, 11); if (sl) PG.text(ctx, sl, ox - 16 + tw + 6, oy - 22, { C, size: 11, color: C.ink2 }); }
         hits.att.push({ x: ox - 16, y: oy - 30, w: mw, h: 15, sel: { kind: 'head', id: `${l}.${hh}`, l, h: hh } });
-        for (let j = 0; j < n; j++) PG.text(ctx, inL[x[j]], ox + (j + 0.5) * cs, oy - 7, { C, mono: true, size: Math.min(11, cs * 0.7), align: 'center', color: fo.kj === j && fo.l === l && fo.h === hh ? col : C.ink2 });
+        for (let j = 0; j < n; j++) PG.text(ctx, inL[x[j]], ox + (j + 0.5) * cs, oy - 7, { C, mono: true, bold: true, size: Math.max(11, Math.min(14, cs * 0.45)), align: 'center', color: fo.kj === j && fo.l === l && fo.h === hh ? col : C.ink2 });
         for (let i = 0; i < n; i++) {
-          PG.text(ctx, inL[x[i]], ox - 8, oy + (i + 0.5) * cs, { C, mono: true, size: Math.min(11, cs * 0.7), align: 'center', color: fo.qi === i ? C.ink : C.ink2 });
+          PG.text(ctx, inL[x[i]], ox - 8, oy + (i + 0.5) * cs, { C, mono: true, bold: true, size: Math.max(11, Math.min(14, cs * 0.45)), align: 'center', color: fo.qi === i ? C.ink : C.ink2 });
           for (let j = 0; j < n; j++) {
             const a = A_[i * n + j], cx = ox + j * cs, cy = oy + i * cs;
-            if (f.causal && j > i) hatch(ctx, cx, cy, cs, cs, C);
-            else { ctx.fillStyle = PG.mix(C.surface, col, Math.pow(a, 0.75)); ctx.fillRect(cx, cy, cs, cs); }
-            if (cs >= 24 && !(f.causal && j > i)) PG.text(ctx, String(Math.round(100 * a)), cx + cs / 2, cy + cs / 2 + 0.5, { C, size: Math.min(11, cs * 0.4), align: 'center', color: a > 0.5 ? C.surface : C.ink2 });
+            const gp = cs > 14 ? 1 : 0.5, rr = Math.min(6, cs * 0.18);
+            ctx.beginPath(); ctx.roundRect ? ctx.roundRect(cx + gp, cy + gp, cs - 2 * gp, cs - 2 * gp, rr) : ctx.rect(cx + gp, cy + gp, cs - 2 * gp, cs - 2 * gp);
+            if (f.causal && j > i) { ctx.save(); ctx.clip(); hatch(ctx, cx, cy, cs, cs, C); ctx.restore(); }
+            else { ctx.fillStyle = PG.mix(C.sunk, col, Math.pow(a, 0.75)); ctx.fill(); }
+            if (cs >= 24 && !(f.causal && j > i)) PG.text(ctx, String(Math.round(100 * a)), cx + cs / 2, cy + cs / 2 + 0.5, { C, size: Math.max(11, Math.min(15, cs * 0.32)), align: 'center', color: a > 0.5 ? C.surface : C.ink2 });
             hits.att.push({ x: cx, y: cy, w: cs, h: cs, sel: { kind: 'cell', id: `${l}.${hh}.${i}.${j}`, l, h: hh, i, j } });
           }
         }
-        ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.strokeRect(ox, oy, n * cs, n * cs);
         // linked highlights
         ctx.save();
         if (fo.tok >= 0) { ctx.strokeStyle = PG.rgba(C.ink, 0.6); ctx.lineWidth = 1.4; ctx.setLineDash([3, 2]); ctx.strokeRect(ox, oy + fo.tok * cs, n * cs, cs); ctx.strokeRect(ox + fo.tok * cs, oy, cs, n * cs); }
@@ -364,12 +456,12 @@
         if (isHead) { ctx.setLineDash([]); ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.strokeRect(ox - 2, oy - 2, n * cs + 4, n * cs + 4); }
         ctx.restore();
       });
-      if (foot) PG.text(ctx, fitText(ctx, C, ['Each row is one query: its softmax over the keys (columns). Darker = more attention.' + (st.causal ? ' Hatched: masked.' : ''), 'Row = query, column = key. Darker = more attention.' + (st.causal ? ' Hatched: masked.' : ''), 'Rows: queries. Columns: keys.'], w - 12, 11), w / 2, h - 9, { C, size: 11, align: 'center', color: C.ink2 });
+      if (foot) PG.text(ctx, fitText(ctx, C, ['Each row is one query: its softmax over the keys (columns), in percent. Stronger color = more attention.' + (st.causal ? ' Hatched: masked.' : ''), 'Row = query, column = key. Stronger color = more attention.' + (st.causal ? ' Hatched: masked.' : ''), 'Row = query, column = key, in percent.' + (st.causal ? ' Hatched: masked.' : ''), 'Rows: queries. Columns: keys.'], w - 12, 11), w / 2, h - 9, { C, size: 11, align: 'center', color: C.ink2 });
     }
 
     /* ---------- attention: BertViz-style lines ---------- */
     function drawLines(ctx, w, h, C, fo) {
-      const f = cur.f, n = st.T, Lr = st.L, Hc = st.H, inL = tk().inLabels, top0 = ns() ? 18 : 2;
+      const f = cur.f, n = st.T, Lr = st.L, Hc = st.H, inL = tk().inLabels, top0 = ns() || na() ? 18 : 2;
       // head legend (click to hide or show a head)
       let lx = 8;
       PG.text(ctx, 'heads:', lx, top0 + 10, { C, size: 11.5, color: C.ink2 }); lx += 44;
@@ -385,7 +477,7 @@
       for (let l = 0; l < Lr; l++) {
         const px = 4 + l * pw, xl = px + Math.min(60, pw * 0.16), xr = px + pw - Math.min(60, pw * 0.16), cw = Math.min(30, pw * 0.1), ch = Math.min(22, rowH - 4);
         PG.text(ctx, `Block ${l + 1}`, px + pw / 2, top + 6, { C, size: 12, bold: true, align: 'center', color: C.ink2 });
-        PG.text(ctx, 'query', xl, top + 6, { C, size: 10.5, align: 'center', color: C.ink2 }); PG.text(ctx, 'key', xr, top + 6, { C, size: 10.5, align: 'center', color: C.ink2 });
+        PG.text(ctx, 'query', xl, top + 6, { C, size: 11, align: 'center', color: C.ink2 }); PG.text(ctx, 'key', xr, top + 6, { C, size: 11, align: 'center', color: C.ink2 });
         const yy = i => top + 18 + (i + 0.5) * rowH;
         for (let hh = 0; hh < Hc; hh++) {
           if (hidden.has(hh)) continue;
@@ -407,7 +499,7 @@
           const rl = { x: xl - cw / 2, y: yy(i) - ch / 2, w: cw, h: ch }, rr = { x: xr - cw / 2, y: yy(i) - ch / 2, w: cw, h: ch };
           chip(ctx, rl.x, rl.y, rl.w, rl.h, inL[x[i]], C, { size: 12, stroke: qi === i ? C.ink : C.line, lw: qi === i ? 2 : 1 });
           chip(ctx, rr.x, rr.y, rr.w, rr.h, inL[x[i]], C, { size: 12, fill: PG.rgba(C.slate, 0.12), stroke: fo.kj === i ? C.ink : C.line, lw: fo.kj === i ? 2 : 1 });
-          PG.text(ctx, String(i), rl.x - 5, yy(i), { C, size: 10, align: 'right', color: C.ink2 }); PG.text(ctx, String(i), rr.x + rr.w + 5, yy(i), { C, size: 10, color: C.ink2 });
+          PG.text(ctx, String(i), rl.x - 5, yy(i), { C, size: 11, align: 'right', color: C.ink2 }); PG.text(ctx, String(i), rr.x + rr.w + 5, yy(i), { C, size: 11, color: C.ink2 });
           hits.att.push(Object.assign({ sel: { kind: 'tok', id: 't' + i, i } }, rl), Object.assign({ sel: { kind: 'tok', id: 't' + i, i } }, rr));
         }
       }
@@ -420,34 +512,68 @@
       ctx.fillStyle = C.surface; ctx.fillRect(0, 0, w, h);
       if (st.view === 'lines') drawLines(ctx, w, h, C, fo); else drawHeat(ctx, w, h, C, fo);
       if (ns()) { ctx.fillStyle = PG.rgba(C.rose, 0.14); ctx.fillRect(0, 0, w, 16); PG.text(ctx, fitText(ctx, C, ['Inference without the √d_k scaling: the same trained weights, scores not divided by √d_k', 'Without the √d_k scaling (inference only)', 'No √d_k scaling'], w - 12, 11, true), w / 2, 8.5, { C, size: 11, bold: true, align: 'center', color: C.rose }); }
+      else if (na()) { ctx.fillStyle = PG.rgba(C.rose, 0.14); ctx.fillRect(0, 0, w, 16); PG.text(ctx, fitText(ctx, C, ['Attention switched off: the maps are still computed, but nothing they collect reaches the answer', 'Attention switched off (inference only)', 'Attention off'], w - 12, 11, true), w / 2, 8.5, { C, size: 11, bold: true, align: 'center', color: C.rose }); }
     }
 
     /* ---------- loss and accuracy curves ---------- */
+    // the curves to draw: in a scenario one per version that has trained (its color and name), otherwise this run alone
+    function curveSets(C) {
+      const s = curS();
+      if (!s) return [{ hist: tr.hist, col: null, name: '', cur: true }];
+      const out = [];
+      s.variants.forEach((v, i) => { if (runs[i] && runs[i] !== tr) out.push({ hist: runs[i].hist, col: C[PG.SCN_COL[i]], name: shortName(v) }); });
+      const i = tr._tag;
+      out.push(i != null ? { hist: tr.hist, col: C[PG.SCN_COL[i]], name: shortName(s.variants[i]), cur: true } : { hist: tr.hist, col: C.rose, name: 'Your change', cur: true });
+      return out;
+    }
     function drawCur(C) {
       const c = cvCur; if (!c.visible()) return;
-      const { ctx, w, h } = c.fit(), hist = tr.hist, fo = focus();
-      hits.cur = [];
+      const { ctx, w, h } = c.fit(), hist = tr.hist, fo = focus(), sets = curveSets(C), scn = !!curS(), nar = w < 560;
       ctx.fillStyle = C.surface; ctx.fillRect(0, 0, w, h);
-      const x0 = 40, x1 = w - 40, y0 = 20, y1 = h - 16, chance = Math.log(tr.m.cfg.vout);
-      const sMax = Math.max(100, hist[hist.length - 1].s), lMax = Math.max(chance, ...hist.map(r => r.loss)) * 1.08;
-      const X = s => x0 + (x1 - x0) * s / sMax, YL = v => y1 - (y1 - y0) * Math.min(v, lMax) / lMax, YA = v => y1 - (y1 - y0) * v;
-      ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
-      PG.text(ctx, '0', x0 - 4, y1, { C, size: 10, align: 'right', color: C.ink2 }); PG.text(ctx, F(lMax, 1), x0 - 4, y0 + 4, { C, size: 10, align: 'right', color: C.blue });
-      PG.text(ctx, '100%', x1 + 4, y0 + 4, { C, size: 10, color: C.green }); PG.text(ctx, '0%', x1 + 4, y1, { C, size: 10, color: C.ink2 });
-      PG.text(ctx, `step ${sMax}`, x1, y1 + 9, { C, size: 10, align: 'right', color: C.ink2 });
-      ctx.setLineDash([5, 4]); ctx.strokeStyle = C.slate; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x0, YL(chance)); ctx.lineTo(x1, YL(chance)); ctx.stroke(); ctx.setLineDash([]);
-      const line = (get, Y, col, lw, dash) => { ctx.beginPath(); hist.forEach((r, k) => { const v = get(r); if (!isFinite(v)) return; const px = X(r.s), py = Y(v); k ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }); ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.setLineDash(dash || []); ctx.stroke(); ctx.setLineDash([]); };
-      line(r => r.train, YL, PG.rgba(C.blue, 0.35), 1.2);
-      line(r => r.loss, YL, C.blue, 2.2);
-      line(r => r.acc, YA, C.green, 2.2);
-      line(r => r.seqAcc, YA, C.teal, 1.6, [4, 3]);
-      let leg = [[C.blue, 'loss'], [C.green, 'token accuracy'], [C.teal, 'sequence accuracy'], [C.slate, `chance loss ln ${tr.m.cfg.vout}`]];
-      ctx.font = `600 10.5px ${C.font}`;
-      if (leg.reduce((s2, [, t]) => s2 + 26 + ctx.measureText(t).width, 0) > w - x0 - 4) leg = [[C.blue, 'loss'], [C.green, 'tokens'], [C.teal, 'sequences'], [C.slate, 'chance']];
-      let lx = x0;
-      leg.forEach(([col, t]) => { ctx.fillStyle = col; ctx.fillRect(lx, 6, 12, 3); PG.text(ctx, t, lx + 16, 8, { C, size: 10.5, color: C.ink2 }); ctx.font = `600 10.5px ${C.font}`; lx += 26 + ctx.measureText(t).width; });
-      if (fo.curve >= 0 && hist[fo.curve]) { const px = X(hist[fo.curve].s); ctx.strokeStyle = C.purple; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(px, y0); ctx.lineTo(px, y1); ctx.stroke(); }
-      hits.cur = { x0, x1, X, sMax };
+      const chance = Math.log(tr.m.cfg.vout), all = sets.flatMap(q => q.hist);
+      const sMax = Math.max(scn ? curS().E : 100, ...sets.map(q => q.hist[q.hist.length - 1].s)), lMax = Math.max(chance, ...all.map(r => r.loss)) * 1.06;
+      // on a phone the names stand in one row on top; otherwise each curve carries its name at its end
+      const named = scn ? sets.map(q => [q.col, q.name]) : [[C.blue, 'loss'], [C.green, 'single answers'], [C.teal, 'whole sequences']];
+      const top = nar ? 42 : 24, y0 = top, y1 = h - 32, gap = nar ? 34 : 44, x0 = 36, lab = nar ? 6 : 112;
+      const pw = (w - x0 - gap - 2 * lab) / 2, panels = [{ x0, x1: x0 + pw }, { x0: x0 + pw + lab + gap, x1: x0 + 2 * pw + lab + gap }];
+      if (nar) { let lx = 6; named.forEach(([col, t]) => { ctx.fillStyle = col; ctx.fillRect(lx, 9, 13, 4); PG.text(ctx, t, lx + 17, 11.5, { C, size: 11, color: C.ink }); ctx.font = `600 11px ${C.font}`; lx += 27 + ctx.measureText(t).width; }); }
+      const lStep = [0.25, 0.5, 1, 2, 5].find(v => lMax / v <= 4.6) || 10, lt = []; for (let v = 0; v <= lMax; v += lStep) lt.push(v);
+      const xStep = [25, 50, 100, 200, 500, 1000, 2000].find(v => sMax / v <= (nar ? 2.5 : 4.5)) || 2000;
+      const YL = v => y1 - (y1 - y0) * Math.min(v, lMax) / lMax, YA = v => y1 - (y1 - y0) * v;
+      panels.forEach((p, k) => {
+        const X = (p.X = s => p.x0 + (p.x1 - p.x0) * s / sMax), Y = k ? YA : YL, ends = [];
+        PG.text(ctx, k ? (nar ? 'Answers right' : 'Answers right on new sequences') : (nar ? 'Loss' : 'Loss on new sequences'), p.x0 - (k ? 30 : 28), top - 13, { C, size: 12, bold: true });
+        (k ? [0, 0.25, 0.5, 0.75, 1] : lt).forEach(v => {
+          ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(p.x0, Y(v)); ctx.lineTo(p.x1, Y(v)); ctx.stroke();
+          if (!k || v * 2 % 1 === 0) PG.text(ctx, k ? 100 * v + '%' : String(+v.toFixed(2)), p.x0 - 4, Y(v), { C, size: 11, align: 'right', color: C.ink2 });
+        });
+        for (let s = 0; s <= sMax; s += xStep) { ctx.beginPath(); ctx.moveTo(X(s), y1); ctx.lineTo(X(s), y1 + 4); ctx.stroke(); PG.text(ctx, String(s), X(s), y1 + 11, { C, size: 11, align: 'center', color: C.ink2 }); }
+        PG.text(ctx, 'training step', (p.x0 + p.x1) / 2, y1 + 24, { C, size: 11, align: 'center', color: C.ink2 });
+        if (!k) {
+          ctx.setLineDash([5, 4]); ctx.strokeStyle = C.slate; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(p.x0, Y(chance)); ctx.lineTo(p.x1, Y(chance)); ctx.stroke(); ctx.setLineDash([]);
+          if (!nar) ends.push([Y(chance), C.ink2, `guessing: ln ${tr.m.cfg.vout}`, 0]);
+        }
+        const line = (q, get, col, lw, dash, name) => {
+          const ls = q.filter(r => isFinite(get(r))); if (!ls.length) return;
+          ctx.beginPath(); ls.forEach((r, i) => (i ? ctx.lineTo(X(r.s), Y(get(r))) : ctx.moveTo(X(r.s), Y(get(r)))));
+          ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.lineJoin = 'round'; ctx.setLineDash(dash || []); ctx.stroke(); ctx.setLineDash([]);
+          const e = ls[ls.length - 1]; ctx.beginPath(); ctx.arc(X(e.s), Y(get(e)), lw > 2 ? 3.6 : 2.6, 0, 7); ctx.fillStyle = col; ctx.fill();
+          if (!nar && name) ends.push([Y(get(e)), col, name, X(e.s)]);
+        };
+        if (scn) sets.forEach(q => line(q.hist, r => (k ? r.acc : r.loss), q.col, q.cur ? 3 : 1.9, null, q.name));
+        else if (k) { line(hist, r => r.seqAcc, C.teal, 1.8, [4, 3], 'whole sequences'); line(hist, r => r.acc, C.green, 2.8, null, 'single answers'); }
+        else { line(hist, r => r.train, PG.rgba(C.blue, 0.35), 1.2, null, ''); line(hist, r => r.loss, C.blue, 2.8, null, 'loss'); }
+        // names beside the plot, pushed apart where the curves end close together
+        ends.sort((a, b) => a[0] - b[0]); const ys = ends.map(e => e[0]);
+        for (let i = 1; i < ys.length; i++) ys[i] = Math.max(ys[i], ys[i - 1] + 14);
+        for (let i = ys.length - 1, lim = y1 + 4; i >= 0; i--) { ys[i] = Math.min(ys[i], lim); lim = ys[i] - 14; }
+        ends.forEach((e, i) => { ctx.strokeStyle = PG.rgba(e[1], 0.6); ctx.lineWidth = 1; if (Math.abs(ys[i] - e[0]) > 2) { ctx.beginPath(); ctx.moveTo(p.x1 + 1, e[0]); ctx.lineTo(p.x1 + 8, ys[i]); ctx.stroke(); } PG.text(ctx, fitText(ctx, C, [e[2], e[2].split(' ').slice(0, 2).join(' '), e[2].split(' ')[0]], lab - 14, 11.5, true), p.x1 + 10, ys[i], { C, size: 11.5, bold: true, color: e[1] }); });
+        if (fo.curve >= 0 && hist[fo.curve]) {
+          const r = hist[fo.curve], px = X(r.s), py = Y(k ? r.acc : r.loss); ctx.strokeStyle = C.ink; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(px, y0); ctx.lineTo(px, y1); ctx.stroke();
+          PG.text(ctx, k ? (100 * r.acc).toFixed(1) + '%' : F(r.loss, 2), px + (px > (p.x0 + p.x1) / 2 ? -6 : 6), Math.max(y0 + 8, Math.min(y1 - 8, py - 12)), { C, size: 12, bold: true, halo: true, align: px > (p.x0 + p.x1) / 2 ? 'right' : 'left' });
+        }
+      });
+      hits.cur = panels;
     }
     function draw() { if (!tr) return; const C = PG.col(); drawSeq(C); drawAtt(C); drawCur(C); }
     let dsoon = 0;
@@ -501,7 +627,7 @@
       const c0 = s && s.kind === 'cell' ? s : { l: 0, h: h0, i: 0, j: 0 }, i = (c0.i + d[0] + n) % n, j = (c0.j + d[1] + n) % n;
       insp.pin({ kind: 'cell', id: `${c0.l}.${c0.h}.${i}.${j}`, l: c0.l, h: c0.h, i, j }); draw();
     });
-    const curSel = p => { const g = hits.cur; if (!g || !g.X || p.x < g.x0 - 4 || p.x > g.x1 + 4) return null; let b = 0, bd = Infinity; tr.hist.forEach((r, k) => { const dd = Math.abs(g.X(r.s) - p.x); if (dd < bd) { bd = dd; b = k; } }); return { kind: 'curve', id: 's' + tr.hist[b].s, k: b }; };
+    const curSel = p => { const g = hits.cur.find(q => q.X && p.x >= q.x0 - 4 && p.x <= q.x1 + 4); if (!g) return null; let b = 0, bd = Infinity; tr.hist.forEach((r, k) => { const dd = Math.abs(g.X(r.s) - p.x); if (dd < bd) { bd = dd; b = k; } }); return { kind: 'curve', id: 's' + tr.hist[b].s, k: b }; };
     const offCur = PG.pointer(cvCur.el, {
       click: p => { const s = curSel(p); if (s) { insp.toggle(s); draw(); } },
       hover: p => { insp.hover(curSel(p)); drawSoon(); },
@@ -536,7 +662,7 @@
       if (st.L > 1) PG.ui.seg(gFocus, { label: 'Block', value: String(st.fl), options: [...Array(st.L).keys()].map(l => [String(l), String(l + 1)]), onChange: v => setFocus(+v, st.fh) });
       if (st.H > 1) PG.ui.seg(gFocus, { label: 'Head', value: String(st.fh), options: [...Array(st.H).keys()].map(h => [String(h), String(h + 1)]), onChange: v => setFocus(st.fl, +v) });
       if (st.mix === 'showdown') {
-        PG.ui.seg(gFocus, { label: 'Rival B (inference only)', value: st.rv, options: RIVALS.filter(r => r[0] !== 'head' || st.H * st.L > 1), onChange: v => { st.rv = v; sdCache = null; buildFocus(); save(); insp.pin(null); renderMix(); draw(); } });
+        PG.ui.seg(gFocus, { label: 'Rival B (inference only)', value: st.rv, options: RIVALS.filter(r => r[0] !== 'head' || st.H * st.L > 1).map(r => (r[0] === 'noscale' && st.raw ? ['noscale', 'With √d_k', 'B: the same weights, scores divided by √d_k'] : r)), onChange: v => { st.rv = v; sdCache = null; buildFocus(); save(); insp.pin(null); renderMix(); draw(); } });
         if (st.rv === 'temp') PG.ui.slider(gFocus, { label: 'Temperature τ of B', min: -20, max: 20, step: 1, value: st.tau, map: v => +Math.pow(2, v / 10).toFixed(2), unmap: v => Math.round(10 * Math.log2(v)), fmt: v => v.toFixed(2), onInput: v => { st.tau = v; sdCache = null; save(); renderMix(); insp.refresh(); } });
       }
       PG.ui.note(gFocus, 'Click a token in the strip to make it the query' + (st.mix === 'guess' ? '' : ' (click it again to edit it)') + '. The arrow keys move the query when the strip has the focus.');
@@ -620,7 +746,7 @@
       let s = N('x', 6, 6, 156, 34, 'slate', `query: position ${e.i} · ${inL[e.token]}`, `x̃ = LN₁(x), ‖x̃‖ ${F(norm(e.xln), 2)}`);
       s += D.edge(162, 23, 186, 23, true);
       s += N('q', 186, 6, 112, 34, 'gold', `q${sub(e.i)} = x̃ W_Q`, `‖q‖ ${F(e.qNorm, 2)}`);
-      s += `<g${fade(3)}>` + D.lab(308, 19, `every key: s = q·k ÷ ${sc}`, 's', 'start') + D.lab(308, 33, e.causal ? `causal mask: keys after ${e.i} get −∞` : 'no mask: every key counts', 's', 'start') + '</g>';
+      s += `<g${fade(3)}>` + D.lab(308, 19, e.scale === 1 ? 'every key: s = q·k, not divided' : `every key: s = q·k ÷ ${sc}`, 's', 'start') + D.lab(308, 33, e.causal ? `causal mask: keys after ${e.i} get −∞` : 'no mask: every key counts', 's', 'start') + '</g>';
       // (header labels are set in capitals, so no Greek letters there: a capital α looks like A)
       s += D.lab(37, 60, 'keys', 'h') + D.lab(129, 60, 'key vectors', 'h') + D.lab(242, 60, 'scores', 'h') + D.lab(352, 60, 'softmax', 'h') + D.lab(455, 60, 'weighted values', 'h') + D.lab(598, 60, 'output', 'h');
       const lastY = y0 + (n - 1) * RH + 14, mid = y0 + (n * RH - 6) / 2;
@@ -663,7 +789,7 @@
           else if (masked) st2 = `fill:url(#${o.pid})`;
           else { st2 = mixFill(o.c, Math.pow(a, 0.75)); txt = cs >= 18 ? String(Math.round(100 * a)) : ''; }
           const inv = !masked && !(isQ && o.row) && a > 0.5;
-          const cell = `<rect x="${cx}" y="${cy}" width="${cs}" height="${cs}" style="${st2};stroke:var(--surface);stroke-width:.6"/>` + (txt ? `<text class="at-cellt${inv ? ' inv' : ''}" x="${cx + cs / 2}" y="${cy + cs / 2 + 3}" text-anchor="middle">${txt}</text>` : '');
+          const cell = `<rect x="${cx}" y="${cy}" width="${cs}" height="${cs}" rx="${Math.min(4, cs * 0.18).toFixed(1)}" style="${st2};stroke:var(--surface);stroke-width:1.4"/>` + (txt ? `<text class="at-cellt${inv ? ' inv' : ''}" x="${cx + cs / 2}" y="${cy + cs / 2 + 3}" text-anchor="middle">${txt}</text>` : '');
           s += isQ && o.rowIds ? `<g class="at-hit" data-id="m${j}">${cell}</g>` : cell;
         }
         s += '</g>';
@@ -731,7 +857,7 @@
       const cfg = tr.m.cfg, rv = st.rv;
       let opts = null, lB = st.fl, hB = st.fh, nameB, shortB;
       // nameB: HTML for sentences; shortB: plain text for the SVG titles
-      if (rv === 'noscale') { opts = { noScale: true }; nameB = 'B does not divide the scores by √d<sub>k</sub>'; shortB = 'B · no √d_k'; }
+      if (rv === 'noscale') { opts = { noScale: !cfg.noScale }; nameB = cfg.noScale ? 'B divides the scores by √d<sub>k</sub>' : 'B does not divide the scores by √d<sub>k</sub>'; shortB = cfg.noScale ? 'B · with √d_k' : 'B · no √d_k'; }
       else if (rv === 'mask') { opts = { causal: !cfg.causal }; nameB = cfg.causal ? 'B removes the causal mask' : 'B adds a causal mask'; shortB = cfg.causal ? 'B · no mask' : 'B · causal mask'; }
       else if (rv === 'temp') { opts = { temp: st.tau }; nameB = `B divides every score by a temperature τ = ${st.tau.toFixed(2)}`; shortB = `B · τ = ${st.tau.toFixed(2)}`; }
       else { if (st.H > 1) hB = (st.fh + 1) % st.H; else lB = (st.fl + 1) % st.L; nameB = `B is block ${lB + 1}, head ${hB + 1} of the same model`; shortB = `B · block ${lB + 1} head ${hB + 1}`; }
@@ -784,6 +910,7 @@
     // the mechanism behind each rival, in words only (the numbers are in the verdict box, so this text never changes length)
     function sdWhy(d) {
       const dk = d.eA.dk;
+      if (st.rv === 'noscale' && tr.m.cfg.noScale) return `This model was trained without the division, and B divides the scores by √d<sub>k</sub> = √${dk}. In block 1 every score is exactly √${dk} times smaller (in block 2 the inputs change as well). Smaller gaps between scores make the softmax flatter: the entropy of the row (how spread out the weights are) rises.`;
       if (st.rv === 'noscale') return `B uses the same weights but does not divide the scores by √d<sub>k</sub> = √${dk}. In block 1 every score is exactly √${dk} times larger (in block 2 the inputs change as well). Bigger gaps between scores make the softmax sharper: the entropy of the row (how spread out the weights are) drops.`;
       if (st.rv === 'mask') return tr.m.cfg.causal ? 'B removes the causal mask, so a query also sees the later positions. A gives them 0%. The model never saw the future in training, so whatever B gives them is untested.' : 'B adds a causal mask: the keys after the query get −∞, and B shares their weight out among the earlier keys so the weights still add to 1. A task that needs the future, such as Reverse, breaks.';
       if (st.rv === 'temp') return 'B divides every score by a temperature τ (set it under the rival). A temperature above 1 flattens the softmax (entropy up); one below 1 sharpens it (entropy down). In block 1 the order of the keys stays the same, because every score is divided by the same number.';
@@ -907,6 +1034,7 @@
       if (k === 0) { const Y = cur.f.layers[e.l].ln1.Y, d = cur.f.d; c = { title: 'Every position\'s vector is layer-normed first', body: `<p>${e.l ? 'In block 2 each vector is the residual stream after block 1.' : 'In block 1 each vector is the token embedding plus the position vector.'} Layer norm (LN) gives each one mean 0 and variance 1, then a learned gain and bias. Queries, keys and values are all made from these vectors x̃.</p>`, tex: R`\tilde{\mathbf x}_j=\mathrm{LN}_1(\mathbf x_j),\quad j=0,\dots,${e.n - 1}`, rows: e.keys.map(kk => [`position ${kk.j} (${esc(inL[kk.token])})`, `‖x̃‖ = ${F(norm(rowOf(Y, kk.j, d)), 3)}`]) }; }
       else if (k === 1) c = qCard(e);
       else if (k === 2) c = { title: 'Every position gets a key and a value', body: `<p>Two more matrices of this head turn every x̃ into a key k (what the position offers to be found by) and a value v (what it hands over if a query picks it). Each has d<sub>k</sub> = ${dk} numbers.</p>`, tex: R`\mathbf k_j=\tilde{\mathbf x}_jW_K^{(${e.h + 1})},\quad \mathbf v_j=\tilde{\mathbf x}_jW_V^{(${e.h + 1})}`, rows: keyRows(kk => `‖k‖ ${F(kk.kNorm, 3)}, ‖v‖ ${F(kk.vNorm, 3)}`) };
+      else if (k === 3 && e.scale === 1) c = { title: `Query ${i} meets every key`, body: `<p>Each score is a dot product: large when q and k point the same way. This model was trained without the division by √d<sub>k</sub> = √${dk} = ${F(Math.sqrt(dk), 2)}, so the scores go into the softmax as they are.</p>`, tex: R`s_{${i},j}=\mathbf q_{${i}}\cdot\mathbf k_j`, rows: keyRows(kk => (kk.masked ? `q·k = ${F(kk.dot, 3)} (masked next)` : `s = q·k = ${F(kk.score, 3)}`)) };
       else if (k === 3) c = { title: `Query ${i} meets every key`, body: `<p>Each score is a dot product: large when q and k point the same way. Dividing by √d<sub>k</sub> = √${dk} = ${F(Math.sqrt(dk), 2)} keeps the scores in a range where the softmax does not saturate.</p>`, tex: R`s_{${i},j}=\frac{\mathbf q_{${i}}\cdot\mathbf k_j}{\sqrt{${dk}}}`, rows: keyRows(kk => (kk.masked ? `q·k = ${F(kk.dot, 3)} (masked next)` : `q·k = ${F(kk.dot, 3)} → s = ${F(kk.score, 3)}`)) };
       else if (k === 4) c = e.causal ? { title: `Keys after position ${i} are masked`, body: `<p>A decoder may not look ahead, so the scores of the ${e.n - 1 - i} later key${e.n - 1 - i === 1 ? '' : 's'} become −∞. After the softmax their weights are exactly 0.</p>`, tex: R`s_{${i},j}\leftarrow s_{${i},j}+M_{${i},j},\quad M_{${i},j}=\begin{cases}0&j\le ${i}\\-\infty&j>${i}\end{cases}`, rows: keyRows(kk => (kk.masked ? 'masked: −∞' : 'kept')) }
         : { title: 'No mask in this model', body: '<p>This model reads the whole sequence at once (bidirectional), so M = 0 and every key keeps its score. Tick "Causal mask" under Model to train a decoder-style model.</p>', tex: R`M_{${i},j}=0\ \text{ for every } j` };
@@ -979,7 +1107,7 @@
         rows.forEach(r => { const g = r[3] || r[0]; mx[g] = Math.max(mx[g] || 1e-9, ...r[1].map(Math.abs)); });
         rows.forEach(([lab, v, col, g], k) => {
           const y0 = k * rh, mid = y0 + rh / 2, bw = (w - lw - 6) / v.length, s = (rh / 2 - 2) / mx[g || lab];
-          PG.text(ctx, lab, 4, mid, { C, size: 10.5, color: C.ink2 });
+          PG.text(ctx, lab, 4, mid, { C, size: 11, color: C.ink2 });
           ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(lw, mid); ctx.lineTo(w - 4, mid); ctx.stroke();
           ctx.fillStyle = col;
           v.forEach((t, q) => { const hh = t * s; ctx.fillRect(lw + q * bw + 0.5, hh > 0 ? mid - hh : mid, Math.max(1, bw - 1), Math.abs(hh)); });
@@ -1013,13 +1141,13 @@
         title: `Position ${i} gives ${pct(e.alpha)} of its attention to position ${j}`,
         body: `<p>Query: position ${i} (token ${esc(tokL(i))}). Key: position ${j} (token ${esc(tokL(j))}). Each head has d<sub>k</sub> = ${e.dk} numbers per query, key and value.</p>`,
         tex: [
-          ns() ? R`s_{${i},${j}}=\mathbf q_{${i}}\cdot\mathbf k_{${j}}=${n3(e.dot)}\quad(\text{not divided by }\sqrt{${e.dk}})` : R`s_{${i},${j}}=\frac{\mathbf q_{${i}}\cdot\mathbf k_{${j}}}{\sqrt{d_k}}=\frac{${n3(e.dot)}}{\sqrt{${e.dk}}}=${n3(e.scaled)}`,
+          f.noScale ? R`s_{${i},${j}}=\mathbf q_{${i}}\cdot\mathbf k_{${j}}=${n3(e.dot)}\quad(\text{not divided by }\sqrt{${e.dk}})` : R`s_{${i},${j}}=\frac{\mathbf q_{${i}}\cdot\mathbf k_{${j}}}{\sqrt{d_k}}=\frac{${n3(e.dot)}}{\sqrt{${e.dk}}}=${n3(e.scaled)}`,
           R`\alpha_{${i},${j}}=\frac{e^{s_{${i},${j}}}}{\sum_{j'}e^{s_{${i},j'}}}=\frac{${n3(Math.exp(e.scaled))}}{${n3(Z)}}=${n3(e.alpha)}`,
           R`\mathbf o_{${i}}=\sum_{j'}\alpha_{${i},j'}\mathbf v_{j'},\quad \lVert\alpha_{${i},${j}}\mathbf v_{${j}}\rVert=${n3(norm(e.contrib))},\ \lVert\mathbf o_{${i}}\rVert=${n3(norm(e.out))}`
         ],
         steps: [
           `The query \\(\\mathbf q_{${i}}\\) (what position ${i} is looking for) meets the key \\(\\mathbf k_{${j}}\\) (what position ${j} offers). Their dot product adds up the products in the third row of bars: ${F(e.dot, 3)}.`,
-          ns() ? `Without the division by \\(\\sqrt{${e.dk}}\\) = ${F(Math.sqrt(e.dk), 2)} every score in the row is ${F(Math.sqrt(e.dk), 2)} times larger, so the softmax is sharper than the one the model was trained with.` : `Dividing by \\(\\sqrt{${e.dk}}\\) = ${F(Math.sqrt(e.dk), 2)} keeps the scores of a ${e.dk}-number dot product in a range where the softmax does not saturate.`,
+          tr.m.cfg.noScale ? `This model is trained without the division by \\(\\sqrt{${e.dk}}\\) = ${F(Math.sqrt(e.dk), 2)}, so the score goes into the softmax as it is. Large gaps between scores give a sharp softmax.` : ns() ? `Without the division by \\(\\sqrt{${e.dk}}\\) = ${F(Math.sqrt(e.dk), 2)} every score in the row is ${F(Math.sqrt(e.dk), 2)} times larger, so the softmax is sharper than the one the model was trained with.` : `Dividing by \\(\\sqrt{${e.dk}}\\) = ${F(Math.sqrt(e.dk), 2)} keeps the scores of a ${e.dk}-number dot product in a range where the softmax does not saturate.`,
           `The softmax over the whole row (the table) makes the weights positive and adds them to 1. Key ${j} ranks ${rank} of ${f.causal ? i + 1 : n}.`,
           `The head's output for position ${i} is the weighted average of the value vectors; key ${j} brings \\(\\alpha_{${i},${j}}\\mathbf v_{${j}}\\) (fifth row of bars), about ${pct(Math.min(1, contribShare))} of the total weighted length.`
         ],
@@ -1069,8 +1197,8 @@
         rows: top.map(([p, c]) => [`${outL[c]}${c === y ? ' (target)' : ''}`, `<span class="at-bar" style="--c:${c === k ? (sc && k !== y ? C.rose : C.green) : C.slate};width:${(p * 6).toFixed(2)}em"></span>${p.toFixed(3)}`]).concat(looks),
         mini: (ctx, w, h) => {
           const n = e.probs.length, bw = (w - 20) / n;
-          e.probs.forEach((p, c) => { const hh = (h - 30) * p; ctx.fillStyle = c === k ? (sc && k !== y ? C.rose : C.green) : PG.rgba(C.ink2, 0.45); ctx.fillRect(10 + c * bw + 1, h - 16 - hh, bw - 2, hh); PG.text(ctx, outL[c], 10 + (c + 0.5) * bw, h - 7, { C, size: 10, mono: true, align: 'center', color: c === y ? C.ink : C.ink2, bold: c === y }); });
-          PG.text(ctx, 'probability of each answer' + (sc ? ' (target in bold)' : ''), 10, 8, { C, size: 10.5, color: C.ink2 });
+          e.probs.forEach((p, c) => { const hh = (h - 30) * p; ctx.fillStyle = c === k ? (sc && k !== y ? C.rose : C.green) : PG.rgba(C.ink2, 0.45); ctx.fillRect(10 + c * bw + 1, h - 16 - hh, bw - 2, hh); PG.text(ctx, outL[c], 10 + (c + 0.5) * bw, h - 7, { C, size: 11, mono: true, align: 'center', color: c === y ? C.ink : C.ink2, bold: c === y }); });
+          PG.text(ctx, 'probability of each answer' + (sc ? ' (target in bold)' : ''), 10, 8, { C, size: 11, color: C.ink2 });
         }
       };
     }
@@ -1162,13 +1290,13 @@
           rows: [['current setting', { learned: 'learned', sin: 'sinusoidal', none: 'none' }[c.pos]], ['mask', c.causal ? 'causal (leaks position)' : 'none']],
           mini: c.pos === 'none' ? null : (ctx, w, h) => {
             const mx = Math.max(1e-9, ...tab.flat().map(Math.abs)), cw = (w - 40) / c.d, ch = (h - 16) / c.T;
-            tab.forEach((r, t) => { PG.text(ctx, 'p' + t, 4, 8 + (t + 0.5) * ch, { C, size: 10, color: C.ink2 }); r.forEach((v, k) => { ctx.fillStyle = v >= 0 ? PG.mix(C.surface, C.gold, v / mx) : PG.mix(C.surface, C.blue, -v / mx); ctx.fillRect(30 + k * cw, 8 + t * ch, cw + 0.5, ch - 1); }); });
+            tab.forEach((r, t) => { PG.text(ctx, 'p' + t, 4, 8 + (t + 0.5) * ch, { C, size: 11, color: C.ink2 }); r.forEach((v, k) => { ctx.fillStyle = v >= 0 ? PG.mix(C.surface, C.gold, v / mx) : PG.mix(C.surface, C.blue, -v / mx); ctx.fillRect(30 + k * cw, 8 + t * ch, cw + 0.5, ch - 1); }); });
           }
         };
       }
       // scaling
       const ents = [];
-      const f0 = ns() ? cur.f1 : cur.f, fu = tr.m.forward(x, { noScale: true });
+      const f0 = tr.m.forward(x, { noScale: false }), fu = tr.m.forward(x, { noScale: true });
       for (let l = 0; l < c.L; l++) for (let h = 0; h < c.H; h++) {
         let a = 0, b = 0;
         for (let q = 0; q < c.T; q++) { a += A.entropy(Array.from(f0.layers[l].att[h].subarray(q * c.T, (q + 1) * c.T))); b += A.entropy(Array.from(fu.layers[l].att[h].subarray(q * c.T, (q + 1) * c.T))); }
@@ -1176,7 +1304,7 @@
       }
       return {
         kicker: 'Why divide by √d_k', color: C.rose, title: 'Without the scaling the softmax saturates',
-        body: `<p>If the entries of q and k have variance 1, their dot product over d<sub>k</sub> = ${c.dk} numbers has variance ${c.dk}. Large scores push the softmax toward a one-hot vector, whose gradient is almost zero, and training can slow down or stall. Dividing by \\(\\sqrt{d_k}\\) brings the variance back to 1. Tick "Without the √d<sub>k</sub> scaling" to run the trained model without the division (inference only) and see the rows sharpen.</p>`,
+        body: `<p>If the entries of q and k have variance 1, their dot product over d<sub>k</sub> = ${c.dk} numbers has variance ${c.dk}. Large scores push the softmax toward a one-hot vector, whose gradient is almost zero, and training can slow down or stall. Dividing by \\(\\sqrt{d_k}\\) brings the variance back to 1. ${c.noScale ? 'This model is trained without the division. The right-hand numbers are its own; the left-hand ones show the same weights with the division.' : 'Tick "Without the √d<sub>k</sub> scaling" to run the trained model without the division (inference only) and see the rows sharpen. Untick "Divide the scores by √d<sub>k</sub>" under Model to train a model that never divides.'}</p>`,
         tex: [R`\mathrm{Var}(\mathbf q\cdot\mathbf k)=\sum_{t=1}^{d_k}\mathrm{Var}(q_tk_t)=d_k\ \Rightarrow\ \mathrm{Var}\Big(\frac{\mathbf q\cdot\mathbf k}{\sqrt{d_k}}\Big)=1`, R`\frac{\partial\alpha_j}{\partial s_k}=\alpha_j(\delta_{jk}-\alpha_k)\to0\ \text{ when }\ \boldsymbol\alpha\to\text{one-hot}`],
         rows: [['mean row entropy, this input', 'scaled → unscaled']].concat(ents).concat(tr.m.steps() ? [['token accuracy (100 evaluation sequences)', (ev => `${(100 * ev.acc).toFixed(1)}% → ${(100 * ev.accNS).toFixed(1)}%`)(evalBoth())]] : [])
       };
@@ -1202,10 +1330,12 @@
     });
 
     /* ---------- start ---------- */
+    buildScen();
     rebuild(true);   // also renders the panel of a mode opened from a link (mx)
     const offR = PG.onResize(L.stage, () => draw()), offT = PG.onTheme(() => { draw(); renderMix(); insp.refresh(); });
     api.about(`<h2>How to use this lab</h2>
-<ul><li><b>Train.</b> Pick a task and press Train. A transformer with one or two blocks (each: multi-head attention, then a multilayer perceptron, or MLP, with layer norms and residual connections) learns it from scratch in your browser: every step runs the forward pass, the backward pass (written out by hand) and one Adam update on 32 fresh random sequences. Slow, Normal and Fast set how many steps run per frame.</li>
+<ul><li><b>Scenarios.</b> The bar above the lab holds seven ready-made cases: word order, the causal mask, a model that cheats, looking by place or by content, the number of heads, scaling by √d<sub>k</sub>, and whether a map tells the reason. Each has two or three versions. Press Train to watch one (it pauses once where the comparison ends; Train goes on), or "Compare all" to train every version from the same random start and draw the curves together. A click on a trained version brings its maps back. "Tutorial" opens the lesson behind it.</li>
+<li><b>Train.</b> Pick a task and press Train. A transformer with one or two blocks (each: multi-head attention, then a multilayer perceptron, or MLP, with layer norms and residual connections) learns it from scratch in your browser: every step runs the forward pass, the backward pass (written out by hand) and one Adam update on 32 fresh random sequences. Slow, Normal and Fast set how many steps run per frame.</li>
 <li><b>Watch attention form.</b> Each heat map is one head: row i is the softmax of query i over all keys. Switch to "Lines" for the BertViz-style view: one color per head, line opacity is the weight; hover a query token to see only its lines, and click a head label to hide it.</li>
 <li><b>Inspect.</b> Hover anything to preview; click to pin it in the Inspector. A cell shows \\(\\mathbf q_i\\), \\(\\mathbf k_j\\), the scaled score, the softmax row and the weighted value it contributes. A token shows its embedding, position vector and residual stream; a prediction shows the probabilities; a head title says which pattern the head learned. The "Explain" buttons cover attention, multi-head attention, layer norm, the residual stream, positions and the √d<sub>k</sub> scaling.</li>
 <li><b>Edit the input.</b> Click a token in the strip and type a digit (or click a chip), or type a whole sequence in the Input box. The model answers instantly, so you can probe it with tricky inputs. This is the lab's "your data": the vocabulary is the task's digits, so the model can only read sequences of them.</li>
@@ -1214,13 +1344,15 @@
 <ul><li><b>Reverse, learned positions, 1 block, 2 heads.</b> Press Train and watch the anti-diagonal appear within a few hundred steps. Click a head title: does it say "mirrored position"? Why does reversing need the position of a token rather than its value?</li>
 <li><b>Order-blindness.</b> Set Position information to None and train Reverse again. Accuracy stalls near a third. Then try Count occurrences with no positions: it still learns. What does a task need for attention without positions to solve it?</li>
 <li><b>The mask matters.</b> Reverse with the causal mask ticked: which positions can never be right, and why does the first half of the output fail while the second half works?</li>
-<li><b>Saturation.</b> Train Sort with 1 head and width 32 (so d<sub>k</sub> = 32), then tick "Without the √d<sub>k</sub> scaling". Compare the row entropies in a cell's Inspector card, then open "Why √d<sub>k</sub>" to see the accuracy with and without the division. What would such sharp rows do to the gradient at the start of training?</li>
+<li><b>Saturation.</b> Open the scenario "Scaling the scores", press "Compare all", and click between the two versions before and after training: how sharp are the rows at the start? Then train Sort with the division and tick "Without the √d<sub>k</sub> scaling" under View. "Why √d<sub>k</sub>" shows the accuracy both ways. Why is changing a trained model not the same experiment?</li>
+<li><b>Is the map the reason?</b> Train any task, then tick "Attention switched off" under View. Which answers survive? They come from the digit itself, through the residual stream.</li>
+<li><b>Luck.</b> In the scenario "Cheating", press "New random start" a few times and train without the mask. Does every model look ahead?</li>
 <li><b>Repeat a pattern.</b> Choose "Repeat a pattern" with 2 blocks. The second copy of the pattern is predicted by looking back to the token after the earlier copy. Find the head that "attends n/2 − 1 positions back" and edit the second half of the input to break the pattern. Because the pattern length is fixed here, the head can solve this by position alone; real induction heads in language models find the earlier copy by its content.</li>
 <li><b>Heads and width.</b> Count occurrences with 1 head, then 4 heads; and MLP width 2 × d against 4 × d. Which settings reach 95% fastest on the curves?</li></ul>
 <p>Every number in the Inspector is read from the same forward pass that draws the picture. The model's forward pass, attention, layer norm and gradients are checked against NumPy and finite differences.</p>
 <h2>What is simplified</h2>
 <p>The model is tiny (at most about 26,000 weights) and learns one fixed length at a time, so you cannot test it on longer inputs. The 100 evaluation sequences are drawn separately, but when few different inputs exist, many also turn up in training: with Count occurrences and n = 6, 96 of the 100 had been seen after ${MAXSTEP.toLocaleString('en-US')} steps. Every position answers in one pass. Even with the causal mask, the model never reads its own answers back, as a text generator does.</p>
-<p>“Without the √d<sub>k</sub> scaling” changes a model that was trained with the division. A model trained without it learns other weights and can reach another accuracy.</p>
+<p>“Without the √d<sub>k</sub> scaling” and “Attention switched off” under View change a model after its training. To train a model that never divides, untick “Divide the scores by √d<sub>k</sub>” under Model. A scenario compares one run per version, from the same random start. Other starts give slightly different numbers.</p>
 <h2>References</h2>
 <ul><li>A. Vaswani et al., <a href="https://arxiv.org/abs/1706.03762" target="_blank" rel="noopener">Attention is all you need</a>, Advances in Neural Information Processing Systems, 2017.</li>
 <li>J. L. Ba, J. R. Kiros and G. E. Hinton, <a href="https://arxiv.org/abs/1607.06450" target="_blank" rel="noopener">Layer normalization</a>, 2016.</li>
@@ -1229,6 +1361,6 @@
 <li>D. Hendrycks and K. Gimpel, <a href="https://arxiv.org/abs/1606.08415" target="_blank" rel="noopener">Gaussian error linear units (GELUs)</a>, 2016. The activation in the MLP.</li>
 <li>D. P. Kingma and J. Ba, <a href="https://arxiv.org/abs/1412.6980" target="_blank" rel="noopener">Adam: a method for stochastic optimization</a>, International Conference on Learning Representations, 2015.</li>
 <li>C. Olsson et al., <a href="https://arxiv.org/abs/2209.11895" target="_blank" rel="noopener">In-context learning and induction heads</a>, 2022. The heads behind “Repeat a pattern”.</li></ul>`);
-    return { destroy() { runner.destroy(); stopStory(); modeBar.destroy(); offR(); offT(); offSeq(); offAtt(); offCur(); insp.destroy(); cancelAnimationFrame(dsoon); clearTimeout(refT); clearTimeout(mixT); } };
+    return { destroy() { stopCompare(); scBar.remove(); runner.destroy(); stopStory(); modeBar.destroy(); offR(); offT(); offSeq(); offAtt(); offCur(); insp.destroy(); cancelAnimationFrame(dsoon); clearTimeout(refT); clearTimeout(mixT); } };
   });
 })();
