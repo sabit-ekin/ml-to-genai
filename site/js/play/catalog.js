@@ -537,7 +537,7 @@
 
     { slug: 'rl', ready: true, topic: 'rl', title: 'Grid world lab',
       tagline: 'Paint a grid world and watch six reinforcement learning methods solve it.',
-      blurb: 'Paint walls, traps, wind and rewards, then watch value iteration, policy iteration, Monte Carlo, SARSA (state, action, reward, state, action), Q-learning and Dyna-Q solve it. Click a cell to see its Bellman backup with the numbers. Four modes add the backup as a block diagram, a step-by-step replay, a two-method showdown and a game: guess the learned arrow.',
+      blurb: 'Paint walls, traps, wind and rewards, then watch value iteration, policy iteration, Monte Carlo, SARSA (state, action, reward, state, action), Q-learning and Dyna-Q solve it. Click a cell to see its Bellman backup with the numbers. Nine ready-made scenarios show the discount, the step reward, exploration, the cliff, the learning rate, planning and more, with versions to compare. Four modes add the backup as a block diagram, a step-by-step replay, a two-method showdown and a game: guess the learned arrow.',
       methods: ['value iteration', 'policy iteration', 'Monte Carlo control', 'SARSA', 'Q-learning', 'expected SARSA', 'Dyna-Q', 'policy evaluation'],
       notes: ['10.1', '10.2', '10.3'],
       thumb: TH.rl() },

@@ -326,3 +326,172 @@ const path = A.greedyPath(m, s => A.qRow(m, V, s), g.start, 200); out = { path, 
                     nxt.append(ny * W + nx)
         frontier = nxt
     assert r["path"][-1] == goal and len(r["path"]) - 1 == dist[goal], f"greedy route {len(r['path']) - 1} moves, shortest {dist[goal]}"
+
+
+# ---------- scenarios: every version is run to its end, as "Compare all" runs it ----------
+SEEDS = [1, 2, 3, 4, 5]
+RUN = """const run = (key, i, seed) => { const s = A.scenario(key), R = A.fromLink(Object.assign(A.scenarioSet(s, i), { seed }));
+  if (R.D) while (R.D.step()); else while (R.L.ep < s.E) R.L.step(); return R; };
+const qf = R => R.D ? (x => R.mdp.out[x] ? A.qRow(R.mdp, R.D.V, x) : [0, 0, 0, 0]) : R.L.qs;
+const vkeys = key => A.scenario(key).variants.map(v => v.key);
+"""
+
+
+def solved(js, key):
+    """The dynamic programming versions of a scenario: grid, values, greedy arrows and where each cell's route ends."""
+    return js(RUN + f"""out = {{}}; vkeys('{key}').forEach((k, i) => {{ const R = run('{key}', i, 1), m = R.mdp, q = qf(R), ends = {{}};
+  m.S.forEach(s => {{ const p = A.greedyPath(m, q, s, 60), e = p[p.length - 1]; ends[s] = m.g.t[e] === 3 ? m.g.r[e] : null; }});
+  out[k] = {{ g: m.g, V: Array.from(R.D.V), best: m.out.map((o, s) => o ? A.bestSet(q(s)) : null), ends, route: A.greedyRoute(m, q), score: A.scenarioScore(A.scenario('{key}'), R) }}; }});""")
+
+
+def learned(js, key, seeds=SEEDS):
+    """The learning versions: for every seed the returns, the lengths, the number of cut trips, the score and the route."""
+    own = js(f"out = A.scenario('{key}').seed || 1;")
+    return js(RUN + f"""const seeds = {json.dumps(sorted(set(seeds + [own])))}; out = {{}}; vkeys('{key}').forEach((k, i) => {{ out[k] = seeds.map(seed => {{ const R = run('{key}', i, seed);
+  return {{ ret: R.L.returns, len: R.L.lengths, cut: R.L.truncated.filter(Boolean).length, score: A.scenarioScore(A.scenario('{key}'), R).v, route: A.greedyRoute(R.mdp, R.L.qs) }}; }}); }});""")
+
+
+def col(runs, f):
+    return np.array([f(r) for r in runs])
+
+
+def cell(g, x, y):
+    return (y - 1) * g["W"] + x - 1
+
+
+def test_scenarios_are_complete(js):
+    r = js("""out = A.SCENARIOS.map(s => ({ key: s.key, watch: s.watch, notes: s.notes, res: s.res, E: s.E, v: s.variants.map((v, i) => ({ key: v.key, see: v.see, set: A.scenarioSet(s, i) })) }));""")
+    presets = js("out = Object.keys(A.PRESETS);")
+    assert 5 <= len(r) <= 12 and len({s["key"] for s in r}) == len(r)
+    for s in r:
+        assert 2 <= len(s["v"]) <= 4 and s["watch"] and s["notes"].startswith("10.")
+        assert len({json.dumps(v["set"], sort_keys=True) for v in s["v"]}) == len(s["v"]), f"{s['key']}: two versions with the same settings"
+        assert len({v["set"]["p"] for v in s["v"]}) == 1, f"{s['key']}: the versions must share one world"
+        for v in s["v"]:
+            assert v["see"] and v["set"]["p"] in presets
+            assert bool(s.get("E")) == (v["set"]["m"] not in ("pe", "vi", "pi")), f"{s['key']}: learners need a number of episodes"
+
+
+def test_two_goals_world(js):
+    g = preset(js, "two")
+    d = [abs(s % 8 - g["start"] % 8) + abs(s // 8 - g["start"] // 8) for s, t in enumerate(g["t"]) if t == 3]
+    assert [g["r"][s] for s, t in enumerate(g["t"]) if t == 3] == [1, 5] and d == [2, 5], "near +1 two moves away, far +5 five moves away"
+
+
+def test_scenario_values_match_numpy(js):
+    """The page's sweeps (sweeper) end at the values of an independent value iteration in NumPy, or of a linear solve for the random walk."""
+    for key in ("known", "gamma", "slip", "reward"):
+        for name, r in solved(js, key).items():
+            g = r["g"]
+            S, P, R = model(g)
+            if name == "pe":
+                v = np.linalg.solve(np.eye(len(S)) - g["gamma"] * P.mean(1), R.mean(1))
+            else:
+                v = np.zeros(len(S))
+                for _ in range(20000):
+                    new = (R + g["gamma"] * P @ v).max(1)
+                    done = np.abs(new - v).max() < 1e-13
+                    v = new
+                    if done:
+                        break
+            err = np.abs(np.array(r["V"])[S] - v).max()
+            assert err < 1e-7, f"{key} {name}: values differ from NumPy by {err:.1e}"
+            assert r["score"]["done"]
+
+
+def test_scenario_known_rules(js):
+    r = solved(js, "known")
+    s = r["pe"]["g"]["start"]
+    assert r["pe"]["V"][s] < 0 < r["vi"]["V"][s]
+    assert np.allclose(r["vi"]["V"], r["pi"]["V"], atol=1e-8), "the same answer"
+    assert r["pi"]["score"]["v"] < 8 < r["vi"]["score"]["v"], "a few rounds against many sweeps"
+
+
+def test_scenario_discount(js):
+    r = solved(js, "gamma")
+    g = r["short"]["g"]
+    s = g["start"]
+    assert r["short"]["best"][s] == [3] and r["mid"]["best"][s] == [1] and r["far"]["best"][s] == [1]
+    small = {c for c, e in r["mid"]["ends"].items() if e == 1}
+    assert small == {str(cell(g, 1, 1)), str(cell(g, 1, 3))}, f"with 0.8 only the two cells above and below the small goal take it: {small}"
+    assert set(r["far"]["ends"].values()) == {5}
+    # closed form: the reward of a walk of n moves
+    for name, gam, n, goal in (("short", 0.5, 2, 1), ("mid", 0.8, 5, 5), ("far", 0.95, 5, 5)):
+        want = sum(-0.04 * gam ** i for i in range(n - 1)) + goal * gam ** (n - 1)
+        assert abs(r[name]["V"][s] - want) < 1e-9
+
+
+def test_scenario_slip(js):
+    r = solved(js, "slip")
+    g = r["none"]["g"]
+    c = cell(g, 3, 2)
+    assert r["none"]["best"][c] == [0] and r["some"]["best"][c] == [0] and r["much"]["best"][c] == [3]
+    V = [np.array(r[k]["V"]) for k in ("none", "some", "much")]
+    S = [int(s) for s in r["none"]["ends"]]
+    assert (V[0][S] > V[1][S]).all() and (V[1][S] > V[2][S]).all(), "all values drop"
+    dest = js(f"const g = A.fromPreset('rn43'); g.slip = 0.4; out = A.build(g).out[{c}][3].map(o => [o.s2, o.p]);")
+    assert cell(g, 4, 2) not in [d for d, _ in dest] and dict(map(tuple, dest))[c] > 0.5, "moving left bumps into the wall and never slips into the pit"
+
+
+def test_scenario_reward_design(js):
+    r = solved(js, "reward")
+    g = r["small"]["g"]
+    assert r["small"]["best"][cell(g, 2, 3)] == [3] and r["big"]["best"][cell(g, 2, 3)] == [1]
+    assert cell(g, 3, 2) not in r["small"]["route"]["cells"] and cell(g, 3, 2) in r["big"]["route"]["cells"]
+    assert r["big"]["best"][cell(g, 4, 3)] == [0], "in the corner below the pit it jumps in"
+    assert all(e is None for e in r["pay"]["ends"].values()), "with a paid step no cell's route enters the goal"
+    assert abs(r["pay"]["V"][g["start"]] - 0.05 / (1 - 0.99)) < 1e-6
+
+
+def test_scenario_exploration(js):
+    r = learned(js, "explore")
+    for name, goal in (("none", 1), ("little", 1), ("all", 5), ("fade", 5)):
+        assert all(x["route"]["goal"] == goal for x in r[name]), f"{name}: the learned route ends at the +{goal}"
+    s = {k: col(v, lambda x: x["score"]) for k, v in r.items()}
+    assert (s["fade"] > 4).all() and (s["fade"] > s["all"] + 2).all() and (s["little"] < 1).all() and (s["none"] < 1).all()
+
+
+def test_scenario_cliff(js):
+    r = learned(js, "cliff", list(range(1, 21)))
+    s = {k: col(v, lambda x: x["score"]) for k, v in r.items()}
+    assert (s["fade"] >= np.max([s["sarsa"], s["esarsa"], s["q"]], 0)).all(), "ε faded out earns the most, for every seed"
+    assert (s["esarsa"] > s["q"]).all() and (s["sarsa"] > s["q"]).mean() > 0.8
+    assert np.median(s["esarsa"]) > np.median(s["sarsa"]) > np.median(s["q"]) and (s["esarsa"] > s["sarsa"]).mean() > 0.6, "expected SARSA usually earns the most of the three"
+    assert all(x["route"]["moves"] == 13 for k in ("q", "fade") for x in r[k]), "the shortest route, along the edge"
+    assert all(x["route"]["moves"] > 13 for x in r["esarsa"]) and r["sarsa"][0]["route"]["moves"] > 13
+    edge = {2 * 12 + x for x in range(1, 11)}   # the cells right above the cliff
+    near = [len(edge & set(x["route"]["cells"])) for x in r["sarsa"]]
+    assert np.mean([n <= 3 for n in near]) > 0.8, f"SARSA keeps away from the edge: {near}"
+
+
+def smooth(x, n=10):
+    return np.array([np.mean(x[max(0, i - n + 1):i + 1]) for i in range(len(x))])
+
+
+def test_scenario_step_size(js):
+    r = learned(js, "alpha")
+    s = {k: col(v, lambda x: x["score"]) for k, v in r.items()}
+    assert (s["good"] > s["low"]).all() and (s["good"] > s["high"]).all()
+    first = {k: col(v, lambda x: np.mean(x["ret"][:50])) for k, v in r.items()}
+    assert (first["low"] < first["good"] - 50).all(), "too small: slow at the start"
+    assert (s["low"] > col(r["low"], lambda x: np.mean(x["ret"][100:120]))).all(), "still climbing in the second half"
+    dip = {k: col(v, lambda x: np.std(smooth(x["ret"])[100:])) for k, v in r.items()}
+    assert np.median(dip["high"]) > 1.5 * np.median(dip["good"]) and (dip["high"] > dip["good"]).mean() >= 0.8, f"too large: worse again and again {dip}"
+
+
+def test_scenario_learn_when(js):
+    r = learned(js, "wait", list(range(1, 41)))
+    cut = {k: col(v, lambda x: x["cut"]) for k, v in r.items()}
+    s = {k: col(v, lambda x: x["score"]) for k, v in r.items()}
+    assert (s["mc"] < -250).mean() > 0.6 and cut["mc"][0] == 200, f"Monte Carlo usually ends in endless trips: {s['mc']}"
+    assert (s["mcx"] > -130).mean() > 0.7 and s["mcx"][0] > -100, f"more random moves usually shake it loose: {s['mcx']}"
+    assert (s["sarsa"] > s["mcx"]).all() and (cut["sarsa"] < 10).all()
+
+
+def test_scenario_planning(js):
+    r = learned(js, "plan", list(range(1, 21)))
+    m = {k: col(v, lambda x: x["score"]) for k, v in r.items()}
+    assert all(sum(x["len"][:10]) == x["score"] for v in r.values() for x in v)
+    assert (m["ten"] < m["none"]).all() and (m["ten"] < 0.6 * m["none"]).mean() > 0.8
+    a, b = np.median(m["none"] - m["ten"]), np.median(m["ten"] - m["fifty"])
+    assert (m["fifty"] < m["ten"]).mean() > 0.6 and b < 0.4 * a, f"the first 10 replays save {a}, the next 40 only {b}"
