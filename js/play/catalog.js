@@ -660,7 +660,7 @@
 
     { slug: 'agents', ready: true, topic: 'language', title: 'Agents and tool calling lab',
       tagline: 'Break a tool or hide an order in an email, and see what the agent does.',
-      blurb: 'Two rule-based agents get the same job and the same failure. Choose how each recovers, compare long jobs with the formula, and see which layer stops a hidden instruction. No language model runs.',
+      blurb: 'Two rule-based agents get the same job and the same failure. Choose how each recovers, compare long jobs with the formula, and see which layer stops a hidden instruction. Nine ready-made scenarios show a missing tool, a short memory, a step limit, a lost reply and more, with versions to compare. No language model runs.',
       methods: ['agent loop', 'tool calling', 'schema check', 'recovery policies', 'reliability', 'prompt injection'],
       notes: ['13.5', '13.6', '13.7', '1.9'],
       thumb: TH.agents() },
