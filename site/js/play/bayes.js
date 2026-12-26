@@ -24,14 +24,20 @@
   PG.register('bayes', function (body, api) {
     const P = api.params;
     const st = { mode: ['update', 'gp', 'mcmc'].includes(P.mode) ? P.mode : 'update', seed: num(P.seed, 1),
-      mx: MX.some(x => x[0] === P.mx) ? P.mx : 'classic', guess: null, score: { update: [0, 0], gp: [0, 0], mcmc: [0, 0] } };
-    const L = PG.layout(body);
-    const grow = PG.grow(body, { stick: st.mx === 'classic' });   // no scrolling inside; in an explain mode the stage grows with its panel
+      scn: A.scenario(P.sn) ? P.sn : null, sv: -1, mx: MX.some(x => x[0] === P.mx) ? P.mx : 'classic', guess: null, score: { update: [0, 0], gp: [0, 0], mcmc: [0, 0] } };
+    const curS = () => A.scenario(st.scn), versOn = () => !!st.scn && st.mx === 'classic', NSCN = 3000;   // proposals of a chain in a scenario
+    if (st.scn) { st.sv = curS().variants.findIndex(v => v.key === P.sv); if (curS().mode !== st.mode) { st.scn = null; st.sv = -1; } }
+    const L = PG.layout(body); body.classList.add('by-lab');
+    const grow = PG.grow(body, { stick: st.mx === 'classic' && !st.scn });   // no scrolling inside; in an explain mode the stage grows with its panel
     if (!document.getElementById('by-style')) {
       const s = document.createElement('style'); s.id = 'by-style';
       s.textContent = '.by-rail{display:flex;flex-direction:column;gap:.75em}'
         + '.pg-stage.by-rows{grid-template-rows:minmax(0,1.7fr) minmax(0,1fr)}'
         + '.pg-stage.by-gp{grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr)}.pg-stage.by-gp .by-main{grid-row:1/3}'
+        // a scenario: all its versions side by side under the main picture, everything at a fixed height
+        + '.pg-stage.by-scn{align-content:start}.pg-stage.by-scn.by-rows{grid-template-rows:27em 16.5em 14.5em}.pg-stage.by-scn.by-gp{grid-template-rows:26em 15em 18em;grid-template-columns:repeat(2,minmax(0,1fr))}.pg-stage.by-scn.by-gp .by-main{grid-row:auto;grid-column:1/-1}.pg-stage.by-scn .by-small{order:2}'
+        + '.by-strip{order:1;grid-column:1/-1;display:grid;grid-template-columns:repeat(var(--nv,3),minmax(0,1fr));gap:.5em;min-width:0;min-height:0}.by-strip .pg-cv{cursor:pointer;border-bottom:4px solid var(--vc)}.by-strip .pg-cv.on{border-color:var(--vc);box-shadow:0 0 0 1px var(--vc)}'
+        + '.by-lab .pg-met span{letter-spacing:-.02em;font-size:.66em;white-space:nowrap}.pg-lab.pg-grow.by-lab .pg-insp{height:min(calc(100vh - 54px - 1.6em),48em)}'
         + '.by-sw{font:700 1em var(--ui);color:var(--c);white-space:nowrap}'
         // an explain mode: the main picture at a fixed height, the panel under it; the small pictures rest
         + '.pg-stage.by-mx{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:20em auto!important;align-content:start}.pg-stage.by-mx .by-small{display:none}.pg-stage.by-mx .by-main{grid-row:auto}'
@@ -39,14 +45,16 @@
         + '.by-bar2{display:flex;gap:.4em;align-items:center;flex-wrap:wrap;margin:.1em 0 .4em}.by-bar2 span{font:600 .85em var(--ui);color:var(--ink-2)}'
         + '.by-gv{min-height:4.4em}.by-gv .btn{margin-left:.4em}.pg-guess .by-gx{font-size:.95em;line-height:1.45;margin:.3em 0 .6em}.by-mono{font-family:var(--mono);font-size:.92em}'
         + '.by-ta{width:100%;box-sizing:border-box;min-height:4.6em;resize:vertical;font:500 .86em/1.4 var(--mono);color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:.4em .5em}'
+        + '@media (max-width:1180px) and (min-width:761px){.pg-lab.pg-grow.by-lab .pg-insp{height:auto}}'
+        + '@media (max-width:760px){.pg-stage.by-scn.by-rows,.pg-stage.by-scn.by-gp{grid-template-columns:minmax(0,1fr);grid-template-rows:none}.pg-stage.by-scn>.by-main{height:74vw}.pg-stage.by-scn>.by-small{height:62vw}.by-strip{gap:.35em}.pg-stage .by-strip .pg-cv{min-height:0;height:46vw}.pg-lab.pg-grow.by-lab .pg-insp{height:auto}.pg-lab.pg-grow.by-lab .by-scn ~ .pg-insp{min-height:46.5em}}'
         + '@media (max-width:760px){.pg-stage.by-rows,.pg-stage.by-gp{grid-template-columns:minmax(0,1fr);grid-template-rows:auto}.pg-stage.by-gp .by-main{grid-row:auto}.pg-stage .pg-cv.by-small{min-height:60vw}.pg-stage.by-mx{grid-template-rows:72vw auto!important}.pg-stage.by-mx .pg-cv{min-height:0}}';
       document.head.appendChild(s);
     }
     const gMode = PG.ui.group(L.rail, 'Topic', { lead: true });
-    PG.ui.seg(gMode, { value: st.mode, options: [['update', 'Updating'], ['gp', 'Gaussian process'], ['mcmc', 'MCMC sampling']], onChange: v => { st.mode = v; mount(); } });
+    const segMode = PG.ui.seg(gMode, { value: st.mode, options: [['update', 'Updating'], ['gp', 'Gaussian process'], ['mcmc', 'MCMC sampling']], onChange: v => { st.mode = v; mount(); } });
     const modeBar = PG.modes(body, MX, st.mx, v => setMx(v));
     const railBox = PG.el(L.rail, 'div', 'by-rail');
-    let cur = null, offs = [], Q = {}, mountedOnce = false;
+    let cur = null, offs = [], Q = {}, mountedOnce = false, strip = null, forced = null;
     // each topic keeps its settings and its data (observations, points, the chain) while the student visits another
     //   topic, so coming back finds them as they were (Codex review, Dec 2026)
     const keep = {}; let curMode = null, RS = null;
@@ -62,7 +70,86 @@
     });
     // link updates are coalesced: browsers limit how often the address can change
     let saveT = 0, lastSaved = '';
-    function save() { clearTimeout(saveT); saveT = setTimeout(() => { if (!cur) return; const o = Object.assign({ mode: st.mode, seed: st.seed }, cur.params()); if (st.mx !== 'classic') o.mx = st.mx; const k = JSON.stringify(o); if (k !== lastSaved) { lastSaved = k; api.save(o); } }, 350); }
+    function save(now) { clearTimeout(saveT); saveT = setTimeout(() => { if (!cur) return; const o = matched(); if (st.mx !== 'classic') o.mx = st.mx; const k = JSON.stringify(o); if (k !== lastSaved) { lastSaved = k; api.save(o); } }, now ? 0 : 350); }
+    /* ---------- scenarios: ready-made settings, each with two to four versions to compare (bayes-algo.js: SCENARIOS) ---------- */
+    const scBar = PG.scenarios(body, {
+      list: A.SCENARIOS, state: () => ({ key: st.scn, v: st.sv }), pick: applyScen, leave: () => { leaveScen(); save(); },
+      free: ['Every setting is yours. Or pick a scenario: it sets up the data and the method for one idea, with three versions to compare.', 'Changing a setting later never breaks anything: click the scenario again to get it back.'],
+      changed: 'You changed something. Compare your picture with the versions above, or click one to go back to it.'
+    });
+    // the link parameters now, and which version of the open scenario they are. own: the reader's own list (the scenario is over);
+    // hand: observations added or moved by hand, or a chain with another start (no version matches). Neither goes into the link
+    function matched() {
+      const o = Object.assign({ mode: st.mode, seed: st.seed }, cur.params()), s = curS();
+      if (s) {
+        const used = q => { const u = {}; A.usesOf(q).concat('own', 'hand').forEach(k => (u[k] = q[k])); return u; };
+        const v = PG.matchScenario(s, used(o), { set: (s, i) => used(A.scenarioSet(s, i)), data: ['mode', 'own'].concat(s.mode === 'gp' ? 'gd' : s.mode === 'mcmc' ? 'tg' : 'um'), keys: [...new Set(A.usesOf(o).concat(...s.variants.map((_, i) => A.usesOf(A.scenarioSet(s, i))), 'own', 'hand'))], cur: st.sv });
+        if (v == null) leaveScen(); else st.sv = v;
+      }
+      if (!st.scn || o.hand) delete o.n;
+      delete o.own; delete o.hand;
+      if (st.scn) { o.sn = st.scn; if (st.sv >= 0) o.sv = curS().variants[st.sv].key; }
+      scBar.paint(); paintStrip();
+      return o;
+    }
+    function leaveScen() { st.scn = null; st.sv = -1; scBar.paint(); layScen(); if (cur && cur.hold) cur.hold(); if (cur) cur.draw(); }
+    function applyScen(key, vi) {
+      const s = A.scenario(key); if (!s) return; const o = A.scenarioSet(s, vi);
+      st.scn = key; st.sv = vi; st.seed = o.seed; delete keep[o.mode]; forced = o;
+      if (st.mode === o.mode) curMode = null;   // same topic: nothing to keep from before
+      st.mode = o.mode; segMode.set(o.mode, true); scBar.paint(); mount(); save(true); scBar.results(i => A.scnResult(s, A.version(key, i)));
+    }
+    // the strip under the main picture: one small picture per version, drawn when something about it changes
+    function layScen() {
+      const on = versOn(), s = curS();
+      grow.stick(st.mx === 'classic' && !st.scn); L.stage.classList.toggle('by-scn', on);
+      if (strip && (!on || strip.key !== st.scn || !strip.el.isConnected)) { strip.el.remove(); strip = null; }
+      if (!on || strip) { if (strip) drawStrip(); return; }
+      const el = PG.el(L.stage, 'div', 'by-strip'); el.style.setProperty('--nv', s.variants.length);
+      strip = { el, key: st.scn, cv: s.variants.map((v, i) => { const c = PG.canvas(el, { label: `Version ${v.name} (click to choose it)` }); c.wrap.style.setProperty('--vc', `var(--p-${PG.SCN_COL[i]})`); PG.pointer(c.el, { click: () => applyScen(st.scn, i) }); c.el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); applyScen(st.scn, i); } }); return c; }) };
+      scBar.results(i => A.scnResult(s, A.version(s.key, i))); paintStrip(); drawStrip();
+    }
+    function paintStrip() { if (strip) strip.cv.forEach((c, i) => c.wrap.classList.toggle('on', i === st.sv)); }
+    function drawStrip() {
+      if (!strip) return; const s = curS(), C = PG.col();
+      strip.cv.forEach((c, i) => {
+        if (!c.visible()) return; const { ctx, w, h } = c.fit(), R = A.version(s.key, i), v = s.variants[i], big = w > 170;
+        ctx.fillStyle = C.surface; ctx.fillRect(0, 0, w, h);
+        (s.mode === 'gp' ? miniGP : s.mode === 'mcmc' ? miniMC : miniUp)(ctx, w, h, R, C, s);
+        PG.text(ctx, big ? v.name : v.name.replace(/, .*/, ''), 6, 11, { C, size: big ? 11.5 : 11, bold: true, halo: true });
+      });
+    }
+    function miniUp(ctx, w, h, R, C) {
+      const o = R.o, q = R.q, coin1 = o.um === 'coin', lo = coin1 ? 0 : -3, hi = coin1 ? 1 : 5, xs = Array.from({ length: 161 }, (_, i) => lo + (hi - lo) * i / 160), cl = x => M.clamp(x, 1e-4, 1 - 1e-4);
+      const f = coin1 ? x => A.betaPdf(cl(x), q.a, q.b) : x => A.normPdf(x, q.mu, q.tau), g = coin1 ? x => A.betaPdf(cl(x), o.a, o.b) : x => A.normPdf(x, o.mu0, o.tau0), po = xs.map(f), pr = xs.map(g), truth = coin1 ? o.p : o.mu;
+      const v = { h, X: x => 8 + (w - 16) * (x - lo) / (hi - lo), Y: y => h - 20 - (h - 46) * y / Math.max(...po, ...pr) };
+      ctx.strokeStyle = C.ink2; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(4, v.Y(0)); ctx.lineTo(w - 4, v.Y(0)); ctx.stroke();
+      (coin1 ? [0, 0.5, 1] : [-2, 0, 2, 4]).forEach(t => PG.text(ctx, String(t).replace('-', '−'), v.X(t), h - 9, { C, size: 11, align: t === 0 && coin1 ? 'left' : t === 1 && coin1 ? 'right' : 'center', color: C.ink2 }));
+      fillUnder(ctx, v, xs, po, PG.rgba(C.purple, 0.32), q.ci[0], q.ci[1]);
+      curve(ctx, v, xs, pr, C.slate, 1.8, [6, 4]); curve(ctx, v, xs, po, C.purple, 2.4); vline(ctx, v, truth, C.gold, [5, 4], 1.8, '', 20);
+    }
+    function bandOf(ctx, v, xs, mean, sd, C) { ctx.beginPath(); xs.forEach((x, i) => ctx.lineTo(v.X(x), v.Y(mean[i] + 1.96 * sd[i]))); for (let i = xs.length - 1; i >= 0; i--) ctx.lineTo(v.X(xs[i]), v.Y(mean[i] - 1.96 * sd[i])); ctx.closePath(); ctx.fillStyle = PG.rgba(C.blue, 0.2); ctx.fill(); }
+    function miniGP(ctx, w, h, R, C) {
+      const v = PG.view({ x0: -1.1, x1: 1.1, y0: -2.3, y1: 2.6 }, w, h, { pad: 0 }), xs = R.xs || (R.xs = Array.from({ length: 111 }, (_, i) => -1.1 + 0.02 * i)), mu = R.mu || (R.mu = xs.map(R.m.mean)), sd = R.sd || (R.sd = xs.map(x => Math.sqrt(R.m.var(x)))), f = A.gpTruth(R.o.gd);
+      ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, v.Y(0)); ctx.lineTo(w, v.Y(0)); ctx.stroke();
+      bandOf(ctx, v, xs, mu, sd, C); curve(ctx, v, xs, xs.map(f), C.gold, 1.8, [5, 4]); curve(ctx, v, xs, mu, C.blue, 2.4);
+      R.X.forEach((x, i) => { ctx.beginPath(); ctx.arc(v.X(x), v.Y(R.y[i]), 2.8, 0, 7); ctx.fillStyle = C.ink; ctx.fill(); });
+    }
+    const PEAK = {};   // the largest log density of a target, on a fine grid
+    const peakOf = k => { if (PEAK[k] == null) { const T0 = A.TARGETS[k], b = T0.box; let m = -Infinity; for (let i = 0; i <= 80; i++) for (let j = 0; j <= 80; j++) m = Math.max(m, T0.logp([b[0] + (b[1] - b[0]) * i / 80, b[2] + (b[3] - b[2]) * j / 80])); PEAK[k] = m; } return PEAK[k]; };
+    let lutV = null, lutK = '';
+    function miniMC(ctx, w, h, R, C, s) {
+      const T0 = R.c.T, b = T0.box, ht = Math.round(h * 0.3), hp = h - ht, v = PG.view({ x0: b[0], x1: b[1], y0: b[2], y1: b[3] }, w, hp, { equal: true, pad: 0 });
+      if (lutK !== C.surface + C.purple) { lutK = C.surface + C.purple; lutV = Array.from({ length: 65 }, (_, i) => PG.rgb(PG.seq(i / 64 * 0.85, C))); }
+      const top = peakOf(s.set.tg || 'gauss'); ctx.save(); ctx.beginPath(); ctx.rect(0, 0, w, hp); ctx.clip();
+      PG.field(ctx, v, (x, y) => lutV[Math.min(64, Math.round(64 * Math.sqrt(Math.exp(T0.logp([x, y]) - top))))], { res: 4 });
+      ctx.fillStyle = PG.rgba(C.ink, 0.45); R.c.samples.forEach(q => { ctx.beginPath(); ctx.arc(v.X(q[0]), v.Y(q[1]), 1.2, 0, 7); ctx.fill(); });
+      if (s.show === 'right') { ctx.strokeStyle = C.ink; ctx.lineWidth = 1.4; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(v.X(0), 0); ctx.lineTo(v.X(0), hp); ctx.stroke(); ctx.setLineDash([]); }
+      ctx.restore(); ctx.fillStyle = C.surface; ctx.fillRect(0, hp, w, ht); ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, hp); ctx.lineTo(w, hp); ctx.stroke();
+      const S = R.c.samples, n = S.length; ctx.beginPath(); S.forEach((q, i) => ctx.lineTo(18 + (w - 22) * i / (n - 1), hp + 4 + (ht - 8) * (b[1] - M.clamp(q[0], b[0], b[1])) / (b[1] - b[0]))); ctx.strokeStyle = C.blue; ctx.lineWidth = 1; ctx.stroke();
+      PG.text(ctx, 'x₁', 3, hp + ht / 2, { C, size: 11, bold: true, color: C.blue });
+    }
+
     function mount() {
       if (cur) { if (cur.snap && curMode) keep[curMode] = Object.assign({ params: cur.params() }, cur.snap()); cur.destroy(); }
       cur = null; stopStory(); dp = null; st.guess = null;
@@ -70,10 +157,10 @@
       railBox.innerHTML = ''; L.stage.innerHTML = ''; L.stage.className = 'pg-stage';
       insp.pin(null); insp.hover(null);
       RS = keep[st.mode] || null;
-      Q = RS ? RS.params : !mountedOnce && (P.mode || 'update') === st.mode ? P : {}; mountedOnce = true;
+      Q = forced || (RS ? RS.params : !mountedOnce && (P.mode || 'update') === st.mode ? P : {}); mountedOnce = true; forced = null;
       cur = (st.mode === 'gp' ? mountGP : st.mode === 'mcmc' ? mountMCMC : mountUpdate)();
       curMode = st.mode; RS = null;
-      stageMx(); cur.onMx();
+      stageMx(); cur.onMx(); layScen(); if (cur.hold) cur.hold();
       save(); cur.draw(); renderMx(); insp.refresh();
     }
 
@@ -108,9 +195,9 @@
     }
     function setMx(v) {
       stopStory();
-      st.mx = v; st.guess = null; modeBar.set(v); grow.stick(v === 'classic');
+      st.mx = v; st.guess = null; modeBar.set(v);
       insp.pin(null); insp.hover(null);
-      stageMx(); if (cur) { cur.onMx(); cur.draw(); }
+      stageMx(); layScen(); if (cur) { cur.onMx(); cur.draw(); }
       renderMx(); save(); insp.refresh();
     }
     const head = (t, extra) => `<p class="pg-dh">${t}${extra ? ` <span>· ${extra}</span>` : ''}</p>`;
@@ -157,12 +244,12 @@
     // a curve of y = f(x) over the view
     function curve(ctx, v, xs, ys, col, lw, dash) { ctx.beginPath(); let on = false; xs.forEach((x, i) => { const y = ys[i]; if (!isFinite(y)) { on = false; return; } const py = Math.max(-40, Math.min(v.h + 40, v.Y(y))); on ? ctx.lineTo(v.X(x), py) : ctx.moveTo(v.X(x), py); on = true; }); ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.setLineDash(dash || []); ctx.stroke(); ctx.setLineDash([]); }
     function fillUnder(ctx, v, xs, ys, col, a, b) { ctx.beginPath(); let first = true; xs.forEach((x, i) => { if (a != null && (x < a || x > b)) return; const py = Math.max(-40, v.Y(Math.min(ys[i], 1e6))); if (first) { ctx.moveTo(v.X(x), v.Y(0)); first = false; } ctx.lineTo(v.X(x), py); }); ctx.lineTo(v.X(a != null ? Math.min(b, xs[xs.length - 1]) : xs[xs.length - 1]), v.Y(0)); ctx.closePath(); ctx.fillStyle = col; ctx.fill(); }
-    function vline(ctx, v, x, col, dash, lw, label, top) { const px = v.X(x); ctx.beginPath(); ctx.moveTo(px, top || 18); ctx.lineTo(px, v.Y(0)); ctx.strokeStyle = col; ctx.lineWidth = lw || 1.6; ctx.setLineDash(dash || []); ctx.stroke(); ctx.setLineDash([]); if (label) PG.text(ctx, label, px + 3, (top || 18) + 6, { size: 10.5, bold: true, halo: true, color: col }); }
+    function vline(ctx, v, x, col, dash, lw, label, top, left) { const px = v.X(x); ctx.beginPath(); ctx.moveTo(px, top || 18); ctx.lineTo(px, v.Y(0)); ctx.strokeStyle = col; ctx.lineWidth = lw || 1.6; ctx.setLineDash(dash || []); ctx.stroke(); ctx.setLineDash([]); if (label) PG.text(ctx, label, px + (left ? -4 : 4), (top || 18) + 6, { size: 11, bold: true, halo: true, color: col, align: left ? 'right' : 'left' }); }
 
     /* ================= (a) Updating: Beta–Binomial and Normal–Normal ================= */
     function mountUpdate() {
       const s = { model: Q.um === 'normal' ? 'normal' : 'coin', a: num(Q.a, 2), b: num(Q.b, 2), p: num(Q.p, 0.7), level: num(Q.lv, 0.95), mu0: num(Q.mu0, 0), tau0: num(Q.tau0, 1.5), sig: num(Q.nsd, 1), mu: num(Q.mu, 1.4) };
-      let data = [], hist = [], r = M.rng(st.seed * 101 + 7);
+      let data = [], hist = [], r = M.rng(st.seed * 101 + 7), hand = false, own = false;   // hand: not the plain stream any more; own: the reader's list
       const MAXN = 1000;
       // explain modes: θ* (the point Bayes' rule is evaluated at in Detective; null: the posterior mean), the replay step
       // (observations used), and the guessing round (a batch of new observations kept out of the data until the guess)
@@ -170,6 +257,7 @@
       const post = (k) => (s.model === 'coin' ? A.coinPosterior(s.a, s.b, data.slice(0, k == null ? data.length : k), s.level) : A.normalPosterior(s.mu0, s.tau0, s.sig, data.slice(0, k == null ? data.length : k), s.level));
       function rebuildHist() { hist = []; for (let t = 0; t <= data.length; t++) hist.push(post(t)); X2.rev = Math.min(X2.rev, data.length); X2.res = null; st.guess = null; if (X2.batch && X2.batch.model !== s.model) X2.batch = null; }
       function add(v) { if (data.length >= MAXN) return false; data.push(v); hist.push(post()); refresh(); return true; }
+      const byHand = v => { hand = true; return add(v); };
       function refresh() {
         if (data.length !== X2.lastN) { X2.lastN = data.length; if (st.mx === 'story') { stopStory(); X2.rev = data.length; } }
         X2.rev = Math.min(X2.rev, data.length);
@@ -178,11 +266,11 @@
       }
       const draw1 = () => (s.model === 'coin' ? (r() < s.p ? 1 : 0) : s.mu + s.sig * r.normal());
       const g0 = PG.ui.group(railBox, 'Model');
-      PG.ui.seg(g0, { value: s.model, options: [['coin', 'Coin (Beta–Binomial)'], ['normal', 'Mean (Normal–Normal)']], onChange: v => { s.model = v; data = []; X2.th = null; rebuildHist(); controls(); insp.pin(null); refresh(); } });
+      PG.ui.seg(g0, { value: s.model, options: [['coin', 'Coin (Beta–Binomial)'], ['normal', 'Mean (Normal–Normal)']], onChange: v => { s.model = v; data = []; hand = own = false; r = M.rng(st.seed * 101 + 7); X2.th = null; rebuildHist(); controls(); insp.pin(null); refresh(); } });
       const gP = PG.ui.group(railBox, 'Prior'), gD = PG.ui.group(railBox, 'Data'), gY = PG.ui.group(railBox, 'Your data');
       const met = PG.ui.metrics(railBox, ['Observations', 'Posterior mean', 'Interval width']);
       const runner = PG.runner(PG.ui.group(railBox, 'Run', { run: true }), { playLabel: 'Play stream', stepLabel: 'One more', speeds: [['Slow', 0.12], ['Fast', 0.5], ['Faster', 3]], speed: 0,
-        step: () => { stopStory(); return add(draw1()); }, reset: () => { data = []; r = M.rng(st.seed * 101 + 7); rebuildHist(); insp.pin(null); refresh(); },
+        step: () => { stopStory(); return add(draw1()); }, reset: () => { data = []; hand = own = false; r = M.rng(st.seed * 101 + 7); rebuildHist(); insp.pin(null); refresh(); },
         draw: () => {}, done: () => { renderMx(); insp.refresh(); }, toEnd: () => { for (let i = 0; i < 100; i++) if (!add(draw1())) break; }, visible: () => main.visible() });
       const streamNote = PG.ui.note(railBox, 'The stream draws observations from the true value you set; the model does not know it.');
       // your own observations: a list typed or pasted into a text box (read here in the browser, never sent anywhere)
@@ -195,7 +283,7 @@
         PG.ui.buttons(gY, [{ label: 'Use these', primary: true, onClick: () => {
           const o = A.parseObs(ta.value, coin ? 'coin' : 'mean', MAXN);
           if (!o.values.length) { msg.textContent = o.bad.length ? `Nothing could be read: ${o.bad.slice(0, 5).join(', ')}${o.bad.length > 5 ? ', …' : ''}.` : 'Type or paste some observations first.'; return; }
-          stopStory(); runner.stop(); data = o.values.slice(); X2.th = null; rebuildHist(); insp.pin(null); refresh();
+          stopStory(); runner.stop(); data = o.values.slice(); hand = own = true; X2.th = null; rebuildHist(); insp.pin(null); refresh();
           const h = coin ? data.reduce((a, v) => a + v, 0) : 0;
           msg.textContent = (coin ? `Using your ${data.length} flips (${h} heads, ${data.length - h} tails).` : `Using your ${data.length} numbers (mean ${F(data.reduce((a, v) => a + v, 0) / data.length, 3)}).`)
             + (o.bad.length ? ` Skipped ${o.bad.length} entr${o.bad.length === 1 ? 'y' : 'ies'} that could not be read: ${o.bad.slice(0, 5).join(', ')}${o.bad.length > 5 ? ', …' : ''}.` : '')
@@ -210,14 +298,14 @@
         if (s.model === 'coin') {
           sl(gP, 'a', { label: 'Prior a (pseudo-heads)', min: 0.5, max: 30, step: 0.5, fmt: v => v.toFixed(1) });
           sl(gP, 'b', { label: 'Prior b (pseudo-tails)', min: 0.5, max: 30, step: 0.5, fmt: v => v.toFixed(1) });
-          PG.ui.buttons(gD, [{ label: '+ Heads', primary: true, onClick: () => add(1) }, { label: '+ Tails', onClick: () => add(0) }, { label: 'Clear', onClick: () => { data = []; rebuildHist(); insp.pin(null); refresh(); } }]);
+          PG.ui.buttons(gD, [{ label: '+ Heads', primary: true, onClick: () => byHand(1) }, { label: '+ Tails', onClick: () => byHand(0) }, { label: 'Clear', onClick: () => { data = []; hand = true; rebuildHist(); insp.pin(null); refresh(); } }]);
           sl(gD, 'p', { label: 'True chance of heads (stream)', min: 0, max: 1, step: 0.01, fmt: v => v.toFixed(2) });
         } else {
           sl(gP, 'mu0', { label: 'Prior mean μ₀', min: -3, max: 3, step: 0.1, fmt: v => v.toFixed(1) });
           sl(gP, 'tau0', { label: 'Prior sd τ₀', min: 0.1, max: 3, step: 0.05, fmt: v => v.toFixed(2) });
           sl(gD, 'sig', { label: 'Known noise sd σ', min: 0.2, max: 3, step: 0.05, fmt: v => v.toFixed(2) });
           sl(gD, 'mu', { label: 'True mean (stream)', min: -3.5, max: 3.5, step: 0.1, fmt: v => v.toFixed(1) });
-          PG.ui.buttons(gD, [{ label: 'Clear', onClick: () => { data = []; rebuildHist(); insp.pin(null); refresh(); } }]);
+          PG.ui.buttons(gD, [{ label: 'Clear', onClick: () => { data = []; hand = true; rebuildHist(); insp.pin(null); refresh(); } }]);
           PG.ui.note(gD, 'Click the strip under the curves to add an observation there.');
         }
         sl(gD, 'level', { label: 'Credible interval', min: 0.5, max: 0.99, step: 0.01, fmt: v => Math.round(v * 100) + '%' });
@@ -240,6 +328,7 @@
         const nn = ob ? ob.length : q.n, xb = ob ? (nn ? ob[0] : null) : q.xbar;
         return { xs, q, prior: xs.map(x => A.normPdf(x, pq ? pq.mu : s.mu0, pq ? pq.tau : s.tau0)), lik: nn ? xs.map(x => A.normPdf(x, xb, s.sig / Math.sqrt(nn))) : null, post: xs.map(x => A.normPdf(x, q.mu, q.tau)), pred: xs.map(x => A.normPdf(x, q.pred.mean, q.pred.sd)) };
       }
+      const coin1 = () => s.model === 'coin';
       const pmean = q => (s.model === 'coin' ? q.mean : q.mu);
       const thStar = () => (X2.th != null ? X2.th : pmean(hist[hist.length - 1]));
       function draw() {
@@ -249,10 +338,14 @@
           ctx.fillStyle = C.surface; ctx.fillRect(0, 0, w, h);
           let ymax = 0; [cv.prior, cv.lik, cv.post].forEach(a => a && a.forEach(v => { if (isFinite(v)) ymax = Math.max(ymax, v); }));
           ymax = Math.min(ymax, s.model === 'coin' ? 40 : 10) * 1.12 || 1;
-          const [lo, hi] = range(), v = PG.view({ x0: lo, x1: hi, y0: 0, y1: ymax }, w, h - STRIP, { pad: 10 }); main.v = v;
+          const [lo, hi] = range(), v = PG.view({ x0: lo, x1: hi, y0: 0, y1: ymax }, w, h - STRIP - 6, { pad: 14 }); main.v = v;
+          // the legend takes one or two lines at the top, the curves start below it
+          const leg = [[C.slate, 'prior'], [C.green, 'likelihood (scaled)'], [C.purple, `posterior, ${Math.round(s.level * 100)}% shaded`]].concat(cv.pred ? [[C.orange, 'the next x']] : []), at = []; ctx.font = '700 11.5px sans-serif';
+          let lx = 12, ly = story ? 32 : 13; leg.forEach(([c, t]) => { const wd = ctx.measureText(t).width * 1.08 + 30; if (lx + wd > w && lx > 12) { lx = 12; ly += 17; } at.push([c, t, lx, ly]); lx += wd + 8; });
+          const top = ly + 12, Y0 = v.Y(0); v.Y = y => Y0 - (Y0 - top) * y / ymax;
           ctx.strokeStyle = C.line; ctx.lineWidth = 1;
           const ticks = s.model === 'coin' ? [0, 0.25, 0.5, 0.75, 1] : [-4, -2, 0, 2, 4];
-          ticks.forEach(t => { ctx.beginPath(); ctx.moveTo(v.X(t), 10); ctx.lineTo(v.X(t), v.Y(0)); ctx.stroke(); PG.text(ctx, String(t), v.X(t), v.Y(0) + 9, { C, size: 10, align: 'center', color: C.ink2 }); });
+          ticks.forEach(t => { ctx.beginPath(); ctx.moveTo(v.X(t), top); ctx.lineTo(v.X(t), v.Y(0)); ctx.stroke(); PG.text(ctx, String(t).replace('-', '−'), v.X(t), v.Y(0) + 9, { C, size: 11, align: 'center', color: C.ink2 }); });
           ctx.beginPath(); ctx.moveTo(0, v.Y(0)); ctx.lineTo(w, v.Y(0)); ctx.strokeStyle = C.ink2; ctx.stroke();
           fillUnder(ctx, v, cv.xs, cv.post, PG.rgba(C.purple, 0.14));
           fillUnder(ctx, v, cv.xs, cv.post, PG.rgba(C.purple, 0.32), q.ci[0], q.ci[1]);
@@ -261,16 +354,15 @@
           if (cv.pred) curve(ctx, v, cv.xs, cv.pred, C.orange, 1.6);
           curve(ctx, v, cv.xs, cv.post, C.purple, 2.8);
           const truth = s.model === 'coin' ? s.p : s.mu;
-          vline(ctx, v, truth, C.gold, [5, 4], 1.4, 'true (stream)', 12);
-          if (q.mle != null) vline(ctx, v, q.mle, C.green, null, 2, 'MLE', 34);
-          if (q.map != null) vline(ctx, v, q.map, C.purple, null, 2, 'MAP', 56);
+          vline(ctx, v, truth, C.gold, [5, 4], 2, `true ${coin1() ? 'chance' : 'mean'} ${F(truth, 2)}`, top, (truth - lo) / (hi - lo) > 0.75);
+          if (q.mle != null) vline(ctx, v, q.mle, C.green, null, 2, 'MLE', top + 20, true);
+          if (q.map != null) vline(ctx, v, q.map, C.purple, null, 2, 'MAP', top + 38, q.mle != null && q.map < q.mle);
           const sel = mxOn() ? null : insp.active();
           if (sel && sel.kind === 'p') { const px = v.X(sel.x); ctx.strokeStyle = C.ink; ctx.lineWidth = 1.2; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(px, 10); ctx.lineTo(px, v.Y(0)); ctx.stroke(); ctx.setLineDash([]); }
           if (st.mx === 'detective') { const px = v.X(M.clamp(thStar(), lo, hi)); ctx.strokeStyle = C.ink; ctx.lineWidth = 1.4; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(px, 26); ctx.lineTo(px, v.Y(0)); ctx.stroke(); ctx.setLineDash([]); PG.text(ctx, (s.model === 'coin' ? 'θ*' : 'μ*') + ' (click to move)', px + 4, 22, { C, size: 10.5, bold: true, halo: true }); }
           if (story) PG.text(ctx, X2.rev ? `Observation ${X2.rev} of ${data.length}: the posterior after ${X2.rev - 1} is the prior` : 'Before any observation: the posterior is the prior', 10, 14, { C, size: 11.5, bold: true, halo: true });
           // legend
-          const leg = [[C.slate, 'prior'], [C.green, 'likelihood (scaled)'], [C.purple, `posterior, ${Math.round(s.level * 100)}% interval shaded`]].concat(cv.pred ? [[C.orange, 'predictive for the next x']] : []);
-          leg.forEach(([c, t], i) => PG.text(ctx, '— ' + t, w - 10, (story ? 30 : 14) + 15 * i, { C, size: 11, align: 'right', halo: true, bold: true, color: c }));
+          at.forEach(([c, t, x, y], i) => { ctx.strokeStyle = c; ctx.lineWidth = i === 2 ? 3 : 2.2; ctx.setLineDash(i === 0 ? [6, 4] : i === 1 ? [2, 3] : []); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 20, y); ctx.stroke(); ctx.setLineDash([]); PG.text(ctx, t, x + 25, y, { C, size: 11.5, halo: true, bold: true, color: c }); });
           // the observation strip (in the Storyteller: observation t ringed, later ones faint)
           const y0 = h - STRIP + 6; ctx.fillStyle = C.sunk; ctx.fillRect(0, y0, w, STRIP - 6);
           const ringed = i => (story ? i === X2.rev - 1 : !!(sel && sel.kind === 'step' && sel.id === i + 1)), later = i => story && i >= X2.rev;
@@ -288,23 +380,30 @@
         if (tl.visible()) {
           const { ctx, w, h } = tl.fit(), n = data.length, nmax = Math.max(10, n), [lo, hi] = range();
           ctx.fillStyle = C.surface; ctx.fillRect(0, 0, w, h);
-          const v = PG.view({ x0: 0, x1: nmax, y0: lo, y1: hi }, w, h, { pad: 14 }); tl.v = v;
+          const y1 = coin1() ? 1.04 : hi, y0 = coin1() ? -0.04 : lo, v = { x0: 0, w: w, h: h, X: t => 34 + (w - 48) * t / nmax, Y: y => 26 + (h - 58) * (y1 - y) / (y1 - y0), ix: px => (px - 34) * nmax / (w - 48) }; tl.v = v;
+          (coin1() ? [0, 0.25, 0.5, 0.75, 1] : [-4, -2, 0, 2, 4]).forEach(t => { ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(34, v.Y(t)); ctx.lineTo(w - 14, v.Y(t)); ctx.stroke(); PG.text(ctx, String(t).replace('-', '−'), 29, v.Y(t), { C, size: 11, align: 'right', color: C.ink2 }); });
+          const stp = [1, 2, 5, 10, 20, 50, 100, 200].find(q => nmax / q <= 6) || 500; for (let t = 0; t <= nmax; t += stp) PG.text(ctx, String(t), v.X(t), h - 21, { C, size: 11, align: 'center', color: C.ink2 });
+          if (w > 480) PG.text(ctx, coin1() ? 'number of flips' : 'number of measurements', w - 14, h - 8, { C, size: 11, align: 'right', color: C.ink2 });
+          const S0 = versOn() && ['mean', 'weight'].includes(curS().show) ? curS() : null;   // the other versions of the scenario, for comparison
+          if (S0) S0.variants.forEach((q, i) => { if (i === st.sv) return; const H = LINES(S0.key, i); curve(ctx, v, H.map((_, t) => t), H, C[PG.SCN_COL[i]], 1.8, [7, 3]); });
           ctx.beginPath(); hist.forEach((q, t) => ctx.lineTo(v.X(t), v.Y(q.ci[1]))); for (let t = hist.length - 1; t >= 0; t--) ctx.lineTo(v.X(t), v.Y(hist[t].ci[0])); ctx.closePath(); ctx.fillStyle = PG.rgba(C.purple, 0.22); ctx.fill();
           const truth = s.model === 'coin' ? s.p : s.mu;
-          ctx.strokeStyle = C.gold; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(v.X(0), v.Y(truth)); ctx.lineTo(v.X(nmax), v.Y(truth)); ctx.stroke(); ctx.setLineDash([]);
+          ctx.strokeStyle = C.gold; ctx.setLineDash([5, 4]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(v.X(0), v.Y(truth)); ctx.lineTo(v.X(nmax), v.Y(truth)); ctx.stroke(); ctx.setLineDash([]);
           curve(ctx, v, hist.map((_, t) => t), hist.map(q => (s.model === 'coin' ? q.mean : q.mu)), C.purple, 2.4);
-          curve(ctx, v, hist.map((_, t) => t), hist.map(q => (q.mle == null ? NaN : q.mle)), C.green, 1.5, [2, 3]);
+          curve(ctx, v, hist.map((_, t) => t), hist.map(q => (q.mle == null ? NaN : q.mle)), C.green, 2, [2, 3]);
           const sel = insp.active(); if (sel && sel.kind === 'step') { ctx.strokeStyle = C.ink; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(v.X(sel.id), 0); ctx.lineTo(v.X(sel.id), h); ctx.stroke(); }
-          PG.text(ctx, `Posterior mean (purple) with its ${Math.round(s.level * 100)}% interval, MLE (green dots), true value (gold) after each observation · click a step`, 10, 11, { C, size: 10.5, bold: true, halo: true, color: C.ink2 });
-          PG.text(ctx, `n = ${n}`, w - 10, h - 9, { C, size: 10.5, align: 'right', color: C.ink2 });
+          const wide = w > 480; PG.text(ctx, wide ? 'After each observation · click a step' : 'After each observation', 8, 11, { C, size: 11.5, bold: true, halo: true });
+          let lx = w - 10; const key = (S0 ? S0.variants.map((q, i) => [C[PG.SCN_COL[i]], q.name.replace(/, .*/, ''), i]).filter(q => q[2] !== st.sv).reverse() : []).concat([[C.green, 'MLE'], [C.purple, `mean, ${Math.round(s.level * 100)}%`]]);
+          key.forEach(([c, t]) => { ctx.font = '700 11px sans-serif'; PG.text(ctx, t, lx, wide ? 11 : h - 8, { C, size: 11, align: 'right', bold: true, halo: true, color: c }); lx -= t.length * 6.6 + 12; if (!wide) lx -= 0; });
         }
       }
+      const LINES = (k, i) => { const R = A.version(k, i); return R.line || (R.line = R.data.map((_, t) => t + 1).concat(R.data.length).reduce((L, t) => (L.length > R.data.length ? L : L.concat(pmean(R.o.um === 'coin' ? A.coinPosterior(R.o.a, R.o.b, R.data.slice(0, t), 0.95) : A.normalPosterior(R.o.mu0, R.o.tau0, R.o.nsd, R.data.slice(0, t), 0.95)))), [R.o.um === 'coin' ? R.o.a / (R.o.a + R.o.b) : R.o.mu0])); };
       function metrics() { const q = hist[hist.length - 1]; met.set(String(data.length), F(s.model === 'coin' ? q.mean : q.mu, 3), F(q.ci[1] - q.ci[0], 3)); }
       listen(main, {
         click: p => {
           const v = main.v; if (!v) return; const h = main.el.getBoundingClientRect().height;
           if (p.y > (main.strip ? main.strip.y0 : h - STRIP)) {
-            if (s.model === 'normal') { add(+M.clamp(v.ix(p.x), -5, 5).toFixed(2)); return; }
+            if (s.model === 'normal') { byHand(+M.clamp(v.ix(p.x), -5, 5).toFixed(2)); return; }
             if (mxOn()) return;
             const i = Math.floor((p.x - 12) / main.strip.bw) + main.strip.off; if (i >= 0 && i < data.length) { insp.toggle({ kind: 'step', id: i + 1 }); draw(); }
             return;
@@ -319,9 +418,10 @@
       });
       listen(tl, { click: p => { const v = tl.v; if (!v) return; const t = Math.round(M.clamp(v.ix(p.x), 0, data.length)); insp.toggle({ kind: 'step', id: t }); draw(); },
         hover: p => { const v = tl.v; if (!v) return; insp.hover({ kind: 'step', id: Math.round(M.clamp(v.ix(p.x), 0, data.length)) }); if (!insp.pinned) drawSoon(); }, leave: () => { insp.hover(null); drawSoon(); } });
-      if (RS && RS.data) data = RS.data.slice();   // back from another topic: the observations made before
+      if (RS && RS.data) { data = RS.data.slice(); hand = RS.hand; own = RS.own; }   // back from another topic: the observations made before
+      else for (let i = 0; i < Math.min(MAXN, num(Q.n, 0)); i++) data.push(draw1());   // a scenario starts with this many from the stream
       rebuildHist(); metrics();
-      main.el.addEventListener('keydown', e => { if (s.model !== 'coin') return; if (e.key === 'h' || e.key === 'H') add(1); if (e.key === 't' || e.key === 'T') add(0); });
+      main.el.addEventListener('keydown', e => { if (s.model !== 'coin') return; if (e.key === 'h' || e.key === 'H') byHand(1); if (e.key === 't' || e.key === 'T') byHand(0); });
       function postTex(q) { return s.model === 'coin' ? `\\mathrm{Beta}(a+h,\\ b+t)=\\mathrm{Beta}(${T.n(s.a, 1)}+${q.heads},\\ ${T.n(s.b, 1)}+${q.tails})=\\mathrm{Beta}(${T.n(q.a, 1)},\\ ${T.n(q.b, 1)})` : `\\frac{1}{\\tau_n^2}=\\frac{1}{\\tau_0^2}+\\frac{n}{\\sigma^2}=${T.n(1 / s.tau0 ** 2, 3)}+\\frac{${q.n}}{${T.n(s.sig ** 2, 3)}}=${T.n(q.prec, 3)},\\quad \\mu_n=\\tau_n^2\\Big(\\frac{\\mu_0}{\\tau_0^2}+\\frac{\\sum x_i}{\\sigma^2}\\Big)=${T.n(q.mu, 3)}`; }
       function rowsOf(q) {
         const lv = Math.round(s.level * 100) + '% interval';
@@ -475,8 +575,8 @@
         const c = upCard('post'); c.foot = 'Click any box or bar in the panel to see its math.'; return c;
       }
       return {
-        draw, params: () => (s.model === 'coin' ? { um: 'coin', a: s.a, b: s.b, p: s.p, lv: s.level } : { um: 'normal', mu0: s.mu0, tau0: s.tau0, nsd: s.sig, mu: s.mu, lv: s.level }),
-        destroy() { runner.stop(); }, snap: () => ({ data: data.slice() }),
+        draw, params: () => Object.assign(s.model === 'coin' ? { um: 'coin', a: s.a, b: s.b, p: s.p, lv: s.level } : { um: 'normal', mu0: s.mu0, tau0: s.tau0, nsd: s.sig, mu: s.mu, lv: s.level }, { n: data.length, hand: hand ? 1 : 0, own: own ? 1 : 0 }),
+        destroy() { runner.stop(); }, snap: () => ({ data: data.slice(), hand, own }),
         panel: upPanel, card: upCard, act: upAct, guess: upGuess, mxIdle: upIdle,
         box(id) { if (ghid()) return; stopStory(); insp.toggle({ kind: 'box', id }); renderMx(); },
         onMx() { runner.el.parentNode.hidden = st.mx === 'guess'; if (st.mx === 'guess') runner.stop(); X2.rev = data.length; X2.res = null; X2.opts = null; draw(); },
@@ -522,7 +622,7 @@
       const s = { preset: A.GP_PRESETS[Q.gd] ? Q.gd : 'sine', kind: A.KERNELS[Q.k] ? Q.k : 'rbf', ns: num(Q.ns, 3), heat: Q.heat === 'prior' ? 'prior' : 'post', click: 'inspect', zseed: 1,
         th: { amp: num(Q.amp, 1), ell: num(Q.ell, 0.3), period: num(Q.per, 0.5), slope: num(Q.slope, 0.8), bias: num(Q.bias, 0.5), noise: num(Q.noise, 0.1) } };
       const BOX = { x0: -1.1, x1: 1.1, y0: -3, y1: 3 }, GRID = Array.from({ length: 101 }, (_, i) => -1.1 + 2.2 * i / 100), HG = Array.from({ length: 44 }, (_, i) => -1.1 + 2.2 * i / 43);
-      let X = [], Y = [], model = null, err = '', post = null, samples = [], Z = [], heatS = null, land = null, trail = [], fitting = 0, ver = 0, dragI = -1, landT = 0;
+      let X = [], Y = [], model = null, err = '', post = null, samples = [], Z = [], heatS = null, land = null, trail = [], fitting = 0, ver = 0, dragI = -1, landT = 0, hand = false;
       const ctl = {};
       const g1 = PG.ui.group(railBox, 'Data');
       PG.ui.select(g1, { label: 'Observations', value: s.preset, options: Object.entries(A.GP_PRESETS), onChange: v => { s.preset = v; load(); } });
@@ -537,10 +637,16 @@
       PG.ui.seg(g3, { label: 'Heat map', value: s.heat, options: [['prior', 'Prior k(x, x′)'], ['post', 'Posterior covariance']], onChange: v => { s.heat = v; heat(); save(); draw(); } });
       const met = PG.ui.metrics(railBox, ['log p(y | X)', 'Data fit', 'Complexity']);
       const note = PG.ui.note(railBox, '');
+      const KSHORT = { rbf: 'RBF', matern: 'Matérn', periodic: 'Periodic', linear: 'Linear', sum: 'Linear + periodic' };
       const NAMES = { amp: 'Amplitude σ_f', ell: 'Length scale ℓ', period: 'Period p', slope: 'Slope sd σ_v', bias: 'Offset sd σ_b', noise: 'Noise sd σ_n' };
       function params() {
         gp.innerHTML = '';
         for (const p of A.KPARAMS[s.kind].concat(['noise'])) { const [lo, hi] = A.BOUNDS[p]; ctl[p] = PG.ui.slider(gp, Object.assign({ label: NAMES[p], value: s.th[p], fmt: v => v.toPrecision(3), onInput: v => { stopFit(); s.th[p] = v; refit(true); } }, logS(lo, hi))); }
+      }
+      // the versions of a scenario may use kernels with more or fewer settings: keep room for the largest, so the lab keeps its height
+      function holdGP() {
+        gp.style.minHeight = ''; if (!versOn() || !gp.offsetHeight) return; const k0 = s.kind;
+        gp.style.minHeight = Math.ceil(Math.max(...new Set([k0].concat(curS().variants.map((_, i) => A.scenarioSet(curS(), i).k)).map(k => { s.kind = k; params(); return gp.getBoundingClientRect().height; })))) + 'px'; s.kind = k0; params();
       }
       params();
       L.stage.className = 'pg-stage by-gp';
@@ -548,7 +654,7 @@
       const hm = PG.canvas(L.stage, { label: 'Covariance heat map: k(x, x′) or the posterior covariance on a grid. Arrow keys move between cells.', cls: 'by-small' });
       const lm = PG.canvas(L.stage, { label: 'Log marginal likelihood over two hyperparameters, with the path of the fit', cls: 'by-small' });
       function makeZ() { const r = M.rng(1000 + s.zseed); Z = Array.from({ length: 5 }, () => GRID.map(() => r.normal())); }
-      function load() { const D = A.gpData(s.preset, st.seed); X = D.X; Y = D.y; ver++; stopFit(); trail = []; insp.pin(null); refit(true); }
+      function load() { hand = false; const D = A.gpData(s.preset, st.seed); X = D.X; Y = D.y; ver++; stopFit(); trail = []; insp.pin(null); refit(true); }
       // explain modes: the place x* (◆), the replay step (observations used), the guessing round
       const X3 = { gx: 0.35, rev: 0, lastN: -1, cache: null, opts: null, res: null, r: M.rng(77 + st.seed) };
       function refit(landToo) {
@@ -612,9 +718,11 @@
         if (main.visible()) {
           const { ctx, w, h } = main.fit(), v = PG.view(BOX, w, h, { pad: 10 }); main.v = v;
           ctx.fillStyle = C.surface; ctx.fillRect(0, 0, w, h);
-          ctx.strokeStyle = C.line; ctx.lineWidth = 1; [-1, -0.5, 0, 0.5, 1].forEach(t => { ctx.beginPath(); ctx.moveTo(v.X(t), 0); ctx.lineTo(v.X(t), h); ctx.stroke(); PG.text(ctx, String(t), v.X(t) + 3, h - 8, { C, size: 10, color: C.ink2 }); });
+          ctx.strokeStyle = C.line; ctx.lineWidth = 1; [-1, -0.5, 0, 0.5, 1].forEach(t => { ctx.beginPath(); ctx.moveTo(v.X(t), 0); ctx.lineTo(v.X(t), h); ctx.stroke(); PG.text(ctx, String(t).replace('-', '−'), v.X(t) + 3, h - 9, { C, size: 11, color: C.ink2 }); });
+          [-2, -1, 1, 2].forEach(t => { ctx.beginPath(); ctx.moveTo(0, v.Y(t)); ctx.lineTo(w, v.Y(t)); ctx.stroke(); }); [-2, -1, 0, 1, 2].forEach(t => PG.text(ctx, String(t).replace('-', '−'), 5, v.Y(t) - 8, { C, size: 11, color: C.ink2, halo: true }));
           ctx.beginPath(); ctx.moveTo(0, v.Y(0)); ctx.lineTo(w, v.Y(0)); ctx.stroke();
-          const VF = vfit(), hid = gHid();
+          const VF = vfit(), hid = gHid(), tru = versOn() && !hand ? A.gpTruth(s.preset) : null;
+          if (tru) curve(ctx, v, GRID, GRID.map(tru), C.gold, 2.2, [6, 5]);
           if (VF && !hid) {
             const post = VF.post, sd = post.S.map((r, i) => Math.sqrt(Math.max(0, r[i])));
             ctx.beginPath(); GRID.forEach((g, i) => ctx.lineTo(v.X(g), Math.max(-40, v.Y(post.mean[i] + 1.96 * sd[i])))); for (let i = GRID.length - 1; i >= 0; i--) ctx.lineTo(v.X(GRID[i]), Math.min(h + 40, v.Y(post.mean[i] - 1.96 * sd[i]))); ctx.closePath(); ctx.fillStyle = PG.rgba(C.blue, 0.16); ctx.fill();
@@ -641,45 +749,50 @@
           }
           const sp = sel && sel.kind === 'obs' ? sel.id : -1, used = VF && st.mx === 'story' ? VF.t : X.length;
           X.forEach((x, i) => { ctx.beginPath(); ctx.arc(v.X(x), v.Y(Y[i]), 5, 0, 7); if (i < used) { ctx.fillStyle = C.ink; ctx.fill(); ctx.strokeStyle = C.surface; ctx.lineWidth = 1.5; } else { ctx.strokeStyle = PG.rgba(C.ink, 0.45); ctx.lineWidth = 1.5; } ctx.stroke(); if (i === sp || i === dragI || (st.mx === 'story' && i === used - 1)) { ctx.beginPath(); ctx.arc(v.X(x), v.Y(Y[i]), 10, 0, 7); ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.stroke(); } });
-          PG.text(ctx, st.mx === 'story' ? `Conditioned on the first ${used} of ${X.length} observations (hollow: not yet used)` : hid ? `${A.KERNELS[s.kind]} kernel · the posterior is hidden until you guess` : `${A.KERNELS[s.kind]} kernel · mean μ(x) (blue), 95% band, ${s.ns} sampled function${s.ns === 1 ? '' : 's'}`, 10, 14, { C, size: 12, bold: true, halo: true, color: C.ink });
+          PG.text(ctx, st.mx === 'story' ? `Conditioned on the first ${used} of ${X.length} observations (hollow: not yet used)` : hid ? `${A.KERNELS[s.kind]} kernel · the posterior is hidden until you guess` : `${KSHORT[s.kind]}${w > 420 ? ' kernel · blue: mean and 95% band' : ' · dashed: true curve'.slice(0, tru ? 99 : 0)}${w <= 420 ? '' : tru ? ' · dashed: the true curve' : s.ns && w > 420 ? ` · thin: ${s.ns} sample${s.ns === 1 ? '' : 's'}` : ''}`, 10, 14, { C, size: 11.5, bold: true, halo: true, color: C.ink });
           if (err) PG.text(ctx, err, w / 2, h / 2, { C, size: 13, align: 'center', halo: true, color: C.warn });
         }
         if (hm.visible()) {
           const { ctx, w, h } = hm.fit(); ctx.fillStyle = C.surface; ctx.fillRect(0, 0, w, h);
-          const side = Math.min(w - 30, h - 34), ox = (w - side) / 2 + 8, oy = 22, n = HG.length, cs = side / n; hm.geo = { ox, oy, cs, n };
+          const side = Math.min(w - 46, h - 44), ox = (w - side) / 2 + 10, oy = 24, n = HG.length, cs = side / n; hm.geo = { ox, oy, cs, n };
           if (heatS) {
             const mx = Math.max(1e-12, ...heatS.map(r => Math.max(...r.map(Math.abs))));
             for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { ctx.fillStyle = heatColor(heatS[i][j] / mx, C); ctx.fillRect(ox + j * cs, oy + i * cs, cs + 0.6, cs + 0.6); }
             const hx = hoverX();
             if (hx != null) { const i = Math.round((hx + 1.1) / 2.2 * (n - 1)); ctx.strokeStyle = C.ink; ctx.lineWidth = 1.6; ctx.strokeRect(ox, oy + i * cs, side, cs); if (sel && sel.kind === 'cell') { ctx.strokeStyle = C.orange; ctx.strokeRect(ox + sel.j * cs, oy, cs, side); } }
-            PG.text(ctx, s.heat === 'prior' ? 'prior covariance k(x, x′)' : 'posterior covariance of f(x), f(x′)', 8, 10, { C, size: 10.5, bold: true, color: C.ink2 });
-            PG.text(ctx, 'x′ →', ox + side - 2, oy + side + 8, { C, size: 10, align: 'right', color: C.ink2 }); PG.text(ctx, '↓ x', ox - 4, oy + 6, { C, size: 10, align: 'right', color: C.ink2 });
-            PG.text(ctx, `max ${F(mx, 3)}`, w - 6, 10, { C, size: 10, align: 'right', color: C.ink2 });
+            PG.text(ctx, s.heat === 'prior' ? 'Prior covariance' : 'Posterior covariance', 8, 11, { C, size: 11.5, bold: true });
+            ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.strokeRect(ox, oy, side, side); [-1, 0, 1].forEach(t => { const q = side * (t + 1.1) / 2.2; PG.text(ctx, String(t).replace('-', '−'), ox + q, oy + side + 9, { C, size: 11, align: 'center', color: C.ink2 }); PG.text(ctx, String(t).replace('-', '−'), ox - 5, oy + q, { C, size: 11, align: 'right', color: C.ink2 }); });
+            PG.text(ctx, 'x′', Math.min(ox + side + 6, w - 13), oy + side + 9 + (ox + side + 6 > w - 13 ? 12 : 0), { C, size: 11, bold: true, color: C.ink2 }); PG.text(ctx, 'x', ox - 7, oy + side * 0.72, { C, size: 11, bold: true, align: 'right', color: C.ink2 });
+            PG.text(ctx, `max ${F(mx, 2)}`, w - 6, 11, { C, size: 11, align: 'right', color: C.ink2 });
           }
         }
         if (lm.visible()) {
           const { ctx, w, h } = lm.fit(); ctx.fillStyle = C.surface; ctx.fillRect(0, 0, w, h);
           if (!land || !X.length) { PG.text(ctx, X.length ? 'Computing the marginal likelihood…' : 'Add observations to see the marginal likelihood.', w / 2, h / 2, { C, size: 11.5, align: 'center', color: C.ink2 }); }
           else {
-            const pad = 30, v = PG.view({ x0: land.la[0], x1: land.la[1], y0: land.lb[0], y1: land.lb[1] }, w, h, { pad }); lm.v = v;
+            const bx = { l: 38, t: 26, r: 12, b: 34 }, kx = (w - bx.l - bx.r) / (land.la[1] - land.la[0]), ky = (h - bx.t - bx.b) / (land.lb[1] - land.lb[0]);
+            const v = { X: a => bx.l + (a - land.la[0]) * kx, Y: b => h - bx.b - (b - land.lb[0]) * ky, ix: p => land.la[0] + (p - bx.l) / kx, iy: p => land.lb[0] + (h - bx.b - p) / ky }; lm.v = v;
             const fin = [].concat(...land.vals).filter(isFinite), hi = Math.max(...fin), lo = Math.max(Math.min(...fin), hi - 60), cw = (v.X(land.la[1]) - v.X(land.la[0])) / land.n, chh = (v.Y(land.lb[0]) - v.Y(land.lb[1])) / land.n;
             land.vals.forEach((row, j) => row.forEach((val, i) => { ctx.fillStyle = isFinite(val) ? PG.seq((val - lo) / (hi - lo || 1), C) : C.sunk; ctx.fillRect(v.X(land.la[0]) + i * cw, v.Y(land.lb[0]) - (j + 1) * chh, cw + 0.6, chh + 0.6); }));
             const P2 = th => [v.X(Math.log10(th[land.pa])), v.Y(Math.log10(th[land.pb]))];
             if (trail.length > 1) { ctx.beginPath(); trail.forEach((th, k) => { const [px, py] = P2(th); k ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }); ctx.strokeStyle = C.ink; ctx.lineWidth = 1.8; ctx.stroke(); const [sx, sy] = P2(trail[0]); ctx.beginPath(); ctx.arc(sx, sy, 3.5, 0, 7); ctx.fillStyle = C.ink; ctx.fill(); }
             const [cx, cy] = P2(s.th); ctx.beginPath(); ctx.arc(cx, cy, 6, 0, 7); ctx.fillStyle = C.rose; ctx.fill(); ctx.strokeStyle = C.surface; ctx.lineWidth = 2; ctx.stroke();
-            PG.text(ctx, `log p(y | X) over ${NAMES[land.pa]} and ${NAMES[land.pb]} (log axes, other settings fixed) · click to jump`, 8, 10, { C, size: 10.5, bold: true, color: C.ink2 });
-            PG.text(ctx, NAMES[land.pa] + ' →', w - pad, h - 9, { C, size: 10, align: 'right', color: C.ink2 }); PG.text(ctx, '↑ ' + NAMES[land.pb], 4, pad - 8, { C, size: 10, color: C.ink2 });
+            const ticks = b => [0.01, 0.1, 1].filter(t => Math.log10(t) >= b[0] - 1e-9 && Math.log10(t) <= b[1] + 1e-9);
+            ticks(land.la).forEach(t => { const x = v.X(Math.log10(t)); ctx.strokeStyle = C.ink2; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, h - bx.b); ctx.lineTo(x, h - bx.b + 4); ctx.stroke(); PG.text(ctx, String(t), x, h - bx.b + 11, { C, size: 11, align: 'center', color: C.ink2 }); });
+            ticks(land.lb).forEach(t => PG.text(ctx, String(t), bx.l - 5, v.Y(Math.log10(t)), { C, size: 11, align: 'right', color: C.ink2 }));
+            PG.text(ctx, w > 300 ? 'How well do settings explain the points? Click to jump' : 'log p(y | X) · click to jump', 8, 11, { C, size: 11.5, bold: true, color: C.ink });
+            PG.text(ctx, NAMES[land.pa] + ' →', w - bx.r, h - 9, { C, size: 11, bold: true, align: 'right', color: C.ink2 }); PG.text(ctx, '↑ ' + NAMES[land.pb], 6, h - 9, { C, size: 11, bold: true, color: C.ink2 });
           }
         }
       }
       listen(main, {
         down: p => { if (s.click !== 'inspect') return false; const i = near(p); if (i < 0) return false; dragI = i; return true; },
-        drag: p => { if (dragI < 0) return; const v = main.v; X[dragI] = M.clamp(v.ix(p.x), -1.05, 1.05); Y[dragI] = M.clamp(v.iy(p.y), -2.9, 2.9); ver++; refit(false); },
+        drag: p => { if (dragI < 0) return; hand = true; const v = main.v; X[dragI] = M.clamp(v.ix(p.x), -1.05, 1.05); Y[dragI] = M.clamp(v.iy(p.y), -2.9, 2.9); ver++; refit(false); },
         up: () => { if (dragI >= 0) { const i = dragI; dragI = -1; refit(true); if (!mxOn()) insp.pin({ kind: 'obs', id: i }); } },
         click: p => {
           const v = main.v; if (!v) return; const x = M.clamp(v.ix(p.x), -1.05, 1.05), y = M.clamp(v.iy(p.y), -2.9, 2.9);
-          if (s.click === 'add') { X.push(x); Y.push(y); ver++; stopFit(); refit(true); }
-          else if (s.click === 'erase') { const i = near(p, 14); if (i >= 0) { X.splice(i, 1); Y.splice(i, 1); ver++; insp.pin(null); stopFit(); refit(true); } }
+          if (s.click === 'add') { hand = true; X.push(x); Y.push(y); ver++; stopFit(); refit(true); }
+          else if (s.click === 'erase') { const i = near(p, 14); if (i >= 0) { hand = true; X.splice(i, 1); Y.splice(i, 1); ver++; insp.pin(null); stopFit(); refit(true); } }
           else if (mxOn()) { X3.gx = +x.toFixed(3); if (st.mx === 'guess') { st.guess = null; X3.res = null; } draw(); renderMx(); insp.refresh(); }   // move x*
           else { const i = near(p); insp.toggle(i >= 0 ? { kind: 'obs', id: i } : { kind: 'x', id: x.toFixed(3), x }); draw(); }
         },
@@ -703,7 +816,7 @@
       listen(lm, { hover: p => insp.hover(landAt(p)), leave: () => insp.hover(null),
         click: p => { const q = landAt(p); if (!q) return; stopFit(); s.th[land.pa] = +q.a.toPrecision(3); s.th[land.pb] = +q.b.toPrecision(3); [land.pa, land.pb].forEach(k => ctl[k] && ctl[k].set(s.th[k], true)); trail = []; refit(true); } });
       makeZ();
-      if (RS && RS.X) { X = RS.X.slice(); Y = RS.Y.slice(); ver++; refit(true); } else load();   // back from another topic: the same points
+      if (RS && RS.X) { X = RS.X.slice(); Y = RS.Y.slice(); hand = RS.hand; ver++; refit(true); } else load();   // back from another topic: the same points
       function kernelTex() {
         const t = s.th, n = (v) => T.n(v, 3);
         const lin = `${n(t.bias)}^2+${n(t.slope)}^2\\,x x'`, per = `${n(t.amp)}^2\\exp\\!\\Big(-\\frac{2\\sin^2(\\pi|x-x'|/${n(t.period)})}{${n(t.ell)}^2}\\Big)`;
@@ -794,8 +907,8 @@
         mxIdle() { if (gHid()) return { kicker: 'Guess first', title: 'Make your guess', body: '<p>The Inspector opens after you guess. The posterior mean, its band and the sampled functions are hidden until then.</p>' }; const c = gpCard('gmu'); if (!c) return { title: 'No model', body: `<p>${esc(err || 'Add observations.')}</p>` }; c.foot = 'Click any box or column in the panel to see its math. Click the plot to move x*.'; return c; },
         box(id) { if (gHid()) return; stopStory(); insp.toggle({ kind: 'box', id }); renderMx(); },
         onMx() { X3.rev = X.length; X3.res = null; X3.cache = null; },
-        draw, params: () => Object.assign({ gd: s.preset, k: s.kind, ns: s.ns, heat: s.heat }, ...A.KPARAMS[s.kind].concat(['noise']).map(p => ({ [p === 'period' ? 'per' : p]: s.th[p] }))),
-        destroy() { stopFit(); clearTimeout(landT); }, snap: () => ({ X: X.slice(), Y: Y.slice() }),
+        draw, params: () => Object.assign({ gd: s.preset, k: s.kind, ns: s.ns, heat: s.heat }, ...A.KPARAMS[s.kind].concat(['noise']).map(p => ({ [p === 'period' ? 'per' : p]: s.th[p] })), { hand: hand ? 1 : 0 }),
+        destroy() { stopFit(); clearTimeout(landT); }, snap: () => ({ X: X.slice(), Y: Y.slice(), hand }), hold: holdGP,
         idle() {
           const C = PG.col(), m = model;
           return { kicker: 'Gaussian process regression', title: A.KERNELS[s.kind] + ' kernel', color: C.blue,
@@ -848,6 +961,7 @@
     function mountMCMC() {
       const s = { target: A.TARGETS[Q.tg] ? Q.tg : 'banana', sampler: A.SAMPLERS[Q.sm] ? Q.sm : 'mh', sigma: num(Q.sig, 0.6), eps: num(Q.eps, 0.25), L: num(Q.L, 15), epsM: num(Q.epsM, 0.4), follow: true, scrub: -1, start: null };
       if (s.sampler === 'gibbs') s.target = 'gauss';
+      const n0 = Q.n == null ? null : M.clamp(num(Q.n, 0), 0, 20000);
       let ch = null, hist = null, marg = null, essC = { n: -1, v: [NaN, NaN] }, field = null;
       const NB = 44;
       // explain modes: a proposal made but not yet applied (Storyteller, Guess first), its replay stage, the guess
@@ -863,34 +977,41 @@
       const gnote = PG.ui.note(g1, '');
       const gS = PG.el(g1, 'div', 'by-rail');
       const runner = PG.runner(PG.ui.group(railBox, 'Run', { run: true }), { speeds: [['Slow', 0.06], ['Medium', 0.4], ['Fast', 8], ['Fastest', 80]], speed: 0,
-        step: () => { ch.step(); return ch.samples.length < 150000; }, reset: () => newChain(), draw: () => after(), done: () => insp.refresh(), toEnd: () => { for (let i = 0; i < 3000; i++) ch.step(); }, visible: () => main.visible() });
+        step: () => { ch.step(); return ch.samples.length < 150000; }, reset: () => newChain(0), draw: () => after(), done: () => insp.refresh(), toEnd: () => { for (let i = 0; i < 3000; i++) ch.step(); }, visible: () => main.visible() });
       const gScrub = PG.ui.group(railBox, 'Scrub through the proposals');
       const scrub = PG.ui.slider(gScrub, { label: 'Proposal', min: 0, max: 1, value: 0, fmt: v => (ch && ch.recs.length ? '#' + (ch.recs[0].t + v + 1) : '–'), onInput: v => { if (!ch || !ch.recs.length) return; runner.stop(); s.follow = false; chkF.set(false, true); s.scrub = ch.recs[0].t + v; insp.pin(mxOn() ? null : { kind: 'rec', id: s.scrub }); draw(); renderMx(); insp.refresh(); } });
       const chkF = PG.ui.check(gScrub, { label: 'Follow the latest proposal', value: true, onChange: v => { s.follow = v; if (v) { s.scrub = -1; insp.pin(null); } after(); } });
       PG.ui.buttons(gScrub, [{ label: 'New random seed', onClick: () => { st.seed++; newChain(); } }]);
-      PG.ui.note(gScrub, 'Click the plane to restart the chain from that point. A new step size keeps the samples drawn so far: press Reset to judge it alone.');
-      const met = PG.ui.metrics(railBox, ['Acceptance', 'ESS x₁ · x₂', 'Samples']);
+      const gHint = PG.ui.note(gScrub, 'Click the plane to restart the chain from that point. A new step size keeps the samples drawn so far: press Reset to judge it alone.');
+      const met = PG.ui.metrics(railBox, ['Acceptance', 'ESS (lower)', 'Samples']);
       function samplerControls() {
         gS.innerHTML = '';
-        const sl = (key, o) => PG.ui.slider(gS, Object.assign({ value: s[key], onInput: v => { s[key] = v; if (ch) { ch.o.sigma = s.sigma; ch.o.eps = s.eps; ch.o.L = s.L; ch.o.epsM = s.epsM; } if (X4.pend && !X4.done) { X4.pend = null; st.guess = null; X4.res = null; } save(); draw(); renderMx(); insp.refresh(); } }, o));
-        if (s.sampler === 'mh') sl('sigma', Object.assign({ label: 'Proposal sd σ', fmt: v => v.toPrecision(3) }, logS(0.03, 6)));
+        const sl = (key, o) => PG.ui.slider(gS, Object.assign({ value: s[key], onInput: v => { s[key] = v; if (ch && st.scn) { newChain(ch.prop || NSCN); return; } if (ch) { ch.o.sigma = s.sigma; ch.o.eps = s.eps; ch.o.L = s.L; ch.o.epsM = s.epsM; } if (X4.pend && !X4.done) { X4.pend = null; st.guess = null; X4.res = null; } save(); draw(); renderMx(); insp.refresh(); } }, o));
+        if (s.sampler === 'mh') sl('sigma', Object.assign({ label: 'Proposal sd σ', fmt: v => v.toPrecision(3) }, logS(0.03, 12)));
         if (s.sampler === 'hmc') { sl('eps', Object.assign({ label: 'Step size ε', fmt: v => v.toPrecision(3) }, logS(0.01, 1.5))); sl('L', { label: 'Leapfrog steps L', min: 1, max: 60 }); }
         if (s.sampler === 'mala') sl('epsM', Object.assign({ label: 'Step size ε', fmt: v => v.toPrecision(3) }, logS(0.02, 2.5)));
         if (s.sampler === 'gibbs') PG.ui.note(gS, 'No tuning: each move draws one coordinate from its exact conditional distribution, so every move is accepted.');
+      }
+      function holdMC() {   // the same for the samplers of a scenario
+        gHint.textContent = st.scn ? `Click the plane to start a chain at that point. In a scenario, a new setting starts the chain again with ${NSCN.toLocaleString('en-US')} proposals.` : 'Click the plane to restart the chain from that point. A new step size keeps the samples drawn so far: press Reset to judge it alone.';
+        gS.style.minHeight = ''; if (!versOn() || !gS.offsetHeight) return; const k0 = s.sampler;
+        gS.style.minHeight = Math.ceil(Math.max(...new Set([k0].concat(curS().variants.map((_, i) => A.scenarioSet(curS(), i).sm)).map(k => { s.sampler = k; samplerControls(); return gS.getBoundingClientRect().height; })))) + 'px'; s.sampler = k0; samplerControls();
       }
       samplerControls();
       L.stage.className = 'pg-stage by-rows';
       const main = PG.canvas(L.stage, { label: 'The target density with the chain, its proposals and the marginal histograms', cls: 'by-main' });
       const tr = PG.canvas(L.stage, { label: 'Trace plots of x₁ and x₂', cls: 'by-small' });
-      function newChain() {
-        runner.stop();
+      // in a scenario a chain is ready at once, with NSCN proposals; Reset empties it, so that Play shows it from the start
+      function newChain(n) {
+        n = n == null ? (st.scn ? NSCN : 0) : n; runner.stop();
         const T0 = A.TARGETS[s.target];
         ch = A.makeChain({ target: s.target, sampler: s.sampler, sigma: s.sigma, eps: s.eps, L: s.L, epsM: s.epsM, seed: st.seed, start: s.start || T0.start, maxRec: 5000 });
         hist = { done: 0, x: new Float64Array(NB), y: new Float64Array(NB) };
         marg = [A.marginal(s.target, 0, NB), A.marginal(s.target, 1, NB)];
         essC = { n: -1, v: [NaN, NaN] }; s.scrub = -1; s.follow = true; chkF.set(true, true); insp.pin(null);
         X4.pend = null; X4.done = false; X4.rev = 0; X4.res = null; st.guess = null; stopStory();
-        if (st.mx === 'detective') ch.step();   // Detective always has a proposal to show
+        for (let i = 0; i < n; i++) ch.step();
+        if (st.mx === 'detective' && !ch.recs.length) ch.step();   // Detective always has a proposal to show
         after();
       }
       function recAt(t) { if (!ch || !ch.recs.length) return null; const i = t - ch.recs[0].t; return ch.recs[i] || null; }
@@ -903,7 +1024,7 @@
         for (; hist.done < ch.samples.length; hist.done++) { const p = ch.samples[hist.done], i = Math.floor((p[0] - x0) / (x1 - x0) * NB), j = Math.floor((p[1] - y0) / (y1 - y0) * NB); if (i >= 0 && i < NB) hist.x[i]++; if (j >= 0 && j < NB) hist.y[j]++; }
         const ns = ch.samples.length;
         if (ns > 20 && (essC.n < 0 || ns - essC.n > Math.max(40, 0.04 * ns))) { const S = ch.samples.slice(-20000); essC = { n: ns, v: [0, 1].map(d => A.ess(S.map(q => q[d]), 800)), m: S.length }; }
-        met.set(ch.prop ? Math.round(100 * ch.acc / ch.prop) + '%' : '–', essC.n > 0 ? `${Math.round(essC.v[0])} · ${Math.round(essC.v[1])}` : '–', String(ns));
+        met.set(ch.prop ? Math.round(100 * ch.acc / ch.prop) + '%' : '–', essC.n > 0 ? String(Math.round(Math.min(...essC.v))) : '–', String(ns));
         save(); draw();
         if (runner.playing()) { refreshSoon(); renderSoon(); } else { insp.refresh(); renderMx(); }
       }
@@ -952,10 +1073,10 @@
           ctx.fillStyle = C.surface; ctx.fillRect(0, 0, w, h);
           const f = fieldImg(v, C); ctx.save(); ctx.imageSmoothingEnabled = true; ctx.drawImage(f.off, 0, 0, f.W, f.H, f.px0, f.py0, f.pw, f.ph); ctx.restore();
           ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.strokeRect(f.px0, f.py0, f.pw, f.ph);
-          const S = ch.samples, from = Math.max(0, S.length - 3000);
+          const S = ch.samples, from = Math.max(0, S.length - 3000); ctx.save(); ctx.beginPath(); ctx.rect(f.px0, f.py0, f.pw, f.ph); ctx.clip();
           ctx.fillStyle = PG.rgba(C.ink, 0.38); for (let k = from; k < S.length; k++) { ctx.beginPath(); ctx.arc(v.X(S[k][0]), v.Y(S[k][1]), 1.7, 0, 7); ctx.fill(); }
           ctx.beginPath(); for (let k = Math.max(0, S.length - 30); k < S.length; k++) { const px = v.X(S[k][0]), py = v.Y(S[k][1]); k > S.length - 30 && k > 0 ? ctx.lineTo(px, py) : ctx.moveTo(px, py); } ctx.strokeStyle = PG.rgba(C.blue, 0.75); ctx.lineWidth = 1.3; ctx.stroke();
-          ensurePend();
+          ensurePend(); if (pendOn()) ctx.restore();   // Classic: arrows end at the edge of the plane; a replayed proposal is shown in full
           if (pendOn() && X4.pend) {   // the proposal being replayed or guessed (earlier ones faint)
             const nr = ch.recs.length - (X4.done ? 1 : 0); for (let k = Math.max(0, nr - 6); k < nr; k++) drawProposal(ctx, v, ch.recs[k], C, false);
             drawProposal(ctx, v, X4.pend, C, true, { und: !X4.done, stage: st.mx === 'story' ? X4.rev : 9 });
@@ -963,17 +1084,20 @@
             const selT2 = s.follow ? (ch.recs.length ? ch.recs[ch.recs.length - 1].t : -1) : s.scrub, sr = recAt(selT2);
             if (sr) { const i0 = sr.t - ch.recs[0].t; for (let k = Math.max(0, i0 - 6); k < i0; k++) drawProposal(ctx, v, ch.recs[k], C, false); drawProposal(ctx, v, sr, C, true); }
           }
+          if (!pendOn()) ctx.restore();
           const sr0 = !pendOn() && !s.follow ? recAt(s.scrub) : null, cxp = sr0 ? sr0.state : ch.x; ctx.beginPath(); ctx.arc(v.X(cxp[0]), v.Y(cxp[1]), 7, 0, 7); ctx.strokeStyle = C.ink; ctx.lineWidth = 2.4; ctx.stroke();
           // marginal histograms (bars) against the true marginals (lines)
           const [x0, x1, y0, y1] = ch.T.box, tot = Math.max(1, hist.done), bx = (x1 - x0) / NB, by = (y1 - y0) / NB;
-          const hb = v.Y(y0) + 6, hh = h - hb - 6, mxx = Math.max(...marg[0].d, ...Array.from(hist.x, c => c / tot / bx)) || 1;
-          for (let i = 0; i < NB; i++) { const d = hist.x[i] / tot / bx, ph = hh * d / mxx; ctx.fillStyle = PG.rgba(C.blue, 0.55); ctx.fillRect(v.X(x0 + i * bx), hb, v.X(x0 + bx) - v.X(x0) - 0.8, ph); }
+          const hb = v.Y(y0) + 6, hh = h - hb - 6, few = tot < 200, mxx = Math.min((few ? 1.6 : 3) * Math.max(...marg[0].d), Math.max(1.2 * Math.max(...marg[0].d), ...Array.from(hist.x, c => c / tot / bx))) || 1;   // the first samples make tall bars: cut them
+          for (let i = 0; i < NB; i++) { const d = hist.x[i] / tot / bx, ph = hh * Math.min(1, d / mxx); ctx.fillStyle = PG.rgba(C.blue, 0.55); ctx.fillRect(v.X(x0 + i * bx), hb, v.X(x0 + bx) - v.X(x0) - 0.8, ph); }
           ctx.beginPath(); marg[0].d.forEach((d, i) => { const px = v.X(x0 + (i + 0.5) * bx), py = hb + hh * d / mxx; i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }); ctx.strokeStyle = C.purple; ctx.lineWidth = 2; ctx.stroke();
-          const rb = v.X(x1) + 6, rw = w - rb - 6, mxy = Math.max(...marg[1].d, ...Array.from(hist.y, c => c / tot / by)) || 1;
-          for (let j = 0; j < NB; j++) { const d = hist.y[j] / tot / by, pw = rw * d / mxy; ctx.fillStyle = PG.rgba(C.blue, 0.55); ctx.fillRect(rb, v.Y(y0 + (j + 1) * by), pw, v.Y(y0) - v.Y(y0 + by) - 0.8); }
+          const rb = v.X(x1) + 6, rw = w - rb - 6, mxy = Math.min((few ? 1.6 : 3) * Math.max(...marg[1].d), Math.max(1.2 * Math.max(...marg[1].d), ...Array.from(hist.y, c => c / tot / by))) || 1;
+          for (let j = 0; j < NB; j++) { const d = hist.y[j] / tot / by, pw = rw * Math.min(1, d / mxy); ctx.fillStyle = PG.rgba(C.blue, 0.55); ctx.fillRect(rb, v.Y(y0 + (j + 1) * by), pw, v.Y(y0) - v.Y(y0 + by) - 0.8); }
           ctx.beginPath(); marg[1].d.forEach((d, j) => { const py = v.Y(y0 + (j + 0.5) * by), px = rb + rw * d / mxy; j ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }); ctx.strokeStyle = C.purple; ctx.lineWidth = 2; ctx.stroke();
           PG.text(ctx, `${A.SAMPLERS[s.sampler]} on "${ch.T.name}"`, f.px0 + 8, f.py0 + 13, { C, size: 12, bold: true, halo: true });
-          PG.text(ctx, pendOn() && X4.pend && !X4.done ? 'plain arrow: the proposal, not decided yet · bars: samples · purple: true marginal' : 'green arrow: accepted · red ×: rejected · bars: samples · purple: true marginal', f.px0 + 8, f.py0 + 29, { C, size: 10.5, halo: true, color: C.ink2 });
+          PG.text(ctx, pendOn() && X4.pend && !X4.done ? w < 420 ? 'plain arrow: not decided yet' : 'plain arrow: not decided yet · bars: samples · line: truth' : w < 420 ? 'bars: samples · line: truth' : 'arrow: accepted · ×: rejected · bars: samples · line: truth', f.px0 + 8, f.py0 + 29, { C, size: 11, halo: true, color: C.ink2 });
+          for (let t = Math.ceil(x0); t <= x1; t += 2) PG.text(ctx, String(t).replace('-', '−'), v.X(t), v.Y(y0) - 8, { C, size: 11, align: 'center', halo: true, color: C.ink2 });
+          for (let t = Math.ceil(y0) + 1; t < y1 - 1; t += 2) PG.text(ctx, String(t).replace('-', '−'), v.X(x1) - 5, v.Y(t), { C, size: 11, align: 'right', halo: true, color: C.ink2 });
         }
         if (tr.visible()) {
           const { ctx, w, h } = tr.fit(); ctx.fillStyle = C.surface; ctx.fillRect(0, 0, w, h);
@@ -982,11 +1106,11 @@
           [[0, x0, x1, 'x₁'], [1, y0, y1, 'x₂']].forEach(([d, lo, hi, lab], k) => {
             const top = 16 + k * half, Yp = val => top + half - 4 - (half - 8) * (val - lo) / (hi - lo), Xp = t => 34 + (w - 44) * (t - from) / Math.max(1, N - 1 - from);
             ctx.strokeStyle = C.line; ctx.strokeRect(34, top, w - 44, half - 2);
-            ctx.beginPath(); for (let t = from; t < N; t++) { const px = Xp(t), py = Yp(S[t][d]); t > from ? ctx.lineTo(px, py) : ctx.moveTo(px, py); } ctx.strokeStyle = k ? C.teal : C.blue; ctx.lineWidth = 1.2; ctx.stroke();
-            PG.text(ctx, lab, 6, top + half / 2, { C, size: 12, bold: true, color: k ? C.teal : C.blue });
+            ctx.save(); ctx.beginPath(); ctx.rect(34, top, w - 44, half - 2); ctx.clip(); ctx.beginPath(); for (let t = from; t < N; t++) { const px = Xp(t), py = Yp(S[t][d]); t > from ? ctx.lineTo(px, py) : ctx.moveTo(px, py); } ctx.strokeStyle = k ? C.teal : C.blue; ctx.lineWidth = 1.2; ctx.stroke(); ctx.restore();
+            PG.text(ctx, lab, 6, top + half / 2, { C, size: 12, bold: true, color: k ? C.teal : C.blue }); PG.text(ctx, F(hi, 1).replace(/\.0$/, ''), 30, top + 6, { C, size: 11, align: 'right', color: C.ink2 }); PG.text(ctx, F(lo, 1).replace(/\.0$/, ''), 30, top + half - 9, { C, size: 11, align: 'right', color: C.ink2 });
             const sr = !s.follow ? recAt(s.scrub) : null; if (sr && sr.n >= from) { ctx.strokeStyle = C.ink; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(Xp(sr.n), top); ctx.lineTo(Xp(sr.n), top + half - 2); ctx.stroke(); }
           });
-          PG.text(ctx, `Trace of the last ${Math.min(N, 1500)} samples · a good chain looks like noise, a sticky one like steps · click to scrub`, 10, 8, { C, size: 10.5, bold: true, color: C.ink2 });
+          PG.text(ctx, `Trace: the last ${Math.min(N, 1500).toLocaleString('en-US')} samples${w > 560 ? '. Good: like noise. Bad: stairs or slow waves. Click to scrub' : ''}`, 8, 8, { C, size: 11.5, bold: true, color: C.ink });
         }
       }
       listen(main, {
@@ -995,9 +1119,9 @@
         leave: () => insp.hover(null)
       });
       listen(tr, { click: p => { const g = tr.geo; if (!g || !ch.recs.length) return; const t = Math.round(g.from + (p.x - 34) / (g.w - 44) * Math.max(1, g.N - 1 - g.from)); const rec = ch.recs.slice().reverse().find(r => r.n <= t) || ch.recs[0]; runner.stop(); s.follow = false; chkF.set(false, true); s.scrub = rec.t; insp.pin({ kind: 'rec', id: rec.t }); after(); } });
-      newChain();
+      newChain(n0);
       // back from another topic: the same chain and its samples
-      if (RS && RS.ch && RS.params.tg === s.target && RS.params.sm === s.sampler) { ch = RS.ch; hist = RS.hist; }
+      if (RS && RS.ch && RS.params.tg === s.target && RS.params.sm === s.sampler) { ch = RS.ch; hist = RS.hist; s.start = RS.start; after(); }
       const SDESC = {
         mh: { body: 'Random-walk Metropolis–Hastings proposes x′ = x + σ·z with z standard normal (dashed circle: one σ), then accepts with probability A. The proposal is symmetric, so the q terms cancel. Too small a σ crawls (high acceptance, small steps); too large a σ is rejected almost always. Around 25–45% acceptance is a good target in two dimensions.', tex: 'A=\\min\\Big(1,\\frac{\\pi(x\')\\,q(x\\mid x\')}{\\pi(x)\\,q(x\'\\mid x)}\\Big)=\\min\\Big(1,\\frac{\\pi(x\')}{\\pi(x)}\\Big)' },
         gibbs: { body: 'Gibbs sampling updates one coordinate at a time, drawing it from its exact conditional distribution given the other (the gold bell curve). Every move is accepted, but on a strongly correlated target the axis-aligned moves are short, so the chain mixes slowly. One sample is recorded after each full sweep (both coordinates).', tex: 'x_1\\sim p(x_1\\mid x_2)=\\mathcal N(\\rho x_2,\\ s^2(1-\\rho^2))' },
@@ -1119,8 +1243,8 @@
           if (p) { s.follow = true; s.scrub = -1; chkF.set(true, true); ensurePend(); }
           if (st.mx === 'detective' && ch && !ch.recs.length) { ch.step(); after(); }
         },
-        draw, params: () => ({ tg: s.target, sm: s.sampler, sig: s.sigma, eps: s.eps, L: s.L, epsM: s.epsM }),
-        destroy() { runner.stop(); }, snap: () => ({ ch, hist }),
+        hold: holdMC, draw, params: () => ({ tg: s.target, sm: s.sampler, sig: s.sigma, eps: s.eps, L: s.L, epsM: s.epsM, n: ch ? ch.prop : 0, hand: s.start ? 1 : 0 }),
+        destroy() { runner.stop(); }, snap: () => ({ ch, hist, start: s.start }),
         idle() {
           const C = PG.col(), d = SDESC[s.sampler], last = ch && ch.recs.length ? ch.recs[ch.recs.length - 1] : null;
           const rows = [['proposals · accepted', ch ? `${ch.prop} · ${ch.acc}` : '–'], ['effective sample size x₁ · x₂', essC.n > 0 ? `${F(essC.v[0], 0)} · ${F(essC.v[1], 0)} of ${essC.m}` : 'needs more samples']];
@@ -1138,16 +1262,21 @@
     }
 
     mount();
-    const offR = PG.onResize(L.stage, () => cur && cur.draw()), offT = PG.onTheme(() => cur && cur.draw());
+    const redraw = () => { if (cur) { if (cur.hold) cur.hold(); cur.draw(); drawStrip(); } };
+    const offR = PG.onResize(L.stage, redraw), offT = PG.onTheme(redraw);
     api.about(`<h2>How to use this lab</h2>
 <p>Three topics (chosen in the rail) share one Inspector: hover anything for the numbers behind it, click to pin, Esc to clear.</p>
-<ul><li><b>Updating.</b> A coin with a Beta prior, or an unknown mean with a Normal prior and known noise. Add observations one at a time (or play a stream drawn from a true value you choose) and watch prior × likelihood become the posterior. The lower plot traces the posterior mean and its credible interval as data arrive; click a step to see the update it made.</li>
+<ul><li><b>Start with a scenario.</b> The bar above the lab holds ten ready-made cases, from a prior that is too sure to a chain that never finds the second hill. Each has three versions. The small pictures show all of them with their results: click one to open it in the large view. <b>Free play</b> leaves everything as it is.</li>
+<li><b>Updating.</b> A coin with a Beta prior, or an unknown mean with a Normal prior and known noise. Add observations one at a time (or play a stream drawn from a true value you choose) and watch prior × likelihood become the posterior. The lower plot traces the posterior mean and its credible interval as data arrive; click a step to see the update it made.</li>
 <li><b>Your data.</b> In Updating, type or paste your own observations under "Your data": a run of coin flips (H and T, or 1 and 0) or a list of numbers. They replace the data, in order, and are read in your browser only; nothing is uploaded or saved in the link.</li>
 <li><b>Explain modes.</b> The tabs above the lab pick a mode for any topic; "Classic" is the lab as described here. <i>Detective</i> draws Bayes' rule as a block diagram with this update's numbers (prior × likelihood ÷ evidence = posterior, at a point you click), the counts or precisions that add up to the posterior, and the evidence as a sum of one log term per observation; for a Gaussian process, the posterior at a place x* (the kernel matrix, the weights of each observation, the mean as a weighted sum of the y values, and the variance as prior minus explained); for MCMC, one proposal from start to accept or reject, with the log acceptance ratio as a sum of terms. <i>Storyteller</i> replays the computation: one observation at a time (yesterday's posterior is today's prior), or one stage of a proposal at a time. <i>Guess first</i> asks before it shows: where the posterior mean lands after a batch of new data, what the GP mean is at x*, or whether a proposal is accepted given its uniform draw u. Click any box or column for its math in the Inspector.</li>
 <li><b>Gaussian process.</b> A Gaussian process (GP) is a prior over whole functions. Click "+ Add" to place observations, drag them, pick a kernel and tune its hyperparameters, or press "Fit by marginal likelihood" and watch the red dot climb the map in the lower right. Hover the plot: the kernel row \\(k(x,\\cdot)\\) appears at the bottom and the same row lights up in the heat map.</li>
 <li><b>MCMC sampling.</b> Markov chain Monte Carlo (MCMC) explores a density step by step, each sample starting from the last. Pick a target and a sampler, press Play, and watch proposals (green accepted, red rejected), the histograms filling toward the true marginals (purple) and the trace plots. Pause and drag the "Proposal" slider to any past move: the Inspector shows its acceptance ratio with the numbers used. Click the plane to restart from there.</li></ul>
 <h2>Things to try</h2>
-<ul><li>Coin, prior Beta(20, 20), true chance 0.9, Play stream: how many flips until the posterior mean passes 0.8? Repeat with Beta(1, 1). What does a strong prior cost, and what does it buy with little data?</li>
+<ul><li>Scenario "Weak or strong prior", version "Very sure": press Play stream. After how many flips does the shaded range reach the true chance? Then set both sliders of the prior to 5 and press Reset and Play stream.</li>
+<li>Scenario "Choose the kernel": place one more point near x = 0.7 with "+ Add". Which kernel changes the most?</li>
+<li>Scenario "Two hills", version "Small steps": click the plane on the right hill. What does the new chain say about the left one?</li>
+<li>Coin, prior Beta(20, 20), true chance 0.9, Play stream: how many flips until the posterior mean passes 0.8? Repeat with Beta(1, 1). What does a strong prior cost, and what does it buy with little data?</li>
 <li>Mean, prior sd τ₀ = 0.2 centered at −2, true mean 2: watch the weight on the prior mean (Inspector) fall as n grows. Why does the posterior predictive (orange) never get narrower than σ?</li>
 <li>Gaussian process, "Two clusters with a gap", radial basis function (RBF) kernel: drag ℓ from 0.05 to 2. Where does the band widen, and what happens to the sampled functions in the gap? Then press "Fit by marginal likelihood".</li>
 <li>"Trend plus season" with the RBF kernel, then with "Linear + periodic" and a fit: which extrapolates past x = 1 sensibly?</li>
@@ -1165,6 +1294,6 @@
 <li>S. Geman and D. Geman, <a href="https://doi.org/10.1109/TPAMI.1984.4767596" target="_blank" rel="noopener">Stochastic relaxation, Gibbs distributions, and the Bayesian restoration of images</a>, IEEE Transactions on Pattern Analysis and Machine Intelligence, 1984.</li>
 <li>S. Duane, A. D. Kennedy, B. J. Pendleton and D. Roweth, <a href="https://doi.org/10.1016/0370-2693(87)91197-X" target="_blank" rel="noopener">Hybrid Monte Carlo</a>, Physics Letters B, 1987. Now called Hamiltonian Monte Carlo.</li>
 <li>G. O. Roberts and R. L. Tweedie, <a href="https://doi.org/10.2307/3318418" target="_blank" rel="noopener">Exponential convergence of Langevin distributions and their discrete approximations</a>, Bernoulli, 1996. The Langevin sampler.</li></ul>`);
-    return { destroy() { stopStory(); clearTimeout(mxT); if (cur) cur.destroy(); offs.forEach(f => f()); offR(); offT(); insp.destroy(); modeBar.destroy(); cancelAnimationFrame(dsoon); clearTimeout(saveT); clearTimeout(refT); } };
+    return { destroy() { stopStory(); clearTimeout(mxT); if (cur) cur.destroy(); offs.forEach(f => f()); offR(); offT(); insp.destroy(); modeBar.destroy(); scBar.remove(); cancelAnimationFrame(dsoon); clearTimeout(saveT); clearTimeout(refT); } };
   });
 })();

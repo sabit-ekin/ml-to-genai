@@ -371,3 +371,138 @@ out = [0, 3, 7].map(i => { const X2 = D.X.filter((_, j) => j !== i), y2 = D.y.fi
     for row in r:
         assert abs(row["loo"]["mean"] - row["mean"]) < 1e-9, "leave-one-out mean"
         assert abs(row["loo"]["var"] - row["v"]) < 1e-9, "leave-one-out variance"
+
+
+# ---------- the scenarios: what every text claims, for the seed of the page and four more ----------
+RUNNER = """
+const run = (key, i, seed) => { const o = A.scenarioSet(A.scenario(key), i); if (seed) o.seed = seed; return A.fromLink(o); };
+const five = (key, i, f) => [0, 11, 27, 38, 54].map(s => f(run(key, i, s)));
+"""
+
+
+def test_scenario_settings(js):
+    r = js("""out = A.SCENARIOS.map(s => ({k: s.key, watch: s.watch, v: s.variants.map((v, i) => { const o = A.scenarioSet(s, i), R = A.fromLink(o); return {o, uses: A.usesOf(o), see: v.see, key: v.key, line: A.scnResult(s, R)}; })}));""")
+    assert 5 <= len(r) <= 12
+    for s in r:
+        assert 2 <= len(s["v"]) <= 4 and len({v["key"] for v in s["v"]}) == len(s["v"])
+        seen = set()
+        for v in s["v"]:
+            assert all(k in v["o"] for k in v["uses"]), f"{s['k']}: a setting is missing"
+            assert len(v["line"]) <= 17, f"{s['k']}: '{v['line']}' is too long for its button"
+            seen.add(str([v["o"][k] for k in v["uses"]]))
+        assert len(seen) == len(s["v"]), f"{s['k']}: two versions are the same"
+
+
+def test_scenario_stream_is_what_the_posterior_says(js):
+    # the data behind an opened scenario: counted here again, and the posterior from SciPy
+    r = js(RUNNER + """out = {coin: run('prior', 2), mean: run('noise', 2)};""")
+    c, m = r["coin"], r["mean"]
+    h = sum(c["data"]); B = stats.beta(30 + h, 30 + 20 - h)
+    assert len(c["data"]) == 20
+    close(c["q"]["mean"], B.mean(), 1e-12, "coin posterior mean"); close(c["q"]["ci"], B.ppf([0.025, 0.975]), 1e-9, "coin interval")
+    x = np.array(m["data"]); prec = 1 / 1.5**2 + 8 / 9
+    close(m["q"]["mu"], x.sum() / 9 / prec, 1e-12, "posterior mean"); close(m["q"]["weightPrior"], (1 / 1.5**2) / prec, 1e-12, "weight of the prior")
+
+
+def test_scenario_prior_and_data(js):
+    r = js(RUNNER + """const miss = i => { let k = 0; for (let s = 1; s <= 200; s++) { const c = run('prior', i, s).q.ci; if (!(c[0] < 0.8 && 0.8 < c[1])) k++; } return k / 200; };
+out = {page: [0, 1, 2].map(i => run('prior', i).q.ci), miss: [0, 1, 2].map(miss), prior: [0, 1, 2].map(i => five('prior', i, R => R.q)), data: [0, 1, 2].map(i => five('data', i, R => R.q.ci[1] - R.q.ci[0]))};""")
+    assert r["page"][0][0] < 0.8 < r["page"][0][1], "no opinion: the truth lies inside the range"
+    assert r["miss"][0] < 0.1, "a 95% range misses in about 5 of 100 samples"
+    assert r["page"][2][1] < 0.8 and r["miss"][2] > 0.9, "very sure: the range misses the truth, in nearly every sample"
+    weak, mid, strong = r["prior"]
+    for a, b, c in zip(weak, mid, strong):
+        assert c["ci"][1] - c["ci"][0] < a["ci"][1] - a["ci"][0], "very sure: narrower"
+        assert 0.5 < c["mean"] < b["mean"] < a["mean"], "the surer, the closer to 0.5"
+    few, some, many = map(np.array, r["data"])
+    assert np.all(few > 0.45) and np.all(few / some < 5), "ten times the flips, not ten times narrower"
+    assert np.all((some / many > 2.6) & (some / many < 3.5)), "50 to 500 flips: about a third"
+
+
+def test_scenario_noise(js):
+    r = js(RUNNER + """out = [0, 1, 2].map(i => five('noise', i, R => ({w: R.q.weightPrior, tau: R.q.tau, mu: R.q.mu, xb: R.q.xbar, d: R.data})));""")
+    fine, mid, poor = r
+    for a, b, c in zip(fine, mid, poor):
+        assert a["w"] < 0.01 and b["w"] < 0.1 and abs(c["w"] - 1 / 3) < 0.01
+        assert a["tau"] < b["tau"] < c["tau"]
+        assert np.std(a["d"]) < np.std(b["d"]) < np.std(c["d"]), "the ticks scatter more"
+
+
+def test_scenario_length_scale_and_noise(js):
+    r = js(RUNNER + """const G = Array.from({length: 111}, (_, i) => -1.1 + 0.02 * i), f = A.gpTruth('sine');
+const look = R => ({lml: R.m.lml, X: R.X, y: R.y, o: R.o, sd: G.map(x => Math.sqrt(R.m.var(x))), off: Math.sqrt(G.reduce((s, x) => s + (R.m.mean(x) - f(x)) ** 2, 0) / G.length),
+  miss: Math.max(...R.X.map((x, i) => Math.abs(R.m.mean(x) - R.y[i]))), out: G.filter(x => Math.abs(R.m.mean(x) - f(x)) > 1.96 * Math.sqrt(R.m.var(x))).length / G.length, big: Math.max(...G.map(x => Math.abs(R.m.mean(x))))});
+out = {ell: [0, 1, 2].map(i => five('ell', i, look)), trust: [0, 1, 2].map(i => five('trust', i, look))};""")
+    short, good, long = r["ell"]
+    for a, b, c in zip(short, good, long):
+        assert b["lml"] > a["lml"] > c["lml"], "0.3 explains the points best, 2 worst"
+        assert max(a["sd"]) > 0.95 and np.mean(a["sd"]) > np.mean(b["sd"]) > np.mean(c["sd"]), "the short one is wide open between the points"
+        assert b["off"] < a["off"] and b["off"] < c["off"], "0.3 follows the true curve best"
+        assert c["miss"] > 0.4 and np.mean(c["sd"]) < 0.2 and c["out"] > 0.5, "too long: sure, and wrong"
+    full, mostly, little = r["trust"]
+    assert full[0]["miss"] < 0.01, "the lesson: the curve passes almost exactly through all eight points"
+    for a, b, c in zip(full, mostly, little):
+        assert a["miss"] < b["miss"] < c["miss"], "the more you trust the points, the closer the curve"
+        assert c["big"] < b["big"], "hardly: flatter"
+    assert full[0]["lml"] < mostly[0]["lml"] and little[0]["lml"] < mostly[0]["lml"]
+    # the log marginal likelihood of the scenario against scikit-learn
+    for v in (short[0], good[0], long[0], full[0], little[0]):
+        o = v["o"]; gp = GaussianProcessRegressor(C(o["amp"] ** 2) * RBF(o["ell"]), alpha=o["noise"] ** 2, optimizer=None).fit(np.array(v["X"])[:, None], v["y"])
+        close(v["lml"], gp.log_marginal_likelihood_value_, 1e-8, "log p(y | X)")
+
+
+def test_scenario_kernels_are_fitted_and_extrapolate(js):
+    r = js(RUNNER + """out = [0, 1, 2].map(i => { const R = run('kernel', i), o = R.o, th = {amp: o.amp, ell: o.ell, period: o.per, slope: o.slope, bias: o.bias, noise: o.noise};
+  const best = A.gpOptimize(R.X, R.y, o.k, th, {maxIt: 400}); return {lml: R.m.lml, best: best.lml, o, X: R.X, y: R.y, off: five('kernel', i, A.gpMiss), at: R.m.mean(1.05), sd: [0.8, 1, 1.1].map(x => Math.sqrt(R.m.var(x))), low: Math.min(...[0.6, 0.7, 0.8, 0.9, 1, 1.1].map(x => Math.sqrt(R.m.var(x)))), wide: Math.sqrt(R.m.var(0.55))}; });""")
+    rbf, per, both = r
+    for v in r:
+        assert max(v["X"]) < 0.35, "nothing measured on the right"
+        assert v["best"] - v["lml"] < 0.05, f"{v['o']['k']}: the settings are at a peak of log p"
+    # no better peak for the two losing kernels: scikit-learn from many starts
+    X, y = np.array(rbf["X"])[:, None], np.array(rbf["y"])
+    from sklearn.gaussian_process.kernels import WhiteKernel
+    k = C(0.5, (1e-3, 10)) * RBF(0.2, (0.03, 5)) + WhiteKernel(0.01, (1e-5, 1))
+    gp = GaussianProcessRegressor(k, n_restarts_optimizer=6, random_state=0).fit(X, y)
+    assert gp.log_marginal_likelihood_value_ < rbf["lml"] + 0.05, "RBF: the highest peak"
+    assert both["lml"] > rbf["lml"] + 5 and both["lml"] > per["lml"] + 5 and abs(rbf["lml"] - per["lml"]) < 0.3
+    assert abs(rbf["at"]) < 0.02, "RBF falls back to 0"
+    assert per["low"] < 0.06 and per["wide"] > 0.3, "periodic: narrow at some places on the right"
+    assert max(both["sd"]) < 0.15, "the band of the sum stays narrow"
+    for a, b, c in zip(rbf["off"], per["off"], both["off"]):
+        assert c < 0.25 and a > 0.6 and b > 0.9
+
+
+def test_scenario_step_size(js):
+    r = js(RUNNER + """const g = R => ({ess: Math.min(...R.ess), acc: R.acc, still: (() => { let m = 0, k = 0; R.c.recs.forEach(q => { k = q.acc ? 0 : k + 1; m = Math.max(m, k); }); return m; })()});
+out = {step: [0, 1, 2].map(i => five('step', i, g)), leap: [0, 1, 2].map(i => five('leap', i, g))};""")
+    small, good, large = r["step"]
+    for a, b, c in zip(small, good, large):
+        assert b["ess"] > c["ess"] and b["ess"] > 3 * a["ess"], "the middle step is worth the most"
+        assert a["acc"] > 0.85 and b["acc"] < 0.25 and c["acc"] < 0.03
+        assert c["still"] > 100, "too large: it sits still for a long time"
+    small, good, large = r["leap"]
+    for a, b, c in zip(small, good, large):
+        assert a["acc"] > 0.995 and a["ess"] < 60
+        assert b["acc"] > 0.95 and b["ess"] > 10 * a["ess"]
+        assert c["acc"] == 0 and c["ess"] == 1
+
+
+def test_scenario_two_hills(js):
+    r = js(RUNNER + """const g = R => ({right: R.right, acc: R.acc, x0: R.c.samples[0][0], cross: R.c.samples.slice(1).filter((q, i) => (q[0] > 0) !== (R.c.samples[i][0] > 0)).length});
+out = [0, 1, 2].map(i => five('modes', i, g));
+const c = A.makeChain({target: 'twomodes', sampler: 'mh', sigma: 0.3, seed: 1, start: [2, 1.2], maxRec: 5000}); for (let i = 0; i < 3000; i++) c.step();
+out.push(c.samples.filter(q => q[0] > 0).length / c.samples.length);""")
+    small, large, hmc, other = r
+    assert small[0]["right"] == 0 and small[0]["x0"] < 0, "small steps: only the left hill"
+    assert other > 0.95, "a chain that starts on the right hardly ever leaves"
+    assert all(0.3 < v["right"] < 0.7 and v["acc"] < 0.25 and v["cross"] > 30 for v in large), "large steps: both hills"
+    assert max(v["cross"] for v in hmc) <= 12, "Hamiltonian crosses only now and then"
+    assert max(v["right"] for v in hmc) - min(v["right"] for v in hmc) > 0.25, "Hamiltonian: depends on luck"
+
+
+def test_scenario_correlated(js):
+    r = js(RUNNER + """out = [0, 1, 2].map(i => five('corr', i, R => ({ess: Math.min(...R.ess), acc: R.acc})));""")
+    gibbs, mh, hmc = r
+    for a, b, c in zip(gibbs, mh, hmc):
+        assert a["acc"] == 1 and b["acc"] < 0.5 and c["acc"] > 0.95
+        assert c["ess"] > 10 * max(a["ess"], b["ess"])
