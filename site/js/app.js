@@ -2525,6 +2525,7 @@
     if (v.color) pstyle.style.setProperty('--c', `var(${v.color})`);
     pstyle.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.s ? b.dataset.s === v.kind : b.dataset.k ? b.dataset.k === v.color : b.dataset.w ? +b.dataset.w === v.width : b.dataset.e ? b.dataset.e === v.mode : b.dataset.l === (v.dash || ''))));
   }
+  function secIds() { return units.concat(...Object.values(away).map(a => (a ? a.nodes : []))).map(u => u.dataset.id); }   // the open section, with the parts that are hidden now
   function syncPill() {
     const pill = $('sPill'), pmenu = $('pMenu');
     if (!pill || !pmenu) return;
@@ -2561,10 +2562,15 @@
     } else q('prev').disabled = cur === 0 && !nextSec(-1);
     if (slides) q('next').disabled = cur >= units.length - 1 && !frags(units[cur] || document.body).some(f => !f.classList.contains('shown')) && !nextSec(1);
     pill.classList.toggle('pinned', !!t || !pmenu.hidden || pill.classList.contains('dragging'));
+    if (!pmenu.hidden) {   // as tall as there is room for, then it scrolls (a phone held sideways)
+      const r = pill.getBoundingClientRect(), on = c => pill.classList.contains(c);
+      pmenu.style.maxHeight = Math.max(120, on('dock-t') ? innerHeight - r.bottom - 16 : on('dock-l') || on('dock-r') ? r.bottom - 8 : r.top - 16) + 'px';
+    }
     const onWb = slides && !!(units[cur] && units[cur].classList.contains('wb')), nWb = units.filter(u => u.classList.contains('wb')).length;
     pmenu.querySelector('[data-m="wbdel"]').hidden = !onWb; q('wbdel').hidden = !onWb;
     const all = pmenu.querySelector('[data-m="wbdelall"]'); all.hidden = !nWb;
     if (!all.classList.contains('armed')) all.textContent = nWb > 1 ? `Delete all ${nWb} added blank pages` : 'Delete the added blank page';
+    pmenu.querySelector('[data-m="inksec"]').hidden = !Ink.countBoth(secIds()); pmenu.querySelector('[data-m="inkall"]').hidden = !Ink.countBoth(null);
     const fg = pmenu.querySelector('[data-m="finger"]'); fg.hidden = Ink.finger === null; fg.textContent = 'Draw with finger: ' + (Ink.finger ? 'on' : 'off');   // once a stylus has been used; before that a finger always draws
     q('notesview').setAttribute('aria-pressed', String(!slides)); q('slidesview').setAttribute('aria-pressed', String(slides));
     q('full').setAttribute('aria-label', root.classList.contains('fs') ? 'Leave full screen' : 'Full screen');
@@ -2591,7 +2597,7 @@
     try { localStorage.setItem('entc689-pill-dock', d); } catch (e) { /* ignore */ }
   }
   try { setDock(localStorage.getItem('entc689-pill-dock') || 'b'); } catch (e) { setDock('b'); }
-  pmenu.querySelectorAll('[data-d]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); setDock(b.dataset.d); }));
+  pmenu.querySelectorAll('[data-d]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); setDock(b.dataset.d); syncPill(); }));
   (function dragPill() {
     let drag = null;
     const nearest = (x, y) => { const d = { l: x, r: innerWidth - x, t: y, b: innerHeight - y }; return Object.keys(d).reduce((a, k) => (d[k] < d[a] ? k : a), 'b'); };
@@ -2751,8 +2757,17 @@
     finger: () => { Ink.setFinger(!Ink.finger); toast(Ink.finger ? 'A finger draws too' : 'Fingers no longer draw, so a resting hand leaves no marks', 3000); }, snip: () => snip(), paste: () => pasteAny(), share: () => shareLink(), cite: () => copyCite(sec, 'text'), tour: () => Tour.start() };
   const mconfirm = {
     wbdel: b => confirmClick(b, Ink.count([units[cur]]) > 0, 'Click again: delete page and drawing', removeWhiteboard),
-    wbdelall: b => { const w = units.filter(u => u.classList.contains('wb')); return confirmClick(b, true, `Click again: delete ${w.length === 1 ? 'it' : 'all ' + w.length}${Ink.count(w) ? ' and the drawings' : ''}`, removeAllWhiteboards); }
+    wbdelall: b => { const w = units.filter(u => u.classList.contains('wb')); return confirmClick(b, true, `Click again: delete ${w.length === 1 ? 'it' : 'all ' + w.length}${Ink.count(w) ? ' and the drawings' : ''}`, removeAllWhiteboards); },
+    inksec: b => deleteMarks(b, secIds()), inkall: b => deleteMarks(b, null)
   };
+  // Every mark in the notes and the slides, of this section or of the whole course (instructor, Dec 2026). The first click asks.
+  function deleteMarks(b, ids) {
+    const n = Ink.countBoth(ids), marks = n === 1 ? '1 mark' : n + ' marks';
+    return confirmClick(b, true, `Are you sure? Click again: delete ${marks}`, () => {
+      Ink.clearBoth(ids);
+      toast(`Deleted ${marks} from the notes and slides${ids ? ' of this section' : ' of the whole course'}. Undo brings ${n === 1 ? 'it' : 'them'} back until you close or reload the page.`, 7000);
+    });
+  }
   pmenu.querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', e => {
     e.stopPropagation();
     if (mconfirm[b.dataset.m]) { if (mconfirm[b.dataset.m](b)) pmenu.hidden = true; syncPill(); return; }
