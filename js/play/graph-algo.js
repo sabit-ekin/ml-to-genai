@@ -222,5 +222,87 @@
   };
   // eigenvalues of Â, largest first; rate = the largest |λ| below the 1s (one per connected part): the drift shrinks by it
   A.eigs = function (g) { const v = M.eigSym(C10.propMatrix(g.pos.length, g.edges, 'sym', true)).values, k = A.components(g.pos.length, g.edges).k, rest = v.slice(k); return { values: v, rate: rest.length ? Math.max(...rest.map(Math.abs)) : 0 }; };
+
+  /* ---------------- the settings in a link, and the scenarios ---------------- */
+  A.LMAX = 6; A.DMAX = 32;
+  // link parameters → settings, with the lab's defaults for what is missing or not allowed. gk: the graph of Part A, ck of Part C, bk the kind of Part B; tg: the target node, from 0
+  A.settings = function (Q) {
+    const num = (v, lo, hi, d) => { const x = +v; return v != null && v !== '' && isFinite(x) ? Math.max(lo, Math.min(hi, x)) : d; }, whole = (v, lo, hi, d) => Math.round(num(v, lo, hi, d)), tenth = v => Math.round(10 * v) / 10, has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
+    const gk = has(A.GRAPHS, Q.g) ? Q.g : 'mix', G = A.GRAPHS[gk];
+    return {
+      part: ['A', 'B', 'C'].includes(Q.p) ? Q.p : 'A', gk, tg: Q.t == null ? G.target : whole(Q.t, 1, G.pos.length, G.target + 1) - 1, kind: has(A.KINDS, Q.k) ? Q.k : 'gcn', self: String(Q.sl) !== '0', L: whole(Q.L, 1, A.LMAX, 3),
+      bk: has(A.BKINDS, Q.d) ? Q.d : 'two', mu: tenth(num(Q.mu, 0, 1, 0.1)), sig: tenth(num(Q.sg, 0, 2, 0.6)), nl: whole(Q.nl, 1, 10, 4), deg: whole(Q.dg, 2, 8, 4), sd: whole(Q.sd, 1, 999, 4),
+      ck: Q.gc === 'own' || has(A.GRAPHS, Q.gc) ? Q.gc : 'two', res: Q.rs === 'prev' ? 'prev' : 'input', al: Math.round(20 * num(Q.al, 0, 0.9, 0.2)) / 20, l: whole(Q.l, 0, A.DMAX, A.DMAX)
+    };
+  };
+  // the graphs a scenario of Part B is judged on: seeds 1 to MANY, each with its own features, edges, labels and starting weights
+  A.MANY = 20;
+  /* set: link parameters of all versions; variants: what each version changes. pic: what the pictures side by side show:
+     'value' (every node after each layer), 'many' (test accuracy on many graphs), 'arrows' (Part C, network A), 'energy' (A alone, or A and B).
+     Every number in the texts is checked in tools/play_tests/test_graph.py. */
+  A.SCENARIOS = [
+    { key: 'rule', name: 'Three rules', color: 'teal', notes: '9.3', pic: 'value', set: { g: 'star', L: 3 },
+      watch: 'A hub holds 0, its five neighbors hold 1. What does the hub hold after one layer? Three rules, three answers.',
+      variants: [
+        { key: 'gcn', name: 'GCN', set: {}, see: 'In a graph convolutional network (GCN) each message is divided by the roots of both degrees: 5 × 0.289 = 1.443, more than any value in the graph.' },
+        { key: 'mean', name: 'Mean', set: { k: 'mean' }, see: 'The average over the hub and its neighbors: 5 ÷ 6 = 0.833. An average never leaves the range of the values.' },
+        { key: 'sage', name: 'GraphSAGE', set: { k: 'sage' }, see: 'Half the hub itself, half the mean of its neighbors: ½ · 0 + ½ · 1 = 0.500. The node counts as much as all its neighbors together.' }] },
+    { key: 'loops', name: 'Self-loops', color: 'orange', notes: '9.3', pic: 'value', set: { g: 'star', k: 'mean', L: 6 },
+      watch: 'The same hub with the mean rule and six layers. Should a node count its own value too?',
+      variants: [
+        { key: 'no', name: 'Without', set: { sl: '0' }, see: 'The hub takes the value of its neighbors and they take the value of the hub. They swap 0 and 1 at every layer and never settle.' },
+        { key: 'yes', name: 'With', set: {}, see: 'Every node keeps a part of itself. The swings shrink from layer to layer, and all nodes end close to 0.625.' }] },
+    { key: 'reach', name: 'How far news travels', color: 'blue', notes: '9.3', pic: 'value', set: { g: 'chain', L: 6 },
+      watch: 'Eight nodes in a row. Node 1 holds 1, node 8 holds −1, the others 0. After how many layers does the target hear of node 1?',
+      variants: [
+        { key: 'n2', name: 'Target node 2', set: { t: 2 }, see: 'One edge away: the news arrives in layer 1.' },
+        { key: 'n3', name: 'Target node 3', set: { t: 3 }, see: 'Two edges away: the value is exactly 0 after layer 1 and changes in layer 2.' },
+        { key: 'n4', name: 'Target node 4', set: { t: 4 }, see: 'Three edges away: nothing before layer 3. A network with L layers sees L edges far, and no farther. The −1 of node 8 needs four layers.' }] },
+    { key: 'mix', name: 'Good and bad edges', color: 'rose', notes: '9.3', pic: 'many', set: { p: 'B' },
+      watch: 'A sees the edges, B does not. How many edges join different classes? The percentages are means over 20 made-up graphs.',
+      variants: [
+        { key: 'm10', name: '10% between', set: {}, see: 'Most neighbors share the class, so mixing them removes noise. The edges help a lot: 87% against 60%.' },
+        { key: 'm50', name: '50% between', set: { mu: 0.5 }, see: 'Now a neighbor says nothing about the class. Mixing only blurs the features: 57% with the edges, 60% without.' },
+        { key: 'm100', name: '100% between', set: { mu: 1 }, see: 'Every edge joins the two classes. “My neighbors are the other class” is a pattern too, and A learns it: 74% against 60%.' },
+        { key: 'three', name: '3 classes, 100%', set: { mu: 1, d: 'three' }, see: 'With three classes, “not my class” leaves two choices. The edges hurt here: 36% with them, 45% without.' }] },
+    { key: 'labels', name: 'Few labels', color: 'gold', notes: '9.3', pic: 'many', set: { p: 'B' },
+      watch: 'Labels cost money. How many labeled nodes does each class need? A sees the edges, B does not. Means over 20 graphs.',
+      variants: [
+        { key: 'l1', name: '1 per class', set: { nl: 1 }, see: 'Two labels in all. A still gets 82% right on average, B 59%. But single graphs differ a lot: A runs from 40% to 98%.' },
+        { key: 'l4', name: '4 per class', set: {}, see: 'A 87%, B 60%. Three more labels per class help the bad cases of A most: its worst graph has 69%.' },
+        { key: 'l10', name: '10 per class', set: { nl: 10 }, see: 'A 89%, B 64%. A gains little on average, but it is reliable now: no graph is below 80%.' }] },
+    { key: 'signal', name: 'Features or edges', color: 'purple', notes: '9.3', pic: 'many', set: { p: 'B' },
+      watch: 'A node has its own features and its neighbors. When do the edges add something? Means over 20 graphs.',
+      variants: [
+        { key: 's0', name: 'No signal', set: { sg: 0 }, see: 'The features are pure noise, so B can only guess: 49%. A reaches 68% with nothing but the edges and eight labels.' },
+        { key: 's06', name: 'Weak signal', set: {}, see: 'The features help a little (B 60%) and the edges a lot more (A 87%).' },
+        { key: 's2', name: 'Clear signal', set: { sg: 2 }, see: 'The features alone are enough: B 96%, A 98%. Here a graph network is hardly worth the trouble.' }] },
+    { key: 'degree', name: 'How many neighbors', color: 'green', notes: '9.3', pic: 'many', set: { p: 'B' },
+      watch: 'More neighbors of the same class mean more votes. 10% of the edges join different classes. Means over 20 graphs.',
+      variants: [
+        { key: 'd2', name: '2 edges', set: { dg: 2 }, see: 'About two neighbors per node: A 76%, B 60%.' },
+        { key: 'd4', name: '4 edges', set: {}, see: 'About four neighbors per node: A 87%. B stays at 60%, because it never sees an edge.' },
+        { key: 'd8', name: '8 edges', set: { dg: 8 }, see: 'About eight neighbors per node: A 98%. The more noisy neighbors you average, the less noise is left.' }] },
+    { key: 'deep', name: 'Too many layers', color: 'rose', notes: '9.3', pic: 'arrows', set: { p: 'C' },
+      watch: 'Each arrow is a node’s two features. Every layer mixes them with the neighbors. Look at A, the plain stack.',
+      variants: [
+        { key: 'l2', name: '2 layers', set: { l: 2 }, see: 'The left group still points right, the right group up. The mean cosine between nodes is 0.70; it was 0.62 at the start.' },
+        { key: 'l8', name: '8 layers', set: { l: 8 }, see: 'The groups turn toward each other: mean cosine 0.83.' },
+        { key: 'l32', name: '32 layers', set: {}, see: 'All arrows point almost the same way: mean cosine 0.99. This is over-smoothing. Only about 10 degrees still separate the groups, and every further layer takes more of it.' }] },
+    { key: 'skip', name: 'Residual connections', color: 'purple', notes: '9.3', pic: 'energy', two: true, set: { p: 'C', gc: 'mix' },
+      watch: 'The energy says how different neighbors still are. B adds something back at every layer. What stops the fall?',
+      variants: [
+        { key: 'none', name: 'Nothing', set: { al: 0 }, see: 'B is the same as A. After 32 layers less than a millionth of the energy is left.' },
+        { key: 'last', name: 'The last layer', set: { rs: 'prev', al: 0.5 }, see: 'Each layer keeps half of the layer before. The energy falls more slowly, but it still goes to 0.' },
+        { key: 'input', name: 'The input', set: {}, see: 'Each layer adds 20% of the first features. The energy stops falling at 0.028 and stays there.' }] },
+    { key: 'shape', name: 'Which graph blurs faster', color: 'slate', notes: '9.3', pic: 'energy', set: { p: 'C', l: 8 },
+      watch: 'The same plain mixing for eight layers on three graphs. Where do the nodes become alike first?',
+      variants: [
+        { key: 'star', name: 'One hub', set: { gc: 'star' }, see: 'Every node is at most two edges from every other. Each layer halves the distance to the blurred end state.' },
+        { key: 'mix', name: 'Seven nodes', set: { gc: 'mix' }, see: 'Longer paths, slower mixing: about 74% of the distance to the end state survives a layer.' },
+        { key: 'two', name: 'Two groups', set: { gc: 'two' }, see: 'One bridge joins the two groups, so news crosses slowly: about 94% of the distance survives a layer.' }] }
+  ];
+  A.scenario = key => A.SCENARIOS.find(s => s.key === key) || null;
+  A.scenarioSet = (s, v) => Object.assign({}, s.set, s.variants[v].set);
   return A;
 });
