@@ -516,9 +516,9 @@
 
     { slug: 'neural', ready: true, topic: 'deep', title: 'Neural network lab', uses: ['data'],
       tagline: 'Build and train a network, and watch backpropagation step by step.',
-      blurb: 'Build a network layer by layer and train it in your browser, on the given data or your own table. Click a neuron to see what it has learned, click a connection to see its weight and gradient, and watch backpropagation one step at a time. Three modes add a block diagram of the forward pass, backpropagation replayed step by step, and a guessing game.',
-      methods: ['multilayer perceptron', 'activations', 'initialization', 'backpropagation', 'L2 and dropout', 'SGD, momentum and Adam', 'vanishing gradients'],
-      notes: ['6.2', '6.3', '7.1', '7.4', '7.5', '8.1'],
+      blurb: 'Build a network layer by layer and train it in your browser, on the given data or your own table. Click a neuron to see what it has learned, click a connection to see its weight and gradient, and watch backpropagation one step at a time. Twelve ready-made scenarios show underfitting and overfitting, batch size, learning rate, vanishing and exploding gradients, optimizers and more, with versions to compare. Three modes add a block diagram of the forward pass, backpropagation replayed step by step, and a guessing game.',
+      methods: ['multilayer perceptron', 'activations', 'initialization', 'layer normalization', 'backpropagation', 'L2 and dropout', 'SGD, momentum, RMSProp and Adam', 'learning-rate schedules', 'vanishing and exploding gradients', 'gradient clipping'],
+      notes: ['6.2', '6.3', '7.1', '7.2', '7.3', '7.4', '7.5', '7.6', '7.7', '8.1'],
       thumb: TH.neural() },
 
     { slug: 'cluster', ready: true, topic: 'unsupervised', title: 'Clustering lab', uses: ['data'],
