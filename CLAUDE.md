@@ -45,6 +45,7 @@ site/                      the website (deployed as-is)
   pyodide/                 in-browser Python 3.12: numpy 1.26, matplotlib 3.5, scipy 1.12, scikit-learn 1.4
 tools/check_lecture.py     structure + Python checks (run with `uv run`)
 tools/update_ready.py      refresh the ready list
+tools/make_section_pages.py  writes site/notes/<slug>.html (one plain page per section, for search engines) and site/sitemap.xml; publish-site.sh runs it, so never edit those files by hand. A changed slug changes the page's address
 tools/update_rankings.py   refresh site/data/rankings.json, the saved fallback for the live rankings figure in 1.7 (widget c1ranks fetches Arena on Hugging Face and SWE-bench live in the browser; run this before publishing)
 tools/serve.py             local preview without caching (port 8770)
 slides/extracted/*.md      text of the instructor's old decks (private; outlines only, no equations/figures)
