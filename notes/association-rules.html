@@ -1,0 +1,63 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Association rule mining · ML to Gen AI course notes</title>
+<meta name="description" content="A store records what every customer puts in the basket. Association rule mining searches such records for items that occur together and reports them as…">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/association-rules.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Association rule mining">
+<meta property="og:description" content="A store records what every customer puts in the basket. Association rule mining searches such records for items that occur together and reports them as…">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/association-rules.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Association rule mining", "description": "A store records what every customer puts in the basket. Association rule mining searches such records for items that occur together and reports them as…", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/association-rules.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Association rule mining", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/association-rules.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 5: Unsupervised machine learning · Section 5.5</p>
+<h1>Association rule mining</h1>
+<p>A store records what every customer puts in the basket. Association rule mining searches such records for items that occur together and reports them as if-then rules, each with numbers that say how often and how reliably the rule holds. There are no labels and no prediction target: the output is a list of patterns for a person to read.</p>
+<p><a class="go" href="../#lecture-5-5">Open the interactive notes</a><a class="go b" href="../#lecture-5-5-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>compute support, confidence and lift for a rule from a list of baskets, and read a lift above or below 1,</li><li>explain why the Apriori principle lets you skip most itemsets, and run the level-wise algorithm by hand,</li><li>tell a useful rule from one that only looks confident,</li><li>say when Apriori is the right tool and what frequent pattern growth (FP-growth) does differently.</li></ul>
+<h2><a href="../#lecture-5-5/c05-s05-uses">Which items occur together?</a></h2>
+<p>The question behind association rules is simple: given many records, each a set of things that happened together, which things tend to happen together? The classic case is market basket analysis, where a record is one receipt and the answer drives shelf layout, bundles and coupons. The same question fits any data that can be written as one row per event and one yes/no column per item: the pages a visitor opened in one session, the findings on one patient record, the alarms raised during one machine fault, the words in one document.</p>
+<h2><a href="../#lecture-5-5/c05-s05-baskets">Transactions and itemsets</a></h2>
+<p>An itemset is any set of items, such as {Chips, Salsa}. An association rule \(A \rightarrow B\) says: baskets that contain \(A\) tend to contain \(B\) too.</p>
+<h2><a href="../#lecture-5-5/c05-s05-conf">Confidence: how reliable is a rule?</a></h2>
+<p>Confidence looks only at the baskets that contain the left-hand side and asks how many of them also contain the right-hand side. For {Chips} → {Salsa}, five baskets contain Chips and four of those contain Salsa, so the confidence is \(0.4 / 0.5 = 0.8\). It is an estimate of the conditional probability \(P(B \mid A)\). The support of the rule is the support of \(A \cup B\), here 0.4: the share of all baskets in which the rule actually fires and comes true.</p>
+<h2><a href="../#lecture-5-5/c05-s05-explosion">Why not count every itemset?</a></h2>
+<p>With \({d}\) items there are \(2^d - 1\) non-empty itemsets, and the support of each one has to be counted over the data. Five items give 31, which is nothing. Twenty items give over a million. A hundred items give about \(1.3 \times 10^{30}\): even at a million counts per second this would take about \(4 \times 10^{16}\) years, and a real store has thousands of items.</p>
+<h2><a href="../#lecture-5-5/c05-s05-algo">The Apriori algorithm, level by level</a></h2>
+<p>Steps 1 to 4 find the frequent itemsets and touch the data once per level. Step 5 never touches the data again: every number it needs is the support of a frequent itemset, already counted. The algorithm is due to Agrawal and Srikant (1994).</p>
+<h2><a href="../#lecture-5-5/c05-s05-beyond">Beyond Apriori: FP-growth and Eclat</a></h2>
+<p>Apriori passes over the data once per level and can generate a huge number of candidates when the minimum support is low. Two other algorithms find exactly the same frequent itemsets with less work. Frequent pattern growth (FP-growth, Han, Pei and Yin, 2000) reads the data twice: once to count the items, once to insert every transaction, items sorted by count, as a path into a prefix tree, the frequent pattern tree (FP-tree). Transactions that start the same way share nodes, so the tree is usually much smaller than the data: here 14 nodes hold the 28 item entries of the ten baskets. The frequent itemsets are then read off the tree, item by item, without generating candidates.</p>
+<h2>Take-aways</h2>
+<ul><li>Support: how common an itemset is. Confidence: how often a rule holds. Lift: how much better than chance.</li><li>Support can only shrink when a set grows. Apriori uses this to prune every superset of a rare itemset.</li><li>The search goes level by level, join, prune, count; rules are built from the frequent itemsets.</li><li>Read confidence next to lift, and a rule as co-occurrence, not cause. For large data, use FP-growth.</li><li><b>Next section:</b> principal component analysis, which looks for structure among numeric columns.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-5-5/c05-s05-support">Support: how common is an itemset?</a></li><li><a href="../#lecture-5-5/c05-s05-lift">Lift: better than chance?</a></li><li><a href="../#lecture-5-5/c05-s05-critical">A confident rule can be worthless</a></li><li><a href="../#lecture-5-5/c05-s05-deck">Example: a positive association</a></li><li><a href="../#lecture-5-5/c05-s05-exneg">Example: a negative association</a></li><li><a href="../#lecture-5-5/c05-s05-principle">The Apriori principle</a></li><li><a href="../#lecture-5-5/c05-s05-run">A worked run on the ten baskets</a></li><li><a href="../#lecture-5-5/c05-s05-deckrun">Example: Apriori by hand</a></li><li><a href="../#lecture-5-5/c05-s05-rules">From frequent itemsets to rules</a></li><li><a href="../#lecture-5-5/c05-s05-sim">Simulation: watch the lattice get pruned</a></li><li><a href="../#lecture-5-5/c05-s05-proscons">Strengths, limits and when to use Apriori</a></li></ul>
+<p class="near"><a href="gmm.html" rel="prev">← Gaussian mixture models</a><a href="pca.html" rel="next">Principal component analysis →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

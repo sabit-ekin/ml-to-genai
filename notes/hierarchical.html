@@ -1,0 +1,63 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hierarchical clustering · ML to Gen AI course notes</title>
+<meta name="description" content="k-means asks for the number of clusters before it starts. Hierarchical clustering does not: it builds a whole tree of clusters, from every point on its own…">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/hierarchical.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Hierarchical clustering">
+<meta property="og:description" content="k-means asks for the number of clusters before it starts. Hierarchical clustering does not: it builds a whole tree of clusters, from every point on its own…">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/hierarchical.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Hierarchical clustering", "description": "k-means asks for the number of clusters before it starts. Hierarchical clustering does not: it builds a whole tree of clusters, from every point on its own…", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/hierarchical.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Hierarchical clustering", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/hierarchical.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 5: Unsupervised machine learning · Section 5.2</p>
+<h1>Hierarchical clustering</h1>
+<p>k-means asks for the number of clusters before it starts. Hierarchical clustering does not: it builds a whole tree of clusters, from every point on its own up to one cluster that holds everything, and lets you pick the level afterwards. The tree, called a dendrogram, is also one of the most readable pictures in data analysis.</p>
+<p><a class="go" href="../#lecture-5-2">Open the interactive notes</a><a class="go b" href="../#lecture-5-2-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>run agglomerative clustering by hand and draw its dendrogram,</li><li>explain single, complete, average, centroid and Ward linkage, and predict how each one behaves,</li><li>read a dendrogram and cut it into clusters, using the largest gap in merge height,</li><li>say when the method is worth its cost, and when k-means or DBSCAN (density-based spatial clustering of applications with noise, Section 5.3) is the better tool.</li></ul>
+<h2><a href="../#lecture-5-2/c05-s02-steps">The agglomerative algorithm</a></h2>
+<p>Written out: compute the distance between every pair of points. Then repeat \(n - 1\) times: find the pair of clusters with the smallest distance, merge them, write down the merge and its distance, and compute the distance from the new cluster to every other cluster. The record of merges, in order, with their distances, is the whole result. For two single points the distance is simply their distance. For two clusters there are several sensible definitions, and that choice, the linkage, decides what the tree looks like.</p>
+<h2><a href="../#lecture-5-2/c05-s02-anatomy">Reading a dendrogram</a></h2>
+<p>The leaves at the bottom are the data points. Each merge is a horizontal bar joining two branches, drawn at a height \(h\) equal to the distance between the two clusters at the moment they merged. Here, with average linkage, the first merge joins D and E at height 1.00, the two closest points. Low merges join similar things; a long vertical branch means a cluster that stayed apart for a long time.</p>
+<h2><a href="../#lecture-5-2/c05-s02-linkage">Linkage: the distance between two clusters</a></h2>
+<p>Single linkage uses the closest pair of points, one from each cluster (2.24 here). Complete linkage uses the farthest pair (5.06), so a cluster only joins another when all its points are reasonably close. Average linkage takes the mean over all \(4 \times 4 = 16\) pairs (3.73); it is also called UPGMA (unweighted pair group method with arithmetic mean). Centroid linkage measures the distance between the two cluster means (3.60); it is also called UPGMC (unweighted pair group method with centroids). Ward's method asks how much the within-cluster sum of squares (WCSS) of Section 5.1 would grow if the two clusters were merged (25.92 here), and merges the pair for which it grows least. A Ward unit later in this section works through that formula.</p>
+<h2><a href="../#lecture-5-2/c05-s02-distance">Distances and scaling</a></h2>
+<p>Single, complete and average linkage only need the distance between every pair of points, so they work with any distance at all, even one you define yourself (edit distance between strings, a dissimilarity from a survey). You can compute the distance matrix and pass it in: <code>scipy.cluster.hierarchy.linkage</code> takes the condensed matrix from <code>scipy.spatial.distance.pdist</code>, and <code>AgglomerativeClustering(metric="precomputed")</code> takes a square one. Ward is different: it is defined through means and squared distances, so it is only valid with Euclidean distance.</p>
+<h2><a href="../#lecture-5-2/c05-s02-cost">The cost: every pair of points</a></h2>
+<p>The algorithm needs the distance between every pair of points: \(n(n-1)/2\) numbers, which at 8 bytes each is about 4 MB for \(n = 1{,}000\), 400 MB for \(n = 10{,}000\), 40 GB for \(n = 100{,}000\) and 4 TB for a million points. The data itself, with 10 features, is only 80 MB for a million points, and that is all k-means needs.</p>
+<h2><a href="../#lecture-5-2/c05-s02-proscons">Strengths, limits and when to use it</a></h2>
+<p>"Merges can never be undone" is the price of the greedy method: each step picks the best merge at that moment, and an early mistake, for example two points from different groups that happen to sit close together, is carried all the way up the tree. k-means can move a point to another cluster at every iteration; agglomerative clustering never can. Outliers are a related problem: an outlier usually joins the tree near the top, which is useful for spotting it, but under single linkage a few noise points between two groups can join them early.</p>
+<h2>Take-aways</h2>
+<ul><li>Agglomerative clustering starts with single points and merges the two closest clusters until one is left; the dendrogram records every merge at its height.</li><li>A horizontal cut gives flat clusters; cut where the gap between merge heights is widest.</li><li>The linkage decides the tree: single follows thin shapes but chains; complete and average prefer compact groups; Ward merges what adds the least within-cluster sum of squares.</li><li>It needs no k and no random start, but costs \(n^2\) memory and never undoes a merge.</li><li><b>Next section:</b> DBSCAN, which finds clusters of any shape from density and labels noise points as noise.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-5-2/c05-s02-idea">One tree instead of one k</a></li><li><a href="../#lecture-5-2/c05-s02-uses">Where trees of clusters are used</a></li><li><a href="../#lecture-5-2/c05-s02-twoways">Two ways to build the tree</a></li><li><a href="../#lecture-5-2/c05-s02-example">Worked example: five points on a line</a></li><li><a href="../#lecture-5-2/c05-s02-predict">Predict: a thin bridge</a></li><li><a href="../#lecture-5-2/c05-s02-merge">Simulation: one merge at a time</a></li><li><a href="../#lecture-5-2/c05-s02-fourtrees">One data set, four trees</a></li><li><a href="../#lecture-5-2/c05-s02-linkgrid">Four linkages, four data sets</a></li><li><a href="../#lecture-5-2/c05-s02-wardmath">Ward&#x27;s method: merge what adds the least spread</a></li><li><a href="../#lecture-5-2/c05-s02-ward">Ward&#x27;s method: one merge, by the numbers</a></li><li><a href="../#lecture-5-2/c05-s02-cut">Choosing the number of clusters: cut at the largest gap</a></li><li><a href="../#lecture-5-2/c05-s02-cutsim">Simulation: cut the tree</a></li><li><a href="../#lecture-5-2/c05-s02-vskmeans">Hierarchical clustering or k-means?</a></li></ul>
+<p class="near"><a href="kmeans.html" rel="prev">← k-means clustering</a><a href="dbscan.html" rel="next">DBSCAN: density-based clustering →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

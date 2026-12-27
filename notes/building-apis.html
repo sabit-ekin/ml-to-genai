@@ -1,0 +1,61 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Building with AI models: APIs, costs and safety · ML to Gen AI course notes</title>
+<meta name="description" content="A chat window is fine for trying a model. A project needs the model inside your own program.">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/building-apis.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Building with AI models: APIs, costs and safety">
+<meta property="og:description" content="A chat window is fine for trying a model. A project needs the model inside your own program.">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/building-apis.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Building with AI models: APIs, costs and safety", "description": "A chat window is fine for trying a model. A project needs the model inside your own program.", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/building-apis.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Building with AI models: APIs, costs and safety", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/building-apis.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 1: Foundations of AI, ML, generative AI and tools · Section 1.8</p>
+<h1>Building with AI models: APIs, costs and safety</h1>
+<p>A chat window is fine for trying a model. A project needs the model inside your own program. Every major model provider, including OpenAI, Anthropic, Google and xAI, offers an application programming interface (API) for that. This section shows what an API call looks like, how to reach many providers' models through one key with a router such as OpenRouter, what a call costs, and how to keep keys, data and budgets safe.</p>
+<p><a class="go" href="../#lecture-1-8">Open the interactive notes</a><a class="go b" href="../#lecture-1-8-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>describe what a model API request and response contain,</li><li>call a model from Python through a provider's own API, or through a router such as OpenRouter,</li><li>estimate what a project will cost from token counts and prices,</li><li>keep API keys out of your code and choose a data policy that fits your data.</li></ul>
+<h2><a href="../#lecture-1-8/c01-s08-api">From chat window to API</a></h2>
+<p>An application programming interface (API) is a documented way for one program to use another. For a language model, your program sends a request over the internet: the name of the model, a list of messages (a system instruction, then the user's text, and any earlier turns of the conversation) and a few settings. The provider runs the model and sends back the reply together with a usage record: how many tokens it read and how many it wrote. Those two counts are what you pay for.</p>
+<h2><a href="../#lecture-1-8/c01-s08-providers">Every provider has an API</a></h2>
+<p>Mistral, DeepSeek, Cohere and many others offer APIs too, and cloud companies resell several providers' models through their own platforms (Amazon Bedrock, Google Cloud, Microsoft Foundry). Going to a provider directly gives you its newest models and features first, its own documentation and one company's terms to read. Several providers also accept the request format of OpenAI's API, so the <code>openai</code> library can often talk to them by changing the address and the key; xAI's documentation shows this for Grok.</p>
+<h2><a href="../#lecture-1-8/c01-s08-openrouter">One option: one key for many providers</a></h2>
+<p>OpenRouter sits between your program and the providers. You open one account, buy credits in US dollars and create one key; each request then names the model it wants, and its cost is taken from your balance. OpenRouter states that it adds no markup to the price of inference: you pay the provider's price per token. The fee is on buying credits, 5.5 % with a minimum of $0.80 at the time of writing (December 2026). If you already have a key from a provider, you can attach it to OpenRouter and use it through the same API.</p>
+<h2><a href="../#lecture-1-8/c01-s08-switch">Comparing prices</a></h2>
+<p>Each provider publishes its prices on its own site. OpenRouter's models listing (<code>GET https://openrouter.ai/api/v1/models</code>) collects many in one place, passed through without markup, and returns each model's price as strings in dollars per token, for example <code>"0.000002"</code> for input, which is $2 per million tokens. Output tokens usually cost several times more than input tokens, because the model has to generate them one at a time.</p>
+<h2><a href="../#lecture-1-8/c01-s08-safety">Keys, limits and data</a></h2>
+<p>A leaked key is spent money: automated scanners find keys pushed to public repositories within minutes. If one leaks, revoke it at once and create a new one. A rate limit caps how fast you can call; when you hit it, the right response is to wait (the reply often says how long) and try again, not to retry in a tight loop.</p>
+<h2>Take-aways</h2>
+<ul><li>An API call sends a model name, messages and settings, and returns a reply and a token count.</li><li>OpenAI, Anthropic, Google, xAI and others each offer an API. A router such as OpenRouter is one option: one key for many providers' models.</li><li>Cost = (input tokens × input price + output tokens × output price) / 10⁶, with prices per million tokens. Estimate before you run.</li><li>Keys stay out of code; set spending limits; send sensitive data only with permission and a fitting data policy.</li><li><b>Next section:</b> agents, which call a model in a loop and let it use tools.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-1-8/c01-s08-first">Your first call</a></li><li><a href="../#lecture-1-8/c01-s08-direct">Direct or through a router?</a></li><li><a href="../#lecture-1-8/c01-s08-cost">What a call costs</a></li><li><a href="../#lecture-1-8/c01-s08-structured">Replies a program can read</a></li></ul>
+<p class="near"><a href="leaderboards.html" rel="prev">← Comparing models: leaderboards and benchmarks</a><a href="agent-platforms.html" rel="next">Building AI agents: platforms and frameworks →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

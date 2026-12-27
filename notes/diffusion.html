@@ -1,0 +1,65 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Diffusion models · ML to Gen AI course notes</title>
+<meta name="description" content="A diffusion model learns to make data by learning to clean it. During training it watches images dissolve into noise one small step at a time and learns to…">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/diffusion.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Diffusion models">
+<meta property="og:description" content="A diffusion model learns to make data by learning to clean it. During training it watches images dissolve into noise one small step at a time and learns to…">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/diffusion.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Diffusion models", "description": "A diffusion model learns to make data by learning to clean it. During training it watches images dissolve into noise one small step at a time and learns to…", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/diffusion.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Diffusion models", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/diffusion.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 12: Generative models: VAEs, GANs and diffusion · Section 12.4</p>
+<h1>Diffusion models</h1>
+<p>A diffusion model learns to make data by learning to clean it. During training it watches images dissolve into noise one small step at a time and learns to undo a single step. To generate, it starts from pure noise and undoes a thousand small steps in a row. This simple recipe is behind most of today's image, video and audio generators.</p>
+<p><a class="go" href="../#lecture-12-4">Open the interactive notes</a><a class="go b" href="../#lecture-12-4-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>write the forward noising process and jump to any step \(t\) in one line,</li><li>explain why the reverse of a small noise step is easy to learn and how a network learns it by predicting the noise,</li><li>connect denoising to the score \(\nabla_{\mathbf{x}} \log p(\mathbf{x})\) and to Langevin sampling,</li><li>say how denoising diffusion implicit model (DDIM) samplers cut a thousand steps to a few dozen, and how diffusion compares with generative adversarial networks (GANs) and variational autoencoders (VAEs).</li></ul>
+<h2><a href="../#lecture-12-4/c12-s04-idea">Destroy the data, then learn to undo it</a></h2>
+<p>Section 12.1 described the goal of every generative model: a function that turns simple random numbers into data. A GAN (Section 12.3) learns that function in one jump, and the jump is hard to train. A diffusion model breaks the jump into many tiny pieces. First it defines a forward process that destroys data: it adds a little Gaussian noise to an image, then a little more, for \(T = 1000\) steps, until the image is indistinguishable from pure noise. Nothing in this process is learned. Then it trains a network for the reverse process: given a slightly noisy image and the step number, remove a little of the noise.</p>
+<h2><a href="../#lecture-12-4/c12-s04-jump">Jump to any step in one line</a></h2>
+<p>Adding two independent Gaussians gives a Gaussian whose variances add, so many small noise steps collapse into a single one. Write \(\alpha_t = 1-\beta_t\). Two steps give</p>
+<h2><a href="../#lecture-12-4/c12-s04-loss">Train the network to predict the noise</a></h2>
+<p>The training loss is a plain mean squared error. Take a clean training image, pick a random step \(t\) between 1 and \(T\), draw noise \(\boldsymbol\varepsilon\), make \(\mathbf{x}_t\) with the one-line jump, and ask the network \(\boldsymbol\varepsilon_\theta\) to say which noise was added. It is a regression problem with a known answer, so training is as stable as training any regressor, and one network serves all thousand steps because it also receives \(t\).</p>
+<h2><a href="../#lecture-12-4/c12-s04-score">The score: an arrow toward more likely data</a></h2>
+<p>A second road leads to the same models. The score of a density is the gradient of its logarithm: an arrow at every point that says which way the density rises, and how steeply. Arrows point toward the peaks, vanish on top of each peak and at the low point between two peaks, and grow long where the density falls off fast.</p>
+<h2><a href="../#lecture-12-4/c12-s04-langsim">Langevin dynamics: climb the score, plus noise</a></h2>
+<p>Langevin dynamics turns a score into samples. Repeat: \(\mathbf{x} \leftarrow \mathbf{x} + {\eta}\,\nabla_{\mathbf{x}}\log p(\mathbf{x}) + \sqrt{2\eta}\,\mathbf{z}\), with fresh noise \(\mathbf{z}\) each time. The score term pulls toward high density; the noise term pushes away at random. For a small step size \(\eta\) and many steps, the two balance so that the particles end up distributed according to \(p\). The target here has 30 % of its mass in a peak at −2 and 70 % in a peak at +2, each of width 0.5.</p>
+<h2><a href="../#lecture-12-4/c12-s04-dsm">Denoising is score estimation</a></h2>
+<p>Why should a noise predictor know the score? Suppose \(\mathbf{x}_t\) was made by adding noise to some clean point. The best guess of the noise, in the mean-squared sense, is the average noise over all clean points that could have produced \(\mathbf{x}_t\). That average points from the likely clean points toward \(\mathbf{x}_t\), so its negative points from \(\mathbf{x}_t\) toward where the data is denser: up the score. Vincent (2011) proved the exact form, denoising score matching: training a denoiser on noised data is the same as learning the score of the noised density, up to the factor \(-\sqrt{1-\bar\alpha_t}\).</p>
+<h2><a href="../#lecture-12-4/c12-s04-beyond">Beyond images: diffusion for any data</a></h2>
+<p>Anything you can add Gaussian noise to, you can diffuse: images, video, audio, 3-D shapes, robot actions, molecules.</p>
+<h2>Take-aways</h2>
+<ul><li>A fixed forward process turns data into Gaussian noise; \(\mathbf{x}_t = \sqrt{\bar\alpha_t}\,\mathbf{x}_0 + \sqrt{1-\bar\alpha_t}\,\boldsymbol\varepsilon\) jumps to any step.</li><li>The reverse of a small noise step is nearly Gaussian, so a network can learn it by predicting the added noise with a mean squared error.</li><li>The noise predictor is a scaled score, \(\boldsymbol\varepsilon_\theta \approx -\sqrt{1-\bar\alpha_t}\,\nabla\log p_t\); sampling is annealed Langevin-style denoising.</li><li>DDIM and ODE solvers cut a thousand steps to a few dozen; diffusion trades speed for stable training, sharp samples and full coverage.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-12-4/c12-s04-forward">The forward process: add a little noise at each step</a></li><li><a href="../#lecture-12-4/c12-s04-schedpred">Predict: how much image is left halfway?</a></li><li><a href="../#lecture-12-4/c12-s04-schedsim">Two noise schedules</a></li><li><a href="../#lecture-12-4/c12-s04-reverse">The reverse process: why small steps are nearly Gaussian</a></li><li><a href="../#lecture-12-4/c12-s04-algos">The two algorithms of DDPM</a></li><li><a href="../#lecture-12-4/c12-s04-diffpred">Predict: where do the particles go?</a></li><li><a href="../#lecture-12-4/c12-s04-diffsim">Noise in, data out</a></li><li><a href="../#lecture-12-4/c12-s04-langpred">Predict: follow the score with no noise</a></li><li><a href="../#lecture-12-4/c12-s04-sde">Continuous time: a stochastic and a deterministic road back</a></li><li><a href="../#lecture-12-4/c12-s04-fewsteps">Fewer steps: DDIM and faster samplers</a></li><li><a href="../#lecture-12-4/c12-s04-unet">The network: a U-Net that knows the step</a></li><li><a href="../#lecture-12-4/c12-s04-compare">Diffusion against GANs and VAEs</a></li></ul>
+<p class="near"><a href="gans.html" rel="prev">← Generative adversarial networks</a><a href="text-to-image.html" rel="next">Guidance, latent diffusion and text-to-image →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

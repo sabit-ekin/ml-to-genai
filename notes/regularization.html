@@ -1,0 +1,57 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Regularization: ridge and lasso · ML to Gen AI course notes</title>
+<meta name="description" content="When a model has more flexibility than its data can pin down, the fix is not always a smaller model.">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/regularization.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Regularization: ridge and lasso">
+<meta property="og:description" content="When a model has more flexibility than its data can pin down, the fix is not always a smaller model.">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/regularization.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Regularization: ridge and lasso", "description": "When a model has more flexibility than its data can pin down, the fix is not always a smaller model.", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/regularization.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Regularization: ridge and lasso", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/regularization.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 4: Supervised machine learning · Section 4.6</p>
+<h1>Regularization: ridge and lasso</h1>
+<p>When a model has more flexibility than its data can pin down, the fix is not always a smaller model. Regularization keeps the flexible model and tells training to prefer its simpler solutions. This section covers the two weight penalties used everywhere, L2 (ridge) and L1 (the lasso), their mix, the elastic net, and how to choose their strength.</p>
+<p><a class="go" href="../#lecture-4-6">Open the interactive notes</a><a class="go b" href="../#lecture-4-6-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>write a regularized objective and explain how its strength λ trades variance for bias,</li><li>compute ridge regression in closed form and recognize it as weight decay in gradient descent,</li><li>explain why an L1 penalty produces exact zeros,</li><li>choose the strength λ by cross-validation.</li></ul>
+<h2><a href="../#lecture-4-6/c04-s06-l2">L2: ridge regression</a></h2>
+<p>L2 regularization adds \(\lambda\mathbf{w}\) to the gradient, since that is the derivative of \(\tfrac{\lambda}{2}\lVert\mathbf{w}\rVert^2\). Setting the gradient of \(J\) to zero for linear regression gives \(X^{\top}(X\mathbf{w} - \mathbf{y}) + \lambda\mathbf{w} = 0\), which is the ridge formula. As \(\lambda \to 0\) it becomes least squares; as \(\lambda \to \infty\) every weight goes to zero.</p>
+<h2><a href="../#lecture-4-6/c04-s06-valley">A valley becomes a bowl</a></h2>
+<p>Take 30 examples of a feature \(x_1\) with targets \(y \approx 2x_1\), and add a second feature \(x_2\) that is an exact copy of \(x_1\). The model \(w_1x_1 + w_2x_2 = (w_1 + w_2)\,x_1\) only depends on the sum of the two weights, so every pair with \(w_1 + w_2 = 1.95\), the least-squares slope for these data, fits equally well: (1.95, 0), (0.97, 0.97), and also (101.95, −100). The two columns of \(X\) are equal, \(X^{\top}X\) has no inverse, and the least-squares formula fails. Gradient descent still converges, but where it ends depends on where it started.</p>
+<h2><a href="../#lecture-4-6/c04-s06-beyond">Beyond weight penalties</a></h2>
+<p>Weight penalties are the oldest regularizers and the only ones with a simple formula, but they are not the only way to prefer simpler solutions. Early stopping halts gradient descent before the weights grow large; for linear models it behaves much like an L2 penalty whose strength falls as training goes on. Dropout trains a network whose units are randomly switched off, so no unit can rely on any one other. Data augmentation adds transformed copies of the training examples, which tells the model what should not change its prediction. Noise injection adds small random perturbations; for linear regression, small noise on the inputs acts like an L2 penalty. Section 8.1 treats them for neural networks, where they matter most.</p>
+<h2>Take-aways</h2>
+<ul><li>Regularization keeps a flexible model and makes training prefer its simpler solutions: \(J = L + \lambda\Omega\). Raising λ trades variance for bias.</li><li>L2 shrinks all weights and makes the answer unique (ridge); in gradient descent it is weight decay.</li><li>L1 sets some weights exactly to zero (lasso) and so selects features. The elastic net mixes the two.</li><li>Choose λ on a logarithmic grid by cross-validation (4.5).</li><li><b>Next section:</b> k-nearest neighbors, a classifier with no training at all.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-4-6/c04-s06-idea">A preference for simpler solutions</a></li><li><a href="../#lecture-4-6/c04-s06-overfit">A wiggly fit, calmed by λ</a></li><li><a href="../#lecture-4-6/c04-s06-tradeoff">λ trades variance for bias</a></li><li><a href="../#lecture-4-6/c04-s06-decay">Weight decay: L2 inside gradient descent</a></li><li><a href="../#lecture-4-6/c04-s06-l1">L1: the lasso</a></li><li><a href="../#lecture-4-6/c04-s06-shapes">Three penalty shapes</a></li><li><a href="../#lecture-4-6/c04-s06-geo">The geometry: diamond and circle</a></li><li><a href="../#lecture-4-6/c04-s06-paths">What λ does: coefficient paths</a></li><li><a href="../#lecture-4-6/c04-s06-choose">Choosing λ by cross-validation</a></li></ul>
+<p class="near"><a href="cross-validation.html" rel="prev">← Cross-validation and model selection</a><a href="knn.html" rel="next">k-nearest neighbors →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

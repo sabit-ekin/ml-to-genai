@@ -1,0 +1,59 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Comparing models: leaderboards and benchmarks · ML to Gen AI course notes</title>
+<meta name="description" content="New models appear every week, and each claims to be the best. A handful of independent websites test and rank them.">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/leaderboards.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Comparing models: leaderboards and benchmarks">
+<meta property="og:description" content="New models appear every week, and each claims to be the best. A handful of independent websites test and rank them.">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/leaderboards.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Comparing models: leaderboards and benchmarks", "description": "New models appear every week, and each claims to be the best. A handful of independent websites test and rank them.", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/leaderboards.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Comparing models: leaderboards and benchmarks", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/leaderboards.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 1: Foundations of AI, ML, generative AI and tools · Section 1.7</p>
+<h1>Comparing models: leaderboards and benchmarks</h1>
+<p>New models appear every week, and each claims to be the best. A handful of independent websites test and rank them. This section shows what those sites measure, how an arena turns votes into a ranking, and how to read a leaderboard without being misled by it.</p>
+<p><a class="go" href="../#lecture-1-7">Open the interactive notes</a><a class="go b" href="../#lecture-1-7-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>name the main model-ranking websites and what each measures,</li><li>explain the three ways models are ranked: benchmarks, human votes, and cost and speed,</li><li>compute an Elo update and the chance one rated model beats another,</li><li>read a leaderboard critically and choose a model for your own task.</li></ul>
+<h2><a href="../#lecture-1-7/c01-s07-ways">Three ways to rank a model</a></h2>
+<p>Each kind of evidence has a blind spot. Benchmarks are objective and repeatable, but a model can be tuned to a benchmark, and test questions can leak into training data. Human votes capture what people actually find helpful, but voters reward style (length, confidence, formatting) as well as correctness, and most prompts in an arena are everyday questions, not your specialist task. Cost and speed are measured precisely but say nothing about quality. Reading all three together is what the ranking websites are for.</p>
+<h2><a href="../#lecture-1-7/c01-s07-aa">Artificial Analysis: intelligence against price</a></h2>
+<p>Pick from the <b>frontier</b>: no other model is both smarter and cheaper. Then check speed for your use.</p>
+<h2><a href="../#lecture-1-7/c01-s07-elo">The Elo update: who was expected to win?</a></h2>
+<p>The Elo rating system comes from chess. A rating difference translates into an expected score, \(E_A = P(A \text{ wins}) + \tfrac12 P(\text{tie})\), which is the win probability when there are no ties: equal ratings give 50%, 100 points give 64%, 200 points give 76%, and 400 points give about 91%. After each game the winner takes \(K\,(S_A - E_A)\) points from the loser, so a model that beats a much stronger one gains a lot. Updating one game at a time makes the final ratings depend on the order of the votes, which is why arenas now fit the Bradley-Terry model to all votes together; the two give ratings on the same scale, and the formula for \(E_A\) is the same. The practical lesson for reading a leaderboard: a gap of 10 or 20 points means the two models win against each other almost equally often.</p>
+<h2><a href="../#lecture-1-7/c01-s07-bench">Benchmarks you will see on leaderboards</a></h2>
+<p>Benchmark names change fast, but the reasons they change do not. A benchmark stops being useful when the best models all score near the top, which is why MMLU gave way to MMLU-Pro and why Humanity's Last Exam was built. Its second enemy is test-set contamination: if the test questions, or near copies, were on the web when a model was trained, a high score may partly reflect memory. LiveBench answers this by regularly adding new questions; SWE-bench answers it by using real issues with hidden tests. When you read a score, ask what exactly was measured, whether the test could have leaked, and whether it resembles your task.</p>
+<h2>Take-aways</h2>
+<ul><li>Artificial Analysis, Arena and Epoch AI rank models by capability, human preference, and cost and speed.</li><li>An arena turns blind pairwise votes into ratings; 100 Elo points means an expected score of about 64%.</li><li>Benchmarks saturate and can leak; votes reward style; overlapping intervals mean too close to call.</li><li>Leaderboards shortlist. Your own examples, budget and speed needs decide.</li><li><b>Next section:</b> calling these models from your own code, through an application programming interface (API).</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-1-7/c01-s07-sites">Where models are ranked</a></li><li><a href="../#lecture-1-7/c01-s07-live">Live rankings</a></li><li><a href="../#lecture-1-7/c01-s07-arena">How an arena turns votes into a ranking</a></li><li><a href="../#lecture-1-7/c01-s07-more">More leaderboards, by task</a></li><li><a href="../#lecture-1-7/c01-s07-critical">Reading a leaderboard critically</a></li><li><a href="../#lecture-1-7/c01-s07-pick">Choosing a model for your task</a></li></ul>
+<p class="near"><a href="tools.html" rel="prev">← Tools: Python, Hugging Face and where to run code</a><a href="building-apis.html" rel="next">Building with AI models: APIs, costs and safety →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

@@ -1,0 +1,63 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Object detection and segmentation · ML to Gen AI course notes</title>
+<meta name="description" content="A classifier (Section 9.1) answers &quot;what is in this image?&quot; with one label. Most engineering uses of vision need more: where every part on the belt is, how…">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/detection-segmentation.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Object detection and segmentation">
+<meta property="og:description" content="A classifier (Section 9.1) answers &quot;what is in this image?&quot; with one label. Most engineering uses of vision need more: where every part on the belt is, how…">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/detection-segmentation.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Object detection and segmentation", "description": "A classifier (Section 9.1) answers \"what is in this image?\" with one label. Most engineering uses of vision need more: where every part on the belt is, how…", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/detection-segmentation.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Object detection and segmentation", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/detection-segmentation.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 9: Deep learning architectures · Section 9.6</p>
+<h1>Object detection and segmentation</h1>
+<p>A classifier (Section 9.1) answers "what is in this image?" with one label. Most engineering uses of vision need more: where every part on the belt is, how many there are, and exactly which pixels are corrosion. This section climbs from boxes to pixel masks, and shows how such systems are scored, so you can read a detector's report and train one on your own images.</p>
+<p><a class="go" href="../#lecture-9-6">Open the interactive notes</a><a class="go b" href="../#lecture-9-6-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>tell classification, localization, detection and semantic, instance and panoptic segmentation apart,</li><li>compute intersection over union (IoU) and run non-maximum suppression (NMS) by hand,</li><li>explain anchors and the difference between two-stage, one-stage and transformer detectors,</li><li>compute average precision (AP) from a ranked list and read mean average precision (mAP) at 0.5 and at 0.5:0.95,</li><li>describe an encoder–decoder segmentation network and score masks with IoU and the Dice coefficient.</li></ul>
+<h2><a href="../#lecture-9-6/c09-s06-tasks">From one label to every pixel: six vision tasks</a></h2>
+<p>The six tasks differ in what the network must output, not in what the image shows. <b>Classification</b> returns one label per image, as in Section 9.1. Localization adds one box around the main object. Object detection returns a list: for every object of the known classes a bounding box, a class and a confidence score. The list can be empty or hold hundreds of entries, which is what makes detection harder to build than classification.</p>
+<h2><a href="../#lecture-9-6/c09-s06-iou">Bounding boxes and intersection over union</a></h2>
+<p>A bounding box is stored as four numbers. This section uses the corners \((x_1, y_1, x_2, y_2)\), with \(y\) growing downward as in image coordinates, which is the format of torchvision. Other tools use the center, width and height \((x_c, y_c, w, h)\), often divided by the image size; converting between the two is a frequent source of bugs, so check which one a dataset uses before you train.</p>
+<h2><a href="../#lecture-9-6/c09-s06-nms">Non-maximum suppression: one box per object</a></h2>
+<p>Anchors at neighboring cells, and several anchors at the same cell, all see the same object, so a trained detector typically returns a cluster of overlapping boxes around each object with slightly different scores. Non-maximum suppression (NMS) keeps the best box of each cluster: sort by score, keep the top box, delete everything that overlaps it by more than the IoU threshold, and repeat with what is left. It runs separately for each class, so a bolt box never suppresses a bracket box.</p>
+<h2><a href="../#lecture-9-6/c09-s06-ap">Scoring a detector: precision, recall and average precision</a></h2>
+<p>A detector's output has two kinds of mistakes, boxes that are wrong and objects that are missed, and both depend on the score threshold. Average precision summarizes them over all thresholds at once. First match detections to ground truth: in order of decreasing score, a detection is a true positive (TP) if it overlaps a ground-truth box of its class with IoU at least the threshold (0.5 here) and that object has not already been claimed by a higher-scoring detection; otherwise it is a false positive (FP). Objects never claimed are false negatives (FN). A second box on an already-found object is therefore a false positive, which is why NMS matters for the score.</p>
+<h2><a href="../#lecture-9-6/c09-s06-segloss">Scoring masks: per-pixel loss, IoU and Dice</a></h2>
+<p>A segmentation network is a classifier applied at every pixel, so the basic loss is the cross-entropy of Section 6.4 averaged over pixels. That loss suffers from class imbalance (Section 4.14) in an extreme form: in an inspection image the defect may cover 1 % of the pixels, and a network that predicts "background" everywhere has 99 % pixel accuracy and a small loss. Two standard fixes: weight the rare class more in the cross-entropy, or optimize an overlap score directly.</p>
+<h2><a href="../#lecture-9-6/c09-s06-instance">Instance and promptable segmentation</a></h2>
+<p>Instance segmentation needs both a detector's ability to separate objects and a mask per object. Mask R-CNN (He and colleagues, 2017) "extends Faster R-CNN by adding a branch for predicting an object mask in parallel with the existing branch for bounding box recognition": for each detected box it predicts a small mask of the object inside that box. It reported top results on the COCO instance segmentation, detection and keypoint tracks, and it is the standard instance segmentation model in torchvision.</p>
+<h2>Take-aways</h2>
+<ul><li>Detection outputs a list of boxes, classes and scores; segmentation outputs a class (and an instance) per pixel. Use the cheapest task that answers the question.</li><li>IoU = overlap / union scores how well a box or mask matches the truth; 0.5 is the usual pass mark.</li><li>Detectors correct anchor boxes on a grid, predict boxes there directly (anchor-free), or predict a set (DETR). Most then remove duplicates with NMS; DETR and some newer one-stage detectors do not need it.</li><li>AP is the area under the precision–recall staircase; mAP averages it over classes, and COCO (Common Objects in Context) also over IoU 0.50 to 0.95.</li><li>U-Net: an encoder–decoder with skip connections. Score masks with IoU or Dice, never with pixel accuracy alone.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-9-6/c09-s06-anchors">How a network outputs boxes: grid cells and anchors</a></li><li><a href="../#lecture-9-6/c09-s06-families">Two-stage, one-stage and transformer detectors</a></li><li><a href="../#lecture-9-6/c09-s06-nmssim">Run NMS yourself</a></li><li><a href="../#lecture-9-6/c09-s06-apsim">How strict is &quot;correct&quot;? AP at different IoU thresholds</a></li><li><a href="../#lecture-9-6/c09-s06-semseg">Semantic segmentation: an encoder–decoder with skip connections</a></li><li><a href="../#lecture-9-6/c09-s06-apply">In practice: labels, tools and engineering uses</a></li></ul>
+<p class="near"><a href="transfer-learning.html" rel="prev">← Transfer learning: adapting a pretrained network</a><a href="time-series.html" rel="next">Time-series forecasting →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

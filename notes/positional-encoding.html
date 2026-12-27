@@ -1,0 +1,65 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Positional encoding · ML to Gen AI course notes</title>
+<meta name="description" content="Attention compares every token with every other token, but on its own (no mask, no position information) it never asks where they are: shuffle the words and…">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/positional-encoding.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Positional encoding">
+<meta property="og:description" content="Attention compares every token with every other token, but on its own (no mask, no position information) it never asks where they are: shuffle the words and…">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/positional-encoding.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Positional encoding", "description": "Attention compares every token with every other token, but on its own (no mask, no position information) it never asks where they are: shuffle the words and…", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/positional-encoding.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Positional encoding", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/positional-encoding.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 11: Transformers and large language models · Section 11.4</p>
+<h1>Positional encoding</h1>
+<p>Attention compares every token with every other token, but on its own (no mask, no position information) it never asks where they are: shuffle the words and each word gets the same output as before, so the outputs are simply shuffled the same way. "The dog bit the man" and "the man bit the dog" would mean the same thing. This section gives each token a positional encoding, a vector that says where it stands, and shows why the sines and cosines of the original transformer, and the rotations used in today's large models, make a good one.</p>
+<p><a class="go" href="../#lecture-11-4">Open the interactive notes</a><a class="go b" href="../#lecture-11-4-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>explain why self-attention needs position information and how it is added to the token embeddings,</li><li>compute the sinusoidal encoding of a position by hand and in NumPy,</li><li>show that the dot product of two encodings depends only on their distance, and that a shift is a rotation,</li><li>compare learned, sinusoidal, relative and rotary encodings, and name models that use each.</li></ul>
+<h2><a href="../#lecture-11-4/c11-s04-order">Attention ignores word order</a></h2>
+<p>Attention works on a <b>set</b> of vectors. Reorder the words and every word gets the same output as before, only in a new place.</p>
+<h2><a href="../#lecture-11-4/c11-s04-add">Add a position vector</a></h2>
+<p>Why add instead of appending the position as extra dimensions? Adding keeps the width \(d\) of the model, so no layer changes size, and it costs nothing. It looks as if the sum mixes the two kinds of information, but in a space with hundreds of dimensions the model can learn to keep them apart: the query, key and value matrices can learn to read mostly the "where" directions or mostly the "what" directions. The original transformer adds its encodings (Vaswani et al., Section 3.5), and BERT (Bidirectional Encoder Representations from Transformers) sums three embeddings: the token, the segment (first or second sentence) and the position.</p>
+<h2><a href="../#lecture-11-4/c11-s04-binary">A binary counter as a code</a></h2>
+<p>The binary counter already meets several wishes. Its entries are 0 or 1, so they are bounded. With \(b\) bits it labels \(2^b\) positions, far more than a one-hot code of the same length. And it works at several scales at once: bit 0 changes at every step, bit 3 only every eight steps. But it has two flaws. It jumps: going from 7 (0111) to 8 (1000) flips all four bits, so two neighbors can look completely different. And the values are only 0 and 1, which gradients cannot move smoothly. The fix is to replace each square wave by a smooth wave.</p>
+<h2><a href="../#lecture-11-4/c11-s04-waves">Fast and slow dimensions</a></h2>
+<p>Four of the 32 dimensions of the encoding with \(d = 32\), drawn as continuous curves; a position only ever reads the value at a dot. Dimension 0 repeats every 6.3 positions, so on its own it cannot tell position 0 from position 44 (they are within 0.02 of each other there). Dimension 12 has a period of 199 positions and rises slowly across the whole range: on its own it is useless for telling neighbors apart. Together, as in the binary counter, they pin down every position.</p>
+<h2><a href="../#lecture-11-4/c11-s04-relative">Relative positions: bias the scores</a></h2>
+<p>A relative position scheme leaves the token vectors alone and changes the attention score of token \(i\) for token \(j\) by something that depends only on \(j - i\). This matches what attention needs: "the previous word" or "a word five back" is the same relation everywhere in the text. Shaw, Uszkoreit and Vaswani (2018) learned one vector per distance and added it to the keys (and the values) inside every attention layer. T5 made it simpler: each distance gets a single learned number, added to the score before the softmax, and distances are grouped into 32 buckets whose ranges grow logarithmically, so that nearby distances are told apart exactly and long ones share a bucket; every distance beyond 128 falls into the last bucket.</p>
+<h2><a href="../#lecture-11-4/c11-s04-rope">Rotary position embedding (RoPE)</a></h2>
+<p>Rotary position embedding (RoPE, Su et al., RoFormer) takes the rotation idea of 11.4.12 and applies it where attention happens. Before the dot product, the query of the token at position \(m\) is turned by the angle \(m\theta\) and the key at position \(n\) by \(n\theta\). Because rotations keep lengths and \(R(a)^\top R(b) = R(b - a)\), the score \(q_m \cdot k_n\) is the original \(q \cdot k\) with an extra turn of \((n - m)\theta\): it depends on the content of the two tokens and on their distance, and on nothing else. Unlike adding \(p_t\), nothing is mixed into the token vector, and the values \(v\) are not rotated at all.</p>
+<h2><a href="../#lecture-11-4/c11-s04-models">Who uses what</a></h2>
+<p>The trend: from absolute positions added once to relative positions inside every attention layer.</p>
+<h2>Take-aways</h2>
+<ul><li>Attention ignores order; a positional encoding puts it back: \(z_t = x_t + p_t\).</li><li>Sinusoids: pair \(i\) holds \(\sin \omega_i t, \cos \omega_i t\), speeds from fast to very slow, like a smooth binary counter.</li><li>The dot product depends only on the distance, and a shift by \(k\) is a rotation by \(\omega_i k\).</li><li>Learned tables (BERT, GPT (generative pre-trained transformer)) work as well but stop at a maximum length.</li><li>Modern models put relative position into the scores: biases (T5, ALiBi) or rotations (RoPE).</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-11-4/c11-s04-tries">Two ideas that do not work</a></li><li><a href="../#lecture-11-4/c11-s04-sinus">Smooth counters: sines and cosines</a></li><li><a href="../#lecture-11-4/c11-s04-pesim">Simulation: positions as patterns</a></li><li><a href="../#lecture-11-4/c11-s04-example">Worked example: three positions by hand</a></li><li><a href="../#lecture-11-4/c11-s04-pred">Predict: near the start or further on?</a></li><li><a href="../#lecture-11-4/c11-s04-dot">Only the distance matters</a></li><li><a href="../#lecture-11-4/c11-s04-rotate">A shift is a rotation</a></li><li><a href="../#lecture-11-4/c11-s04-clocks">Simulation: positions as clocks</a></li><li><a href="../#lecture-11-4/c11-s04-learned">Learned position embeddings</a></li><li><a href="../#lecture-11-4/c11-s04-alibi">ALiBi: farther back, lower score</a></li><li><a href="../#lecture-11-4/c11-s04-ropesim">Simulation: turn the query and the key</a></li><li><a href="../#lecture-11-4/c11-s04-ropeex">Worked example: RoPE by hand</a></li><li><a href="../#lecture-11-4/c11-s04-longer">Longer than in training</a></li></ul>
+<p class="near"><a href="multi-head-attention.html" rel="prev">← Multi-head attention</a><a href="transformer-block.html" rel="next">The transformer block: residuals, layer norm and feed-forward →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

@@ -1,0 +1,61 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Self-supervised and contrastive learning · ML to Gen AI course notes</title>
+<meta name="description" content="Labels are slow and expensive; raw images, sounds and sensor logs pile up for free. This section shows how a network can learn useful features from unlabeled…">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/self-supervised.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Self-supervised and contrastive learning">
+<meta property="og:description" content="Labels are slow and expensive; raw images, sounds and sensor logs pile up for free. This section shows how a network can learn useful features from unlabeled…">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/self-supervised.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Self-supervised and contrastive learning", "description": "Labels are slow and expensive; raw images, sounds and sensor logs pile up for free. This section shows how a network can learn useful features from unlabeled…", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/self-supervised.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Self-supervised and contrastive learning", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/self-supervised.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 9: Deep learning architectures · Section 9.8</p>
+<h1>Self-supervised and contrastive learning</h1>
+<p>Labels are slow and expensive; raw images, sounds and sensor logs pile up for free. This section shows how a network can learn useful features from unlabeled data alone: by predicting a hidden part of its input, or by learning which two pictures are views of the same thing. A few labels on top of such features then go a long way.</p>
+<p><a class="go" href="../#lecture-9-8">Open the interactive notes</a><a class="go b" href="../#lecture-9-8-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>explain pretext tasks and masked modeling, from rotation prediction to the masked autoencoder (MAE),</li><li>describe the contrastive recipe of SimCLR (a simple framework for contrastive learning of visual representations): views, encoder, projection head, negatives,</li><li>compute the InfoNCE loss (named after noise-contrastive estimation) with a temperature by hand and say what the temperature and the batch size do,</li><li>explain collapse and how BYOL (Bootstrap Your Own Latent) and DINO (self-distillation with no labels) avoid it without negatives,</li><li>evaluate a frozen representation with a linear probe and with k-nearest neighbors (k-NN).</li></ul>
+<h2><a href="../#lecture-9-8/c09-s08-why">Labels are expensive, raw data is cheap</a></h2>
+<p>Supervised learning needs a label for every training example, and labels are the expensive part of most engineering projects. A defect classifier needs an inspector to mark thousands of images; a fault detector needs someone to say which vibration records came from a failing bearing. Meanwhile the cameras and accelerometers keep recording, and almost none of that stream is ever labeled.</p>
+<h2><a href="../#lecture-9-8/c09-s08-masked">Masked modeling: hide most of the image, reconstruct it</a></h2>
+<p>Masked image modeling is the pretext task that scaled best for images. It copies the recipe of BERT, which Section 11.6 shows filling in masked words: hide part of the input, predict what was hidden. The masked autoencoder (MAE) of He and colleagues (2021) cuts an image into patches, as the vision transformer (ViT) of Section 13.1 does, hides a random 75 % of them, and asks the network to reconstruct the hidden pixels. Like the autoencoders of Section 12.2 it reconstructs its input, but from a deliberately incomplete version of it.</p>
+<h2><a href="../#lecture-9-8/c09-s08-batch">What makes contrastive learning work</a></h2>
+<p><b>Negatives.</b> In SimCLR the negatives of a view are simply the other \(2(N - 1)\) views of its batch, with no separate sampling. The paper varied \(N\) from 256 to 8,192 and found that larger batches helped most when training was short (100 epochs); with longer training the gap between batch sizes shrank or disappeared. Such batches need many accelerator chips and a special optimizer, which is expensive. <b>MoCo</b> (He and colleagues, 2020) decouples the number of negatives from the batch size: it treats contrastive learning as a dictionary look-up, keeps the encoded views of recent batches in a queue, and encodes them with a momentum encoder, a copy of the network whose weights follow the trained weights as a slow moving average, so that keys encoded a few batches ago are still comparable with new ones.</p>
+<h2><a href="../#lecture-9-8/c09-s08-eval">Is the representation any good? Linear probe and k-NN</a></h2>
+<p>The pretext loss says little about how useful the features are; a low NT-Xent loss is not the goal. The standard tests freeze the encoder and train something minimal on its outputs, the frozen features, using the labels of a downstream task. A linear probe trains one linear layer, a logistic regression (Section 4.3) on the features, and reports test accuracy: high accuracy means the classes are linearly separable in the representation. k-NN evaluation trains nothing at all: each test image gets the majority label of its \(k\) nearest labeled images in feature space, measured by cosine similarity, exactly the k-nearest-neighbors classifier of Section 4.7. DINO's paper reports a weighted vote of the 20 nearest neighbors.</p>
+<h2><a href="../#lecture-9-8/c09-s08-links">Where it leads: pretrained features everywhere</a></h2>
+<p>Self-supervised pretraining is now the default first stage of large vision and language systems. The pattern is always the same: pretrain once on a large unlabeled corpus, then adapt with few labels. Section 9.5 covers the adaptation step. Section 13.1's CLIP is contrastive learning where the two views come from different modalities; Section 13.3's embedding search relies on the same kind of embedding space, in which cosine similarity means "similar content". Section 11.7 shows that next-token prediction for language models is self-supervised pretraining with the text as its own label.</p>
+<h2>Take-aways</h2>
+<ul><li>Self-supervised learning cuts the labels out of the data: a hidden part of the input, or which views belong together.</li><li>Masked modeling hides part of the input and reconstructs it: 15 % of the words in BERT, 75 % of the patches in a masked autoencoder (MAE).</li><li>Contrastive learning pulls two augmented views of an image together and pushes other images away; the augmentations decide what is ignored.</li><li>InfoNCE, called NT-Xent (normalized temperature-scaled cross-entropy) in SimCLR, is a softmax cross-entropy over the batch; the temperature τ sets how hard the nearest negatives are pushed.</li><li>Without negatives, collapse threatens; BYOL and DINO avoid it with a moving-average teacher, a stop-gradient and a predictor or centering.</li><li>Judge the frozen features with a linear probe and a k-nearest-neighbors (k-NN) vote, not by the pretext loss.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-9-8/c09-s08-pretext">Pretext tasks: predict the part you hid</a></li><li><a href="../#lecture-9-8/c09-s08-contrast">Contrastive learning: two views of the same image, or of different ones?</a></li><li><a href="../#lecture-9-8/c09-s08-simclr">The SimCLR recipe, one stage at a time</a></li><li><a href="../#lecture-9-8/c09-s08-infonce">The InfoNCE loss: a softmax over the batch</a></li><li><a href="../#lecture-9-8/c09-s08-predict">Predict: what if the loss had no negatives?</a></li><li><a href="../#lecture-9-8/c09-s08-embedsim">Pull and push on a circle</a></li><li><a href="../#lecture-9-8/c09-s08-noncontrast">Without negatives: collapse, and how BYOL and DINO avoid it</a></li></ul>
+<p class="near"><a href="time-series.html" rel="prev">← Time-series forecasting</a><a href="deployment.html" rel="next">Deploying models: export, edge devices, serving and drift →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

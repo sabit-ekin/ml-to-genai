@@ -1,0 +1,67 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Responsible AI: bias, fairness, privacy and security · ML to Gen AI course notes</title>
+<meta name="description" content="A model that works well on average can still treat groups of people differently, leak what it was trained on, or follow instructions planted by a stranger.">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/responsible-ai.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Responsible AI: bias, fairness, privacy and security">
+<meta property="og:description" content="A model that works well on average can still treat groups of people differently, leak what it was trained on, or follow instructions planted by a stranger.">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/responsible-ai.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Responsible AI: bias, fairness, privacy and security", "description": "A model that works well on average can still treat groups of people differently, leak what it was trained on, or follow instructions planted by a stranger.", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/responsible-ai.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Responsible AI: bias, fairness, privacy and security", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/responsible-ai.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 1: Foundations of AI, ML, generative AI and tools · Section 1.4</p>
+<h1>Responsible AI: bias, fairness, privacy and security</h1>
+<p>A model that works well on average can still treat groups of people differently, leak what it was trained on, or follow instructions planted by a stranger. These are engineering problems with measurable parts.</p>
+<p><a class="go" href="../#lecture-1-4">Open the interactive notes</a><a class="go b" href="../#lecture-1-4-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>name three places where bias enters a machine learning system,</li><li>compute error rates per group and explain why fairness definitions conflict,</li><li>describe the privacy and security risks of language models, including prompt injection,</li><li>explain why language models hallucinate and how to check their output,</li><li>state principles for using artificial intelligence (AI) tools responsibly in your own work.</li></ul>
+<h2><a href="../#lecture-1-4/c01-s04-bias">Where bias comes from</a></h2>
+<p>In everyday speech bias means prejudice. Here bias means something measurable: a systematic difference in how well a system works, or how favorable its outputs are, for different groups or situations. Nobody has to intend it. A model is fitted to data, and it reproduces the patterns in that data, including the ones we would not choose.</p>
+<h2><a href="../#lecture-1-4/c01-s04-rates">One model, two groups</a></h2>
+<p>A lender's model scores each applicant from 0 to 1 and approves scores of at least \({t}\). False positive rate (FPR): approved, among those who would not repay. False negative rate (FNR): denied, among those who would repay.</p>
+<h2><a href="../#lecture-1-4/c01-s04-fairness">Fairness: several definitions that conflict</a></h2>
+<p>Each criterion captures a reasonable intuition. Demographic parity says outcomes should be distributed equally. Equal opportunity says qualified people should have the same chance whatever their group. Equalized odds adds that unqualified people should too. Calibration says a score of 0.7 should mean the same thing for everyone, so that the people who act on the score are not misled.</p>
+<h2><a href="../#lecture-1-4/c01-s04-security">Security: prompt injection and data poisoning</a></h2>
+<p>To a language model, instructions and data are both just text in the same input. It cannot reliably tell them apart.</p>
+<h2><a href="../#lecture-1-4/c01-s04-limits">What language models do well, and where they fail</a></h2>
+<p>A hallucination is output that is fluent and confident but false or unsupported: a quotation nobody said, a function that does not exist in the library, a reference with plausible authors and a made-up title. It is not a rare malfunction. It follows from how the system works. The model generates the continuation that is most plausible given its training, and when it has the relevant fact, the plausible continuation is usually the true one. When it does not have the fact, the generation loop does not stop. It still produces the most plausible-looking text, in the same assured style. Your bigram model did exactly this when it wrote sentences that were never in its corpus.</p>
+<h2><a href="../#lecture-1-4/c01-s04-sense">No common sense: zebra or crosswalk?</a></h2>
+<p>Models learn statistical shortcuts, such as texture, instead of the concepts people use. Outside familiar patterns they can fail in ways no person would.</p>
+<h2><a href="../#lecture-1-4/c01-s04-society">Wider costs: misinformation, energy, work</a></h2>
+<p>Generating a convincing news article, product review or photograph once took skill and time. Now it takes a sentence. The cost of producing false content has fallen close to zero while the cost of checking it has not. Voice cloning from a short recording has been used to impersonate relatives and executives in fraud. Fabricated intimate images cause real harm to the people depicted. And there is a second-order effect: when anything can be faked, a genuine recording can be waved away as a fake. Labels that record where a piece of media came from, and watermarks embedded by generators, help at the margin. Tools that claim to detect AI-generated text make errors in both directions and should not be treated as proof.</p>
+<h2><a href="../#lecture-1-4/c01-s04-jobs">Jobs: automation and new roles</a></h2>
+<p>The effect of AI on work is real but uneven, and it is still early. The 2026 AI Index reports that the labor-market effects so far are concentrated in hiring pipelines and among the youngest workers in exposed occupations, with employment of software developers aged 22 to 25 down nearly 20% from 2024, and that about a third of surveyed employers expect to reduce their workforce in the coming year. At the same time, the share of job postings asking for AI skills keeps rising. For an engineer the practical conclusion is to be the person who can use these tools well and check their output, which is what this course trains. Most jobs change by tasks, not all at once: look at your own job as a list of tasks and ask which could be automated, which could be sped up, and which depend on judgement and responsibility.</p>
+<h2>Take-aways</h2>
+<ul><li>Bias enters through data, labels and objectives. It needs no bad intent.</li><li>One threshold for everyone does not give equal error rates. Measure false-positive and false-negative rates per group.</li><li>Fairness criteria conflict. Choosing among them is a value judgment that should be made openly.</li><li>Assume training data can leak and prompts are not private. Treat text a model reads as possibly hostile.</li><li>Disclose, verify, and keep a person responsible.</li><li><b>Next section:</b> writing prompts that get useful answers.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-1-4/c01-s04-risks">Limitations and risks at a glance</a></li><li><a href="../#lecture-1-4/c01-s04-sim">Simulation: can you make it fair?</a></li><li><a href="../#lecture-1-4/c01-s04-privacy">Privacy: what goes in can come out</a></li><li><a href="../#lecture-1-4/c01-s04-syco">Agreeing too readily: sycophancy</a></li><li><a href="../#lecture-1-4/c01-s04-errors">Two famous errors</a></li><li><a href="../#lecture-1-4/c01-s04-whyhal">Why hallucinations happen in practice</a></li><li><a href="../#lecture-1-4/c01-s04-principles">Core ethical principles for using AI</a></li><li><a href="../#lecture-1-4/c01-s04-integrity">AI tools and academic integrity</a></li></ul>
+<p class="near"><a href="genai-today.html" rel="prev">← Generative AI and large language models today</a><a href="prompting.html" rel="next">Prompt engineering →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

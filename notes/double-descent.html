@@ -1,0 +1,61 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Overparameterization and double descent · ML to Gen AI course notes</title>
+<meta name="description" content="By 4.12, a model with far more parameters than data points should overfit badly. Modern networks are exactly that, and they work.">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/double-descent.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Overparameterization and double descent">
+<meta property="og:description" content="By 4.12, a model with far more parameters than data points should overfit badly. Modern networks are exactly that, and they work.">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/double-descent.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Overparameterization and double descent", "description": "By 4.12, a model with far more parameters than data points should overfit badly. Modern networks are exactly that, and they work.", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/double-descent.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Overparameterization and double descent", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/double-descent.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 8: Generalization in deep networks · Section 8.2</p>
+<h1>Overparameterization and double descent</h1>
+<p>By 4.12, a model with far more parameters than data points should overfit badly. Modern networks are exactly that, and they work. This section follows the test error as a model grows past the point where it fits its training data exactly.</p>
+<p><a class="go" href="../#lecture-8-2">Open the interactive notes</a><a class="go b" href="../#lecture-8-2-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>define the interpolation threshold and describe the double-descent curve,</li><li>explain why test error peaks near the threshold and why it can fall again beyond it,</li><li>compute a minimum-norm least-squares solution and say why gradient descent finds it,</li><li>state which advice from 4.12 still holds for very large models and which does not.</li></ul>
+<h2><a href="../#lecture-8-2/c08-s02-puzzle">The puzzle</a></h2>
+<p>A model with more parameters than training examples is called overparameterized. The classical reading of 4.12 treats this as the far right of the U: enormous variance, useless predictions. The random-label experiment (Zhang and co-authors, 2017) made the tension sharp. A network that can fit pure noise has enough capacity to overfit anything, yet with real labels and the usual training procedure it does not behave like an overfitted model on test data.</p>
+<h2><a href="../#lecture-8-2/c08-s02-peak">Why the error peaks at the threshold</a></h2>
+<p>In the language of 4.12: bias falls steadily as features are added, as it always does. Variance rises toward the threshold, which is the classical part, and then it comes down again, which is the new part. The decomposition holds at every model size. What changes is the belief that variance is a monotone function of the number of parameters.</p>
+<h2><a href="../#lecture-8-2/c08-s02-minnorm">Why it comes down again: the smallest solution</a></h2>
+<p>For \(p &gt; n\) infinitely many weight vectors fit the data. Some swing wildly. Some are smooth. The training error cannot tell them apart.</p>
+<h2><a href="../#lecture-8-2/c08-s02-honest">What is established and what is not</a></h2>
+<p>For deep networks, "gradient descent prefers small-norm solutions" is a working hypothesis supported by partial results, not a theorem. There are proofs for special cases. One example: for logistic regression on separable data, gradient descent converges in direction to the maximum-margin separator (Soudry and co-authors, 2018), the same solution a support vector machine looks for (4.10). For a deep nonlinear network there is no single agreed "norm", and the outcome also depends on the initialization, the learning rate, the batch size and the architecture.</p>
+<h2><a href="../#lecture-8-2/c08-s02-advice">What this changes, and what it does not</a></h2>
+<p>The diagnosis of 4.12 survives intact, because it never counted parameters. It compares training error with validation error, and a large interpolating network that generalizes well shows a small gap. What needs revising is one remedy. When a model sits near its interpolation threshold and overfits, there are two ways out: make it smaller, back to the classical regime, or make it larger and regularize it. For neural networks the second route is usually taken. The common recipe is a network large enough to fit the training data comfortably, plus weight decay, dropout, augmentation and early stopping (8.1).</p>
+<h2>Take-aways</h2>
+<ul><li>Past the interpolation threshold, training error is zero and test error can fall a second time: double descent.</li><li>The peak at the threshold is variance: one forced solution with huge weights.</li><li>Beyond it the optimizer chooses among many solutions. For least squares it provably picks the smallest; for deep networks this is a well-supported hypothesis.</li><li>Count on validation error, not on parameter counts.</li><li><b>Next chapter:</b> architectures that build structure into the network: convolutions, recurrence and message passing.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-8-2/c08-s02-threshold">The interpolation threshold</a></li><li><a href="../#lecture-8-2/c08-s02-curve">The double-descent curve</a></li><li><a href="../#lecture-8-2/c08-s02-sim">Double descent, computed live</a></li><li><a href="../#lecture-8-2/c08-s02-fits">Three fits to the same eight points</a></li></ul>
+<p class="near"><a href="regularizing-networks.html" rel="prev">← Regularizing neural networks: dropout, early stopping and augmentation</a><a href="calibration.html" rel="next">Uncertainty and calibration: when to trust a prediction →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

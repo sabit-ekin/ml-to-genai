@@ -1,0 +1,83 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Anomaly detection · ML to Gen AI course notes</title>
+<meta name="description" content="A fraudulent payment, a bearing about to fail, an intruder on a network: the cases that matter most are often the rare ones that look unlike the rest.">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/anomaly-detection.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Anomaly detection">
+<meta property="og:description" content="A fraudulent payment, a bearing about to fail, an intruder on a network: the cases that matter most are often the rare ones that look unlike the rest.">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/anomaly-detection.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Anomaly detection", "description": "A fraudulent payment, a bearing about to fail, an intruder on a network: the cases that matter most are often the rare ones that look unlike the rest.", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/anomaly-detection.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Anomaly detection", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/anomaly-detection.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 5: Unsupervised machine learning · Section 5.8</p>
+<h1>Anomaly detection</h1>
+<p>A fraudulent payment, a bearing about to fail, an intruder on a network: the cases that matter most are often the rare ones that look unlike the rest. Anomaly detection scores how unusual each observation is, usually without labeled examples. The section starts with distance-based methods, the simple baseline, then meets the other families and ends with the threshold that decides whether a detector is useful.</p>
+<p><a class="go" href="../#lecture-5-8">Open the interactive notes</a><a class="go b" href="../#lecture-5-8-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>tell point, contextual and collective anomalies apart and name where detectors are used,</li><li>compute k-nearest-neighbor and distance-to-center anomaly scores, and say when they fail,</li><li>explain local outlier factors, isolation forests, one-class support vector machines and reconstruction error,</li><li>evaluate a detector with precision and recall and choose a threshold.</li></ul>
+<h2><a href="../#lecture-5-8/c05-s08-uses">Where anomaly detection is used</a></h2>
+<p>In the first three uses the anomalies are the goal: each one is a case to investigate. In data cleaning they are a nuisance: a few wrong records can distort a mean, a regression line or the centers of k-means. The same detectors serve both purposes; what differs is what happens to a flagged point.</p>
+<h2><a href="../#lecture-5-8/c05-s08-hard">Why anomaly detection is hard</a></h2>
+<p>Anomalies are rare and usually unlabeled. Even a detector that catches 99% of the fraud and errs on only 1% of honest payments gives mostly false alarms.</p>
+<h2><a href="../#lecture-5-8/c05-s08-masking">Masking: the outlier hides itself</a></h2>
+<p>The reading 50 drags the mean to 14.7 and the standard deviation to 12.5, so its own z-score is only 2.82. The median and the median absolute deviation are not fooled.</p>
+<h2><a href="../#lecture-5-8/c05-s08-neighbors">Distance-based methods: normal points have neighbors</a></h2>
+<p>Anomalies lie in sparse regions, far from the majority. Measure that by the distance to the nearest neighbors, or to the nearest cluster center.</p>
+<h2><a href="../#lecture-5-8/c05-s08-three">Three distance scores</a></h2>
+<p>In symbols, the first score is \({s}(x) = {d_k}(x)\), the distance from \(x\) to its \({k}\)-th nearest other point; the average neighbor distance uses the mean of the \(k\) nearest distances instead and is a little less sensitive to the exact choice of \(k\). This is the neighbor idea of Section 4.7 used without labels. The third score is the distance to the nearest center after clustering. On this data the first two each put all eight planted outliers among their eight highest scores (the average of the 5 nearest distances does too). The distance to the single overall mean, the z-score's way of looking, finds only 6: the outlier in the gap sits close to the mean and ranks 120 of 120.</p>
+<h2><a href="../#lecture-5-8/c05-s08-choosek">Choosing k: anomalies that come in pairs</a></h2>
+<p>With \(k = 1\), two outliers side by side vouch for each other. Choose \(k\) larger than any group of anomalies you expect.</p>
+<h2><a href="../#lecture-5-8/c05-s08-scaling">Standardize the features first</a></h2>
+<p>The 60 machines have temperatures with a standard deviation of about 2.2 °C and pressures with a standard deviation of about 438 Pa. One machine runs at 71 °C, 4.2 standard deviations hotter than the rest, at a normal pressure. Measured in raw units, its 5th-neighbor distance ranks 51 of 60: the pressure column decides everything. After standardizing each feature (subtract the mean, divide by the standard deviation) it ranks first. The choice of distance matters in the same way: Euclidean distance suits measurements like these, cosine distance suits directions such as text embeddings, where only the pattern matters and not the length.</p>
+<h2><a href="../#lecture-5-8/c05-s08-dims">Many features: distances lose their meaning</a></h2>
+<p>Irrelevant features add noise to every distance. With 50 of them, only 2.6 of the 8 outliers stay in the top 8 on average.</p>
+<h2><a href="../#lecture-5-8/c05-s08-distuse">Distance-based methods: strengths, limits, when to use</a></h2>
+<p>Best practice: standardize, choose the distance with care, and look at the flagged points.</p>
+<h2><a href="../#lecture-5-8/c05-s08-lof">Density-based: the local outlier factor</a></h2>
+<p>A distance that is alarming next to a tight group is ordinary inside a loose one. The local outlier factor (LOF) compares a point's density with that of <b>its own neighbors</b>.</p>
+<h2><a href="../#lecture-5-8/c05-s08-families">Six ways to turn &quot;different&quot; into a number</a></h2>
+<p>Statistical scores assume one center. Distance and density methods assume normal points have close neighbors. Isolation methods assume anomalies are few and easy to separate. Boundary methods learn the region where normal data lives. Reconstruction methods learn a compressed description of normal data and flag what it cannot describe. Since each family has its own blind spot, trying two of them on the same data is cheap insurance.</p>
+<h2><a href="../#lecture-5-8/c05-s08-iforest">Isolation forest: anomalies are easy to cut off</a></h2>
+<p>Split the data at random until a point is alone. A point far from everything is cut off after a few splits; a point in a crowd needs many.</p>
+<h2><a href="../#lecture-5-8/c05-s08-iscore">The isolation-forest score</a></h2>
+<p>Short average path: score near 1, an anomaly. A path of average length: 0.5. Longer: normal.</p>
+<h2><a href="../#lecture-5-8/c05-s08-ocsvm">Boundary methods: the one-class SVM</a></h2>
+<p>Learn a boundary around normal data; reject what falls outside. A kernel lets it bend, and its width decides how tightly.</p>
+<h2><a href="../#lecture-5-8/c05-s08-recon">Reconstruction methods: rebuilt badly means unusual</a></h2>
+<p>Compress normal data, then rebuild it. Normal points come back almost unchanged; anomalies do not fit the learned pattern, so their reconstruction error \(\lVert x - {\hat x} \rVert^2\) is large.</p>
+<h2><a href="../#lecture-5-8/c05-s08-eval">Evaluating a detector: precision and recall</a></h2>
+<p>A detector outputs scores; a threshold \({\tau}\) turns them into alarms: flag \(x\) when \({s}(x) \ge \tau\). With a few labeled cases you can measure how good the alarms are (Section 4.4). For the 5th-neighbor distance on this section's data, \(\tau = 1\) flags exactly the eight outliers: precision and recall are both 1. Lower it to 0.5 and 29 points are flagged; recall stays 1 but precision drops to 0.28. Raise it to 2 and the alarms are all real, but only 7 of the 8 outliers are caught. Accuracy is useless here: "nothing is ever anomalous" is 99.9% accurate when 0.1% of the data is anomalous.</p>
+<h2>Take-aways</h2>
+<ul><li>Anomalies are rare, unlabeled and defined by context. Features decide which kinds a detector can see.</li><li>Distance-based methods flag points far from their neighbors: simple, explainable, a good baseline. Standardize, choose \(k\) with care, keep the features few.</li><li>Other families score density, ease of isolation, a learned boundary or reconstruction error. Each has a blind spot: try more than one.</li><li>Judge a detector by precision and recall, never accuracy, and set the threshold from the cost of alarms and misses.</li><li><b>End of Chapter 5.</b> Next comes Chapter 6: neural networks, the models behind autoencoders.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-5-8/c05-s08-what">What is an anomaly?</a></li><li><a href="../#lecture-5-8/c05-s08-zscore">The simplest score: distance from the mean</a></li><li><a href="../#lecture-5-8/c05-s08-example">Worked example: one point far away</a></li><li><a href="../#lecture-5-8/c05-s08-predict">Predict: which score misses the outlier in the gap?</a></li><li><a href="../#lecture-5-8/c05-s08-sim">Simulation: three detectors, one data set</a></li><li><a href="../#lecture-5-8/c05-s08-choose">Which family when?</a></li><li><a href="../#lecture-5-8/c05-s08-threshold">Choosing the threshold</a></li></ul>
+<p class="near"><a href="manifold.html" rel="prev">← t-SNE and UMAP</a><a href="perceptron.html" rel="next">The perceptron →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

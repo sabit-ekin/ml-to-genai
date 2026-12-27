@@ -1,0 +1,75 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The machine learning pipeline · ML to Gen AI course notes</title>
+<meta name="description" content="Training a model is one step of a longer process that starts with a vague goal and ends with a system that has to keep working.">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/pipeline.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="The machine learning pipeline">
+<meta property="og:description" content="Training a model is one step of a longer process that starts with a vague goal and ends with a system that has to keep working.">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/pipeline.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "The machine learning pipeline", "description": "Training a model is one step of a longer process that starts with a vague goal and ends with a system that has to keep working.", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/pipeline.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "The machine learning pipeline", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/pipeline.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 3: Machine learning fundamentals · Section 3.3</p>
+<h1>The machine learning pipeline</h1>
+<p>Training a model is one step of a longer process that starts with a vague goal and ends with a system that has to keep working. This section walks through that process stage by stage, with the mistake that is typical for each stage and the symptom it produces later.</p>
+<p><a class="go" href="../#lecture-3-3">Open the interactive notes</a><a class="go b" href="../#lecture-3-3-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>list the stages of a machine learning project in order,</li><li>turn a problem described in words into inputs, an output and a metric,</li><li>explain why a baseline comes before any serious model,</li><li>name a typical failure of each stage and recognize its symptom,</li><li>write a small end-to-end pipeline in NumPy.</li></ul>
+<h2><a href="../#lecture-3-3/c03-s03-formulate">Stage 1: formulate the problem</a></h2>
+<p>Each decision could have gone another way. The output could be the number of days until failure (regression instead of classification). The window could be 7 days, which is easier to predict and leaves less time to act. The input could include the pump's age and type. None of these choices is a matter of mathematics. They follow from how the prediction will be used: who gets the warning, what they do with it, and what a false alarm and a missed failure each cost.</p>
+<h2><a href="../#lecture-3-3/c03-s03-data">Stage 2: collect data</a></h2>
+<p><b>Collect</b> examples \({D} = \{({x}_i, {y}_i)\}_{i=1}^{n}\), \(n\) inputs with their correct outputs, that look like the cases the model will meet: all pump types, all seasons, failures included. The sources are sensors, logs, databases and sometimes people who label examples by hand.</p>
+<h2><a href="../#lecture-3-3/c03-s03-rare">Rare cases</a></h2>
+<p>Rare cases are the other risk: with 1,000 pumps and 12 failures, the dataset says very little about failures, however large it looks.</p>
+<h2><a href="../#lecture-3-3/c03-s03-clean">Stage 3: clean and preprocess</a></h2>
+<p><b>Clean:</b> fix units and typing errors, remove duplicates, decide what to do about missing readings and outliers.</p>
+<h2><a href="../#lecture-3-3/c03-s03-features">Stage 4: engineer features</a></h2>
+<p>A model needs numbers that carry the information. Feature engineering turns raw records into such numbers.</p>
+<h2><a href="../#lecture-3-3/c03-s03-record">From a raw record to a feature vector</a></h2>
+<p>The raw form of a record is rarely the form in which a model can use it. A time stamp as a single large number hides the fact that 2 a.m. on a Saturday differs from noon on a Tuesday. Ten thousand samples of a vibration signal are ten thousand inputs that mean nothing one by one, while three summary numbers computed from them can separate a healthy bearing from a worn one. Building such features takes knowledge of the application, which is why engineers with domain knowledge are valuable in machine learning projects.</p>
+<h2><a href="../#lecture-3-3/c03-s03-baseline">Stage 5: choose a model, baseline first</a></h2>
+<p>After the baseline, go up in small steps: a simple model (a line, a small tree, nearest neighbors; Chapter 4), then more flexible ones only if the simple one falls short. This order is not timidity. A simple model trains in seconds, so mistakes in the data and in the evaluation show up quickly. Its errors can be inspected. And it tells you what the problem is worth: if a straight line reaches 92% and a large neural network 93%, you know what the extra complexity buys.</p>
+<h2><a href="../#lecture-3-3/c03-s03-models">Choosing a model family</a></h2>
+<p>Model families differ along two lines that matter in practice. Simple models can be read and explained, flexible ones often cannot. Simple models need little data, flexible ones need much more and are easier to overfit (section 3.5). The right choice depends on the amount of data and on whether somebody must be able to say why the model made a prediction.</p>
+<h2><a href="../#lecture-3-3/c03-s03-eval">Stage 7: evaluate</a></h2>
+<p><b>Evaluate:</b> measure the error on test examples the model has never seen, once, and compare with the baseline.</p>
+<h2><a href="../#lecture-3-3/c03-s03-metrics">Metrics: which number to report</a></h2>
+<p>For a numeric output (regression) the error of one prediction is \({y} - {\hat y}\), the true value minus the prediction. The mean squared error averages its square, so one large miss weighs as much as many small ones; the mean absolute error averages its size and is read in the units of \(y\). Section 4.1 uses the first.</p>
+<h2><a href="../#lecture-3-3/c03-s03-deploy">Stage 8: deploy and monitor</a></h2>
+<p><b>Deployment:</b> the model runs where decisions are made, in a server, a phone or a controller.</p>
+<h2><a href="../#lecture-3-3/c03-s03-fail">Where pipelines fail</a></h2>
+<p>When a project fails, the cause is usually in the pipeline and rarely in the learning algorithm.</p>
+<h2>Take-aways</h2>
+<ul><li>A project is a loop of eight stages: formulate, collect, clean, features, model, train, evaluate, deploy and monitor.</li><li>Decide the example, the input, the output and the metric before touching a model.</li><li>Measure a trivial baseline first. A score means something only next to it.</li><li>Most effort and most failures are in the data stages, and a deployed model must be watched.</li><li><b>Next section:</b> data in detail: features, labels, splits and leakage.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-3-3/c03-s03-process">A process, not an algorithm</a></li><li><a href="../#lecture-3-3/c03-s03-sim">The eight stages</a></li><li><a href="../#lecture-3-3/c03-s03-baseline2">A score next to its baseline</a></li><li><a href="../#lecture-3-3/c03-s03-train">Stage 6: train</a></li><li><a href="../#lecture-3-3/c03-s03-shift">Distribution shift</a></li><li><a href="../#lecture-3-3/c03-s03-drift">A deployed model ages</a></li><li><a href="../#lecture-3-3/c03-s03-truth">The hard truth: data matter more than models</a></li></ul>
+<p class="near"><a href="types-of-ml.html" rel="prev">← Supervised, unsupervised and reinforcement learning</a><a href="data.html" rel="next">Data: features, labels and splits →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

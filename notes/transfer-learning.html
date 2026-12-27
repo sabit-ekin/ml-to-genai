@@ -1,0 +1,61 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Transfer learning: adapting a pretrained network · ML to Gen AI course notes</title>
+<meta name="description" content="Almost nobody trains an image network from scratch any more. You download one that has already learned from more than a million photos, cut off its last…">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/transfer-learning.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Transfer learning: adapting a pretrained network">
+<meta property="og:description" content="Almost nobody trains an image network from scratch any more. You download one that has already learned from more than a million photos, cut off its last…">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/transfer-learning.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Transfer learning: adapting a pretrained network", "description": "Almost nobody trains an image network from scratch any more. You download one that has already learned from more than a million photos, cut off its last…", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/transfer-learning.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Transfer learning: adapting a pretrained network", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/transfer-learning.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 9: Deep learning architectures · Section 9.5</p>
+<h1>Transfer learning: adapting a pretrained network</h1>
+<p>Almost nobody trains an image network from scratch any more. You download one that has already learned from more than a million photos, cut off its last layer, and teach it your task with a few hundred images. This section shows why that works, how much of the network to retrain, and the mistakes that quietly ruin the result.</p>
+<p><a class="go" href="../#lecture-9-5">Open the interactive notes</a><a class="go b" href="../#lecture-9-5-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>explain which features of a pretrained network transfer and why,</li><li>replace the head of a backbone and count what is trained,</li><li>choose between feature extraction and fine-tuning from dataset size and similarity,</li><li>set per-layer learning rates and unfreeze in stages,</li><li>avoid the usual traps: wrong preprocessing, batch normalization statistics, forgetting and leakage.</li></ul>
+<h2><a href="../#lecture-9-5/c09-s05-why">Why start from a pretrained network?</a></h2>
+<p>Section 9.1 ended with a short preview of this idea; here it gets the full treatment. Transfer learning means starting the training of a model for your task from weights learned on another task, instead of from random numbers. The source task is usually large and general: the ImageNet classification benchmark has about 1.2 million labeled photos in 1,000 classes, from mushrooms to trucks. The target task is yours: telling good welds from bad ones, sorting recycled plastics, reading the dials on old instruments. A network trained on the source task and published for reuse is a pretrained model.</p>
+<h2><a href="../#lecture-9-5/c09-s05-recipe">The recipe: a pretrained backbone and a new head</a></h2>
+<p>New head: \({d}\cdot {K} + K\) weights. For ResNet-50 and 3 classes, \(2{,}048 \cdot 3 + 3 = 6{,}147\).</p>
+<h2><a href="../#lecture-9-5/c09-s05-grid">Choosing a strategy: dataset size and similarity</a></h2>
+<p><b>Few examples, similar images</b> (top left) is the most common case in engineering projects that photograph ordinary objects: parts, tools, produce, packaging. Feature extraction is the default. A probe is fast enough to tune properly, and with a few hundred images there is little to gain and much to lose by moving millions of weights.</p>
+<h2><a href="../#lecture-9-5/c09-s05-prep">Match the preprocessing; augment only the training set</a></h2>
+<p>A network only understands inputs that look like what it was trained on: <b>same size, same scaling, same channel order</b>.</p>
+<h2><a href="../#lecture-9-5/c09-s05-pitfalls">Four ways to ruin a transfer</a></h2>
+<p><b>Catastrophic forgetting.</b> When fine-tuning moves the pretrained weights too far, the general features they encoded are lost and the network is left with what a few hundred images can teach. Section 11.8 shows the effect live on a small network that forgets an old task while learning a new one. The defenses are the ones of this section: train the head before unfreezing anything, use learning rates ten to a hundred times smaller for pretrained layers, unfreeze gradually, and stop early.</p>
+<h2>Take-aways</h2>
+<ul><li>Early layers learn general features (edges, textures), late layers specific ones. Keep the backbone, replace the head (\(d\cdot K + K\) weights).</li><li>Feature extraction first: freeze the backbone, train the head (a linear probe). Fine-tune only if validation improves.</li><li>Fine-tune with small, per-layer learning rates, from the top down.</li><li>Few, similar images: freeze. Many or very different images: unfreeze more; with very different images, compare with training from scratch.</li><li>Use the pretrained model's own preprocessing, keep batch normalization in evaluation mode, and split by part, not by image.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-9-5/c09-s05-what">What transfers: general features early, specific features late</a></li><li><a href="../#lecture-9-5/c09-s05-stages">Freeze, replace, unfreeze: the stages of adaptation</a></li><li><a href="../#lecture-9-5/c09-s05-probe">Feature extraction or fine-tuning?</a></li><li><a href="../#lecture-9-5/c09-s05-lr">Small steps for pretrained weights: per-layer learning rates and gradual unfreezing</a></li><li><a href="../#lecture-9-5/c09-s05-predict">Predict: thirty labeled examples</a></li><li><a href="../#lecture-9-5/c09-s05-sim">Playground: how much to unfreeze?</a></li><li><a href="../#lecture-9-5/c09-s05-defect">Worked example: an inspection model from 300 photos</a></li></ul>
+<p class="near"><a href="pinns.html" rel="prev">← Physics-informed neural networks</a><a href="detection-segmentation.html" rel="next">Object detection and segmentation →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

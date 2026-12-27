@@ -1,0 +1,65 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The bias–variance tradeoff · ML to Gen AI course notes</title>
+<meta name="description" content="A model can miss on new data because it is too rigid, because it learned the accidents of its sample, or because the labels are noisy.">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/bias-variance.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="The bias–variance tradeoff">
+<meta property="og:description" content="A model can miss on new data because it is too rigid, because it learned the accidents of its sample, or because the labels are noisy.">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/bias-variance.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "The bias–variance tradeoff", "description": "A model can miss on new data because it is too rigid, because it learned the accidents of its sample, or because the labels are noisy.", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/bias-variance.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "The bias–variance tradeoff", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/bias-variance.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 4: Supervised machine learning · Section 4.12</p>
+<h1>The bias–variance tradeoff</h1>
+<p>A model can miss on new data because it is too rigid, because it learned the accidents of its sample, or because the labels are noisy. <b>The tension:</b> underfitting (high bias) against overfitting (high variance).</p>
+<p><a class="go" href="../#lecture-4-12">Open the interactive notes</a><a class="go b" href="../#lecture-4-12-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>write the test error as bias² + variance + noise and say what each term measures,</li><li>say how complexity, data and noise move each term, and explain capacity and the curse of dimensionality,</li><li>diagnose underfitting and overfitting from training and validation errors and from a learning curve.</li></ul>
+<h2><a href="../#lecture-4-12/c04-s12-draws">One training set is one draw</a></h2>
+<p>Train \({\hat y_D(x)}\) on \({D}\). Goal: a small \(\mathbb{E}\big[(y - \hat y_D(x))^2\big]\) at a test input \(x\), with \(y = {f}(x) + {\varepsilon}\).</p>
+<h2><a href="../#lecture-4-12/c04-s12-decomp">The decomposition</a></h2>
+<p>Fix a test input \(x\). The left side averages the squared error over training sets \(D\) and over the noise in the test label. The right side splits it into three terms, each with a plain meaning: how far the average model is from the truth (a systematic error), how much one model differs from the average model (its sensitivity to the particular data set), and the noise that no model can predict.</p>
+<h2><a href="../#lecture-4-12/c04-s12-meaning">What each term means</a></h2>
+<p>In a real project you throw one dart. One dart cannot tell you whether you aimed at the wrong place or were unlucky. The second half of this section gives the practical diagnosis, which compares training error with validation error instead of comparing many models.</p>
+<h2><a href="../#lecture-4-12/c04-s12-underfit">High bias: underfitting</a></h2>
+<p>Too simple for the pattern: every training set gives nearly the same wrong answer, and training and test error are both high. The bias term of the decomposition is the square of \(\operatorname{Bias}(x)\), averaged over the test inputs: it is large when the model class cannot represent \(f\), whatever the data. A straight line cannot bend into a sine wave, so its average over 2,000 training sets of 25 points still misses the curve, with bias² = 0.196. The lines agree with each other (variance 0.0075), so retraining on new data would change almost nothing. The symptom you can see without knowing \(f\): the training error is already high (0.279) and the test error is barely higher (0.294).</p>
+<h2><a href="../#lecture-4-12/c04-s12-capacity">Model capacity</a></h2>
+<p>Model capacity: the range of functions a model family can fit. Every family has a knob for it.</p>
+<h2><a href="../#lecture-4-12/c04-s12-curse">The curse of dimensionality</a></h2>
+<p>Thin coverage means high variance: each prediction rests on few nearby examples. The space a model must cover grows exponentially with the number of features. Ten cells per axis is \(10^d\) cells: 10 in one dimension, 100 in two, 1,000 in three, ten billion in ten. To hold just 1 % of uniformly spread data, a cube-shaped neighborhood needs a side of \(0.01^{1/d}\) of the full range: 0.10 in 2 dimensions, 0.63 in 10 and 0.955 in 100. "Nearby" points are no longer near.</p>
+<h2><a href="../#lecture-4-12/c04-s12-lc">Learning curves against training-set size</a></h2>
+<p>Training error rises with \({n}\), validation error falls. Where and how they meet is the diagnosis.</p>
+<h2>Take-aways</h2>
+<ul><li>Expected squared test error = bias² + variance + noise.</li><li>The classical rule: choose the capacity that minimizes bias² + variance.</li><li>More data lowers variance; it does not lower bias.</li><li>Diagnose from one run: high training error points to bias; a wide train–validation gap points to variance.</li><li>Very large networks can show double descent (8.2); the decomposition still holds.</li><li><b>Next section:</b> all the models of this chapter on the same data, and how to choose among them.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-4-12/c04-s12-simpred">Predict: two piles of fits</a></li><li><a href="../#lecture-4-12/c04-s12-sim">Many training sets, many fits</a></li><li><a href="../#lecture-4-12/c04-s12-overfit">High variance: overfitting</a></li><li><a href="../#lecture-4-12/c04-s12-moves">What moves each term: more data</a></li><li><a href="../#lecture-4-12/c04-s12-ucurve">The U-shaped curve</a></li><li><a href="../#lecture-4-12/c04-s12-grid">Underfit, good fit, overfit</a></li><li><a href="../#lecture-4-12/c04-s12-two">Two numbers and a yardstick</a></li><li><a href="../#lecture-4-12/c04-s12-fix">What to do about each</a></li><li><a href="../#lecture-4-12/c04-s12-lcsim">Two models, one growing dataset</a></li><li><a href="../#lecture-4-12/c04-s12-check2">Check: what would you change?</a></li></ul>
+<p class="near"><a href="naive-bayes.html" rel="prev">← Naive Bayes</a><a href="model-comparison.html" rel="next">Comparing models, and other supervised models →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

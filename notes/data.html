@@ -1,0 +1,75 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Data: features, labels and splits · ML to Gen AI course notes</title>
+<meta name="description" content="Before any model can learn, the data must become arrays of numbers, and some of the data must be set aside to check the result.">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/data.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Data: features, labels and splits">
+<meta property="og:description" content="Before any model can learn, the data must become arrays of numbers, and some of the data must be set aside to check the result.">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/data.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Data: features, labels and splits", "description": "Before any model can learn, the data must become arrays of numbers, and some of the data must be set aside to check the result.", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/data.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Data: features, labels and splits", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/data.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 3: Machine learning fundamentals · Section 3.4</p>
+<h1>Data: features, labels and splits</h1>
+<p>Before any model can learn, the data must become arrays of numbers, and some of the data must be set aside to check the result. Both steps are simple, and both are where many projects go wrong without anyone noticing. This section covers how data are represented, prepared and split, and how information leaks across a split.</p>
+<p><a class="go" href="../#lecture-3-4">Open the interactive notes</a><a class="go b" href="../#lecture-3-4-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>write a dataset as a design matrix \(X\) and a target vector \(y\) and state their shapes,</li><li>encode categories, scale numeric features and handle missing values,</li><li>split data into training, validation and test sets and say what each is for,</li><li>recognize four common forms of data leakage and avoid them.</li></ul>
+<h2><a href="../#lecture-3-4/c03-s04-why">Why data come first</a></h2>
+<p>A model can only be as good as the data it learns from. Section 3.1 showed a clear case: a learner given labels from a biased labeler copied that labeler's rule exactly. The same holds for a dataset that misses the situations the model will meet in use, or one that lets the answer slip into the inputs. None of these problems produces an error message. They produce a model that looks good in testing and disappoints in use.</p>
+<h2><a href="../#lecture-3-4/c03-s04-table">Features and labels</a></h2>
+<p>Each row is an example. The columns the model sees are features. The orange column, which the model must predict, is the label.</p>
+<h2><a href="../#lecture-3-4/c03-s04-matrix">The design matrix X and the target y</a></h2>
+<p>Written as a set, the same data are \({\mathcal{D}} = \{(x_i, y_i)\}_{i=1}^{n}\), with each \(x_i \in \mathbb{R}^d\) and each label \(y_i\) in a set \({\mathcal{Y}}\) of possible labels: \(\{0, 1\}\) for the pumps, the real numbers for a price.</p>
+<h2><a href="../#lecture-3-4/c03-s04-kinds">Structured and unstructured data</a></h2>
+<p>Either way, the model receives a vector of numbers per example: \(x_i = \varphi(\text{raw object}_i) \in \mathbb{R}^d\).</p>
+<h2><a href="../#lecture-3-4/c03-s04-onehot">Encoding categorical features</a></h2>
+<p>Do not number the categories 1, 2, 3. That would tell the model that piston is "more" than gear and that gear lies halfway between the other two.</p>
+<h2><a href="../#lecture-3-4/c03-s04-scale">Scaling numeric features</a></h2>
+<p>After standardization every feature has mean 0 and standard deviation 1 on the training set, so no feature dominates only because of its units. The next two units show what this does to the numbers, and why it matters.</p>
+<h2><a href="../#lecture-3-4/c03-s04-units">Why scale matters</a></h2>
+<p>Why does scale matter? Take two pumps that differ by 10 °C and by 0.5 mm/s. In raw units their distance is \(\sqrt{10^2 + 0.5^2} = 10.01\): the vibration difference is invisible, although for a pump 0.5 mm/s may matter more than 10 degrees. If the features have standard deviations 8 and 1, the standardized differences are 1.25 and 0.5 and the distance is 1.35, with both features contributing. Any method based on distances (nearest neighbors in section 4.7, clustering in Chapter 5) behaves this way. Gradient descent is affected too: features on very different scales produce the long narrow valleys of section 4.2, which force a small learning rate.</p>
+<h2><a href="../#lecture-3-4/c03-s04-split">Splitting: train, validation, test</a></h2>
+<p>The training set is what the learning algorithm sees. The error on it says little about future performance, since the parameters were chosen to make that error small (section 3.1 showed a curve with zero error on its own points and a large error on new ones).</p>
+<h2><a href="../#lecture-3-4/c03-s04-leak">Data leakage</a></h2>
+<p>A flexible model is fitted closely to its training data, so it usually scores better there than on data it has not seen. When its test score is about as good as its training score, or better than anything comparable you know of, look for a leak before celebrating. (A simple model fitted to plenty of data can legitimately score the same on both; the warning applies when the agreement is a surprise.) The next units name four ways a leak happens and show two of them with numbers.</p>
+<h2><a href="../#lecture-3-4/c03-s04-sources">Four sources of leakage</a></h2>
+<p><b>Preprocessing before splitting.</b> If the mean and standard deviation used for scaling are computed from all rows, the test rows have influenced the training inputs. For plain scaling the damage is usually small: in the pump pipeline of section 3.3, scaling with all rows instead of the training rows leaves the test accuracy at 0.820. The habit matters because the same mistake with a stronger step is severe. Choosing the "most promising" features by looking at all the labels, and only then splitting, can make a model look accurate on data that are pure noise (Hastie, Tibshirani and Friedman give a famous example in their section 7.10.2).</p>
+<h2><a href="../#lecture-3-4/c03-s04-time">Data in time: split by time</a></h2>
+<p><b>Time leakage.</b> With data ordered in time, a random split puts next week's examples in the training set and last week's in the test set. The model is then tested on filling gaps in the past, which is far easier than predicting the future. Split by time instead: train on everything up to a date, test on what comes after it.</p>
+<h2><a href="../#lecture-3-4/c03-s04-safe">The safe order of operations</a></h2>
+<p>The scaler's stored mean equals the mean of the training rows, (-0.11, 0.05), and not the mean of all rows, (-0.08, 1.98): the test rows did not take part. The example also shows why scaling is worth the trouble. With one feature blown up by a factor of 50, the unscaled nearest-neighbor model scores 0.707 on the test set. Inside the pipeline, with scaling, the same model scores 0.840.</p>
+<h2>Take-aways</h2>
+<ul><li>Data enter a model as a design matrix \(X\) of shape \((n, d)\) and a target \(y\) of shape \((n,)\): rows are examples, columns are features.</li><li>One-hot encode categories, standardize numeric features, and decide deliberately what to do about missing values.</li><li>Training set to fit, validation set to choose, test set to report, once.</li><li>Split first, and fit every preprocessing step on the training set only. A score that looks too good is probably leakage.</li><li><b>Next section:</b> what the training, validation and test errors tell you about a model.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-3-4/c03-s04-examples">Features and labels in practice</a></li><li><a href="../#lecture-3-4/c03-s04-raw">From raw data to numbers</a></li><li><a href="../#lecture-3-4/c03-s04-scaled">Before and after scaling</a></li><li><a href="../#lecture-3-4/c03-s04-missing">Missing values</a></li><li><a href="../#lecture-3-4/c03-s04-sim">Simulation: split the data, then break the rules</a></li><li><a href="../#lecture-3-4/c03-s04-dups">Duplicates: a score too good to be true</a></li><li><a href="../#lecture-3-4/c03-s04-timesplit">Two ways to split data in time</a></li></ul>
+<p class="near"><a href="pipeline.html" rel="prev">← The machine learning pipeline</a><a href="generalization.html" rel="next">Training, validation, testing and generalization →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

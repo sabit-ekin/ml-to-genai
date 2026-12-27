@@ -1,0 +1,61 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Learning-rate schedules · ML to Gen AI course notes</title>
+<meta name="description" content="The best learning rate at the start of training is not the best one at the end. A schedule changes it along the way: large steps while there is distance to…">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/lr-schedules.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Learning-rate schedules">
+<meta property="og:description" content="The best learning rate at the start of training is not the best one at the end. A schedule changes it along the way: large steps while there is distance to…">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/lr-schedules.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Learning-rate schedules", "description": "The best learning rate at the start of training is not the best one at the end. A schedule changes it along the way: large steps while there is distance to…", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/lr-schedules.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Learning-rate schedules", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/lr-schedules.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 7: Training neural networks · Section 7.7</p>
+<h1>Learning-rate schedules</h1>
+<p>The best learning rate at the start of training is not the best one at the end. A schedule changes it along the way: large steps while there is distance to cover, small steps when it is time to settle. This section covers the schedules in common use, the warm-up that large models need, and a recipe for putting them together.</p>
+<p><a class="go" href="../#lecture-7-7">Open the interactive notes</a><a class="go b" href="../#lecture-7-7-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>explain why any fixed learning rate is a compromise,</li><li>write and compare step, exponential, inverse-time and cosine schedules, with and without warm-up,</li><li>choose a base learning rate with a range test and combine a schedule with an optimizer.</li></ul>
+<h2><a href="../#lecture-7-7/c07-s07-why">A fixed learning rate is a compromise</a></h2>
+<p>Section 4.2 showed the first half of the trade-off: a small learning rate is safe and slow. Section 7.2 showed the second half: with mini-batches the gradient is a noisy estimate, and when the mini-batch gradients still disagree at the minimum (as they do whenever no single parameter setting fits every example exactly), a constant learning rate turns that noise into a permanent jitter around it. The loss stops falling at a floor, and the floor is higher for a larger \(\eta\). So a constant rate forces a choice between getting there quickly and ending up close.</p>
+<h2><a href="../#lecture-7-7/c07-s07-decays">Three classic decays</a></h2>
+<p>Step decay holds the rate constant and cuts it at fixed intervals; \(\lfloor t/S \rfloor\) counts how many cuts have happened. Its loss curve has a recognizable staircase look: progress flattens, the rate drops, and the loss takes another step down as the jitter shrinks. A common version for image models divides the rate by 10 two or three times during training. It is simple and it works, but the timing of the drops is one more thing to choose.</p>
+<h2><a href="../#lecture-7-7/c07-s07-cosine">Cosine annealing</a></h2>
+<p>Cosine annealing traces half a cosine wave. With \(\eta_0 = 0.1\), \(\eta_{\min} = 0\) and \(T = 300\) the rate is 0.085 after a quarter of the run, 0.05 at half and 0.015 at three quarters. Compared with exponential decay it stays high for longer at the start, which is when large steps are useful, and it reaches its floor exactly when training ends. It has no drop times or decay rates to tune. That combination has made it the default schedule for a wide range of models, usually together with the warm-up of the next unit.</p>
+<h2><a href="../#lecture-7-7/c07-s07-warmup">Warm-up</a></h2>
+<p>Begin with a rate near zero and raise it linearly to \(\eta_0\) over the first \({T_w}\) steps. Then let the main schedule take over.</p>
+<h2><a href="../#lecture-7-7/c07-s07-plateau">Reduce on plateau: let the loss decide</a></h2>
+<p>The schedules so far are clocks: they depend only on the step count. Reduce on plateau reacts to what training is doing. It keeps the rate where it is for as long as the validation loss keeps improving and cuts it when progress stalls, which is the moment a smaller step is needed. The result looks like step decay with the drop times chosen automatically. Use it when you cannot say beforehand how many epochs the model needs, or as a safe first choice on a new problem.</p>
+<h2>Take-aways</h2>
+<ul><li>A constant learning rate must trade speed early against a noise floor late. A schedule gives you both.</li><li>Step, exponential and inverse-time decay shrink the rate in different shapes; cosine annealing needs only \(\eta_0\) and the run length.</li><li>Warm-up protects the first steps of large models. Reduce on plateau lets the validation loss set the timing.</li><li>A schedule changes all steps over time; an adaptive optimizer balances parameters against each other. Use both.</li><li>Find \(\eta_0\) with a range test. A schedule cannot rescue a base rate that is too small or a decay that is too fast.</li><li><b>Next chapter:</b> a low training loss is not the goal. Generalization in deep networks.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-7-7/c07-s07-sim">Plot a schedule, then train with it</a></li><li><a href="../#lecture-7-7/c07-s07-onecycle">The one-cycle policy</a></li><li><a href="../#lecture-7-7/c07-s07-together">Schedules and adaptive optimizers work together</a></li><li><a href="../#lecture-7-7/c07-s07-recipe">A practical recipe, and the range test</a></li></ul>
+<p class="near"><a href="optimizers.html" rel="prev">← Momentum, RMSProp and Adam</a><a href="private-learning.html" rel="next">Learning without sharing data: federated learning and differential privacy →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

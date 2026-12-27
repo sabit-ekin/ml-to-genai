@@ -1,0 +1,85 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gaussian mixture models · ML to Gen AI course notes</title>
+<meta name="description" content="k-means, hierarchical clustering and DBSCAN (density-based spatial clustering of applications with noise) all give each point one label.">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/gmm.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Gaussian mixture models">
+<meta property="og:description" content="k-means, hierarchical clustering and DBSCAN (density-based spatial clustering of applications with noise) all give each point one label.">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/gmm.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Gaussian mixture models", "description": "k-means, hierarchical clustering and DBSCAN (density-based spatial clustering of applications with noise) all give each point one label.", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/gmm.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Gaussian mixture models", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/gmm.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 5: Unsupervised machine learning · Section 5.4</p>
+<h1>Gaussian mixture models</h1>
+<p>k-means, hierarchical clustering and DBSCAN (density-based spatial clustering of applications with noise) all give each point one label. A Gaussian mixture model (GMM) describes the data as a blend of a few bell-shaped clouds, one per cluster, and gives each point a probability of belonging to each of them. The clouds can be long, tilted and of different sizes, and the model is fitted by a simple two-step loop called expectation-maximization (EM).</p>
+<p><a class="go" href="../#lecture-5-4">Open the interactive notes</a><a class="go b" href="../#lecture-5-4-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>describe a Gaussian mixture by its weights, means and covariances, and draw what each one controls,</li><li>compute the responsibilities of a point by hand and explain them as soft assignments,</li><li>run the EM algorithm, in your head and in NumPy, and say why it can stop at a local maximum,</li><li>choose the number of components and the covariance type with the Bayesian information criterion (BIC),</li><li>say when a mixture beats k-means and DBSCAN, and use it for density estimation and anomaly detection.</li></ul>
+<h2><a href="../#lecture-5-4/c05-s04-why">When k-means is not enough</a></h2>
+<p>The 300 points form three long, slanted groups. k-means (Section 5.1) gives each point to the nearest center, so the borders between clusters are straight lines halfway between centers, and every cluster is assumed to be a round blob of about the same size. Here that cuts the groups across: its agreement with the true groups, measured by the adjusted Rand index (1 is perfect, 0 is chance), is only 0.51. A Gaussian mixture with three components fits one tilted ellipse per group and recovers the groups exactly (agreement 1.00), after 20 rounds of EM started from the k-means result.</p>
+<h2><a href="../#lecture-5-4/c05-s04-uses">Where Gaussian mixtures are used</a></h2>
+<p>In speaker verification, a mixture of many Gaussians models the sound features of speech in general, and a small adaptation of it models one speaker (Reynolds et al., 2000); before deep learning, the same mixtures described the sounds inside each state of a speech recognizer. In video, a mixture per pixel learns which colors are background, so anything else is a moving object. In every case the model is used as a <i>density</i>: how likely a point is under the model, not only which cluster it is in.</p>
+<h2><a href="../#lecture-5-4/c05-s04-mix1d">A mixture of bell curves</a></h2>
+<p>Start in one dimension. Each colored curve is a Gaussian (normal) bell scaled by its mixing weight: the first has weight \({\pi}_1 = 0.25\), center \({\mu}_1 = -2.5\) and standard deviation \(\sigma_1 = 0.7\), and so on. The thick curve is their sum, the density of the Gaussian mixture model. It has three bumps of different heights and widths, which one Gaussian could never describe. The weights add up to 1, so the area under the thick curve is 1, as for any density.</p>
+<h2><a href="../#lecture-5-4/c05-s04-model">The model in one line</a></h2>
+<p>In \({d}\) dimensions each bell becomes a multivariate Gaussian, with density</p>
+<h2><a href="../#lecture-5-4/c05-s04-cov2d">Mean and covariance in two dimensions</a></h2>
+<p>The mean puts the cloud in place. The <b>covariance matrix</b> sets its size, its stretch and its tilt.</p>
+<h2><a href="../#lecture-5-4/c05-s04-recipe">A recipe that makes the data</a></h2>
+<p>A mixture is a <b>story of how the data was made</b>: roll a weighted die to pick a component, then draw a point from its Gaussian.</p>
+<h2><a href="../#lecture-5-4/c05-s04-soft">Soft assignments</a></h2>
+<p>The colors run from blue (component 1) through mixed shades to orange (component 2). Point A sits deep in the left cloud and is more than 99.5 percent component 1. Point C is deep in the right cloud and is less than 0.1 percent component 1. Point B lies in the overlap: 61 percent component 1 and 39 percent component 2. Giving each point such a split instead of a single label is a soft assignment. Of the 240 points, 70 have a split less certain than 90 to 10.</p>
+<h2><a href="../#lecture-5-4/c05-s04-resp">Responsibilities</a></h2>
+<p>The soft assignment of point \(i\) to component \(k\) is called its responsibility, \(\gamma_{ik}\): how much of point \(i\) component \(k\) is responsible for. It is Bayes' rule. The weight \(\pi_k\) is the prior probability that a point comes from component \(k\), before looking at the point; the density \(\mathcal N(\mathbf x_i \mid \boldsymbol\mu_k, \boldsymbol\Sigma_k)\) is how likely the point is if it did; and the denominator, the mixture density \(p(\mathbf x_i)\), turns the products into probabilities. So \(\gamma_{ik} = P(\text{component } k \mid \mathbf x_i)\).</p>
+<h2><a href="../#lecture-5-4/c05-s04-emloop">EM: expectation and maximization</a></h2>
+<p>If we knew which component made each point, fitting would be easy: each component's weight, mean and covariance would be the share, average and spread of its own points. If we knew the parameters, the responsibilities would be easy too. The expectation-maximization (EM) algorithm breaks this circle by alternating. The E-step (expectation) computes the responsibilities from the current parameters. The M-step (maximization) refits each component to all the points, each weighted by its responsibility. Then repeat.</p>
+<h2><a href="../#lecture-5-4/c05-s04-emsteps">EM in action</a></h2>
+<p>From round circles at random spots, the ellipses <b>move, stretch and turn</b> until they fit the groups.</p>
+<h2><a href="../#lecture-5-4/c05-s04-loglik">Local maxima and restarts</a></h2>
+<p>Every run climbs, but not every run reaches the top. Start EM <b>several times</b> and keep the best fit.</p>
+<h2><a href="../#lecture-5-4/c05-s04-limit">k-means as a special case</a></h2>
+<p>Take two components on a line with means 0 and 3, equal weights and the same standard deviation \(\sigma\). The responsibility of component 1 then depends only on which mean is closer, and how sharply: at \(x = 1\), it is 0.661 for \(\sigma = 1.5\), 0.912 for \(\sigma = 0.8\) and 0.9999 for \(\sigma = 0.4\). As \(\sigma\) shrinks the curve becomes a step at the midpoint: every point belongs entirely to the nearest mean. With those hard responsibilities the M-step for the means is exactly the k-means update.</p>
+<h2><a href="../#lecture-5-4/c05-s04-covtypes">Covariance types: full, tied, diagonal, spherical</a></h2>
+<p>scikit-learn offers four covariance types. <b>Full</b>: each component has its own matrix, any size, shape and tilt. <b>Tied</b>: all components share one matrix, so all ellipses have the same shape and tilt. <b>Diag</b>: each matrix is diagonal, so ellipses line up with the axes. <b>Spherical</b>: each component is round, with its own size. On these stretched groups, spherical and diagonal cannot follow the tilt and mix up the groups (agreement 0.50 and 0.37); tied and full both find them exactly.</p>
+<h2><a href="../#lecture-5-4/c05-s04-bic">How many components? BIC and AIC</a></h2>
+<p>More components always fit the data at least as well, so the log-likelihood alone would always ask for more. The Bayesian information criterion (BIC) (Schwarz, 1978) adds a penalty of \(\ln n\) for each of the \(p\) parameters; the Akaike information criterion (AIC) (Akaike, 1974) adds 2 for each. Fit the model for several \(K\) and keep the one with the lowest score. On these 400 points from four groups, BIC is lowest at \(K = 4\), the true number. AIC, whose penalty is smaller (2 per parameter instead of \(\ln 400 \approx 5.99\)), goes on to \(K = 6\), splitting groups to gain a little likelihood.</p>
+<h2><a href="../#lecture-5-4/c05-s04-density">More than clustering: density, anomalies, new data</a></h2>
+<p>Unlike k-means or DBSCAN, a mixture gives a number \(p(\mathbf x)\) for every point of the space, not only labels for the data. That number has three uses. Its contours show where the data is dense (left). Points with very low density do not look like the rest: flagging the 2 percent with the lowest density marks 6 points far from every group (middle), the density-based approach to anomaly detection of Section 5.8. And because the model is a recipe for making data, it can make new points that look like the old ones (right), the simplest example of a generative model.</p>
+<h2><a href="../#lecture-5-4/c05-s04-compare">k-means, Gaussian mixture or DBSCAN?</a></h2>
+<p>On cost: a round of EM with full covariances computes, for every point and component, a Mahalanobis distance (about \(d^2\) operations once the matrix is factored), plus a \(d^3\) factorization per component; it also takes more rounds than k-means. With diagonal or spherical covariances it costs about as much as k-means. On new points, a mixture has the most natural rule of the three: <code>predict_proba</code> gives the responsibilities of any new point.</p>
+<h2><a href="../#lecture-5-4/c05-s04-proscons">Strengths, limits and pitfalls</a></h2>
+<p>One pitfall is special to mixtures. If a component shrinks onto a single point, its variance goes to zero and its density at that point, and with it the likelihood, grows without bound: the "best" fit is a useless spike. This is why implementations add a small constant to every covariance's diagonal (<code>reg_covar</code>) and why several starts help.</p>
+<h2>Take-aways</h2>
+<ul><li>A Gaussian mixture describes the data as K weighted Gaussians, each with a weight, a mean and a covariance (an ellipse).</li><li>Responsibilities, weight times density normalized, give every point a probability for each component: soft clustering.</li><li>EM alternates responsibilities (E) and weighted refits (M). The log-likelihood never falls, but it can stop at a local maximum: use several starts.</li><li>k-means is the special case of equal, round, shrinking components. Choose K and the covariance type with BIC.</li><li><b>Next section:</b> association rules, a different kind of structure: items that occur together in shopping baskets.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-5-4/c05-s04-example">Worked example: one round of EM by hand</a></li><li><a href="../#lecture-5-4/c05-s04-softsim">Simulation: responsibilities on a line</a></li><li><a href="../#lecture-5-4/c05-s04-mstep">The M-step formulas</a></li><li><a href="../#lecture-5-4/c05-s04-predict">Predict: can EM go downhill?</a></li><li><a href="../#lecture-5-4/c05-s04-sim">Simulation: EM step by step</a></li></ul>
+<p class="near"><a href="dbscan.html" rel="prev">← DBSCAN: density-based clustering</a><a href="association-rules.html" rel="next">Association rule mining →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

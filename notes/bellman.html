@@ -1,0 +1,69 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Value functions and the Bellman equation · ML to Gen AI course notes</title>
+<meta name="description" content="Section 10.1 judged a policy by running it many times and averaging the returns. This section computes the same numbers exactly, for every state at once…">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/bellman.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Value functions and the Bellman equation">
+<meta property="og:description" content="Section 10.1 judged a policy by running it many times and averaging the returns. This section computes the same numbers exactly, for every state at once…">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/bellman.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Value functions and the Bellman equation", "description": "Section 10.1 judged a policy by running it many times and averaging the returns. This section computes the same numbers exactly, for every state at once…", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/bellman.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Value functions and the Bellman equation", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/bellman.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 10: Reinforcement learning · Section 10.2</p>
+<h1>Value functions and the Bellman equation</h1>
+<p>Section 10.1 judged a policy by running it many times and averaging the returns. This section computes the same numbers exactly, for every state at once, from the Markov decision process (MDP) itself. The tool is one equation, named after Richard Bellman: the value of a state is the reward of one step plus the discounted value of where that step leads. Applied over and over, it evaluates any policy and then finds the best one.</p>
+<p><a class="go" href="../#lecture-10-2">Open the interactive notes</a><a class="go b" href="../#lecture-10-2-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>define the value of a state and of an action under a policy, and read them off a grid,</li><li>write the Bellman equation and check it by hand in one cell,</li><li>evaluate a policy by solving linear equations or by repeated sweeps,</li><li>state the Bellman optimality equation and read the best policy from optimal values,</li><li>run value iteration and policy iteration, and say what they need that real problems rarely give.</li></ul>
+<h2><a href="../#lecture-10-2/c10-s02-values">The value of a state</a></h2>
+<p>The value function of a policy \(\pi\) gives every state a number: the expected return if the agent starts there and follows \(\pi\). It is the expected return of Section 10.1, but from every cell instead of only the start. Terminal states have value 0, because no reward follows them; the +10 of the goal is earned by the move that enters it, so it shows up in the value of the cells next to the goal.</p>
+<h2><a href="../#lecture-10-2/c10-s02-qvals">The value of an action</a></h2>
+<p>The action-value function \(q_\pi(s, a)\) asks a more specific question: what is the expected return if the agent takes action \(a\) now, whatever the policy would have done, and follows \(\pi\) afterwards? A state has one value but one action value per action. The value of the state is their average, weighted by how often the policy picks each action; for a deterministic policy it is simply the action value of the action the policy picks.</p>
+<h2><a href="../#lecture-10-2/c10-s02-linear">Nine equations, nine unknowns</a></h2>
+<p>For a fixed policy the Bellman equation is linear in the values. Collect the 9 values of the non-terminal states in a vector \(\mathbf{v}\). The expected one-step reward from each state under \(\pi\) goes into a vector \(\mathbf{r}_\pi\), and the probability of moving from each non-terminal state to each other one into a 9 × 9 matrix \(P_\pi\). Moves into the goal or the pit appear only in \(\mathbf{r}_\pi\), because terminal states have value 0. Then the nine Bellman equations read \(\mathbf{v} = \mathbf{r}_\pi + \gamma P_\pi \mathbf{v}\), and moving \(\gamma P_\pi \mathbf{v}\) to the left gives \((I - \gamma P_\pi)\,\mathbf{v} = \mathbf{r}_\pi\).</p>
+<h2><a href="../#lecture-10-2/c10-s02-evaluation">Policy evaluation by sweeps</a></h2>
+<p>Instead of solving the equations, use them as an assignment. Start from any guess, say all zeros, and compute new values from the right-hand side of the Bellman equation using the old values. One pass over all states is a sweep. Repeat: the values converge to \(v_\pi\), and they stop changing once they satisfy the equation. This is iterative policy evaluation, the first dynamic programming method of the section. The name is Bellman's, from the 1950s: "programming" in the old sense of planning, "dynamic" because the problem unfolds over time.</p>
+<h2><a href="../#lecture-10-2/c10-s02-ripple">How the values spread</a></h2>
+<p>Each sweep looks one step further ahead. After \(k\) sweeps, \(V_k\) is the expected return of the first \(k\) steps.</p>
+<h2><a href="../#lecture-10-2/c10-s02-optimal">Optimal values and the Bellman optimality equation</a></h2>
+<p>Policies can be compared state by state: \(\pi\) is at least as good as \(\pi'\) if its value is at least as large in every state. An optimal policy is at least as good as every other policy. Every finite MDP has one, possibly several, and they all share the same values: the optimal value function \(v_*\) and the optimal action values \(q_*\).</p>
+<h2><a href="../#lecture-10-2/c10-s02-maxbackup">The backup with a max</a></h2>
+<p>Once the optimal values are known, acting optimally takes no planning at all. With \(q_*\), pick the action with the largest value in the current state. With only \(v_*\), look one step ahead: compute \(\sum_{s'} p(s' \mid s, a)[r + \gamma v_*(s')]\) for each action, which needs the model, and pick the largest. A policy that picks the best action for some given values is called the greedy policy for those values. "Greedy" usually means short-sighted, but greedy with respect to \(v_*\) is optimal in the long run: the long run is already counted in \(v_*\).</p>
+<h2><a href="../#lecture-10-2/c10-s02-best">The best policy in the grid world</a></h2>
+<p>Section 10.1 asked whether any policy beats the route along the top, 1.04. The best policy, computed by the method of the next unit, is worth 1.19 from the start. It agrees with the route along the top in the start cell and along the whole route. It differs only in two cells the route rarely visits, the middle of the bottom row, which the agent reaches only after a slip, such as a slip to the right on its first move. The route along the top would walk back left and up; the best policy goes on, right and then up past the pit. From there that is shorter, and shorter is worth the small risk next to the pit.</p>
+<h2><a href="../#lecture-10-2/c10-s02-limits">What dynamic programming needs</a></h2>
+<p>Dynamic programming is exact and guaranteed, but its assumptions are strong. It needs the model: the transition probabilities and rewards of every state and action. It touches every state in every sweep, and the number of states grows exponentially with the number of variables that describe a state, which Bellman called the curse of dimensionality. And it stores one number per state, which fails when states are continuous or are images.</p>
+<h2>Take-aways</h2>
+<ul><li>\(v_\pi(s)\) is the expected return from \(s\) under \(\pi\); \(q_\pi(s, a)\) first takes action \(a\).</li><li>Bellman equation: a value is the expected reward of one step plus \(\gamma\) times the value of where it leads.</li><li>Policy evaluation solves it, by a linear system or by sweeps that shrink the error by \(\gamma\) each time.</li><li>The optimality equation replaces the average over actions by a max; value iteration and policy iteration solve it.</li><li><b>Next section:</b> the same equations, learned from experience without a model: temporal difference and Q-learning.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-10-2/c10-s02-recap">Where we are: the grid world of Section 10.1</a></li><li><a href="../#lecture-10-2/c10-s02-bellman">The Bellman equation</a></li><li><a href="../#lecture-10-2/c10-s02-backup">Backup diagrams</a></li><li><a href="../#lecture-10-2/c10-s02-example">Example: check the equation in two cells</a></li><li><a href="../#lecture-10-2/c10-s02-pspread">Predict: how fast does the goal reach the start?</a></li><li><a href="../#lecture-10-2/c10-s02-sweeper">Simulation: policy evaluation</a></li><li><a href="../#lecture-10-2/c10-s02-vi">Value iteration</a></li><li><a href="../#lecture-10-2/c10-s02-pcost">Predict: when moves are expensive</a></li><li><a href="../#lecture-10-2/c10-s02-vibench">Simulation: value iteration</a></li><li><a href="../#lecture-10-2/c10-s02-converge">Why the sweeps converge</a></li><li><a href="../#lecture-10-2/c10-s02-pi">Policy iteration</a></li><li><a href="../#lecture-10-2/c10-s02-improve">Why greedy improvement works</a></li></ul>
+<p class="near"><a href="mdp.html" rel="prev">← Markov decision processes: states, actions, rewards and returns</a><a href="q-learning.html" rel="next">Learning from experience: temporal difference and Q-learning →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

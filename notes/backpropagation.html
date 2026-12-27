@@ -1,0 +1,59 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Backpropagation · ML to Gen AI course notes</title>
+<meta name="description" content="A forward pass and a loss tell you how wrong a network is. Training needs more: for every weight, which way to move it and how strongly the loss responds.">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/backpropagation.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Backpropagation">
+<meta property="og:description" content="A forward pass and a loss tell you how wrong a network is. Training needs more: for every weight, which way to move it and how strongly the loss responds.">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/backpropagation.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Backpropagation", "description": "A forward pass and a loss tell you how wrong a network is. Training needs more: for every weight, which way to move it and how strongly the loss responds.", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/backpropagation.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Backpropagation", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/backpropagation.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 7: Training neural networks · Section 7.1</p>
+<h1>Backpropagation</h1>
+<p>A forward pass and a loss tell you how wrong a network is. Training needs more: for every weight, which way to move it and how strongly the loss responds. Backpropagation computes all of those numbers in one sweep from the loss back to the input, and it is how every neural network is trained.</p>
+<p><a class="go" href="../#lecture-7-1">Open the interactive notes</a><a class="go b" href="../#lecture-7-1-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>apply the chain rule on a computational graph, forward and then backward,</li><li>state the four backpropagation equations with their shapes and carry them out by hand on a small network,</li><li>implement the backward pass in NumPy and verify it with a gradient check,</li><li>explain what <code>loss.backward()</code> does in a deep-learning library.</li></ul>
+<h2><a href="../#lecture-7-1/c07-s01-problem">Which weight is to blame?</a></h2>
+<p>Chapter 6 ended with a network that can compute a prediction and a loss. The loss is one number. The network has thousands of adjustable numbers, and gradient descent wants to know, for each of them separately, how the loss would change if that weight changed a little. A weight in the first layer does not touch the loss directly. It changes a pre-activation, which changes an activation, which feeds every neuron of the next layer, and so on to the output. Working out how much each weight is responsible for the error is sometimes called the credit assignment problem.</p>
+<h2><a href="../#lecture-7-1/c07-s01-graph">The chain rule on a graph</a></h2>
+<p>Start with the single chain of 2.3: \(J = (w x + b - y)^2\) with \(w = 2\), \(x = 3\), \(b = 1\), \(y = 5\). The forward pass computes \(z = wx + b = 7\), then \(r = z - y = 2\), then \(J = r^2 = 4\). The backward pass starts from \(\partial J/\partial J = 1\) and multiplies by one local derivative per step: \(\partial J/\partial r = 2r = 4\), then \(\partial J/\partial z = 4 \cdot 1 = 4\), then \(\partial J/\partial w = 4 \cdot x = 12\) and \(\partial J/\partial b = 4 \cdot 1 = 4\). Every local derivative is easy, because each node is a single simple operation, and each one is evaluated at the values the forward pass already produced.</p>
+<h2><a href="../#lecture-7-1/c07-s01-neuron">Backward through one neuron</a></h2>
+<p>Take the output neuron: \(z = \mathbf{w}^\top\mathbf{a} + b\), \(\;{\hat y} = \sigma(z)\), then the loss \(J\). Call \({\delta} = \partial J/\partial z\) its error signal.</p>
+<h2><a href="../#lecture-7-1/c07-s01-batch">A whole batch, any number of layers</a></h2>
+<p>Store \({m}\) examples as rows (6.2). The loss \(J\) is the average over the batch, so its gradient is the average of the per-example gradients.</p>
+<h2>Take-aways</h2>
+<ul><li>Backpropagation is the chain rule on the network's graph, run from the loss back to the input. Where paths split, gradients add.</li><li>The error signal \(\delta^{(\ell)} = \partial J/\partial \mathbf{z}^{(\ell)}\) starts as \(\mathbf{a}^{(L)} - \mathbf{y}\) and moves back through \(W^\top\) and \(f'\).</li><li>Weight gradient = error signal of the layer times its input: \(\delta^{(\ell)}\mathbf{a}^{(\ell-1)\top}\). Bias gradient = \(\delta^{(\ell)}\).</li><li>It reuses the stored \(\mathbf{z}\) and \(\mathbf{a}\), so the full gradient costs about as much as two to three forward passes. Verify hand-written code with a gradient check.</li><li><b>Next section:</b> computing this gradient on a random mini-batch instead of the whole training set.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-7-1/c07-s01-nudge">Nudge a weight, watch the loss</a></li><li><a href="../#lecture-7-1/c07-s01-graphsim">Step through a graph, forward and backward</a></li><li><a href="../#lecture-7-1/c07-s01-four">Backward through a layer: the four equations</a></li><li><a href="../#lecture-7-1/c07-s01-hand">A backward pass by hand</a></li><li><a href="../#lecture-7-1/c07-s01-bpsim">Watch the error flow backward</a></li><li><a href="../#lecture-7-1/c07-s01-autodiff">Automatic differentiation: what loss.backward() does</a></li><li><a href="../#lecture-7-1/c07-s01-tape">Reading the tape backward</a></li></ul>
+<p class="near"><a href="losses.html" rel="prev">← Loss functions</a><a href="minibatch-sgd.html" rel="next">Batch, stochastic and mini-batch gradient descent →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

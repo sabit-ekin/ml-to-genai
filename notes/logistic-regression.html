@@ -1,0 +1,75 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Logistic regression · ML to Gen AI course notes</title>
+<meta name="description" content="Many predictions are a yes or a no: faulty or healthy, spam or not. Logistic regression passes the weighted sum of linear regression through an S-shaped…">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/logistic-regression.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Logistic regression">
+<meta property="og:description" content="Many predictions are a yes or a no: faulty or healthy, spam or not. Logistic regression passes the weighted sum of linear regression through an S-shaped…">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/logistic-regression.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Logistic regression", "description": "Many predictions are a yes or a no: faulty or healthy, spam or not. Logistic regression passes the weighted sum of linear regression through an S-shaped…", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/logistic-regression.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Logistic regression", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/logistic-regression.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 4: Supervised machine learning · Section 4.3</p>
+<h1>Logistic regression</h1>
+<p>Many predictions are a yes or a no: faulty or healthy, spam or not. Logistic regression passes the weighted sum of linear regression through an S-shaped function and reads the result as a probability. It is also the last layer of almost every neural-network classifier.</p>
+<p><a class="go" href="../#lecture-4-3">Open the interactive notes</a><a class="go b" href="../#lecture-4-3-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>explain why a straight line is the wrong model for a yes/no label,</li><li>turn a score into a probability with the sigmoid and locate the decision boundary,</li><li>write the log loss and its gradient, and train the model by gradient descent,</li><li>extend the model to several classes with softmax and cross-entropy.</li></ul>
+<h2><a href="../#lecture-4-3/c04-s03-why">From numbers to classes</a></h2>
+<p>The least-squares line through these points (Section 4.1) is \(\hat y = 0.190x + 0.506\). At \(x = 4\) it predicts 1.27, and at \(x = -4\) it predicts \(-0.26\). Neither number can be a probability. The line also reacts to points that are far from the boundary and already obviously classified, because squared error punishes a prediction of 3 for a label of 1 even though it is on the correct side.</p>
+<h2><a href="../#lecture-4-3/c04-s03-sigmoid">The sigmoid</a></h2>
+<p>Three facts about the sigmoid are worth remembering. It is exactly one half at zero. It is symmetric: \(\sigma(-z) = 1 - \sigma(z)\), so 0.881 and 0.119 add up to 1. And its slope has a tidy form, \(\sigma'(z) = \sigma(z)\bigl(1 - \sigma(z)\bigr)\), which is largest (one quarter) at \(z = 0\) and almost zero in both flat tails. That last fact matters twice in this course: it makes the gradient of logistic regression simple, and it is why deep networks of sigmoids train slowly (Chapter 7).</p>
+<h2><a href="../#lecture-4-3/c04-s03-likeli">Which curve is better? Likelihood</a></h2>
+<p>The model gives every example a probability for the label it actually has: \(p_i\) if \(y_i = 1\) and \(1 - p_i\) if \(y_i = 0\). Treating the examples as independent, the probability the model gives to the whole list of observed labels is the product of these numbers. That product is the likelihood of \(w\) and \(b\). For the poor curve (\(w = 0.5,\ b = 2\)) it is \(3.96\times 10^{-9}\); for the best curve it is \(5.88\times 10^{-4}\), about 150 000 times larger.</p>
+<h2><a href="../#lecture-4-3/c04-s03-loss">The loss: log loss (binary cross-entropy)</a></h2>
+<p>Only one of the two terms is active for each example. If \(y = 1\) the loss is \(-\ln p\); if \(y = 0\) it is \(-\ln(1 - p)\). For a positive example: \(p = 0.99\) costs 0.010, \(p = 0.9\) costs 0.105, \(p = 0.5\) costs 0.693, \(p = 0.1\) costs 2.303 and \(p = 0.01\) costs 4.605. This is the log loss, also called binary cross-entropy.</p>
+<h2><a href="../#lecture-4-3/c04-s03-grad">The gradient, and training by gradient descent</a></h2>
+<p>Compare with Section 4.2, where the gradient of the squared error was \(\frac{2}{n}\sum_i r_i x_i\) with residual \(r_i = \hat y_i - y_i\). Apart from the factor 2, the logistic gradient is the same expression with the probability \(p_i\) in the role of the prediction. An example the model already gets right with confidence has \(p_i - y_i \approx 0\) and barely moves the weights. A badly misclassified example pulls hard.</p>
+<h2><a href="../#lecture-4-3/c04-s03-fit">Watch it fit</a></h2>
+<p>The 24 points of this section, from a deliberately bad start: \(w = -1,\ b = 1.5\), a curve that slopes the wrong way, with loss 1.969 and accuracy 25%. Every step runs the loop once. The left view shows the curve after each step, with a faint trace of earlier curves. The right view is the log loss over \((w, b)\), one shade per band of loss, with the path of the parameters heading for the cross at the minimum \(w = 1.64,\ b = -0.40\). The bottom view is the learning curve.</p>
+<h2><a href="../#lecture-4-3/c04-s03-bound2d">Two features: the boundary is a straight line</a></h2>
+<p>With two features the score is \(z = w_1 x_1 + w_2 x_2 + b\). The fitted values are \(\mathbf w = (1.879,\ 1.121)\) and \(b = 0.255\), with log loss 0.3027 and accuracy 87%. The points where \(z = 0\) form a straight line, and \(\mathbf w\) is perpendicular to it: moving one unit along \(\mathbf w\) raises the score by \(\lVert\mathbf w\rVert = 2.188\), the fastest possible rise.</p>
+<h2><a href="../#lecture-4-3/c04-s03-binmulti">Two classes or many</a></h2>
+<p>Many tasks have more than two classes: ten digits, a thousand object categories, tens of thousands of words. One option is to train one binary classifier per class against all the rest and pick the most confident. The standard option, and the one at the output of every neural-network classifier, is softmax regression (also called multinomial logistic regression): one score per class, turned into \(K\) probabilities that add up to 1. The rest of the section builds it.</p>
+<h2><a href="../#lecture-4-3/c04-s03-softmax">More than two classes: softmax and cross-entropy</a></h2>
+<p>Each class has its own weight vector and bias. The exponential makes every score positive, and dividing by the sum makes them add up to one. The predicted class is the one with the largest score. In the example, if the true class is the first one the loss is \(-\ln 0.665 = 0.408\); if it is the second, \(-\ln 0.245 = 1.408\); if it is the third, \(-\ln 0.090 = 2.408\).</p>
+<h2><a href="../#lecture-4-3/c04-s03-onehot">Labels as one-hot vectors</a></h2>
+<p>Integer codes are compact, but they invent an order and distances that the classes do not have: "rainy minus sunny equals 2" means nothing. A one-hot vector has one entry per class, all zero except a 1 at the true class. It has the same length as the probability vector \(\mathbf p\), so the two can be compared entry by entry: the cross-entropy is \(-\sum_k y_k \ln p_k = -\ln p_c\), and the gradient uses \(\mathbf p - \mathbf y\), the same "prediction minus truth" as before. Libraries such as scikit-learn accept integer labels and do the one-hot step internally.</p>
+<h2><a href="../#lecture-4-3/c04-s03-regions">Four classes, four regions</a></h2>
+<p>The model predicts the class with the largest score. Two classes \(j\) and \(k\) share an edge where \(z_j = z_k\), that is where \((\mathbf w_j - \mathbf w_k)^\top \mathbf x + (b_j - b_k) = 0\), a straight line. So the regions are convex polygons with straight edges. Here the final loss is 0.1034 and 95.5% of the points are classified correctly; the mistakes lie where neighboring blobs overlap, and no straight edges could avoid them.</p>
+<h2><a href="../#lecture-4-3/c04-s03-binvsmulti">Two classes and many, side by side</a></h2>
+<p>Every row has the same structure in both columns. The only real change is the output: one probability from the sigmoid, or \(K\) from the softmax. With \(K = 2\) the softmax reduces to the sigmoid of the difference of the two scores, so the left column is a special case of the right one.</p>
+<h2>Take-aways</h2>
+<ul><li>Logistic regression: \(p = \sigma(\mathbf{w}^\top \mathbf{x} + b)\), a probability with a linear decision boundary.</li><li>Train with log loss. It punishes confident mistakes and is convex.</li><li>The gradient is (prediction − truth) × input. There is no formula for the minimum, so use gradient descent.</li><li>Several classes: one score per class, softmax, and the loss \(-\ln p_c\).</li><li><b>Next section:</b> how to judge a classifier once it is trained.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-4-3/c04-s03-picture">Logistic regression in one picture</a></li><li><a href="../#lecture-4-3/c04-s03-model">The model and its decision boundary</a></li><li><a href="../#lecture-4-3/c04-s03-neuron">The model as a neuron</a></li><li><a href="../#lecture-4-3/c04-s03-sim1">Simulation: what w and b do</a></li><li><a href="../#lecture-4-3/c04-s03-loop">The training loop</a></li><li><a href="../#lecture-4-3/c04-s03-worked">Worked example: one step of training</a></li><li><a href="../#lecture-4-3/c04-s03-train">Simulation: training with two features</a></li><li><a href="../#lecture-4-3/c04-s03-softpipe">Softmax step by step</a></li><li><a href="../#lecture-4-3/c04-s03-softsim">Simulation: softmax</a></li><li><a href="../#lecture-4-3/c04-s03-matrix">All examples at once: the matrix form</a></li></ul>
+<p class="near"><a href="gradient-descent.html" rel="prev">← Gradient descent</a><a href="classification-metrics.html" rel="next">Evaluating classifiers →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

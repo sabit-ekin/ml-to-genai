@@ -1,0 +1,71 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Messy real-world data: imbalance, missing values, features and leakage · ML to Gen AI course notes</title>
+<meta name="description" content="Course datasets are clean, balanced and complete. Real ones are not: faults are rare, sensors drop out, the useful signal hides in a timestamp, and a…">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/messy-data.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Messy real-world data: imbalance, missing values, features and leakage">
+<meta property="og:description" content="Course datasets are clean, balanced and complete. Real ones are not: faults are rare, sensors drop out, the useful signal hides in a timestamp, and a…">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/messy-data.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Messy real-world data: imbalance, missing values, features and leakage", "description": "Course datasets are clean, balanced and complete. Real ones are not: faults are rare, sensors drop out, the useful signal hides in a timestamp, and a…", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/messy-data.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Messy real-world data: imbalance, missing values, features and leakage", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/messy-data.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 4: Supervised machine learning · Section 4.14</p>
+<h1>Messy real-world data: imbalance, missing values, features and leakage</h1>
+<p>Course datasets are clean, balanced and complete. Real ones are not: faults are rare, sensors drop out, the useful signal hides in a timestamp, and a careless split lets the answer leak into training. Projects fail here far more often than on the choice of model. This section is a hands-on toolkit for the four problems and ends with a checklist to run before you trust any score.</p>
+<p><a class="go" href="../#lecture-4-14">Open the interactive notes</a><a class="go b" href="../#lecture-4-14-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>recognize class imbalance and fix it with class weights, resampling or a moved threshold, inside the training data only,</li><li>tell the three reasons values go missing and choose between dropping, imputing and adding a missing indicator,</li><li>engineer features from skewed numbers, categories, dates and domain knowledge,</li><li>spot target, preprocessing, group and time leakage, and prevent it with a pipeline fitted inside each fold,</li><li>run a pre-flight checklist on a new project.</li></ul>
+<h2><a href="../#lecture-4-14/c04-s14-why">Where projects really fail</a></h2>
+<p>Section 3.4 introduced features, scaling, missing values and the basic forms of leakage, and Section 4.4 showed why accuracy misleads when one class is rare. This section goes one level deeper on each, with the tools you will use in a real project. The running example is predictive maintenance: sensor readings from machines, a rare label "faulty", holes in the logs, timestamps, and many readings from each machine.</p>
+<h2><a href="../#lecture-4-14/c04-s14-imb">Rare events: when accuracy lies</a></h2>
+<p>With 5% faults, "always healthy" scores 95% accuracy. Judge a detector by <b>recall</b> and <b>precision</b> on the rare class.</p>
+<h2><a href="../#lecture-4-14/c04-s14-fixes">Four fixes for imbalance</a></h2>
+<p><b>Class weights.</b> Multiply the loss of every example of class \(c\) by a weight \({w_c}\). The common choice, scikit-learn's <code>class_weight='balanced'</code>, is</p>
+<h2><a href="../#lecture-4-14/c04-s14-missing">Why values are missing: three mechanisms</a></h2>
+<p>Statisticians distinguish three mechanisms (Rubin, 1976). Values are missing completely at random (MCAR) when the chance of a hole has nothing to do with any data: a radio link drops packets at random. The complete rows are then a fair sample, and dropping incomplete rows loses data but introduces no bias. Values are missing at random (MAR) when the chance depends only on values you <i>do</i> observe: a temperature sensor drops out more often under high load, and the load column is complete. The complete rows are then biased toward low load, but because load is recorded, a model of temperature given load can correct for it. Values are missing not at random (MNAR) when the chance depends on the missing value itself: the sensor saturates and reports nothing when it is very hot, or a patient skips the weigh-in after gaining weight. No method that looks only at the observed data can fully undo that; you need knowledge of the process, or a missing indicator that lets the model learn that "missing" itself means "probably hot".</p>
+<h2><a href="../#lecture-4-14/c04-s14-impute">Filling the holes: what imputation does to your data</a></h2>
+<p>The mean squashes the spread and the correlation; a prediction from the other features keeps them.</p>
+<h2><a href="../#lecture-4-14/c04-s14-features">Feature engineering: give the model the right inputs</a></h2>
+<p>Feature engineering turns raw columns into inputs a model can use. Section 3.4 covered the two steps every model needs: one-hot encoding for categories and standardization for numbers on different scales. The others come from looking at the data and from knowing the process.</p>
+<h2><a href="../#lecture-4-14/c04-s14-leak">Four ways the answer leaks in</a></h2>
+<p>Section 3.4 defined leakage and covered duplicates, preprocessing before splitting and time order. Three cases deserve more depth. Target leakage is a feature that is a consequence of the label, not a cause. A failure model that uses "repair ticket opened", "replacement part ordered" or "days out of service" will look superb and be useless, because those values only exist after the failure. The same trap waits in a hospital readmission model that predicts at admission but is given "discharged to a care facility", or a churn model given "account closed by agent". The test for every feature: would its value be known, with this exact meaning, at the moment the prediction is made?</p>
+<h2><a href="../#lecture-4-14/c04-s14-groups">Group leakage: the same machine on both sides</a></h2>
+<p>In the simulated data every machine has its own offsets in five features (installation, calibration, wear), and only one feature carries a weak real difference between faulty and healthy machines. A one-nearest-neighbor classifier with random folds finds, for each validation reading, another reading of the same machine in the training folds, and copies its label: accuracy 1.00. It has learned to recognize machines, not faults. With group folds, where all readings of a machine fall in the same fold, it must judge machines it has never seen, and the score drops to 0.62, the honest estimate. scikit-learn provides <code>GroupKFold</code> (and <code>StratifiedGroupKFold</code>, which also keeps the class ratio); you pass the machine id as <code>groups</code>.</p>
+<h2><a href="../#lecture-4-14/c04-s14-pipe">The fix: fit everything inside each training fold</a></h2>
+<p>Every leak of the train–test contamination kind has the same cure: treat preprocessing as part of the model. A pipeline chains the steps (impute, scale, encode, select, resample) and the model into one object with one <code>fit</code> and one <code>predict</code>. Cross-validation then refits the whole chain in every round on the training folds only, and the validation fold is only transformed with what was learned there. The scikit-learn pitfalls guide gives the rule in one line: never call <code>fit</code> on test data.</p>
+<h2><a href="../#lecture-4-14/c04-s14-checklist">A pre-flight checklist for a new project</a></h2>
+<p>Run through this list at the start of every project, and again before you report a number. Most items take minutes. <b>What is one row?</b> A reading, a machine, a day? The answer tells you what the groups are. <b>How did values go missing?</b> Count the holes per column and compare rows with and without them. <b>What is the class balance and the trivial baseline?</b> Write down the accuracy of "always the common class" before you train anything. <b>How will the model be used?</b> On new machines, on next month, on the same customers? The split must imitate that. <b>Could each feature be computed at prediction time?</b> If not, drop it. <b>Is every fitted step inside the pipeline?</b> <b>Do the metrics match the costs of the two kinds of errors?</b></p>
+<h2>Take-aways</h2>
+<ul><li>With rare classes, accuracy hides failure: report recall, precision and a baseline.</li><li>Class weights, resampling, Synthetic Minority Over-sampling Technique (SMOTE) and threshold moving all trade false alarms for caught faults; resample the training data only.</li><li>Ask why values are missing (MCAR, MAR, MNAR). Mean fill shrinks spread and correlation; add a missing indicator.</li><li>Engineered features (logs, ratios, cyclic time, domain knowledge) often beat a fancier model.</li><li>Leakage comes from the target, from fitting on all rows, from groups and from time. The cure: a pipeline fitted inside each fold, and splits that imitate how the model will be used.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-4-14/c04-s14-imbsim">Rebalance, then move the threshold</a></li><li><a href="../#lecture-4-14/c04-s14-cyclic">Time on a circle: encoding the hour of day</a></li><li><a href="../#lecture-4-14/c04-s14-leakpred">Predict: noise that looks like signal</a></li><li><a href="../#lecture-4-14/c04-s14-leaksim">Select inside the fold, or fool yourself</a></li></ul>
+<p class="near"><a href="model-comparison.html" rel="prev">← Comparing models, and other supervised models</a><a href="explainability.html" rel="next">Explaining predictions: feature importance, SHAP and LIME →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

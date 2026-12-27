@@ -1,0 +1,61 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Graph neural networks · ML to Gen AI course notes</title>
+<meta name="description" content="Images are grids and sentences are sequences, but much engineering data is neither: a molecule, a power grid, a road network.">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/gnn.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Graph neural networks">
+<meta property="og:description" content="Images are grids and sentences are sequences, but much engineering data is neither: a molecule, a power grid, a road network.">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/gnn.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Graph neural networks", "description": "Images are grids and sentences are sequences, but much engineering data is neither: a molecule, a power grid, a road network.", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/gnn.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Graph neural networks", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/gnn.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 9: Deep learning architectures · Section 9.3</p>
+<h1>Graph neural networks</h1>
+<p>Images are grids and sentences are sequences, but much engineering data is neither: a molecule, a power grid, a road network. These are graphs: things and the connections between them. A graph neural network learns from the features of the things and from the pattern of connections, by letting each node exchange messages with its neighbors.</p>
+<p><a class="go" href="../#lecture-9-3">Open the interactive notes</a><a class="go b" href="../#lecture-9-3-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>describe a dataset as a graph with a feature matrix and an adjacency matrix,</li><li>explain message passing and compute one graph-convolution layer by hand,</li><li>say what stacking layers does, and what over-smoothing is,</li><li>tell node-level, edge-level and graph-level tasks apart.</li></ul>
+<h2><a href="../#lecture-9-3/c09-s03-graphs">Graphs as data</a></h2>
+<p>In all four rows the data has two parts. Each node has its own description: the type of an atom, the words in a paper, the recent speed readings of a traffic sensor. And the nodes are related: bonded, citing, connected by a road. A method that looks only at node features, such as the classifiers of Chapter 4, throws the relations away. Yet the relations often carry most of the information. A paper is likely to be about the same topic as the papers it cites, and the speed on a road depends on the roads that feed it.</p>
+<h2><a href="../#lecture-9-3/c09-s03-matrix">A graph as two matrices</a></h2>
+<p>A computer needs the graph as arrays. The feature matrix \(X\) has shape \(n \times d\): row \(i\) holds the \(d\) features of node \(i\), exactly like a batch of examples in 6.2. The adjacency matrix \(A\) records the edges. For an undirected graph it is symmetric, and its diagonal is zero because a node is not its own neighbor. The sum of row \(i\) is the degree \({d_i}\) of node \(i\), its number of neighbors: here 2, 2, 3 and 1. The set of neighbors of node \(i\) is written \({\mathcal{N}(i)}\).</p>
+<h2><a href="../#lecture-9-3/c09-s03-mp">Message passing: aggregate, combine, update</a></h2>
+<p>Message passing is the operation that almost every graph neural network is built from. Each node \(i\) holds a vector \(\mathbf{h}_i\), which starts as its feature vector \(\mathbf{x}_i\). In one round, node \(i\) looks at the vectors of its neighbors, merges them into a single vector, and computes its new vector from that. The merging step is called aggregation. It has to accept any number of inputs and give the same result whatever order they arrive in, which is why it is a sum, a mean or a maximum and not, say, a concatenation.</p>
+<h2><a href="../#lecture-9-3/c09-s03-depth">Stacking layers: k hops, and over-smoothing</a></h2>
+<p>Stacking message-passing layers works like stacking convolutions. After the first layer, node \(i\) holds a summary of its neighbors. In the second layer it receives its neighbors' vectors again, but these now contain summaries of <i>their</i> neighbors, so information from two edges away arrives. In the four-node example, a signal on node 1 gives \(\hat{A}\mathbf{e}_1 = (0.333, 0.333, 0.289, 0)\) after one layer and \(\hat{A}^2\mathbf{e}_1 = (0.306, 0.306, 0.265, 0.102)\) after two: node 4 is reached at the second layer. A task that depends on structure \(k\) edges away needs at least \(k\) layers.</p>
+<h2><a href="../#lecture-9-3/c09-s03-tasks">Node-level, edge-level and graph-level tasks</a></h2>
+<p>After the message-passing layers, every node has a vector that describes the node and its surroundings. What you do with those vectors depends on the question. For a <b>node-level</b> task, such as assigning a topic to each paper in a citation network, each node vector goes through a softmax layer (6.3) and the loss is computed on the nodes whose labels are known. Often only a few are. In a well-known benchmark, a citation graph of 2,708 papers with 5,429 links and 7 topics, a two-layer graph convolutional network trained on the labels of only 140 papers reaches about 81 % accuracy on held-out papers. With 1,433 input features and 16 hidden units, the network has only about 23,000 weights. The unlabeled nodes still take part in training, because their features flow through the graph during the forward pass.</p>
+<h2>Take-aways</h2>
+<ul><li>A graph is a feature matrix \(X\) and an adjacency matrix \(A\). The node numbering is arbitrary, so a model must not depend on it.</li><li>Message passing: each node aggregates its neighbors' vectors and updates its own with a shared dense layer.</li><li>Graph convolution: \(H^{(\ell)} = f(\hat{A} H^{(\ell-1)} W^{(\ell)\top} + \mathbf{b}^{(\ell)})\), \(\hat{A} = \tilde{D}^{-1/2}(A + I)\tilde{D}^{-1/2}\).</li><li>\(k\) layers reach \(k\) hops. Too many over-smooth. Two to four is typical.</li><li>Node, edge and graph tasks differ only in the output stage. Graph tasks need a readout.</li><li><b>The chapter in one line:</b> convolutional neural networks (CNNs) share weights across positions, recurrent neural networks (RNNs) across time steps, graph neural networks (GNNs) across nodes.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-9-3/c09-s03-why">Why CNNs and RNNs do not apply directly</a></li><li><a href="../#lecture-9-3/c09-s03-gcn">One graph-convolution layer</a></li><li><a href="../#lecture-9-3/c09-s03-hand">One layer by hand</a></li><li><a href="../#lecture-9-3/c09-s03-sim">Message passing on a graph you can edit</a></li><li><a href="../#lecture-9-3/c09-s03-hops">How far does a message travel?</a></li><li><a href="../#lecture-9-3/c09-s03-uses">Where graph neural networks are used in engineering</a></li></ul>
+<p class="near"><a href="rnn.html" rel="prev">← Recurrent networks: RNNs, LSTMs and GRUs</a><a href="pinns.html" rel="next">Physics-informed neural networks →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

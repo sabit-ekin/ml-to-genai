@@ -1,0 +1,57 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Likelihood, entropy and KL divergence · ML to Gen AI course notes</title>
+<meta name="description" content="Where do loss functions come from? Nearly every one in this course is the same idea: choose the parameters that make the observed data most probable.">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/likelihood-entropy.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Likelihood, entropy and KL divergence">
+<meta property="og:description" content="Where do loss functions come from? Nearly every one in this course is the same idea: choose the parameters that make the observed data most probable.">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/likelihood-entropy.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Likelihood, entropy and KL divergence", "description": "Where do loss functions come from? Nearly every one in this course is the same idea: choose the parameters that make the observed data most probable.", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/likelihood-entropy.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Likelihood, entropy and KL divergence", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/likelihood-entropy.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 2: Math refreshers: linear algebra, calculus and probability · Section 2.5</p>
+<h1>Likelihood, entropy and KL divergence</h1>
+<p>Where do loss functions come from? Nearly every one in this course is the same idea: choose the parameters that make the observed data most probable. This section builds that idea from coin flips, then introduces entropy and Kullback–Leibler (KL) divergence.</p>
+<p><a class="go" href="../#lecture-2-5">Open the interactive notes</a><a class="go b" href="../#lecture-2-5-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>write a likelihood and find its maximum, using the log,</li><li>explain why squared error and cross-entropy are maximum likelihood,</li><li>compute entropy, cross-entropy and KL divergence, and say what each measures.</li></ul>
+<h2><a href="../#lecture-2-5/c02-s05-lik">Likelihood: how probable is the data?</a></h2>
+<p>A coin lands heads 7 times and tails 3 times in 10 independent flips. If the probability of heads is \(p\), the probability of seeing exactly this sequence is</p>
+<h2><a href="../#lecture-2-5/c02-s05-losses">Two losses that are maximum likelihood in disguise</a></h2>
+<p>Regression first. If the noise is normal with standard deviation \(\sigma\), each observation \(y_i\) has a normal density centered at the prediction \(f_\theta(x_i)\). Taking logs and adding over the data gives exactly the expression of the previous unit with \(\mu\) replaced by the prediction. The constant and the factor \(1/2\sigma^2\) do not move the minimum, so maximizing the likelihood is minimizing the sum of squared errors.</p>
+<h2><a href="../#lecture-2-5/c02-s05-entropy">Entropy: average surprise</a></h2>
+<p>An outcome with probability \(p\) carries surprise \(-\log p\): none when it was certain, a lot when it was rare.</p>
+<h2>Take-aways</h2>
+<ul><li>Likelihood: the probability or density of the observed data, read as a function of the parameters. Maximum likelihood picks the best-explaining parameters.</li><li>Use the log: sums instead of products, no underflow, same maximum.</li><li>Normal noise gives squared error. Categorical labels give cross-entropy.</li><li>Entropy is average surprise. Cross-entropy is average surprise under the wrong model.</li><li>KL divergence is the gap between them: never negative, zero only for equal distributions, not symmetric.</li><li><b>Next chapter:</b> machine learning fundamentals.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-2-5/c02-s05-sim1">The likelihood of a coin</a></li><li><a href="../#lecture-2-5/c02-s05-log">Work with the log</a></li><li><a href="../#lecture-2-5/c02-s05-normal">Maximum likelihood for the mean of a normal</a></li><li><a href="../#lecture-2-5/c02-s05-kl">Cross-entropy and KL divergence</a></li><li><a href="../#lecture-2-5/c02-s05-sim2">Compare two distributions</a></li></ul>
+<p class="near"><a href="probability.html" rel="prev">← Probability, expectation and common distributions</a><a href="what-is-ml.html" rel="next">What is machine learning? →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

@@ -1,0 +1,59 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Regularizing neural networks: dropout, early stopping and augmentation · ML to Gen AI course notes</title>
+<meta name="description" content="A network large enough to fit its training set will also fit the noise in it. Section 4.6 tamed a linear model with a weight penalty, and that penalty still…">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/regularizing-networks.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Regularizing neural networks: dropout, early stopping and augmentation">
+<meta property="og:description" content="A network large enough to fit its training set will also fit the noise in it. Section 4.6 tamed a linear model with a weight penalty, and that penalty still…">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/regularizing-networks.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Regularizing neural networks: dropout, early stopping and augmentation", "description": "A network large enough to fit its training set will also fit the noise in it. Section 4.6 tamed a linear model with a weight penalty, and that penalty still…", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/regularizing-networks.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Regularizing neural networks: dropout, early stopping and augmentation", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/regularizing-networks.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 8: Generalization in deep networks · Section 8.1</p>
+<h1>Regularizing neural networks: dropout, early stopping and augmentation</h1>
+<p>A network large enough to fit its training set will also fit the noise in it. Section 4.6 tamed a linear model with a weight penalty, and that penalty still works for networks. This section adds the regularizers deep learning relies on most, which act on training itself: stopping early, dropping units at random and varying the data.</p>
+<p><a class="go" href="../#lecture-8-1">Open the interactive notes</a><a class="go b" href="../#lecture-8-1-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>explain why early stopping acts like a regularization strength,</li><li>describe what dropout does during training and at test time, and implement inverted dropout,</li><li>choose label-preserving data augmentations for a task,</li><li>combine weight decay, dropout, augmentation and early stopping into a training recipe.</li></ul>
+<h2><a href="../#lecture-8-1/c08-s01-wd">From penalties to networks</a></h2>
+<p>Nothing about the penalty \(\lambda\Omega(\mathbf{w})\) depends on the model being linear. Added to any loss, it contributes \(\lambda\mathbf{w}\) to the gradient, and a gradient step becomes \(\mathbf{w} \leftarrow (1 - \eta\lambda)\mathbf{w} - \eta\nabla L\), which is why the method is called weight decay. What changes for networks is the scale of the problem. A small image classifier can have more weights than there are training images, and the penalty alone rarely keeps such a model in check. The three methods in this section express the preference for simple solutions in other ways: by limiting how far training moves the weights, by keeping units from relying on each other, and by showing the model variations of its data that should not change the answer.</p>
+<h2><a href="../#lecture-8-1/c08-s01-early">Early stopping as regularization</a></h2>
+<p>Training starts from small weights and moves them step by step. Stopping early limits how far they can travel.</p>
+<h2><a href="../#lecture-8-1/c08-s01-dropout">Dropout</a></h2>
+<p>Dropout draws a fresh mask \(\mathbf{m}\) for every training example in every step; \(\odot\) multiplies entry by entry. Dividing by \(1 - p\) is the "inverted" part of inverted dropout. A unit is present a fraction \(1 - p\) of the time, so without the correction the next layer would receive, on average, only \(1 - p\) times its usual input during training and the full input at test time. The division makes the average the same in both modes, \(\mathbb{E}[\tilde a_j] = a_j\), so the test-time code needs no change at all. Backpropagation uses the same mask: a dropped unit passes no gradient in that step.</p>
+<h2><a href="../#lecture-8-1/c08-s01-more">Data augmentation and other regularizers</a></h2>
+<p>Augmentation teaches the model what should not matter. A cat shifted five pixels to the left is still a cat; showing the network both tells it that position is irrelevant, something it would otherwise need many more real images to learn. Two rules keep it honest. The change must preserve the label: turning a handwritten 6 upside down produces a 9. And it is applied to training data only, so that validation and test data still look like what the model will meet in use.</p>
+<h2>Take-aways</h2>
+<ul><li>Weight decay is the L2 penalty of 4.6 applied to a network; with Adam, use AdamW.</li><li>Early stopping limits how far training moves the weights: the number of steps acts as the strength.</li><li>Dropout switches units off at random during training and uses all of them at test time.</li><li>Data augmentation teaches the model which changes should not matter. Choose every strength by validation (4.5).</li><li><b>Next section:</b> very large networks seem to break the bias–variance rules of 4.12. Why they do not.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-8-1/c08-s01-shrink">Worked example: a weight nobody needs</a></li><li><a href="../#lecture-8-1/c08-s01-masks">A new mask every step</a></li><li><a href="../#lecture-8-1/c08-s01-dropsim">Regularizing a small network</a></li><li><a href="../#lecture-8-1/c08-s01-aug">Does the label survive?</a></li></ul>
+<p class="near"><a href="private-learning.html" rel="prev">← Learning without sharing data: federated learning and differential privacy</a><a href="double-descent.html" rel="next">Overparameterization and double descent →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

@@ -1,0 +1,75 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Self-attention: queries, keys and values · ML to Gen AI course notes</title>
+<meta name="description" content="After 11.1, a text is a matrix X: one vector per token, and each vector knows only its own token.">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/self-attention.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Self-attention: queries, keys and values">
+<meta property="og:description" content="After 11.1, a text is a matrix X: one vector per token, and each vector knows only its own token.">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/self-attention.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Self-attention: queries, keys and values", "description": "After 11.1, a text is a matrix X: one vector per token, and each vector knows only its own token.", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/self-attention.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Self-attention: queries, keys and values", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/self-attention.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 11: Transformers and large language models · Section 11.2</p>
+<h1>Self-attention: queries, keys and values</h1>
+<p>After 11.1, a text is a matrix \({X}\): one vector per token, and each vector knows only its own token. The word "it" gets the same vector whether it means an animal or a street. Self-attention is the layer that fixes this: every token looks at every other token, decides which ones matter, and mixes their information into its own vector.</p>
+<p><a class="go" href="../#lecture-11-2">Open the interactive notes</a><a class="go b" href="../#lecture-11-2-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>explain how a fixed window (n-gram models) and a single memory vector (recurrent networks) limit the use of context,</li><li>compute self-attention by hand: queries, keys, values, scores, scaling, softmax and the weighted sum,</li><li>write the whole layer as \(\operatorname{softmax}(QK^\top/\sqrt{d_k})\,V\) with the shape of every matrix,</li><li>say what attention costs (\(T^2\) scores) and what it cannot see on its own (word order).</li></ul>
+<h2><a href="../#lecture-11-2/c11-s02-ngram">Before transformers: n-gram models</a></h2>
+<p>An n-gram model predicts the next word from the previous \(n-1\) words only, by counting. A trigram model (\(n = 3\)) estimates the probability of "was" after "because it" as the number of times "because it was" occurs in the training text divided by the number of times "because it" occurs. The assumption that only the last few words matter is a Markov assumption, the same one you meet in 10.1.</p>
+<h2><a href="../#lecture-11-2/c11-s02-rnn">Recurrent networks: one memory vector</a></h2>
+<p>A recurrent neural network (RNN) reads the tokens in order. At step \(t\) it combines its memory vector \(h_{t-1}\) with the new token \(x_t\) and writes a new memory \(h_t\); the same weights \(W_h\), \(W_x\) and \(b\) are used at every step. It has no fixed window, so in principle it can remember "animal" for as long as it likes.</p>
+<h2><a href="../#lecture-11-2/c11-s02-insight">The key idea: let every token look at every other</a></h2>
+<p>"It" reads from every word at once, and most from the word it refers to. Change one word at the end, and the weights move.</p>
+<h2><a href="../#lecture-11-2/c11-s02-avg">Attention is a weighted average</a></h2>
+<p>A Python dictionary is a hard lookup: you give it a key, it finds the one entry with exactly that key and returns its value. Attention is a soft version of the same idea. The token asking (here "it") is compared with every entry. Each comparison becomes a weight between 0 and 1, the weights add up to 1, and the answer is a weighted average of all the values. Because every step is smooth, the whole lookup can be trained with gradient descent, which a hard lookup cannot.</p>
+<h2><a href="../#lecture-11-2/c11-s02-qkv">Queries, keys and values</a></h2>
+<p>Think of a library search. Your query is what you type into the catalog. Each book has a key, its catalog entry, which is what the search compares against. The book's content, its value vector, is what you take home. Keeping the key and the value separate matters: what a token should be found by is not the same as what it should pass on. "Animal" should be found by pronouns that need a living thing, but what it hands over is its meaning.</p>
+<h2><a href="../#lecture-11-2/c11-s02-proj">Three learned projections</a></h2>
+<p>Stacking the tokens as rows of \(X\) (\(T \times d\), from 11.1) turns three times \(T\) vector products into three matrix products. Row \(i\) of \(Q\) is the query of token \(i\), and the same for \(K\) and \(V\). The queries and keys must have the same length \({d_k}\), because they will be compared with a dot product; the values have length \({d_v}\), often the same. In this section \(V\) is the value matrix; it has nothing to do with the vocabulary size \(V\) of 11.1.</p>
+<h2><a href="../#lecture-11-2/c11-s02-scores">Scores: every query against every key</a></h2>
+<p>The comparison is the dot product, the same measure of alignment as in 11.1 (the cosine is the dot product of unit vectors). A large positive \(q_i \cdot k_j\) means that token \(j\) offers what token \(i\) is looking for. Computing all of them at once is one matrix product: \(Q\) is \(T \times d_k\), \(K^\top\) is \(d_k \times T\), so \(S\) is \(T \times T\), one score for every ordered pair of tokens. Row \(i\) holds token \(i\)'s scores for every token, including itself.</p>
+<h2><a href="../#lecture-11-2/c11-s02-scale">Why divide by \(\sqrt{d_k}\)</a></h2>
+<p>A dot product of two random vectors with \(d_k\) entries has a spread of about \(\sqrt{d_k}\). Big scores make the softmax put nearly all weight on one key.</p>
+<h2><a href="../#lecture-11-2/c11-s02-softmax">Softmax, row by row</a></h2>
+<p>The softmax (11.1) is applied to each row separately: row \(i\) becomes a probability distribution over the tokens, the attention weights of token \(i\). Exponentials make every weight positive, and dividing by the row sum makes the row add up to 1. The columns do not add up to anything in particular: a popular token can receive weight from many queries.</p>
+<h2><a href="../#lecture-11-2/c11-s02-perm">Attention ignores word order</a></h2>
+<p>Nothing in \(\operatorname{softmax}(QK^\top/\sqrt{d_k})V\) refers to positions. If you reorder the rows of \(X\), the rows of \(Q\), \(K\), \(V\), \(A\) and \(H\) are reordered the same way and nothing else changes; mathematicians call this permutation equivariance. For a set of objects, such as the points of a cloud or the nodes of a graph, that is exactly right. For language it is a problem: word order carries meaning. The fix is to add information about each token's position to its vector before the first layer, which is the subject of 11.4.</p>
+<h2><a href="../#lecture-11-2/c11-s02-cost">The price: \(T^2\) scores</a></h2>
+<p>The score matrix has \(T^2\) entries, and computing it takes about \(T^2 d_k\) multiplications. For a book-length context of 128,000 tokens, storing the scores of a single attention layer at 2 bytes each would take 32.8 GB, and a model has dozens of layers, each with several heads. This quadratic cost is the main limit on how much text a transformer can read at once.</p>
+<h2><a href="../#lecture-11-2/c11-s02-compare">Attention versus recurrence</a></h2>
+<p>Attention pays with \(T^2\) work and buys parallel steps and one-step paths between any two tokens.</p>
+<h2>Take-aways</h2>
+<ul><li>n-gram models see a fixed window; recurrent networks squeeze the past into one vector, one step at a time.</li><li>Self-attention: each token builds a <b>query</b>, a <b>key</b> and a <b>value</b> with learned matrices.</li><li>Scores \(QK^\top\), scaled by \(\sqrt{d_k}\), softmax per row: weights that sum to 1.</li><li>Output \(H = AV\): each token becomes a weighted average of the values, all tokens in parallel.</li><li>The cost is \(T^2\) scores, and attention alone is blind to word order (11.4).</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-11-2/c11-s02-seq">One step at a time, or all at once</a></li><li><a href="../#lecture-11-2/c11-s02-scalesim">Simulation: with and without the scaling</a></li><li><a href="../#lecture-11-2/c11-s02-output">Mix the values</a></li><li><a href="../#lecture-11-2/c11-s02-example">Worked example: attention by hand</a></li><li><a href="../#lecture-11-2/c11-s02-formula">The whole layer in one line</a></li><li><a href="../#lecture-11-2/c11-s02-attnsim">Simulation: self-attention, row by row</a></li></ul>
+<p class="near"><a href="tokens-embeddings.html" rel="prev">← Tokens and embeddings</a><a href="multi-head-attention.html" rel="next">Multi-head attention →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

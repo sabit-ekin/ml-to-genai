@@ -1,0 +1,65 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Evaluating generative models · ML to Gen AI course notes</title>
+<meta name="description" content="A classifier is right or wrong, so you can count its errors. A generative model has no single right answer: any of a million different faces would be a fine…">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/evaluating-generative.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Evaluating generative models">
+<meta property="og:description" content="A classifier is right or wrong, so you can count its errors. A generative model has no single right answer: any of a million different faces would be a fine…">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/evaluating-generative.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Evaluating generative models", "description": "A classifier is right or wrong, so you can count its errors. A generative model has no single right answer: any of a million different faces would be a fine…", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/evaluating-generative.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Evaluating generative models", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/evaluating-generative.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 12: Generative models: VAEs, GANs and diffusion · Section 12.6</p>
+<h1>Evaluating generative models</h1>
+<p>A classifier is right or wrong, so you can count its errors. A generative model has no single right answer: any of a million different faces would be a fine sample. This section shows how variational autoencoders (VAEs), generative adversarial networks (GANs) and diffusion models are scored anyway, what each score really measures, and how to check that a model makes new things rather than copies, and closes the chapter by comparing the families side by side.</p>
+<p><a class="go" href="../#lecture-12-6">Open the interactive notes</a><a class="go b" href="../#lecture-12-6-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>say why likelihood alone does not measure sample quality,</li><li>compute the Fréchet Inception Distance (FID) between two Gaussians and say what each of its terms measures,</li><li>separate realism from coverage with precision and recall, and spot mode collapse,</li><li>check text alignment, human preference and memorization, and name the tools that mark generated content.</li></ul>
+<h2><a href="../#lecture-12-6/c12-s06-why">No single right answer</a></h2>
+<p>When a classifier says "cat" for a dog, it is wrong, and accuracy counts how often that happens. A generative model is asked for something new, and there is no target to compare a new face with. So evaluation splits into several questions, each with its own tools. Is each sample realistic (quality)? Do the samples, together, cover everything in the data, or only its most common kinds (diversity, also called coverage)? Are they new, or near-copies of training examples (novelty)? For a conditional model such as text-to-image: does the output match the request (alignment)? And what does a sample cost to produce?</p>
+<h2><a href="../#lecture-12-6/c12-s06-likelihood">Likelihood is not sample quality</a></h2>
+<p>The most principled score is the one models are trained on. Evaluate the log-likelihood of held-out test images and convert it to bits per dimension: the number of bits the model would need, per pixel value, to compress the test images. Lower is better. Autoregressive models and normalizing flows give the likelihood exactly, VAEs and diffusion models give a bound on it (Sections 12.2 and 12.4), and GANs give none at all, so this score cannot even be computed for them.</p>
+<h2><a href="../#lecture-12-6/c12-s06-is">The Inception Score: confident and varied</a></h2>
+<p>The Inception Score (IS; Salimans and colleagues, 2016) borrows a classifier, the Inception-v3 network trained on the 1,000 ImageNet classes. Two things should hold for good samples. Each image should look clearly like something, so the classifier's probabilities \(p(y \mid \mathbf{x})\) are sharp. And the samples together should cover many classes, so the average \(p(y)\) over all samples is flat. The KL divergence between the two is large exactly when both hold, and the score is its exponential. It ranges from 1 (worst) to the number of classes (best).</p>
+<h2><a href="../#lecture-12-6/c12-s06-fidbias">FID&#x27;s fine print: sample size and features</a></h2>
+<p>Compare FIDs only with the same sample size, the same feature network and the same image preprocessing.</p>
+<h2><a href="../#lecture-12-6/c12-s06-pr">Precision and recall: realism and coverage, apart</a></h2>
+<p>The words come from classification (Section 4.4), but here they mean something different. Precision asks of each generated sample: does it look like real data? Recall asks of each real example: does the model ever produce something like it? A model with high precision and low recall draws realistic samples of only some kinds: mode collapse (Section 12.3). A model with high recall and low precision covers everything but also produces junk: blurry or noisy samples.</p>
+<h2><a href="../#lecture-12-6/c12-s06-human">Asking people: preferences and arenas</a></h2>
+<p>In the end, generated images, music and text are made for people, so human judgment is the reference that automatic scores try to approximate. Asking people to rate a single image from 1 to 10 gives noisy, inconsistent numbers. Asking them which of two images is better, for the same prompt, is easier and more reliable. Arenas collect such pairwise votes from many users, with the model names hidden, and fit one rating per model. The rating difference predicts how often one model beats the other: a difference of 400 points means the stronger one is expected to win about 10 times as often as it loses. The live rankings of Section 1.7 come from such arenas, for text and for images.</p>
+<h2><a href="../#lecture-12-6/c12-s06-memo">New, or copied? Checking for memorization</a></h2>
+<p>Compare each sample's nearest and second-nearest training neighbors; a small ratio flags a near-copy.</p>
+<h2>Take-aways</h2>
+<ul><li>Generative models have no single right answer: judge quality, diversity, novelty, alignment and cost separately.</li><li>Likelihood measures coverage of the data, not how good samples look; GANs do not even have one.</li><li>FID compares Gaussians fitted to network features: a mean term plus a shape term, comparable only at equal sample sizes.</li><li>Precision (realism) and recall (coverage) separate what FID mixes; high precision with low recall is mode collapse.</li><li>Check prompt alignment (CLIP score), human preference, and copies of training data; mark generated content.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-12-6/c12-s06-fid">The Fréchet Inception Distance (FID)</a></li><li><a href="../#lecture-12-6/c12-s06-fidsim">The two terms, one at a time</a></li><li><a href="../#lecture-12-6/c12-s06-prpred">Predict: a model that drops two clusters</a></li><li><a href="../#lecture-12-6/c12-s06-prsim">Precision, recall and the Fréchet distance</a></li><li><a href="../#lecture-12-6/c12-s06-clip">Does the image match the prompt? The CLIP score</a></li><li><a href="../#lecture-12-6/c12-s06-society">Deepfakes, watermarks and provenance</a></li><li><a href="../#lecture-12-6/c12-s06-compare">The chapter in one table: the families compared</a></li></ul>
+<p class="near"><a href="text-to-image.html" rel="prev">← Guidance, latent diffusion and text-to-image</a><a href="vit-clip.html" rel="next">Images and text in one space: vision transformers and CLIP →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

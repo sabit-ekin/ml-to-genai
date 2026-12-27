@@ -1,0 +1,69 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Decision trees · ML to Gen AI course notes</title>
+<meta name="description" content="A decision tree predicts the way a careful clerk would: it asks one simple question at a time and follows the answers to a conclusion.">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/decision-trees.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Decision trees">
+<meta property="og:description" content="A decision tree predicts the way a careful clerk would: it asks one simple question at a time and follows the answers to a conclusion.">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/decision-trees.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Decision trees", "description": "A decision tree predicts the way a careful clerk would: it asks one simple question at a time and follows the answers to a conclusion.", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/decision-trees.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Decision trees", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/decision-trees.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 4: Supervised machine learning · Section 4.8</p>
+<h1>Decision trees</h1>
+<p>A decision tree predicts the way a careful clerk would: it asks one simple question at a time and follows the answers to a conclusion. Trees are easy to read, need almost no data preparation, and are the building block of the strongest models for tabular data in the next section.</p>
+<p><a class="go" href="../#lecture-4-8">Open the interactive notes</a><a class="go b" href="../#lecture-4-8-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>read a tree as a flowchart of questions and as a set of boxes in feature space,</li><li>compute entropy, Gini impurity and the gain of a split by hand,</li><li>explain how a tree is grown greedily, when growth stops, and why a deep tree overfits,</li><li>fit a regression tree, and name what trees are good at and where they are weak.</li></ul>
+<h2><a href="../#lecture-4-8/c04-s08-questions">A tree is a flowchart of questions</a></h2>
+<p>A decision tree asks one question about one feature at a time and follows the answer down to a leaf, which holds the prediction. The setup is the usual one for supervised learning: a dataset \(\{(\mathbf{x}_i, y_i)\}_{i=1}^{n}\) of feature vectors \(\mathbf{x}_i \in \mathbb{R}^d\) and labels \(y_i\), which are classes \(\{1, \dots, K\}\) for classification or real numbers for regression. The goal is a sequence of decision rules that predicts \(y\) from \(\mathbf{x}\).</p>
+<h2><a href="../#lecture-4-8/c04-s08-parts">The parts of a tree</a></h2>
+<p>The root asks the first question, each decision node asks one more, and each leaf holds a prediction. The depth is the number of questions on the longest path.</p>
+<h2><a href="../#lecture-4-8/c04-s08-boxes">Every leaf owns a box</a></h2>
+<p>Each question tests one feature against one threshold. That is an axis-aligned split, because its boundary is a line (in more dimensions, a flat sheet) parallel to the coordinate axes. A tree with \(L\) leaves cuts the feature space into \(L\) boxes (rectangles in two dimensions, hyper-rectangles in more) and predicts one constant value inside each box: the prediction is piecewise constant. Nothing about a tree is a formula with weights; the model is the list of questions itself, and learning means choosing the questions.</p>
+<h2><a href="../#lecture-4-8/c04-s08-impurity">How mixed is a node? Entropy</a></h2>
+<p>A good question sends the classes to different sides. To score a question we first need a number for how mixed a group of labels is: its impurity. Entropy comes from information theory (see 2.5): it is the average number of bits you need to send the class of a point drawn at random from the group. If the group is pure you need no bits at all. With two equally common classes you need one bit; a group with 2 of 8 points in one class needs 0.811 bits on average. High entropy means a mixed node whose class is hard to predict; low entropy means a nearly pure node; zero entropy means a perfect leaf. By convention \(0 \log_2 0 = 0\). With \(K\) classes the largest possible entropy is \(\log_2 K\) bits.</p>
+<h2><a href="../#lecture-4-8/c04-s08-gini">Gini impurity and information gain</a></h2>
+<p>Splitting a node \(S\) on a feature \(A\) sends the points with value \(v\) to a child \(S_v\). The information gain is the entropy of the parent minus the size-weighted entropy of the children: how much uncertainty the question removes. With Gini in place of entropy the same difference is simply called the gain, or the impurity decrease.</p>
+<h2><a href="../#lecture-4-8/c04-s08-split2">Example: split the same loans by residence</a></h2>
+<p>Why weight the children by size? A question that peels off a small, very pure group looks attractive child by child, but it says nothing about the other 22 loans, which stay almost as mixed as before. Weighting by size measures how much the question tells us about the whole node. The same rule protects against a feature with many rare values: a split that puts one or two loans in each child would make every child pure while telling us little, and the weighting (or a correction such as the gain ratio of Quinlan's C4.5) keeps such splits from winning by default.</p>
+<h2><a href="../#lecture-4-8/c04-s08-regression">Regression trees: a staircase</a></h2>
+<p>A regression tree predicts the mean of a leaf and picks the split with the smallest total mean squared error (MSE).</p>
+<h2><a href="../#lecture-4-8/c04-s08-unstable">Small change in the data, a different tree</a></h2>
+<p>One tree asks x₁ &lt; 0.49 first, the other x₂ &lt; 0.51: <b>high variance</b>. A random forest (next section) averages many trees.</p>
+<h2><a href="../#lecture-4-8/c04-s08-proscons">When to use a decision tree</a></h2>
+<p>A split only compares one feature with a threshold, so the units of a feature and any rescaling that keeps its order do not matter: unlike k-nearest neighbors in 4.7, trees need no scaling. They handle numeric and categorical features side by side and pick up interactions between features on their own. On the other hand, a diagonal boundary has to be approximated by a staircase of axis-aligned cuts, and a single tree is unstable. Use a small tree when the model must be explained or checked by a person, as in credit decisions or clinical rules; when accuracy matters most, use many trees (next section).</p>
+<h2>Take-aways</h2>
+<ul><li>A tree is a flowchart of yes/no questions. Geometrically it cuts the feature space into boxes and predicts one value per box.</li><li>Splits are chosen greedily to lower impurity: entropy or Gini \(1-\sum_k p_k^2\), weighted by child size. Regression trees use squared error.</li><li>Depth is the complexity knob. Deep trees fit the training data perfectly and generalize worse; limit depth or leaf size, or prune.</li><li>Trees are readable and need no scaling, but they are unstable: a small change in the data can give a different tree.</li><li><b>Next section:</b> averaging many trees (random forests) and adding many small ones (boosting).</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-4-8/c04-s08-curves">Simulation: three ways to measure impurity</a></li><li><a href="../#lecture-4-8/c04-s08-split">Example: split thirty loans by balance</a></li><li><a href="../#lecture-4-8/c04-s08-movesplit">Simulation: move the split</a></li><li><a href="../#lecture-4-8/c04-s08-grow">Growing a tree: try every split, keep the best</a></li><li><a href="../#lecture-4-8/c04-s08-stop">When to stop growing</a></li><li><a href="../#lecture-4-8/c04-s08-treepred">Predict: what does a deeper tree do?</a></li><li><a href="../#lecture-4-8/c04-s08-overfit">Simulation: grow a tree and watch it overfit</a></li></ul>
+<p class="near"><a href="knn.html" rel="prev">← k-nearest neighbors</a><a href="ensembles.html" rel="next">Random forests and gradient boosting →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

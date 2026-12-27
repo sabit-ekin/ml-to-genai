@@ -1,0 +1,63 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vibe coding: building software with AI agents · ML to Gen AI course notes</title>
+<meta name="description" content="You can now describe a program in plain English and watch an artificial intelligence (AI) agent write it, run it and fix its own errors.">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/vibe-coding.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Vibe coding: building software with AI agents">
+<meta property="og:description" content="You can now describe a program in plain English and watch an artificial intelligence (AI) agent write it, run it and fix its own errors.">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/vibe-coding.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Vibe coding: building software with AI agents", "description": "You can now describe a program in plain English and watch an artificial intelligence (AI) agent write it, run it and fix its own errors.", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/vibe-coding.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Vibe coding: building software with AI agents", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/vibe-coding.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 1: Foundations of AI, ML, generative AI and tools · Section 1.10</p>
+<h1>Vibe coding: building software with AI agents</h1>
+<p>You can now describe a program in plain English and watch an artificial intelligence (AI) agent write it, run it and fix its own errors. This section shows what these tools do, which ones exist, where they help and where they fail, and the habits that keep you in control of code you did not type yourself.</p>
+<p><a class="go" href="../#lecture-1-10">Open the interactive notes</a><a class="go b" href="../#lecture-1-10-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>explain what vibe coding and agentic coding mean, and how they differ from autocomplete,</li><li>name the main tools and say what each is for,</li><li>describe the loop a coding agent runs,</li><li>use a specification, tests and review to check AI-written code,</li><li>get a second opinion from a reader that did not write the code: a fresh subagent, or a Codex review.</li></ul>
+<h2><a href="../#lecture-1-10/c01-s10-what">What vibe coding means</a></h2>
+<p>Karpathy described a weekend project in which he spoke to his coding tool, accepted every change without reading it, and pasted error messages back until things worked. That is fine for a throwaway prototype. For anything that other people will use, the difference between vibe coding and agentic coding is responsibility: in agentic coding you still decide what the program must do, you read what the agent proposes, and you decide what is merged. The tools are the same; the habits are different. This course expects the second kind.</p>
+<h2><a href="../#lecture-1-10/c01-s10-spectrum">From autocomplete to agents</a></h2>
+<p>The levels arrived in that order. Autocomplete (GitHub Copilot, 2021) suggests the next few lines. Chat assistants (ChatGPT, 2022) write whole functions that you copy in. Agents (2024 to 2025) work inside your project: they read the files, change several of them, run the tests and react to the results. Cloud agents go one step further and work on a copy of your repository while you do something else, returning a proposed change for review. The further right you go, the less code you type and the more your work becomes saying precisely what you want and checking what you get.</p>
+<h2><a href="../#lecture-1-10/c01-s10-tools">The tools</a></h2>
+<p>Terminal agents, AI editors, cloud agents and app builders: the same models underneath, different amounts of control.</p>
+<h2><a href="../#lecture-1-10/c01-s10-goodbad">Where it shines, where it fails</a></h2>
+<p>Two studies put numbers on the risks. In a randomized trial run by METR (Model Evaluation and Threat Research) in early 2025, 16 experienced open-source developers worked on 246 real tasks in projects they knew well. With AI tools allowed they took 19% longer, yet afterwards they believed the tools had made them about 20% faster. The result is specific to experts in large, familiar code bases, but it shows how easily the feeling of speed differs from the measurement. A second study generated 576,000 code samples with 16 models and found that 5.2% of the packages suggested by commercial models, and 21.7% of those suggested by open models, did not exist. Attackers can register those names and wait. Always check that a dependency is real, popular and the one you meant before installing it.</p>
+<h2><a href="../#lecture-1-10/c01-s10-codex">Codex inside Claude Code</a></h2>
+<p>The plugin drives the Codex command-line tool on your own machine, so it needs that tool (installed by <code>/codex:setup</code>, or with <code>npm install -g @openai/codex</code> and <code>codex login</code>), Node.js 18.18 or later, and either a ChatGPT account (the free tier counts) or an OpenAI API key. Its use counts toward your Codex limits. Reviews and rescues can run in the background, with <code>/codex:status</code>, <code>/codex:result</code> and <code>/codex:cancel</code> to manage them. An optional review gate makes Codex review every response before Claude may finish; the plugin's own documentation warns that this can loop for a long time and use up limits quickly, so leave it off unless you need it.</p>
+<h2><a href="../#lecture-1-10/c01-s10-advisor">A second opinion inside the session</a></h2>
+<p>A long session pulls the working model along its own path: after an hour of trying one approach it rarely questions it. A subagent starts without that history. Tell it what the change is meant to do and where the files are, and ask for problems, not for praise. It reports a short list to the main session, which can then fix what it found. You can also save a reviewer with its own instructions and model in the project, so that everyone on the team gets the same check. Each subagent uses extra tokens, so ask for one at decision points, not at every step.</p>
+<h2>Take-aways</h2>
+<ul><li>Vibe coding: describe, generate, run, fix. Agentic coding: the same tools, with a person who specifies, checks and approves.</li><li>Tools range from autocomplete to cloud agents: Claude Code, Codex, Antigravity, Jules, Copilot, Cursor, Grok Code Fast and more.</li><li>A Claude artifact turns one chat into a working app you can share by link or install on your desktop.</li><li>An agent's loop is read, plan, edit, run tests, fix; tests are how it sees its own mistakes.</li><li>Write a specification, ask for tests, read every diff, commit in small steps, and keep secrets out of prompts.</li><li>Ask for a second opinion at the moments that matter: a fresh subagent before a plan and before "done", a Codex review of the change.</li><li><b>Next section:</b> GitHub, where most of the code and data you will reuse lives, and how to hand a repository to an agent.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-1-10/c01-s10-artifacts">Artifacts: an app from one chat</a></li><li><a href="../#lecture-1-10/c01-s10-loop">The loop inside a coding agent</a></li><li><a href="../#lecture-1-10/c01-s10-session">Watch an agent work</a></li><li><a href="../#lecture-1-10/c01-s10-habits">Habits that keep you in control</a></li><li><a href="../#lecture-1-10/c01-s10-review">A reviewer on every pull request: Claude Code Review</a></li><li><a href="../#lecture-1-10/c01-s10-second">Three kinds of second opinion</a></li><li><a href="../#lecture-1-10/c01-s10-example">Example: from a vague request to a specification</a></li></ul>
+<p class="near"><a href="agent-platforms.html" rel="prev">← Building AI agents: platforms and frameworks</a><a href="github.html" rel="next">GitHub: reusing code and data with AI agents →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

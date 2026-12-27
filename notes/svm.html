@@ -1,0 +1,67 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Support vector machines · ML to Gen AI course notes</title>
+<meta name="description" content="When two classes can be separated by a line, infinitely many lines do the job. The support vector machine picks the one that stays as far as possible from…">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/svm.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Support vector machines">
+<meta property="og:description" content="When two classes can be separated by a line, infinitely many lines do the job. The support vector machine picks the one that stays as far as possible from…">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/svm.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Support vector machines", "description": "When two classes can be separated by a line, infinitely many lines do the job. The support vector machine picks the one that stays as far as possible from…", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/svm.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Support vector machines", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/svm.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 4: Supervised machine learning · Section 4.10</p>
+<h1>Support vector machines</h1>
+<p>When two classes can be separated by a line, infinitely many lines do the job. The support vector machine picks the one that stays as far as possible from both classes. A device called a kernel then lets the same idea draw curved boundaries.</p>
+<p><a class="go" href="../#lecture-4-10">Open the interactive notes</a><a class="go b" href="../#lecture-4-10-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>state the maximum-margin problem, compute a margin width, and identify the support vectors,</li><li>explain the soft margin, the role of \(C\), and why the hinge loss gives sparse solutions,</li><li>evaluate linear, polynomial and radial basis function (RBF) kernels by hand, and explain the role of \(\gamma\),</li><li>choose a kernel, and decide when a support vector machine (SVM) is a sensible choice.</li></ul>
+<h2><a href="../#lecture-4-10/c04-s10-what">What is a support vector machine?</a></h2>
+<p>A support vector machine (SVM) separates two classes with the hyperplane farthest from both: the empty band is the margin, the points on its edge the support vectors. Also used for regression: support vector regression (SVR).</p>
+<h2><a href="../#lecture-4-10/c04-s10-idea">Which line is best?</a></h2>
+<p><b>Setup:</b> data \(\{(\mathbf{x}_i, y_i)\}_{i=1}^{n}\) with \(\mathbf{x}_i \in \mathbb{R}^d\) and \(y_i \in \{-1, +1\}\). Score \({f}(\mathbf{x}) = {\mathbf{w}}^\top\mathbf{x} + {b}\), prediction \(\hat y = \operatorname{sign} f(\mathbf{x})\).</p>
+<h2><a href="../#lecture-4-10/c04-s10-hinge">The same problem as a loss: the hinge</a></h2>
+<p>At the optimum each slack is as small as its constraint allows, \(\xi_i = \max(0,\ 1 - y_i f(\mathbf{x}_i))\). Substituting gives the same problem with no constraints: a squared-norm penalty plus the hinge loss. Values: \(y f = 2.5\) costs 0, \(y f = 0.4\) costs 0.6 (correct, but inside the band), \(y f = -1\) costs 2. The logistic loss of 4.3 is never exactly zero (0.079 at \(y f = 2.5\)), and the squared loss \((1 - y f)^2\) even grows again for confident points: 2.25 at \(y f = 2.5\), more than the 0.6 of a point inside the margin.</p>
+<h2><a href="../#lecture-4-10/c04-s10-kernels">The kernel trick</a></h2>
+<p>The kernel trick trains in the feature space without ever building it: every place the algorithm needs \(\varphi(\mathbf{x}_i)^\top\varphi(\mathbf{x}_j)\), the kernel computes it from the original vectors. Training still solves the same optimization problem, only now in a feature space that can have very many dimensions, so the boundary can be nonlinear in the original features. The kernel decides the shape of the boundary: the polynomial kernel gives smooth curves, and the RBF kernel local, flexible ones. The RBF kernel is often written \(\exp\bigl(-\lVert\mathbf{x}-\mathbf{z}\rVert^2 / 2\sigma^2\bigr)\), with a width \(\sigma\); this is the same kernel with \(\gamma = 1/(2\sigma^2)\), so a small \(\sigma\) is a large \(\gamma\). It equals 1 for identical points and falls toward 0 as they move apart.</p>
+<h2><a href="../#lecture-4-10/c04-s10-decision">The decision function with a kernel</a></h2>
+<p>To classify a new point \(\mathbf{x}\), compare it with every support vector \(\mathbf{x}_i\) through the kernel, weight each comparison by \(\alpha_i\) and push it up or down by the label \(y_i\), add the bias \(b\), and take the sign. The weights \({\alpha_i} \ge 0\) are what training finds: one per training point, zero for every point that is not a support vector, which is why the sum runs over the support vectors only. With the linear kernel \(k(\mathbf{x}_i, \mathbf{x}) = \mathbf{x}_i^\top\mathbf{x}\), the sum collapses to \(\mathbf{w}^\top\mathbf{x} + b\) with \(\mathbf{w} = \sum_i \alpha_i y_i \mathbf{x}_i\), the linear SVM of the first half of this section.</p>
+<h2><a href="../#lecture-4-10/c04-s10-rbf">The RBF kernel: a bump on every support vector</a></h2>
+<p>Each support vector contributes \(\alpha_i y_i\, k(\mathbf{x}_i, \mathbf{x})\) to the score: a bump centered on itself, up (blue) for the inner class and down (rose) for the ring, with height set by its weight \(\alpha_i\). The score \(f(\mathbf{x})\) is the sum of the bumps plus \(b\), and the boundary is where it crosses zero. Here the inner class is fenced in by a closed curve, something no straight line could do. A very large \(\gamma\) makes each bump so narrow that the boundary wraps around single training points; a very small \(\gamma\) makes the bumps so wide that the boundary is nearly straight.</p>
+<h2><a href="../#lecture-4-10/c04-s10-practice">Using SVMs in practice</a></h2>
+<p>An SVM outputs a score, not a probability. Libraries can convert scores to probabilities with an extra fitting step, but if calibrated probabilities are the goal, logistic regression is the more direct tool. For very large or very high-dimensional sparse data, such as word counts, a <em>linear</em> SVM is fast and remains a strong baseline. For kernels, both training and prediction get slower as the number of support vectors grows.</p>
+<h2><a href="../#lecture-4-10/c04-s10-vslog">SVM or logistic regression?</a></h2>
+<p>Need probabilities: logistic regression. Need a curved boundary on a medium-sized dataset: an RBF SVM.</p>
+<h2>Take-aways</h2>
+<ul><li>A geometric classifier: the boundary with the widest margin, \(2/\lVert\mathbf{w}\rVert\).</li><li>A wide margin generalizes better.</li><li>Only the support vectors matter.</li><li>A kernel \(k(\mathbf{x},\mathbf{z})\) gives a curved boundary.</li><li>Strong theory, careful tuning: scale the features, tune \(C\) and \(\gamma\).</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-4-10/c04-s10-geom">Margin and geometry</a></li><li><a href="../#lecture-4-10/c04-s10-problem">The hard-margin problem, and the support vectors</a></li><li><a href="../#lecture-4-10/c04-s10-soft">Real data overlap: the soft margin</a></li><li><a href="../#lecture-4-10/c04-s10-cvals">The role of C</a></li><li><a href="../#lecture-4-10/c04-s10-whyhinge">Why the hinge, and not the squared or log loss?</a></li><li><a href="../#lecture-4-10/c04-s10-svmpred">Predict: drag a point far from the boundary</a></li><li><a href="../#lecture-4-10/c04-s10-svmsim">Simulation: margin and support vectors</a></li><li><a href="../#lecture-4-10/c04-s10-lift">When no line works: add a feature</a></li><li><a href="../#lecture-4-10/c04-s10-solve">How an SVM is trained and used</a></li><li><a href="../#lecture-4-10/c04-s10-kernelex">Kernels by hand: linear and polynomial</a></li><li><a href="../#lecture-4-10/c04-s10-kernelrbf">Kernels by hand: RBF, near and far</a></li><li><a href="../#lecture-4-10/c04-s10-rbfpred">Predict: raise \(\gamma\)</a></li><li><a href="../#lecture-4-10/c04-s10-rbfsim">Simulation: the RBF kernel and \(\gamma\)</a></li><li><a href="../#lecture-4-10/c04-s10-whichk">Linear, polynomial or RBF?</a></li><li><a href="../#lecture-4-10/c04-s10-uses">Where SVMs are used</a></li></ul>
+<p class="near"><a href="ensembles.html" rel="prev">← Random forests and gradient boosting</a><a href="naive-bayes.html" rel="next">Naive Bayes →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

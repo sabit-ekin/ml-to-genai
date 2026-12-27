@@ -1,0 +1,67 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Learning from experience: temporal difference and Q-learning · ML to Gen AI course notes</title>
+<meta name="description" content="Section 10.2 computed values exactly, but only because it knew the Markov decision process (MDP): every probability and every reward.">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/q-learning.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Learning from experience: temporal difference and Q-learning">
+<meta property="og:description" content="Section 10.2 computed values exactly, but only because it knew the Markov decision process (MDP): every probability and every reward.">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/q-learning.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Learning from experience: temporal difference and Q-learning", "description": "Section 10.2 computed values exactly, but only because it knew the Markov decision process (MDP): every probability and every reward.", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/q-learning.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Learning from experience: temporal difference and Q-learning", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/q-learning.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 10: Reinforcement learning · Section 10.3</p>
+<h1>Learning from experience: temporal difference and Q-learning</h1>
+<p>Section 10.2 computed values exactly, but only because it knew the Markov decision process (MDP): every probability and every reward. A real agent knows none of that. It acts, sees a reward and a new state, and acts again. This section learns the same values from that stream of experience, first by averaging returns, then by learning from a single step, and finally turns them into Q-learning, the algorithm behind the agent of Section 3.2.</p>
+<p><a class="go" href="../#lecture-10-3">Open the interactive notes</a><a class="go b" href="../#lecture-10-3-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>estimate values from sampled episodes with the Monte Carlo method and with temporal-difference (TD) learning,</li><li>write the update as a nudge toward a target and say what the step size does,</li><li>explain SARSA and Q-learning, and why one is on-policy and the other off-policy,</li><li>predict which of them plays safe on the cliff, and why,</li><li>run Q-learning and check that it finds the optimal values of Section 10.2.</li></ul>
+<h2><a href="../#lecture-10-3/c10-s03-recap">No model, only experience</a></h2>
+<p>Dynamic programming in Section 10.2 replaced each value by an expectation over all possible next states, weighted by their probabilities. That needs the probabilities. An agent dropped into an unknown world has none of them; what it has is experience: it is in some state, it takes an action, and the world answers with a reward and a next state. A single answer is a <em>sample</em> of what the model would have predicted. Enough samples, averaged the right way, carry the same information as the model.</p>
+<h2><a href="../#lecture-10-3/c10-s03-mc">Monte Carlo: average the returns</a></h2>
+<p>The value of a state is the expected return from it (Section 10.2). The most direct way to estimate an expectation is to sample it and average: run an episode, compute the return \(G_t\) that followed each visit to a state, and average those returns over many episodes. This is the Monte Carlo method, named after the casino, because it rests on random samples.</p>
+<h2><a href="../#lecture-10-3/c10-s03-nudge">Learning as a nudge toward a target</a></h2>
+<p>Storing every return and averaging them is wasteful. Section 3.2 kept the average of a slot machine's payouts with a running update instead, and the same trick works here. After each new return \(G_t\) for a state, move the estimate toward it by a fraction \(\alpha\) of the error \(G_t - V(S_t)\). The number \(\alpha\) is the step size, also called the learning rate.</p>
+<h2><a href="../#lecture-10-3/c10-s03-td">Temporal difference: learn from one step</a></h2>
+<p>Temporal-difference learning (TD learning) does not wait for the return. The Bellman equation of Section 10.2 says the value of a state equals the expected reward of one step plus \(\gamma\) times the value of the next state. So after one step, the agent can form a target from the reward it just received and its <em>current estimate</em> of the state it landed in, \(R_{t+1} + \gamma V(S_{t+1})\), and update at once. The difference between that target and the old estimate is the TD error \(\delta_t\): positive when the step went better than expected, negative when it went worse. When the next state ends the episode, its value is 0 and the target is just the reward.</p>
+<h2><a href="../#lecture-10-3/c10-s03-control">From values to actions</a></h2>
+<p>Prediction is only half the job; the agent wants to act well. Section 10.2 chose actions by a one-step look-ahead on \(v\), which uses the model again. The way out is to learn action values \(Q(s, a)\) directly: then choosing is just picking the largest of four numbers, and no model is needed. In Section 10.2's notation the agent learns an estimate of \(q_\pi\) or of \(q^*\).</p>
+<h2><a href="../#lecture-10-3/c10-s03-sarsa">SARSA: learn the policy you follow</a></h2>
+<p>SARSA (State–Action–Reward–State–Action) applies the TD update to action values. Its target uses the action \(A'\) the agent will actually take next, chosen by the same epsilon-greedy policy that chose \(A\); after the update, \(A'\) is carried out. So SARSA learns the values of the policy it follows, exploration included. A method of this kind is called on-policy. If \(\varepsilon\) is slowly reduced to 0, the policy it follows becomes greedy and SARSA's values approach \(q^*\). The method was introduced by Rummery and Niranjan (1994) and named SARSA by Sutton.</p>
+<h2><a href="../#lecture-10-3/c10-s03-qlearning">Q-learning: learn the best policy</a></h2>
+<p>Q-learning (Watkins, 1989; Watkins and Dayan, 1992) changes one thing: the target uses the largest action value in the next state, as the Bellman optimality equation of Section 10.2 does. It learns the values of the greedy policy, the one that would always pick the best action, even though the agent itself explores. A method that learns about one policy (the target policy, here greedy) from actions chosen by another (the behavior policy, here epsilon-greedy) is called off-policy.</p>
+<h2><a href="../#lecture-10-3/c10-s03-targets">Two targets side by side</a></h2>
+<p>When the agent happens to take the greedy action next, which epsilon-greedy does most of the time, the two targets are equal. They differ only after an exploring move: SARSA's target then includes the cost of that move, and Q-learning's does not. With \(\varepsilon = 0\) the two methods are identical. How much the difference matters depends on how costly a careless move can be, which the next world makes very costly.</p>
+<h2>Take-aways</h2>
+<ul><li>Model-free learning updates estimates from sampled steps: old + \(\alpha\) × (target − old).</li><li>Monte Carlo targets the full return; TD targets \(R + \gamma V(S')\) and learns after every step.</li><li>SARSA (on-policy) uses the next action taken; Q-learning (off-policy) uses the best next action.</li><li>On the cliff, SARSA plays safe while exploring; Q-learning learns the optimal route.</li><li><b>Next section:</b> when the table is too big, a neural network learns Q: deep Q-networks.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-10-3/c10-s03-example">Example: two TD updates by hand</a></li><li><a href="../#lecture-10-3/c10-s03-backups">Three ways to back up a value</a></li><li><a href="../#lecture-10-3/c10-s03-mctd">Monte Carlo or temporal difference?</a></li><li><a href="../#lecture-10-3/c10-s03-pcliff">Predict: walking along a cliff</a></li><li><a href="../#lecture-10-3/c10-s03-cliffsim">Simulation: SARSA and Q-learning on the cliff</a></li><li><a href="../#lecture-10-3/c10-s03-cliffmap">Why SARSA plays safe</a></li><li><a href="../#lecture-10-3/c10-s03-cliffcurve">Reward while learning</a></li><li><a href="../#lecture-10-3/c10-s03-qsim">Simulation: Q-learning on the grid world</a></li><li><a href="../#lecture-10-3/c10-s03-qtables">Learned values and the optimal values</a></li><li><a href="../#lecture-10-3/c10-s03-qconv">How fast Q-learning gets there</a></li><li><a href="../#lecture-10-3/c10-s03-limits">What a table cannot do</a></li></ul>
+<p class="near"><a href="bellman.html" rel="prev">← Value functions and the Bellman equation</a><a href="dqn.html" rel="next">Deep Q-networks →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

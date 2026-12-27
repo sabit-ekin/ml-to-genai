@@ -1,0 +1,59 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>What generative models learn · ML to Gen AI course notes</title>
+<meta name="description" content="Most of this course has been about predicting a label from an input. A generative model does something different: it learns what the data itself looks like…">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/generative-modeling.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="What generative models learn">
+<meta property="og:description" content="Most of this course has been about predicting a label from an input. A generative model does something different: it learns what the data itself looks like…">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/generative-modeling.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "What generative models learn", "description": "Most of this course has been about predicting a label from an input. A generative model does something different: it learns what the data itself looks like…", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/generative-modeling.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "What generative models learn", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/generative-modeling.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 12: Generative models: VAEs, GANs and diffusion · Section 12.1</p>
+<h1>What generative models learn</h1>
+<p>Most of this course has been about predicting a label from an input. A generative model does something different: it learns what the data itself looks like, well enough to make new examples that could have come from the same source. This section sets up the one problem that variational autoencoders (VAEs), generative adversarial networks (GANs) and diffusion models all solve, and the ideas they share.</p>
+<p><a class="go" href="../#lecture-12-1">Open the interactive notes</a><a class="go b" href="../#lecture-12-1-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>say what it means to learn a distribution \(p(\mathbf{x})\) and to sample from it,</li><li>fit a simple density by maximum likelihood and measure the gap with the Kullback–Leibler (KL) divergence,</li><li>explain why images are hard, and how a latent variable turns noise into data,</li><li>place autoregressive models, VAEs, GANs, flows and diffusion models side by side.</li></ul>
+<h2><a href="../#lecture-12-1/c12-s01-discgen">Two questions about the same data</a></h2>
+<p>Logistic regression (Section 4.3), support vector machines and most neural network classifiers are discriminative. They never describe the inputs themselves: a classifier that separates cats from dogs cannot tell you what a cat looks like, and it will happily give a confident answer for an input that is neither. A generative model answers the harder question. Once it knows \(p(\mathbf{x} \mid y)\) for every class, Bayes' rule gives \(p(y \mid \mathbf{x})\) as well, which is how naive Bayes works (Section 4.11). Naive Bayes was your first generative model.</p>
+<h2><a href="../#lecture-12-1/c12-s01-klsim">Two ways to be wrong: covering versus seeking</a></h2>
+<p>The target \(p\) has two equal peaks at \(-2\) and \(+2\), each of width 0.6. The model \(q\) is a single Gaussian, so it cannot match \(p\); the question is which mistake it makes. Minimizing the forward divergence \(\mathrm{KL}(p\|q)\), which is what maximum likelihood does, puts \(q\) at \(\mu = 0\) with \(\sigma = 2.09\): wide enough to cover both peaks, because forward KL punishes any place where \(p\) has data and \(q\) has almost none. The price is a lot of mass in the empty middle. This is <em>mode covering</em>, and it is why maximum-likelihood models such as VAEs tend to produce blurry, averaged images.</p>
+<h2><a href="../#lecture-12-1/c12-s01-trilemma">Quality, diversity, speed: pick two</a></h2>
+<p>Three things are wanted from an image generator. High quality: samples that look real. Diversity, also called mode coverage: samples that cover everything in the data, not just its most common kind. Fast sampling: one image in a fraction of a second. GANs are fast and sharp but tend to drop modes. VAEs are fast and cover the data but blur. Diffusion models give the best quality and coverage but need many network evaluations per image. Much of the research since 2020 has been about escaping the triangle, mostly by making diffusion faster (fewer steps, smaller latent spaces), which Sections 12.4 and 12.5 cover.</p>
+<h2><a href="../#lecture-12-1/c12-s01-timeline">A decade of generative models</a></h2>
+<p>The variational autoencoder (Kingma and Welling) and the GAN (Goodfellow and colleagues) both appeared in 2013–2014, and for several years GANs set the standard for image quality: by 2018, StyleGAN produced face photos that most people could not tell from real ones. The idea of generating by reversing a noising process was published in 2015 (Sohl-Dickstein and colleagues) but stayed a curiosity until score-based models (Song and Ermon, 2019) and denoising diffusion probabilistic models (DDPM; Ho, Jain and Abbeel, 2020) made it work well. Running diffusion in the latent space of an autoencoder (Rombach and colleagues) made it cheap enough for everyone, and in 2022 text-to-image systems such as DALL·E 2 and Stable Diffusion reached the public. Since then the same ideas have moved to video, audio and 3D.</p>
+<h2>Take-aways</h2>
+<ul><li>A generative model learns \(p(\mathbf{x})\), what the data looks like, and makes new data by sampling from it.</li><li>Maximum likelihood fits the model; it is the same as minimizing \(\mathrm{KL}(p_{\text{data}} \| p_\theta)\), which tends to cover all modes and blur.</li><li>Real images fill a tiny, structured part of image space; models describe them with a short latent vector \(\mathbf{z}\) and a generator \(\mathbf{x} = g_\theta(\mathbf{z})\).</li><li>VAEs, GANs and diffusion models differ in how they train that generator, and trade quality, diversity and speed.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-12-1/c12-s01-makes">What generative models make</a></li><li><a href="../#lecture-12-1/c12-s01-goal">The goal: learn a distribution, then sample from it</a></li><li><a href="../#lecture-12-1/c12-s01-fitpred">Predict: one bell curve for two clusters</a></li><li><a href="../#lecture-12-1/c12-s01-fitsim">Fit a density, then sample</a></li><li><a href="../#lecture-12-1/c12-s01-mle">Training by maximum likelihood</a></li><li><a href="../#lecture-12-1/c12-s01-kl">Measuring the gap: the KL divergence</a></li><li><a href="../#lecture-12-1/c12-s01-hard">Why images are hard</a></li><li><a href="../#lecture-12-1/c12-s01-latent">Latent variables: noise in, data out</a></li><li><a href="../#lecture-12-1/c12-s01-latentmap">What a latent space looks like</a></li><li><a href="../#lecture-12-1/c12-s01-families">Five families of generative models</a></li><li><a href="../#lecture-12-1/c12-s01-familiesfig">Three of the families, drawn</a></li></ul>
+<p class="near"><a href="moe-ssm.html" rel="prev">← Beyond the dense transformer: mixture-of-experts and state-space models</a><a href="autoencoders-vae.html" rel="next">Autoencoders and variational autoencoders →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

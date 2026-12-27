@@ -1,0 +1,59 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Deep Q-networks · ML to Gen AI course notes</title>
+<meta name="description" content="Section 10.3 learned a table of Q-values, one number per state and action. That works for a grid of nine cells, but not for a robot whose position is a real…">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/dqn.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Deep Q-networks">
+<meta property="og:description" content="Section 10.3 learned a table of Q-values, one number per state and action. That works for a grid of nine cells, but not for a robot whose position is a real…">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/dqn.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Deep Q-networks", "description": "Section 10.3 learned a table of Q-values, one number per state and action. That works for a grid of nine cells, but not for a robot whose position is a real…", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/dqn.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Deep Q-networks", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/dqn.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 10: Reinforcement learning · Section 10.4</p>
+<h1>Deep Q-networks</h1>
+<p>Section 10.3 learned a table of Q-values, one number per state and action. That works for a grid of nine cells, but not for a robot whose position is a real number or for a game seen as pixels. This section replaces the table with a neural network, shows why the naive version is unstable, and adds the two fixes, experience replay and a target network, that made a deep Q-network (DQN) learn to play Atari games from the screen.</p>
+<p><a class="go" href="../#lecture-10-4">Open the interactive notes</a><a class="go b" href="../#lecture-10-4-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>explain why a table fails for large or continuous state spaces, and what a network does instead,</li><li>write Q-learning as a regression with a target \(y\) and a squared loss,</li><li>name three reasons the naive version wobbles, and the fix for each of the first two,</li><li>run a small DQN and say which fix mattered,</li><li>describe the Atari network and the overestimation that Double DQN removes.</li></ul>
+<h2><a href="../#lecture-10-4/c10-s04-tablenet">From table to network</a></h2>
+<p>The design that DQN uses has the state as input and one output per action. One forward pass gives \(Q(s, a; \theta)\) for every action \(a\) at once, which is exactly what the agent needs: it can take the largest for the greedy action, and the learning target needs the largest value of the next state. The symbol \({\theta}\) stands for all the weights and biases. Training changes \(\theta\), never a single entry, so each update moves the values of many states together. That is the source of generalization, and, as the worked example shows, also of trouble.</p>
+<h2><a href="../#lecture-10-4/c10-s04-regress">Q-learning as regression</a></h2>
+<p>Each step \((s, a, r, s')\) becomes one training example: input \(s\), output \(a\), label \(y\).</p>
+<h2><a href="../#lecture-10-4/c10-s04-triad">Why the naive version wobbles</a></h2>
+<p>Gradient descent in Chapter 7 assumed that the training examples are drawn independently from a fixed dataset, with fixed labels. Naive deep Q-learning breaks both assumptions. Consecutive steps of one episode are strongly correlated: the agent is in nearly the same place, seeing nearly the same thing, so a run of updates pushes the network toward whatever that stretch of the corridor needs and away from everything else. And the labels move, because each target is computed by the network that the update is changing, as the worked example showed.</p>
+<h2><a href="../#lecture-10-4/c10-s04-overest">The max is too optimistic</a></h2>
+<p>The target takes the maximum of several estimates, and estimates are noisy. Suppose four actions all have true value 0 and each estimate has a random error of standard deviation 1. Each estimate is right on average, but their maximum is not: it averages 1.03, computed exactly by integration and confirmed by 100,000 simulated sets. With two actions the bias is 0.56; with Atari's 18 it is 1.82. This overestimation bias enters every target, and bootstrapping passes it on from state to state.</p>
+<h2>Take-aways</h2>
+<ul><li>A network \(Q(s, a; \theta)\) replaces the table, so values generalize to unseen states.</li><li>Training is regression toward \(y = r + \gamma \max_{a'} Q(s', a'; \theta^-)\).</li><li>Replay breaks correlations and reuses data; a target network holds the targets still.</li><li>DQN learned 49 Atari games from pixels; Double DQN fixes the max's optimism.</li><li><b>Next section:</b> learning the policy itself, for continuous actions: policy gradients.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-10-4/c10-s04-recap">Where tables stop</a></li><li><a href="../#lecture-10-4/c10-s04-states">How many states?</a></li><li><a href="../#lecture-10-4/c10-s04-example">One update moves every state</a></li><li><a href="../#lecture-10-4/c10-s04-replay">Fix 1: experience replay</a></li><li><a href="../#lecture-10-4/c10-s04-replaysim">The replay memory in motion</a></li><li><a href="../#lecture-10-4/c10-s04-target">Fix 2: a target network</a></li><li><a href="../#lecture-10-4/c10-s04-algo">The DQN algorithm</a></li><li><a href="../#lecture-10-4/c10-s04-pcorr">Predict: which fix matters here?</a></li><li><a href="../#lecture-10-4/c10-s04-dqnsim">A Q-network on a corridor</a></li><li><a href="../#lecture-10-4/c10-s04-corrcurve">What helped on the corridor</a></li><li><a href="../#lecture-10-4/c10-s04-atari">Playing Atari from pixels</a></li><li><a href="../#lecture-10-4/c10-s04-atarires">One network, 49 games</a></li><li><a href="../#lecture-10-4/c10-s04-improve">Improvements on DQN</a></li><li><a href="../#lecture-10-4/c10-s04-limits">Where DQN stops</a></li></ul>
+<p class="near"><a href="q-learning.html" rel="prev">← Learning from experience: temporal difference and Q-learning</a><a href="policy-gradients.html" rel="next">Policy gradients, actor–critic and PPO →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>
