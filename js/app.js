@@ -203,7 +203,7 @@
       leftY = slides ? null : scrollY;
       spot.hidden = blank.hidden = true; overview(false);   // they belong to the slides; the keys that close them work only there
     }
-    view = v;
+    view = root.dataset.view = v;   // on <html> for design.js: the paper lines can be off in the notes or the Playgrounds only
     if (v !== 'lecture') { slides = false; root.classList.remove('slides'); iosFs(); if (Ink.tool) Ink.setTool(null); }   // the pen's buttons are only in the sections
     VIEWS.forEach(x => { const el = $('v-' + x); if (el) el.hidden = x !== v; });
     document.querySelectorAll('[data-nav]').forEach(a => { a.toggleAttribute('aria-current', a.dataset.nav === v); if (a.dataset.nav === v) a.setAttribute('aria-current', 'page'); });
@@ -1350,7 +1350,7 @@
     pageStyle.textContent = kind === 'slides' ? (IOS ? '@page { margin: 0; }' : '@page { size: 254mm 142.875mm; margin: 0; }') : '@page { margin: 16mm 0; }';
     document.head.appendChild(pageStyle);
     // notes: the page color and the paper lines of the design (the rest is in index.html, "printed notes have the page color")
-    const sheet = window.Design.sheet(SAFARI), sheetBg = document.createElement('div');
+    const sheet = window.Design.sheet(SAFARI, kind === 'slides'), sheetBg = document.createElement('div');
     if (kind === 'slides' && SAFARI && !IOS && window.Design.state.slides) pageStyle.textContent += ` #chap#chap#chap .unit { background-image: ${sheet.image}; background-size: ${sheet.size}; }`;
     if (kind !== 'slides') {
       sheetBg.className = 'print-bg'; document.body.prepend(sheetBg);
