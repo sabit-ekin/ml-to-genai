@@ -211,6 +211,7 @@
     $('spk').hidden = !(slides && spkOn);
     if (v === 'home') renderHome();
     if (v !== 'play') closePlay();
+    if (v !== 'play' && v !== 'lecture') document.title = v !== 'home' && PAGE_FB[v] ? `${PAGE_FB[v]} · ML to Gen AI` : baseTitle;   // tab, history and bookmarks; showSection and renderPlay name theirs
     if (v === 'playgrounds') renderPlaygrounds();
     if (v === 'lab') renderLab();
     if (v === 'glossary') renderGlossary();
@@ -299,6 +300,7 @@
     });
     // breadcrumb: the full path, every part a link (instructor, Nov 2026)
     const chTxt = `Chapter ${n}${c ? ' · ' + c.title : ''}`, secTxt = s ? `${s.pid} ${s.title}` : '';
+    document.title = `${secTxt || chTxt} · ML to Gen AI`;
     // styled as chips (instructor, Nov 2026): Home icon, the chapter in its part's color, the section in maroon
     const crSep = '<svg class="cr-sep" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
     const pIdx = Math.max(0, PLAN.parts.findIndex(p => p.chapters.includes(n)));
