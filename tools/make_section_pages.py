@@ -65,7 +65,11 @@ def paragraph(unit):
 
 
 def read(job):
-    path, n, m = job
+    try: return read_section(job[0])
+    except Exception as e: return {'error': f'{type(e).__name__}: {e}'}
+
+
+def read_section(path):
     s = BeautifulSoup(open(path, encoding='utf-8').read(), 'lxml')
     d = {'lead': '', 'goals': [], 'parts': [], 'more': [], 'take': []}
     for u in s.select('section.unit'):
@@ -146,9 +150,14 @@ def main():
             if f"{ch['n']}.{m}" in plan['ready']:
                 f = f"site/lectures/ch{ch['n']:02d}/{m:02d}-{s['slug']}.html"
                 secs.append({'n': ch['n'], 'm': m, 'ch': ch['title'], 'title': s['title'], 'slug': s['slug'], 'file': f})
-    slugs = [s['slug'] for s in secs]
-    assert len(set(slugs)) == len(slugs) and 'index' not in slugs, 'two sections have the same slug'
     with ProcessPoolExecutor(4) as pool: read_all = list(pool.map(read, [(f"{ROOT}/{s['file']}", s['n'], s['m']) for s in secs]))
+    # a section that cannot be used gets no page and a warning: it must never stop a publish (publish-site.sh runs this)
+    good, seen = [], {'index'}
+    for s, d in zip(secs, read_all):
+        why = d.get('error') or ('its slug is used twice' if s['slug'] in seen else '') or ('it has no intro, goals or Take-aways' if not (d['lead'] and d['goals'] and d['take']) else '')
+        if why: print(f"WARNING: no page for section {s['n']}.{s['m']} ({s['slug']}): {why}")
+        else: good.append((s, d)); seen.add(s['slug'])
+    secs, read_all = [s for s, _ in good], [d for _, d in good]
     # the day each section file last changed, from git, in one pass
     changed, day = {}, ''
     for line in subprocess.check_output(['git', '-C', ROOT, 'log', '--format=@%cs', '--name-only', '--', 'site/lectures'], text=True).splitlines():
@@ -158,11 +167,10 @@ def main():
     pages, audit = {}, []
     for i, (s, d) in enumerate(zip(secs, read_all)):
         pid, app, url = f"{s['n']}.{s['m']}", f"../#lecture-{s['n']}-{s['m']}", f"{SITE}notes/{s['slug']}.html"
-        assert d['lead'] and d['goals'] and d['take'], f'{pid}: no intro, goals or take-aways'
         desc = shorten(re.sub(r'\\\((.*?)\\\)', lambda k: re.sub(r'[\\{}$]', '', k[1]), words(d['lead'])))
         ld = {'@context': 'https://schema.org', '@graph': [
             {'@type': 'LearningResource', 'name': s['title'], 'description': desc, 'url': url, 'inLanguage': 'en', 'isAccessibleForFree': True, 'license': CC,
-             'learningResourceType': 'Lecture notes', 'author': AUTHOR, 'isPartOf': {'@type': 'Course', '@id': SITE + '#course', 'name': course, 'url': SITE}},
+             'learningResourceType': 'Lecture notes', 'author': AUTHOR, 'isPartOf': {'@id': SITE + '#course'}},   # the course itself is described once, on the home page
             {'@type': 'BreadcrumbList', 'itemListElement': [
                 {'@type': 'ListItem', 'position': 1, 'name': course, 'item': SITE},
                 {'@type': 'ListItem', 'position': 2, 'name': 'All sections', 'item': SITE + 'notes/'},
@@ -189,7 +197,7 @@ def main():
         body += [f'<h2>Chapter {n}: {esc(mine[0]["ch"])}</h2>', ul(f'<a href="{s["slug"]}.html">{s["n"]}.{s["m"]} {esc(s["title"])}</a>' for s in mine)]
     idesc = 'All sections of the free course From Classical Machine Learning to Modern (Generative) AI, from linear regression and neural networks to transformers and agents.'
     pages['index.html'] = page('All sections · ML to Gen AI course notes', f'All sections: {course}', idesc, SITE + 'notes/', 'website',
-        {'@context': 'https://schema.org', '@type': 'CollectionPage', 'name': 'All sections', 'url': SITE + 'notes/', 'isPartOf': {'@type': 'Course', '@id': SITE + '#course', 'name': course, 'url': SITE}}, '\n'.join(body), math=False)
+        {'@context': 'https://schema.org', '@type': 'CollectionPage', 'name': 'All sections', 'url': SITE + 'notes/', 'isPartOf': {'@id': SITE + '#course'}}, '\n'.join(body), math=False)
 
     if '--audit' in sys.argv:
         for pid, s, d, desc, nw in audit:
