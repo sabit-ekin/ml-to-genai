@@ -39,7 +39,7 @@
       <aside class="ds-side"><h2>Sample</h2>
         <div class="ds-page"><div class="ds-ban"><b>Banner</b></div><div class="ds-body"><h3>A heading in the notes</h3><p>Text sits on the page background, with <a href="#lecture-4-2">a link</a> in the color you picked.</p>
         <span class="btn primary">Button</span> <span class="chip m">Label</span></div></div>
-        <div class="ds-slide"><b>A slide</b><ul><li>Slides use the color for slides and cards.</li><li>Paper lines appear here if Slides is ticked.</li></ul></div>
+        <div class="ds-slide"><b>A slide</b><ul><li>Slides use the color for slides and cards.</li><li>The lines of the paper you pick appear here if Slides is ticked.</li></ul></div>
         <div class="ds-acts"><button type="button" class="btn" id="dsTheme"></button><button type="button" class="btn" id="dsReset">Back to standard</button></div>
         <p class="ds-say" id="dsSay" role="status"></p>
       </aside></div>`;

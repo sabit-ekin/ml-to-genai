@@ -7,8 +7,8 @@
      links and buttons is set on <body>, and figures and the inside of simulations get the standard maroon back.
    - The frames and controls of practice, exercises, simulations and Python cells have the color of the headings, in the standard look too
      (instructor, Dec 2026): --iv, --iv-fill and --iv-soft on <body> in index.html, which take the picked color from here.
-   - Nothing chosen = HOME below: Aggie maroon on a white page with a lighter grid, also on the slides (instructor, Dec 25, 2026). "Plain" paper with the
-     maroon colors is saved as "paper-none" and adds no rule at all. A saved choice always lists everything that differs from STD, never
+   - Nothing chosen = HOME below: Aggie maroon on a plain white page, no paper lines (instructor, Dec 26, 2026; a lighter grid the day before). "Plain"
+     paper with the maroon colors on the cream page is saved as "paper-none" and adds no rule at all. A saved choice always lists everything that differs from STD, never
      from HOME, so what readers saved before keeps its meaning.
    - The lines of a paper are on every page, and the reader can turn them off for the notes, the slides and the Playgrounds, each by itself
      (instructor, Dec 25 and 26, 2026): only "nonotes", "noslides" and "nolabs" are saved (OFF below). The word "slides" in older saved
@@ -62,7 +62,7 @@
     dots:  { name: 'Dots', tone: ['#55779f', '#8fabc9'] },
     plaid: { name: 'Plaid' }   // in the color of the headings
   };
-  const HOME = 'page-white paper-grid faint';   // the standard design of the site, for every reader who has not picked one
+  const HOME = 'page-white';  // the standard design of the site, for every reader who has not picked one
   const READY = [
     ['Aggie maroon', HOME],
     ['Engineering pad', 'banner-green accent-green page-green paper-eng'],
