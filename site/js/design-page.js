@@ -32,14 +32,14 @@
         <div class="ds-papers" id="dsPapers" role="group" aria-labelledby="ds-paper"></div>
         <div class="ds-opts" id="dsOpts">
           <div class="ds-lines" role="radiogroup" aria-labelledby="dsLinesLbl"><span id="dsLinesLbl">Lines</span><span class="ds-seg">${[['faint', 'Lighter'], ['', 'Default'], ['strong', 'Darker']].map(([v, t]) => `<label><input type="radio" name="dsLines" value="${v}">${t}</label>`).join('')}</span></div>
-          <label><input type="checkbox" data-opt="slides"> Also on the slides</label>
+          <div class="ds-where" role="group" aria-labelledby="dsWhereLbl"><span id="dsWhereLbl">Show the lines in</span>${[['notes', 'Notes'], ['slides', 'Slides'], ['labs', 'Playgrounds']].map(([v, t]) => `<label><input type="checkbox" data-opt="${v}"> ${t}</label>`).join('')}</div>
         </div>
-        <p class="ds-note">Only colors that keep the text easy to read are offered. The frames and buttons of simulations, Python cells, practice and exercises follow the color of the headings. What is drawn inside figures and simulations keeps its own colors, because the notes call them by name (“the blue line”). Printed pages and PDFs use your design in its light look, with the page color and the paper lines. To print on plain white paper, pick White and Plain.</p>
+        <p class="ds-note">Only colors that keep the text easy to read are offered. The frames and buttons of simulations, Python cells, practice and exercises follow the color of the headings. What is drawn inside figures and simulations keeps its own colors, because the notes call them by name (“the blue line”). Printed pages and PDFs use your design in its light look, with the page color, and the paper lines where you show them. The other pages, such as this one, always show the lines; for no lines anywhere, pick Plain. To print on plain white paper, pick White and Plain.</p>
       </div>
       <aside class="ds-side"><h2>Sample</h2>
         <div class="ds-page"><div class="ds-ban"><b>Banner</b></div><div class="ds-body"><h3>A heading in the notes</h3><p>Text sits on the page background, with <a href="#lecture-4-2">a link</a> in the color you picked.</p>
         <span class="btn primary">Button</span> <span class="chip m">Label</span></div></div>
-        <div class="ds-slide"><b>A slide</b><ul><li>Slides use the color for slides and cards.</li><li>Paper lines appear here too, unless you turn that off.</li></ul></div>
+        <div class="ds-slide"><b>A slide</b><ul><li>Slides use the color for slides and cards.</li><li>Paper lines appear here if Slides is ticked.</li></ul></div>
         <div class="ds-acts"><button type="button" class="btn" id="dsTheme"></button><button type="button" class="btn" id="dsReset">Back to standard</button></div>
         <p class="ds-say" id="dsSay" role="status"></p>
       </aside></div>`;
@@ -64,7 +64,7 @@
     box.dataset.key = key;
     // the tiles show the colors picked so far, so they are drawn again; the focus goes back to the tile it was on
     const at = document.activeElement, was = box.contains(at) && (at.dataset.ready !== undefined ? `[data-ready="${at.dataset.ready}"]` : at.dataset.set === 'paper' ? `[data-set="paper"][data-id="${at.dataset.id}"]` : '');
-    const look = c => D.text(Object.assign({}, c, { lines: '', slides: true })), same = D.READY.findIndex(([, t]) => look(D.parse(t)) === look(s));   // the lines may be lighter or darker
+    const look = c => D.text(Object.assign({}, c, { lines: '', notes: true, slides: true, labs: true })), same = D.READY.findIndex(([, t]) => look(D.parse(t)) === look(s));   // the lines may be lighter or darker, or off somewhere
     box.querySelector('#dsReady').innerHTML = D.READY.map(([name, t], i) => `<button type="button" class="ds-tile" data-ready="${i}" aria-pressed="${i === same}">${both(D.parse(t))}<span>${name}</span></button>`).join('');
     box.querySelector('#dsPapers').innerHTML = Object.entries(D.PAPER).map(([id, p]) => `<button type="button" class="ds-tile" data-set="paper" data-id="${id}" aria-pressed="${s.paper === id}">${['l', 'd'].map(k => { const g = D.paper(Object.assign({}, s, { paper: id }), k); return `<span class="ds-pap ds-${k}" aria-hidden="true" style="background-color:${D.PAGE[s.page][k][0]};${g ? `background-image:${g.image};background-size:${g.size}` : ''}"></span>`; }).join('')}<span>${p.name}</span></button>`).join('');
     if (was) { const b = box.querySelector(was); if (b) b.focus({ preventScroll: true }); }
@@ -74,7 +74,7 @@
     box.querySelector('#dsOpts').classList.toggle('off', s.paper === 'none');
     const g = s.slides ? D.paper(s, dark ? 'd' : 'l') : null, sl = box.querySelector('.ds-slide');
     sl.style.backgroundImage = g ? g.image : ''; sl.style.backgroundSize = g ? g.size : '';
-    const pg = D.paper(s, dark ? 'd' : 'l'), body = box.querySelector('.ds-body');
+    const pg = s.notes ? D.paper(s, dark ? 'd' : 'l') : null, body = box.querySelector('.ds-body');
     body.style.backgroundImage = pg ? pg.image : ''; body.style.backgroundSize = pg ? pg.size : '';
     box.querySelector('#dsTheme').textContent = dark ? 'See it in light' : 'See it in dark';
     box.querySelector('#dsReset').disabled = std;

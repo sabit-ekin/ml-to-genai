@@ -10,11 +10,13 @@
    - Nothing chosen = HOME below: Aggie maroon on a white page with a lighter grid, also on the slides (instructor, Dec 25, 2026). "Plain" paper with the
      maroon colors is saved as "paper-none" and adds no rule at all. A saved choice always lists everything that differs from STD, never
      from HOME, so what readers saved before keeps its meaning.
-   - The lines of a paper are also on the slides unless the reader turns that off, in every design (instructor, Dec 25, 2026): only
-     "noslides" is saved. The word "slides" in older saved choices is the default now and is left out.
+   - The lines of a paper are on every page, and the reader can turn them off for the notes, the slides and the Playgrounds, each by itself
+     (instructor, Dec 25 and 26, 2026): only "nonotes", "noslides" and "nolabs" are saved (OFF below). The word "slides" in older saved
+     choices is the default now and is left out. Which page is open is data-view on <html>, set by setView() in app.js; the other pages
+     (home, Library, Atlas) always have the lines.
    - Print and PDF use the reader's design too, always in its light look (instructor, Dec 2026). Printed slides look like the slides on the
-     screen (card color, lines if "Also on the slides" is on); printed notes have the page color and the lines (instructor, Dec 25, 2026),
-     drawn by preparePrint() in app.js from sheet() below.
+     screen; printed notes have the page color and the lines (instructor, Dec 25, 2026), drawn by preparePrint() in app.js from sheet()
+     below. Both leave out the lines where the reader turned them off.
    The choice is kept in this browser only: localStorage "entc689-design", e.g. "banner-navy accent-navy page-blue card-mist paper-grid strong noslides". */
 (function (root, make) { const D = make(); if (typeof module === 'object' && module.exports) module.exports = D; else { root.Design = D; D.start(); } })(this, function () {
   'use strict';
@@ -75,21 +77,22 @@
   ];
   const SETS = { banner: INK, accent: INK, page: PAGE, card: CARD, paper: PAPER };
   // the plain look that the pages have by themselves (index.html); the rules made here are what differs from it
-  const STD = { banner: 'maroon', accent: 'maroon', page: 'cream', card: 'white', paper: 'none', lines: '', slides: true };   // lines of the paper: '' (default), 'faint' (lighter) or 'strong' (darker); slides: also on the slides
+  const STD = { banner: 'maroon', accent: 'maroon', page: 'cream', card: 'white', paper: 'none', lines: '', notes: true, slides: true, labs: true };   // lines of the paper: '' (default), 'faint' (lighter) or 'strong' (darker); then where they are shown
+  const OFF = { nonotes: 'notes', noslides: 'slides', nolabs: 'labs' };   // the saved word that turns the lines off there
 
   // text <-> choice; no text is the standard design, and a word that is not in the lists is left out
   function parse(txt) {
     const s = Object.assign({}, STD);
     String(txt || HOME).split(/\s+/).forEach(t => {
       if (t === 'faint' || t === 'strong') { s.lines = t; return; }
-      if (t === 'noslides') { s.slides = false; return; }
+      if (Object.prototype.hasOwnProperty.call(OFF, t)) { s[OFF[t]] = false; return; }
       const m = t.match(/^([a-z]+)-([a-z]+)$/);
       if (m && Object.prototype.hasOwnProperty.call(SETS, m[1]) && Object.prototype.hasOwnProperty.call(SETS[m[1]], m[2])) s[m[1]] = m[2];
     });
     return s;
   }
   const PLAIN = 'paper-none';
-  const text = s => Object.keys(SETS).filter(k => s[k] !== STD[k]).map(k => k + '-' + s[k]).concat(s.paper !== 'none' ? [s.lines, s.slides ? '' : 'noslides'].filter(Boolean) : []).join(' ') || PLAIN;
+  const text = s => Object.keys(SETS).filter(k => s[k] !== STD[k]).map(k => k + '-' + s[k]).concat(s.paper !== 'none' ? [s.lines, ...Object.keys(OFF).filter(w => !s[OFF[w]])].filter(Boolean) : []).join(' ') || PLAIN;
 
   const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${+a.toFixed(3)})`; };
   // how much of the line color is laid over the page: [thin line, heavy line or plaid band, plaid thread]
@@ -135,7 +138,8 @@
       let o = `${sel}{${r}}`;
       if (y) o += `${sel} body{${y}}${sel} body .pg-top{--tab:${INK[s.accent][k][0]}}${sel}.slides .chap::after{background-image:url(img/tamu-box.png),url("${logo(INK[s.accent][k][0])}")}`;   // the university's logo keeps its own maroon
       if (s.card !== STD.card) o += `${sel} body :is(.bench,.exercise,div.practice,.cell){--sunk:${CARD[s.card].sunk[k === 'l' ? 0 : 1]}}`;   // word banks and line numbers match the card they are on
-      if (bg) o += `${sel} body{${bg}}`;
+      const on = (s.notes ? '' : ':is(.slides,:not([data-view="lecture"]))') + (s.slides ? '' : ':not(.slides)') + (s.labs ? '' : ':not([data-view^="play"])');   // "play" is a lab, "playgrounds" the page with all of them
+      if (bg) o += `${sel}${on} body{${bg}}`;
       if (bg && s.slides) o += `${sel}.slides:not(.printing) .chap,${sel}.slides .unit.wb,${sel}.print-slides .unit{${bg}}`;   // printed: on every slide by itself, so that the lines start at its corner
       return o;
     };
@@ -163,6 +167,8 @@
   }
   function start() {
     const read = () => { try { state = parse(localStorage.getItem(KEY)); } catch (e) { /* storage unavailable */ } };
+    const at = location.hash.match(/^#\/?(lecture|play)(?:-|grounds$)/);   // before app.js has started, so that lines turned off here do not flash
+    if (at) document.documentElement.dataset.view = at[1];
     read(); apply();
     addEventListener('storage', e => { if (e.key === KEY || e.key === null) { read(); apply(); dispatchEvent(new Event('designchange')); } });   // another tab of the site
   }
@@ -176,7 +182,7 @@
       dots: () => `<circle cx='11' cy='11' r='1.3' fill='${a}'/>`, plaid: () => both(0, 72, a) + both(107, 1, b) }[s.paper]();
     return { image: `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${side}' height='${side}'>${art}</svg>`).replace(/'/g, '%27')}")`, size: `${side}px ${side}px` };
   }
-  // the page of the printed notes; svg: for Safari
-  const sheet = svg => Object.assign({ color: PAGE[state.page].l[0], image: 'none', size: 'auto' }, (svg ? tile : paper)(state, 'l'));
+  // the page of the printed notes, or the lines of the printed slides; svg: for Safari
+  const sheet = (svg, slides) => Object.assign({ color: PAGE[state.page].l[0], image: 'none', size: 'auto' }, (slides ? state.slides : state.notes) ? (svg ? tile : paper)(state, 'l') : null);
   return { slideLogo, sheet, INK, PAGE, CARD, PAPER, READY, STD, HOME, DEPTH, parse, text, paper, css, vars, set, start, get state() { return Object.assign({}, state); } };
 });
