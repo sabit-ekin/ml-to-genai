@@ -1,0 +1,61 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI, machine learning, deep learning and generative AI · ML to Gen AI course notes</title>
+<meta name="description" content="Four terms are used almost interchangeably in the news, and they do not mean the same thing.">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/what-is-ai.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="AI, machine learning, deep learning and generative AI">
+<meta property="og:description" content="Four terms are used almost interchangeably in the news, and they do not mean the same thing.">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/what-is-ai.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "AI, machine learning, deep learning and generative AI", "description": "Four terms are used almost interchangeably in the news, and they do not mean the same thing.", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/what-is-ai.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "AI, machine learning, deep learning and generative AI", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/what-is-ai.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 1: Foundations of AI, ML, generative AI and tools · Section 1.1</p>
+<h1>AI, machine learning, deep learning and generative AI</h1>
+<p>Four terms are used almost interchangeably in the news, and they do not mean the same thing. This section sorts them into one picture and shows, in a few lines of code, the difference between behavior written by hand and behavior learned from data.</p>
+<p><a class="go" href="../#lecture-1-1">Open the interactive notes</a><a class="go b" href="../#lecture-1-1-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>define artificial intelligence (AI), machine learning, deep learning and generative AI and say how they nest,</li><li>decide which of the four a given system belongs to,</li><li>tell a discriminative model from a generative one,</li><li>name the three ingredients of modern AI and say why graphics processing units (GPUs) matter.</li></ul>
+<h2><a href="../#lecture-1-1/c01-s01-demand">Why now: demand for AI skills</a></h2>
+<p>Employers ask for AI skills in a growing share of job postings in every country the AI Index tracks. In 2025, 4.69% of all job postings in Singapore required AI skills, 3.0% in Canada and 2.56% in the United States, with most countries at new highs. Within US postings, broad "artificial intelligence" and "machine learning" skills lead, and two newer clusters are rising fast: mentions of generative-AI skills grew 111% from 2024 to 2025, and a new cluster of AI-agent skills emerged and grew very fast. The third tab shows which specialized skills AI postings ask for most: Python heads the list at 258,674 postings, almost five times its count in 2013 to 2015, and skills for running systems at scale (cloud platforms, workflow management, scalability) grew fastest. That is close to the toolkit of this course.</p>
+<h2><a href="../#lecture-1-1/c01-s01-words">Four words, one picture</a></h2>
+<p>The definitions get narrower from top to bottom. AI is a goal: get a machine to perceive, reason, plan or decide. It says nothing about the method. A rule-based system, such as a chess program whose evaluation rules were typed in by its programmers, is AI even though it never learns anything.</p>
+<h2><a href="../#lecture-1-1/c01-s01-kinds">Three kinds of machine learning</a></h2>
+<p>Supervised learning learns from answers, unsupervised learning finds structure without them, reinforcement learning learns from rewards. The threshold you just learned was supervised.</p>
+<h2><a href="../#lecture-1-1/c01-s01-discgen">Discriminative and generative models</a></h2>
+<p>A discriminative model answers "which label?". A generative model answers "what would a new example look like?".</p>
+<h2><a href="../#lecture-1-1/c01-s01-ingredients">Three ingredients: data, compute, algorithms</a></h2>
+<p>Why GPUs in particular? One layer of a neural network multiplies a matrix of weights by a vector of inputs. For a layer with 4096 inputs and 4096 outputs that is \(4096^2 = 16{,}777{,}216\) multiplications, and none of them depends on the result of another. A central processor with a handful of powerful cores works through them a few at a time. A graphics processor was built to compute millions of pixels at once, and it has thousands of small cores that can each take one of those multiplications. Training repeats this for every layer, every example and every step, so the speed-up decides whether a model trains in days or in years.</p>
+<h2>Take-aways</h2>
+<ul><li>AI is the goal; machine learning, deep learning and generative AI are successively narrower ways of reaching it.</li><li>The key question about any system: is its behavior written by people or fitted to data?</li><li>Discriminative models label inputs. Generative models produce new examples.</li><li>Modern AI needs data, compute and algorithms together. GPUs supply the compute because neural networks are parallel arithmetic.</li><li><b>Next section:</b> how the field got here, and why it stalled twice on the way.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-1-1/c01-s01-nest">The nested picture</a></li><li><a href="../#lecture-1-1/c01-s01-terms">Key terms, ring by ring</a></li><li><a href="../#lecture-1-1/c01-s01-rules">Written rules or learned rules</a></li><li><a href="../#lecture-1-1/c01-s01-estmap">The big picture: which method for which problem?</a></li><li><a href="../#lecture-1-1/c01-s01-cheat">Which algorithm? Step by step</a></li><li><a href="../#lecture-1-1/c01-s01-atlas">The whole landscape on one map</a></li><li><a href="../#lecture-1-1/c01-s01-sort">Sort it: where does each system belong?</a></li></ul>
+<p class="near"><a href="history.html" rel="next">A short history of AI →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

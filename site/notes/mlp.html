@@ -1,0 +1,71 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Multi-layer perceptrons and the forward pass · ML to Gen AI course notes</title>
+<meta name="description" content="One neuron makes one straight cut. Put several neurons side by side, feed their outputs to another neuron, and the network can carve out regions no single…">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/mlp.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Multi-layer perceptrons and the forward pass">
+<meta property="og:description" content="One neuron makes one straight cut. Put several neurons side by side, feed their outputs to another neuron, and the network can carve out regions no single…">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/mlp.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Multi-layer perceptrons and the forward pass", "description": "One neuron makes one straight cut. Put several neurons side by side, feed their outputs to another neuron, and the network can carve out regions no single…", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/mlp.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Multi-layer perceptrons and the forward pass", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/mlp.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 6: Neural network fundamentals · Section 6.2</p>
+<h1>Multi-layer perceptrons and the forward pass</h1>
+<p>One neuron makes one straight cut. Put several neurons side by side, feed their outputs to another neuron, and the network can carve out regions no single line can. This section builds that network, writes down its notation, and asks how much it can represent.</p>
+<p><a class="go" href="../#lecture-6-2">Open the interactive notes</a><a class="go b" href="../#lecture-6-2-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>write a network that solves exclusive or (XOR) and explain what its hidden layer does,</li><li>use layer notation \(W^{(\ell)}, \mathbf{b}^{(\ell)}, \mathbf{a}^{(\ell)}\) and count the parameters of a multilayer perceptron (MLP),</li><li>state what the universal approximation theorem promises and what it does not.</li></ul>
+<h2><a href="../#lecture-6-2/c06-s02-layers">From one neuron to layers</a></h2>
+<p>A layer is a set of neurons that all read the same inputs. A multi-layer perceptron (MLP) is a chain of layers: the outputs of one are the inputs of the next.</p>
+<h2><a href="../#lecture-6-2/c06-s02-features">Hidden layers are learned features</a></h2>
+<p>A person can fix XOR without any hidden layer by adding one hand-made feature, for example \(x_3 = (x_1 - x_2)^2\). It equals 1 for the two inputs labeled 1 and 0 for the other two, so a threshold at 0.5 separates them. This is feature engineering: using what you know about the problem to describe the data in a way that makes the model's job easy. Much of Chapter 4 worked this way. The polynomial features of linear regression and the kernels of support vector machines are both hand-chosen transformations of the input.</p>
+<h2><a href="../#lecture-6-2/c06-s02-notation">Notation for a layer</a></h2>
+<p>Number the layers \(\ell = 1, \dots, {L}\) and let layer \(\ell\) have \({n_\ell}\) neurons. Layer 0 is the input: \({\mathbf{a}}^{(0)} = {\mathbf{x}}\).</p>
+<h2><a href="../#lecture-6-2/c06-s02-shapes">Shapes</a></h2>
+<p>Chapter 7 uses this notation unchanged, so it is worth fixing in memory. Layer \(\ell\) has \(n_\ell\) neurons. It receives the vector \(\mathbf{a}^{(\ell-1)}\) from the layer before, forms the pre-activation \(\mathbf{z}^{(\ell)}\), a weighted sum plus a bias for each of its neurons, and applies the activation function \(f\) to each entry to get its activation \(\mathbf{a}^{(\ell)}\). The superscript \((\ell)\) is a layer index, not a power. The function \(f\) can differ from layer to layer; in particular the output layer usually has its own (6.3).</p>
+<h2><a href="../#lecture-6-2/c06-s02-what">What a forward pass is</a></h2>
+<p>A network is a formula with many parameters. Forward propagation, or a forward pass, is the act of evaluating that formula for a particular input. Data enters at the input layer and moves in one direction, which is where the name comes from. Using a trained network to make predictions is called inference, and it consists of forward passes and nothing else.</p>
+<h2><a href="../#lecture-6-2/c06-s02-batch">Many examples at once</a></h2>
+<p>Nothing new is being computed. Row \(i\) of \(Z^{(\ell)}\) is exactly the vector \(\mathbf{z}^{(\ell)}\) for example \(i\) from the single-example formula. The transpose appears only because examples are stored as rows: for a row vector, \(\mathbf{a}^\top W^\top = (W\mathbf{a})^\top\). The weight matrix itself keeps the shape \(n_\ell \times n_{\ell-1}\) from before. Adding the vector \(\mathbf{b}^{(\ell)}\) to a matrix means adding it to each row, which NumPy does automatically (broadcasting).</p>
+<h2><a href="../#lecture-6-2/c06-s02-cost">What a forward pass costs</a></h2>
+<p>Layer \(\ell\) multiplies an \(n_\ell \times n_{\ell-1}\) matrix by a vector: \(n_\ell\, n_{\ell-1}\) multiplications per example.</p>
+<h2><a href="../#lecture-6-2/c06-s02-depth">Width and depth</a></h2>
+<p>Width and depth are the two ways to make a network bigger, and they are not interchangeable. A wide hidden layer applies many cuts to the same input, side by side. A deep network applies its cuts in sequence, so each layer works on what the previous layers produced. Layers can then reuse earlier work: edges become corners, corners become shapes, shapes become objects.</p>
+<h2><a href="../#lecture-6-2/c06-s02-tent">Folding: why depth pays</a></h2>
+<p>Think of folding a strip of paper. Fold it once and a single cut goes through two layers; fold it five times and one cut goes through 32. Each layer here folds the interval \([0, 1]\) in half, so whatever the next layer does happens in every copy at once. That is why the number of straight pieces doubles with each layer, while a single wide layer gains at most one piece per unit.</p>
+<h2><a href="../#lecture-6-2/c06-s02-uat">How much can one hidden layer represent?</a></h2>
+<p>The universal approximation theorem was proved for sigmoid-shaped activations in 1989 and extended soon after to any continuous activation that is not a polynomial, which includes tanh and ReLU. The intuition is that each hidden unit contributes one simple shape, a ramp or a soft step, and a weighted sum of enough of them can trace any continuous curve. It is the same idea as building a function out of sines in a Fourier series, except that the building blocks are themselves adjustable.</p>
+<h2>Take-aways</h2>
+<ul><li>An MLP is a chain of layers: \(\mathbf{a}^{(\ell)} = f\bigl(W^{(\ell)}\mathbf{a}^{(\ell-1)} + \mathbf{b}^{(\ell)}\bigr)\). A forward pass evaluates it from \(\mathbf{a}^{(0)} = \mathbf{x}\) to \(\hat{\mathbf{y}} = \mathbf{a}^{(L)}\).</li><li>A hidden layer re-describes the input so that the next layer's job is easier. Two hidden units are enough for XOR.</li><li>\(W^{(\ell)}\) is \(n_\ell \times n_{\ell-1}\). For a batch stored in rows: \(Z = A\,W^\top + \mathbf{b}\). Parameters: \(\sum_\ell n_\ell(n_{\ell-1} + 1)\), about one multiplication per weight per example.</li><li>Universal approximation is about what can be represented, not about what training will find.</li><li><b>Next section:</b> the step function has to go. Which activation should replace it?</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-6-2/c06-s02-xor">Three neurons solve XOR</a></li><li><a href="../#lecture-6-2/c06-s02-xorsim">The same four points, seen twice</a></li><li><a href="../#lecture-6-2/c06-s02-fold">A layer bends space</a></li><li><a href="../#lecture-6-2/c06-s02-digit">Draw a digit, watch it read</a></li><li><a href="../#lecture-6-2/c06-s02-hand">A forward pass by hand</a></li><li><a href="../#lecture-6-2/c06-s02-sim">Step through the forward pass</a></li><li><a href="../#lecture-6-2/c06-s02-params">Counting parameters</a></li><li><a href="../#lecture-6-2/c06-s02-play">Playground: how many hidden units?</a></li><li><a href="../#lecture-6-2/c06-s02-zoo">A zoo of network types</a></li><li><a href="../#lecture-6-2/c06-s02-check2">Check: shapes</a></li></ul>
+<p class="near"><a href="perceptron.html" rel="prev">← The perceptron</a><a href="activations.html" rel="next">Activation functions →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

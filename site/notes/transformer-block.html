@@ -1,0 +1,69 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The transformer block: residuals, layer norm and feed-forward · ML to Gen AI course notes</title>
+<meta name="description" content="Attention lets tokens exchange information, but it is only half of a layer. A transformer block follows it with a small network that works on each token…">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/transformer-block.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="The transformer block: residuals, layer norm and feed-forward">
+<meta property="og:description" content="Attention lets tokens exchange information, but it is only half of a layer. A transformer block follows it with a small network that works on each token…">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/transformer-block.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "The transformer block: residuals, layer norm and feed-forward", "description": "Attention lets tokens exchange information, but it is only half of a layer. A transformer block follows it with a small network that works on each token…", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/transformer-block.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "The transformer block: residuals, layer norm and feed-forward", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/transformer-block.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 11: Transformers and large language models · Section 11.5</p>
+<h1>The transformer block: residuals, layer norm and feed-forward</h1>
+<p>Attention lets tokens exchange information, but it is only half of a layer. A transformer block follows it with a small network that works on each token alone, and wraps both in a shortcut and a normalization so that dozens of blocks can be stacked. This section builds the block piece by piece, shows why the placement of one normalization changed between 2017 and GPT-2 (generative pre-trained transformer 2), and counts where the billions of parameters of a large language model (LLM) actually sit.</p>
+<p><a class="go" href="../#lecture-11-5">Open the interactive notes</a><a class="go b" href="../#lecture-11-5-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>draw a transformer block and give the shape of every intermediate result,</li><li>compute a feed-forward network, a layer norm and an RMSNorm by hand,</li><li>explain the residual stream and the difference between post-norm and pre-norm,</li><li>count the parameters of a block and of GPT-2, and say why most of them are in the feed-forward layers.</li></ul>
+<h2><a href="../#lecture-11-5/c11-s05-two">Two jobs: mix across tokens, then work on each token</a></h2>
+<p>Write the input of a block as a matrix \({X}\) with one row per token: \({T}\) rows and \({d}\) columns. Multi-head attention (11.3) replaces each row by a mixture of all rows. That is the only place in the whole model where tokens exchange information. What it cannot do well is transform the content of one token in a complicated, nonlinear way: apart from the softmax that picks the weights, attention is a weighted average of linear projections.</p>
+<h2><a href="../#lecture-11-5/c11-s05-ffn">The feed-forward network: expand, nonlinearity, contract</a></h2>
+<p>The feed-forward network is a multilayer perceptron (MLP) with one hidden layer (6.2). A token vector \(x\) of length \(d\), written as a row, is multiplied by \({W_1}\), which widens it to \({d_{\text{ff}}}\) numbers; an activation \({\varphi}\) is applied to each; \({W_2}\) narrows the result back to \(d\). The original transformer used the rectified linear unit (ReLU) and \(d_{\text{ff}} = 4d\) (2,048 for \(d = 512\)); GPT-2 and BERT use the Gaussian error linear unit (GELU) and also \(d_{\text{ff}} = 4d\), which is 3,072 for \(d = 768\).</p>
+<h2><a href="../#lecture-11-5/c11-s05-mem">What the feed-forward layer stores: keys and values</a></h2>
+<p>The worked example suggests a way to read the network. Column \(i\) of \(W_1\) is a <b>key</b> \(k_i\): the hidden unit computes the match \(x \cdot k_i\) (plus a bias), and ReLU keeps it only if it is positive. Row \(i\) of \(W_2\) is a <b>value</b> \(v_i\): the output is \(\sum_i \operatorname{ReLU}(x \cdot k_i)\,v_i\), the values of the matching units, weighted by how well they matched. That is the same shape as attention, with two differences: the keys and values are fixed weights learned in training, not computed from the other tokens, and there are thousands of them (3,072 per block in GPT-2 small).</p>
+<h2><a href="../#lecture-11-5/c11-s05-acts">ReLU, GELU and Swish</a></h2>
+<p>2017: ReLU. GPT-2 and BERT (Bidirectional Encoder Representations from Transformers): the Gaussian error linear unit (GELU), \(z\,\Phi(z)\). LLaMA: Swish, \(z\,\sigma(z)\), inside a gate.</p>
+<h2><a href="../#lecture-11-5/c11-s05-glu">A gate inside the network: SwiGLU</a></h2>
+<p>Gated feed-forward networks compute two things from the token: a gate \(\operatorname{Swish}(xW_1)\) and a value \(xW_3\), and multiply them entry by entry (\(\odot\)), so each hidden unit's output is its value scaled by how far its gate is open. Shazeer (2020) compared several such gated linear units (GLU) and found that the variants with GELU and Swish (GEGLU and SwiGLU) gave the best results of those he tried. PaLM and LLaMA adopted SwiGLU, without biases.</p>
+<h2><a href="../#lecture-11-5/c11-s05-stream">The residual stream</a></h2>
+<p>Section 7.4 introduced residual connections as a cure for vanishing gradients: \(a^{(\ell)} = a^{(\ell-1)} + F(a^{(\ell-1)})\) gives the gradient a path with factor exactly 1. A transformer has two of them per block, one around attention and one around the feed-forward network, so the vector of each token is a running sum: the embedding, plus what the first attention layer added, plus what the first feed-forward layer added, and so on through all \(2{L}\) sublayers.</p>
+<h2><a href="../#lecture-11-5/c11-s05-ln">Layer norm, one token at a time</a></h2>
+<p>Layer normalization (7.5) standardizes the \(d\) features of one token: subtract their mean \({\mu}\), divide by their standard deviation \(\sqrt{\sigma^2 + \varepsilon}\), then apply a learned scale \({\gamma}\) and shift \(\beta\), one of each per feature. The small \({\varepsilon}\) (for example \(10^{-5}\)) only matters when all features are nearly equal. In a transformer, layer norm is applied to every row of the \(T \times d\) matrix separately, so a token's normalized vector does not depend on the other tokens, on the batch, or on the length of the sequence. That independence is why transformers use layer norm and not batch normalization.</p>
+<h2><a href="../#lecture-11-5/c11-s05-rms">RMSNorm: one statistic instead of two</a></h2>
+<p>Root mean square normalization, RMSNorm (Zhang and Sennrich, 2019), keeps only the rescaling half of layer norm. It divides the token by the root mean square of its features and multiplies by a learned \(\gamma\); there is no mean to subtract and no \(\beta\). Zhang and Sennrich argued that the rescaling is what matters for training, and found RMSNorm about as accurate as layer norm while saving time, since one statistic is cheaper than two. LLaMA, and many models after it, use RMSNorm in every block, with \(d\) parameters each instead of \(2d\).</p>
+<h2><a href="../#lecture-11-5/c11-s05-prepost">Where the norm goes: post-norm and pre-norm</a></h2>
+<p>In post-norm, the layer norm sits on the main road: after each add, the whole stream is normalized. In pre-norm, it moves onto the side street: each sublayer gets a normalized copy of the stream as its input, and its output is added to the stream, which itself is never normalized inside the blocks. Because the stream can then grow from block to block, pre-norm models add one final layer norm after the last block, before the output layer.</p>
+<h2>Take-aways</h2>
+<ul><li>A block = attention (mixes tokens) + a feed-forward network (each token alone), each with a shortcut and a norm.</li><li>FFN: \(d \to 4d \to d\) with GELU, or SwiGLU with three narrower matrices; it acts like a key-value memory.</li><li>The residual stream is a running sum: sublayers read it and add to it.</li><li>Layer norm standardizes each token; RMSNorm only rescales. Pre-norm (GPT-2 on) keeps the shortcut clean.</li><li>About \(12d^2\) weights per block, two thirds in the FFN: GPT-2 small has 124,439,808 parameters.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-11-5/c11-s05-paper">The block as drawn in 2017: Add &amp; Norm</a></li><li><a href="../#lecture-11-5/c11-s05-blocksim">Animation: one block, step by step</a></li><li><a href="../#lecture-11-5/c11-s05-ffnex">Worked example: one token through a tiny network</a></li><li><a href="../#lecture-11-5/c11-s05-lnex">Worked example: normalize one token</a></li><li><a href="../#lecture-11-5/c11-s05-lnsim">Simulation: what normalization keeps and what it removes</a></li><li><a href="../#lecture-11-5/c11-s05-pred">Predict: which blocks get the largest gradients?</a></li><li><a href="../#lecture-11-5/c11-s05-depthsim">Simulation: residuals, post-norm and pre-norm in a deep stack</a></li><li><a href="../#lecture-11-5/c11-s05-whole">The modern block in two lines</a></li><li><a href="../#lecture-11-5/c11-s05-stack">Blocks in real models</a></li><li><a href="../#lecture-11-5/c11-s05-count">Where the parameters are: 12d² per block</a></li><li><a href="../#lecture-11-5/c11-s05-gpt2ex">Worked example: count GPT-2 small exactly</a></li><li><a href="../#lecture-11-5/c11-s05-paramsim">Simulation: count the parameters</a></li><li><a href="../#lecture-11-5/c11-s05-viz">See a whole model, block by block</a></li></ul>
+<p class="near"><a href="positional-encoding.html" rel="prev">← Positional encoding</a><a href="encoder-decoder.html" rel="next">Encoder, decoder and encoder–decoder models →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

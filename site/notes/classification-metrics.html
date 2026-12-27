@@ -1,0 +1,71 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Evaluating classifiers · ML to Gen AI course notes</title>
+<meta name="description" content="A classifier that is right 95% of the time can still be useless. This section gives you the numbers that tell a good classifier from a bad one: the confusion…">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/classification-metrics.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Evaluating classifiers">
+<meta property="og:description" content="A classifier that is right 95% of the time can still be useless. This section gives you the numbers that tell a good classifier from a bad one: the confusion…">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/classification-metrics.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Evaluating classifiers", "description": "A classifier that is right 95% of the time can still be useless. This section gives you the numbers that tell a good classifier from a bad one: the confusion…", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/classification-metrics.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Evaluating classifiers", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/classification-metrics.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 4: Supervised machine learning · Section 4.4</p>
+<h1>Evaluating classifiers</h1>
+<p>A classifier that is right 95% of the time can still be useless. This section gives you the numbers that tell a good classifier from a bad one: the confusion matrix and the metrics built from it, and the curves that show every possible trade-off at once.</p>
+<p><a class="go" href="../#lecture-4-4">Open the interactive notes</a><a class="go b" href="../#lecture-4-4-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>fill in a confusion matrix and compute accuracy, precision, recall and F1 from it,</li><li>explain why accuracy misleads when one class is rare,</li><li>describe what moving the decision threshold does to each metric,</li><li>read a receiver operating characteristic (ROC) curve, an area under the curve (AUC) value and a precision-recall curve.</li></ul>
+<h2><a href="../#lecture-4-4/c04-s04-setup">From scores to decisions</a></h2>
+<p>The setup behind every metric in this section. Each example \(i\) has a true label \(y_i \in \{0, 1\}\), where 1 marks the class we are looking for (here, a defect). A classifier such as logistic regression (Section 4.3) outputs a score \(s_i\), often a probability \(s_i = p_i = P(y = 1 \mid \mathbf x_i)\). A decision threshold \({t}\) turns the score into a decision: \(\hat y_i = 1\) if \(s_i \ge t\) and \(\hat y_i = 0\) otherwise.</p>
+<h2><a href="../#lecture-4-4/c04-s04-conf">Four kinds of outcome: the confusion matrix</a></h2>
+<p>The confusion matrix counts examples by actual class (rows) and predicted class (columns). The names combine two words. The second word is what the model said (positive or negative). The first word says whether that was right (true or false). So a false negative is an example the model called negative, wrongly: a missed defect. The four counts are written \({TP}\), \({FN}\), \({FP}\) and \({TN}\), and they always add up to the number of examples.</p>
+<h2><a href="../#lecture-4-4/c04-s04-acc">Accuracy, and why it misleads</a></h2>
+<p>Accuracy is the fraction of predictions that are correct, and it treats every correct answer as equally valuable. When 95% of the answers are the easy "OK", they drown out the 5% we actually care about. The same happens with fraud (a fraction of a percent of transactions), rare diseases and network intrusions. Accuracy is a fine summary only when the classes are roughly balanced and the two kinds of error cost about the same.</p>
+<h2><a href="../#lecture-4-4/c04-s04-pr">Precision and recall</a></h2>
+<p>Precision looks down a column of the confusion matrix (everything the model flagged): when the model raises a flag, how often is it right? Here \(40/70 = 0.571\). Recall looks along a row (everything that really is positive): of the real defects, how many did it catch? Here \(40/50 = 0.80\). Which one matters more depends on the costs. For cancer screening or safety-critical inspection a miss is the expensive error, so you want high recall and accept false alarms. For a spam filter a false alarm (a real message thrown away) is the expensive error, so you want high precision.</p>
+<h2><a href="../#lecture-4-4/c04-s04-f1">F1: one number for both</a></h2>
+<p>Why not the ordinary average? Take the model that flags every part: precision 0.05, recall 1.0. The ordinary average is 0.525, which sounds acceptable. The F1 score is \(2 \times 0.05 \times 1 / 1.05 = 0.095\), which is honest. A harmonic mean is pulled toward the smaller of its two inputs.</p>
+<h2><a href="../#lecture-4-4/c04-s04-thr">The threshold is a choice</a></h2>
+<p>Most classifiers output a score or probability (Section 4.3). A decision threshold \({t}\) turns it into a label: positive if the score is at least \(t\).</p>
+<h2><a href="../#lecture-4-4/c04-s04-pairs">AUC as a ranking</a></h2>
+<p>AUC has a second meaning: the probability that a randomly chosen positive scores higher than a randomly chosen negative, \(\text{AUC} = P(s^+ &gt; s^-)\). For the ten scores, compare every positive with every negative: \(5 \times 5 = 25\) pairs. In 20 of them the positive has the higher score, so \(\text{AUC} = 20/25 = 0.80\), the area under the staircase. The two numbers always agree; a tie counts as half a pair. This reading explains why AUC does not depend on any threshold: it measures how well the model <b>ranks</b> the examples.</p>
+<h2><a href="../#lecture-4-4/c04-s04-prc">Rare positives: the precision-recall curve</a></h2>
+<p>True positive rate (TPR) and false positive rate (FPR) are each computed inside one class, so the ROC curve does not change when positives become rare. Precision does.</p>
+<h2><a href="../#lecture-4-4/c04-s04-rocpr">ROC or precision-recall?</a></h2>
+<p>The deck's practical notes in one place. Because TPR and FPR are computed inside one class each, the ROC curve and its AUC do not change when the share of positives changes. That is a strength when you compare models on datasets with different balance, and a weakness when the number of false alarms per true detection is what matters. On heavily imbalanced data, look at the precision-recall curve as well, as in the previous subsection.</p>
+<h2><a href="../#lecture-4-4/c04-s04-multi">More than two classes</a></h2>
+<p>With \(K\) classes the confusion matrix is \(K \times K\). Compute precision, recall and F1 for each class in turn (that class against all the others), then average.</p>
+<h2>Take-aways</h2>
+<ul><li>Start from the confusion matrix: true positive (TP), false positive (FP), false negative (FN), true negative (TN).</li><li>Accuracy misleads on imbalanced data. Compare it with the share of the largest class.</li><li>Precision: are the alarms right? Recall: are the positives found? F1 needs both.</li><li>The threshold trades one for the other. The ROC curve (TPR against FPR) and the precision-recall curve show every threshold.</li><li>AUC is the area under the ROC curve: the chance that a positive scores higher than a negative.</li><li><b>Next section:</b> cross-validation, a more reliable way to measure a model when data are limited.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-4-4/c04-s04-waffle">What 96% accuracy hides</a></li><li><a href="../#lecture-4-4/c04-s04-f1map">F1 in one picture</a></li><li><a href="../#lecture-4-4/c04-s04-sim">Simulation: move the threshold</a></li><li><a href="../#lecture-4-4/c04-s04-rates">Two rates: TPR and FPR</a></li><li><a href="../#lecture-4-4/c04-s04-roc3">Reading an ROC curve</a></li><li><a href="../#lecture-4-4/c04-s04-roc">An ROC curve by hand: ten scores</a></li><li><a href="../#lecture-4-4/c04-s04-aucp">AUC: the area under the ROC curve</a></li><li><a href="../#lecture-4-4/c04-s04-multimat">A three-class confusion matrix</a></li></ul>
+<p class="near"><a href="logistic-regression.html" rel="prev">← Logistic regression</a><a href="cross-validation.html" rel="next">Cross-validation and model selection →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

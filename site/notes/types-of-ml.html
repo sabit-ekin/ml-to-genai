@@ -1,0 +1,73 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Supervised, unsupervised and reinforcement learning · ML to Gen AI course notes</title>
+<meta name="description" content="Learning problems are sorted by the feedback the learner gets. It may be told the right answer for every example, it may get no answers at all, or it may…">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/types-of-ml.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Supervised, unsupervised and reinforcement learning">
+<meta property="og:description" content="Learning problems are sorted by the feedback the learner gets. It may be told the right answer for every example, it may get no answers at all, or it may…">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/types-of-ml.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Supervised, unsupervised and reinforcement learning", "description": "Learning problems are sorted by the feedback the learner gets. It may be told the right answer for every example, it may get no answers at all, or it may…", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/types-of-ml.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Supervised, unsupervised and reinforcement learning", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/types-of-ml.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 3: Machine learning fundamentals · Section 3.2</p>
+<h1>Supervised, unsupervised and reinforcement learning</h1>
+<p>Learning problems are sorted by the feedback the learner gets. It may be told the right answer for every example, it may get no answers at all, or it may only receive a score after it acts. These three situations call for different methods, and recognizing which one you are in is the first step of any project.</p>
+<p><a class="go" href="../#lecture-3-2">Open the interactive notes</a><a class="go b" href="../#lecture-3-2-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>tell supervised, unsupervised and reinforcement learning apart by the feedback available,</li><li>distinguish regression from classification, and name three unsupervised tasks,</li><li>describe the reinforcement-learning loop and the exploration-exploitation tradeoff,</li><li>choose the right kind of learning for a problem described in words.</li></ul>
+<h2><a href="../#lecture-3-2/c03-s02-supervised">Supervised learning: examples with answers</a></h2>
+<p>The "supervisor" is the column of known answers. Each wrong prediction on a training example tells the learner how to adjust.</p>
+<h2><a href="../#lecture-3-2/c03-s02-regvscls">A number or a class?</a></h2>
+<p>A quick test for your own problem: would it make sense to average two outputs? The average of two prices is a price, so price prediction is regression. The average of "cat" and "dog" is nothing, so it is classification. Be careful with categories that happen to be written as numbers, such as zip codes or part numbers.</p>
+<h2><a href="../#lecture-3-2/c03-s02-dimred">Dimensionality reduction</a></h2>
+<p>Dimensionality reduction describes each point with fewer numbers while keeping most of the information.</p>
+<h2><a href="../#lecture-3-2/c03-s02-anomaly">Anomaly detection</a></h2>
+<p>Why not train a classifier for "fault" against "normal"? Because faults, fraud and intrusions are rare, and each new one may look different from the last. There are thousands of normal examples and few or no labeled anomalies. So the model is built from the normal data alone, which makes the problem unsupervised. Fraud detection, network intrusion detection and equipment monitoring all work this way. Section 5.8 covers methods for many dimensions, where "far from normal" needs a better definition than a single z-score.</p>
+<h2><a href="../#lecture-3-2/c03-s02-selfsup">Self-supervised learning: labels for free</a></h2>
+<p>Take any sentence and hide a word: <i>"The pump failed because the bearing was ___."</i> The hidden word is the label. The data supplied it, and no person had to.</p>
+<h2><a href="../#lecture-3-2/c03-s02-supvsun">Supervised vs. unsupervised, side by side</a></h2>
+<p>With labels, a model can be scored: compare its outputs with the known answers on examples it has not seen. Without labels there is no answer key, and an unsupervised result is judged by whether it helps with what comes next. Self-supervised learning sits on the border: it needs only unlabeled data, but it trains like a supervised learner.</p>
+<h2><a href="../#lecture-3-2/c03-s02-rlinside">Reinforcement learning: inside the agent</a></h2>
+<p>In reinforcement learning, an agent acts on an environment. Its only feedback is a reward. It never sees the "correct" action.</p>
+<h2><a href="../#lecture-3-2/c03-s02-rlparts">The parts of the loop</a></h2>
+<p>Every reinforcement-learning problem is described by these six parts, and naming them is the first step of setting one up. The thermostat is a small example: the controller is the agent, the room is the environment, the temperature it reads is the state, switching the heating is the action, and the reward rewards comfort and penalizes energy use. Rewards can be positive (encouragement) or negative (a penalty), and they may arrive long after the action that earned them. The policy is the output of learning, in the way a fitted line is the output of regression.</p>
+<h2><a href="../#lecture-3-2/c03-s02-explore">Exploration vs. exploitation</a></h2>
+<p>In the interactive view every pull is labeled. A purple <b>EXPLORE</b> pull is a machine chosen at random, which happens with probability ε; a gold <b>EXPLOIT</b> pull is the machine whose estimate is highest so far. The bars are the estimates, the running averages of each machine's payouts, and "Show the true payout rates" draws the hidden rates across them. The strip keeps the last 40 pulls; a filled square paid a coin. Reset replays the same sequence. Try ε = 0, where every pull exploits and the player can lock onto a machine that is not the best, and ε = 1, where every pull explores and the estimates become accurate but the reward stays near the average of the four rates.</p>
+<h2><a href="../#lecture-3-2/c03-s02-epsgreedy">Epsilon-greedy: a simple balance</a></h2>
+<p>The update is only a running average written so that old rewards need not be stored: after five pulls with three payouts the average is \(3/5 = 0.6\), and the formula gives the same number. The strategy is called epsilon-greedy. With \(\varepsilon = 0.1\) and four machines, the best-looking machine is chosen with probability \(1 - 0.1 + 0.1/4 = 0.925\), and each of the others with probability \(0.025\).</p>
+<h2><a href="../#lecture-3-2/c03-s02-hybrid">Real systems combine them</a></h2>
+<p>Real systems often combine the three. An online store may cluster its customers (unsupervised), predict for each cluster what a customer will buy (supervised), and tune which offer to show by observing which ones get clicks (reinforcement). The kind of learning is a property of each subproblem, not of the product.</p>
+<h2>Take-aways</h2>
+<ul><li>Supervised: examples with correct outputs. A number out is regression, a category out is classification.</li><li>Unsupervised: inputs only. Clustering, dimensionality reduction and anomaly detection find structure without an answer key.</li><li>Self-supervised: labels cut out of the data themselves. This is how language models are trained.</li><li>Reinforcement: an agent acts and gets rewards. It must balance exploring and exploiting.</li><li><b>Next section:</b> the pipeline that takes a supervised problem from raw data to a deployed model.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-3-2/c03-s02-tree">Three kinds of machine learning: the overview</a></li><li><a href="../#lecture-3-2/c03-s02-suppics">Learning from labeled pictures</a></li><li><a href="../#lecture-3-2/c03-s02-labeled">Labeled data: features in, a label out</a></li><li><a href="../#lecture-3-2/c03-s02-house">Example: predicting a house price</a></li><li><a href="../#lecture-3-2/c03-s02-regclass">Regression and classification</a></li><li><a href="../#lecture-3-2/c03-s02-unsup">Unsupervised learning: structure without answers</a></li><li><a href="../#lecture-3-2/c03-s02-cluster">Clustering: customer segments</a></li><li><a href="../#lecture-3-2/c03-s02-dimred3">Fewer dimensions: three numbers, two, one</a></li><li><a href="../#lecture-3-2/c03-s02-fences">Two ways to say &quot;far from normal&quot;</a></li><li><a href="../#lecture-3-2/c03-s02-rlloop">The loop, step by step</a></li><li><a href="../#lecture-3-2/c03-s02-rlex">Robots, games and schedulers</a></li><li><a href="../#lecture-3-2/c03-s02-bandit">Simulation: four slot machines</a></li><li><a href="../#lecture-3-2/c03-s02-rlhard">Why reinforcement learning is hard</a></li><li><a href="../#lecture-3-2/c03-s02-guide">Which kind of learning fits my problem?</a></li><li><a href="../#lecture-3-2/c03-s02-flow">Which kind? Ask in this order</a></li><li><a href="../#lecture-3-2/c03-s02-mindmap">Machine learning, mapped to applications</a></li><li><a href="../#lecture-3-2/c03-s02-sort">Game: sort the tasks</a></li></ul>
+<p class="near"><a href="what-is-ml.html" rel="prev">← What is machine learning?</a><a href="pipeline.html" rel="next">The machine learning pipeline →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

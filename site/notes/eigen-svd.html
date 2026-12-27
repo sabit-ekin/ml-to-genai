@@ -1,0 +1,57 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Eigenvalues, eigenvectors and the SVD · ML to Gen AI course notes</title>
+<meta name="description" content="A matrix usually turns and stretches a vector at once. Along a few special directions it only stretches.">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/eigen-svd.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Eigenvalues, eigenvectors and the SVD">
+<meta property="og:description" content="A matrix usually turns and stretches a vector at once. Along a few special directions it only stretches.">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/eigen-svd.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Eigenvalues, eigenvectors and the SVD", "description": "A matrix usually turns and stretches a vector at once. Along a few special directions it only stretches.", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/eigen-svd.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Eigenvalues, eigenvectors and the SVD", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/eigen-svd.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 2: Math refreshers: linear algebra, calculus and probability · Section 2.2</p>
+<h1>Eigenvalues, eigenvectors and the SVD</h1>
+<p>A matrix usually turns and stretches a vector at once. Along a few special directions it only stretches. Those directions and stretch factors show where data is spread out, how curved a loss is, and how far a matrix can be compressed.</p>
+<p><a class="go" href="../#lecture-2-2">Open the interactive notes</a><a class="go b" href="../#lecture-2-2-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>say what eigenvectors and eigenvalues are, and why symmetric matrices are the easy case,</li><li>read the singular value decomposition (SVD) as rotate, stretch, rotate,</li><li>approximate a matrix with its largest singular values.</li></ul>
+<h2><a href="../#lecture-2-2/c02-s02-idea">Directions a matrix only stretches</a></h2>
+<p>Take \(A = \begin{bmatrix}2&amp;1\\1&amp;2\end{bmatrix}\). Then \(A\begin{bmatrix}1\\1\end{bmatrix} = \begin{bmatrix}3\\3\end{bmatrix}\): same direction, three times as long, so \(\lambda = 3\).</p>
+<h2><a href="../#lecture-2-2/c02-s02-find">Finding eigenvalues</a></h2>
+<p>Where the two facts come from: \(A\mathbf{v} = \lambda\mathbf{v}\) means \((A - \lambda I)\mathbf{v} = \mathbf{0}\) for a nonzero \(\mathbf{v}\), so \(A - \lambda I\) must be singular: \(\det(A - \lambda I) = 0\). For a 2 × 2 matrix this is the quadratic \(\lambda^2 - (a + d)\lambda + (ad - bc) = 0\). Its two roots add up to the trace and multiply to the determinant. The same two facts hold for any size: the eigenvalues add up to the trace and multiply to the determinant.</p>
+<h2><a href="../#lecture-2-2/c02-s02-lowrank">Low-rank approximation</a></h2>
+<p>Two pieces already bring the relative error down to about 15%, because the two blobs are simple shapes. The diagonal edge is what the remaining pieces struggle with: sharp features that are not aligned with rows or columns need many terms.</p>
+<h2>Take-aways</h2>
+<ul><li>An eigenvector keeps its direction: \(A\mathbf{v} = \lambda\mathbf{v}\). The eigenvalue is the stretch factor.</li><li>Symmetric matrices have real eigenvalues and perpendicular eigenvectors: \(A = Q\Lambda Q^\top\).</li><li>Every matrix is rotate, stretch, rotate: \(A = U\Sigma V^\top\).</li><li>Keeping the largest singular values gives the best low-rank approximation.</li><li>Largest eigenvalue: learning-rate limit. Ratio of largest to smallest: how hard the problem is to optimize.</li><li><b>Next section:</b> derivatives, gradients and the chain rule.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-2-2/c02-s02-sim1">Hunt for the eigenvectors</a></li><li><a href="../#lecture-2-2/c02-s02-sym">Symmetric matrices are the easy case</a></li><li><a href="../#lecture-2-2/c02-s02-svd">The SVD: rotate, stretch, rotate</a></li><li><a href="../#lecture-2-2/c02-s02-sim2">Watch the three steps</a></li><li><a href="../#lecture-2-2/c02-s02-sim3">An image, one piece at a time</a></li><li><a href="../#lecture-2-2/c02-s02-later">Where you will meet these again</a></li></ul>
+<p class="near"><a href="vectors-matrices.html" rel="prev">← Vectors and matrices</a><a href="calculus.html" rel="next">Derivatives, gradients and the chain rule →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

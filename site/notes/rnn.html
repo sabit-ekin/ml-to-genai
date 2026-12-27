@@ -1,0 +1,65 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recurrent networks: RNNs, LSTMs and GRUs · ML to Gen AI course notes</title>
+<meta name="description" content="A convolutional network shares weights across space. A recurrent network shares them across time: it reads a sequence one item at a time and carries a…">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/rnn.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Recurrent networks: RNNs, LSTMs and GRUs">
+<meta property="og:description" content="A convolutional network shares weights across space. A recurrent network shares them across time: it reads a sequence one item at a time and carries a…">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/rnn.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Recurrent networks: RNNs, LSTMs and GRUs", "description": "A convolutional network shares weights across space. A recurrent network shares them across time: it reads a sequence one item at a time and carries a…", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/rnn.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Recurrent networks: RNNs, LSTMs and GRUs", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/rnn.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 9: Deep learning architectures · Section 9.2</p>
+<h1>Recurrent networks: RNNs, LSTMs and GRUs</h1>
+<p>A convolutional network shares weights across space. A recurrent network shares them across time: it reads a sequence one item at a time and carries a memory, the hidden state, from step to step. This section builds the basic recurrent network, shows why it forgets, and explains the gated cells that fix that.</p>
+<p><a class="go" href="../#lecture-9-2">Open the interactive notes</a><a class="go b" href="../#lecture-9-2-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>write the recurrence of a recurrent neural network (RNN) with every shape, and unroll it through time,</li><li>explain why gradients vanish or explode over long sequences,</li><li>read the long short-term memory (LSTM) equations gate by gate, and say how a gated recurrent unit (GRU) differs,</li><li>name the limits of recurrent networks that led to attention.</li></ul>
+<h2><a href="../#lecture-9-2/c09-s02-seq">Sequence data: order matters</a></h2>
+<p>Up to now every example was a fixed-size vector, and the order of the examples did not matter. Many engineering datasets are not like that. A sensor produces a reading every millisecond. A sentence is a string of words. In both cases what an item means depends on what came before it, and the amount of data per example varies: one recording lasts two seconds, the next lasts ten.</p>
+<h2><a href="../#lecture-9-2/c09-s02-rec">The recurrence</a></h2>
+<p>A recurrent neural network (RNN) is a dense layer of Chapter 6 with one change: its input at step \(t\) is the current item \(\mathbf{x}_t\) <b>and</b> its own output from the previous step. Compare with the layer of 6.2, \(\mathbf{z} = W\mathbf{a} + \mathbf{b}\), \(\mathbf{a} = f(\mathbf{z})\). Here the role of \(\mathbf{a}\) is played by two vectors, \(\mathbf{h}_{t-1}\) and \(\mathbf{x}_t\), each with its own weight matrix. The subscript \(t\) is a time index. There is one layer, used \(T\) times.</p>
+<h2><a href="../#lecture-9-2/c09-s02-bptt">Backpropagation through time</a></h2>
+<p>Training an RNN needs no new algorithm. The unrolled network is a feedforward network, so the chain rule applies. The loss is computed from the outputs, and the gradient flows backward through the output layer and then leftward along the chain of hidden states. Two things are specific to recurrent networks. Because the weights are shared, the gradient for \(W_h\) is the sum of the gradients it would get in each of its \(T\) copies. And the depth of the unrolled network is the length of the sequence, which can be hundreds or thousands of steps.</p>
+<h2><a href="../#lecture-9-2/c09-s02-lstm">The LSTM cell</a></h2>
+<p>The LSTM (long short-term memory) cell adds a second state vector next to the hidden state: the cell state \(\mathbf{c}_t\). The cell state is the long-term memory. It is never pushed through a weight matrix and a squashing function the way \(\mathbf{h}_t\) is in a plain RNN. It is only scaled, entry by entry, and added to. Three gates control this. A gate is a vector of numbers between 0 and 1, produced by a sigmoid layer, that multiplies another vector entry by entry (the symbol \(\odot\)): 1 lets the entry through, 0 blocks it.</p>
+<h2><a href="../#lecture-9-2/c09-s02-gru">The GRU: a lighter gated cell</a></h2>
+<p>The GRU (gated recurrent unit) keeps the key idea of the LSTM, an additive update controlled by a gate, and drops the rest. Its last equation is a weighted average of the old state and a candidate. Where the update gate \(\mathbf{z}_t\) is near 1, the old state is copied forward unchanged, which is what protects information and gradients over many steps. Where it is near 0, the entry is replaced by the candidate. The amounts kept and written always add to 1, so the GRU cannot keep everything and add to it at the same time, as an LSTM with \(f = 1\) and \(i = 1\) can. The reset gate \(\mathbf{r}_t\) decides how much of the old state is used when forming the candidate; with \(\mathbf{r}_t = 0\) the candidate depends on the current input only. Here \(\mathbf{z}_t\) is the update gate, not the pre-activation of the plain RNN: the letter is traditional.</p>
+<h2><a href="../#lecture-9-2/c09-s02-deep">Bidirectional and stacked RNNs</a></h2>
+<p>A plain RNN at step \(t\) has seen only \(\mathbf{x}_1, \dots, \mathbf{x}_t\). For many labeling tasks the right answer also depends on what comes after: the meaning of a word often becomes clear only at the end of the sentence, and a fault in a recorded signal is easier to mark when you can see how the signal continues. A bidirectional layer runs a second, independent RNN over the reversed sequence and joins the two hidden states at every step. It cannot be used where the future is not available yet, such as forecasting or control.</p>
+<h2><a href="../#lecture-9-2/c09-s02-limits">Limits of recurrent networks, and what came next</a></h2>
+<p>The LSTM made recurrent networks practical, and until the transformer arrived they were the standard tool for speech, text and time series. Three limits remained. First, the recurrence is inherently serial. A convolution over an image computes all positions at once, but an RNN must finish step \(t - 1\) before it can start step \(t\), which wastes the parallel hardware that deep learning depends on (6.2) and makes training on long sequences slow.</p>
+<h2>Take-aways</h2>
+<ul><li>RNN: one layer applied at every time step, \(\mathbf{h}_t = f(W_h \mathbf{h}_{t-1} + W_x \mathbf{x}_t + \mathbf{b})\). The hidden state is its memory.</li><li>Unrolled, it is a deep network with shared weights, so gradients vanish or explode over long sequences.</li><li>LSTM: \(\mathbf{c}_t = \mathbf{f}_t \odot \mathbf{c}_{t-1} + \mathbf{i}_t \odot \mathbf{g}_t\). A forget gate near 1 keeps the memory and the gradient.</li><li>GRU: the same idea with two gates and fewer parameters.</li><li>RNNs are serial and struggle with very long ranges. Attention (Chapter 11) addresses both.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-9-2/c09-s02-unroll">Unrolling through time</a></li><li><a href="../#lecture-9-2/c09-s02-tasks">Kinds of sequence tasks</a></li><li><a href="../#lecture-9-2/c09-s02-memory">How long does a vanilla RNN remember?</a></li><li><a href="../#lecture-9-2/c09-s02-sensor">Worked example: a sensor that is too fast</a></li><li><a href="../#lecture-9-2/c09-s02-lstmsim">Inside an LSTM cell</a></li></ul>
+<p class="near"><a href="cnn.html" rel="prev">← Convolutional neural networks</a><a href="gnn.html" rel="next">Graph neural networks →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

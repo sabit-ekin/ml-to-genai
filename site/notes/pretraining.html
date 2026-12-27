@@ -1,0 +1,75 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pretraining: next-token prediction at scale · ML to Gen AI course notes</title>
+<meta name="description" content="A large language model (LLM) learns almost everything it knows in one long phase called pretraining: it reads trillions of tokens and, at every position…">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/pretraining.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Pretraining: next-token prediction at scale">
+<meta property="og:description" content="A large language model (LLM) learns almost everything it knows in one long phase called pretraining: it reads trillions of tokens and, at every position…">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/pretraining.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Pretraining: next-token prediction at scale", "description": "A large language model (LLM) learns almost everything it knows in one long phase called pretraining: it reads trillions of tokens and, at every position…", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/pretraining.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Pretraining: next-token prediction at scale", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/pretraining.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 11: Transformers and large language models · Section 11.7</p>
+<h1>Pretraining: next-token prediction at scale</h1>
+<p>A large language model (LLM) learns almost everything it knows in one long phase called pretraining: it reads trillions of tokens and, at every position, tries to predict the next one. This section defines that objective and its loss, shows how to read the loss as surprise and as perplexity, and then follows the three things that make pretraining large: the data, the compute and the scaling laws that say how to split a budget between them.</p>
+<p><a class="go" href="../#lecture-11-7">Open the interactive notes</a><a class="go b" href="../#lecture-11-7-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>write the pretraining objective with the chain rule and compute the loss and perplexity of a short text by hand,</li><li>explain why a model that has learned nothing has loss \(\ln V\), and what limits how low the loss can go,</li><li>estimate training compute with \(C \approx 6ND\) and check it against published numbers,</li><li>use a scaling law to split a compute budget between model size and data, and explain why recent models train past that split.</li></ul>
+<h2><a href="../#lecture-11-7/c11-s07-free">Labels for free</a></h2>
+<p>Every position of every text is a training example, and its label is the next token. No one has to label anything.</p>
+<h2><a href="../#lecture-11-7/c11-s07-chain">One objective: the chain rule</a></h2>
+<p>A model that predicts the next token well gives every text a probability. Training makes real text probable.</p>
+<h2><a href="../#lecture-11-7/c11-s07-lmhead">From the last vector to probabilities</a></h2>
+<p>After the last block, every position \(t\) has a vector \({h_t}\) of length \(d\). The language-model head \({W_o}\), a \(d \times {V}\) matrix, turns it into \(V\) logits \({z_t}\), and the softmax turns the logits into a distribution over the whole vocabulary. In the small GPT-2 (generative pre-trained transformer 2), \(d = 768\) and \(V = 50{,}257\), so the head has \(768 \cdot 50{,}257 = 38{,}597{,}376\) weights. GPT-2 does not store them twice: its head reuses the embedding matrix of 11.1 (weight tying), so the same row that turns a token into a vector also scores that token as the next one.</p>
+<h2><a href="../#lecture-11-7/c11-s07-clean">Cleaning the web</a></h2>
+<p>FineWeb (Penedo et al., 2024) is an open English web dataset of 15 trillion tokens built from 96 snapshots of Common Crawl, and its paper describes every step. The text is extracted from the raw HTML; pages from blocked URLs and pages that are not English are dropped; heuristic filters remove pages with too little real text or too much repetition; near-duplicate pages are found and removed (with MinHash, a fast way to estimate the overlap of two documents); further filters remove more low-quality text; and email and IP addresses are anonymized. Each choice was tested by training small models on the result and comparing their scores. The same paper shows that the data matters as much as the model: different filters on the same crawl give clearly different models.</p>
+<h2><a href="../#lecture-11-7/c11-s07-tokens">How much text</a></h2>
+<p>From GPT-3 (generative pre-trained transformer 3, 2020) to Llama 3 (2024), the training text grew 52 times.</p>
+<h2><a href="../#lecture-11-7/c11-s07-laws">Scaling laws</a></h2>
+<p>Kaplan et al. (2020) trained many language models of different sizes and found that, when nothing else limits it, the test loss follows a power law in each of three quantities: \(L(N) = (N_c/N)^{0.076}\) with \(N_c = 8.8 \cdot 10^{13}\) parameters (not counting embeddings), \(L(D) = (D_c/D)^{0.095}\) with \(D_c = 5.4 \cdot 10^{13}\) tokens, and \(L(C) = (C_c/C)^{0.050}\) with \(C_c = 3.1 \cdot 10^{8}\) PF-days. A PF-day is \(10^{15}\) floating-point operations per second for one day, \(10^{15} \times 86{,}400 = 8.64 \cdot 10^{19}\) operations. Each law holds when the other two quantities are not the bottleneck: the data law for a model large enough, the compute law for the best model size at each budget.</p>
+<h2><a href="../#lecture-11-7/c11-s07-chin">Chinchilla: a smaller model on more data</a></h2>
+<p>For a compute-optimal model, double the data whenever you double the parameters: about 20 tokens per parameter.</p>
+<h2><a href="../#lecture-11-7/c11-s07-over">Training past the optimum</a></h2>
+<p>Training happens once; using the model happens billions of times. A smaller model is cheaper to run.</p>
+<h2><a href="../#lecture-11-7/c11-s07-moe">Mixture of experts: many parameters, few per token</a></h2>
+<p>In a mixture of experts (MoE), the feed-forward network of a block (11.5) is replaced by several feed-forward networks, the experts, and a small router that picks a few of them for each token. Mixtral 8x7B has eight experts per block and uses two for each token: 47 billion parameters in all, 13 billion active per token (Jiang et al., 2024). DeepSeek-V3 goes much further: 671 billion parameters, of which 37 billion, 5.5 %, are active for each token (DeepSeek-AI, 2024). Its training compute follows the active parameters: \(6 \cdot 37 \cdot 10^9 \cdot 14.8 \cdot 10^{12} = 3.29 \cdot 10^{24}\) FLOPs, 18 times less than a dense model of 671 billion parameters would need on the same tokens. The price is memory, since all experts must be stored, and the engineering needed to keep the experts evenly loaded.</p>
+<h2><a href="../#lecture-11-7/c11-s07-recipe">Training in practice: the Llama 3 405B recipe</a></h2>
+<p>The Llama 3 paper (Section 3.4.1) gives the recipe in full. The optimizer is AdamW (Adam with weight decay, Chapter 7). The learning rate rises linearly over 8,000 steps to \(8 \cdot 10^{-5}\), which avoids the large, unstable first updates of a fresh model, then follows a cosine down to \(8 \cdot 10^{-7}\) over 1.2 million steps. The batch starts at 4 million tokens, doubles to 8 million after 252 million tokens and to 16 million after 2.87 trillion, as training becomes more stable. Training ran on up to 16,384 H100 GPUs in 16-bit floating point (BF16). Over the final 40 million tokens the learning rate is lowered linearly to zero while the data mix favors very high-quality sources. The paper reports that this recipe was very stable, with few loss spikes and no need to step in and restart training, which at this scale would cost days of compute on thousands of GPUs.</p>
+<h2><a href="../#lecture-11-7/c11-s07-emerge">Emergent abilities?</a></h2>
+<p>Wei et al. call an ability emergent "if it is not present in smaller models but is present in larger models", and showed tasks whose accuracy stays near chance and then rises sharply past some scale. Schaeffer, Miranda and Koyejo argue that many of these jumps come from the metric: exact-match accuracy gives no credit until every token of an answer is right, so a smooth improvement in per-token probability looks like a sudden jump. Both can be true. The loss of this section improves smoothly and predictably; some capabilities that matter to users still arrive at scales that are hard to predict in advance.</p>
+<h2><a href="../#lecture-11-7/c11-s07-base">What a base model does</a></h2>
+<p>The transcript is an illustration of a typical behavior, not the output of a particular model. Pretraining teaches a model which text is likely, and on the web a question is often followed by more questions. The knowledge is there (a base model will happily complete "The capital of France is"), but answering a question, following an instruction, refusing a harmful request or holding a conversation are not what "most likely next token on the web" asks for. Turning a base model into an assistant is the job of fine-tuning and alignment, Section 11.8, and choosing how to pick each token from the model's distribution is Section 11.9.</p>
+<h2>Take-aways</h2>
+<ul><li>Pretraining predicts the next token at every position: self-supervised, with labels from the text itself.</li><li>The loss is the mean surprisal \(-\ln p\); perplexity \(e^{\mathcal{L}}\) is the effective number of choices. Untrained: \(\ln V\).</li><li>No model goes below the entropy of the text; more context lowers the loss toward it.</li><li>Compute is about \(6ND\); the loss falls as a power law in \(N\), \(D\) and \(C\).</li><li>Compute-optimal is about 20 tokens per parameter; models meant for wide use train much longer.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-11-7/c11-s07-loss">The loss is surprise</a></li><li><a href="../#lecture-11-7/c11-s07-surp">Simulation: surprise, token by token</a></li><li><a href="../#lecture-11-7/c11-s07-lossex">Worked example: the loss of a sentence</a></li><li><a href="../#lecture-11-7/c11-s07-ppl">Perplexity: the loss as a number of choices</a></li><li><a href="../#lecture-11-7/c11-s07-pred">Predict: the loss before training</a></li><li><a href="../#lecture-11-7/c11-s07-train">Simulation: train a tiny language model</a></li><li><a href="../#lecture-11-7/c11-s07-data">What the text is</a></li><li><a href="../#lecture-11-7/c11-s07-compute">Counting compute: \(C \approx 6ND\)</a></li><li><a href="../#lecture-11-7/c11-s07-computeex">Worked example: the compute of GPT-3 and Llama 3</a></li><li><a href="../#lecture-11-7/c11-s07-scalesim">Simulation: spend a compute budget</a></li><li><a href="../#lecture-11-7/c11-s07-tools">Build one, read the data</a></li></ul>
+<p class="near"><a href="encoder-decoder.html" rel="prev">← Encoder, decoder and encoder–decoder models</a><a href="fine-tuning.html" rel="next">Fine-tuning, instruction tuning and alignment →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

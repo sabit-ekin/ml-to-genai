@@ -1,0 +1,65 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Generative adversarial networks · ML to Gen AI course notes</title>
+<meta name="description" content="A generative adversarial network (GAN) learns to make data without ever writing down a probability.">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/gans.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Generative adversarial networks">
+<meta property="og:description" content="A generative adversarial network (GAN) learns to make data without ever writing down a probability.">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/gans.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Generative adversarial networks", "description": "A generative adversarial network (GAN) learns to make data without ever writing down a probability.", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/gans.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Generative adversarial networks", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/gans.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 12: Generative models: VAEs, GANs and diffusion · Section 12.3</p>
+<h1>Generative adversarial networks</h1>
+<p>A generative adversarial network (GAN) learns to make data without ever writing down a probability. Two networks play a game: a generator makes fakes from random noise, and a discriminator tries to tell the fakes from real data. Each one's progress is the other's training signal, and when the game is won the fakes are as good as the real thing.</p>
+<p><a class="go" href="../#lecture-12-3">Open the interactive notes</a><a class="go b" href="../#lecture-12-3-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>write the GAN objective and say what each network wants from it,</li><li>derive the best discriminator and show that the game minimizes the Jensen–Shannon (JS) divergence,</li><li>train a GAN step by step and explain why the non-saturating loss is used,</li><li>recognize mode collapse, vanishing gradients and oscillation, and name a fix for each,</li><li>place DCGAN, conditional GANs, pix2pix, CycleGAN, StyleGAN and the Wasserstein GAN, and say where GANs are still used.</li></ul>
+<h2><a href="../#lecture-12-3/c12-s03-pipeline">Two networks, one game</a></h2>
+<p>Follow the two paths. A real image from the training set goes into the discriminator, which should output a number near 1. A random vector \(\mathbf{z}\), typically 100 standard Gaussian numbers, goes into the generator, which outputs an image of the same size as the real ones; this fake also goes into the discriminator, which should output a number near 0. The discriminator is trained on both, exactly like the logistic regression of Section 4.3 with binary cross-entropy, where the label is "real" (1) or "fake" (0).</p>
+<h2><a href="../#lecture-12-3/c12-s03-dstarfig">The best discriminator, drawn</a></h2>
+<p>The slope of \(D^*\) points from the fakes toward the data: that slope is the generator's training signal.</p>
+<h2><a href="../#lecture-12-3/c12-s03-loop">Training: take turns</a></h2>
+<p>The algorithm of the original paper, in words. Repeat: (1) take a minibatch of \(m\) real examples and (2) \(m\) noise vectors; (3) update the discriminator by one step of gradient ascent on \(V\), the average of \(\log D(\mathbf{x}_i) + \log(1 - D(G(\mathbf{z}_i)))\); possibly repeat steps 1 to 3 \(k\) times; then (4) draw fresh noise and (5) update the generator by one step that makes its fakes more convincing. The paper used \(k = 1\), the cheapest choice, and most GANs since do the same. Both updates are ordinary minibatch stochastic gradient steps (Section 7.2), usually with Adam (Section 7.6).</p>
+<h2><a href="../#lecture-12-3/c12-s03-nonsat">A practical fix: the non-saturating loss</a></h2>
+<p>The minimax loss for the generator, \(\log(1 - D(G(\mathbf{z})))\), has a practical problem. At the start, the generator's samples are terrible and the discriminator rejects them with confidence: \(D(G(\mathbf{z}))\) is close to 0. In that region \(\log(1 - D)\) barely changes (the curve saturates), so the generator gets almost no gradient exactly when it needs one most. The original paper's fix: let the generator maximize \(\log D(G(\mathbf{z}))\) instead, that is, minimize the non-saturating loss \(-\log D(G(\mathbf{z}))\). Both losses have the same goal (make D say "real"), but \(-\log D\) is steepest exactly where \(D\) is near 0.</p>
+<h2><a href="../#lecture-12-3/c12-s03-wgan">The Wasserstein GAN: measure the distance to move</a></h2>
+<p>Wasserstein GAN (WGAN): a critic gives scores, not probabilities, and must be smooth (1-Lipschitz).</p>
+<h2><a href="../#lecture-12-3/c12-s03-dcgan">DCGAN: convolutional GANs that train</a></h2>
+<p>Recipe: strided convolutions, batch normalization, no fully connected hidden layers, ReLU in G, leaky ReLU in D.</p>
+<h2><a href="../#lecture-12-3/c12-s03-stylegan">StyleGAN: control by style</a></h2>
+<p>StyleGAN (Karras, Laine and Aila, 2019) produced 1024 × 1024 faces that most people could not tell from photos. It changes where the noise enters. A mapping network of eight fully connected layers turns \(\mathbf{z}\) into an intermediate style vector \({\mathbf{w}}\) (both have 512 numbers). The synthesis network starts from a learned constant 4 × 4 block, not from \(\mathbf{z}\), and doubles the resolution eight times, up to 1024 × 1024. At each layer, \(\mathbf{w}\) sets the scale and shift of every channel through adaptive instance normalization (AdaIN). Small random noise images are added at each layer for details that should vary freely, such as the exact placement of hairs and freckles.</p>
+<h2>Take-aways</h2>
+<ul><li>A GAN trains a generator against a discriminator: \(\min_G \max_D V(D, G)\). No density is ever written down.</li><li>The best discriminator is \(D^* = p_{\text{data}}/(p_{\text{data}} + p_g)\); against it, the generator minimizes the Jensen–Shannon divergence, and at the end \(D^* = \tfrac12\).</li><li>Training alternates small steps; the generator uses the non-saturating loss \(-\log D(G(\mathbf{z}))\).</li><li>Mode collapse, oscillation and vanishing gradients are the failure modes; Wasserstein losses, packing and careful architectures (DCGAN, StyleGAN) are the fixes.</li><li>Today GANs give one-step generation, super-resolution and the adversarial loss inside other models.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-12-3/c12-s03-game">A counterfeiter and a detective</a></li><li><a href="../#lecture-12-3/c12-s03-minimax">The minimax objective</a></li><li><a href="../#lecture-12-3/c12-s03-dstar">The best discriminator</a></li><li><a href="../#lecture-12-3/c12-s03-js">What the game minimizes: the Jensen–Shannon divergence</a></li><li><a href="../#lecture-12-3/c12-s03-ganpred">Predict: the end of the game</a></li><li><a href="../#lecture-12-3/c12-s03-gansim">A GAN in one dimension</a></li><li><a href="../#lecture-12-3/c12-s03-ganfig">The same four stages in the original paper</a></li><li><a href="../#lecture-12-3/c12-s03-failures">Why GANs are hard to train</a></li><li><a href="../#lecture-12-3/c12-s03-ringsim">Mode collapse on a ring of eight clusters</a></li><li><a href="../#lecture-12-3/c12-s03-cgan">Conditional GANs: ask for what you want</a></li><li><a href="../#lecture-12-3/c12-s03-img2img">Image to image: pix2pix and CycleGAN</a></li><li><a href="../#lecture-12-3/c12-s03-today">Where GANs are used today</a></li></ul>
+<p class="near"><a href="autoencoders-vae.html" rel="prev">← Autoencoders and variational autoencoders</a><a href="diffusion.html" rel="next">Diffusion models →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

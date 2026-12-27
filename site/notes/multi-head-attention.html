@@ -1,0 +1,73 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Multi-head attention · ML to Gen AI course notes</title>
+<meta name="description" content="In 11.2 one attention layer let the word &quot;it&quot; find &quot;animal&quot;. But a word has more than one question to ask of its sentence: what it refers to, which words…">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/multi-head-attention.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Multi-head attention">
+<meta property="og:description" content="In 11.2 one attention layer let the word &quot;it&quot; find &quot;animal&quot;. But a word has more than one question to ask of its sentence: what it refers to, which words…">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/multi-head-attention.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Multi-head attention", "description": "In 11.2 one attention layer let the word \"it\" find \"animal\". But a word has more than one question to ask of its sentence: what it refers to, which words…", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/multi-head-attention.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Multi-head attention", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/multi-head-attention.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 11: Transformers and large language models · Section 11.3</p>
+<h1>Multi-head attention</h1>
+<p>In 11.2 one attention layer let the word "it" find "animal". But a word has more than one question to ask of its sentence: what it refers to, which words stand next to it, which verb goes with it. The fix is multi-head attention: it runs several small attention layers side by side, each called an attention head, so that each head can answer a different question, and then combines their answers.</p>
+<p><a class="go" href="../#lecture-11-3">Open the interactive notes</a><a class="go b" href="../#lecture-11-3-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>explain why one head blends what it finds and why several heads keep the answers apart,</li><li>compute multi-head attention: split into heads, attend in each, concatenate, multiply by \(W_O\),</li><li>give the shape of every matrix and show that the parameter count does not depend on the number of heads,</li><li>describe what heads in trained models do, and why large models share keys and values between heads.</li></ul>
+<h2><a href="../#lecture-11-3/c11-s03-need">One word, several questions</a></h2>
+<p>"It" needs three answers: what it refers to (<b>animal</b>), the word before (<b>because</b>), the word after (<b>was</b>).</p>
+<h2><a href="../#lecture-11-3/c11-s03-blur">One head blends what it finds</a></h2>
+<p>Try to make one head do the work of heads 1 and 2. Its query for "it" must ask for "an animate noun" and for "the previous position" at once, so we place the two queries side by side, and the two keys side by side (\(d_k = 2 + 11 = 13\)). The score of "it" on a word is then the sum of the two old scores: 4.5 for "animal" (from head 1) and 15 for "because" (from head 2). After dividing by \(\sqrt{13}\) and taking the softmax, "because" gets 0.84 and "animal" only 0.05. The referent is lost.</p>
+<h2><a href="../#lecture-11-3/c11-s03-idea">Several heads side by side</a></h2>
+<p>A multi-head layer with input \({X}\) (\({T}\) tokens, each a vector of length \({d}\)) and \({h}\) heads holds \(h\) separate sets of matrices \({W_Q^{(r)}}\), \({W_K^{(r)}}\), \({W_V^{(r)}}\), one for each head \({r} = 1, \dots, h\). Head \(r\) computes ordinary scaled dot-product attention, exactly as in 11.2, with its own queries, keys and values. All heads run at the same time on the same input; none of them waits for another. Their outputs are placed side by side (concatenated) and multiplied by one more learned matrix, \(W_O\). Because the heads start from different random matrices and get different gradients, they learn different patterns.</p>
+<h2><a href="../#lecture-11-3/c11-s03-split">Split \(d\) into \(h\) slices</a></h2>
+<p>In practice one big \(d \times d\) matrix makes all the queries; head \(r\) uses its own block of \({d_k} = d/h\) columns.</p>
+<h2><a href="../#lecture-11-3/c11-s03-concat">Concatenate, then mix with \(W_O\)</a></h2>
+<p>After concatenation, each token's row holds the answers of all heads in separate slots: the first \(d_k\) numbers come from head 1, the next \(d_k\) from head 2, and so on. Without \(W_O\), each slot would stay in its place forever. The output projection \({W_O}\) (\(d \times d\)) lets every output number combine information from every head, for example "the referent is animate" and "the next word is a verb". It also returns the result to width \(d\), the width of the input, which is what lets the next layer (and the residual connection of 11.5) treat it like any other token vector.</p>
+<h2><a href="../#lecture-11-3/c11-s03-formula">Multi-head attention in two lines</a></h2>
+<p>Attention is the function of 11.2, \(\operatorname{Attention}(Q, K, V) = \operatorname{softmax}(QK^\top/\sqrt{d_k})\,V\), so each head scales its scores by the square root of its own \(d_k\). These are the equations of multi-head attention (MHA) from Section 3.2.2 of Vaswani et al. (2017), in a slightly different notation. The layer's input and output have the same shape, \(T \times d\): multi-head attention changes what each token's vector contains, not how many tokens there are or how long their vectors are.</p>
+<h2><a href="../#lecture-11-3/c11-s03-induction">Two heads that copy: induction heads</a></h2>
+<p>Two heads in two layers work together: one marks what came after each word, the next finds it and copies.</p>
+<h2><a href="../#lecture-11-3/c11-s03-params">More heads, same parameters</a></h2>
+<p>Count the entries. Head \(r\) has three matrices of size \(d \times d_k\), and \(h\) heads have \(3hd\,d_k = 3d^2\) entries when \(d_k = d/h\); \(W_O\) adds \(d^2\). That makes \(4d^2 = 4 \times 768^2 = 2{,}359{,}296\) weights for any \(h\), plus \(4d = 3{,}072\) biases if the layer has them (PyTorch's layer does, for 2,362,368 in total). This holds only because \(d_k\) shrinks as \(h\) grows; heads of a fixed size would add parameters.</p>
+<h2><a href="../#lecture-11-3/c11-s03-models">Heads in real models</a></h2>
+<p>Attention holds about a quarter to a third of the parameters; the rest is mostly the feed-forward layers of 11.5.</p>
+<h2><a href="../#lecture-11-3/c11-s03-kv">Sharing keys and values between heads</a></h2>
+<p>When a model writes text, it produces one token at a time. To avoid recomputing the keys and values of all earlier tokens at every step, it stores them: the key-value cache (11.10). With ordinary multi-head attention the cache holds one key vector and one value vector per head, per layer, per token, and for long texts it fills the memory of the accelerator. In multi-query attention all the query heads are kept, but they share a single key head and a single value head. In between sits grouped-query attention: the query heads are split into groups, and each group shares one key and one value head. Each head still has its own attention pattern, because its queries are its own.</p>
+<h2><a href="../#lecture-11-3/c11-s03-kvcost">What sharing saves</a></h2>
+<p>Per token the cache holds a key and a value (2) for every layer (80) and every key-value head, each with 128 numbers of 2 bytes: \(2 \times 80 \times 64 \times 128 \times 2 = 2{,}621{,}440\) bytes with 64 key-value heads, 327,680 bytes with 8 and 40,960 bytes with 1. For a text of 4,096 tokens that is 10.74 GB, 1.34 GB and 0.17 GB, for every text being generated at the same time. Multi-query attention saves the most but can lose some quality; grouped-query attention keeps quality close to full multi-head attention at a fraction of the memory (Ainslie et al., 2023), and many recent open models use it, among them the larger Llama 2 models.</p>
+<h2>Take-aways</h2>
+<ul><li>One head makes one weighted average: different questions compete, or get blended.</li><li>Multi-head attention runs \(h\) heads side by side, each with its own \(W_Q, W_K, W_V\).</li><li>Split \(d\) into \(h\) slices of \(d_k = d/h\), attend in each, concatenate, multiply by \(W_O\).</li><li>Same parameters (\(4d^2\)) and same score work for any \(h\); trained heads specialize.</li><li>Large models share keys and values between heads to shrink the key-value cache.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-11-3/c11-s03-rel">Many kinds of relations</a></li><li><a href="../#lecture-11-3/c11-s03-example">Worked example: two heads by hand</a></li><li><a href="../#lecture-11-3/c11-s03-pred">Predict: which heads change?</a></li><li><a href="../#lecture-11-3/c11-s03-mhasim">Simulation: three heads, three questions</a></li><li><a href="../#lecture-11-3/c11-s03-real">What trained heads do</a></li><li><a href="../#lecture-11-3/c11-s03-splitsim">Simulation: more heads, same layer</a></li></ul>
+<p class="near"><a href="self-attention.html" rel="prev">← Self-attention: queries, keys and values</a><a href="positional-encoding.html" rel="next">Positional encoding →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

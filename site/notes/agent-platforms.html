@@ -1,0 +1,61 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Building AI agents: platforms and frameworks · ML to Gen AI course notes</title>
+<meta name="description" content="An artificial intelligence (AI) agent is a language model that works toward a goal in a loop: it chooses an action, uses a tool, reads the result and decides…">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/agent-platforms.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Building AI agents: platforms and frameworks">
+<meta property="og:description" content="An artificial intelligence (AI) agent is a language model that works toward a goal in a loop: it chooses an action, uses a tool, reads the result and decides…">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/agent-platforms.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Building AI agents: platforms and frameworks", "description": "An artificial intelligence (AI) agent is a language model that works toward a goal in a loop: it chooses an action, uses a tool, reads the result and decides…", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/agent-platforms.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Building AI agents: platforms and frameworks", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/agent-platforms.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 1: Foundations of AI, ML, generative AI and tools · Section 1.9</p>
+<h1>Building AI agents: platforms and frameworks</h1>
+<p>An artificial intelligence (AI) agent is a language model that works toward a goal in a loop: it chooses an action, uses a tool, reads the result and decides what to do next. This section shows how that loop works, what agents add to a plain chat model, how agent systems are designed, and the platforms and frameworks you can build one with for your project.</p>
+<p><a class="go" href="../#lecture-1-9">Open the interactive notes</a><a class="go b" href="../#lecture-1-9-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>explain what turns a language model into an agent,</li><li>describe the parts of the agent loop and the common kinds of agents,</li><li>compare single-agent and multi-agent designs,</li><li>choose a no-code builder, hosted platform or code framework for an agent of your own.</li></ul>
+<h2><a href="../#lecture-1-9/c01-s09-agentcaps">What agents add</a></h2>
+<p>A chat model waits for a question. An agent pursues a goal: it starts work, decides each next step, and can work with devices and other agents.</p>
+<h2><a href="../#lecture-1-9/c01-s09-agenttypes">Kinds of agents: from reflexes to learning</a></h2>
+<p>Each kind adds something to the one before. Today's language-model agents plan toward goals and can learn from feedback.</p>
+<h2><a href="../#lecture-1-9/c01-s09-agentkit">Building agents and workflows</a></h2>
+<p>Agent libraries for programmers supply the loop, the tool definitions and ways to coordinate several models: LangChain and LangGraph build chains and graphs of steps, LlamaIndex specializes in connecting models to your own documents, CrewAI coordinates several agents with different roles, and DSPy treats prompts as parameters that a program can optimize. Workflow-automation platforms such as n8n and Zapier let you connect triggers and steps in a visual editor: when a form is submitted, have a model summarize it, then add a row to a spreadsheet and send a message.</p>
+<h2><a href="../#lecture-1-9/c01-s09-proactive">Proactive agents: assistants that message you first</a></h2>
+<p>Since the second half of 2026 the large AI companies have all launched this kind of agent. They share a design. The agent works on a computer in the cloud, with a browser and the apps you choose to connect (email, calendar, documents), so it can keep going while your laptop is closed. In Grok's case all of your bots share one such computer. You hand over a goal instead of a single question, and the agent plans the steps, works through them, and reports back: Claude Duet sends a brief each morning and starts first drafts, a ChatGPT dot looks for ways to help when you are not using it, Meta Muse comes back "when something changes or when it needs approval", and Grok Bot runs routines on a schedule or when something happens.</p>
+<h2><a href="../#lecture-1-9/c01-s09-code">Code frameworks</a></h2>
+<p>LangGraph, the OpenAI Agents SDK and smolagents are open source (MIT for the first two, Apache 2.0 for smolagents); the Claude Agent SDK's code is MIT-licensed and its use falls under Anthropic's commercial terms. LangGraph makes the control flow explicit, which is good for teaching and for anything that needs a person to approve a step. The OpenAI Agents SDK has the smallest set of ideas to learn. The Claude Agent SDK starts with working tools for reading and editing files and running commands, the same ones Claude Code uses (1.10). smolagents is short enough to read in an afternoon, and its "code agents" write their actions as Python; with an open model from the Hub or a local one it costs nothing to run. None of these run inside the browser Python of these pages, so try them in Colab or on your own computer.</p>
+<h2>Take-aways</h2>
+<ul><li>An agent is a model in a loop with tools: act, observe the result, decide again.</li><li>Tools, memory and planning are what an agent adds to a chat model; the model itself is unchanged.</li><li>Start with one agent and a few well-described tools. Add agents only when the task really splits.</li><li>No-code builders, hosted platforms and code frameworks trade convenience against control. Check that a tool is still maintained before you build on it.</li><li><b>Next section:</b> agents that write software for you, and how to stay in control of the result.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-1-9/c01-s09-agents">An agent at work</a></li><li><a href="../#lecture-1-9/c01-s09-agentparts">How an agent works: the parts</a></li><li><a href="../#lecture-1-9/c01-s09-agentprops">Why organizations use agents</a></li><li><a href="../#lecture-1-9/c01-s09-agentarch">Agent system designs: one agent, many, or with a person</a></li><li><a href="../#lecture-1-9/c01-s09-ways">Three ways to build an agent</a></li><li><a href="../#lecture-1-9/c01-s09-nocode">No-code builders</a></li><li><a href="../#lecture-1-9/c01-s09-hosted">Hosted platforms</a></li><li><a href="../#lecture-1-9/c01-s09-choose">Which one for your project?</a></li></ul>
+<p class="near"><a href="building-apis.html" rel="prev">← Building with AI models: APIs, costs and safety</a><a href="vibe-coding.html" rel="next">Vibe coding: building software with AI agents →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

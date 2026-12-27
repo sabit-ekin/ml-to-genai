@@ -1,0 +1,69 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Generative AI at work: applications across domains · ML to Gen AI course notes</title>
+<meta name="description" content="Generative models are no longer only chatbots and image makers. The same recipe, a large model pretrained on a large amount of data and then adapted, now…">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/applications.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Generative AI at work: applications across domains">
+<meta property="og:description" content="Generative models are no longer only chatbots and image makers. The same recipe, a large model pretrained on a large amount of data and then adapted, now…">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/applications.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Generative AI at work: applications across domains", "description": "Generative models are no longer only chatbots and image makers. The same recipe, a large model pretrained on a large amount of data and then adapted, now…", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/applications.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Generative AI at work: applications across domains", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/applications.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 1: Foundations of AI, ML, generative AI and tools · Section 1.12</p>
+<h1>Generative AI at work: applications across domains</h1>
+<p>Generative models are no longer only chatbots and image makers. The same recipe, a large model pretrained on a large amount of data and then adapted, now proposes protein designs, new materials, weather forecasts, algorithms and code fixes. This section tours state-of-the-art examples and finds the pattern they share.</p>
+<p><a class="go" href="../#lecture-1-12">Open the interactive notes</a><a class="go b" href="../#lecture-1-12-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>describe one leading generative-AI application in medicine, life sciences, materials, weather, mathematics, software, robotics, engineering, networks and research,</li><li>say what each one generates and how its output is checked,</li><li>explain why a reliable verifier decides where generative artificial intelligence (AI) is most useful,</li><li>run a small propose-and-verify loop in Python.</li></ul>
+<h2><a href="../#lecture-1-12/c01-s12-map">One recipe, many domains</a></h2>
+<p>The examples are leading published systems at the time of writing, chosen because their results are documented in papers you can read. Some are research prototypes, not products. What they have in common matters more than any single name: a model trained on a large body of domain data proposes candidates (an answer, a structure, a forecast, a program), and something else checks them.</p>
+<h2><a href="../#lecture-1-12/c01-s12-med">Medicine: exam questions and diagnostic dialogue</a></h2>
+<p>Med-PaLM was the first model reported to exceed a passing score on US medical-licensing style questions, at 67.2% on the MedQA dataset; its successor Med-PaLM 2 reached 86.5% a few months later. Exam questions are only a proxy for clinical skill, so the same group built AMIE (Articulate Medical Intelligence Explorer), a system tuned for the conversation in which a physician takes a history and reaches a diagnosis. In a randomized, double-blind study with actors playing patients across 159 scenarios, specialist physicians rated AMIE better than 20 primary-care physicians on 28 of 32 axes, and the patient actors rated it better on 24 of 26. The authors list the limits plainly: the physicians had to work through an unfamiliar text chat, and real clinical use would need much more testing. Other active uses include drafting clinical notes from a recorded visit, summarizing records, and generating synthetic medical images for training other models.</p>
+<h2><a href="../#lecture-1-12/c01-s12-bio">Life sciences: predicting and designing proteins</a></h2>
+<p>Proteins are chains of amino acids, and their 3D shape decides what they do. AlphaFold 3 extends structure prediction from single proteins to the complexes that proteins form with DNA, RNA and drug-like molecules, using a diffusion module to generate the atom positions. RFdiffusion turns the problem around: instead of predicting the shape of a known sequence, it generates new backbones that satisfy a design goal, such as binding to a particular viral protein, and many of its designs have been confirmed in the lab. ESM3 treats sequence, structure and function as tokens of one language model; its authors used it to generate a working fluorescent protein that is far from any known natural one. In each case the computer proposes and the wet lab verifies.</p>
+<h2><a href="../#lecture-1-12/c01-s12-mat">Materials: generating crystals with the properties you want</a></h2>
+<p>MatterGen proposes stable new crystals more than twice as often as earlier generative models, and can be steered toward requested properties.</p>
+<h2><a href="../#lecture-1-12/c01-s12-gencast">Weather: GenCast tracks a typhoon</a></h2>
+<p>The spread of the blue tracks is the forecast's uncertainty. It narrows as landfall gets closer.</p>
+<h2><a href="../#lecture-1-12/c01-s12-code">Software: agents that fix real bugs</a></h2>
+<p>SWE-bench (a software-engineering benchmark): 2,294 real issues from 12 Python projects. In 2023 the best model solved 1.96% of them; agents have improved steeply since.</p>
+<h2><a href="../#lecture-1-12/c01-s12-robot">Robotics: from words and pictures to actions</a></h2>
+<p>A vision-language-action model starts from a model pretrained on images and text from the web and is trained further on robot data, with each motor command written as a short string of tokens, exactly like words. The payoff is transfer: the robot can follow instructions involving objects and ideas that never appeared in its robot training data, because it knows them from the web. "Pick up the extinct animal" works if the model knows that a toy dinosaur is one. Real-world robotics is still much harder than text: mistakes break things, and every test takes time on a physical machine.</p>
+<h2><a href="../#lecture-1-12/c01-s12-net">Networks and signals: language models in telecom</a></h2>
+<p>Telecommunications produces mountains of text and data: standards documents thousands of pages long, configuration files, alarm logs, measurement reports. Language models are being used to answer questions about standards, to turn an operator's goal into device configurations, to summarize faults from logs, and, as agents with access to simulators, to propose network deployments that are then checked before anything is switched on. A second line of work trains transformers directly on signals: hide part of a received sequence and teach the model to predict it, the same self-supervised trick that pretrains BERT (Bidirectional Encoder Representations from Transformers) on text, so that one pretrained model can be adapted to many signal-processing tasks. This is an active research area.</p>
+<h2><a href="../#lecture-1-12/c01-s12-pattern">The common pattern: propose, verify, refine</a></h2>
+<p>Every success story in this section has the same shape: the model proposes many candidates, and something independent of the model checks them, and only the checked candidates are kept. Where the check is automatic and trustworthy (tests, simulators, measurement), progress has been fast. Where checking is slow, expensive or subjective (patient outcomes, legal judgements, the quality of a research idea), the human checker becomes the bottleneck and the risks of Section 1.4 matter most. When you plan a project for this course, ask early: how will I know whether the model's output is right?</p>
+<h2>Take-aways</h2>
+<ul><li>The same recipe, a large pretrained model adapted to a domain, now proposes answers, proteins, materials, forecasts, algorithms, code and robot actions.</li><li>State-of-the-art results are real and documented, and many are still research prototypes with stated limits.</li><li>The pattern is propose, verify, refine. Generative AI helps most where a reliable, cheap verifier exists.</li><li>For your project: decide early how you will check the model's output.</li><li><b>Your turn:</b> your final project is one more application of this recipe.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-1-12/c01-s12-weather">Weather: many possible futures, in minutes</a></li><li><a href="../#lecture-1-12/c01-s12-math">Mathematics and algorithms: evolving better code</a></li><li><a href="../#lecture-1-12/c01-s12-design">Engineering design: generate, simulate, refine</a></li><li><a href="../#lecture-1-12/c01-s12-research">Research itself: AI that runs experiments and writes papers</a></li></ul>
+<p class="near"><a href="github.html" rel="prev">← GitHub: reusing code and data with AI agents</a><a href="ai-policy-law.html" rel="next">AI policy and law: regulation, copyright and licenses →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

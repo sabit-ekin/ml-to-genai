@@ -1,0 +1,67 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Generative AI and large language models today · ML to Gen AI course notes</title>
+<meta name="description" content="A chatbot looks like it is thinking and typing. Underneath, it repeats one operation: given the text so far, assign a probability to every possible next…">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/genai-today.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Generative AI and large language models today">
+<meta property="og:description" content="A chatbot looks like it is thinking and typing. Underneath, it repeats one operation: given the text so far, assign a probability to every possible next…">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/genai-today.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Generative AI and large language models today", "description": "A chatbot looks like it is thinking and typing. Underneath, it repeats one operation: given the text so far, assign a probability to every possible next…", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/genai-today.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Generative AI and large language models today", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/genai-today.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 1: Foundations of AI, ML, generative AI and tools · Section 1.3</p>
+<h1>Generative AI and large language models today</h1>
+<p>A chatbot looks like it is thinking and typing. Underneath, it repeats one operation: given the text so far, assign a probability to every possible next token and pick one. This section builds that operation in miniature.</p>
+<p><a class="go" href="../#lecture-1-3">Open the interactive notes</a><a class="go b" href="../#lecture-1-3-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>describe the loop from text to tokens to probabilities to sampled text,</li><li>compute next-word probabilities from counts, and explain what the temperature setting does,</li><li>distinguish pretraining from fine-tuning, and define foundation model and multimodal.</li></ul>
+<h2><a href="../#lecture-1-3/c01-s03-loop">One operation, repeated</a></h2>
+<p>Everything a chat assistant writes comes out of this loop. A paragraph of 200 tokens is 200 passes through the model, each one conditioned on the prompt and on every token written so far. The model itself never changes during the conversation: the same fixed function is applied again and again to a growing text. The amount of text it can take into account at once is limited and is called its context window.</p>
+<h2><a href="../#lecture-1-3/c01-s03-tokens">Tokens: the alphabet of a language model</a></h2>
+<p>Why pieces of words? A vocabulary of whole words would need millions of entries and would still meet words it has never seen. A vocabulary of single letters would be tiny, but every sentence would become a very long sequence. Word pieces are the compromise: a vocabulary of some tens of thousands of tokens can spell out any text, and frequent words still cost one token each. For ordinary English a token averages roughly three quarters of a word. Note that the space usually belongs to the token that follows it.</p>
+<h2><a href="../#lecture-1-3/c01-s03-bigram">The smallest language model: count pairs</a></h2>
+<p>The corpus used on this page has 34 short sentences about a student, a teacher and a model, with a vocabulary of \(V = 26\) tokens (25 words and the period). The plain fraction \(10/44 \approx 0.227\) is already a probability: of all the times "the" appeared, the share that was followed by "student". The trouble with plain fractions is that any pair of words that never occurs in the corpus gets probability exactly zero, and the model could then never produce it or score a sentence that contains it. Smoothing adds a small \(\alpha\) to every count. With \(\alpha = 0.01\) each of the 18 words that never follow "the" gets probability \(0.01/44.26 \approx 0.0002\), and together they take about 0.4% of the total.</p>
+<h2><a href="../#lecture-1-3/c01-s03-temp">Temperature: how adventurous is the choice?</a></h2>
+<p>Before it picks, the model can sharpen or flatten its probabilities with one setting: the temperature \({T}\).</p>
+<h2><a href="../#lecture-1-3/c01-s03-pretrain">Stage one: pretraining</a></h2>
+<p>The loss at one position is minus the natural logarithm of the probability the model gave to the token that actually came next. Confident and right, \(p = 0.9\), gives a loss of 0.105. Unsure, \(p = 0.25\), gives 1.386. Confident and wrong, \(p = 0.01\), gives 4.605. The loss punishes a confident mistake far more than an honest "I am not sure".</p>
+<h2><a href="../#lecture-1-3/c01-s03-finetune">Stage two: fine-tuning</a></h2>
+<p>For a chat model the dataset is examples of instructions with good answers, plus human feedback on which of two answers is better. For a specialty it is your own domain's documents, code or question-answer pairs.</p>
+<h2><a href="../#lecture-1-3/c01-s03-stack">Foundation models and the generative-AI stack</a></h2>
+<p>Most attention goes to the models, but most of the opportunity is in the top layer: building applications on them.</p>
+<h2><a href="../#lecture-1-3/c01-s03-makes">What generative AI makes</a></h2>
+<p>All of these use the same broad recipe: a large model pretrained on huge amounts of data of one kind (or several), then adapted. Language models write text and code token by token, as in this section. Image, audio and video generators mostly use diffusion models, which start from noise and remove it step by step (Chapter 12). In medicine, materials science, engineering design and communications, generative models are used to propose candidates: draft clinical notes, molecules worth synthesizing, structures worth simulating, signals worth testing. In all of these the pattern is the same. The model proposes, and people or other programs check.</p>
+<h2>Take-aways</h2>
+<ul><li>A language model outputs a probability for every possible next token. Generation is a loop: pick a token, append it, repeat.</li><li>Temperature reshapes those probabilities: low is predictable, high is varied and error-prone.</li><li>Pretraining on plain text gives broad ability. Fine-tuning and prompting adapt it.</li><li>A foundation model is one pretrained model adapted to many tasks. Multimodal models extend this to images and audio.</li><li>Fluent is not the same as true. Section 1.4 explains why, and how to check.</li><li><b>Next section:</b> the risks that come with deploying these systems, and how to use them responsibly.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-1-3/c01-s03-million">Why everyone noticed: November 2022</a></li><li><a href="../#lecture-1-3/c01-s03-sim">Simulation: predict, sample, repeat</a></li></ul>
+<p class="near"><a href="history.html" rel="prev">← A short history of AI</a><a href="responsible-ai.html" rel="next">Responsible AI: bias, fairness, privacy and security →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

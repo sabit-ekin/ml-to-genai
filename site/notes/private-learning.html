@@ -1,0 +1,61 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Learning without sharing data: federated learning and differential privacy · ML to Gen AI course notes</title>
+<meta name="description" content="The best training data often cannot be collected in one place: patient records stay in hospitals, typing stays on phones, process data stays inside a company.">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/private-learning.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Learning without sharing data: federated learning and differential privacy">
+<meta property="og:description" content="The best training data often cannot be collected in one place: patient records stay in hospitals, typing stays on phones, process data stays inside a company.">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/private-learning.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Learning without sharing data: federated learning and differential privacy", "description": "The best training data often cannot be collected in one place: patient records stay in hospitals, typing stays on phones, process data stays inside a company.", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/private-learning.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Learning without sharing data: federated learning and differential privacy", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/private-learning.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 7: Training neural networks · Section 7.8</p>
+<h1>Learning without sharing data: federated learning and differential privacy</h1>
+<p>The best training data often cannot be collected in one place: patient records stay in hospitals, typing stays on phones, process data stays inside a company. And a trained model can leak the data it learned from. This section covers the two main tools for both problems: federated learning, which moves the model to the data, and differential privacy, which adds just enough noise that no single person's data can be read back out.</p>
+<p><a class="go" href="../#lecture-7-8">Open the interactive notes</a><a class="go b" href="../#lecture-7-8-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>explain how a trained model can reveal its training data (membership inference, extraction),</li><li>run federated averaging (FedAvg) by hand and in NumPy, and explain why non-IID (not independent and identically distributed) data makes it harder,</li><li>explain why sharing updates is not automatically private, and what secure aggregation adds,</li><li>state the definition of differential privacy and apply randomized response and the Laplace and Gaussian mechanisms,</li><li>describe one step of DP-SGD (differentially private stochastic gradient descent) and the privacy–accuracy trade-off.</li></ul>
+<h2><a href="../#lecture-7-8/c07-s08-why">Why learn without sharing data?</a></h2>
+<p>Most of this course has assumed that the training data sits in one array on one machine. In many engineering and medical problems it cannot. Patient records are protected by law and by hospital policy; the text people type on their phones is as private as data gets; a manufacturer's sensor logs reveal its process. Collecting all of it in one place creates a single target for attackers and, often, a legal problem. At the same time, each holder alone has too little data: a hospital sees a few cases of a rare disease a year, one phone sees one person's vocabulary.</p>
+<h2><a href="../#lecture-7-8/c07-s08-fl">Federated learning: move the model, not the data</a></h2>
+<p>In federated learning a server coordinates many clients, the devices or organizations that hold the data. Training proceeds in rounds. In each round the server picks some clients and sends them the current global model \({w}\). Each client trains that model for a few steps of gradient descent (Section 7.2) on its own data and sends the resulting weights \({w_k}\), or equivalently the change \(w_k - w\), back. The server combines them into a new global model, and the next round begins. Raw data never moves; only model parameters do.</p>
+<h2><a href="../#lecture-7-8/c07-s08-updates">Updates leak too: secure aggregation</a></h2>
+<p>Sending weights instead of data sounds safe, but an update is a function of the data, and sometimes an easily inverted one. Take logistic regression and a client with a single example \((\mathbf{x}, y)\). Its gradient is \((\sigma(w^\top \mathbf{x}) - y)\,\mathbf{x}\): a number times \(\mathbf{x}\) itself. Whoever sees that gradient sees the direction of the input exactly. For deep networks Zhu and colleagues (2019) showed that an attacker who knows the model can search for an input whose gradient matches the shared one, and recovered training images pixel by pixel and sentences token by token. Larger batches and many local steps make such attacks harder but do not rule them out.</p>
+<h2><a href="../#lecture-7-8/c07-s08-laplace">Laplace and Gaussian mechanisms: noise scaled to sensitivity</a></h2>
+<p>Most private algorithms are built from two noise-adding mechanisms. Both start from the sensitivity \({\Delta}\) of the query: the most its answer can change between neighbouring datasets. For a count ("how many patients had a complication?") adding or removing one person changes the answer by at most 1. For a mean of \(n\) values known to lie in \([0, 10]\), replacing one person's value changes the mean by at most \(10/n\) (here \(n\) is public and neighbours differ by replacing one record; with add-or-remove neighbours the calculation is slightly different). This is why private analyses <b>clip</b> or bound their inputs first: an unbounded value has unbounded sensitivity, and no finite noise can hide it.</p>
+<h2><a href="../#lecture-7-8/c07-s08-dpsgd">DP-SGD: clip each gradient, then add noise</a></h2>
+<p>DP-SGD (Abadi and colleagues, 2016) turns mini-batch SGD into a differentially private training algorithm with two changes. First, gradient clipping per example: compute each example's gradient \(g_i\) separately and scale it to length at most \({C}\), \(\bar g_i = g_i / \max(1, \lVert g_i\rVert / C)\). Ordinary training clips the gradient of the whole batch, if at all; here every example is clipped on its own, so no example adds more than \(C\) to the sum of gradients. In one averaged step with learning rate \(\eta\) its direct contribution to the update is at most \(\eta C/B\). Second, noise: add Gaussian noise with standard deviation \({\sigma} C\) to the sum of the clipped gradients before dividing by the batch size \({B}\),</p>
+<h2>Take-aways</h2>
+<ul><li>Trained models can leak their training data: membership inference and verbatim extraction need only queries.</li><li>Federated learning sends the model to the data; FedAvg averages client models weighted by \(n_k/n\).</li><li>Many local steps save communication but cause client drift on non-IID data.</li><li>Shared updates still leak; secure aggregation reveals only their sum.</li><li>Differential privacy: one person changes any output probability by at most \(e^{\varepsilon}\) (plus \(\delta\)). Noise is scaled to sensitivity; budgets add up.</li><li>DP-SGD clips every per-example gradient to \(C\) and adds Gaussian noise \(\sigma C\); an accountant reports \(\varepsilon\). Privacy costs accuracy, less with more data.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-7-8/c07-s08-leaks">Models remember their training data</a></li><li><a href="../#lecture-7-8/c07-s08-fedavg">Federated averaging: a weighted mean of client models</a></li><li><a href="../#lecture-7-8/c07-s08-predict">Predict: what do many local steps do to non-IID clients?</a></li><li><a href="../#lecture-7-8/c07-s08-fedsim">Federated averaging with non-IID clients</a></li><li><a href="../#lecture-7-8/c07-s08-dpdef">Differential privacy: one person cannot change the answer much</a></li><li><a href="../#lecture-7-8/c07-s08-rr">Randomized response: privacy with two coins</a></li><li><a href="../#lecture-7-8/c07-s08-dpsim">Turn the privacy dial</a></li></ul>
+<p class="near"><a href="lr-schedules.html" rel="prev">← Learning-rate schedules</a><a href="regularizing-networks.html" rel="next">Regularizing neural networks: dropout, early stopping and augmentation →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

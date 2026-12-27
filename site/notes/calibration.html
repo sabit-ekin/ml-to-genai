@@ -1,0 +1,63 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Uncertainty and calibration: when to trust a prediction · ML to Gen AI course notes</title>
+<meta name="description" content="A classifier that says &quot;93% sure&quot; should be right about 93% of the time. Modern networks often are not: they are accurate, but their confidence runs ahead of…">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/calibration.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Uncertainty and calibration: when to trust a prediction">
+<meta property="og:description" content="A classifier that says &quot;93% sure&quot; should be right about 93% of the time. Modern networks often are not: they are accurate, but their confidence runs ahead of…">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/calibration.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Uncertainty and calibration: when to trust a prediction", "description": "A classifier that says \"93% sure\" should be right about 93% of the time. Modern networks often are not: they are accurate, but their confidence runs ahead of…", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/calibration.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Uncertainty and calibration: when to trust a prediction", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/calibration.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 8: Generalization in deep networks · Section 8.3</p>
+<h1>Uncertainty and calibration: when to trust a prediction</h1>
+<p>A classifier that says "93% sure" should be right about 93% of the time. Modern networks often are not: they are accurate, but their confidence runs ahead of their accuracy. This section shows how to measure that gap, how to close it after training with one parameter, and how conformal prediction turns any model into one that returns a set of answers with a guaranteed hit rate, or says "I don't know".</p>
+<p><a class="go" href="../#lecture-8-3">Open the interactive notes</a><a class="go b" href="../#lecture-8-3-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>tell calibration from accuracy and sharpness, and read a reliability diagram,</li><li>compute the expected calibration error (ECE), the Brier score and the log loss by hand,</li><li>recalibrate a model with temperature scaling, Platt scaling or isotonic regression,</li><li>distinguish aleatoric from epistemic uncertainty and name ways to estimate the second,</li><li>build split conformal prediction intervals, state what their guarantee promises, and design a system that abstains on hard or unfamiliar cases.</li></ul>
+<h2><a href="../#lecture-8-3/c08-s03-trust">What &quot;80% sure&quot; should mean</a></h2>
+<p>A weather service that announces "80% chance of rain" makes a claim you can check: collect all the days with that forecast and count how often it rained. If the answer is about 80%, the forecast is calibrated. For a classifier, calibration means the same thing. Write \(\hat Y\) for the predicted class and \(\hat P\) for the probability the model gives it (its <b>confidence</b>). The model is perfectly calibrated in confidence when</p>
+<h2><a href="../#lecture-8-3/c08-s03-scores">Brier score and log loss: scores that reward honesty</a></h2>
+<p>A <b>proper scoring rule</b> cannot be gamed: on average, the honest probability gets the best score.</p>
+<h2><a href="../#lecture-8-3/c08-s03-overconf">Modern networks are often overconfident</a></h2>
+<p>Guo, Pleiss, Sun and Weinberger (2017) compared networks from different eras on image and document classification and found that modern networks, unlike those of a decade earlier, are poorly calibrated: their confidence exceeds their accuracy. They identified depth, width, weight decay and batch normalization as factors that affect calibration. They also saw that a network can overfit the log loss without overfitting the error rate: late in training the test log loss rose while the test error kept falling. And they found that the simplest post-processing method they tried, temperature scaling, was surprisingly effective on most datasets.</p>
+<h2><a href="../#lecture-8-3/c08-s03-kinds">Two kinds of uncertainty: noise in the data and gaps in the knowledge</a></h2>
+<p>A calibrated probability says how often the model is right on inputs like this one. It does not say <i>why</i> it is unsure, and the reason matters. The first kind, aleatoric uncertainty, is noise in the data itself: two parts with identical sensor readings that still differ in their real wear, or a blurry image that even an expert cannot classify. More data will not remove it. The second kind, epistemic uncertainty, is the model's ignorance: inputs unlike anything it was trained on, where many different models would fit the training data equally well and disagree about the new point. More data in that region would remove it (Kendall and Gal, 2017, discuss the distinction for vision models).</p>
+<h2><a href="../#lecture-8-3/c08-s03-conformal">Conformal prediction: answers with a guaranteed hit rate</a></h2>
+<p>Calibration and ensembles give better probabilities, but no guarantee. A method called conformal prediction gives one, with almost no assumptions about the model (Angelopoulos and Bates, 2021, is a readable introduction). Its simplest form, split conformal prediction, needs a trained model, a calibration set of \({n}\) labeled examples that were not used for training, and the miss rate \({\alpha}\) you accept, for example 0.1.</p>
+<h2><a href="../#lecture-8-3/c08-s03-abstain">Out-of-distribution inputs and the option to say &quot;I don&#x27;t know&quot;</a></h2>
+<p>Let the model act when it is sure and pass the rest to a person. Confidence is least reliable on inputs unlike the training data.</p>
+<h2>Take-aways</h2>
+<ul><li>Calibrated means "80% sure" is right 80% of the time. Accuracy, calibration and sharpness are three different properties.</li><li>A reliability diagram shows the gap; the expected calibration error (ECE) summarizes it; the Brier score and the log loss are proper scores that reward honest probabilities.</li><li>Modern networks are often overconfident. Temperature scaling, fitted on validation data, fixes much of it without changing a single prediction.</li><li>Aleatoric uncertainty is noise in the data; epistemic uncertainty is missing knowledge, estimated by deep ensembles or Monte Carlo (MC) dropout.</li><li>Split conformal prediction turns any model into one that returns sets with at least \(1 - \alpha\) coverage, on average, if the data are exchangeable.</li><li>Design for "I don't know": abstain below a threshold, and watch for out-of-distribution (OOD) inputs, where every guarantee weakens.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-8-3/c08-s03-reliability">Reliability diagrams: confidence against accuracy</a></li><li><a href="../#lecture-8-3/c08-s03-ece">Expected calibration error: one number for the gap</a></li><li><a href="../#lecture-8-3/c08-s03-temp">Temperature scaling: one number fixes the confidence</a></li><li><a href="../#lecture-8-3/c08-s03-tsim">Slide the temperature, watch the reliability diagram</a></li><li><a href="../#lecture-8-3/c08-s03-platt">More calibration maps: Platt scaling and isotonic regression</a></li><li><a href="../#lecture-8-3/c08-s03-confsim">Pick a miss rate, get a band: split conformal in action</a></li></ul>
+<p class="near"><a href="double-descent.html" rel="prev">← Overparameterization and double descent</a><a href="cnn.html" rel="next">Convolutional neural networks →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

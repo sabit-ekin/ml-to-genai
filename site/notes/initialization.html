@@ -1,0 +1,61 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Weight initialization and normalization · ML to Gen AI course notes</title>
+<meta name="description" content="Before the first training step, someone has to choose the weights. Choose them badly and the signal dies or blows up before learning begins.">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/initialization.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Weight initialization and normalization">
+<meta property="og:description" content="Before the first training step, someone has to choose the weights. Choose them badly and the signal dies or blows up before learning begins.">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/initialization.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Weight initialization and normalization", "description": "Before the first training step, someone has to choose the weights. Choose them badly and the signal dies or blows up before learning begins.", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/initialization.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Weight initialization and normalization", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/initialization.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 7: Training neural networks · Section 7.5</p>
+<h1>Weight initialization and normalization</h1>
+<p>Before the first training step, someone has to choose the weights. Choose them badly and the signal dies or blows up before learning begins. This section derives the two standard rules for choosing them, and then looks at normalization layers, which keep the signal in a good range for the rest of training.</p>
+<p><a class="go" href="../#lecture-7-5">Open the interactive notes</a><a class="go b" href="../#lecture-7-5-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>explain why weights cannot start at zero, too small or too large,</li><li>state the Xavier and He rules and the reasoning behind each,</li><li>describe what batch normalization computes during training and at test time, and how layer normalization differs.</li></ul>
+<h2><a href="../#lecture-7-5/c07-s05-variance">The rule: keep the variance steady</a></h2>
+<p>The formula uses two facts from 2.4. The variance of a sum of independent terms is the sum of their variances, and for independent factors with a zero-mean weight, \(\operatorname{Var}(W a) = \operatorname{Var}(W)\,\mathbb{E}[a^2]\). There are \(n_\text{in}\) identical terms, hence the factor \(n_\text{in}\). The number \(n_\text{in}\) is the fan-in of the layer: for layer \(\ell\) it is \(n_{\ell-1}\), the number of columns of \(W^{(\ell)}\). The number of rows, \(n_\ell\), is the fan-out \(n_\text{out}\).</p>
+<h2><a href="../#lecture-7-5/c07-s05-rules">Xavier and He initialization</a></h2>
+<p><b>Xavier, in two lines.</b> For a tanh layer whose pre-activations are small, the activation is almost the identity, so \(\mathbb{E}[a^2] \approx \operatorname{Var}(z)\) of the previous layer and the variance formula becomes \(\operatorname{Var}(z^{(\ell)}) = n_\text{in}\sigma_w^2 \operatorname{Var}(z^{(\ell-1)})\). The forward signal is steady when \(\sigma_w^2 = 1/n_\text{in}\), the backward signal when \(\sigma_w^2 = 1/n_\text{out}\). Unless the two widths are equal, both cannot hold, and Xavier initialization takes the compromise \(\sigma_w^2 = 2/(n_\text{in} + n_\text{out})\). For a layer with 256 inputs and 128 units that is a standard deviation of \(\sqrt{2/384} = 0.072\).</p>
+<h2><a href="../#lecture-7-5/c07-s05-inputs">Standardize the inputs</a></h2>
+<p>A careful initialization of the first layer is wasted if the data that enter it are badly scaled. Suppose one feature is a temperature in kelvin, around 300, and another is a vibration amplitude around 0.002. The first weighted sum is dominated by the temperature, its typical size is in the hundreds, and a tanh or sigmoid unit saturates on the very first forward pass. A large mean does similar damage: it shifts every pre-activation in the same direction. Standardization removes both problems by giving every feature mean 0 and standard deviation 1. It also helps the optimizer, because features on very different scales make the loss surface a long narrow valley, the shape that 7.6 shows to be hard for gradient descent.</p>
+<h2><a href="../#lecture-7-5/c07-s05-bn">Batch normalization: standardize inside the network</a></h2>
+<p>The formulas are for one unit; every unit of the layer gets its own \(\mu_B\), \(\sigma_B^2\), \(\gamma\) and \(\beta\). In the batch notation of 6.2, where \(Z\) has one example per row and one unit per column, batch normalization standardizes each column. The constant \(\varepsilon\), typically \(10^{-5}\), only guards against dividing by zero when a unit happens to be constant over the batch.</p>
+<h2><a href="../#lecture-7-5/c07-s05-ln">Layer normalization</a></h2>
+<p>Batch normalization standardizes each column of \(Z\): one unit, across the examples of the batch. Layer normalization standardizes each row: one example, across the units of the layer. The normalized values again get a learned scale \(\gamma\) and shift \(\beta\) per unit. Because nothing depends on the other examples, there are no running averages and no difference between training and test mode, and a batch of one works as well as a batch of a thousand.</p>
+<h2>Take-aways</h2>
+<ul><li>Weights must start random to break symmetry. Biases can start at zero.</li><li>Scale them so the variance of activations and gradients stays steady: Xavier \(2/(n_\text{in}+n_\text{out})\) for tanh, He \(2/n_\text{in}\) for ReLU.</li><li>Standardize the inputs with training-set statistics.</li><li>Batch normalization standardizes each unit over the mini-batch, then applies a learned \(\gamma\) and \(\beta\). At test time it uses running averages.</li><li>Layer normalization standardizes each example across units, with no dependence on the batch.</li><li><b>Next:</b> with a trainable network in hand, better update rules than plain stochastic gradient descent (SGD).</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-7-5/c07-s05-zeros">Why not start with all zeros?</a></li><li><a href="../#lecture-7-5/c07-s05-twins">Twin neurons</a></li><li><a href="../#lecture-7-5/c07-s05-scale">Random, but how large?</a></li><li><a href="../#lecture-7-5/c07-s05-sim">See the activations, layer by layer</a></li><li><a href="../#lecture-7-5/c07-s05-bnsim">Batch norm, one operation at a time</a></li><li><a href="../#lecture-7-5/c07-s05-heex">Worked example: how large should the weights be?</a></li><li><a href="../#lecture-7-5/c07-s05-bntest">At test time, and why it helps</a></li></ul>
+<p class="near"><a href="vanishing-gradients.html" rel="prev">← Vanishing and exploding gradients</a><a href="optimizers.html" rel="next">Momentum, RMSProp and Adam →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

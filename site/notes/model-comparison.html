@@ -1,0 +1,61 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Comparing models, and other supervised models · ML to Gen AI course notes</title>
+<meta name="description" content="This chapter introduced seven kinds of model, each with its own assumptions. This section compares them, gives an honest procedure for choosing one, and…">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/model-comparison.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Comparing models, and other supervised models">
+<meta property="og:description" content="This chapter introduced seven kinds of model, each with its own assumptions. This section compares them, gives an honest procedure for choosing one, and…">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/model-comparison.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Comparing models, and other supervised models", "description": "This chapter introduced seven kinds of model, each with its own assumptions. This section compares them, gives an honest procedure for choosing one, and…", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/model-comparison.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Comparing models, and other supervised models", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/model-comparison.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 4: Supervised machine learning · Section 4.13</p>
+<h1>Comparing models, and other supervised models</h1>
+<p>This chapter introduced seven kinds of model, each with its own assumptions. This section compares them, gives an honest procedure for choosing one, and names other well-known supervised models.</p>
+<p><a class="go" href="../#lecture-4-13">Open the interactive notes</a><a class="go b" href="../#lecture-4-13-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>predict the shape of the decision boundary each model draws,</li><li>compare the models on scaling, readability, cost and hyperparameters,</li><li>pick a sensible first model for a new problem,</li><li>run a fair comparison that does not leak the test set, and judge whether a difference in scores is real,</li><li>recognize other well-known supervised models and know when people use them.</li></ul>
+<h2><a href="../#lecture-4-13/c04-s13-bias">Every model has an opinion</a></h2>
+<p>When the assumption fits the data, the model learns quickly from few examples. When it does not, no amount of data fixes it: logistic regression will never separate a ring from its center, however many points you collect. A flexible model with weak assumptions (k-NN, a deep tree) can fit anything, and pays for that with a need for more data and a tendency to fit noise. Section 4.12 made this trade-off precise.</p>
+<h2><a href="../#lecture-4-13/c04-s13-nfl">No free lunch</a></h2>
+<p>A model does well on a problem because its assumptions match that problem, not because it is a better model. The practical meaning: use what you know about the data to choose candidates, then let validation data decide.</p>
+<h2><a href="../#lecture-4-13/c04-s13-table2">Side by side: cost and tuning</a></h2>
+<p>The meters are rough and relative, not measured times. Training cost and prediction cost are separate concerns. A model that is trained once a month and queried a million times a day should be cheap to query: k-NN is the wrong shape for that job, a linear model or a tree the right one. The number of hyperparameters is also a cost: every extra one multiplies the number of settings that must be tried on validation data.</p>
+<h2><a href="../#lecture-4-13/c04-s13-fair">Comparing fairly</a></h2>
+<p>Using held-out data to choose among models is called model selection. Information from the validation or test data that reaches training, through the scaler, through repeated peeking or through tuning, is data leakage, and it makes every number you report too optimistic. The proportions 60/20/20 are a common default, not a rule; with little data, cross-validation (4.5) replaces the single validation split.</p>
+<h2><a href="../#lecture-4-13/c04-s13-families">How these fit in the big picture</a></h2>
+<p><em>"You do not need to know all of these now, but you should recognize their names and know when people use them."</em></p>
+<h2>Take-aways</h2>
+<ul><li>Each model assumes a shape for the answer: a line, neighborhoods, boxes, a wide smooth margin, independent features.</li><li>No model is best everywhere (no free lunch). Match the assumptions to the data, then check.</li><li>Start with a baseline and a simple model; for tables, a random forest is a strong next step.</li><li>Compare on the same splits, tune on validation data only, and open the test set once.</li><li><b>Next chapter:</b> learning without labels.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-4-13/c04-s13-galpred">Predict: who fails on XOR?</a></li><li><a href="../#lecture-4-13/c04-s13-gallery">One dataset, six models</a></li><li><a href="../#lecture-4-13/c04-s13-scores">The scoreboard: no model wins every row</a></li><li><a href="../#lecture-4-13/c04-s13-table1">Side by side: assumptions and usability</a></li><li><a href="../#lecture-4-13/c04-s13-recipe">A recipe for choosing a first model</a></li><li><a href="../#lecture-4-13/c04-s13-noise">Is 91% better than 90%?</a></li><li><a href="../#lecture-4-13/c04-s13-winner">Choosing on the test set inflates the score</a></li><li><a href="../#lecture-4-13/c04-s13-beyond">Other well-known supervised models</a></li></ul>
+<p class="near"><a href="bias-variance.html" rel="prev">← The bias–variance tradeoff</a><a href="messy-data.html" rel="next">Messy real-world data: imbalance, missing values, features and leakage →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

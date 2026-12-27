@@ -1,0 +1,61 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vanishing and exploding gradients · ML to Gen AI course notes</title>
+<meta name="description" content="Backpropagation sends the error signal through the network one layer at a time, and every layer multiplies it by a factor.">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/vanishing-gradients.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Vanishing and exploding gradients">
+<meta property="og:description" content="Backpropagation sends the error signal through the network one layer at a time, and every layer multiplies it by a factor.">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/vanishing-gradients.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Vanishing and exploding gradients", "description": "Backpropagation sends the error signal through the network one layer at a time, and every layer multiplies it by a factor.", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/vanishing-gradients.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Vanishing and exploding gradients", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/vanishing-gradients.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 7: Training neural networks · Section 7.4</p>
+<h1>Vanishing and exploding gradients</h1>
+<p>Backpropagation sends the error signal through the network one layer at a time, and every layer multiplies it by a factor. Many factors below one leave nothing for the early layers. Many factors above one produce numbers too large to use. This section shows where the factors come from and what keeps them near one.</p>
+<p><a class="go" href="../#lecture-7-4">Open the interactive notes</a><a class="go b" href="../#lecture-7-4-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>explain why the gradient at an early layer is a product with one factor per layer,</li><li>recognize vanishing and exploding gradients from the behavior of a training run,</li><li>say what each remedy changes, and clip a gradient by its norm.</li></ul>
+<h2><a href="../#lecture-7-4/c07-s04-product">A product of many numbers</a></h2>
+<p>Nothing about either factor looks alarming on its own. The trouble is the repetition. A product of \(n\) equal factors \(\rho\) is \(\rho^n\), which is exponential in \(n\): it heads to zero when \(\rho \lt 1\) and to infinity when \(\rho \gt 1\), and only \(\rho = 1\) stays put. Depth plays the role of \(n\). A network with three layers forgives a factor of 0.5. A network with fifty layers does not forgive 0.9.</p>
+<h2><a href="../#lecture-7-4/c07-s04-chain">Where the product comes from</a></h2>
+<p>The derivation of the rule is in 7.1; here only its shape matters. Going from layer \(\ell+1\) to layer \(\ell\) costs one multiplication by a weight and one by a slope. With one neuron per layer the transpose and the element-wise product \(\odot\) are ordinary multiplications, so the recursion unrolls into a plain product. A network with \(L\) layers puts \(L - 1\) such factors between the output error and the first layer.</p>
+<h2><a href="../#lecture-7-4/c07-s04-symptoms">What it looks like during training</a></h2>
+<p>A vanishing gradient is the quiet failure. The last layers still receive a usable signal and keep learning, so the loss does go down a little. But the early layers stay close to their random starting values, which means the last layers are learning from features that are still random. The network behaves like a much shallower one. On a learning curve (7.3) this is hard to distinguish from a learning rate that is too small, which is why the per-layer gradient norms are worth printing: a learning rate that is too small gives small updates everywhere, while a vanishing gradient gives a steep slope from the last layer down to the first.</p>
+<h2><a href="../#lecture-7-4/c07-s04-residual">Residual connections</a></h2>
+<p>In a plain network the Jacobian of a layer is the only route for the backward signal, so if that Jacobian shrinks vectors, the signal shrinks. A residual connection, also called a skip connection, adds the input of a block to its output. The Jacobian of the whole block is then the identity plus the Jacobian of \(F\). Even if \(\partial F/\partial \mathbf{a}\) is small, the identity remains, and the error signal reaches the earlier layer at full strength through the shortcut. Stack many such blocks and the gradient at the first layer is a sum over paths, one of which skips every block and has no shrinking factor at all.</p>
+<h2><a href="../#lecture-7-4/c07-s04-cliff">Clipping at a cliff</a></h2>
+<p>The curve is a slice through a loss surface with a steep wall, a shape that recurrent networks produce often. Gradient descent walks down the gentle slope without trouble. Then one step ends on the wall. The gradient there is several times larger than on the slope before it, and with the same learning rate the next step is several times longer: the point is thrown back and much of the progress is lost. Play it to the end and it happens again.</p>
+<h2>Take-aways</h2>
+<ul><li>The gradient at an early layer contains one factor per layer: a weight matrix times a slope. Depth makes the product exponential.</li><li>Factors below one: the gradient vanishes and early layers stop learning. Above one: it explodes and the loss becomes <code>NaN</code>.</li><li>The sigmoid's slope is at most 0.25. ReLU's is 1 for active units.</li><li>Good initialization, normalization and residual connections keep the factors near one. Clipping, \(\mathbf{g} \leftarrow \mathbf{g}\,\min(1, c/\lVert\mathbf{g}\rVert)\), limits the damage of an explosion.</li><li><b>Next:</b> how to choose the initial weights, and what batch normalization does.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-7-4/c07-s04-numbers">Worked numbers: 0.25 per layer, or 1.5 per layer</a></li><li><a href="../#lecture-7-4/c07-s04-matrix">With whole layers: a product of matrices</a></li><li><a href="../#lecture-7-4/c07-s04-sim">See it in a real network</a></li><li><a href="../#lecture-7-4/c07-s04-fixes">What helps, and why</a></li><li><a href="../#lecture-7-4/c07-s04-clip">Gradient clipping by norm</a></li></ul>
+<p class="near"><a href="learning-curves.html" rel="prev">← Epochs, batches and learning curves</a><a href="initialization.html" rel="next">Weight initialization and normalization →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

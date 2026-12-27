@@ -1,0 +1,59 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Convolutional neural networks · ML to Gen AI course notes</title>
+<meta name="description" content="The networks of Chapter 6 connect every input to every neuron, which ignores the structure of the data.">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/cnn.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Convolutional neural networks">
+<meta property="og:description" content="The networks of Chapter 6 connect every input to every neuron, which ignores the structure of the data.">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/cnn.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Convolutional neural networks", "description": "The networks of Chapter 6 connect every input to every neuron, which ignores the structure of the data.", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/cnn.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Convolutional neural networks", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/cnn.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 9: Deep learning architectures · Section 9.1</p>
+<h1>Convolutional neural networks</h1>
+<p>The networks of Chapter 6 connect every input to every neuron, which ignores the structure of the data. This chapter covers three architectures that build that structure in: grids (this section), sequences (9.2) and graphs (9.3), and then a way to build in a known physical law through the loss (9.4). A convolutional network slides small learned filters over an image. It is the standard starting point for images and other grid-like data.</p>
+<p><a class="go" href="../#lecture-9-1">Open the interactive notes</a><a class="go b" href="../#lecture-9-1-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>compute a convolution and a pooling step by hand, and predict output shapes,</li><li>count the parameters of a convolutional layer and explain why there are so few,</li><li>read a conv → activation → pool → dense architecture,</li><li>explain receptive fields, equivariance and transfer learning.</li></ul>
+<h2><a href="../#lecture-9-1/c09-s01-why">Why a dense layer is a poor fit for images</a></h2>
+<p>Recall the count from 6.2: a dense layer with \(n_{\ell-1}\) inputs and \(n_\ell\) neurons holds \(n_\ell\, n_{\ell-1}\) weights and \(n_\ell\) biases. For the 28 × 28 digit images of 6.2 that was manageable: 784 inputs and 128 neurons give 100,480 parameters. Images from a camera are a different scale. With 150,528 inputs, a first layer of only 1,000 neurons needs 150,529,000 parameters, more than many complete modern image networks, and it would need a matching amount of data to avoid overfitting (4.12).</p>
+<h2><a href="../#lecture-9-1/c09-s01-channels">Channels, filter banks and parameter sharing</a></h2>
+<p>16 filters of 3 × 3 on a color image: \((3\cdot 3\cdot 3 + 1)\cdot 16 = 448\) parameters, <b>whatever the image size</b>.</p>
+<h2><a href="../#lecture-9-1/c09-s01-rf">Receptive field: how much of the image a cell sees</a></h2>
+<p>LeNet-style network: after the second pooling, each cell sees a 16 × 16 patch of the image.</p>
+<h2><a href="../#lecture-9-1/c09-s01-transfer">Transfer learning: start from a trained network</a></h2>
+<p>Training a large convolutional network from scratch needs a very large labeled dataset and a lot of computation. Most engineering applications have neither: a few hundred photos of weld defects, a few thousand thermal images of circuit boards. Transfer learning is the standard answer. The feature extractor of a network trained on a million photographs has already learned to detect edges, textures and shapes, and those detectors work on your images too.</p>
+<h2>Take-aways</h2>
+<ul><li>Convolution: slide a small kernel over the input, \(Z = K \ast X + b\). Local windows, shared weights, few parameters.</li><li>Output size \(\lfloor (n + 2p - k)/s \rfloor + 1\). Parameters \((k\cdot k\cdot C_\text{in} + 1)\cdot C_\text{out}\), whatever the image size.</li><li>Pattern: conv → ReLU → pool, repeated, then flatten → dense. The grid shrinks, the channels grow.</li><li>Convolution is translation <b>equivariant</b>. Invariance comes from pooling and from training.</li><li>In practice, start from a pretrained network and fine-tune it.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-9-1/c09-s01-conv">The convolution operation</a></li><li><a href="../#lecture-9-1/c09-s01-sim">Convolve an image yourself</a></li><li><a href="../#lecture-9-1/c09-s01-filters">Filters are feature detectors</a></li><li><a href="../#lecture-9-1/c09-s01-stride">Stride and padding</a></li><li><a href="../#lecture-9-1/c09-s01-visits">Which cells does the filter visit?</a></li><li><a href="../#lecture-9-1/c09-s01-camera">Worked example: a camera on a production line</a></li><li><a href="../#lecture-9-1/c09-s01-pool">Pooling</a></li><li><a href="../#lecture-9-1/c09-s01-stack">The standard pattern: conv, activation, pool, then dense</a></li><li><a href="../#lecture-9-1/c09-s01-field">Build a receptive field</a></li><li><a href="../#lecture-9-1/c09-s01-equiv">Translation equivariance, and what invariance takes</a></li><li><a href="../#lecture-9-1/c09-s01-shift">Shift the input: what moves, what stays?</a></li><li><a href="../#lecture-9-1/c09-s01-nets">Four landmark architectures</a></li></ul>
+<p class="near"><a href="calibration.html" rel="prev">← Uncertainty and calibration: when to trust a prediction</a><a href="rnn.html" rel="next">Recurrent networks: RNNs, LSTMs and GRUs →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

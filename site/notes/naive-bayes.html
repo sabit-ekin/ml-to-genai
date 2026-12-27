@@ -1,0 +1,67 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Naive Bayes · ML to Gen AI course notes</title>
+<meta name="description" content="Naive Bayes classifies by asking which class makes the observed features most probable. It rests on one bold simplification, trains by counting, and is still…">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/naive-bayes.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Naive Bayes">
+<meta property="og:description" content="Naive Bayes classifies by asking which class makes the observed features most probable. It rests on one bold simplification, trains by counting, and is still…">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/naive-bayes.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Naive Bayes", "description": "Naive Bayes classifies by asking which class makes the observed features most probable. It rests on one bold simplification, trains by counting, and is still…", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/naive-bayes.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Naive Bayes", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/naive-bayes.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 4: Supervised machine learning · Section 4.11</p>
+<h1>Naive Bayes</h1>
+<p>Naive Bayes classifies by asking which class makes the observed features most probable. It rests on one bold simplification, trains by counting, and is still a standard baseline for text.</p>
+<p><a class="go" href="../#lecture-4-11">Open the interactive notes</a><a class="go b" href="../#lecture-4-11-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>name the four parts of Bayes' rule and turn it into a classifier: prior times likelihood,</li><li>state the naive assumption and explain why the classifier works anyway,</li><li>compute a naive Bayes prediction by hand from a table, from bell curves and from word counts,</li><li>explain Laplace smoothing, why scores are added as logarithms, and when naive Bayes is a good choice.</li></ul>
+<h2><a href="../#lecture-4-11/c04-s11-what">What is naive Bayes?</a></h2>
+<p>Naive Bayes: predict the most probable class; fast enough for spam and text classification.</p>
+<h2><a href="../#lecture-4-11/c04-s11-bayes">Bayes&#x27; rule, part by part</a></h2>
+<p>The rule follows from writing the probability that both \(A\) and \(B\) happen in two ways and dividing by \(P(B)\). In words: the posterior \({P(c \mid x)}\) is the likelihood \({P(x \mid c)}\) times the prior \({P(c)}\), divided by the evidence \(P(x)\). The prior is what you believe before looking at the data, the likelihood says how well the data fit the hypothesis, and the posterior is the updated belief. The evidence sums likelihood times prior over all the hypotheses, here spam (15 of 40 spam emails contain "free") and ham (10/60 of the other emails do). It is the same for every hypothesis and only makes the posteriors add up to 1, which is why the posterior is proportional to likelihood times prior. Counting directly in the overlap gives the same answer, 15 of the 25 emails with "free" are spam. Bayes' rule was reviewed in 2.4.</p>
+<h2><a href="../#lecture-4-11/c04-s11-classify">Bayes&#x27; rule as a classifier</a></h2>
+<p>The data are \(N\) labeled examples \((\mathbf{x}_i, y_i)\), each with \(d\) features and one of \(K\) classes. The prior of class \(c\) is its share of the training data, \(P(c) = N_c/N\). The likelihood \(P(\mathbf{x}\mid c)\) describes what examples of class \(c\) look like. The evidence \(P(\mathbf{x})\) divides every class score by the same number, so it does not change which class is largest: the prediction is the class with the largest prior times likelihood. We only need the evidence to report posteriors that add up to 1. A model built this way is a generative classifier: it describes how each class generates its features and then inverts that description with Bayes' rule. Logistic regression (4.3), a discriminative classifier, models \(P(c\mid\mathbf{x})\) directly instead.</p>
+<h2><a href="../#lecture-4-11/c04-s11-gaussian">Numeric features: Gaussian naive Bayes</a></h2>
+<p>Training Gaussian naive Bayes means computing a mean \(\mu_{jc}\) and a variance \(\sigma^2_{jc}\) for every feature \(j\) within every class \(c\), plus the class shares \(N_c/N\) for the priors, where \(N_c\) is the number of training examples of class \(c\).</p>
+<h2><a href="../#lecture-4-11/c04-s11-bound">What the boundary looks like</a></h2>
+<p>In more detail: take the logarithm of the class score; each feature adds \(-(x_j - \mu_{jc})^2/(2\sigma^2_{jc})\) plus a constant. When both classes share the variance of each feature, the \(x_j^2\) terms are the same for both classes and cancel in the difference of the scores, which is then linear in \(\mathbf{x}\): the boundary is a straight line (a hyperplane in more dimensions). When the variances differ, the squares do not cancel and the boundary is a quadratic curve, here bending around the tight class. The ellipses show the fitted bell curves: they are always aligned with the axes, because each feature is modeled on its own, without any correlation between features.</p>
+<h2><a href="../#lecture-4-11/c04-s11-smoothing">Zero counts are fatal: Laplace smoothing</a></h2>
+<p>Without smoothing, the message "win money lunch" gets a spam score of 0, because "lunch" never occurred in spam, and a ham score of 0, because "win" never occurred in ham. One unseen word vetoes all other evidence. A count of zero in a small training set does not mean the event is impossible, only that we have not seen it yet. Laplace smoothing acts as if every word had been seen once more in every class than it really was; the probabilities still add up to 1 because the denominator grows by \(\alpha V\). Now spam scores \(0.4 \times \tfrac{3}{16} \times \tfrac{4}{16} \times \tfrac{1}{16} = 0.00117\) and ham \(0.6 \times \tfrac{1}{18} \times \tfrac{1}{18} \times \tfrac{5}{18} = 0.00051\), so \(P(\text{spam}) = 0.69\). Other values of \(\alpha\), such as 0.1, give lighter smoothing; \(\alpha\) is a hyperparameter. Words that are not in the vocabulary at all are usually ignored at prediction time.</p>
+<h2><a href="../#lecture-4-11/c04-s11-when">Strengths, limits and when to use it</a></h2>
+<p>Less expressive means that naive Bayes cannot represent an interaction, a pattern that only shows when two features are looked at together, while discriminative models such as trees, neural networks or logistic regression with interaction features can. The exclusive or (XOR) data in 4.13 is the extreme case: each feature alone says nothing about the class, so naive Bayes does no better than guessing there. Because training is counting, the model can also be updated one example at a time, which is convenient for streams of data such as incoming mail. As a baseline, it answers a useful question cheaply: if a complex model cannot beat naive Bayes, look at the data again.</p>
+<h2><a href="../#lecture-4-11/c04-s11-compare">Five classifiers, five ideas</a></h2>
+<p>Each idea brings its own assumption about the data, and the boundary column sketches the typical result. Naive Bayes assumes independent features within a class and draws a curved (quadratic) boundary, or a straight one when the variances are shared. Logistic regression and a linear SVM assume a straight boundary; the SVM puts it in the middle of the widest margin. k-NN assumes that nearby points share a class, so its boundary follows the training points. A tree assumes that the classes can be carved out by axis-aligned cuts, a staircase. 4.13 puts all of them on the same datasets.</p>
+<h2>Take-aways</h2>
+<ul><li>Classify by prior times likelihood: \(\hat y = \arg\max_c P(c)\prod_j P(x_j\mid c)\).</li><li>The naive assumption (features independent within a class) is wrong but useful: few parameters, training by counting.</li><li>Gaussian, multinomial or Bernoulli per kind of feature; smooth the counts and add logs.</li><li>Simple, fast and surprisingly effective: a strong baseline, especially for text.</li><li><b>Next section:</b> the bias–variance tradeoff, the two ways any of these models can fail.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-4-11/c04-s11-naive">The naive assumption</a></li><li><a href="../#lecture-4-11/c04-s11-gpred">Predict: when the features are correlated</a></li><li><a href="../#lecture-4-11/c04-s11-sim1">Simulation: bell curves on the axes</a></li><li><a href="../#lecture-4-11/c04-s11-tennis">Categorical features: a table by hand</a></li><li><a href="../#lecture-4-11/c04-s11-tennisex">The table, worked out</a></li><li><a href="../#lecture-4-11/c04-s11-walk">Step by step, for any day</a></li><li><a href="../#lecture-4-11/c04-s11-kinds">Three kinds of naive Bayes</a></li><li><a href="../#lecture-4-11/c04-s11-words">Word counts: a spam filter by hand</a></li><li><a href="../#lecture-4-11/c04-s11-wpred">Predict: &quot;free free free lunch&quot;</a></li><li><a href="../#lecture-4-11/c04-s11-sim2">Simulation: build a message</a></li><li><a href="../#lecture-4-11/c04-s11-logs">Multiply by adding: work in log space</a></li><li><a href="../#lecture-4-11/c04-s11-uses">Where naive Bayes is used</a></li></ul>
+<p class="near"><a href="svm.html" rel="prev">← Support vector machines</a><a href="bias-variance.html" rel="next">The bias–variance tradeoff →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

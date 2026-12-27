@@ -1,0 +1,63 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gradient descent · ML to Gen AI course notes</title>
+<meta name="description" content="Least squares has a formula for the best line. Almost no other model does. Gradient descent finds the minimum of a loss by walking downhill, one small step…">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/gradient-descent.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Gradient descent">
+<meta property="og:description" content="Least squares has a formula for the best line. Almost no other model does. Gradient descent finds the minimum of a loss by walking downhill, one small step…">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/gradient-descent.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Gradient descent", "description": "Least squares has a formula for the best line. Almost no other model does. Gradient descent finds the minimum of a loss by walking downhill, one small step…", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/gradient-descent.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Gradient descent", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/gradient-descent.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 4: Supervised machine learning · Section 4.2</p>
+<h1>Gradient descent</h1>
+<p>Least squares has a formula for the best line. Almost no other model does. Gradient descent finds the minimum of a loss by walking downhill, one small step at a time, and it is the engine behind nearly every model in this course.</p>
+<p><a class="go" href="../#lecture-4-2">Open the interactive notes</a><a class="go b" href="../#lecture-4-2-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>explain why an iterative method is needed even when a formula exists,</li><li>write the update rule and compute the gradient of a squared-error loss, by hand and in vector form,</li><li>run gradient descent step by step on a small example,</li><li>choose a learning rate and a stopping rule, and predict when a run diverges,</li><li>tell batch, stochastic and mini-batch gradient descent apart, and explain what momentum adds.</li></ul>
+<h2><a href="../#lecture-4-2/c04-s02-why">Why not always use the formula?</a></h2>
+<p>Section 4.1 solved linear regression in one shot: set the gradient of the loss to zero and solve the normal equations \(X^\top X\,\mathbf w = X^\top \mathbf y\). That route has three costs. It has to see every example before it can give any answer, and it has to store and solve a matrix whose size grows with the square of the number of features. (The examples themselves need not sit in memory together: \(X^\top X = \sum_i \mathbf x_i\mathbf x_i^\top\) and \(X^\top\mathbf y = \sum_i \mathbf x_i y_i\) can be accumulated in one pass, although forming \(X^\top X\) squares the condition number of \(X\), so rounding errors grow. <code>np.linalg.lstsq</code>, one of the two calls in Section 4.1, works on \(X\) itself and avoids that. <code>solve</code> on the normal equations does not.) Forming and solving the \((d+1)\times(d+1)\) system takes about \(nd^2 + d^3\) operations, which is fine for ten features and hopeless for a million. And it exists only because the squared error of a linear model happens to have a gradient that is linear in the parameters: for logistic regression (Section 4.3) or a neural network (Chapter 6), "gradient = 0" has no algebraic solution.</p>
+<h2><a href="../#lecture-4-2/l4-loss">Learning = minimizing a loss</a></h2>
+<p>For linear regression a closed-form answer exists, but almost no other model allows that. Gradient descent works for all of them, which is why it powers nearly all of modern machine learning.</p>
+<h2><a href="../#lecture-4-2/c04-s02-grads">The gradient of the squared error</a></h2>
+<p>The scalar rules come from the chain rule, exactly as in Section 4.1: the derivative of \(r_i^2\) is \(2r_i\) times the derivative of \(r_i\), which is \(x_i\) for \(w\) and 1 for \(b\). Each update is a weighted sum of residuals: points the line misses by a lot pull hardest, and points with large \(x_i\) pull hardest on the slope.</p>
+<h2><a href="../#lecture-4-2/c04-s02-algo">The algorithm: batch gradient descent</a></h2>
+<p>The whole method is a loop. Start from some parameters \(\theta_0\): zeros, or small random numbers (random starts matter for neural networks, where all-zero weights would make every unit learn the same thing). Then repeat two lines, compute the gradient and take a step, until a stopping rule fires.</p>
+<h2><a href="../#lecture-4-2/c04-s02-versus">Least squares or gradient descent?</a></h2>
+<p>For linear regression with the squared error both routes end at the same parameters, because the loss is convex with a single minimum: gradient descent is a numerical method for reaching the optimum that the formula writes down. Which to use is a question of size. With up to a few thousand features, the formula (in practice <code>np.linalg.lstsq</code>, which works on \(X\) directly) is fast and exact up to rounding. That holds even when the examples do not fit in memory, because \(X^\top X\) and \(X^\top\mathbf y\) can be added up block by block. With millions of features that matrix is too large to store, and for a model such as logistic regression or a neural network there is no formula at all. There an iterative method is needed, and gradient descent is the one this course builds on.</p>
+<h2><a href="../#lecture-4-2/c04-s02-variants">Three variants: batch, stochastic, mini-batch</a></h2>
+<p>Batch gradient descent, used so far, computes the exact gradient from all \(n\) examples at every step. Stochastic gradient descent (SGD) uses one randomly chosen example per step: each step is \(n\) times cheaper but noisy, because one example's gradient only points roughly downhill. Mini-batch gradient descent uses a random batch of \(B\) examples, typically 32 to 512, which averages away most of the noise while keeping steps cheap and fits the parallel hardware of a graphics processing unit (GPU). All three follow the same rule \(\theta \leftarrow \theta - \eta\,\nabla L\); only the estimate of \(\nabla L\) changes. Neural networks are almost always trained with mini-batches; Section 7.2 studies them in detail.</p>
+<h2>Take-aways</h2>
+<ul><li>Gradient descent: \(\theta \leftarrow \theta - \eta\nabla L\), repeated until the loss stops falling. It works for any differentiable loss.</li><li>For a line: \(\nabla L = \frac2n X^\top(X\mathbf w - \mathbf y)\). No matrix inverse, about \(nd\) work per step.</li><li>\(\eta\) too small is slow; too large diverges. The steepest direction sets the limit \(2/\lambda_{\max}\). Watch the learning curve.</li><li>On a convex loss such as least squares it reaches the same answer as the formula.</li><li>Batch, stochastic and mini-batch differ only in how many examples estimate the gradient. Momentum smooths zig-zags.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-4-2/c04-s02-rspic">Trial and error, pictured</a></li><li><a href="../#lecture-4-2/c04-s02-search">Trial and error: try directions, keep the best</a></li><li><a href="../#lecture-4-2/c04-s02-picture">Gradient descent in one picture</a></li><li><a href="../#lecture-4-2/l4-rule">The update rule</a></li><li><a href="../#lecture-4-2/c04-s02-sync">The loss and the line move together</a></li><li><a href="../#lecture-4-2/l4-story">One step at a time</a></li><li><a href="../#lecture-4-2/c04-s02-worked">Worked example: one step by hand</a></li><li><a href="../#lecture-4-2/c04-s02-worked2">Worked example: the second step</a></li><li><a href="../#lecture-4-2/c04-s02-worked3">Worked example: the third step</a></li><li><a href="../#lecture-4-2/c04-s02-iters">Three steps toward least squares</a></li><li><a href="../#lecture-4-2/c04-s02-lcurve">One run, three views: the learning curve</a></li><li><a href="../#lecture-4-2/c04-s02-curves">Comparing learning rates with learning curves</a></li><li><a href="../#lecture-4-2/l4-eta">Choosing the learning rate</a></li><li><a href="../#lecture-4-2/l4-thm">When does it converge?</a></li><li><a href="../#lecture-4-2/l4-lab">Workbench</a></li></ul>
+<p class="near"><a href="linear-regression.html" rel="prev">← Linear regression and least squares</a><a href="logistic-regression.html" rel="next">Logistic regression →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

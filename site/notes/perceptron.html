@@ -1,0 +1,63 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The perceptron · ML to Gen AI course notes</title>
+<meta name="description" content="Every neural network is built from one small part: a unit that adds up its inputs and decides whether to fire.">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/perceptron.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="The perceptron">
+<meta property="og:description" content="Every neural network is built from one small part: a unit that adds up its inputs and decides whether to fire.">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/perceptron.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "The perceptron", "description": "Every neural network is built from one small part: a unit that adds up its inputs and decides whether to fire.", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/perceptron.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "The perceptron", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/perceptron.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 6: Neural network fundamentals · Section 6.1</p>
+<h1>The perceptron</h1>
+<p>Every neural network is built from one small part: a unit that adds up its inputs and decides whether to fire. This section studies that unit on its own, shows how it learns from mistakes, and finds the simple problem it cannot solve.</p>
+<p><a class="go" href="../#lecture-6-1">Open the interactive notes</a><a class="go b" href="../#lecture-6-1-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>match the parts of an artificial neuron to the parts of a real one, and say where the analogy stops,</li><li>compute the output of an artificial neuron and draw its decision boundary,</li><li>apply the perceptron learning rule by hand and in NumPy,</li><li>say when the rule is guaranteed to converge, and prove that it cannot learn exclusive or (XOR).</li></ul>
+<h2><a href="../#lecture-6-1/c06-s01-neuron">An artificial neuron</a></h2>
+<p>Each weight says how strongly, and in which direction, one input pushes the decision. A large positive weight means "this input is evidence for +1". A negative weight means it is evidence against. The bias is the score when every input is zero. With this particular output rule, a step function, the unit is called a perceptron.</p>
+<h2><a href="../#lecture-6-1/c06-s01-geometry">A neuron draws a line</a></h2>
+<p>Why perpendicular? Take two points \(\mathbf{p}\) and \(\mathbf{q}\) on the boundary. Both have score zero, so \(\mathbf{w}\cdot(\mathbf{p} - \mathbf{q}) = 0\): the weight vector is at right angles to every direction along the line. Moving a point in the direction of \(\mathbf{w}\) raises its score, which is why \(\mathbf{w}\) points into the +1 region.</p>
+<h2><a href="../#lecture-6-1/c06-s01-rule">Learning from mistakes</a></h2>
+<p>Training data are pairs \((\mathbf{x}_i, {y}_i)\) with labels \(y_i = \pm 1\). The rule wants \(y_i z_i &gt; 0\) for every point: a score on the correct side of the line, not on it.</p>
+<h2><a href="../#lecture-6-1/c06-s01-separable">When does it stop?</a></h2>
+<p>To state the bound precisely, append a 1 to every input so the bias becomes one more weight: \(\tilde{\mathbf{x}}_i = (\mathbf{x}_i, 1)\), \(\tilde{\mathbf{w}} = (\mathbf{w}, b)\). Let \(R\) be the largest length \(\lVert\tilde{\mathbf{x}}_i\rVert\). Suppose some unit-length vector \(\tilde{\mathbf{u}}\) separates the data with room to spare: \(y_i\,\tilde{\mathbf{u}}\cdot\tilde{\mathbf{x}}_i \ge \gamma &gt; 0\) for all \(i\). Then the rule makes at most \(R^2/\gamma^2\) updates, in whatever order the points are visited.</p>
+<h2><a href="../#lecture-6-1/c06-s01-xor">Why XOR is impossible</a></h2>
+<p>The four inequalities come straight from the four points. The point \((0,0)\) has label −1, so its score \(b\) must be negative. The point \((1,1)\) also has label −1, so \(w_1 + w_2 + b &lt; 0\). The points \((1,0)\) and \((0,1)\) have label +1, so (since the neuron outputs +1 when \(z \ge 0\)) \(w_1 + b \ge 0\) and \(w_2 + b \ge 0\). The contradiction does not depend on any learning rule: no choice of weights exists, so no algorithm can find one.</p>
+<h2><a href="../#lecture-6-1/c06-s01-history">A short history</a></h2>
+<p>Rosenblatt's perceptron was built in hardware as well as analyzed on paper, and the convergence theorem made it one of the first learning algorithms with a guarantee. Minsky and Papert's book showed rigorously that a single layer of such units is limited to linearly separable problems. People already knew that several layers could do more, but nobody had a practical way to train them, and interest in neural networks faded for more than a decade. The missing piece was a learning rule for hidden units, which needs a differentiable activation in place of the step. That is the subject of sections 6.3 and 7.1.</p>
+<h2>Take-aways</h2>
+<ul><li>A neuron computes \(z = \mathbf{w}\cdot\mathbf{x} + b\) and applies an activation. With a step activation it is a perceptron.</li><li>Its decision boundary is the hyperplane \(z = 0\), perpendicular to \(\mathbf{w}\).</li><li>The learning rule adds \(y\,\mathbf{x}\) to \(\mathbf{w}\) for each mistake. On linearly separable data it stops after at most \((R/\gamma)^2\) updates.</li><li>One neuron cannot represent XOR, or any pattern that is not linearly separable.</li><li><b>Next section:</b> stack neurons into layers and XOR becomes easy.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-6-1/c06-s01-bio">Inspired by a real neuron</a></li><li><a href="../#lecture-6-1/c06-s01-sim">Watch the rule work</a></li><li><a href="../#lecture-6-1/c06-s01-xorsim">Four points that break it</a></li></ul>
+<p class="near"><a href="anomaly-detection.html" rel="prev">← Anomaly detection</a><a href="mlp.html" rel="next">Multi-layer perceptrons and the forward pass →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

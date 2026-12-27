@@ -1,0 +1,63 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Loss functions · ML to Gen AI course notes</title>
+<meta name="description" content="A network&#x27;s output is only useful if we can say how good it is. A loss function turns &quot;how wrong is this prediction?&quot; into one number, and that number is…">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/losses.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Loss functions">
+<meta property="og:description" content="A network&#x27;s output is only useful if we can say how good it is. A loss function turns &quot;how wrong is this prediction?&quot; into one number, and that number is…">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/losses.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Loss functions", "description": "A network's output is only useful if we can say how good it is. A loss function turns \"how wrong is this prediction?\" into one number, and that number is…", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/losses.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Loss functions", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/losses.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 6: Neural network fundamentals · Section 6.4</p>
+<h1>Loss functions</h1>
+<p>A network's output is only useful if we can say how good it is. A loss function turns "how wrong is this prediction?" into one number, and that number is what training pushes down. Different losses punish different mistakes, so the choice shapes what the network learns.</p>
+<p><a class="go" href="../#lecture-6-4">Open the interactive notes</a><a class="go b" href="../#lecture-6-4-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>compute mean squared error (MSE), mean absolute error (MAE), Huber and cross-entropy losses by hand and in NumPy,</li><li>explain why squared error is sensitive to outliers and why cross-entropy punishes confident mistakes,</li><li>pair each output activation with the loss that belongs to it.</li></ul>
+<h2><a href="../#lecture-6-4/c06-s04-what">What a loss function does</a></h2>
+<p>A loss \({\ell}({\hat y}, {y})\) scores one prediction against one target: zero when they agree, larger the worse the prediction.</p>
+<h2><a href="../#lecture-6-4/c06-s04-huber">Huber loss: the best of both</a></h2>
+<p>The Huber loss switches between the two behaviours at a threshold \(\delta\) that you choose. Small residuals are squared, so the minimum is smooth and the gradient fades near it. Large residuals are penalized linearly, so an outlier's pull is capped: the gradient is \(r\) inside the threshold and \(\pm\delta\) outside. The two pieces are built to meet with the same value and the same slope at \(|r| = \delta\). With \(\delta = 1\), a residual of 0.5 costs 0.125, a residual of 2 costs 1.5 and a residual of 6 costs 5.5.</p>
+<h2><a href="../#lecture-6-4/c06-s04-bce">Cross-entropy for two classes</a></h2>
+<p>Binary cross-entropy is the loss of logistic regression from 4.3. When \(y = 1\) it reduces to \(-\ln p\), and when \(y = 0\) to \(-\ln(1 - p)\). A confident correct answer costs almost nothing. A coin-flip answer costs \(\ln 2 \approx 0.693\). A confident wrong answer is punished severely: every time the probability of the true class drops by a factor of ten, the loss grows by another 2.303, with no upper limit.</p>
+<h2><a href="../#lecture-6-4/c06-s04-cce">Cross-entropy for K classes</a></h2>
+<p>The network outputs a probability \(p_k\) for each of \({K}\) classes (softmax, 6.3). The label is a one-hot vector \(\mathbf{y}\).</p>
+<h2><a href="../#lecture-6-4/c06-s04-mle">Where losses come from</a></h2>
+<p>Section 2.5 introduced maximum likelihood: choose the parameters that make the observed data most probable. Take the negative logarithm of that probability, and maximizing likelihood becomes minimizing a sum of per-example terms. Those terms are the loss. If the target is the prediction plus bell-shaped noise, the term is the squared error. If the noise has heavier tails, so that large deviations are not so surprising, it is the absolute error, which is why MAE tolerates outliers. If the target is a class label and the network outputs class probabilities, it is the cross-entropy. So choosing a loss is the same as choosing a noise model, and asking "which loss?" is really asking "what kind of errors do I believe are in my data?"</p>
+<h2><a href="../#lecture-6-4/c06-s04-noise">From noise to loss</a></h2>
+<p>The left curve says how probable each error \(r\) is if you believe in a certain kind of noise. The right curve is minus its natural logarithm, and it <em>is</em> the loss, up to a constant that no weight can change. The bell curve (Gaussian noise of standard deviation 1) turns into a parabola, the Laplace density (scale 1) into a V.</p>
+<h2>Take-aways</h2>
+<ul><li>The loss scores one prediction; the cost averages it over the data. Training minimizes the cost.</li><li>MSE punishes large errors heavily and follows outliers. MAE and Huber resist them.</li><li>Cross-entropy is \(-\ln\) of the probability given to the true class. Confident mistakes are very expensive.</li><li>Matched pairs (linear + squared error, sigmoid + binary cross-entropy, softmax + categorical cross-entropy) give the output gradient \(\hat y - y\).</li><li><b>Next chapter:</b> backpropagation, which finds the gradient of the loss for every weight.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-6-4/c06-s04-sqabs">Squared and absolute error</a></li><li><a href="../#lecture-6-4/c06-s04-glitch">Worked example: one sensor glitch</a></li><li><a href="../#lecture-6-4/c06-s04-simreg">What one outlier does</a></li><li><a href="../#lecture-6-4/c06-s04-simclass">Confident and wrong</a></li><li><a href="../#lecture-6-4/c06-s04-same">Worked example: same accuracy, different loss</a></li><li><a href="../#lecture-6-4/c06-s04-match">Match the output activation to the loss</a></li></ul>
+<p class="near"><a href="activations.html" rel="prev">← Activation functions</a><a href="backpropagation.html" rel="next">Backpropagation →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

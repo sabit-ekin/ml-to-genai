@@ -1,0 +1,59 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vectors and matrices · ML to Gen AI course notes</title>
+<meta name="description" content="Every model in this course takes numbers in and gives numbers out, stored in vectors and matrices.">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/vectors-matrices.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="Vectors and matrices">
+<meta property="og:description" content="Every model in this course takes numbers in and gives numbers out, stored in vectors and matrices.">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/vectors-matrices.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "Vectors and matrices", "description": "Every model in this course takes numbers in and gives numbers out, stored in vectors and matrices.", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/vectors-matrices.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "Vectors and matrices", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/vectors-matrices.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 2: Math refreshers: linear algebra, calculus and probability · Section 2.1</p>
+<h1>Vectors and matrices</h1>
+<p>Every model in this course takes numbers in and gives numbers out, stored in vectors and matrices. This section reviews the operations you will see again and again: the dot product, norms, and multiplying by a matrix.</p>
+<p><a class="go" href="../#lecture-2-1">Open the interactive notes</a><a class="go b" href="../#lecture-2-1-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>compute dot products, norms, angles and projections,</li><li>say what a matrix does to the plane and predict the shape of a product,</li><li>use NumPy shapes and broadcasting without surprises.</li></ul>
+<h2><a href="../#lecture-2-1/c02-s01-vec">Two ways to see a vector</a></h2>
+<p>A vector is an ordered list of numbers, written \({\mathbf{x}} = (x_1, \dots, x_d)\). With two numbers you can draw it as an arrow. With more, read it as the features of one example.</p>
+<h2><a href="../#lecture-2-1/c02-s01-dot">The dot product</a></h2>
+<p>A neuron computes exactly this: a weighted sum of its inputs, \(z = \mathbf{w}\cdot\mathbf{x} + b\).</p>
+<h2><a href="../#lecture-2-1/c02-s01-colview">Matrix times vector: column by column</a></h2>
+<p>The basis vectors \(\mathbf{e}_1 = (1, 0)\) and \(\mathbf{e}_2 = (0, 1)\) build every vector: \(\mathbf{x} = (x_1, x_2) = x_1\mathbf{e}_1 + x_2\mathbf{e}_2\). Multiplying \(A\) by \(\mathbf{e}_1\) picks out its first column, and by \(\mathbf{e}_2\) its second.</p>
+<h2><a href="../#lecture-2-1/c02-s01-inv">Inverse: undoing a matrix</a></h2>
+<p>The inverse \({A^{-1}}\) of a square matrix satisfies \(A^{-1}A = AA^{-1} = {I}\), where the identity matrix \(I\) has ones on the diagonal and changes nothing. For a 2 × 2 matrix there is a formula: swap the diagonal entries, negate the other two, divide by the determinant. For \(A\): \(A^{-1} = \tfrac16\begin{bmatrix}3&amp;-1\\0&amp;2\end{bmatrix}\). Check: \(A^{-1}(4, 6) = \tfrac16(3\cdot 4 - 6,\ 2\cdot 6) = (1, 2)\).</p>
+<h2>Take-aways</h2>
+<ul><li>A vector is an arrow and a list of features. The geometry carries over to any number of dimensions.</li><li>The dot product is a weighted sum, and also \(\|\mathbf{a}\|\|\mathbf{b}\|\cos\theta\). Zero means perpendicular.</li><li>Norms measure size; the distance between two points is the norm of their difference.</li><li>A matrix is a table of data or a linear transformation. For products, the inner sizes must match.</li><li>Column \(j\) of \(A\) is where \(\mathbf{e}_j\) lands. \(|\det A|\) is the area factor; zero means singular: no inverse.</li><li><b>Next section:</b> the special directions a matrix only stretches, and the singular value decomposition (SVD).</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-2-1/c02-s01-angle">Angle and projection</a></li><li><a href="../#lecture-2-1/c02-s01-sim1">Drag two vectors</a></li><li><a href="../#lecture-2-1/c02-s01-norms">Norms and distance</a></li><li><a href="../#lecture-2-1/c02-s01-mat">A matrix: a table of data, or a function</a></li><li><a href="../#lecture-2-1/c02-s01-rows">Matrix times vector: row by row</a></li><li><a href="../#lecture-2-1/c02-s01-det">Determinant: how much area changes</a></li><li><a href="../#lecture-2-1/c02-s01-sim2">A matrix moves the plane</a></li><li><a href="../#lecture-2-1/c02-s01-prod">Multiplying matrices: shapes and order</a></li></ul>
+<p class="near"><a href="ai-policy-law.html" rel="prev">← AI policy and law: regulation, copyright and licenses</a><a href="eigen-svd.html" rel="next">Eigenvalues, eigenvectors and the SVD →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

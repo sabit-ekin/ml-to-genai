@@ -1,0 +1,63 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>k-means clustering · ML to Gen AI course notes</title>
+<meta name="description" content="This chapter is about data without labels: no one tells the computer what the right answer is, and it has to find structure on its own.">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/kmeans.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="k-means clustering">
+<meta property="og:description" content="This chapter is about data without labels: no one tells the computer what the right answer is, and it has to find structure on its own.">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/kmeans.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "k-means clustering", "description": "This chapter is about data without labels: no one tells the computer what the right answer is, and it has to find structure on its own.", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/kmeans.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "k-means clustering", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/kmeans.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 5: Unsupervised machine learning · Section 5.1</p>
+<h1>k-means clustering</h1>
+<p>This chapter is about data without labels: no one tells the computer what the right answer is, and it has to find structure on its own. Its first and most used tool is k-means, which splits the data into k groups, each built around a center point. You met it in one dimension in Section 3.2; here it gets its objective, its algorithm, its failure modes and the practical rules that make it work.</p>
+<p><a class="go" href="../#lecture-5-1">Open the interactive notes</a><a class="go b" href="../#lecture-5-1-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>state the k-means objective, the within-cluster sum of squares, and run the algorithm by hand,</li><li>explain why it always stops, and why it can stop at a poor answer,</li><li>use k-means++ and several restarts, and choose k with the elbow and the silhouette,</li><li>say when k-means is the wrong tool, and what to use instead.</li></ul>
+<h2><a href="../#lecture-5-1/c05-s01-what">What clustering does</a></h2>
+<p>Clustering puts similar items in the same group and different items in different groups. k-means describes each cluster by one point, its centroid.</p>
+<h2><a href="../#lecture-5-1/c05-s01-uses">Where k-means is used</a></h2>
+<p>The algorithm in this section was first written down in 1957 by Stuart Lloyd at Bell Labs, for pulse-code modulation (PCM): choosing the few levels to which an analog signal is rounded so that the rounding error is as small as possible. It was published only in 1982. The same idea, "replace each value by the nearest of k representatives", is called vector quantization in signal processing and codebook design in communications. It also appears inside other machine-learning methods: k-means is a common first step for radial-basis-function networks, for building visual vocabularies of image patches, and for initializing Gaussian mixture models (Section 5.4).</p>
+<h2><a href="../#lecture-5-1/c05-s01-loop">The algorithm: assign, update, repeat</a></h2>
+<p>Each round needs the distance from each of the \(n\) points to each of the \(k\) centroids, in \(d\) dimensions: about \(n k d\) operations. That is why k-means is fast. A million points with 50 features and 100 clusters take about \(5 \times 10^{9}\) multiply-adds per round, a few seconds on a laptop, and it typically needs tens of rounds.</p>
+<h2><a href="../#lecture-5-1/c05-s01-steps">The two steps in formulas, and why they always stop</a></h2>
+<p>The symbol \({c_i}\) is the cluster number of point \(i\), and \(\arg\min_j\) means "the \(j\) that gives the smallest value". Ties are broken by any fixed rule, for example the smaller \(j\). The assignment uses Euclidean distance; squaring it does not change which centroid is nearest. Because distance decides everything, <b>features measured on large scales dominate</b>, a point this section returns to.</p>
+<h2><a href="../#lecture-5-1/c05-s01-init">The start matters: local minima</a></h2>
+<p>Over 400 random starts on this data, 42% ended in a poor local minimum. Remedy: start better, and start several times.</p>
+<h2><a href="../#lecture-5-1/c05-s01-scaling">Scale the features first</a></h2>
+<p>k-means sees only distances, and a distance adds up the squared differences of all features. Here the ages have a standard deviation of 15.6 years and the incomes of about $15,474. A difference of 30 years adds \(30^2 = 900\) to a squared distance; a difference of $10,000 adds \(10^8\). Age has no say at all, and the raw clustering agrees with the age groups only 52% of the time, no better than a coin flip. After standardizing each feature to mean 0 and standard deviation 1 (Section 3.4), both features count equally and the agreement is 100%.</p>
+<h2>Take-aways</h2>
+<ul><li>k-means splits the data into \(k\) clusters around centroids by making the within-cluster sum of squares small.</li><li>Lloyd's algorithm alternates assign (nearest centroid) and update (mean). It always stops, but possibly at a poor local minimum.</li><li>Use k-means++ with several restarts, scale the features, and choose \(k\) with the elbow, the silhouette and the purpose of the clusters.</li><li>It assumes round, compact, similar-sized groups and gives every point a cluster, even outliers and even when there are no groups.</li><li><b>Next section:</b> hierarchical clustering, which needs no \(k\) up front and shows clusters at every scale in one tree.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-5-1/c05-s01-chapter">The chapter: four jobs without labels</a></li><li><a href="../#lecture-5-1/c05-s01-objective">The objective: within-cluster sum of squares</a></li><li><a href="../#lecture-5-1/c05-s01-voronoi">Straight borders: Voronoi cells</a></li><li><a href="../#lecture-5-1/c05-s01-example">Worked example: six points by hand</a></li><li><a href="../#lecture-5-1/c05-s01-wcss">Simulation: watch the objective fall</a></li><li><a href="../#lecture-5-1/c05-s01-predict">Predict: two runs, same data</a></li><li><a href="../#lecture-5-1/c05-s01-sim">Simulation: k-means step by step</a></li><li><a href="../#lecture-5-1/c05-s01-kpp">k-means++: spread out the starting centroids</a></li><li><a href="../#lecture-5-1/c05-s01-choosek">Choosing k: the elbow and the silhouette</a></li><li><a href="../#lecture-5-1/c05-s01-elbow">Simulation: choose k</a></li><li><a href="../#lecture-5-1/c05-s01-limits">Where k-means fails, and what the next sections do instead</a></li><li><a href="../#lecture-5-1/c05-s01-quant">Application: compressing the colors of an image</a></li><li><a href="../#lecture-5-1/c05-s01-proscons">Strengths, limits and cost</a></li><li><a href="../#lecture-5-1/c05-s01-practice">k-means in practice: a checklist</a></li></ul>
+<p class="near"><a href="explainability.html" rel="prev">← Explaining predictions: feature importance, SHAP and LIME</a><a href="hierarchical.html" rel="next">Hierarchical clustering →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>

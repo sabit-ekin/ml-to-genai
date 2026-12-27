@@ -1,0 +1,67 @@
+<!doctype html>
+<!-- made by tools/make_section_pages.py: do not edit -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DBSCAN: density-based clustering · ML to Gen AI course notes</title>
+<meta name="description" content="k-means looks for groups around centers, and single linkage chains through anything close.">
+<link rel="canonical" href="https://sabit-ekin.github.io/ml-to-genai/notes/dbscan.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="ML to Gen AI">
+<meta property="og:title" content="DBSCAN: density-based clustering">
+<meta property="og:description" content="k-means looks for groups around centers, and single linkage chains through anything close.">
+<meta property="og:url" content="https://sabit-ekin.github.io/ml-to-genai/notes/dbscan.html">
+<meta property="og:image" content="https://raw.githubusercontent.com/sabit-ekin/ml-to-genai/main/.github/readme/social-preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="../img/logo-icon.svg">
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "LearningResource", "name": "DBSCAN: density-based clustering", "description": "k-means looks for groups around centers, and single linkage chains through anything close.", "url": "https://sabit-ekin.github.io/ml-to-genai/notes/dbscan.html", "inLanguage": "en", "isAccessibleForFree": true, "license": "https://creativecommons.org/licenses/by/4.0/", "learningResourceType": "Lecture notes", "author": {"@type": "Person", "name": "Sabit Ekin", "url": "https://sabit-ekin.github.io/"}, "isPartOf": {"@type": "Course", "@id": "https://sabit-ekin.github.io/ml-to-genai/#course", "name": "From Classical Machine Learning to Modern (Generative) AI", "url": "https://sabit-ekin.github.io/ml-to-genai/"}}, {"@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "From Classical Machine Learning to Modern (Generative) AI", "item": "https://sabit-ekin.github.io/ml-to-genai/"}, {"@type": "ListItem", "position": 2, "name": "All sections", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/"}, {"@type": "ListItem", "position": 3, "name": "DBSCAN: density-based clustering", "item": "https://sabit-ekin.github.io/ml-to-genai/notes/dbscan.html"}]}]}</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600&family=Noto+Sans:ital,wght@0,400;0,700;1,400&display=swap">
+<script>window.MathJax = { tex: { inlineMath: [['\\(', '\\)']] }, options: { enableMenu: false } };</script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<style>
+:root { color-scheme: light dark; --m: #500000; --bg: #fff; --ink: #1d1b1b; --ink2: #5d5a5a; --line: #d6d3d3; }
+@media (prefers-color-scheme: dark) { :root { --m: #e3a9a9; --bg: #1a1818; --ink: #ece8e8; --ink2: #b5afaf; --line: #433e3e; } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 17px/1.65 "Noto Sans", Arial, sans-serif; overflow-wrap: break-word; }
+header { background: #500000; } header a { display: block; max-width: 44rem; margin: auto; padding: .8rem 1.2rem; color: #fff; font: 600 1.05rem Oswald, sans-serif; text-transform: uppercase; text-decoration: none; letter-spacing: .02em; }
+main { max-width: 44rem; margin: auto; padding: 1.4rem 1.2rem 3rem; } a { color: var(--m); }
+h1 { font: 600 2.2rem/1.15 Oswald, sans-serif; text-transform: uppercase; color: var(--m); margin: .2rem 0 .8rem; }
+h2 { font-size: 1.12rem; line-height: 1.4; margin: 1.7rem 0 .3rem; } h2 a { text-decoration: none; } h2 a:hover { text-decoration: underline; }
+p { margin: .3rem 0 .8rem; } li { margin: .2rem 0; } code { font-size: .9em; } .crumb { color: var(--ink2); font-size: .9rem; margin: 0; }
+.go { display: inline-block; background: #500000; color: #fff; font-weight: 700; text-decoration: none; padding: .6rem 1.1rem; border-radius: 6px; margin: .3rem .6rem .3rem 0; }
+.go.b { background: none; color: var(--m); box-shadow: inset 0 0 0 1.5px var(--m); }
+.near { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem 1.5rem; margin-top: 2rem; }
+.foot { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1rem; color: var(--ink2); font-size: .9rem; }
+mjx-container > svg { max-width: 100%; }
+</style></head><body>
+<header><a href="../">From Classical ML to Modern (Generative) AI</a></header>
+<main>
+<p class="crumb"><a href="./">All sections</a> · Chapter 5: Unsupervised machine learning · Section 5.3</p>
+<h1>DBSCAN: density-based clustering</h1>
+<p>k-means looks for groups around centers, and single linkage chains through anything close. DBSCAN (density-based spatial clustering of applications with noise) asks a different question: where are the points packed tightly together? Each dense region becomes a cluster, whatever its shape, and points in sparse regions are labeled as noise instead of being forced into a cluster.</p>
+<p><a class="go" href="../#lecture-5-3">Open the interactive notes</a><a class="go b" href="../#lecture-5-3-slides">Open the slides</a></p>
+<h2>After this section you can</h2>
+<ul><li>sort points into core, border and noise points for a given ε and MinPts, by hand and in code,</li><li>explain how DBSCAN grows a cluster through chains of core points,</li><li>choose ε and MinPts with a k-distance plot and a rule of thumb,</li><li>say when DBSCAN beats k-means and hierarchical clustering, and when varying densities or many dimensions call for something else, such as HDBSCAN (hierarchical DBSCAN).</li></ul>
+<h2><a href="../#lecture-5-3/c05-s03-idea">Clusters are dense regions</a></h2>
+<p>A cluster is a region where points are packed tightly. Points in sparse regions are <b>noise</b>.</p>
+<h2><a href="../#lecture-5-3/c05-s03-reach">How a cluster holds together</a></h2>
+<p>Three definitions make this precise. A point \(q\) is <b>directly density-reachable</b> from \(p\) if \(p\) is a core point and \(q \in N_\varepsilon(p)\). It is density-reachable from \(p\) if there is a chain \(p = p_0, p_1, \dots, p_m = q\) in which each point is directly density-reachable from the one before; every point of the chain except possibly the last must therefore be a core point. Two points \(a\) and \(b\) are density-connected if some point \(o\) reaches both of them.</p>
+<h2><a href="../#lecture-5-3/c05-s03-algo">The algorithm</a></h2>
+<p>Written out: visit the points one at a time. If a point is not yet in a cluster and is a core point, start a new cluster with it, then keep a list of points to expand: take a point from the list, give each of its neighbors the cluster's label, and put the neighbors that are core points on the list too. When the list is empty, the cluster is complete; go on to the next unvisited point. A point that is not a core point is marked as noise for the moment. If a later cluster reaches it, it becomes a border point of that cluster. This is why a point's final label cannot be decided when it is first visited.</p>
+<h2><a href="../#lecture-5-3/c05-s03-shapes">Noisy shapes: k-means, single linkage, DBSCAN</a></h2>
+<p>Two data sets with scattered noise, each clustered three ways. k-means cuts both into wedges around centers: it cannot follow a ring or a crescent, and every noise point is forced into some cluster. Single linkage follows shapes in principle, but the noise ruins it: on the smiley the cut into 4 clusters gives sizes 306, 2, 1 and 1, one giant cluster and three clusters made of noise points, and on the moons it gives 329 and 1. DBSCAN finds the face, the mouth and both eyes (174, 72, 27 and 24 points, 13 noise), and both moons (20 noise).</p>
+<h2><a href="../#lecture-5-3/c05-s03-density">When densities differ, one ε is not enough</a></h2>
+<p>DBSCAN uses one ε for the whole data set, so it assumes every cluster has roughly the same density. Here two tight groups sit side by side and a third, wide group is much sparser. With a small ε (0.15) DBSCAN separates the two tight groups but calls the whole sparse group noise: 148 noise points. With a large ε (0.5) it finds the sparse group, but the two tight groups merge into one cluster of 243 points. No value in between does both.</p>
+<h2><a href="../#lecture-5-3/c05-s03-distance">Scaling, distance and dimension</a></h2>
+<p>Everything in DBSCAN rests on one distance and one radius, so the cautions of Section 5.1 apply with full force. Features on different scales must be standardized first, or ε will mean "close in the largest feature". The distance should fit the data: the great-circle distance for latitude and longitude, the cosine distance for text vectors. scikit-learn accepts any metric, or a precomputed distance matrix.</p>
+<h2><a href="../#lecture-5-3/c05-s03-compare">k-means, hierarchical clustering or DBSCAN?</a></h2>
+<p>On cost: DBSCAN needs one ε-neighborhood search per point. With a spatial index such as a k-d tree or a ball tree, and a small ε in a few dimensions, each search touches only nearby points, and DBSCAN runs on millions of points. With a large ε or many dimensions the index stops helping, and the work grows like \(n^2\) distance computations (Schubert et al., 2017). scikit-learn computes every neighborhood up front, so a large ε can also use a lot of memory.</p>
+<h2><a href="../#lecture-5-3/c05-s03-proscons">Strengths, limits and when to use it</a></h2>
+<p>Avoid it, or reach for HDBSCAN, when cluster densities differ a lot; reduce the dimension first when there are more than a handful of features. In practice DBSCAN is a natural second step after k-means: if k-means cuts shapes apart or the data clearly has stray points, DBSCAN is the next thing to try.</p>
+<h2>Take-aways</h2>
+<ul><li>DBSCAN defines a cluster as a dense region: core points have at least MinPts points within ε, border points are within ε of a core point, everything else is noise.</li><li>Clusters grow from core point to core point; border points join but never pass the cluster on.</li><li>No k, any shape, noise left out. Choose MinPts ≈ 2d and ε at the knee of the k-distance plot.</li><li>One ε cannot fit clusters of different density (use HDBSCAN), and distances lose meaning in many dimensions (reduce the dimension first).</li><li><b>Next section:</b> Gaussian mixture models, which give every point a probability of belonging to each cluster.</li></ul>
+<h2>Also in this section</h2>
+<ul><li><a href="../#lecture-5-3/c05-s03-uses">Where DBSCAN is used</a></li><li><a href="../#lecture-5-3/c05-s03-params">Two parameters: ε and MinPts</a></li><li><a href="../#lecture-5-3/c05-s03-kinds">Core, border and noise points</a></li><li><a href="../#lecture-5-3/c05-s03-example">Worked example: eight points on a line</a></li><li><a href="../#lecture-5-3/c05-s03-predict">Predict: a smaller ε</a></li><li><a href="../#lecture-5-3/c05-s03-sim">Simulation: DBSCAN step by step</a></li><li><a href="../#lecture-5-3/c05-s03-choose">Choosing ε and MinPts: the k-distance plot</a></li><li><a href="../#lecture-5-3/c05-s03-epssim">Simulation: choose ε on the k-distance plot</a></li><li><a href="../#lecture-5-3/c05-s03-beyond">Beyond DBSCAN: OPTICS and HDBSCAN</a></li></ul>
+<p class="near"><a href="hierarchical.html" rel="prev">← Hierarchical clustering</a><a href="gmm.html" rel="next">Gaussian mixture models →</a></p>
+<p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+</main></body></html>
