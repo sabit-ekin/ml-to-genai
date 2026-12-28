@@ -46,12 +46,17 @@ mjx-container > svg { max-width: 100%; }
 <p>For \(f(x) = x^2\) at \(x = 1\): steps of 1, 0.1 and 0.01 give ratios 3, 2.1 and 2.01. The limit is \(f'(1) = 2\).</p>
 <h2><a href="../#lecture-2-3/c02-s03-partial">Partial derivatives</a></h2>
 <p>A loss depends on many parameters. A partial derivative is the slope with respect to one of them while the others are held fixed.</p>
+<h2><a href="../#lecture-2-3/c02-s03-grad">The gradient</a></h2>
+<ul><li>The slope of \(f\) in a direction \({\mathbf{u}}\) of length 1 is \(\nabla f\cdot\mathbf{u} = \|\nabla f\|\cos{\theta}\).</li><li>So the gradient points in the direction of <b>steepest ascent</b> , and its length is that steepest slope.</li><li>Perpendicular to the gradient the slope is zero: you are walking along a level set.</li></ul>
 <h2><a href="../#lecture-2-3/c02-s03-hess">The Hessian: curvature</a></h2>
 <p>The gradient says which way is downhill. The Hessian says how the slope itself changes: the curvature.</p>
+<ul><li>Where the gradient is zero, the eigenvalues of \(H\) decide the shape: all positive is a minimum, all negative a maximum, mixed signs a saddle point.</li><li>The largest eigenvalue is the sharpest curvature. It limits the learning rate (4.2).</li></ul>
+<h2><a href="../#lecture-2-3/c02-s03-num">Numerical differentiation: check your gradients</a></h2>
+<ul><li>Its error shrinks like \(h^2\). The one-sided version \(\dfrac{f(x+h) - f(x)}{h}\) only improves like \(h\).</li><li>For a gradient, repeat for each coordinate: \(2n\) function evaluations for \(n\) parameters.</li></ul>
 <h2>Take-aways</h2>
 <ul><li>A derivative is a slope, and a prediction: \(f(x + h) \approx f(x) + f'(x)h\).</li><li>The gradient stacks the partial derivatives. It points uphill and is perpendicular to level sets.</li><li>Chain rule: multiply the local derivatives along the path. Backpropagation is exactly this.</li><li>Jacobian: first derivatives of many outputs, shape \(m\times n\). Hessian: second derivatives, curvature, shape \(n\times n\).</li><li>Check hand-derived gradients with central differences.</li><li><b>Next section:</b> probability, expectation and common distributions.</li></ul>
 <h2>Also in this section</h2>
-<ul><li><a href="../#lecture-2-3/c02-s03-sim1">From secant to tangent</a></li><li><a href="../#lecture-2-3/c02-s03-grad">The gradient</a></li><li><a href="../#lecture-2-3/c02-s03-sim2">The gradient on a contour map</a></li><li><a href="../#lecture-2-3/c02-s03-chain">The chain rule</a></li><li><a href="../#lecture-2-3/c02-s03-jac">The Jacobian: many outputs</a></li><li><a href="../#lecture-2-3/c02-s03-num">Numerical differentiation: check your gradients</a></li></ul>
+<ul><li><a href="../#lecture-2-3/c02-s03-sim1">From secant to tangent</a></li><li><a href="../#lecture-2-3/c02-s03-sim2">The gradient on a contour map</a></li><li><a href="../#lecture-2-3/c02-s03-chain">The chain rule</a></li><li><a href="../#lecture-2-3/c02-s03-jac">The Jacobian: many outputs</a></li></ul>
 <p class="near"><a href="eigen-svd.html" rel="prev">← Eigenvalues, eigenvectors and the SVD</a><a href="probability.html" rel="next">Probability, expectation and common distributions →</a></p>
 <p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
 </main></body></html>
