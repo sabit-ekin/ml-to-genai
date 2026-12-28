@@ -264,7 +264,7 @@
     if (v === 'feedback') Feedback.renderPage($('v-feedback'), feedbackChapters());
     // "Ask or comment" on every page, not only in the notes (instructor, Dec 2026); a lab and a review part set their own in renderPlay / renderReview
     if (PAGE_FB[v]) Feedback.attachPage(v === 'home' ? document.querySelector('#v-home .home-brand > div') : document.querySelector('#v-' + v + ' .page'), { id: 'page:' + v, title: PAGE_FB[v] });
-    if (v !== 'lecture') window.scrollTo(0, 0);
+    if (v !== 'lecture') { window.scrollTo(0, 0); tell(); }
   }
   const PAGE_FB = { home: 'Home page', playgrounds: 'Playgrounds', lab: 'Interactives', glossary: 'Glossary', references: 'References', resources: 'Resources', icons: 'Icons', design: 'Make it yours', license: 'License and credits', teach: 'Teaching with this site', guide: 'Authoring guide' };
   const feedbackChapters = () => CHAPTERS.filter(c => c.n).map(c => ({ n: c.n, title: c.title, file: c.readySecs.length > 0 }));
@@ -406,7 +406,7 @@
       requestAnimationFrame(() => { setTopBars(); u.scrollIntoView(); });
     }
     requestAnimationFrame(() => { redrawIn($('chap')); Ink.redrawAll(); });
-    syncDock();
+    syncDock(); tell(); pvApply();
     // back from the slides: look again at what is on screen, so the breadcrumb and the Contents panel name the right subsection
     if (switchTo === 'notes' && otpIO) requestAnimationFrame(() => requestAnimationFrame(() => units.forEach(u => { otpIO.unobserve(u); otpIO.observe(u); })));
   }
@@ -1008,7 +1008,7 @@
   let spkOn = false;
   function sizeStage() {
     // the slide fills the window (a small margin) or, in full screen, the whole screen edge to edge
-    const m = root.classList.contains('fs') ? 0 : 16;
+    const m = root.classList.contains('fs') || root.classList.contains('pv') ? 0 : 16;
     // on a phone held sideways the stage keeps room at its sides for the toolbar, the Next arrow and the camera cutout
     const st = root.classList.contains('slides') ? getComputedStyle(document.querySelector('.stagewrap')) : null;
     const side = st ? parseFloat(st.paddingLeft) + parseFloat(st.paddingRight) : 0;
@@ -1023,6 +1023,7 @@
     ex.classList.toggle('closed', !open);
     b.querySelector('.blbl').textContent = open ? 'Hide solution' : 'Show solution'; b.setAttribute('aria-expanded', String(open));
     if (open) redrawIn(ex.querySelector(':scope > .ex-sol'));
+    if (slides) tell();
   }
   // with step-by-step reveal on, a solution opens and closes as its turn comes
   const stepExamples = fs => fs.forEach(f => { if (f.classList.contains('ex-sol')) setExample(f.parentElement, f.classList.contains('shown')); });
@@ -1146,7 +1147,7 @@
     const fs = stepsOn(u) ? frags(u) : [], k = fs.filter(x => x.classList.contains('shown')).length;
     if (slides && fs.length > 1) f.dataset.step = k ? `Step ${k} of ${fs.length}` : `${fs.length} steps`; else delete f.dataset.step;
   }
-  function onSlide(u) { stepMark(u); unitInsts(u).forEach(i => { try { (i.onSlide || i.redraw).call(i, u); } catch (e) { /* ignore */ } }); }
+  function onSlide(u) { stepMark(u); if (slides) tell(); unitInsts(u).forEach(i => { try { (i.onSlide || i.redraw).call(i, u); } catch (e) { /* ignore */ } }); }
   function next() {
     if (!slides) return;
     const hid = frags(units[cur]).filter(f => !f.classList.contains('shown'));
@@ -1170,7 +1171,53 @@
     try { sessionStorage.setItem('slide-' + t.pid, d > 0 ? '0' : 'last'); } catch (e) { /* ignore */ }
     location.hash = secHash(t, true);
   }
-  $('sNotes').onclick = () => { spkOn = !spkOn; $('sNotes').setAttribute('aria-pressed', String(spkOn)); $('spk').hidden = !spkOn; };
+  /* ===== speaker notes: in the presenter window (presenter.html, instructor, Dec 2026), or as a strip on the slide (••• menu; iPad and phone) =====
+     The slides tell the window where they are and take Next and Back from it over a BroadcastChannel; sid pairs this tab with its own window. */
+  const strip = () => { spkOn = !spkOn; $('spk').hidden = !spkOn; };
+  let chan = null, sid = '', presWin = null, tellT = 0;
+  if (!root.classList.contains('pv')) try {
+    sid = sessionStorage.getItem('present-sid') || Math.random().toString(36).slice(2, 10); sessionStorage.setItem('present-sid', sid);
+    chan = new BroadcastChannel('course-present');
+    chan.onmessage = e => {
+      const d = e.data || {}; if (!d.cmd || d.s !== sid) return;
+      if (d.cmd === 'hello') return tellNow();
+      if (view !== 'lecture' || !slides || !units.length) return;
+      ({ next, prev, first: () => show(0, 'all'), last: () => show(units.length - 1, 'all'), blank: () => toggleBlank(false) }[d.cmd] || (() => {}))();
+    };
+    addEventListener('pagehide', () => chan.postMessage({ s: sid, state: 1, bye: 1 }));
+    addEventListener('pageshow', e => { if (e.persisted) tellNow(); });
+  } catch (e) { chan = null; }
+  const tell = () => { if (chan) { clearTimeout(tellT); tellT = setTimeout(tellNow, 30); } };
+  function tellNow() {
+    if (!chan) return;
+    if (view !== 'lecture' || !slides || !units.length || !sec) { chan.postMessage({ s: sid, state: 1, off: 1 }); return; }
+    const u = units[cur], fs = stepsOn(u) ? frags(u) : [], name = x => ((x.dataset.no || '') + ' ' + (x.dataset.title || '')).trim();
+    const at = x => ({ pid: sec.pid, id: x.dataset.id, hash: `${secHash(sec, true)}/${x.dataset.id}`, title: name(x), wb: x.classList.contains('wb') });
+    const nx = units[cur + 1], ns = nx ? null : nextSec(1);
+    chan.postMessage(Object.assign(at(u), {
+      s: sid, state: 1, i: cur + 1, n: units.length, sec: `${sec.pid} ${sec.title}`, steps: fs.length, shown: fs.length ? fs.filter(f => f.classList.contains('shown')).length : 999,
+      open: [...u.querySelectorAll('.example')].map((x, k) => (x.classList.contains('closed') ? -1 : k)).filter(k => k >= 0),
+      notes: (u.querySelector('.speaker') || {}).innerHTML || '', next: nx ? at(nx) : ns ? { pid: ns.pid, id: '', hash: secHash(ns, true), title: `Next section: ${ns.pid} ${ns.title}` } : null
+    }));
+  }
+  function openPresenter() {
+    if (IOS || !chan || innerWidth < 700) return strip();   // no second window there
+    if (presWin && !presWin.closed) { presWin.focus(); return; }
+    presWin = window.open('presenter.html?s=' + sid, 'present-' + sid, 'width=1180,height=780');
+    if (!presWin) toast('Your browser blocked the speaker notes window. Allow pop-ups for this site, then press N again.', 8000);
+  }
+  $('sNotes').onclick = openPresenter;
+  // The other end: a picture of one slide inside that window (root class "pv"). It is told which slide, how many steps and which solutions show.
+  let pvWant = null;
+  function pvApply() {
+    if (!pvWant || lecN !== pvWant.pid || !slides || !units.length || ($('chap').querySelector(':scope > .soon-note'))) return;
+    const k = pvWant.id ? units.findIndex(u => u.dataset.id === pvWant.id) : 0; if (k < 0) return;
+    if (k !== cur || !units[k].classList.contains('cur')) show(k, 'all');
+    frags(units[k]).forEach((f, i) => f.classList.toggle('shown', i < pvWant.shown));
+    units[k].querySelectorAll('.example').forEach((x, i) => setExample(x, pvWant.open.includes(i)));
+    onSlide(units[k]);
+  }
+  if (root.classList.contains('pv')) window.CoursePV = { go(o) { pvWant = o; if (lecN !== o.pid || !slides) location.replace(location.href.split('#')[0] + o.hash); else pvApply(); } };   // the full address: a bare #… would be read against presenter.html, which calls this
   // All slides: live thumbnails (each slide cloned and scaled down), filterable by number or words
   const slideKey = (u, k) => ((u.dataset.no || '') + ' ' + (u.dataset.title || '') + ' #' + (k + 1)).toLowerCase();
   const matches = (key, q) => q.toLowerCase().split(/\s+/).filter(Boolean).every(w => key.includes(w) || ('#' + w) === key.split(' ').pop());
@@ -2706,7 +2753,6 @@
     q('undo').disabled = !Ink.canUndo(); q('redo').disabled = !Ink.canRedo();
     if (q('bar')) q('bar').setAttribute('aria-pressed', String(document.querySelector('.lecbar').classList.contains('peek')));
     q('steps').setAttribute('aria-pressed', String(stepReveal)); name(q('steps'), 'Reveal step by step', 'Reveal step by step: ' + (stepReveal ? 'on' : 'off'));
-    q('notes').setAttribute('aria-pressed', $('sNotes').getAttribute('aria-pressed'));
     if (!slides) {
       const subs = noteSubs(), at = noteAt(), no = at ? at.dataset.no : sec ? sec.pid : '', n = $('pNum'), dot = no.lastIndexOf('.');
       q('prev').disabled = !at && !nextSec(-1); q('next').disabled = (subs.length ? at === subs[subs.length - 1] : true) && !nextSec(1);
@@ -2907,7 +2953,7 @@
     n.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === n) { e.preventDefault(); editNum(n); } });
   });
   const tool = n => { const b = document.querySelector(`#toolsMenu [data-tool="${n}"]`); if (b) b.click(); };
-  const mact = { blank: () => tool('blank'), white: () => tool('white'), spot: () => tool('spot'), timer: () => tool('t2'),
+  const mact = { spk: strip, blank: () => tool('blank'), white: () => tool('white'), spot: () => tool('spot'), timer: () => tool('t2'),
     print: () => { if (slides) document.querySelector('.lecbar').classList.add('peek'); $('psBtn').click(); }, top: () => hopTo(null), shape: () => openStyle('shape'),
     finger: () => { Ink.setFinger(!Ink.finger); toast(Ink.finger ? 'A finger draws too' : 'Fingers no longer draw, so a resting hand leaves no marks', 3000); }, snip: () => snip(), paste: () => pasteAny(), share: () => shareLink(), cite: () => copyCite(sec, 'text'), tour: () => Tour.start() };
   // One-letter shortcuts can be switched off in this browser, for readers who dictate or press keys by accident

@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<!-- The presenter window: speaker notes, this slide, the next slide and a timer, for the teacher's own screen. The slides open it (N, or the
+     speaker notes button; openPresenter in js/app.js) and tell it where they are over a BroadcastChannel. The two pictures are the site itself in a frame, with ?pv in the
+     address: no toolbar, nothing saved, no animation (root class "pv"). Opened by hand it waits for slides in the same browser. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Speaker notes · ML to Gen AI</title>
+<link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
+<script>try { const t = localStorage.getItem('entc689-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) { /* storage unavailable */ }</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=JetBrains+Mono:wght@600&display=swap">
+<link rel="stylesheet" href="fonts.css?v=1">
+<style>
+:root { color-scheme: light; --maroon: #500000; --maroon-ink: #500000; --bg: #ffffff; --surface: #ffffff; --ink: #1d1b1b; --ink-2: #5d5a5a; --line: #d6d3d3; --ui: "Noto UI", "Segoe UI", Arial, sans-serif; --read: "Noto Read", "Segoe UI", Arial, sans-serif; }
+:root[data-theme="dark"] { color-scheme: dark; --maroon: #6b1414; --maroon-ink: #e2a3a3; --bg: #161414; --surface: #1f1c1c; --ink: #ece8e8; --ink-2: #b3adad; --line: #453f3f; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { color-scheme: dark; --maroon: #6b1414; --maroon-ink: #e2a3a3; --bg: #161414; --surface: #1f1c1c; --ink: #ece8e8; --ink-2: #b3adad; --line: #453f3f; } }
+* { box-sizing: border-box; } [hidden] { display: none !important; }
+html, body { height: 100%; } body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.5 var(--ui); display: flex; flex-direction: column; gap: 12px; padding: 14px 18px; }
+.top { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 18px; align-items: start; flex: none; }
+.pic { width: 100%; max-width: calc(38vh * 16 / 9); } .pic.n { max-width: calc(31vh * 16 / 9); }
+.l { display: flex; gap: .6em; align-items: baseline; margin: 0 0 5px; font: 600 14px/1.4 "Oswald", var(--ui); letter-spacing: .08em; text-transform: uppercase; color: var(--maroon-ink); }
+.l span { font: 500 13.5px/1.4 var(--ui); letter-spacing: 0; text-transform: none; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fr { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+.fr iframe { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; border: 0; transform-origin: 0 0; pointer-events: none; }
+.fr p { position: absolute; inset: 0; margin: 0; display: grid; place-items: center; text-align: center; padding: 1em; background: var(--surface); color: var(--ink-2); }
+.notes { flex: 1 1 0; min-height: 5.5em; overflow: auto; border: 1px solid var(--line); border-left: 4px solid var(--maroon); border-radius: 6px; padding: .5em 1em .8em; background: var(--surface); font: 400 var(--fs, 19px)/1.5 var(--read); }
+.notes div { max-width: 62em; margin: .45em 0 0; padding-left: 5.6em; text-indent: -5.6em; } .notes div.free { padding: 0; text-indent: 0; }
+.notes div b:first-child { display: inline-block; width: 5.6em; text-indent: 0; color: var(--maroon-ink); }
+.bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.bar .sp { flex: 1; } .clock { font: 600 30px/1 "JetBrains Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; min-width: 5ch; } .bar small { color: var(--ink-2); font-size: 14px; }
+button { font: 600 15px/1.2 var(--ui); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 9px 14px; min-height: 40px; cursor: pointer; }
+button:hover { border-color: currentColor; } button:focus-visible { outline: 3px solid var(--maroon-ink); outline-offset: 2px; }
+button.go { background: var(--maroon); border-color: var(--maroon); color: #fff; padding-inline: 24px; } button.big { font-size: 17px; }
+#say { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (max-width: 620px) { .top { grid-template-columns: minmax(0, 1fr); } .pic.n { display: none; } .notes div { padding-left: 0; text-indent: 0; } .notes div b:first-child { width: auto; margin-right: .4em; } }
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="pic"><p class="l">Now <span id="now"></span></p><div class="fr" id="fNow"><p id="wNow">Waiting for the slides…</p></div></div>
+  <div class="pic n"><p class="l">Next <span id="next"></span></p><div class="fr" id="fNext"><p id="wNext"></p></div></div>
+</div>
+<main class="notes" id="notes" tabindex="0" aria-label="Speaker notes"></main>
+<div class="bar">
+  <span class="clock" id="clock" role="timer" aria-label="Time since you started">00:00</span>
+  <button id="pause">Pause</button><button id="reset">Reset</button>
+  <small id="time"></small><small id="pos"></small>
+  <span class="sp"></span>
+  <button id="less" aria-label="Smaller notes" title="Smaller notes">A−</button><button id="more" aria-label="Larger notes" title="Larger notes">A+</button>
+  <button id="prev" class="big">← Back</button><button id="fwd" class="go big">Next →</button>
+</div>
+<p id="say" aria-live="polite"></p>
+<script>
+(function () {
+  const $ = id => document.getElementById(id), sid = new URLSearchParams(location.search).get('s') || '';
+  const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
+  let chan = null, last = null, heard = false;
+  try { chan = new BroadcastChannel('course-present'); } catch (e) { /* no channel in this browser */ }
+  const send = cmd => chan && chan.postMessage({ s: sid, cmd });
+
+  // the two pictures: the slides of the site in a frame, scaled to its box
+  const frame = (box, wait) => {
+    let f = null, want = null;
+    const fit = () => { if (f) f.style.transform = `scale(${box.clientWidth / 1280})`; };
+    new ResizeObserver(fit).observe(box);
+    const say = t => { wait.textContent = t || ''; wait.hidden = !t; };
+    const push = () => { try { if (f && want && f.contentWindow.CoursePV) f.contentWindow.CoursePV.go(want); } catch (e) { /* not ready */ } };
+    return {
+      show(o) {
+        want = o; if (!o || !o.hash) return say(o && o.say);
+        if (!f) {
+          f = document.createElement('iframe'); f.tabIndex = -1; f.inert = true; f.setAttribute('aria-hidden', 'true'); f.title = 'Slide';
+          f.src = 'index.html?pv=1' + o.hash; f.onload = push; box.prepend(f); fit();
+        } else push();
+        say('');
+      }
+    };
+  };
+  const now = frame($('fNow'), $('wNow')), next = frame($('fNext'), $('wNext'));
+
+  // "Say: … Ask: …": every label starts a line of its own
+  function notes(html) {
+    const box = $('notes'); box.textContent = '';
+    const src = document.createElement('div'); src.innerHTML = html || '';
+    if (!src.textContent.trim()) { const d = document.createElement('div'); d.className = 'free'; d.textContent = 'No speaker notes for this slide.'; box.append(d); return; }
+    let line = null;
+    [...src.childNodes].forEach(n => {
+      const lab = n.nodeName === 'B' && /:\s*$/.test(n.textContent);
+      if (lab || !line) { line = document.createElement('div'); if (!lab) line.className = 'free'; box.append(line); }
+      if (n.nodeType === 3 && line.childNodes.length === 1) n.data = n.data.trimStart();   // the label is a box of its own: no space after it
+      line.append(n);
+    });
+    box.scrollTop = 0;
+  }
+
+  function state(d) {
+    heard = true;
+    if (d.off || d.bye) {
+      now.show({ say: d.bye ? 'The slides were closed. Open them again to go on.' : 'The slides are not showing. Go back to the slides to go on.' }); next.show({ say: ' ' });
+      $('now').textContent = $('next').textContent = $('pos').textContent = ''; last = null; $('notes').textContent = ''; return;
+    }
+    const same = last && last.id === d.id && last.pid === d.pid;
+    now.show(d.wb ? { say: 'A blank page to write on' } : { hash: d.hash, pid: d.pid, id: d.id, shown: d.shown, open: d.open });
+    next.show(d.next ? (d.next.wb ? { say: 'A blank page to write on' } : { hash: d.next.hash, pid: d.next.pid, id: d.next.id, shown: 999, open: [] }) : { say: 'End of the course' });
+    $('now').textContent = d.title + (d.steps > 1 ? ` · step ${d.shown} of ${d.steps}` : '');
+    $('next').textContent = d.shown < d.steps ? 'one more step on this slide first' : d.next ? d.next.title : '';
+    $('pos').textContent = `Slide ${d.i} of ${d.n} · ${d.sec}`;
+    document.title = `${d.sec} · Speaker notes`;
+    if (!same) { notes(d.notes); $('say').textContent = `Slide ${d.i} of ${d.n}: ${d.title}`; }
+    last = d;
+  }
+  if (chan) chan.onmessage = e => { const d = e.data || {}; if (d.state && (!sid || d.s === sid)) state(d); };
+  send('hello');
+  setTimeout(() => { if (!heard) $('wNow').textContent = chan ? 'Open a section as slides in this browser and press N there.' : 'This browser cannot connect two windows. Use Chrome, Edge, Safari or Firefox.'; }, 2500);
+  const off = () => { try { chan.close(); } catch (e) { /* closed */ } }; addEventListener('pagehide', e => { if (!e.persisted) off(); });
+
+  // timer: counts from the moment the window opened, and goes on when the window is reloaded
+  const TK = 'present-timer-' + sid;
+  let t = { from: Date.now(), at: 0 };   // at: when it was paused, 0 = running
+  try { t = JSON.parse(sessionStorage.getItem(TK)) || t; } catch (e) { /* storage off */ }
+  const keep = () => { try { sessionStorage.setItem(TK, JSON.stringify(t)); } catch (e) { /* storage off */ } tick(); };
+  function tick() {
+    const s = Math.max(0, Math.floor(((t.at || Date.now()) - t.from) / 1000)), p = n => String(n).padStart(2, '0');
+    $('clock').textContent = (s >= 3600 ? Math.floor(s / 3600) + ':' : '') + p(Math.floor(s / 60) % 60) + ':' + p(s % 60);
+    $('time').textContent = 'Now ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    $('pause').textContent = t.at ? 'Go on' : 'Pause';
+  }
+  $('pause').onclick = () => { if (t.at) { t.from += Date.now() - t.at; t.at = 0; } else t.at = Date.now(); keep(); };
+  $('reset').onclick = () => { t.from = Date.now(); if (t.at) t.at = t.from; keep(); };
+  keep(); setInterval(tick, 500);
+
+  let fs = +store('entc689-notes-size') || 18;
+  const size = d => { fs = Math.max(15, Math.min(34, fs + d)); $('notes').style.setProperty('--fs', fs + 'px'); if (d) store('entc689-notes-size', String(fs)); };
+  size(0); $('less').onclick = () => size(-2); $('more').onclick = () => size(2);
+
+  $('fwd').onclick = () => send('next'); $('prev').onclick = () => send('prev');
+  addEventListener('keydown', e => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key, press = k === ' ' && e.target.closest && e.target.closest('button');
+    if (press) return;   // Space presses the button that has the focus
+    if (k === 'ArrowRight' || k === 'PageDown' || k === ' ') { e.preventDefault(); send('next'); }
+    else if (k === 'ArrowLeft' || k === 'PageUp') { e.preventDefault(); send('prev'); }
+    else if (k === 'Home' || k === 'End' || k === 'b' || k === 'B') { e.preventDefault(); send({ Home: 'first', End: 'last' }[k] || 'blank'); }
+  });
+  addEventListener('storage', e => { if (e.key === 'entc689-theme') { if (e.newValue) document.documentElement.dataset.theme = e.newValue; else delete document.documentElement.dataset.theme; } });
+})();
+</script>
+</body>
+</html>
