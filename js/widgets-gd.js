@@ -152,8 +152,9 @@
       $('.gn').textContent = isFinite(g[0]) ? Math.hypot(g[0], g[1]).toFixed(3) : '∞';
       $('.liveeq').innerHTML = `v<sub>t+1</sub> = <b>${bt.toFixed(2)}</b>·v<sub>t</sub> + ∇L(θ<sub>t</sub>)<br>θ<sub>t+1</sub> = θ<sub>t</sub> − <b>${e.toFixed(3)}</b>·v<sub>t+1</sub>`;
       const st = $('.stable');
-      st.className = 'stable ' + (bt > 0 || r < 2 ? 'ok' : 'bad');
-      st.textContent = bt > 0 ? `η·λmax = ${r.toFixed(2)} · momentum on` : r < 2 ? `η·λmax = ${r.toFixed(2)} < 2 · stable` : `η·λmax = ${r.toFixed(2)} ≥ 2 · diverges`;
+      const lim = 2 * (1 + bt), ok = r < lim, l = bt > 0 ? `2(1 + β) = ${lim.toFixed(2)}` : '2';   // the exact limit on a quadratic loss, with momentum too
+      st.className = 'stable ' + (ok ? 'ok' : 'bad');
+      st.textContent = `η·λmax = ${r.toFixed(2)} ${ok ? '<' : '≥'} ${l} · ${ok ? 'stable' : 'diverges'}`;
     }
     const stop = () => { clearInterval(B.timer); B.timer = 0; $('[data-a=play]').textContent = 'Play'; };
     function play() {
