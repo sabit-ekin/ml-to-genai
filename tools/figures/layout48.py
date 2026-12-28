@@ -127,7 +127,7 @@ SPLIT2 = r'''<section class="unit" data-id="c04-s08-split2" data-title="Example:
       <div class="ex-sol">
         <ol class="ex-steps">
           <li><span>Own, 7 ● and 1 ★: \(H = @@l_o@@\). Rent, 4 ● and 6 ★: \(H = @@l_r@@\). Other, 5 ● and 7 ★: \(H = @@l_t@@\).</span></li>
-          <li><span>Weighted: \(\tfrac{8}{30} \times @@l_o@@ + \tfrac{10}{30} \times @@l_r@@ + \tfrac{12}{30} \times @@l_t@@ = @@l_rw@@\).</span></li>
+          <li><span>Weighted: \(\tfrac{8}{30} \times @@l_o@@ + \tfrac{10}{30} \times @@l_r@@ + \tfrac{12}{30} \times @@l_t@@ = @@l_rw@@.\)</span></li>
         </ol>
         <p class="ex-ans">IG(residence) = @@l_par@@ − @@l_rw@@ = @@l_rig@@ bits, against @@l_big@@ for balance.</p>
       </div>

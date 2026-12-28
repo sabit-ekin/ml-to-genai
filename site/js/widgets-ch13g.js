@@ -282,8 +282,12 @@ html.slides .c13g-chks small { display: none; }`;
         bar(0, P.lead[1].start, P.lead[1].dur, purple, 0.55, '');
       } else {
         lab(0, 'lead', purple);
-        P.lead.forEach(b => bar(0, b.start, b.dur, purple, b.kind === 'brief' ? 0.35 : 0.6, b.kind === 'plan' ? 'plan' : b.kind === 'brief' ? 'briefs' : 'write'));
-        const y0 = top + rh / 2; ctx.strokeStyle = purple; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(X(P.lead[1].start + P.lead[1].dur), y0); ctx.lineTo(X(P.lead[2].start), y0); ctx.stroke(); ctx.setLineDash([]);
+        P.lead.forEach(b => bar(0, b.start, b.dur, purple, b.kind === 'brief' ? 0.35 : 0.6, b.kind === 'plan' ? 'plan' : b.kind === 'brief' ? '' : 'write'));
+        // the briefs are short: their name stands beside the bar, and the waiting line starts after it
+        const y0 = top + rh / 2, bx = X(P.lead[1].start + P.lead[1].dur) + fs * 0.4;
+        ctx.font = `700 ${Math.max(9, Math.min(fs, rh * 0.5))}px ${font}`; ctx.fillStyle = ink; ctx.textAlign = 'left'; ctx.fillText('briefs', bx, y0 + 0.5);
+        const bw = ctx.measureText('briefs').width; ctx.font = `600 ${fs}px ${font}`;
+        ctx.strokeStyle = purple; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(bx + bw + fs * 0.4, y0); ctx.lineTo(X(P.lead[2].start), y0); ctx.stroke(); ctx.setLineDash([]);
         P.lanes.forEach((lane, i) => {
           lab(i + 1, 'sub ' + (i + 1), ink2);
           lane.forEach(b => bar(i + 1, b.start, b.dur, tok(PAL[b.j % PAL.length]), 0.85, String(b.dur)));

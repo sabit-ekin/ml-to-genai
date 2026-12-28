@@ -534,7 +534,7 @@ S('ch13/02-vlm-audio', [
     ('p-slate', 'See and hear', 'icon:multi', 'start here', [('bridge', 'Four bridges')]),
     ('p-blue', 'Vision', 'eye', 'connect', [('llava', 'LLaVA up close'), ('train', 'Two stages'), ('tokens', 'Image tokens'), ('tokensim', 'Token budget')]),
     ('p-teal', 'Limits', 'warning', 'check it', [('good', 'What VLMs do well'), ('fail', 'Where they fail')]),
-    ('p-gold', 'Sound', 'wave', 'listen', [('sound', 'Waveform to image'), ('specsim', 'Short or long window'), ('mel', 'The Mel scale'), ('whisper', 'Whisper')]),
+    ('p-gold', 'Sound', 'wave', 'listen', [('sound', 'Waveform to image'), ('specsim', 'Window length'), ('mel', 'The Mel scale'), ('whisper', 'Whisper')]),
     ('p-purple', 'Generate', 'chat', 'speak', [('codec', 'Audio tokens'), ('video', 'Video'), ('voice', 'Voice agents'), ('latency', 'Latency budget'), ('practice', 'Practice')]),])
 S('ch13/03-vector-search', [
     ('p-slate', 'Embeddings', 'icon:emb', 'start here', [('meaning', 'Meaning as position')]),
@@ -546,7 +546,7 @@ S('ch13/04-rag', [
     ('p-slate', 'Why retrieve', 'icon:hall', 'start here', [('why', 'Limits of a model')]),
     ('p-blue', 'The idea', 'icon:rag', 'look it up', [('idea', 'Look it up, answer'), ('compare', 'RAG or fine-tune?'), ('pipeline', 'The pipeline'), ('steps', 'Follow one question')]),
     ('p-teal', 'Indexing', 'icon:data', 'prepare', [('chunking', 'Five ways to cut'), ('chunksim', 'Size and overlap'), ('metadata', 'Metadata'), ('hier', 'Small to big')]),
-    ('p-gold', 'Retrieval', 'icon:emb', 'search', [('sparse', 'Keywords or meaning'), ('hybrid', 'Hybrid search'), ('rerank', 'Before and after'), ('graph', 'Graph RAG')]),
+    ('p-gold', 'Retrieval', 'icon:emb', 'search', [('sparse', 'Word or meaning'), ('hybrid', 'Hybrid search'), ('rerank', 'Before and after'), ('graph', 'Graph RAG')]),
     ('p-rose', 'Agents, tests', 'icon:eval', 'check it', [('agentic', 'Agentic RAG'), ('evalret', 'Scoring retrieval'), ('failures', 'Answers, failures'), ('practice', 'Practice')]),])
 S('ch13/05-tools-mcp', [
     ('p-slate', 'Tool calls', 'icon:tool', 'start here', [('recap', 'Augmented model'), ('def', 'A tool definition'), ('round', 'The round trip')]),

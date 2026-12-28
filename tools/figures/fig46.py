@@ -401,7 +401,7 @@ for i, lam in enumerate(LAMS):
 g.append(text((CX0 + CX1) / 2, CY1 + 34, 'penalty strength λ', 'sm', 'middle') + text(CX0 - 54, CY0 - 10, 'MSE', 'sm', 'start', ' style="font-weight:700"'))
 band = [(cxp(i), cyp(v)) for i, v in enumerate(FMAX)] + [(cxp(i), cyp(v)) for i, v in reversed(list(enumerate(FMIN)))]
 g.append(f'<g class="{VA}"><path class="pf" d="{path(band)}z" style="stroke-width:1;fill-opacity:.85;stroke-opacity:.6"/></g>')
-g.append(f'<g class="{VA}">' + text(cxp(1) + 10, cyp(FMAX[1]) + 2, 'range of the 5 folds', 'pt sm', 'start', ' style="font-weight:700;' + HALO + '"') + '</g>')
+g.append(f'<g class="{VA}">' + text(cxp(2) + 10, cyp(FMAX[2]) - 10, 'range of the 5 folds', 'pt sm', 'start', ' style="font-weight:700;' + HALO + '"') + '</g>')
 g.append(curve([(cxp(i), cyp(v)) for i, v in enumerate(CV)], FIT, 3))
 g.extend(dot(cxp(i), cyp(v), FIT, 4.5) for i, v in enumerate(CV))
 g.append(f'<g class="{FIT}">' + text(cxp(0) + 10, cyp(CV[0]) - 4, 'mean = cross-validation error', 'pt sm', 'start', ' style="font-weight:700;' + HALO + '"') + '</g>')

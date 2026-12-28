@@ -130,10 +130,12 @@ T1, T2, T3, T4 = 0.36, 0.42, 0.62, 0.70                    # thresholds (fractio
 px = lambda u: PX0 + u * PW; py = lambda v: PY0 + PH - v * PH
 REG = {'R1': ((0, 0, T1, T2), 'p-blue'), 'R2': ((0, T2, T1, 1), 'p-teal'), 'R3': ((T1, 0, 1, T3), 'p-gold'),
        'R4': ((T1, T3, T4, 1), 'p-purple'), 'R5': ((T4, T3, 1, 1), 'p-green')}
+SPOT = {'R1': (394.3, 200.1), 'R2': (405.3, 75.5), 'R3': (535.6, 206.2), 'R5': (583.9, 84)}   # a free place for the name, clear of the points (default: the middle)
 def region(k):
     (a, b, c, d), col = REG[k]
+    tx, ty = SPOT.get(k, ((px(a) + px(c)) / 2, (py(b) + py(d)) / 2 + 6))
     return (f'<g class="{col}"><rect class="pf" x="{f(px(a))}" y="{f(py(d))}" width="{f(px(c) - px(a))}" height="{f(py(b) - py(d))}" style="stroke:none;opacity:.8"/>'
-            f'<text class="pt h" x="{f((px(a) + px(c)) / 2)}" y="{f((py(b) + py(d)) / 2 + 6)}" text-anchor="middle" style="font-size:17px">{k}</text></g>')
+            f'<text class="pt h" x="{f(tx)}" y="{f(ty)}" text-anchor="middle" style="font-size:17px">{k}</text></g>')
 def cut(x1, y1, x2, y2, lab, lx, ly, anchor='middle'):
     return (f'<line x1="{f(x1)}" y1="{f(y1)}" x2="{f(x2)}" y2="{f(y2)}" style="stroke:var(--ink);stroke-width:2.2"/>' + text(lx, ly, lab, 'sm', anchor))
 lf = lambda x, y, k: box(x, y, 44, 24, REG[k][1], k, 13)
