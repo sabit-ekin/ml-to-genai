@@ -38,7 +38,7 @@
       + '.pg-stage.vg-b>.vg-curve,.pg-stage.vg-b>.vg-modes{grid-column:1/-1}.pg-stage.vg-b.vg-solo>.vg-modes{grid-column:auto}.pg-stage.vg-b.vg-solo>.vg-curve{order:1}'
       + '.pg-stage.vg-mix{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);grid-template-rows:auto;align-content:start}.pg-stage.vg-mix.vg-mb{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}'
       + '.pg-stage.vg-mix>.pg-cv{height:24em}.pg-stage.vg-mix>.pg-cv.vg-low{height:14em}'
-      + '.pg-stage>.pg-dpanel{grid-column:1/-1;order:-1}'
+      + '.pg-stage.vg-mix>.pg-dpanel{grid-column:1/-1;order:-1}'
       + '.vg-sw{position:absolute;right:.4em;top:.3em;margin:0}.vg-sw .pg-seg{margin:0;flex-wrap:nowrap}.vg-sw .pg-seg button{font-size:.78em;padding:.28em .55em}'
       + '.vg-bar{display:flex;gap:.4em;align-items:center;flex-wrap:wrap;margin:.1em 0 .4em;font-size:.92em;color:var(--ink-2)}.vg-bar .pg-segw{margin:0 0 0 auto}'
       + '.pg-note.vg-n2{min-height:2.9em}.pg-note.vg-n3{min-height:4.4em}'
@@ -674,6 +674,8 @@
     /* ---------- Part B pictures ---------- */
     const RC = { A: ['blue', []], B: ['purple', [7, 4]] };
     function drawPlane(j, ab) {
+      { const C = PG.col(), col = C[RC[ab][0]];
+        PG.key(cv[j]).set([{ s: 0, r: 3, stroke: PG.rgba(C.ink, 0.6), lw: 1.1, t: 'real point' }, { s: ab === 'A' ? 0 : 1, r: 4, fill: col, t: 'generated point' }, { s: 'ring', stroke: col, lw: 2.2, t: 'cluster covered' }, { s: 'ring', stroke: C.ink2, lw: 1.3, dash: '3 3', t: 'cluster missed' }]); }
       const { c, ctx, w, h, C } = start(j), s = snap(ab), run = R[ab], col = C[RC[ab][0]], top = 44, v = PG.view(BOX, w, h - top, { equal: true, pad: 0 }), act = insp.active();
       const pk = presetOf(cfg(ab)), one = solo(), vn = one ? (st.sv >= 0 ? curS().variants[st.sv].name : 'Your own setting') : '';
       if (one) PG.text(ctx, `Covers ${s.covered} of 8 clusters`, 9, 15, { C, size: 13, bold: true }); else PG.abBadge(ctx, ab, 8, 15, col, `covers ${s.covered} of 8 clusters`, { C, size: 13 }); PG.text(ctx, w > 300 ? vn || `${pk === 'own' ? 'Your own setting' : A.PRESETS[pk].name}` : `${pct(s.near)} near a cluster`, 9, 34, { C, size: 11.5, color: C.ink2 }); PG.text(ctx, `step ${int(s.it)}`, w - 8, 15, { C, size: 11.5, align: 'right', color: C.ink2 });

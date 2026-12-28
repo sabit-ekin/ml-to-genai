@@ -27,7 +27,7 @@
     const s = document.createElement('style'); s.id = 'pn-style';
     s.textContent = '.pg-stage.pn-stage{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1.25fr) minmax(0,1fr)}'
       + '.pg-stage.pn-mix{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:22em 17em auto;align-content:start}'
-      + '.pg-stage .pn-wide,.pg-stage>.pg-dpanel{grid-column:1/-1}'
+      + '.pg-stage .pn-wide,.pg-stage.pn-mix>.pg-dpanel{grid-column:1/-1}'
       // with a scenario: its versions side by side on top, and room for the charts below
       + '.pg-cv.pn-cmp[hidden]{display:none}.pg-stage.pn-stage.pn-scn{height:auto;grid-template-rows:15em 25em 22em}.pn-cmp canvas{cursor:pointer}'
       + '.pn-lab .pg-runinfo{flex-basis:100%}.pg-note.pn-n1{min-height:2.9em}.pg-note.pn-n2{min-height:5.8em}'
@@ -405,7 +405,9 @@
     }
     function drawU() {
       if (!cvU.visible() || !R) return;
-      const { ctx, w, h } = cvU.fit(), C = PG.col(), b = box(w, h);
+      const C = PG.col();
+      PG.key(cvU).set([{ s: 0, fill: C.ink, stroke: C.surface, t: 'measurement' }].concat(st.show.colloc && R.lam > 0 ? [{ s: 2, r: 4, fill: C.blue, t: 'collocation point: the equation is checked here' }] : []));
+      const { ctx, w, h } = cvU.fit(), b = box(w, h);
       const cu = (inv() || !(R.lam > 0) ? [R.nets[0]] : [R.nets[0], R.nets[1]]).map(net => Array.from({ length: M + 1 }, (_, i) => P.evalNet(net, i / M)[0])), all = [].concat(...cu, Array.from(R.data.u)).filter(isFinite);
       const hi = yMax(Math.max(0, ...all)), lo = yMax(Math.max(0, ...all.map(v => -v)));
       const X = t => b.l + (b.r - b.l) * t, Y = u => b.t + (b.b - b.t) * (hi - Math.max(-2 * lo, Math.min(2 * hi, u))) / (hi + lo);

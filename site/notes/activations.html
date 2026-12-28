@@ -44,6 +44,8 @@ mjx-container > svg { max-width: 100%; }
 <ul><li>show that a stack of linear layers is still linear,</li><li>write the formula, slope and range of the common activations,</li><li>explain saturation and dead units, and pick an activation for a hidden layer and for an output layer.</li></ul>
 <h2><a href="../#lecture-6-3/c06-s03-stack">Stack layers and see</a></h2>
 <p>The network here takes one number \(x\) and returns one number. Its weights are random; nothing is trained, because the question is only which shapes the network <em>can</em> make. Start with no activation and add layers up to eight. The parameter count grows to several hundred, and the output remains a straight line, exactly as the algebra says. Then switch the activation to ReLU or tanh without touching a single weight.</p>
+<h2><a href="../#lecture-6-3/c06-s03-want">What makes a good activation</a></h2>
+<ul><li><b>Nonlinear</b> , or the layers collapse.</li><li><b>A usable slope.</b> Training follows gradients (4.2), and every gradient is multiplied by \({f'(z)}\), the slope at the neuron's pre-activation \({z}\).</li><li><b>Slope not near zero</b> over most of the inputs the unit will see.</li><li><b>Cheap</b> to compute: it runs once per neuron, per example, per step.</li></ul>
 <h2><a href="../#lecture-6-3/c06-s03-smooth">Step, sigmoid and tanh</a></h2>
 <p>The sigmoid is the function behind logistic regression (4.3). It squashes any real number into the interval from 0 to 1, so its output can be read as a probability. Its slope has a neat form, \(\sigma(1 - \sigma)\), which is largest at \(z = 0\), where it equals \(0.25\).</p>
 <h2><a href="../#lecture-6-3/c06-s03-relu">ReLU and its relatives</a></h2>
@@ -57,7 +59,7 @@ mjx-container > svg { max-width: 100%; }
 <h2>Take-aways</h2>
 <ul><li>Without a nonlinear activation, any number of layers equals one linear layer.</li><li>Training multiplies gradients by \(f'(z)\). Flat regions (saturation) stall learning.</li><li>Sigmoid: slope at most 0.25. Tanh: at most 1, zero-centered. ReLU: exactly 1 for \(z &gt; 0\), 0 for \(z &lt; 0\).</li><li>Hidden layers: start with ReLU. Output: linear, sigmoid or softmax, decided by the task.</li><li><b>Next section:</b> the loss function that belongs with each output activation.</li></ul>
 <h2>Also in this section</h2>
-<ul><li><a href="../#lecture-6-3/c06-s03-why">Why a nonlinearity?</a></li><li><a href="../#lecture-6-3/c06-s03-want">What makes a good activation</a></li><li><a href="../#lecture-6-3/c06-s03-sim">Function and slope, side by side</a></li><li><a href="../#lecture-6-3/c06-s03-softex">Worked example: softmax without overflow</a></li><li><a href="../#lecture-6-3/c06-s03-choose">Which one should I use?</a></li></ul>
+<ul><li><a href="../#lecture-6-3/c06-s03-why">Why a nonlinearity?</a></li><li><a href="../#lecture-6-3/c06-s03-sim">Function and slope, side by side</a></li><li><a href="../#lecture-6-3/c06-s03-softex">Worked example: softmax without overflow</a></li><li><a href="../#lecture-6-3/c06-s03-choose">Which one should I use?</a></li></ul>
 <p class="near"><a href="mlp.html" rel="prev">← Multi-layer perceptrons and the forward pass</a><a href="losses.html" rel="next">Loss functions →</a></p>
 <p class="foot">This is a short text version. The interactive notes add the figures, simulations, worked examples, practice questions and Python. By <a href="https://sabit-ekin.github.io/">Sabit Ekin</a>, Texas A&amp;M University, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
 </main></body></html>

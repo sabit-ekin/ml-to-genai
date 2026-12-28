@@ -31,7 +31,7 @@
     s.textContent = '.pg-stage.ev-stage{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1.2fr) minmax(0,1fr)}'
       + '.pg-stage.ev-mix{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto;align-content:start}'
       + '.pg-stage.ev-mix>.pg-cv{height:17.5em}.pg-stage.ev-mix.ev-g>.pg-cv{height:21em}'
-      + '.pg-stage .ev-wide,.pg-stage>.pg-dpanel{grid-column:1/-1}.pg-stage.ev-mix>.pg-dpanel{order:-1}'
+      + '.pg-stage .ev-wide,.pg-stage.ev-mix>.pg-dpanel{grid-column:1/-1}.pg-stage.ev-mix>.pg-dpanel{order:-1}'
       + '.ev-sw{position:absolute;right:.4em;top:.3em;margin:0}.ev-sw .pg-seg{margin:0;flex-wrap:nowrap}.ev-sw .pg-seg button{font-size:.78em;padding:.28em .55em}'
       + '.ev-bar{display:flex;gap:.4em;align-items:center;flex-wrap:wrap;margin:.1em 0 .4em;font-size:.92em;color:var(--ink-2)}'
       + '.ev-src{font-size:.86em;line-height:1.4;padding:.5em .6em;border:1px solid var(--line);border-radius:8px;background:var(--sunk);display:flex;flex-direction:column;gap:.3em}.ev-src[hidden]{display:none}'
@@ -565,8 +565,8 @@
       S.c.map = { X, Y };
       S.c.el.setAttribute('aria-label', `${BV.K} fitted polynomials of degree ${st.deg}, their average and the true curve. At x = ${F(q.x, 2)} the average is ${F(q.avg, 3)} and the truth ${F(q.truth, 3)}. Arrow keys move x.`);
     }
-    function frameErr(key, ttl, top) {
-      const s = start(key, [40, 12, 48, 38]), cw = (s.b.r - s.b.l) / A.DEGS.length, X = d => s.b.l + (d + 0.5) * cw, Y = v => s.b.b - (s.b.b - s.b.t) * Math.min(1.03, v / top);
+    function frameErr(key, ttl, top, head) {   // head: the room over the axes
+      const s = start(key, [40, 12, head || 48, 38]), cw = (s.b.r - s.b.l) / A.DEGS.length, X = d => s.b.l + (d + 0.5) * cw, Y = v => s.b.b - (s.b.b - s.b.t) * Math.min(1.03, v / top);
       axes(s.ctx, s.C, s.b); for (let i = 0; i <= 4; i++) { const v = top * i / 4; line(s.ctx, [[s.b.l, Y(v)], [s.b.r, Y(v)]], PG.rgba(s.C.line, 0.55), 1); tick(s.ctx, s.C, F(v, 2), s.b.l - 5, Y(v), 'right'); }
       A.DEGS.forEach(d => tick(s.ctx, s.C, String(d), X(d), s.b.b + 11)); tick(s.ctx, s.C, 'polynomial degree →', s.b.r, s.b.b + 26, 'right'); title(s.ctx, s.C, ttl, 8, 13);
       s.c.map = { at: x => { const d = Math.floor((x - s.b.l) / cw); return d >= 0 && d <= A.MAXD ? d : null; }, b: s.b };
@@ -574,8 +574,14 @@
     }
     function drawErr() {
       const g = st.mx === 'guess', cur = g ? shuf[shuf.length - 1] : { rows: sumB, best: one && one.best, pick: one && one.pick, line: one && one.line }, rows = cur ? cur.rows : [], gh = g ? shuf.slice(0, -1).map(q => q.rows.map(r => r.mean)) : ghosts;
+      // the legend: the same entries before and after Run, so the plot keeps its size while the folds are scored
+      const K = PG.col(); PG.key(cv.err).set(g ? [] : [{ s: 0, r: 4.2, fill: K.blue, t: st.one ? 'loss of the fold' : 'mean of the folds' }]
+        .concat(st.one ? [] : [{ s: 0, r: 2.8, fill: PG.rgba(K.ink2, 0.6), t: 'loss of one fold' }, { s: 0, r: 4, fill: K.rose, t: 'the fold held out now' }])
+        .concat([{ s: 'ring', stroke: K.green, lw: 2.4, t: 'lowest' }]).concat(st.one ? [] : [{ s: 1, r: 6.5, stroke: K.gold, lw: 2.4, t: '1-SE rule' }])
+        .concat([{ s: 'l', stroke: K.teal, lw: 2, dash: '2 3', t: 'training' }]).concat(st.te ? [{ s: 'l', stroke: K.rose, lw: 2, dash: '8 4', t: 'true' }] : [])
+        .concat(ghosts.length ? [{ s: 'l', stroke: PG.rgba(K.slate, 0.6), lw: 1.6, t: 'other shuffles' }] : []));
       const best = rows.length ? Math.min(...rows.map(r => r.mean)) : 0.1, top = niceTop(Math.max(0.2, Math.min(5 * Math.max(best, 0.02), Math.max(0.05, ...rows.map(r => r.mean))), rows.length ? Math.min(rows[1].mean * 1.3, 8 * Math.max(best, 0.02)) : 0.6));
-      const S = frameErr('err', g ? (shuf.length ? `Shuffle ${shuf.length}: degree ${cur.best} wins` : 'Cross-validated error') : st.one ? 'Loss of one fold: a single split' : nf === folds.length ? `Mean loss of ${nf} folds ± 1 standard error` : `Mean loss of ${nf} of ${folds.length} folds`, top), { ctx, C, X, Y, b, cw } = S, sel = insp.active();
+      const S = frameErr('err', g ? (shuf.length ? `Shuffle ${shuf.length}: degree ${cur.best} wins` : 'Cross-validated error') : st.one ? 'Loss of one fold: a single split' : nf === folds.length ? `Mean loss of ${nf} folds ± 1 standard error` : `Mean loss of ${nf} of ${folds.length} folds`, top, 36), { ctx, C, X, Y, b, cw } = S, sel = insp.active();
       ctx.save(); ctx.beginPath(); ctx.rect(b.l, b.t - 14, b.r - b.l, b.b - b.t + 15); ctx.clip();
       if (!g) { ctx.fillStyle = PG.rgba(C.slate, 0.14); ctx.fillRect(X(st.deg) - cw / 2, b.t - 14, cw, b.b - b.t + 14); }
       gh.forEach(m => line(ctx, m.map((v, d) => [X(d), Y(v)]), PG.rgba(C.slate, 0.4), 1));
@@ -583,7 +589,7 @@
         if (!g) { line(ctx, TE.map((q, d) => [X(d), Y(q.train)]), C.teal, 1.7, [2, 3]); if (st.te) line(ctx, TE.map((q, d) => [X(d), Y(q.test)]), C.rose, 2, [8, 4]); }
         if (!g && nf > 1) line(ctx, [[b.l, Y(cur.line)], [b.r, Y(cur.line)]], C.gold, 1.6, [6, 3]);
         line(ctx, rows.map((r, d) => [X(d), Y(r.mean)]), C.blue, 2.4);
-        if (!g) losses.forEach((r, f) => { if (r[st.deg] <= top) { ctx.beginPath(); ctx.arc(X(st.deg) + (f % 2 ? 1 : -1) * cw * 0.22, Y(r[st.deg]), f === foldSel ? 4 : 2.6, 0, 7); ctx.fillStyle = f === foldSel ? C.rose : PG.rgba(C.ink2, 0.6); ctx.fill(); } });
+        if (!g && !st.one) losses.forEach((r, f) => { if (r[st.deg] <= top) { ctx.beginPath(); ctx.arc(X(st.deg) + (f % 2 ? 1 : -1) * cw * 0.22, Y(r[st.deg]), f === foldSel ? 4 : 2.6, 0, 7); ctx.fillStyle = f === foldSel ? C.rose : PG.rgba(C.ink2, 0.6); ctx.fill(); } });
         let upTo = -99;
         rows.forEach((r, d) => {
           if (r.mean > top) {   // off the scale: an arrow, with the value where there is room for it
@@ -598,11 +604,6 @@
         if (!g && nf > 1) { ctx.strokeStyle = C.gold; ctx.lineWidth = 2.6; ctx.strokeRect(X(cur.pick) - 11, Y(rows[cur.pick].mean) - 11, 22, 22); }
       } else PG.text(ctx, g ? 'The shuffles start with your guess.' : 'Press Run to score the first fold.', (b.l + b.r) / 2, (b.t + b.b) / 2, { C, size: 12, align: 'center', color: C.ink2 });
       ctx.restore();
-      if (!g) {
-        const tight = st.te || ghosts.length > 0, gap = tight ? 24 : 28;   // more keys: shorter names from the left edge
-        let lx = tight ? 8 : b.l; const it = [['o', C.green, 'lowest'], ['s', C.gold, tight ? '1-SE' : '1-SE rule'], ['l', C.teal, tight ? 'train' : 'training', [2, 3]]].concat(st.te ? [['l', C.rose, 'true', [8, 4]]] : []).concat(ghosts.length ? [['l', C.slate, 'other shuffles', []]] : []);
-        it.forEach(([k, col, t, d]) => { if (lx + 18 + measure(ctx, C, t, 11) > S.w - 3) return; ctx.strokeStyle = col; ctx.lineWidth = 2.2; if (k === 'o') { ctx.beginPath(); ctx.arc(lx + 6, 30, 5, 0, 7); ctx.stroke(); } else if (k === 's') ctx.strokeRect(lx + 1, 25, 10, 10); else line(ctx, [[lx, 30], [lx + 14, 30]], col, 2, d); PG.text(ctx, t, lx + 18, 30, { C, size: 11, color: C.ink2 }); lx += gap + measure(ctx, C, t, 11); });
-      }
       S.c.el.setAttribute('aria-label', rows.length ? `Cross-validated error against the degree. Lowest at degree ${cur.best}, ${F(rows[cur.best].mean, 3)}.${g ? '' : ` The one-standard-error rule picks degree ${cur.pick}. Arrow keys change the degree.`}` : 'No fold scored yet.');
     }
     function drawHeat() {
@@ -664,6 +665,7 @@
     const NX = 48, NY = 37, off = document.createElement('canvas');
     function drawNet(m) {
       if (!DC) return;
+      { const C0 = PG.col(); PG.key(cv['s' + m]).set([0, 1].map(k => ({ s: k, fill: k ? C0.teal : C0.orange, stroke: C0.surface, lw: 1.2, t: `training point, class ${k}` }))); }
       const { c, ctx, w, h, C } = start('s' + m, [0, 0, 0, 0]), R = net(m), top = 28, bx = A.BOX, X = x => w * (x - bx.x0) / (bx.x1 - bx.x0), Y = y => top + (h - top) * (bx.y1 - y) / (bx.y1 - bx.y0), sel = insp.active();
       const P = surf[m] || (surf[m] = A.surface(R.net, NX, NY)), c0 = PG.rgb(C.orange), c1 = PG.rgb(C.teal), bg = PG.rgb(C.surface);
       off.width = NX; off.height = NY; const oc = off.getContext('2d'), im = oc.createImageData(NX, NY);

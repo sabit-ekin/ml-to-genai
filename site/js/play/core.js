@@ -202,6 +202,29 @@
       visible: () => !!el.offsetParent
     };
   };
+  // PG.key(c) → { set(items) }: a legend of the markers in a row under the plot c (from PG.canvas). Call set at the start of
+  // every draw, before c.fit(): the row takes its room from the picture. An item is { t: label (HTML-safe), s: 0 circle,
+  // 1 square, 2 triangle, 'ring', 'x', 'dia', 'star', 'cen' (a cluster center) or 'l' (a line), fill, stroke, lw, dash, r },
+  // drawn like PG.marker draws the point itself. PG.key(c) gives the same row every time; no items: no row
+  PG.key = c => {
+    if (c.keyRow) return c.keyRow;
+    const box = document.createElement('div'); box.className = 'pg-key'; let last = null;
+    c.wrap.appendChild(box); c.wrap.classList.add('keyed');
+    const icon = q => {
+      const r = q.r || (q.s === 'ring' ? 7 : q.s === 'dia' ? 6.5 : 4.6), a = `fill="${q.fill || 'none'}" stroke="${q.stroke || 'none'}" stroke-width="${q.lw || 1.4}"${q.dash ? ` stroke-dasharray="${q.dash}"` : ''}`;
+      const n = v => (9 + v * r).toFixed(2);
+      const shape = q.s === 1 ? `<rect x="${n(-0.88)}" y="${n(-0.88)}" width="${(1.76 * r).toFixed(2)}" height="${(1.76 * r).toFixed(2)}" ${a}/>`
+        : q.s === 2 ? `<path d="M9 ${n(-1.15)} L${n(1.05)} ${n(0.75)} L${n(-1.05)} ${n(0.75)} Z" ${a}/>`
+        : q.s === 'x' ? `<path d="M${n(-1)} ${n(-1)} L${n(1)} ${n(1)} M${n(1)} ${n(-1)} L${n(-1)} ${n(1)}" ${a}/>`
+        : q.s === 'dia' ? `<path d="M9 ${n(-1)} L${n(1)} 9 L9 ${n(1)} L${n(-1)} 9 Z" ${a}/>`
+        : q.s === 'l' ? `<path d="M1 9 L17 9" ${a}/>`
+        : q.s === 'star' ? `<path d="M${Array.from({ length: 10 }, (_, i) => { const u = (i % 2 ? 0.45 : 1) * 7, w = -Math.PI / 2 + i * Math.PI / 5; return (9 + u * Math.cos(w)).toFixed(2) + ' ' + (9 + u * Math.sin(w)).toFixed(2); }).join(' L')} Z" ${a}/>`
+        : q.s === 'cen' ? `<circle cx="9" cy="9" r="6.5" ${a}/><path d="M5.6 9 L12.4 9 M9 5.6 L9 12.4" fill="none" stroke="${PG.col().surface}" stroke-width="2"/>`
+        : `<circle cx="9" cy="9" r="${r}" ${a}/>`;
+      return `<svg viewBox="0 0 18 18" aria-hidden="true">${shape}</svg>`;
+    };
+    return (c.keyRow = { el: box, set(items) { const h = items.map(q => `<span>${icon(q)}${q.t}</span>`).join(''); if (h !== last) { box.innerHTML = h; box.hidden = !h; last = h; } } });
+  };
   // Say that a canvas answers to the arrow keys: a screen reader hears it with the picture's label, and one line under the lab
   // shows it (left out on phones). o.does: what they do; o.at: where; o.quiet: no line under the lab (not true in its first view)
   PG.keys = (el, o) => {

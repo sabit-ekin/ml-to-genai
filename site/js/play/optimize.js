@@ -466,6 +466,9 @@
     function draw() {
       if (!map.visible()) return;
       const C = PG.col();
+      // the legend under the map: the paths and the minimum
+      PG.key(map).set((hidden() ? [] : [...st.on].map(k => ({ s: 0, r: 5, fill: C[colOf(k)], stroke: C.surface, lw: 1.6, t: A.OPT[k].name })))
+        .concat(S.minima.length ? [{ s: st.view === '3d' ? 0 : 'star', fill: C.gold, stroke: C.ink, lw: 1.2, t: S.minima.length > 1 ? 'lowest points' : 'lowest point' }] : []));
       if (st.view === '3d') draw3d(C); else draw2d(C);
       drawChart(C); drawRate(C);
       board.innerHTML = st.mx === 'classic' && !st.scn ? boardHTML() : '';

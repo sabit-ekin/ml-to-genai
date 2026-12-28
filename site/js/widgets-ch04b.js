@@ -651,7 +651,7 @@ html.slides .c4b-tbl.wide th,html.slides .c4b-tbl.wide td{padding:.28em .5em}
     el.innerHTML = `
       <div class="bench-h"><b>${el.dataset.title || 'Growing a decision tree'}</b><span class="stable ok"></span></div>
       <div class="bench-b">
-        <div><canvas class="plane c4b-bd" aria-label="Training points and the axis-aligned regions of the current tree"></canvas>${KEY}</div>
+        <div><canvas class="plane c4b-bd" aria-label="Training points and the axis-aligned regions of the current tree"></canvas><div class="c4b-key"><span><i style="background:var(--p-rose)"></i>class 0</span><span><i style="background:var(--p-blue)"></i>class 1</span><span><i style="background:var(--ink-2)"></i>training point</span><span class="c4b-hk" style="visibility:hidden"><i style="box-sizing:border-box;border:2px solid var(--ink-2)"></i>held-out point</span></div></div>
         <div class="panel">
           ${seg('set', [['moons', 'Moons'], ['circles', 'Circles'], ['xor', 'XOR'], ['linear', 'Blobs']], S.kind)}
           ${ctl(id + 'd', 'Maximum depth', 0, 8, 1, 0)}
@@ -739,7 +739,7 @@ html.slides .c4b-tbl.wide th,html.slides .c4b-tbl.wide td{padding:.28em .5em}
     $('[data-a=grow]').onclick = () => { S.k = Math.min(S.k + 1, tree.nSplits); draw(); };
     $('[data-a=reset]').onclick = () => { S.k = 0; draw(); };
     $('[data-a=new]').onclick = () => { S.seed += 7; build(); S.k = Math.min(S.k, tree.nSplits); draw(); };
-    $('.c4b-ho').addEventListener('change', e => { S.showTest = e.target.checked; draw(); });
+    $('.c4b-ho').addEventListener('change', e => { S.showTest = e.target.checked; $('.c4b-hk').style.visibility = S.showTest ? '' : 'hidden'; draw(); });
     onSeg(el, 'set', v => { S.kind = v; build(); S.k = Math.min(S.k, tree.nSplits); draw(); });
     build(); S.k = C.splitsAtDepth(tree, 2);
     draw();
