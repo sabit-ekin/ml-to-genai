@@ -277,7 +277,7 @@
       if (out) o.push(`<g style="${pal('rose')}"><text class="pt" x="${X(L.OUT) + 6}" y="12" style="font-weight:700">outlier</text></g>`);
       o.push(`<text class="sm" x="22" y="134">weights (bars) and their quantized values (dots; grey dots were rounded to 0)</text>`);
       // the grid of the first group over the histogram
-      const s0 = r.scales[0], Xg = v => 280 + 250 * v / lim, base = 236;
+      const s0 = r.scales[0], Xg = v => 280 + 250 * v / lim, base = 228;   // leaves room for two lines of text below
       const hist = {}; w.forEach((v, i) => { if (out && i === L.OUT) return; const b = Math.floor(v / 0.25); hist[b] = (hist[b] || 0) + 1; });
       Object.keys(hist).forEach(b => {
         const x1 = Xg(+b * 0.25), x2 = Xg((+b + 1) * 0.25);
@@ -286,7 +286,7 @@
       let lv = 0;
       for (let k = -r.qmax; k <= r.qmax; k++) {
         const x = Xg(k * s0); if (x < 22 || x > 556) continue; lv++;
-        o.push(`<g style="${pal('gold')}"><line class="ps" x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="150" y2="${base}" style="stroke-width:${k === 0 ? 2 : 1.2}"/></g>`);
+        o.push(`<g style="${pal('gold')}"><line class="ps" x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="142" y2="${base}" style="stroke-width:${k === 0 ? 2 : 1.2}"/></g>`);
       }
       o.push(`<line x1="22" x2="556" y1="${base}" y2="${base}" style="stroke:var(--ink-2)"/>`);
       [-lim, 0, lim].forEach(v => o.push(`<text class="sm" x="${Xg(v).toFixed(1)}" y="${base + 14}" text-anchor="middle">${+v.toFixed(1)}</text>`));
