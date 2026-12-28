@@ -23,6 +23,7 @@ Mon/Wed 10:20–11:35 AM · AIEN M113 · first class Jan 20, 2027 · 16 weeks; e
 - **Chapters table on the home page** (instructor's pick B, Dec 26, 2026): topics on the left, the number of sections and the chapter's Playgrounds labs on the right (`labs` in the plan). What every section has is said once above the table, never as a chip in each row. A part with nothing to open yet (Projects) is left out. Each part's band links to its Mixed review. No background tint in the rows: the band and the side bar show the part (instructor, Dec 26, 2026). One accent color per row, the part's: the chapter title leads, the labs are quiet gray links with a flask in that color, and titles and labs take it on hover. Keep a chapter's `topics` in step with its sections.
 - A **section** is one file `site/lectures/chNN/MM-slug.html`, one web page (`#lecture-N-M`) and one slide deck (`#lecture-N-M-slides`). Its number N.M comes from its position in the plan; subsections are N.M.1, N.M.2… **Never type heading numbers.**
 - `python3 tools/update_ready.py` rewrites the plan's `ready` list from the files that exist. A section not in `ready` shows as "coming soon".
+- **Core and optional** (instructor, Dec 2026): `core` in the plan lists the shortest path through the course (39 sections); the rest show as "Optional", Chapters 2 and 10 as "Self-study". `minutes` holds each section's reading time. Both show under the section title in the notes, in the notes' Contents, on the home page and on the Teaching page, never on slides. A new or much changed section needs its time: `python3 tools/reading_times.py` checks, `--print` gives the numbers. A core section may build only on core sections and Chapter 2.
 
 ## Layout
 ```
@@ -47,6 +48,7 @@ site/                      the website (deployed as-is)
   pyodide/                 in-browser Python 3.12: numpy 1.26, matplotlib 3.5, scipy 1.12, scikit-learn 1.4
 tools/check_lecture.py     structure + Python checks (run with `uv run`)
 tools/update_ready.py      refresh the ready list
+tools/reading_times.py     check the reading times and the core list in the plan
 tools/make_section_pages.py  writes site/notes/<slug>.html (one plain page per section, for search engines) and site/sitemap.xml; publish-site.sh runs it, so never edit those files by hand. A changed slug changes the page's address
 tools/update_rankings.py   refresh site/data/rankings.json, the saved fallback for the live rankings figure in 1.7 (widget c1ranks fetches Arena on Hugging Face and SWE-bench live in the browser; run this before publishing)
 tools/serve.py             local preview without caching (port 8770)
