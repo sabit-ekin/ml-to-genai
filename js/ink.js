@@ -27,6 +27,8 @@
     onFull: () => {},    // the browser's storage has no room for more ink
     onStep: () => {},    // (unit): undo or redo changed marks only in this unit, not on the slide on show
     onFlip: () => {},    // a double-tap with a stylus switched to the eraser or back
+    share: null,         // (message): another window shows the same slides (presenter view); told of every change on a slide, see "two windows"
+    zoom: 1,             // how much smaller the slide is here than in that window, so a line is as thick there as on a slide of its own
     onSelect: () => {}   // (info, point): marks were picked, moved or let go; point = where an empty spot was tapped
   };
   const KINDS = ['line', 'arrow', 'curve', 'triangle', 'right', 'rect', 'square', 'ellipse', 'circle', 'diamond'];   // of the shapes tool; InkShapes.make draws them
@@ -42,6 +44,7 @@
   } catch (e) { /* storage unavailable */ }
   const saveStyle = () => { try { localStorage.setItem(STYLE_KEY, JSON.stringify(Object.assign({ write: state.write }, state.style))); } catch (e) { /* storage unavailable */ } };
 
+  const heard = new Map();   // "mode:unitId" -> { text, t }: lists another window told of over the channel, before it saved them
   // Two windows of the site can be open at once. Each remembers what storage held when it last read or wrote it (raw, and kept:
   // the text of every unit's list), so a save adds only the units changed here to whatever the other window has saved since.
   let raw = '', kept = new Map(), full = false;
@@ -56,7 +59,8 @@
     try { saw = localStorage.getItem(KEY) || ''; if (saw === raw) return false; other = JSON.parse(saw || '{}') || {}; } catch (e) { return false; }
     raw = saw;
     new Set([...Object.keys(other), ...kept.keys()]).forEach(k => {
-      const was = kept.get(k), v = other[k] && other[k].length ? JSON.stringify(other[k]) : undefined;
+      const was = kept.get(k), v = other[k] && other[k].length ? JSON.stringify(other[k]) : undefined, h = heard.get(k);
+      if (h) { if (v !== h.text && performance.now() - h.t < 5000) return; heard.delete(k); }   // the other window has told of a newer list than the one it saved
       if (v === was) return;
       if (now.get(k) === was) { hit = true; if (v) { state.store[k] = cameIn(other[k]); now.set(k, v); } else { delete state.store[k]; now.delete(k); } }
       if (v) kept.set(k, v); else kept.delete(k);
@@ -72,7 +76,7 @@
   };
   window.addEventListener('storage', e => {
     if (e.key !== KEY || active) return;   // while a stroke is under way the next save does it
-    if (takeOver(texts())) { if (group) setGroup(null); if (sel) select(sel.L, null); redrawAll(); state.onChange(); }
+    if (takeOver(texts())) { told.clear(); if (group) setGroup(null); if (sel) select(sel.L, null); redrawAll(); state.onChange(); }
   });
   // Writing all the ink to storage takes time once there is a lot of it, so it waits for a pause
   // in the writing: a save between two quick strokes would delay the next pen-down.
@@ -206,7 +210,7 @@
     if (c && c.joined) strokes(L.unit).splice(c.joined.i, 0, c.joined.s);
     if (c && c.edit) Object.assign(c.s, c.before);
     if (c && c.pick) { if (c.job) { step(state.undo); state.redo = later; state.onChange(); } setGroup(null); }
-    if (L) redraw(L);
+    if (L) { redraw(L); if (state.share && sentCur && sentCur === c) { state.share({ list: keyOf(L.unit), text: JSON.stringify(strokes(L.unit)) }); sentCur = null; } }   // takes the line back in the other window too
   }
   // Two fingers zoom the page, also while a tool is on (instructor, Dec 2026: no two-finger zoom on the iPad). The browser does
   // the zooming; here the second finger takes back what the first one had just begun to draw. A longer stroke stays.
@@ -324,7 +328,7 @@
     cv.style.left = -L.l + 'px'; cv.style.top = -L.t + 'px'; cv.style.width = W + 'px'; cv.style.height = H + 'px';
     // An iPad has little memory for canvases, and one over 16.7 million pixels stays blank there: a layer without ink holds
     // no picture, and a very large one is a little less sharp.
-    const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(16e6 / (W * H))), empty = !list.length && !(active && active.L === L);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(16e6 / (W * H))), empty = !list.length && !(active && active.L === L) && !(far && far.key === keyOf(L.unit));
     const pw = empty ? 0 : Math.floor(W * dpr), ph = empty ? 0 : Math.floor(H * dpr);
     if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
     L.ctx.setTransform(dpr, 0, 0, dpr, L.l * dpr, L.t * dpr);
@@ -701,10 +705,58 @@
     if (!sizeLayer(L)) return;
     wipe(L);
     drawAll(L.ctx, seen(L.unit), L.w);
+    if (far && far.key === keyOf(L.unit) && far.s.pts.length) drawAll(L.ctx, [far.s], L.w);   // a line being drawn in the other window
     const s = selOn(L);
     if (s) drawHandles(L, s);
+    tellList(L);
     if (active && active.L === L && active.cur && active.cur.pts) L.again();   // the line being drawn is not among the strokes yet
   }
+  /* ---------- two windows (presenter view, presenter.html; instructor, Dec 2026) ----------
+     The slide in the presenter window and the one the class sees are two pages of the site. Storage brings them together, but
+     only after a pause in the writing. So with state.share set, a slide's list of marks is sent as soon as it changes, a line
+     while it is being drawn, and the laser. What comes in goes through Ink.hear. */
+  let far = null;    // { key, s }: the line under way in the other window
+  let sentN = -1, sentCur = null, listT = 0, listAt = -1e9;
+  const told = new Map();   // "mode:unitId" -> the text of the list last sent or heard
+  function tellList(L, now) {
+    if (!state.share || !L.unit.offsetWidth || !document.documentElement.classList.contains('slides')) return;
+    clearTimeout(listT);
+    const wait = now ? 0 : 60 - (performance.now() - listAt);
+    if (wait > 0) { listT = setTimeout(() => tellList(L, true), wait); return; }
+    const key = keyOf(L.unit), text = JSON.stringify(strokes(L.unit)), was = told.has(key) ? told.get(key) : kept.get(key) || '[]';
+    listAt = performance.now();
+    if (text === was) return;
+    told.set(key, text); state.share({ list: key, text });
+  }
+  function tellLine(L, cur) {   // the new points of the line under way; all of them once it has become a clean shape
+    if (!state.share || !cur.pts || !document.documentElement.classList.contains('slides')) return;
+    if (cur !== sentCur || cur.sh || cur.pts.length < sentN) { sentCur = cur; sentN = 0; }
+    if (sentN === cur.pts.length) return;
+    const m = { line: keyOf(L.unit), at: sentN, pts: cur.pts.slice(sentN) };
+    if (!sentN) m.s = { tool: cur.tool, color: cur.color, w: cur.w, dash: cur.dash, sh: cur.sh };
+    sentN = cur.pts.length; state.share(m);
+  }
+  const layerOf = key => state.layers.find(L => L.unit.isConnected && keyOf(L.unit) === key);
+  function hear(m) {
+    if (m.laser) { laserFrom(m.laser); return; }
+    const key = m.line || m.list, L = layerOf(key);
+    if (m.line) {
+      if (!m.at) far = { key, s: Object.assign({}, m.s, { pts: [] }) };
+      if (!far || far.key !== key || far.s.pts.length !== m.at) return;   // its start was missed: the whole list comes when it is done
+      far.s = Object.assign({}, far.s, { pts: far.s.pts.concat(m.pts) });   // a new object: what is known of its outline starts over
+    } else {
+      if (active && active.L === L) return;   // drawing here at the same moment: storage sorts it out
+      let v; try { v = JSON.parse(m.text); } catch (e) { return; }
+      if (far && far.key === key) far = null;
+      if (v.length) { state.store[key] = v; kept.set(key, m.text); } else { delete state.store[key]; kept.delete(key); }
+      heard.set(key, { text: v.length ? m.text : undefined, t: performance.now() }); told.set(key, m.text);
+      if (group && group.list.some(g => g.key === key)) setGroup(null);
+      if (sel && sel.key === key) select(sel.L, null);
+      state.onChange();
+    }
+    if (L) redraw(L);
+  }
+
   const redrawAll = () => {
     state.layers = state.layers.filter(L => L.unit.isConnected);
     // no handles left behind on another slide, in the other view or on paper
@@ -1178,7 +1230,7 @@
       if (state.tool === 'select') { active.cur = pickDown(e, near); return; }
       if (group) setGroup(null);
       const { color, width, dash } = state.style[state.tool], shape = state.tool === 'shape';
-      active.cur = { tool: shape ? 'pen' : state.tool, color, w: width / L.w, pts: [] };   // a dragged-out shape is kept as a pen's clean shape
+      active.cur = { tool: shape ? 'pen' : state.tool, color, w: width * state.zoom / L.w, pts: [] };   // a dragged-out shape is kept as a pen's clean shape
       if (dash) active.cur.dash = dash;
       drawn = 0; sm = null; lastRaw = null; downT = e.timeStamp;
       if (shape) { active.cur.made = { kind: state.style.shape.kind, from: [x, y] }; return; }
@@ -1319,6 +1371,7 @@
       if (cur.pick) { pickPaint(cur); return; }
       if (!lastRaw) return;   // the shapes tool, pressed but not dragged yet
       const W = L.w, p = cur.pts, c = L.ctx, y0 = lastRaw[1] * W;
+      tellLine(L, cur);
       if ((y0 < 10 - L.t || y0 > L.h + L.b - 10) && !document.documentElement.classList.contains('slides')) { redraw(L); cancelAnimationFrame(frame); frame = 0; }   // the stroke leaves the unit: a taller layer, and the whole line below
       if (cur.sh) {
         wipe(L);
@@ -1392,7 +1445,7 @@
         record({ type: 'add', key: keyOf(unit), stroke: cur });
         save(); state.onChange();
         // the line is on the page already, but for its last piece
-        if (byTip(cur) && !resized()) { paintTip(cur, seen(unit)); return; }
+        if (byTip(cur) && !resized()) { paintTip(cur, seen(unit)); tellList(L, true); return; }
       }
       redraw(L);
     };
@@ -1436,7 +1489,7 @@
     laser.tail =laser.tail.filter(p => now - p[2] < TAIL);
     laser.trails = laser.trails.filter(s => !s.end || now - s.end < FADE);
     c.lineCap = c.lineJoin = 'round';
-    const [glow, core] = BEAM[state.style.laser.color] || BEAM['--laser-red'];
+    const [glow, core] = BEAM[laser.color || state.style.laser.color] || BEAM['--laser-red'];
     const line = (p, a) => {
       if (p.length < 2) return;
       const path = () => { c.beginPath(); c.moveTo(p[0][0], p[0][1]); for (let i = 1; i < p.length - 1; i++) c.quadraticCurveTo(p[i][0], p[i][1], (p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2); c.lineTo(p[p.length - 1][0], p[p.length - 1][1]); c.stroke(); };
@@ -1459,16 +1512,35 @@
     if (!laser.raf) laser.raf = requestAnimationFrame(laserPaint);
   }
   function laserLift() { if (laser.cur) { laser.cur.end = performance.now(); laser.cur = null; } }
-  function laserOff() { laserLift(); laser.dot = null; laser.tail = []; if (laser.cv) laserSoon(); }
+  // The laser in the other window: where it is, as shares of the slide's width, gathered per frame.
+  let beam = null;
+  const slideBox = () => document.getElementById('chap').getBoundingClientRect();
+  function tellLaser(x, y, down) {
+    if (!state.share) return;
+    if (beam && beam.d !== down) sendBeam();
+    if (!beam) { beam = { c: state.style.laser.color, d: down, p: [] }; requestAnimationFrame(sendBeam); }
+    const r = slideBox(); beam.p.push([r5((x - r.left) / r.width), r5((y - r.top) / r.width)]);
+  }
+  function sendBeam() { if (beam && state.share) state.share({ laser: beam }); beam = null; }
+  function laserFrom(m) {
+    if (m.off) { laserOff(true); return; }
+    if (m.up) { laserLift(); laserSoon(); return; }
+    const r = slideBox(), now = performance.now(), pts = m.p.map(p => [r.left + p[0] * r.width, r.top + p[1] * r.width]);
+    laser.color = m.c;
+    if (m.d && !laser.cur) { laser.cur = { id: 'far', type: 'far', p: [], end: 0 }; laser.trails.push(laser.cur); } else if (!m.d) laserLift();
+    pts.forEach(p => (m.d ? laser.cur.p.push(p) : laser.tail.push([p[0], p[1], now])));
+    laser.dot = pts[pts.length - 1]; laserSoon();
+  }
+  function laserOff(quiet) { if (state.share && !quiet) { sendBeam(); state.share({ laser: { off: 1 } }); } laserLift(); laser.dot = null; laser.tail = []; if (laser.cv) laserSoon(); }
   window.addEventListener('pointerdown', e => {
     if (!laserOn(e) || e.button > 0 || (e.target.closest && e.target.closest('button, a, input, select, .spill, .timer'))) return;
     if (laser.cur) { if (e.pointerType !== 'pen' || laser.cur.type !== 'touch') return; laser.trails.pop(); laser.cur = null; }   // a stylus takes over from the hand
-    laser.dot = [e.clientX, e.clientY]; laser.cur = { id: e.pointerId, type: e.pointerType, p: [[e.clientX, e.clientY]], end: 0 }; laser.trails.push(laser.cur); laserSoon();
+    laser.dot = [e.clientX, e.clientY]; laser.cur = { id: e.pointerId, type: e.pointerType, p: [[e.clientX, e.clientY]], end: 0 }; laser.trails.push(laser.cur); laser.color = null; tellLaser(e.clientX, e.clientY, 1); laserSoon();
   }, true);
   window.addEventListener('pointermove', e => {
     if (!laserOn(e) || (laser.cur && laser.cur.id !== e.pointerId)) return;
     if (!laser.cur && e.target.closest && e.target.closest('.spill, .timer')) { if (laser.dot) laserOff(); return; }   // the usual arrow over the pill
-    laser.dot = [e.clientX, e.clientY];
+    laser.dot = [e.clientX, e.clientY]; laser.color = null; tellLaser(e.clientX, e.clientY, laser.cur ? 1 : 0);
     const evs = laser.cur && e.getCoalescedEvents ? e.getCoalescedEvents() : [];
     (evs.length ? evs : [e]).forEach(v => { if (laser.cur) laser.cur.p.push([v.clientX, v.clientY]); else laser.tail.push([v.clientX, v.clientY, performance.now()]); });
     laserSoon();
@@ -1476,6 +1548,7 @@
   ['pointerup', 'pointercancel'].forEach(t => window.addEventListener(t, e => {
     if (!laser.cur || laser.cur.id !== e.pointerId) return;
     laserLift(); if (e.pointerType === 'touch' || e.pointerType === 'pen') laser.dot = null;
+    if (state.share) { sendBeam(); state.share({ laser: laser.dot ? { up: 1 } : { off: 1 } }); }
     laserSoon();
   }, true));
   document.documentElement.addEventListener('pointerleave', () => { if (laser.dot || laser.cur) laserOff(); });
@@ -1581,7 +1654,7 @@
       PICS.load([].concat(...units.map(u => ['notes:', 'slides:'].map(m => state.store[m + u.dataset.id] || [])).flat()).filter(s => s.img).map(s => s.img));
     },
     configure(opts) { Object.assign(state, opts || {}); },
-    redrawAll, setTool, undo, redo, clear, count, clearBoth, countBoth,
+    hear, redrawAll, setTool, undo, redo, clear, count, clearBoth, countBoth,
     // How far the ink of these units reaches sideways, in unit widths: [0, 1] when none is in the margins.
     span(units) { const b = reach([].concat(...units.map(seen))); return [b[0], b[2]]; },
     // Put the handles away (Escape); false when no shape has them.
