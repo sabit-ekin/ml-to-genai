@@ -13,6 +13,7 @@ the 640 x 400 view box. Re-running it replaces the map unit (data-id ending in -
 """
 import html, json, math, os, random, re, sys
 from svgkit import f, tex as M
+from units import keep_note
 from secmap_specs import SPECS
 
 ROOT = os.path.join(os.path.dirname(__file__), '..', '..', 'site')
@@ -409,12 +410,12 @@ def process(relpath, spec, shorts):
     cap = spec.get('caption') or (f'The section as a mind map: {", ".join(names[:-1])} and {names[-1]}. '
                                   'Each entry shows its subsection number; click one to go there.')
     notes = f'\n  <p class="notes-only">{spec["notes"]}</p>' if spec.get('notes') else ''
-    speaker = spec.get('speaker') or ('The center shows first; each click adds one branch: ' + ', '.join(p['branch'] for p in parts) + '. One sentence per branch, then move on.')
+    speaker = spec.get('speaker') or ('<b>Say:</b> One sentence per branch: ' + ', '.join(p['branch'] for p in parts) + '.')   # only for a new section: write the real note in the section file
     unit = (f'<section class="unit" data-id="{gid}" data-title="The section at a glance">\n'
             f'  <h3 class="sub">The section at a glance</h3>\n  <figure>\n    {svg}\n'
             f'    <figcaption><b>Figure.</b> {cap}</figcaption>\n  </figure>{notes}\n  <div class="speaker">{speaker}</div>\n</section>')
     old = re.search(r'<section class="unit" data-id="(' + re.escape(gid) + r'|c02-s04-map)".*?</section>', s, re.S)
-    if old: s = s[:old.start()] + unit + s[old.end():]
+    if old: s = s[:old.start()] + keep_note(old[0], unit) + s[old.end():]
     else:
         h = re.search(r'<section class="unit section-head"[^>]*>.*?</section>\n?', s, re.S)
         s = s[:h.end()] + '\n' + unit + '\n' + ('' if s[h.end():].startswith('\n') else '\n') + s[h.end():]

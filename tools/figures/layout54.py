@@ -53,6 +53,6 @@ if os.path.exists(out):   # keep the generated mind map (secmaps.py writes it)
     old = open(out).read()
     m = re.search(r'<section class="unit" data-id="c05-s04-glance".*?</section>', old, re.S)
     if m: s = re.sub(r'<section class="unit" data-id="c05-s04-glance".*?</section>', lambda _: m.group(0), s, flags=re.S)
-open(out, 'w').write(s)
+import units; units.save_section(out, s)   # keeps the speaker notes of the file
 print('wrote', out, len(s))
 for k in ('why_ari_k', 'mix_counts', 'soft_a', 'soft_b1', 'soft_c', 'ex_g1', 'ex_pi', 'ex_mu1', 'ex_mu2', 'em_ll0', 'em_llT', 'll_good', 'll_best', 'll_worst', 'lim_15', 'ct_bic_tied', 'ct_bic_full', 'bic_ka', 'den_out', 'in1_lo', 'in1_hi'): print(' ', k, '=', num[k])
