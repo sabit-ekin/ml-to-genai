@@ -52,6 +52,17 @@
  prog[kind] = prog[kind] || {}; if (prog[kind][id]) return; prog[kind][id] = Date.now(); try { localStorage.setItem(PKEY, JSON.stringify(prog)); } catch (e) { /* ignore */ } renderHome(); renderOtpProg(); },
     has(kind, id) { return progOn && !!(prog[kind] && prog[kind][id]); },
     count(kind) { return progOn ? Object.keys(prog[kind] || {}).length : 0; },
+    // Practice results, one entry per section slug: { of: questions, s: { question number: 0 to 1 } }.
+    // score(slug, null) forgets a section's results ("Start over").
+    score(slug, n, s, of) {
+      if (!progOn || (window.Tour && Tour.on)) return;
+      const all = prog.pq = prog.pq || {};
+      if (n == null) delete all[slug]; else { const e = all[slug] = all[slug] || { s: {} }; e.of = of; e.s[n] = s; }
+      try { localStorage.setItem(PKEY, JSON.stringify(prog)); } catch (e) { /* ignore */ }
+      document.querySelectorAll('[data-ps]').forEach(x => { if (x.dataset.ps === slug) x.innerHTML = scoreText(slug); });
+      renderOtpProg();
+    },
+    scores(slug) { const e = progOn && prog.pq && prog.pq[slug]; return e ? Object.assign({}, e.s) : {}; },
     on() { return progOn; },
     set(on) {
       progOn = !!on;
@@ -59,6 +70,16 @@
       renderHome(); renderSideNav(); renderOtpProg();
     }
   };
+
+  // A section's practice so far: { n: answered, of: questions, sum: points }, or null
+  function practiceOf(slug) {
+    const e = progOn && prog.pq && prog.pq[slug]; if (!e) return null;
+    const v = Object.values(e.s); return v.length ? { n: v.length, of: e.of || v.length, sum: v.reduce((a, b) => a + b, 0) } : null;
+  }
+  function scoreText(slug) {
+    const p = practiceOf(slug); if (!p) return '';
+    return `<span title="Practice: ${+p.sum.toFixed(1)} points, ${p.n} of ${p.of} questions answered">${+p.sum.toFixed(1)}/${p.of}</span>`;
+  }
 
   /* ===== Show practice, Show Python, Show references: on unless switched off in this browser (setShown, below) ===== */
   const SHOWKEY = { practice: 'entc689-practice', py: 'entc689-python', refs: 'entc689-references' };
@@ -117,7 +138,17 @@
   // index.html lets only those scroll sideways instead of widening the page.
   // The others keep the punctuation that follows them on their own line: browsers
   // would otherwise break between a formula and its period.
+  function eqEdges(q) {   // which edges of a wide formula hide more of it
+    const more = q.scrollWidth - q.clientWidth;
+    q.classList.toggle('more-l', more > 3 && q.scrollLeft > 3); q.classList.toggle('more-r', more > 3 && q.scrollLeft < more - 3);
+  }
+  function watchEq(q) {
+    eqEdges(q); if (q._eq) return; q._eq = true;
+    q.addEventListener('scroll', () => eqEdges(q), { passive: true });
+    if (window.ResizeObserver) new ResizeObserver(() => eqEdges(q)).observe(q);
+  }
   function markLongMath(root) {
+    root.querySelectorAll('mjx-container[display="true"]').forEach(m => { if (!m.closest('svg')) watchEq(m); }); keyTips(root);
     root.querySelectorAll('mjx-container:not([display="true"])').forEach(m => {
       if (m.closest('.eq, svg.fig')) return;
       const svg = m.querySelector(':scope > svg');
@@ -175,7 +206,7 @@
   const redrawIn = scope => instances.forEach((inst, el) => { if (scope.contains(el)) { try { inst.redraw(); } catch (e) { /* ignore */ } } });
 
   /* ===== router ===== */
-  const VIEWS = ['home', 'lecture', 'playgrounds', 'play', 'lab', 'glossary', 'references', 'resources', 'review', 'icons', 'design', 'license', 'guide', 'vote', 'feedback'];
+  const VIEWS = ['home', 'lecture', 'playgrounds', 'play', 'lab', 'glossary', 'references', 'resources', 'review', 'icons', 'design', 'license', 'teach', 'guide', 'vote', 'feedback'];
   async function route() {
     // "#/lecture-…" is the same address as "#lecture-…": giscus keeps the part after # in a discussion's link only when it starts with "/"
     const h = (location.hash || '#home').replace(/^#\//, '#');
@@ -220,12 +251,17 @@
     if (v === 'icons') renderIcons();
     if (v === 'design') loadScript('js/design-page.js').then(ok => { if (ok) window.DesignPage.render($('designBody')); else $('designBody').textContent = 'This page could not be loaded. Check the connection and open it again.'; });
     if (v === 'license') renderCredits();
+    if (v === 'teach') document.querySelectorAll('.teach-path:not(:has(ol))').forEach(d => {   // the paths are written as slugs, so their numbers follow the plan
+      const l = d.dataset.teach.split(' ').map(x => READY.find(s => s.slug === x)).filter(Boolean);
+      d.querySelector('summary').insertAdjacentText('beforeend', ` (${l.length} sections)`);
+      d.insertAdjacentHTML('beforeend', '<ol>' + l.map(s => `<li><a href="${secHash(s)}">${s.pid} ${esc(s.title)}</a></li>`).join('') + '</ol>');
+    });
     if (v === 'feedback') Feedback.renderPage($('v-feedback'), feedbackChapters());
     // "Ask or comment" on every page, not only in the notes (instructor, Dec 2026); a lab and a review part set their own in renderPlay / renderReview
     if (PAGE_FB[v]) Feedback.attachPage(v === 'home' ? document.querySelector('#v-home .home-brand > div') : document.querySelector('#v-' + v + ' .page'), { id: 'page:' + v, title: PAGE_FB[v] });
     if (v !== 'lecture') window.scrollTo(0, 0);
   }
-  const PAGE_FB = { home: 'Home page', playgrounds: 'Playgrounds', lab: 'Interactives', glossary: 'Glossary', references: 'References', resources: 'Resources', icons: 'Icons', design: 'Make it yours', license: 'License and credits', guide: 'Authoring guide' };
+  const PAGE_FB = { home: 'Home page', playgrounds: 'Playgrounds', lab: 'Interactives', glossary: 'Glossary', references: 'References', resources: 'Resources', icons: 'Icons', design: 'Make it yours', license: 'License and credits', teach: 'Teaching with this site', guide: 'Authoring guide' };
   const feedbackChapters = () => CHAPTERS.filter(c => c.n).map(c => ({ n: c.n, title: c.title, file: c.readySecs.length > 0 }));
   window.addEventListener('hashchange', route);
   const navCh = document.querySelector('[data-nav="lecture"]');
@@ -291,6 +327,10 @@
     const cameBack = view !== 'lecture';
     setView('lecture');
     slides = asSlides; root.classList.toggle('slides', slides); iosFs();
+    if (slides && innerWidth < 560 && innerHeight > innerWidth) {     // said once per browser: a 16:9 page is tiny on an upright phone
+      let told = true; try { told = localStorage.getItem('entc689-turn') === '1'; localStorage.setItem('entc689-turn', '1'); } catch (e) { /* storage off */ }
+      if (!told) toast('Slides are small on an upright phone. Turn it sideways, or read the Notes.', 6000);
+    }
     $('spk').hidden = !(slides && spkOn);
     if (s && s.ready && !(window.Tour && Tour.on)) { try { localStorage.setItem(LKEY, JSON.stringify({ pid: s.pid, slides })); } catch (e) { /* storage unavailable */ } }
     const base = s ? secHash(s) : '#lecture-' + n;
@@ -324,7 +364,8 @@
       else {
         $('chap').innerHTML = '<div class="soon-note">Loading…</div>';
         try {
-          const [html, ...ok] = await Promise.all([fetchSection(s), ...(c.scripts || []).map(loadScript)]);
+          // the lab catalog too, for the section's "Open the lab" line; without it the section shows all the same
+          const [html, , ...ok] = await Promise.all([fetchSection(s), loadPlayCatalog(), ...(c.scripts || []).map(loadScript)]);
           if (tok !== loadTok) return;   // another route started while this one was loading
           meta = parseMeta(html);
           $('chap').innerHTML = html;
@@ -470,6 +511,7 @@
   }
   // Section maps (.secmap): every [data-unit] entry shows that unit's number and opens it (the slide, or its place in the notes).
   function linkMaps() {
+    $('chap').querySelectorAll('svg.secmap[role=img]').forEach(m => m.setAttribute('role', 'group'));   // a picture's contents are not read out, and these entries are links
     $('chap').querySelectorAll('.secmap [data-unit]').forEach(el => {
       const k = units.findIndex(u => u.dataset.id === el.dataset.unit);
       el.style.display = k < 0 && Object.values(away).some(a => a && a.nodes.some(u => u.dataset.id === el.dataset.unit)) ? 'none' : '';   // a hidden part leaves the map too
@@ -599,7 +641,11 @@
           + `<div class="cite-sec notes-only"><h4>Cite this section</h4><p>Free to use, share and adapt, as long as you give credit. Images credited to others keep their own licenses. <a href="#license">License and how to cite</a></p>${citeBox(s)}</div>`;
         chap.appendChild(r);
       }
-      const i = c.sections.indexOf(s), pv = c.sections[i - 1], nx = c.sections[i + 1];
+      // the Playgrounds labs that teach this section's methods (js/play/catalog.js, "notes"), the closest first
+      const labs = (window.PG_CATALOG || []).filter(l => l.ready && (l.notes || []).includes(s.pid)).sort((a, b) => a.notes.indexOf(s.pid) - b.notes.indexOf(s.pid)).slice(0, 4);
+      if (labs.length) headUnit.insertAdjacentHTML('beforeend', `<p class="lab-line notes-only"><b>Open the lab</b> ${labs.map(l => `<a href="#play-${esc(l.slug)}" title="${esc(l.tagline)}">${esc(l.title)}</a>`).join('<span aria-hidden="true"> · </span>')}</p>`);
+      // the neighbors in the course, so the last section of a chapter leads to the first of the next one
+      const all = CHAPTERS.flatMap(x => (x.sections || []).filter(y => y.ready || x === c)), i = all.indexOf(s), pv = all[i - 1], nx = all[i + 1];
       const link = (x, dir) => x ? `<a class="btn ${x.ready ? '' : 'off'}" ${x.ready ? `href="${secHash(x)}"` : ''}>${dir < 0 ? '← ' : ''}${esc(x.pid + ' ' + x.title)}${dir > 0 ? ' →' : ''}</a>` : '<span></span>';
       chap.insertAdjacentHTML('beforeend', `<div class="nextprev notes-only">${link(pv, -1)}${link(nx, 1)}</div>`);
       // worked examples: number them (Example 3.2.1, 3.2.2 ...) and put the solution behind a button
@@ -839,10 +885,11 @@
     const c = sec.ch, nr = c.readySecs.length, nDone = c.readySecs.filter(s => Progress.has('read', s.pid)).length;
     const nAll = READY.filter(s => Progress.has('read', s.pid)).length;
     const bar = (a, b, lbl) => { const pct = b ? Math.round(100 * a / b) : 0; return `<div class="prog" role="progressbar" aria-label="${lbl}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div>`; };
-    const read = Progress.has('read', sec.pid);
+    const read = Progress.has('read', sec.pid), pr = practiceOf(sec.slug);
     box.hidden = false;
     box.innerHTML = `<div class="otp-h">Your progress</div>
-      <p class="op-sec ${read ? 'ok' : ''}">${read ? '✓ You have read this section' : 'This section: not read yet'}</p>
+      <p class="op-sec ${read ? 'ok' : ''}">${read ? '✓ You have read this section' : 'This section: not read yet'}</p>${pr ? `
+      <p class="practonly">Practice here: ${+pr.sum.toFixed(1)} points, ${pr.n} of ${pr.of} answered</p>` : ''}
       <p>Chapter ${c.n}: ${nDone} of ${nr} read</p>${bar(nDone, nr, 'Sections of this chapter read')}
       <p>Course: ${nAll} of ${READY.length} read</p>${bar(nAll, READY.length, 'Sections of the course read')}
       <p class="op-off"><a href="#home" data-progoff>Turn off progress</a></p>`;
@@ -873,7 +920,7 @@
         const secs = (c.sections || []).map(s => {
           const on = sec && s.pid === sec.pid;
           if (!s.ready) return `<span class="odsec off" ${find(s.pid, s.title)}>${row(s.pid, esc(s.title))}<span class="opn">soon</span></span>`;
-          const tick = Progress.has('read', s.pid) ? ' <i class="tick" title="Read">✓</i>' : '';
+          const tick = (Progress.has('read', s.pid) ? ' <i class="tick" title="Read">✓</i>' : '') + `<i class="pscore practonly" data-ps="${esc(s.slug)}">${scoreText(s.slug)}</i>`;
           return `<a class="odsec${on ? ' cur' : ''}" href="${secHash(s)}"${on ? ' aria-current="page"' : ''} ${find(s.pid, s.title)}>${row(s.pid, esc(s.title) + tick)}</a>`
             + (on && subs.length ? '<div class="odslides">' + subs.map(u => { const t = u.dataset.toc || u.dataset.title || ''; return `<button type="button" class="odi" data-u="${esc(u.dataset.id)}" ${find(u.dataset.no, t)}>${row(u.dataset.no, esc(t))}</button>`; }).join('') + '</div>' : '');
         }).join('');
@@ -998,6 +1045,7 @@
     // the last breadcrumb chip names the subsection this slide belongs to
     if (slides && otpMark) { let k = cur; while (k > 0 && units[k].dataset.level !== '2' && !units[k].classList.contains('section-head')) k--; otpMark(units[k].dataset.level === '2' ? units[k].dataset.id : null); }
     $('pNum').innerHTML = `<b>${cur + 1}</b><span class="sl"> / </span><i>${units.length}</i>`; $('pNum').setAttribute('aria-label', `Slide ${cur + 1} of ${units.length}. Activate to type another slide number`); syncPill();
+    if (slides && !root.classList.contains('printing')) $('slSay').textContent = `Slide ${cur + 1} of ${units.length}: ${((u.dataset.no || '') + ' ' + (u.dataset.title || '')).trim()}`;   // read out by a screen reader
     $('sProg').style.setProperty('--p', ((cur + 1) / units.length * 100) + '%');
     if ($('oDrawer').classList.contains('open')) $('oList').querySelectorAll('.odi').forEach(b => b.classList.toggle('cur', +b.dataset.k === cur));
     $('spk').innerHTML = '<b>Speaker notes · </b>' + ((u.querySelector('.speaker') || {}).innerHTML || '—');
@@ -1157,11 +1205,16 @@
   // Contents drawer: the whole course (parts, chapters, sections), with the slides of the open section listed
   // under it. A section opens its slides; a slide jumps there. Search covers sections and this section's slides.
   const OD_PARTC = ['--p-teal', '--p-blue', '--p-purple', '--p-orange', '--p-gold'];
+  let outFrom = null;
   function openOutline(force) {
     const d = $('oDrawer');
-    const open = force != null ? force : !d.classList.contains('open');
+    const open = force != null ? force : !d.classList.contains('open'), was = d.classList.contains('open');
+    if (open && !was) outFrom = document.activeElement;
     d.classList.toggle('open', open);
-    if (!open) return;
+    if (!open) {   // the keyboard goes back to where it was, unless it has gone somewhere else already
+      if (was && d.contains(document.activeElement)) { if (outFrom && outFrom !== document.body && outFrom.isConnected && outFrom.getClientRects().length) outFrom.focus({ preventScroll: true }); else document.activeElement.blur(); }
+      return;
+    }
     const curCh = sec ? sec.ch.n : null;
     const slideRows = () => units.map((u, k) => `<button class="odi${k === cur ? ' cur' : ''}${u.dataset.level === '1' ? ' l1' : ''}" data-k="${k}" data-s="${esc(slideKey(u, k))}"><span class="on">${esc(u.dataset.no || '')}</span><span>${esc(u.dataset.title || '')}</span><span class="opn">${k + 1}</span></button>`).join('');
     $('oList').innerHTML = PLAN.parts.map((p, pi) => `<div class="odp" style="--pc:var(${OD_PARTC[pi % OD_PARTC.length]})">${esc(p.title)}</div>` + p.chapters.map(n => {
@@ -1184,6 +1237,7 @@
     }));
     $('oSearch').value = ''; $('oNone').hidden = true;
     const c = $('oList').querySelector('.odi.cur') || $('oList').querySelector('.odsec.cur'); if (c) c.scrollIntoView({ block: 'center' });
+    (c || $('oSearch')).focus({ preventScroll: true });   // as in the notes: Tab and Enter go on from the slide being shown
   }
   $('oSearch').addEventListener('input', () => {
     const q = $('oSearch').value.trim(); let n = 0;
@@ -1335,6 +1389,7 @@
     root.classList.toggle('print-no-ink', !$('pInk').checked);
     root.classList.toggle('print-no-code', !$('pCode').checked);
     root.classList.toggle('print-solutions', $('pSol').checked);
+    root.classList.toggle('print-no-exsol', !$('pExs').checked);
     const wasSlides = slides, wasTheme = root.dataset.theme;
     root.dataset.theme = 'light';   // paper is white, also when the page is dark
     if (kind === 'slides') { root.classList.add('slides'); slides = true; units.forEach(u => u.classList.add('cur')); }
@@ -1470,7 +1525,7 @@
       inkPics.forEach(([c, im]) => { im.remove(); c.classList.remove('print-hide'); });
       inked.forEach(u => u.classList.remove('print-asis'));
       sheetBg.remove(); ['c', 'i', 's'].forEach(k => root.style.removeProperty('--pp-' + k));
-      root.classList.remove('printing', 'print-paper', 'print-full', 'print-margins','print-side', 'print-slides', 'print-flow', 'print-blocks', 'print-no-ink', 'print-no-code', 'print-solutions');
+      root.classList.remove('printing', 'print-paper', 'print-full', 'print-margins','print-side', 'print-slides', 'print-flow', 'print-blocks', 'print-no-ink', 'print-no-code', 'print-solutions', 'print-no-exsol');
       document.querySelectorAll('.reveal-target').forEach(t => { if (t.classList.contains('was-closed')) t.classList.remove('revealed'); t.classList.remove('was-open', 'was-closed'); });
       pageStyle.remove(); document.title = wasTitle;
       if (wasTheme) root.dataset.theme = wasTheme; else delete root.dataset.theme;
@@ -1790,9 +1845,12 @@
     }
     clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), ms || 1800);
   }
+  // The link opens the slide being shown, or the subsection being read; at the start of a section it is the section's own address.
   async function shareLink() {
-    const url = location.href.replace(/^http:\/\/localhost:\d+\//, 'https://sabit-ekin.github.io/ml-to-genai/');
-    const title = sec ? `${sec.pid} ${sec.title} · ML to Gen AI` : document.title;
+    const u = view === 'lecture' && units[slides ? cur : unitInView()];
+    const at = u && u.dataset.id && !u.matches('.section-head, .chopen, .wb') ? '/' + u.dataset.id : '';
+    const url = (view === 'lecture' && sec ? location.href.replace(/#.*$/, '') + secHash(sec, slides) + at : location.href).replace(/^http:\/\/localhost:\d+\//, 'https://sabit-ekin.github.io/ml-to-genai/');
+    const title = sec ? `${sec.pid} ${sec.title}${at ? ' · ' + u.dataset.title : ''} · ML to Gen AI` : document.title;
     if (navigator.share) { try { await navigator.share({ title, url }); } catch (e) { /* closed */ } return; }
     try { await navigator.clipboard.writeText(url); toast('Link copied'); } catch (e) { toast('Copy failed: ' + url); }
   }
@@ -1855,11 +1913,30 @@
     tip.style.left = Math.max(8, Math.min(innerWidth - r.width - 8, x + 12)) + 'px';
     tip.style.top = (y + 18 + r.height > innerHeight ? y - r.height - 12 : y + 18) + 'px';
   }
+  // With the keyboard: Tab stops at every term, and at every displayed formula whose symbols have an explanation
+  // (one stop for the whole formula, which lists them all). Escape closes the box.
+  const symTexts = q => [...new Set([...q.querySelectorAll('[class*="sym-"]')].map(tipText).filter(Boolean))];
+  function keyTips(scope) {
+    scope.querySelectorAll('dfn').forEach(d => { if (!d.hasAttribute('tabindex') && !d.closest('a, button, svg') && tipText(d)) d.tabIndex = 0; });
+    scope.querySelectorAll('.eq').forEach(q => { if (!q.hasAttribute('tabindex') && symTexts(q).length) { q.tabIndex = 0; q.setAttribute('role', 'group'); q.setAttribute('aria-label', 'Formula with explained symbols'); } });
+  }
+  $('chap').addEventListener('focusin', e => {
+    const el = e.target; if (!el.matches('dfn, .eq') || !el.matches(':focus-visible')) return;
+    const t = el.matches('dfn') ? tipText(el) : symTexts(el).join('\n'); if (!t) return;
+    tip.textContent = t; tip.hidden = false; el.setAttribute('aria-describedby', 'tip');
+    const b = el.getBoundingClientRect(), r = tip.getBoundingClientRect();
+    tip.style.left = Math.max(8, Math.min(innerWidth - r.width - 8, b.left)) + 'px';
+    tip.style.top = (b.bottom + 8 + r.height > innerHeight - 70 ? b.top - r.height - 8 : b.bottom + 8) + 'px';
+    tipFor = el;
+  });
+  let tipFor = null;
+  $('chap').addEventListener('focusout', () => { if (tipFor) { tipFor.removeAttribute('aria-describedby'); tipFor = null; tip.hidden = true; } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !tip.hidden) { tip.hidden = true; e.stopPropagation(); } }, true);
   $('chap').addEventListener('mouseover', e => showTip(e.target, e.clientX, e.clientY));
   $('chap').addEventListener('mousemove', e => { if (!tip.hidden) showTip(e.target, e.clientX, e.clientY); });
   $('chap').addEventListener('mouseout', () => (tip.hidden = true));
   $('chap').addEventListener('click', e => { if (tipText(e.target)) showTip(e.target, e.clientX, e.clientY); });
-  window.addEventListener('scroll', () => (tip.hidden = true), { passive: true });
+  window.addEventListener('scroll', () => { if (!tipFor) tip.hidden = true; else { const b = tipFor.getBoundingClientRect(), r = tip.getBoundingClientRect(); tip.style.top = (b.bottom + 8 + r.height > innerHeight - 70 ? b.top - r.height - 8 : b.bottom + 8) + 'px'; } }, { passive: true });   // Tab may scroll the page to the term: its box goes with it
 
   /* ===== site-wide index of sections (search, glossary, references, simulations) ===== */
   let siteIndex = null;
@@ -1874,7 +1951,8 @@
           d.querySelectorAll('.unit').forEach((u, k) => {
             u.querySelectorAll('[data-widget]').forEach(w => { if (!/^(predict|poll|logos)$/.test(w.dataset.widget)) out.sims.push({ sec: s, kind: Object.keys(HIDES).find(h => HIDES[h].is(u)), id: u.dataset.id, title: w.dataset.title || u.dataset.title || 'Interactive' }); });
             u.querySelectorAll('.speaker, script').forEach(x => x.remove());
-            out.units.push({ sec: s, k, kind: Object.keys(HIDES).find(h => HIDES[h].is(u)), id: u.dataset.id, title: u.dataset.title || '', text: u.textContent.replace(/\\class\{[^}]*\}\{([^}]*)\}/g, '$1').replace(/\s+/g, ' ').trim() });
+            u.querySelectorAll('p, li, div, td, th, tr, h3, h4, b, br, text, tspan, figcaption, a, dt, dd').forEach(x => x.after(' '));   // boxes and labels that stand apart on the page stay apart in the text (a space before a comma goes again below)
+            out.units.push({ sec: s, k, kind: Object.keys(HIDES).find(h => HIDES[h].is(u)), id: u.dataset.id, title: u.dataset.title || '', raw: u.textContent.replace(/ ([.,;:!?)])/g, '$1') });
           });
           Object.entries(m.glossary || {}).forEach(([t, def]) => out.glossary.push({ sec: s, t, d: def }));
           (m.references || []).forEach(r => out.refs.push({ sec: s, text: r.text, url: r.url }));
@@ -1908,44 +1986,65 @@
   }
 
   /* ===== search ===== */
-  let sel = 0, results = [];
+  // The ranking is in js/search.js, loaded with the first search. It looks through the subsections (k: their place), the glossary (k -1) and the labs (k -2).
+  let sel = 0, results = [], searchIx = null;
+  const searchIndex = () => (searchIx = searchIx || (async () => {
+    const [idx] = await Promise.all([buildIndex(), loadScript('js/search.js'), loadPlayCatalog()]);
+    const S = window.SiteSearch; if (!S) { searchIx = null; return null; }
+    const secWords = s => s.title + ' ' + (s.short || '');
+    return S.prepare(idx.units.map(u => ({ r: u, k: u.k, title: u.title, text: S.plain(u.raw), sec: secWords(u.sec), kind: u.kind, weight: u.k === 0 ? 1.15 : 1, where: u.sec.pid + ' ' + u.sec.title }))
+      .concat(idx.glossary.map(g => { const secs = termSecs(g); return { r: { sec: secs[0], title: g.t }, k: -1, title: g.t, text: S.plain(termText(g)), weight: 0.8, where: 'Glossary · Section' + (secs.length > 1 ? 's ' : ' ') + secs.map(s => s.pid).join(', ') }; }))
+      .concat((window.PG_CATALOG || []).filter(c => c.ready).map(c => ({ r: c, k: -2, title: c.title, text: `${c.tagline} ${c.methods.join(', ')}. ${c.blurb} Interactive lab in the Playgrounds.`, weight: 0.9, where: 'Lab in the Playgrounds' }))));
+  })());
+  let searchTok = 0;
+  const markSel = i => {
+    sel = i; const as = [...$('searchRes').querySelectorAll('a')];
+    as.forEach((a, k) => { a.classList.toggle('sel', k === i); a.setAttribute('aria-selected', String(k === i)); });
+    if (as[i]) { $('searchIn').setAttribute('aria-activedescendant', as[i].id); as[i].scrollIntoView({ block: 'nearest' }); } else $('searchIn').removeAttribute('aria-activedescendant');
+  };
   async function runSearch(q) {
-    const box = $('searchRes'); q = q.trim().toLowerCase();
-    if (!q) { box.innerHTML = '<div class="search-empty">Type to search the notes' + (shown.py ? ', code' : '') + ' and glossary terms.</div>'; results = []; return; }
-    const idx = await buildIndex(), words = q.split(/\s+/);
-    const pool = idx.units.filter(u => !u.kind || shown[u.kind]).concat(idx.glossary.map(g => ({ sec: g.defs[0].secs[0], k: -1, title: g.t + ' (glossary)', text: termText(g), where: termSecs(g).length > 1 ? 'Sections ' + termSecs(g).map(s => s.pid).join(', ') : '' })));
-    results = pool.map(r => {
-      const t = (r.title + ' ' + r.text).toLowerCase();
-      if (!words.every(w => t.includes(w))) return null;
-      return Object.assign({ score: words.reduce((a, w) => a + (r.title.toLowerCase().includes(w) ? 5 : 1), 0) }, r);
-    }).filter(Boolean).sort((a, b) => b.score - a.score).slice(0, 25);
-    sel = 0;
-    const hits = new RegExp('(' + words.slice().sort((a, b) => b.length - a.length).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'ig');
-    box.innerHTML = results.length ? results.map((r, i) => {
-      const t = r.text, p = Math.max(0, t.toLowerCase().indexOf(words[0])), snip = (p > 40 ? '…' : '') + t.slice(Math.max(0, p - 40), p + 110) + '…';
-      // all words at once, on the plain text: one after another they would also match inside the <mark> tags of the word before
-      const mark = x => x.split(hits).map((part, k) => (k % 2 ? `<mark>${esc(part)}</mark>` : esc(part))).join('');
-      return `<a href="${secHash(r.sec)}" data-i="${i}" class="${i === 0 ? 'sel' : ''}"><b>${mark(r.title)}</b><small>${esc(r.where || r.sec.pid + ' ' + r.sec.title)} · ${mark(snip)}</small></a>`;
-    }).join('') : '<div class="search-empty">No matches.</div>';
-    box.querySelectorAll('a').forEach(a => (a.onclick = e => { e.preventDefault(); go(results[+a.dataset.i]); }));
+    const box = $('searchRes'), tok = ++searchTok; q = q.trim();
+    const say = t => { $('searchSay').textContent = t; };
+    if (!q) { box.innerHTML = '<div class="search-empty">Type to search the notes' + (shown.py ? ', code' : '') + ', glossary terms and labs.</div>'; results = []; markSel(-1); say(''); return; }
+    const ix = await searchIndex(); if (tok !== searchTok) return;   // the reader typed on
+    if (!ix) { box.innerHTML = '<div class="search-empty">The search could not be loaded. Check your connection.</div>'; return; }
+    const S = window.SiteSearch, found = S.find(ix, q, 80);
+    results = found.hits.filter(d => !d.kind || shown[d.kind]).slice(0, 25);
+    // all words at once, on the plain text: one after another they would also match inside the <mark> tags of the word before
+    const mark = x => x.split(/([\p{L}\p{N}]+)/u).map((w, k) => (k % 2 && S.isHit(found.stems, w) ? `<mark>${esc(w)}</mark>` : esc(w))).join('');
+    box.innerHTML = results.length ? results.map((r, i) =>
+      `<a href="${r.k === -2 ? '#play-' + esc(r.r.slug) : r.k === -1 ? '#glossary' : secHash(r.r.sec) + '/' + esc(r.r.id)}" id="sr-${i}" role="option" tabindex="-1" data-i="${i}"><b>${mark(r.title)}</b><small>${esc(r.where)} · ${mark(S.snippet(found.stems, r.text))}</small></a>`).join('')
+      : '<div class="search-empty">Nothing found. Try one word, such as “bias” or “attention”.</div>';
+    box.scrollTop = 0; markSel(results.length ? 0 : -1);
+    say(results.length ? `${results.length} result${results.length === 1 ? '' : 's'}` : 'Nothing found');
+    box.querySelectorAll('a').forEach(a => (a.onclick = e => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); go(results[+a.dataset.i]); }));
   }
-  function go(r) {
-    if (!r) return;
+  function go(d) {
+    if (!d) return;
+    const r = d.r;
     closeSearch();
-    if (r.k === -1) { $('glossFind').value = r.title.replace(/ \(glossary\)$/, ''); if (view === 'glossary') renderGlossary(); else location.hash = '#glossary'; return; }   // opens on that term
+    if (d.k === -2) { location.hash = '#play-' + r.slug; return; }
+    if (d.k === -1) { $('glossFind').value = r.title; if (view === 'glossary') renderGlossary(); else location.hash = '#glossary'; return; }   // opens on that term
     jumpTo(r.sec, r.id);
   }
   let searchFrom = null;   // what had the focus before the search box opened
-  function openSearch() { if ($('search').hidden) searchFrom = document.activeElement; $('search').hidden = false; $('searchIn').value = ''; runSearch(''); $('searchIn').focus(); buildIndex(); }   // focus at once: iPhones open the keyboard only during the tap itself
-  function closeSearch() { $('search').hidden = true; if (searchFrom && searchFrom.isConnected) searchFrom.focus({ preventScroll: true }); searchFrom = null; }
+  function openSearch() { if ($('search').hidden) searchFrom = document.activeElement; $('search').hidden = false; $('searchIn').value = ''; runSearch(''); $('searchIn').focus(); searchIndex(); }   // focus at once: iPhones open the keyboard only during the tap itself
+  function closeSearch() {
+    $('search').hidden = true;
+    if (searchFrom && searchFrom.isConnected && searchFrom !== document.body) searchFrom.focus({ preventScroll: true });
+    else $('searchIn').blur();     // opened with / from the page itself: the hidden box must not keep the keys
+    searchFrom = null;
+  }
   // while the search box is open its keys stay in it: Escape closes it from anywhere inside, and Space on a result does not turn the slide behind it
-  $('search').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); closeSearch(); } });
+  // Tab stays in the box, where the arrows choose a result, so the page behind never gets the focus (Escape leaves)
+  $('search').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') { e.preventDefault(); closeSearch(); } else if (e.key === 'Tab') { e.preventDefault(); $('searchIn').focus(); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('search').hidden && !$('search').contains(e.target)) { e.preventDefault(); e.stopPropagation(); closeSearch(); } }, true);
   $('searchBtn').onclick = openSearch;
   $('search').addEventListener('click', e => { if (e.target === $('search')) closeSearch(); });
   $('searchIn').addEventListener('input', e => runSearch(e.target.value));
   $('searchIn').addEventListener('keydown', e => {
     const as = [...$('searchRes').querySelectorAll('a')];
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, Math.min(as.length - 1, sel + (e.key === 'ArrowDown' ? 1 : -1))); as.forEach((a, i) => a.classList.toggle('sel', i === sel)); }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (as.length) markSel(Math.max(0, Math.min(as.length - 1, sel + (e.key === 'ArrowDown' ? 1 : -1)))); }
     else if (e.key === 'Enter') { e.preventDefault(); go(results[sel]); }
   });
 
@@ -2027,18 +2126,34 @@
     const pool = [];
     await Promise.all(secs.map(s => fetchSection(s).then(html => {
       const t = document.createElement('template'); t.innerHTML = html;
-      t.content.querySelectorAll('.practice > .pq').forEach((q, k) => { const it = Practice.parse(q); it.src = `${s.pid} ${s.short || s.title}`; it.key = `review-${n}:${s.slug || s.pid}:${k}`; it.order = [s.ch.n, s.n, k]; pool.push(it); });
+      t.content.querySelectorAll('.practice > .pq').forEach((q, k) => { const it = Practice.parse(q); it.src = `${s.pid} ${s.short || s.title}`; it.sec = s; it.key = `review-${n}:${s.slug || s.pid}:${k}`; pool.push(it); });
     }).catch(() => {})));
     if (location.hash !== '#review-' + n) return;   // another part, or another page, was opened meanwhile
     if (!pool.length) { box.innerHTML = `<p class="sub">No section in this part has practice questions yet.</p>`; return; }
-    const nSec = new Set(pool.map(it => it.src)).size;
+    pool.sort((a, b) => a.sec.ch.n - b.sec.ch.n || a.sec.m - b.sec.m || a.key.localeCompare(b.key, 'en', { numeric: true }));   // files arrive in any order; the same seed must draw the same set
+    // What to draw from: the chapters ticked and, if wanted, only sections read. The choice and the set are kept, so a reload shows the same questions.
+    const chs = [...new Set(pool.map(it => it.sec.ch.n))], RK = 'entc689-review-' + n;
+    let st = {}; try { st = JSON.parse(localStorage.getItem(RK) || '{}') || {}; } catch (e) { /* storage off */ }
+    st = { chs: (st.chs || chs).filter(c => chs.includes(c)), read: !!st.read, seed: st.seed || Date.now() % 1e6 };
+    if (!st.chs.length) st.chs = chs.slice();
+    const keep = () => { try { localStorage.setItem(RK, JSON.stringify(st)); } catch (e) { /* storage off */ } };
+    box.innerHTML = `<fieldset class="rv-pick"${chs.length < 2 && !progOn ? ' hidden' : ''}><legend>Draw questions from</legend>${chs.length < 2 ? '' : chs.map(c => `<label><input type="checkbox" data-ch="${c}"${st.chs.includes(c) ? ' checked' : ''}> ${c} ${esc(chByN(c).title)}</label>`).join('')}${progOn ? `<label class="rv-read"><input type="checkbox" data-read${st.read ? ' checked' : ''}> Only sections I have read</label>` : ''}</fieldset>
+      <p class="sub"><span id="revSay" aria-live="polite"></span> <button type="button" class="btn" id="revNew">New set</button></p><div class="practice rv-stack"></div>`;
+    const stack = box.querySelector('.rv-stack');
     const draw = () => {
-      const seed = Date.now() % 1e6, pick = Practice.shuffle(pool, seed).slice(0, Math.min(10, pool.length));
-      box.innerHTML = `<p class="sub">${pick.length} questions drawn at random from ${pool.length} in ${nSec} section${nSec === 1 ? '' : 's'}. Each card says where it comes from. <button type="button" class="btn" id="revNew">New set</button></p><div class="practice rv-stack"></div>`;
-      Practice.build(box.querySelector('.rv-stack'), pick, { title: 'Mixed review · ' + part.title, key: 'review-' + n, onFinish: () => Progress.mark('review', String(n)) });
-      $('revNew').onclick = draw;
-      Practice.typeset(box);
+      const from = pool.filter(it => st.chs.includes(it.sec.ch.n) && (!st.read || !progOn || Progress.has('read', it.sec.pid)) && !(Practice.pyHidden() && Practice.isCode(it)));
+      const nSec = new Set(from.map(it => it.src)).size, pick = Practice.shuffle(from, st.seed).slice(0, 10);
+      keep();
+      stack.hidden = !pick.length; $('revNew').hidden = !pick.length;
+      $('revSay').textContent = pick.length ? `${pick.length} question${pick.length === 1 ? '' : 's'} drawn at random from ${from.length} in ${nSec} section${nSec === 1 ? '' : 's'}. Each card says where it comes from.`
+        : st.chs.length ? 'You have not read a section in these chapters yet. Read one to its end, or untick “Only sections I have read”.' : 'Tick at least one chapter.';
+      if (!pick.length) return;
+      Practice.build(stack, pick, { title: 'Mixed review · ' + part.title, key: 'review-' + n, onFinish: () => Progress.mark('review', String(n)) });
+      Practice.typeset(stack);
     };
+    box.querySelectorAll('[data-ch]').forEach(c => (c.onchange = () => { st.chs = [...box.querySelectorAll('[data-ch]:checked')].map(x => +x.dataset.ch); draw(); }));
+    const rd = box.querySelector('[data-read]'); if (rd) rd.onchange = () => { st.read = rd.checked; draw(); };
+    $('revNew').onclick = () => { st.seed = Date.now() % 1e6; draw(); };
     draw();
   }
 
@@ -2221,12 +2336,18 @@
     if (!c || !c.ready) { location.hash = '#playgrounds'; return; }   // a coming-soon lab has no page yet
     playSlug = slug;
     document.title = `${c.title} · Playgrounds · ML to Gen AI`;
-    $('pgCrumb').textContent = c.title; $('pgTitle').textContent = c.title; $('pgBlurb').textContent = c.blurb;
+    $('pgCrumb').textContent = c.title; $('pgTitle').textContent = c.title;
     Feedback.attachPage(document.querySelector('#v-play .pg-hacts'), { id: 'pg:' + slug, title: c.title + ' · Playgrounds' }, 'append');
     const notes = (c.notes || []).map(pid => READY.find(s => s.pid === pid)).filter(Boolean);
-    $('pgChips').innerHTML = c.methods.map(m => `<span>${esc(m)}</span>`).join('') + notes.map(s => `<a href="${secHash(s)}" title="${esc(s.title)}">In the notes: ${esc(s.pid)} ${esc(s.short || s.title)}</a>`).join('');
+    // one line above the lab, so that Play is on the first screen; the whole text opens with More. The links to the notes and the topics stand under the lab
+    $('pgBlurb').innerHTML = `${esc(c.tagline || c.blurb)}${c.tagline ? ' <button type="button" class="pg-more" aria-expanded="false" aria-controls="pgFull">More</button>' : ''}${notes.length ? `<span class="pg-inl">In the notes: ${notes.map(s => `<a href="${secHash(s)}" title="${esc(s.title)}">${esc(s.pid)}</a>`).join(', ')}</span>` : ''}`;
+    const full = $('pgFull') || document.createElement('p'), more = $('pgBlurb').querySelector('.pg-more');
+    full.id = 'pgFull'; full.className = 'sub pg-full'; full.hidden = true; full.textContent = c.blurb; $('pgBlurb').after(full);
+    if (more) more.onclick = () => { full.hidden = !full.hidden; more.setAttribute('aria-expanded', String(!full.hidden)); more.textContent = full.hidden ? 'More' : 'Less'; };
+    $('pgChips').innerHTML = (notes.length ? `<div class="pg-nl"><b>In the notes</b>${notes.map(s => `<a href="${secHash(s)}" title="${esc(s.title)}">${esc(s.pid)} ${esc(s.short || s.title)}</a>`).join('')}</div>` : '') + `<div><b>Topics</b>${c.methods.map(m => `<span>${esc(m)}</span>`).join('')}</div>`;
     $('pgAbout').innerHTML = '';
-    const mnt = $('pgMount');
+    const mnt = $('pgMount'), keys = $('pgKeys') || document.createElement('p');
+    keys.id = 'pgKeys'; keys.className = 'pg-keys'; keys.hidden = true; mnt.after(keys, $('pgChips'));   // PG.keys fills the line when a lab answers to the arrow keys
     // a full-page lab has no blue "Interactive" frame (instructor, Dec 2026): the page is the lab, so it fits the window
     mnt.innerHTML = `<div class="pg-mount"><div class="pg-body" role="region" aria-label="Playground · ${esc(c.title)}"><p class="pg-note" style="padding:1em">Loading the lab…</p></div></div>`;
     // scripts: other files a lab builds on, such as a section's widget file whose math it reuses (pinn: js/widgets-ch09b.js)
@@ -2317,6 +2438,8 @@
   /* ===== home ===== */
   function renderHome() {
     syncNavCh();
+    const nm = ['what-is-ai', 'history', 'responsible-ai', 'prompting', 'leaderboards', 'ai-policy-law'].map(x => READY.find(s => s.slug === x)).filter(Boolean);
+    if (nm.length && $('noMath')) $('noMath').innerHTML = nm.map(s => `<a href="${secHash(s)}" title="${esc(s.title)}">${s.pid}</a>`).join(', ');
     // chapters grouped by part, in the part colors of the sidebar: topics on the left, sections and related labs (plan: labs) on the right.
     // What every section has is said once, above the table. A part with nothing to open yet is left out. Progress is in the right column.
     const PCOL = ['--p-teal', '--p-blue', '--p-purple', '--p-orange', '--p-gold'];
@@ -2341,8 +2464,8 @@
     sw.setAttribute('aria-checked', String(progOn));
     sw.onclick = () => Progress.set(!progOn);
     card.classList.toggle('off', !progOn);
-    if (!progOn) { box.innerHTML = '<p class="pc-off">Progress is off in this browser: nothing is recorded or shown. Turn it on to keep track of the sections you have read and the exercises you have passed.</p>'; return; }
-    const nRead = READY.filter(s => Progress.has('read', s.pid)).length, nEx = Progress.count('ex');
+    if (!progOn) { box.innerHTML = '<p class="pc-off">Progress is off in this browser: nothing is recorded or shown. Turn it on to keep track of the sections you have read, your practice results and the exercises you have passed.</p>'; return; }
+    const nRead = READY.filter(s => Progress.has('read', s.pid)).length, nEx = Progress.count('ex'), nPr = Progress.count('practice');
     const pct = READY.length ? Math.round(100 * nRead / READY.length) : 0;
     const rows = PLAN.parts.map((p, pi) => {
       const chs = p.chapters.map(k => chByN(k)).filter(x => x && x.readySecs.length);
@@ -2353,7 +2476,7 @@
         return `<a class="pc-ch${nd === nr ? ' done' : ''}" href="#lecture-${x.n}" title="${esc(x.title)}: ${nd} of ${nr} sections read"><span class="cn">${x.n}</span><span class="pc-t">${esc(x.title)}</span><span class="pc-n">${st}</span><span class="pc-b"><i style="width:${cp}%"></i></span></a>`;
       }).join('') + '</div>';
     }).join('');
-    box.innerHTML = `<p class="pc-sum">${nRead} of ${READY.length} sections read<span class="pyonly"> · ${nEx} exercise${nEx === 1 ? '' : 's'} passed</span></p><div class="prog" role="progressbar" aria-label="Sections read" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div><div class="pc-list">${rows}</div><p class="pc-note">Saved in this browser.</p>`;
+    box.innerHTML = `<p class="pc-sum">${nRead} of ${READY.length} sections read<span class="pyonly"> · ${nEx} exercise${nEx === 1 ? '' : 's'} passed</span><span class="practonly"> · practice finished in ${nPr} section${nPr === 1 ? '' : 's'}</span></p><div class="prog" role="progressbar" aria-label="Sections read" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></div><div class="pc-list">${rows}</div><p class="pc-note">Saved in this browser.</p>`;
   }
   const INKS = {
     pen: {
@@ -2779,6 +2902,15 @@
   const mact = { blank: () => tool('blank'), white: () => tool('white'), spot: () => tool('spot'), timer: () => tool('t2'),
     print: () => { if (slides) document.querySelector('.lecbar').classList.add('peek'); $('psBtn').click(); }, top: () => hopTo(null), shape: () => openStyle('shape'),
     finger: () => { Ink.setFinger(!Ink.finger); toast(Ink.finger ? 'A finger draws too' : 'Fingers no longer draw, so a resting hand leaves no marks', 3000); }, snip: () => snip(), paste: () => pasteAny(), share: () => shareLink(), cite: () => copyCite(sec, 'text'), tour: () => Tour.start() };
+  // One-letter shortcuts can be switched off in this browser, for readers who dictate or press keys by accident
+  const KEYSKEY = 'entc689-keys';
+  let keysOn = true; try { keysOn = localStorage.getItem(KEYSKEY) !== '0'; } catch (e) { /* storage off */ }
+  const keysBtn = () => { const b = pmenu.querySelector('[data-m="keys"]'); b.textContent = 'Letter shortcuts: ' + (keysOn ? 'on' : 'off'); b.setAttribute('aria-pressed', String(keysOn)); };
+  mact.keys = () => {
+    keysOn = !keysOn; try { localStorage.setItem(KEYSKEY, keysOn ? '1' : '0'); } catch (e) { /* storage off */ }
+    keysBtn(); toast(keysOn ? 'Letter shortcuts are on' : 'Letter shortcuts are off. The arrow keys, Space and Esc still work.', 3500);
+  };
+  keysBtn();
   const mconfirm = {
     wbdel: b => confirmClick(b, Ink.count([units[cur]]) > 0, 'Click again: delete page and drawing', removeWhiteboard),
     wbdelall: b => { const w = units.filter(u => u.classList.contains('wb')); return confirmClick(b, true, `Click again: delete ${w.length === 1 ? 'it' : 'all ' + w.length}${Ink.count(w) ? ' and the drawings' : ''}`, removeAllWhiteboards); },
@@ -2805,6 +2937,7 @@
     if (tgt && tgt.closest && tgt.closest('input, textarea, select, [contenteditable]')) return;
     if (e.altKey) return;
     const k = e.key;
+    if (!keysOn && k.length === 1 && k !== ' ' && !e.metaKey && !e.ctrlKey) return;   // letters and signs, switched off in the ••• menu; arrows, Space, Escape and Ctrl or Cmd keys still work
     // Space on a control reached with the keyboard presses it, not the next slide; after a mouse click on a button Space still turns the slide
     if (k === ' ' && tgt && tgt.closest && tgt.closest('.pswitch, button:focus-visible, [role=button]:focus-visible, [role=link]:focus-visible, summary:focus-visible, audio, video')) return;
     if (k === '/' && !e.metaKey && !e.ctrlKey) { e.preventDefault(); openSearch(); return; }
@@ -2829,6 +2962,7 @@
       if (k === 'm' || k === 'M') return openOutline();
       if (k === 'ArrowRight' || k === 'PageDown' || k === ' ') { e.preventDefault(); next(); return; }
       if (k === 'ArrowLeft' || k === 'PageUp') { e.preventDefault(); prev(); return; }
+      if (k === 'Home' || k === 'End') { e.preventDefault(); show(k === 'Home' ? 0 : units.length - 1, 'all'); return; }
       if (k === 'n' || k === 'N') return $('sNotes').click();
       if (k === 'a' || k === 'A') return addWhiteboard();
       if (k === 'o' || k === 'O') return overview();

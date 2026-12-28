@@ -64,6 +64,22 @@ def paragraph(unit):
     return ''
 
 
+def points(unit):
+    """The unit's cards, or else its bullets: often they are the answer to its heading. All of them or none."""
+    cards = [c for c in unit.select('.ccards > .ccard') if not c.find_parent(class_=['example', 'bench', 'speaker'])]
+    lists = [l for l in unit.find_all(['ul', 'ol'], recursive=False) if not l.get('class') or set(l['class']) <= {'f', 'notes-only'}]
+    out = []
+    for c in cards or (lists[0].find_all('li', recursive=False) if lists else []):
+        for b in c.find_all(['div', 'p', 'span', 'br']): b.insert_before(' ')
+        t = c.find('b', recursive=False)
+        if t and cards and not re.search(r'[.:?!]$', t.get_text(strip=True)): t.append(':')
+        if t: t.insert_after(' ')
+        x = inner(c)
+        if len(words(x)) < 20 or DEPENDS.search(words(x)): return []
+        out.append(x)
+    return out if 2 <= len(out) <= 8 and sum(len(words(x)) for x in out) <= 1300 else []
+
+
 def read(job):
     try: return read_section(job[0])
     except Exception as e: return {'error': f'{type(e).__name__}: {e}'}
@@ -79,7 +95,9 @@ def read_section(path):
         name = u.find('h3').get_text().strip()
         if name in SKIP: continue
         if name == 'Take-aways': d['take'] = [inner(li) for li in u.find_all('li')]; continue
-        p = paragraph(u); (d['parts'] if p else d['more']).append((u['data-id'], name, p))
+        p, pts = paragraph(u), points(u)
+        text = '\n'.join(filter(None, [f'<p>{p}</p>' if p else '', ul(pts) if pts else '']))
+        (d['parts'] if text else d['more']).append((u['data-id'], name, text))
     return d
 
 
@@ -183,7 +201,7 @@ def main():
             f'<h1>{esc(s["title"])}</h1>', f'<p>{d["lead"]}</p>',
             f'<p><a class="go" href="{app}">Open the interactive notes</a><a class="go b" href="{app}-slides">Open the slides</a></p>',
             '<h2>After this section you can</h2>', ul(d['goals']),
-            *[f'<h2>{link(u, name)}</h2>\n<p>{p}</p>' for u, name, p in d['parts']],
+            *[f'<h2>{link(u, name)}</h2>\n{text}' for u, name, text in d['parts']],
             '<h2>Take-aways</h2>', ul(d['take']),
             '<h2>Also in this section</h2>\n' + ul(link(u, name) for u, name, _ in d['more']) if d['more'] else '',
             '<p class="near">' + ''.join(near) + '</p>',

@@ -1,6 +1,6 @@
 /* "What is inside the course" on the home page: eleven features, each with a small animated scene.
    Counts come from data/inside.json (tools/count_inside.py). The features are drawn as a small neural network
-   (read, explore, practise, then You); clicking a neuron, or You, plays its scene on the stage beside it.
+   (read, explore, practice, then You); clicking a neuron, or You, plays its scene on the stage beside it.
    Scenes draw from t = 0..1 only, so a scene can be replayed, frozen at its end (reduced motion) or scrubbed. */
 (function () {
   const root = document.getElementById('homeInside');
@@ -280,7 +280,7 @@
   /* You: the three layers flow into you, and the site keeps your progress in this browser */
   SC.you = t => {
     let s = R(10, 22, 212, 256, 10, 'hi-pg');
-    const L = [['Read', 'p-slate', 70], ['Explore', 'p-teal', 150], ['Practise', 'p-rose', 230]], cx = 168, cy = 150, r = 38, circ = 2 * Math.PI * r;
+    const L = [['Read', 'p-slate', 70], ['Explore', 'p-teal', 150], ['Practice', 'p-rose', 230]], cx = 168, cy = 150, r = 38, circ = 2 * Math.PI * r;
     L.forEach(([n, col, y], k) => {
       s += Ln(98, y, cx - r * 0.95, cy + (y - cy) * 0.35, 'hi-ax');
       s += R(20, y - 14, 78, 28, 14, 'hi-pg', stroke(col)) + T(59, y + 4.5, n, 'hi-ts hi-mid hi-b', fill(col));
@@ -324,9 +324,9 @@
     { k: 'interactives', g: 'Explore', col: 'p-blue', name: 'Interactives', n: c.interactives, unit: 'interactive figures', desc: 'Every simulation and animation in the course, listed by chapter on one page.', href: '#lab', go: 'Browse them all' },
     { k: 'playgrounds', g: 'Explore', col: 'maroon-ink', soft: 'maroon-soft', name: 'Playgrounds', n: c.playgrounds, unit: 'full-page labs', desc: `Larger labs: pick a dataset or bring your own, choose a model, train it and look inside. ${c.playgrounds_open} are open now${c.playgrounds > c.playgrounds_open ? `, ${c.playgrounds - c.playgrounds_open} more are coming soon` : ''}.`, href: '#playgrounds', go: 'Open the Playgrounds' },
     { k: 'atlas', g: 'Explore', col: 'p-green', name: 'AI Atlas', n: c.concepts, unit: 'concepts on one map', desc: `A study map of the whole field, from the math underneath to modern AI, with ${c.paths} guided paths through it.`, href: 'atlas.html', go: 'Open the AI Atlas' },
-    { k: 'python', g: 'Practise', col: 'py-blue', soft: 'py-soft', name: 'Python', n: c.cells, unit: 'runnable Python cells', desc: `Real Python with NumPy and scikit-learn, running in your browser. Plus ${c.exercises} exercises that check your code.`, href: '#lecture-4-2', go: 'Run the code in 4.2' },
-    { k: 'practice', g: 'Practise', col: 'p-rose', name: 'Practice', n: c.practice, unit: 'practice questions', desc: 'Ten in every section, in eleven kinds, with hints and retries, and a mixed review for each part of the course.', href: '#review-2', go: 'Try a mixed review' },
-    { k: 'questions', g: 'Practise', col: 'p-purple', name: 'Questions', n: c.polls + c.predict, unit: 'polls and predict-first questions', desc: 'Vote in class, predict before you look, and pin your own question to the paragraph you are stuck on.', href: '#lecture-4-2', go: 'See a class poll' }
+    { k: 'python', g: 'Practice', col: 'py-blue', soft: 'py-soft', name: 'Python', n: c.cells, unit: 'runnable Python cells', desc: `Real Python with NumPy and scikit-learn, running in your browser. Plus ${c.exercises} exercises that check your code.`, href: '#lecture-4-2', go: 'Run the code in 4.2' },
+    { k: 'practice', g: 'Practice', col: 'p-rose', name: 'Practice', n: c.practice, unit: 'practice questions', desc: 'Ten in every section, in eleven kinds, with hints and retries, and a mixed review for each part of the course.', href: '#review-2', go: 'Try a mixed review' },
+    { k: 'questions', g: 'Practice', col: 'p-purple', name: 'Questions', n: c.polls + c.predict, unit: 'polls and predict-first questions', desc: 'Vote in class, predict before you look, and pin your own question to the paragraph you are stuck on.', href: '#lecture-4-2', go: 'See a class poll' }
   ];
   const YOU = c => ({ k: 'you', g: 'You', col: 'maroon-ink', soft: 'maroon-soft', name: 'You', n: c.chapters, unit: 'chapters, at your own pace', desc: 'Everything leads to you. The site keeps your progress in this browser: sections read, exercises passed, practice finished, your pen notes and edited code. You can switch it off.', href: '#lecture-1', go: 'Start with Chapter 1' });
   const DEFAULT = { sections: 103, slides: 2501, examples: 120, simulations: 186, animations: 74, interactives: 266, cells: 255, listings: 76, exercises: 116, practice: 1030, polls: 112, predict: 116, figures: 766, playgrounds: 29, playgrounds_open: 29, concepts: 318, paths: 12, chapters: 13 };
@@ -395,7 +395,7 @@
 
   /* ---------- the course as a neural network: a forward pass, a backward pass, and the weights change each loop ---------- */
   function network(feats, youF) {
-    const LAY = ['Read', 'Explore', 'Practise'], seen = new Set();
+    const LAY = ['Read', 'Explore', 'Practice'], seen = new Set();
     modeWatch(mode => {
       const nar = mode === 'nar', side = mode === 'side';
       const W = nar ? 400 : side ? 600 : 1000, H = nar ? 790 : side ? 430 : 610, CX = side ? [22, 180, 350] : [60, 375, 690];
@@ -407,7 +407,7 @@
       const rnd = mulberry(5), E = [];
       cols.forEach((ids, l) => ids.forEach(a => (l < 2 ? cols[l + 1] : [-1]).forEach(b => E.push({ a, b, l, w: rnd() * 2 - 1 }))));
       const labXY = l => (nar ? [10, [90, 300, 580][l] - 62] : side ? [CX[l] - 20, 4] : [CX[l] - 26, 14]);
-      const LABS = ['Input · Read', 'Hidden · Explore', 'Output · Practise', ''];
+      const LABS = ['Input · Read', 'Hidden · Explore', 'Output · Practice', ''];
       const node = (f, i) => `<button type="button" class="hi-nd" data-i="${i}" data-k="${f.k}" style="left:${pct(pos[i][0], W)};top:${pct(pos[i][1], H)};${colorVars(f)}" aria-pressed="false"><span class="hi-ndc">${icon(f.k)}</span><span class="hi-ndl"><b>${f.name}</b><i>${fmt(f.n)}</i></span></button>`;
       host.innerHTML = `<div class="hi hi-dn ${mode}"><div class="hi-nwrap"><div class="hi-phase" aria-live="off"></div><div class="hi-net" style="aspect-ratio:${W}/${H}"><svg class="hi-nsvg" viewBox="0 0 ${W} ${H}" aria-hidden="true">${E.map(e => { const p = P2(e.a), q = P2(e.b); return `<line class="hi-e" data-a="${e.a}" data-b="${e.b}" x1="${f1(p[0])}" y1="${f1(p[1])}" x2="${f1(q[0])}" y2="${f1(q[1])}" style="stroke-width:${(0.7 + 2 * Math.abs(e.w)).toFixed(2)}px"/>`; }).join('')}${E.map(e => `<circle class="hi-pu" r="${nar ? 6 : 5.5}" opacity="0" style="fill:var(--${feats[e.a].col})"/>`).join('')}</svg>${LABS.map((t, l) => { const [x, y] = labXY(l); return !t ? '' : `<span class="hi-lay" style="left:${pct(x, W)};top:${pct(y, H)}">${t}</span>`; }).join('')}${feats.map(node).join('')}<button type="button" class="hi-you" aria-pressed="false" aria-label="You: your progress" style="left:${pct(you[0], W)};top:${pct(you[1], H)}"><span class="hi-yo"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="19" class="hi-yb"/><circle cx="22" cy="22" r="19" class="hi-yr" stroke-dasharray="119.4" stroke-dashoffset="119.4" transform="rotate(-90 22 22)"/></svg><b>You</b></span><i class="hi-yc"></i></button></div></div>${stageHTML()}</div>`;
       const box = host.querySelector('.hi-dn'), lines = [...box.querySelectorAll('.hi-e')], pus = [...box.querySelectorAll('.hi-pu')], nodes = [...box.querySelectorAll('.hi-nd')], youEl = box.querySelector('.hi-you'), phase = box.querySelector('.hi-phase');
@@ -417,7 +417,7 @@
       const layerOf = i => LAY.indexOf(feats[i].g), glow = (el, d) => el.style.setProperty('--g', Math.max(0, 1 - Math.abs(d) * 2.5).toFixed(2));
       const fwd = u => { E.forEach((e, j) => { const k = u - e.l, cc = pus[j]; if (k > 0 && k < 1) { const p = P2(e.a), q = P2(e.b), s2 = ez(k); cc.setAttribute('cx', f1(p[0] + (q[0] - p[0]) * s2)); cc.setAttribute('cy', f1(p[1] + (q[1] - p[1]) * s2)); cc.setAttribute('opacity', (0.3 + 0.7 * Math.abs(e.w)).toFixed(2)); cc.style.fill = `var(--${feats[e.a].col})`; } else cc.setAttribute('opacity', '0'); }); nodes.forEach((n, i) => glow(n, u - layerOf(i))); glow(youEl, u - 3); };
       const back = u => { E.forEach((e, j) => { const k = u - (2 - e.l), cc = pus[j]; if (k > 0 && k < 1 && Math.abs(e.w) > 0.25) { const p = P2(e.b), q = P2(e.a), s2 = ez(k); cc.setAttribute('cx', f1(p[0] + (q[0] - p[0]) * s2)); cc.setAttribute('cy', f1(p[1] + (q[1] - p[1]) * s2)); cc.setAttribute('opacity', (0.35 + 0.65 * Math.abs(e.w)).toFixed(2)); cc.style.fill = 'var(--p-rose)'; } else cc.setAttribute('opacity', '0'); }); nodes.forEach((n, i) => glow(n, u - (3 - layerOf(i)))); glow(youEl, u); };
-      const PER = 6400, PH = ['Forward pass: you read, explore and practise', 'Backward pass: feedback shows what to review', 'Weights updated: on to the next topic'];
+      const PER = 6400, PH = ['Forward pass: you read, explore and practice', 'Backward pass: feedback shows what to review', 'Weights updated: on to the next topic'];
       let cyc = -1, lastPh = -1;
       const setPh = k => { if (k === lastPh) return; lastPh = k; phase.textContent = PH[k]; phase.classList.toggle('bk', k === 1); };
       if (reduced()) setPh(0);
@@ -489,10 +489,10 @@
 .hi-e.on { stroke: var(--c); opacity: 1; }
 .hi-lay { position: absolute; font: 600 .82em var(--head); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2); white-space: nowrap; }
 .hi-nd { position: absolute; transform: translate(-1.6em, -50%); display: flex; align-items: center; gap: .55em; padding: 0; border: 0; background: none; color: var(--ink); cursor: pointer; font: 700 1.02em var(--ui); text-align: left; z-index: 1; }
-.hi-ndc { width: 3.2em; height: 3.2em; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--surface); border: 2px solid var(--c); color: var(--c); box-shadow: 0 0 0 calc(var(--g, 0) * 8px) var(--cs); transition: background .2s, color .2s; }
+.hi-ndc { width: 3.2em; height: 3.2em; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--surface); border: 2px solid var(--c); color: color-mix(in srgb, var(--c) var(--txk), #000); box-shadow: 0 0 0 calc(var(--g, 0) * 8px) var(--cs); transition: background .2s, color .2s; }
 .hi-ndl { display: flex; flex-direction: column; line-height: 1.15; background: var(--bg); padding: .1em .35em; border-radius: 5px; }
-.hi-ndl i { font: 700 1.05em var(--head); font-style: normal; color: var(--c); }
-.hi-nd.on .hi-ndc, .hi-nd:hover .hi-ndc { background: var(--c); color: var(--surface); }
+.hi-ndl i { font: 700 1.05em var(--head); font-style: normal; color: color-mix(in srgb, var(--c) var(--txk), #000); }
+.hi-nd.on .hi-ndc, .hi-nd:hover .hi-ndc { background: color-mix(in srgb, var(--c) var(--txk), #000); color: var(--surface); }
 .hi-you { position: absolute; transform: translate(-50%, -1.45em); padding: 0; border: 0; background: none; cursor: pointer; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: .15em; font: 600 .95em var(--ui); color: var(--ink-2); --c: var(--maroon-ink); }
 .hi-yo { position: relative; width: 3.6em; height: 3.6em; display: grid; place-items: center; border-radius: 50%; box-shadow: 0 0 0 calc(var(--g, 0) * 9px) var(--maroon-soft); }
 .hi-yo svg { position: absolute; inset: 0; width: 100%; height: 100%; }

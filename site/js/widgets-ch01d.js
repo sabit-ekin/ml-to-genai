@@ -600,8 +600,8 @@ html.slides .c1d-bar .btns .btn { font-size: .78em; }
       el.querySelectorAll('.rg').forEach(r => { regs[r.dataset.r] = r; });
       el.querySelectorAll('.nd').forEach(g => {
         const k = g.dataset.n; nodes[k] = g;
-        g.addEventListener('click', () => pick(k));
-        g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); pick(k); } });   // stop: Space would also turn the slide
+        g.addEventListener('click', () => choose(k));
+        g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); choose(k); } });   // stop: Space would also turn the slide
       });
     }
     // The page the map is on: compact on a slide; in the notes and the Atlas roomy, and in the notes wider than the text column.
@@ -749,6 +749,13 @@ html.slides .c1d-bar .btns .btn { font-size: .78em; }
     }
     // after a click on a path, Next or Play: bring them on screen together
     function bring() { if (!together()) window.scrollBy({ top: stepsEl.getBoundingClientRect().top - BARS, behavior: reduced() ? 'auto' : 'smooth' }); }
+    // a box low on the map: its explanation stands above the map, so bring that on screen
+    function choose(k) {
+      pick(k);
+      if (document.documentElement.classList.contains('slides')) return;
+      const c = cap.getBoundingClientRect();
+      if (c.top < BARS - 12 || c.bottom > innerHeight) window.scrollBy({ top: stepsEl.getBoundingClientRect().top - BARS, behavior: reduced() ? 'auto' : 'smooth' });
+    }
     function play() {
       if (timer) { stop(); return; }
       const T = TOURS[tour];
@@ -820,6 +827,7 @@ html.slides .c1d-bar .btns .btn { font-size: .78em; }
     }
     return {
       redraw() { fitPage(); fitSteps(); }, onSlide() { fitPage(); fitSteps(); },
+      show(k) { if (N[k]) { touched = true; clearTimeout(hold); fitPage(); choose(k); } },   // the search box of the AI Atlas opens a box
       beforePrint() { paper = true; fitPage(); clearTimeout(hold); hold = 0; if (timer || shownNow) wholeMap(); },    // on paper: the whole map, not a half-built one
       afterPrint() { paper = false; fitPage(); },
       destroy() { stop(); ro && ro.disconnect(); mo.disconnect(); clearTimeout(hold); cancelAnimationFrame(camRaf); seen && seen.disconnect(); vis && vis.disconnect(); }

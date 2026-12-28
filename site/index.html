@@ -130,7 +130,7 @@ button, .btn, summary, html.slides { touch-action: manipulation; }
 .gut { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: .4em; font: 600 .9em/1 var(--ui); padding: .62em 1em; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; text-decoration: none; white-space: nowrap; }
 .btn:hover:not(:disabled) { border-color: var(--maroon-ink); }
-.btn:disabled { opacity: .45; cursor: default; }
+.btn:disabled, .btn[aria-disabled=true] { opacity: .45; cursor: default; }
 .btn.primary { background: var(--maroon); border-color: var(--maroon); color: var(--on-maroon); }
 .btn.primary:hover:not(:disabled) { background: var(--maroon-2); border-color: var(--maroon-2); }
 .chip { font: 700 11px var(--ui); padding: 2px 8px; border-radius: 999px; background: var(--sunk); color: var(--ink-2); white-space: nowrap; }
@@ -215,6 +215,7 @@ html.navopen .side-nav { transform: none; visibility: visible; transition: trans
 .side-nav .nrev { margin-left: auto; font: 600 10.5px/1.6 var(--ui); letter-spacing: 0; text-transform: none; color: var(--pc); text-decoration: none; border: 1px solid currentColor; border-radius: 999px; padding: 0 .6em; white-space: nowrap; }
 .side-nav .nrev:hover { background: var(--surface); }
 .side-nav .tick { font-style: normal; color: var(--good); font-weight: 700; }
+.side-nav .pscore { font: 600 .82em var(--ui); color: var(--ink-2); white-space: nowrap; margin-left: .35em; } .side-nav .pscore:empty { display: none; }
 .side-nav :is(.odi, .odsec, summary):focus-visible { outline-offset: -2px; }
 .sn-pin { width: 30px; height: 28px; margin-right: 4px; padding: 0; display: grid; place-items: center; border: 1px solid transparent; border-radius: 6px; background: none; color: inherit; cursor: pointer; }
 .sn-pin svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -253,7 +254,7 @@ html.slides .sn-tab { display: none; }
 .crumb .cr-home:hover, .crumb .cr-ch:hover { background: color-mix(in srgb, var(--pc) 18%, var(--surface)); border-color: var(--pc); }
 .crumb .cr-ch, .crumb .cr-sec { min-width: 4.6em; }
 .crumb .cr-ch { flex: 0 3 auto; }
-.crumb .cr-ch b { background: var(--pc); color: var(--surface); }
+.crumb .cr-ch b { background: color-mix(in srgb, var(--pc) var(--txk), #000); color: var(--surface); }
 .crumb .cr-sec { flex: 0 1 auto; color: var(--maroon-ink); font-weight: 700; background: color-mix(in srgb, var(--maroon) 8%, var(--surface)); border-color: color-mix(in srgb, var(--maroon) 40%, var(--line)); }
 .crumb .cr-sec:hover { border-color: var(--maroon-ink); }
 .crumb .cr-sec b { background: var(--maroon); color: var(--on-maroon); }
@@ -314,7 +315,17 @@ html:not(.slides) .unit.py:not(.pyfirst) > .pyhead { display: none; }
 .aside { font: 400 .82em/1.45 var(--ui); color: var(--ink-2); align-self: start; border-top: 3px solid var(--maroon-ink); padding-top: .5em; margin-top: .3em; }
 .aside b { color: var(--ink); }
 @container (max-width: 860px) { .aside { border-top: 0; border-left: 3px solid var(--maroon-ink); padding: .5em .8em; background: var(--surface); margin-bottom: 1em; } }
+@media screen and (max-width: 640px) {   /* a table drawn as a figure keeps a readable size on a phone and scrolls sideways, like the other tables */
+  html:not(.slides) figure.fig-table { overflow-x: auto; }
+  html:not(.slides) figure.fig-table > svg.fig { width: 600px; max-width: none; }
+  html:not(.slides) figure.fig-table > figcaption { position: sticky; left: 0; }
+}
 .eq { overflow-x: auto; overflow-y: hidden; margin: .2em 0 .9em; }
+/* a formula wider than the page (.more-r, .more-l: markLongMath in app.js) fades at the edge where it goes on */
+mjx-container.more-r { -webkit-mask-image: linear-gradient(to left, transparent, #000 2.6em); mask-image: linear-gradient(to left, transparent, #000 2.6em); }
+mjx-container.more-l { -webkit-mask-image: linear-gradient(to right, transparent, #000 2.6em); mask-image: linear-gradient(to right, transparent, #000 2.6em); }
+mjx-container.more-l.more-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 2.6em calc(100% - 2.6em), transparent); mask-image: linear-gradient(to right, transparent, #000 2.6em calc(100% - 2.6em), transparent); }
+html.printing mjx-container { -webkit-mask-image: none !important; mask-image: none !important; }
 .box { border-radius: 6px; padding: .8em 1.1em; margin: .9em 0; border: 1px solid var(--line); }
 .box > b:first-child { font: 600 .78em var(--head); letter-spacing: .12em; text-transform: uppercase; display: block; margin-bottom: .3em; }
 .box p:last-child { margin-bottom: 0; }
@@ -616,6 +627,8 @@ input[type=range] { width: 100%; accent-color: var(--maroon); }
 .ed-code { position: relative; }
 .ed-code pre, .ed-code textarea { margin: 0; padding: .9em 1em; font: 400 .78em/1.6 var(--mono); tab-size: 4; white-space: pre; letter-spacing: 0; border: 0; }
 .ed-code pre { color: var(--ink); pointer-events: none; }
+.ed-tip { position: absolute; right: .5em; bottom: .3em; padding: .1em .55em; font: 500 .7em/1.5 var(--ui); color: var(--ink-2); background: var(--surface); border: 1px solid var(--line); border-radius: 5px; opacity: 0; pointer-events: none; }
+.ed:has(textarea:focus-visible) .ed-tip { opacity: 1; } .ed { position: relative; }
 .ed-code textarea { position: absolute; inset: 0; width: 100%; height: 100%; resize: none; overflow: hidden; background: transparent; color: transparent; caret-color: var(--ink); outline: none; }
 .ed-code textarea::selection { background: color-mix(in srgb, var(--maroon-ink) 28%, transparent); color: transparent; }
 .ed:focus-within { box-shadow: inset 0 0 0 2px var(--py-blue); }
@@ -775,6 +788,9 @@ html.slides .ex-tog { position: absolute; top: .55em; right: .8em; margin: 0; pa
 html.slides .example:has(> .ex-tog) > .ex-h { padding-right: 8.4em; }
 html.printing .example > .ex-sol { display: grid !important; visibility: visible !important; }
 html.printing .ex-tog { display: none !important; }
+/* a handout without the solutions: their room on a slide stays free to write in, and what gives the answer away goes too */
+html.print-no-exsol.print-slides .example > .ex-sol, html.print-no-exsol .unit:has(.example > .ex-sol) svg .ans { visibility: hidden !important; }
+html.print-no-exsol:not(.print-slides) .example > .ex-sol, html.print-no-exsol .unit:has(.example > .ex-sol) .ans:not(svg *) { display: none !important; }
 /* On this page (instructor's pick A, Dec 2026: one nav on the left, nothing on the right): the last breadcrumb chip names the
    subsection being read and opens the list of all of them. The chip has a fixed width, so the section name next to it does not
    change length while you scroll. On phones the bar scrolls away, so the list is a menu above the section (.otp-m) instead. */
@@ -795,7 +811,11 @@ html.printing .ex-tog { display: none !important; }
 .otp.open:not([hidden]) { display: flex; flex-direction: column; }
 .otp > * { flex: none; }
 .otp > .otp-l { flex: 0 1 auto; min-height: 0; overflow: auto; }
-html:not(.slides) #chap .unit { scroll-margin-top: var(--topbars, 120px); }   /* --topbars: height of the bars that stay on top (app.js, setTopBars) */
+/* Whatever is scrolled to (a jump, or the control the Tab key reaches) stops clear of the bars on top and of the toolbar below.
+   --topbars: height of the bars that stay on top (app.js, setTopBars) */
+html[data-view="lecture"]:not(.slides) { scroll-padding: var(--topbars, 120px) 0 76px; }
+html[data-view="lecture"]:not(.slides) :is(#chap .unit, #chap .unit h2, .hid-part, main.stagewrap) { scroll-margin-top: 0; }
+@media (max-height: 420px) { html[data-view="lecture"]:not(.slides) { scroll-padding-bottom: 60px; } }
 /* the lists of the chapter and section chips (instructor, Dec 2026): the same look as On this page, also on phones */
 .crm { display: flex; flex-direction: column; position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; width: 400px; max-width: 100%; max-height: min(660px, calc(100vh - 190px)); padding: 14px 14px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 18px 44px -20px rgba(0,0,0,.45); }
 .crm > .otp-h { flex: none; margin: 0 0 8px 12px; }
@@ -911,6 +931,7 @@ html.ios.slides .spill { opacity: 1; }   /* an iPad with a keyboard or trackpad 
 .spill .pst[aria-expanded="true"] { background: var(--pill-hover); }
 .spill .pst[aria-expanded="true"] i { box-shadow: 0 0 0 2px var(--pill-fg); }
 .spill .pmenu { position: absolute; right: 0; bottom: calc(100% + 8px); display: grid; min-width: 13em; padding: 5px; border-radius: 12px; background: var(--pill-menu); border: 1px solid var(--pill-edge); -webkit-backdrop-filter: blur(22px) saturate(1.8); backdrop-filter: blur(22px) saturate(1.8); box-shadow: inset 0 1px 0 var(--pill-shine), 0 12px 30px -12px rgba(0,0,0,.45); }
+.spill .pmenu [data-m="keys"][aria-pressed="true"]:not(:hover) { background: none; color: inherit; }   /* its words say on or off */
 .spill .pmenu:not(.pstyle) { overflow-y: auto; }   /* its largest height is set in syncPill (app.js) */
 .spill .pmenu button { white-space: nowrap; width: auto; height: auto; border-radius: 7px; padding: 7px 12px; text-align: left; font: 600 13px var(--ui); display: block; }
 .spill.dock-t { bottom: auto; top: calc(14px + env(safe-area-inset-top, 0px)); }
@@ -1269,6 +1290,9 @@ html.is-dark .appbar .theme-btn .i-sun, html.is-dark .spill .ptheme .i-sun { dis
 .ds-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; } .ds-say { margin: 9px 0 0; color: var(--ink-2); }
 @media (max-width: 900px) { .ds-grid { grid-template-columns: minmax(0, 1fr); } .ds-side { position: static; } }
 .guide { font-size: 16px; }
+.teach-path { max-width: 46rem; margin: .5em 0; border: 1px solid var(--line); border-radius: 8px; }
+.teach-path summary { cursor: pointer; padding: .6em .9em; font: 400 16px/1.5 var(--read); }
+.teach-path ol { list-style: none; margin: 0; padding: 0 1.1em .8em; } .teach-path li { padding: .15em 0; }
 .guide h2 { color: var(--maroon-ink); font: 600 22px var(--head); text-transform: uppercase; margin: 32px 0 8px; }
 .guide p, .guide li { font: 400 16.5px/1.6 var(--read); max-width: 46rem; }
 .guide pre { background: var(--sunk); border-radius: 8px; padding: 14px; overflow-x: auto; font: 13px/1.55 var(--mono); }
@@ -1315,6 +1339,9 @@ html.is-dark .appbar .theme-btn .i-sun, html.is-dark .spill .ptheme .i-sun { dis
 .pswitch i { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: left .15s; }
 .pswitch[aria-checked="true"] { background: var(--maroon); border-color: var(--maroon); }
 .pswitch[aria-checked="true"] i { left: 18px; }
+/* on a dark page the track and the knob need lighter lines to be seen at all (3:1 against the card) */
+html.is-dark .pswitch { border-color: #8f8888; } html.is-dark .pswitch i { background: #b9b2b2; }
+html.is-dark .pswitch[aria-checked="true"] { background: var(--maroon-ink); border-color: var(--maroon-ink); } html.is-dark .pswitch[aria-checked="true"] i { background: #1c191a; }
 .pswitch:focus-visible { outline: 2px solid var(--maroon-ink); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .pswitch, .pswitch i { transition: none; } }
 /* Show practice, Show Python, Show references: the switches at the foot of the contents and on the home page, the Hide button beside each heading, and the line left in the notes while a part is hidden (setShown in app.js) */
@@ -1376,10 +1403,10 @@ html.printing :is(.hid-line, .hid-btn) { display: none !important; }
 .sched .mrev { font: 600 11.5px/1.6 var(--ui); letter-spacing: 0; text-transform: none; color: inherit; text-decoration: none; border: 1px solid currentColor; border-radius: 999px; padding: 0 .8em; white-space: nowrap; }
 .sched .mrev:hover { background: var(--surface); color: color-mix(in srgb, var(--pc), #000 var(--band-dk)); }
 .sched td.mat { width: 15.5em; }
-.sched .labs { list-style: none; margin: 7px 0 0; padding: 0; display: grid; gap: 3px; font: 400 12.5px/1.4 var(--ui); }
+.sched .labs { list-style: none; margin: 7px 0 0; padding: 0; display: grid; font: 400 12.5px/1.4 var(--ui); }
 /* the chapter title leads its row: labs are quiet gray links with a flask in the part color, and take that color on hover */
 .sched td.mat .chip:not(.soon) { background: var(--ps, var(--sunk)); color: color-mix(in srgb, var(--pc, var(--ink-2)) var(--txk), #000); }
-.sched .labs a { display: inline-flex; gap: 5px; color: var(--ink-2); text-decoration: none; }
+.sched .labs a { display: inline-flex; gap: 5px; padding: 3.5px 0; color: var(--ink-2); text-decoration: none; }
 .sched .labs svg { flex: none; width: 13px; height: 13px; margin-top: .17em; fill: none; stroke: var(--pc, currentColor); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .sched .labs a:hover { color: color-mix(in srgb, var(--pc, var(--maroon-ink)) var(--txk), #000); text-decoration: underline; }
 @media (max-width: 640px) { .sched td.mat { width: auto; } .sched .labs { display: flex; flex-wrap: wrap; gap: 4px 16px; } .sched .labs a { padding: 3px 0; } }
@@ -1458,7 +1485,8 @@ div.practice::after { content: ""; position: absolute; top: -.96em; left: 1em; w
 div.practice .pz-live { display: flex; flex-direction: column; }
 .pz-h { display: flex; justify-content: space-between; align-items: center; gap: .6em; flex-wrap: wrap; padding: .5em .9em .4em; }
 .pz-h > b { font: 600 .85em var(--head); letter-spacing: .1em; text-transform: uppercase; color: var(--maroon-ink); }
-.pz-dots { display: flex; gap: .35em; }
+.pz-dots { display: flex; flex-wrap: wrap; gap: 11px; padding: 0 5px; }
+.pz-dots button { position: relative; } .pz-dots button::before { content: ""; position: absolute; inset: 50% auto auto 50%; width: 24px; height: 24px; transform: translate(-50%, -50%); }   /* the dot is small, the place to tap is not */
 .pz-dots button { width: .8em; height: .8em; padding: 0; margin: 0; border: 0; font: inherit; border-radius: 50%; background: var(--line); cursor: pointer; flex: none; }
 .pz-dots button.sum { border-radius: 2px; }
 .pz-dots button.on { outline: 2px solid var(--maroon-ink); outline-offset: 1px; }
@@ -1470,6 +1498,9 @@ div.practice .pz-live { display: flex; flex-direction: column; }
 .pz-cards { grid-template-rows: minmax(0, 1fr); }
 .pz-card.on { visibility: visible; }
 .pz-f { display: flex; align-items: center; gap: .5em; flex-wrap: wrap; padding: .5em .5em .55em; }
+/* Check, Clear and Show the answer sit in this bar, under the cards, so they are in sight however long the question is */
+.pz-acts:not(:has(> .pz-row:not([hidden]))) { display: none; }
+.pz-acts > .pz-row { margin: 0; }
 .pz-f .pz-cnt { margin-left: auto; font: 600 .8em var(--ui); color: var(--ink-2); }
 .pz-f .pz-next { min-width: 6.5em; }
 div.practice .btn.primary { background: var(--maroon); border-color: var(--maroon); color: var(--on-maroon); }
@@ -1488,6 +1519,14 @@ div.practice .btn.primary { background: var(--maroon); border-color: var(--maroo
 .pz-opt.right .pz-key { background: var(--good); color: var(--surface); }
 .pz-opt.wrong, .pz-chip.wrong, .pz-gap.wrong, .pz-ln.wrong { border-color: var(--warn); background: var(--warn-soft); }
 .pz-opt.wrong .pz-key { background: var(--warn); color: var(--surface); }
+/* right and wrong are never told by color alone: a mark goes with each (it is read out by the text beside it, not from here) */
+.pz-opt:is(.right, .wrong) .pz-key { position: relative; color: transparent; }
+.pz-opt:is(.right, .wrong) .pz-key::after { position: absolute; inset: 0; display: grid; place-items: center; color: var(--surface); }
+.pz-opt.right .pz-key::after { content: "✓"; } .pz-opt.wrong .pz-key::after { content: "✗"; }
+.pz-tf .pz-opt.right::after, .pz-gap.right::after { content: " ✓"; } .pz-tf .pz-opt.wrong::after, .pz-gap.wrong::after { content: " ✗"; }
+.pz-mk { flex: none; font-weight: 700; margin-right: .3em; } .pz-ln .pz-mk { margin-right: 0; }
+.right > .pz-mk { color: var(--good); } .wrong > .pz-mk { color: var(--warn); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .pz-conf { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .35em; }
 .pz-conf .pz-opt { flex-direction: column; align-items: center; gap: 0; text-align: center; padding: .3em; font-size: .9em; }
 .pz-conf small { color: var(--ink-2); font-size: .82em; }
@@ -1594,6 +1633,11 @@ html.slides .pz-s { padding-top: .07em; padding-bottom: .07em; } html.slides .pz
 .pz-prompt { white-space: pre-wrap; font: .8em/1.5 var(--mono); background: var(--sunk); border-radius: 6px; padding: .5em .7em; max-height: 9em; overflow: auto; }
 .pz-print { display: none; }
 #v-review div.practice { margin-top: 2em; }
+.rv-pick { display: flex; flex-wrap: wrap; gap: .3em 1.3em; border: 1.5px solid var(--line); border-radius: 10px; padding: .5em .9em .6em; margin: 0 0 1em; font: 400 .95em/1.5 var(--ui); }
+.rv-pick legend { font: 700 .8em var(--ui); color: var(--ink-2); padding: 0 .4em; }
+.rv-pick label { display: inline-flex; gap: .45em; align-items: center; min-height: 1.7em; cursor: pointer; }
+.rv-pick input { width: 1.05em; height: 1.05em; accent-color: var(--maroon-ink); margin: 0; }
+.rv-pick .rv-read { flex-basis: 100%; }
 @container (max-width: 560px) { .pz-ord, .pz-bins { grid-template-columns: minmax(0, 1fr); } .pz-bin { min-height: 3em; } .pz-est { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 560px) { .pz-ord, .pz-bins { grid-template-columns: minmax(0, 1fr); } .pz-bin { min-height: 3em; } .pz-est { grid-template-columns: minmax(0, 1fr); } .pz-card { padding: .7em .7em .3em; } }
 html.slides div.practice { margin: 1.15em 0 0; border-width: 1.5px; font-size: .9em; }
@@ -1611,6 +1655,9 @@ html.printing.print-slides .unit.pz-pslide.print-grow .pz-pa { break-inside: avo
 html.print-solutions .pz-pa { display: block; }
 
 /* symbol + glossary tooltips */
+.unit.section-head > p.lab-line { margin: 1em 0 0; font: 500 .95em/1.6 var(--ui); color: var(--ink-2); } .lab-line b { margin-right: .5em; color: var(--ink); }
+dfn:focus-visible, .eq:focus-visible { outline: 2px solid var(--maroon-ink); outline-offset: 2px; border-radius: 3px; }
+.tip { white-space: pre-line; }
 dfn { font-style: normal; border-bottom: 1px dotted var(--maroon-ink); cursor: help; }
 mjx-container [class*="sym-"] { cursor: help; }
 mjx-container [class*="sym-"]:hover { fill: var(--maroon-ink); }
@@ -1893,10 +1940,19 @@ a.pg-card:hover { transform: translateY(-2px); border-color: var(--iv); }
 .pg-head h1 { font: 600 clamp(26px, 3.4vw, 36px)/1.05 var(--head); text-transform: uppercase; color: var(--maroon-ink); margin: 0 0 6px; }
 .pg-head .sub { color: var(--ink-2); margin: 0; font-size: 15px; max-width: 60rem; }
 .pg-hacts { flex: none; display: flex; gap: 6px; }
-.pg-chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 10px 0 4px; }
-.pg-chips span { font: 600 11.5px var(--ui); padding: 3px 9px; border-radius: 999px; background: var(--iv-soft); color: var(--iv); }
-.pg-chips a { font: 600 11.5px var(--ui); padding: 3px 9px; border-radius: 999px; background: var(--maroon-soft); color: var(--maroon-ink); text-decoration: none; }
-#pgMount { margin-top: 1.1em; }
+.pg-more { font: 600 1em var(--ui); border: 0; background: none; padding: 2px 4px; color: var(--iv); text-decoration: underline; cursor: pointer; }
+.pg-inl { margin-left: .7em; padding-left: .9em; border-left: 1px solid var(--line); }
+.pg-head .pg-full { margin-top: 6px; }
+/* under the lab: links to the notes are underlined, topics are plain gray tags with nothing to click */
+.pg-chips { display: grid; gap: 8px; margin: 14px 0 4px; }
+.pg-chips > div { display: flex; flex-wrap: wrap; gap: 5px 6px; align-items: baseline; }
+.pg-chips b { font: 600 12px var(--head); letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2); margin-right: 6px; }
+.pg-chips span { font: 500 12px var(--ui); padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--ink-2); }
+.pg-chips a { font: 600 14px/1.5 var(--ui); color: var(--maroon-ink); text-decoration: underline; text-underline-offset: 3px; margin-right: 12px; }
+.pg-chips a:hover { text-decoration-thickness: 2px; }
+.pg-keys { margin: 10px 0 0; font: 500 13px/1.45 var(--ui); color: var(--ink-2); }
+@media (hover: none), (max-width: 760px) { .pg-keys { display: none; } }
+#pgMount { margin-top: .7em; }
 /* no frame and no inner scrolling (instructor, Dec 2026): the lab grows to fit its controls, the page scrolls */
 /* the mode tab bar above a lab (PG.modes) */
 /* mode bar: folder tabs; the chosen mode is the solid maroon tab that runs into the line above the lab */
@@ -2072,7 +2128,10 @@ html.printing .pg-read li { break-inside: avoid; }
   .pg-stage { min-height: 0; }
   .pg-stage .pg-cv { min-height: 84vw; }
   .pg-rail { overflow: visible; }
-  .pg-head { flex-direction: column; }
+  .pg-head { flex-direction: column; gap: 8px; }
+  .pg-hacts .btn { padding-block: 5px; }
+  .pg-inl { display: none; }   /* the links with the section names stand under the lab */
+  .pg-more { padding-block: 5px; }
   .pg-filter input { margin-left: 0; min-width: 0; width: 100%; }
 }
 /* Notes | Slides (instructor, Dec 2026): in the maroon bar in the notes; in the pill (.pseg) in the slides, and in the notes where the bar has no room for it
@@ -2120,6 +2179,7 @@ html:not(.slides) .spill:not(.vs) .pseg { display: none; }
           <a href="#resources" data-nav="resources">Resources</a>
           <a href="#icons" data-nav="icons">Icons</a>
           <a href="#design" data-nav="design">Make it yours</a>
+          <a href="#teach" data-nav="teach">Teaching with this site</a>
           <a href="#feedback" data-nav="feedback" id="navFeedback">Feedback</a>
         </div></div>
     </nav>
@@ -2171,12 +2231,13 @@ html:not(.slides) .spill:not(.vs) .pseg { display: none; }
       </div>
       <div class="card cite" id="citeCard"><h2>Use it and cite it</h2>
         <p>These notes, slides, figures and labs are free to use, share and adapt, in class or anywhere else. Please give credit (<a href="https://creativecommons.org/licenses/by/4.0/" rel="license">CC BY 4.0</a>).</p>
-        <div class="btns"><button class="btn primary" type="button" data-cite="text">Copy citation</button><a href="#license">How to cite</a></div>
+        <div class="btns"><button class="btn primary" type="button" data-cite="text">Copy citation</button><a href="#license">How to cite</a><a href="#teach">Teach with it</a></div>
       </div>
       <div class="card prog-card" id="showCard"><h2>Show or hide</h2><div class="show-row"><span id="hmPrL">Show practice</span><button type="button" class="pswitch" data-show="practice" role="switch" aria-checked="true" aria-labelledby="hmPrL"><i aria-hidden="true"></i></button></div><div class="show-row"><span id="hmPyL">Show Python</span><button type="button" class="pswitch" data-show="py" role="switch" aria-checked="true" aria-labelledby="hmPyL"><i aria-hidden="true"></i></button></div><div class="show-row"><span id="hmRfL">Show references</span><button type="button" class="pswitch" data-show="refs" role="switch" aria-checked="true" aria-labelledby="hmRfL"><i aria-hidden="true"></i></button></div><p class="pc-note">Switched off, these parts disappear from the notes, the slides and printouts, in this browser only.</p></div>
       <div class="card prog-card" id="progCard"><div class="pc-h"><h2 id="progH">Your progress</h2><button type="button" class="pswitch" id="progSw" role="switch" aria-checked="true" aria-labelledby="progH" title="Turn progress tracking on or off in this browser"><i aria-hidden="true"></i></button></div><div id="progBox"></div></div>
       <div class="card"><h2>Before you start</h2>
-        <p style="margin:0;color:var(--ink-2);font-size:14px">Python programming, basic calculus, linear algebra and probability, and an introduction to machine learning. Every section has <b>Notes</b> and <b>Slides</b> views<span class="pyonly">, runnable Python,</span> and a <a href="#glossary">glossary</a>.</p>
+        <p style="margin:0 0 .7em;font-size:14px"><b>No math or code?</b> Start with <span id="noMath">Chapter 1</span>, or follow <a href="atlas.html#/p/first-steps/1">First steps in AI</a>, a guided path that needs neither.</p>
+        <p style="margin:0;color:var(--ink-2);font-size:14px">The whole course expects Python programming, basic calculus, linear algebra and probability, and an introduction to machine learning. Every section has <b>Notes</b> and <b>Slides</b> views<span class="pyonly">, runnable Python,</span> and a <a href="#glossary">glossary</a>.</p>
       </div>
       <div class="card"><h2>Recommended books</h2>
         <ul class="res books">
@@ -2221,13 +2282,14 @@ html:not(.slides) .spill:not(.vs) .pseg { display: none; }
         </div>
         <div class="seg" role="group" aria-label="View"><a id="mNotes" data-v="notes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg>Notes</a><a id="mSlides" data-v="slides"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8 20h8"/></svg>Slides</a></div>
         <button class="btn lb" style="--bc:var(--p-blue)" id="shareBtn" aria-label="Share this section" title="Share a link to this section"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg><span class="bl">Share</span></button>
-        <div class="menu-wrap"><button class="btn lb" style="--bc:var(--p-slate)" id="psBtn" aria-expanded="false" aria-label="Print or save" title="Print, save as PDF, or download the code"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="1.5"/><path d="M7 14h10v7H7z"/></svg><span class="bl">Print / Save</span><svg class="car" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>
+        <div class="menu-wrap"><button class="btn lb" style="--bc:var(--p-slate)" id="psBtn" aria-expanded="false" aria-label="Print / Save" title="Print, save as PDF, or download the code"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="1.5"/><path d="M7 14h10v7H7z"/></svg><span class="bl">Print / Save</span><svg class="car" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>
           <div class="menu" id="psMenu" hidden>
             <h4>Print or save as PDF</h4>
             <div class="row"><button class="btn primary" id="pNotes">Notes handout</button><button class="btn" id="pSlides">Slides, one per page</button></div>
             <label><input type="checkbox" id="pInk" checked> Include my pen and pencil marks</label>
             <label class="pyonly"><input type="checkbox" id="pCode" checked> Include code cells</label>
-            <label class="pyonly"><input type="checkbox" id="pSol"> Include exercise solutions</label>
+            <label><input type="checkbox" id="pExs" checked> Include solutions of worked examples</label>
+            <label><input type="checkbox" id="pSol"><span>Include an answer key<span class="practonly"> for Practice</span><span class="pyonly"><span class="practonly"> and</span> for the exercises</span></span></label>
             <div class="note" id="psPdf">In the print dialog choose “Save as PDF” to get a PDF file.</div>
             <div class="note" id="psIos" hidden><b>Slides PDF</b> makes a file with one full slide on each landscape page, to save or share. <b>Notes handout</b> opens the print dialog: for a PDF, tap the share button at its top, then <b>Save to Files</b>. If Safari asks about printing, tap <b>Allow</b>.</div>
             <hr>
@@ -2363,6 +2425,42 @@ html:not(.slides) .spill:not(.vs) .pseg { display: none; }
 </main>
 
 <!-- GUIDE -->
+<main id="v-teach" class="gut view" hidden>
+  <div class="page guide">
+    <h1>Teaching with this site</h1>
+    <p class="sub">For instructors who want to use a section, a chapter or the whole course. Everything here is free to use and adapt with credit; <a href="#license">how to cite, license and credits</a> has the details.</p>
+
+    <h2>Plan a class</h2>
+    <p>Each section is one web page of notes and one slide deck made from the same text. The teaching part of a section is about 11 to 33 slides, and many of them hold a simulation. As a starting point, plan <b>one section for a 75-minute class</b>, or two short ones, and leave the rest of the notes, the practice questions and the Python for reading afterward. Chapter 2, the mathematics, works well as reading before the course.</p>
+    <p>Students are expected to know some Python, basic calculus, linear algebra and probability. Chapters 1 and 3 need the least of it.</p>
+
+    <h2>Three sample paths</h2>
+    <p>You do not have to teach all of it, or in the order of the chapters. These are suggestions; each one keeps a section after the ones it builds on:</p>
+    <details class="teach-path" data-teach="what-is-ai history genai-today responsible-ai prompting leaderboards vibe-coding applications ai-policy-law"><summary><b>AI for everyone</b>: what it is, what it can do and what to watch for, with almost no math</summary></details>
+    <details class="teach-path" data-teach="what-is-ai what-is-ml types-of-ml pipeline data generalization linear-regression gradient-descent logistic-regression classification-metrics cross-validation regularization knn decision-trees ensembles messy-data explainability kmeans pca anomaly-detection responsible-ai"><summary><b>A first course in machine learning</b>: from data to honest evaluation</summary></details>
+    <details class="teach-path" data-teach="perceptron mlp activations losses backpropagation minibatch-sgd learning-curves optimizers regularizing-networks cnn transfer-learning tokens-embeddings self-attention multi-head-attention positional-encoding transformer-block encoder-decoder pretraining fine-tuning decoding rag tools-mcp"><summary><b>Neural networks to language models</b>: for students who already know machine learning</summary></details>
+
+    <h2>In class</h2>
+    <ul>
+      <li>Open a section and choose <b>Slides</b>. The arrow keys or Space turn the pages, Home and End go to the first and the last slide, and M opens the contents.</li>
+      <li><b>N</b> shows speaker notes on the slides that have them. They open on the same screen as the slide.</li>
+      <li><b>P</b> is the pen, <b>H</b> the highlighter, <b>X</b> the laser and <b>E</b> the eraser. <b>A</b> adds an empty page for writing, <b>B</b> blanks the screen, <b>L</b> is a spotlight and <b>T</b> starts a 2-minute timer.</li>
+      <li>The button with the stairs shows a slide step by step. It is off until you turn it on.</li>
+      <li>Polls count your clicks, and votes from voting windows opened on the same computer. Phones cannot vote yet, so ask for a show of hands and click the bars.</li>
+      <li>To send students to one slide or subsection, use <b>Share a link</b> in the ••• menu.</li>
+    </ul>
+
+    <h2>Practice and answers</h2>
+    <p>Every section has ten practice questions after its take-aways, and each part of the course has a page of mixed review. Students see the answer and the reason after they try. That makes the questions good for study, and unsuitable for a grade.</p>
+    <p>For a printed set, open <b>Print / Save</b> in a section. You can print the practice with or without an answer key, and the worked examples with or without their solutions. The same menu makes a PDF of the slides or the notes and saves the Python as a Jupyter notebook.</p>
+    <p>A student's progress, answers and pen marks stay in that student's own browser. You cannot see them, and neither can the site.</p>
+
+    <h2>Make it your own</h2>
+    <p>The whole site is on <a href="https://github.com/sabit-ekin/ml-to-genai">GitHub</a>. You can link to any section, copy the repository, or change the text for your own course. Each section is one HTML file; the <a href="#guide">authoring guide</a> explains how it is written and how to add your own.</p>
+    <p>If something is wrong or unclear, please use the "Ask or comment" button next to it.</p>
+  </div>
+</main>
+
 <main id="v-guide" class="gut view" hidden>
   <div class="page guide">
     <h1>Authoring guide</h1>
@@ -2448,11 +2546,12 @@ ready: [ ..., '4.11' ]</pre>
   <span class="psep"></span>
   <button data-p="bar" class="sonly" aria-label="Show the top bar" title="Show the top bar (section menu, Notes, Share, Print)" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/><path d="M9 14l3 2.5 3-2.5"/></svg></button><button data-p="ask" aria-label="Ask or comment on this slide" title="Ask or comment on this slide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z"/></svg></button><button data-p="theme" class="ptheme" aria-label="Switch to dark theme" title="Switch to dark theme (D)"><svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg></button><button data-p="full" aria-label="Full screen" title="Full screen (F)"><svg class="fs-in" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><svg class="fs-out" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button><button data-p="more" aria-label="More" aria-expanded="false" title="More"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
   <div class="pmenu pstyle" id="pStyle" role="group" hidden></div>
-  <div class="pmenu" id="pMenu" hidden><button data-m="top" class="nonly">Back to the top</button><button data-m="wbdel" class="sonly" hidden>Delete this blank page</button><button data-m="wbdelall" class="sonly" hidden>Delete all added blank pages</button><button data-m="blank" class="sonly">Blank screen (B)</button><button data-m="white" class="sonly">White screen (W)</button><button data-m="spot" class="sonly">Spotlight (L)</button><button data-m="timer" class="sonly">2-minute timer (T)</button><button data-m="shape">Draw a shape…</button><button data-m="finger" hidden>Draw with finger: on</button><button data-m="snip">Copy part of the page…</button><button data-m="paste">Paste what you copied</button><button data-m="inksec" hidden>Delete this section’s marks (notes + slides)</button><button data-m="inkall" hidden>Delete all marks in the whole course</button><button data-m="share">Share a link…</button><button data-m="print">Print or save…</button><button data-m="cite">Copy citation</button><button data-m="tour">New here? Take the tour</button><div class="pdock" role="group" aria-label="Toolbar position"><span>Toolbar</span><button data-d="b" aria-label="Toolbar at the bottom">Bottom</button><button data-d="t" aria-label="Toolbar at the top">Top</button><button data-d="l" aria-label="Toolbar on the left">Left</button><button data-d="r" aria-label="Toolbar on the right">Right</button></div></div>
+  <div class="pmenu" id="pMenu" hidden><button data-m="top" class="nonly">Back to the top</button><button data-m="wbdel" class="sonly" hidden>Delete this blank page</button><button data-m="wbdelall" class="sonly" hidden>Delete all added blank pages</button><button data-m="blank" class="sonly">Blank screen (B)</button><button data-m="white" class="sonly">White screen (W)</button><button data-m="spot" class="sonly">Spotlight (L)</button><button data-m="timer" class="sonly">2-minute timer (T)</button><button data-m="shape">Draw a shape…</button><button data-m="finger" hidden>Draw with finger: on</button><button data-m="snip">Copy part of the page…</button><button data-m="paste">Paste what you copied</button><button data-m="inksec" hidden>Delete this section’s marks (notes + slides)</button><button data-m="inkall" hidden>Delete all marks in the whole course</button><button data-m="share">Share a link…</button><button data-m="print">Print or save…</button><button data-m="cite">Copy citation</button><button data-m="keys" title="Turn the one-letter shortcuts (P, H, D, R and others) on or off in this browser">Letter shortcuts: on</button><button data-m="tour">New here? Take the tour</button><div class="pdock" role="group" aria-label="Toolbar position"><span>Toolbar</span><button data-d="b" aria-label="Toolbar at the bottom">Bottom</button><button data-d="t" aria-label="Toolbar at the top">Top</button><button data-d="l" aria-label="Toolbar on the left">Left</button><button data-d="r" aria-label="Toolbar on the right">Right</button></div></div>
 </div>
 
-<div class="search" id="search" hidden><div class="search-box" role="dialog" aria-label="Search"><input id="searchIn" type="search" placeholder="Search lectures, terms, code…" aria-label="Search"><div class="search-res" id="searchRes"></div></div></div>
-<div class="tip" id="tip" hidden></div>
+<div class="search" id="search" hidden><div class="search-box" role="dialog" aria-modal="true" aria-label="Search"><input id="searchIn" type="search" placeholder="Search sections, terms, labs, code…" aria-label="Search" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="searchRes" aria-autocomplete="list"><div class="search-res" id="searchRes" role="listbox" aria-label="Results"></div><span class="sr-only" id="searchSay" role="status"></span></div></div>
+<div class="tip" id="tip" role="tooltip" hidden></div>
+<div class="sr-only" id="slSay" role="status"></div>
 <div class="blank" id="blank" hidden title="Click or press B to return"></div>
 <div class="spot" id="spot" hidden></div>
 <div class="timer" id="timer" hidden title="Click to stop"></div>
