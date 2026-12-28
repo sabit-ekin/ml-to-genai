@@ -17,7 +17,7 @@
     "core point": "A point whose ε-neighborhood holds at least MinPts points: it sits inside a dense region.",
     "border point": "A point that is not a core point but lies within ε of a core point: it sits at the edge of a dense region and joins that cluster.",
     "noise point": "A point that is neither a core point nor within ε of one. DBSCAN leaves it out of every cluster.",
-    "density-reachable": "A point q is density-reachable from a core point p if a chain of core points leads from p to q, each step shorter than ε.",
+    "density-reachable": "A point q is density-reachable from a core point p if a chain of core points leads from p to q, each step no longer than ε.",
     "density-connected": "Two points are density-connected if both are density-reachable from the same core point. A DBSCAN cluster is a largest set of density-connected points.",
     "k-distance plot": "The distance from every point to its k-th nearest neighbor, sorted from small to large. The knee of the curve suggests a value for ε.",
     "HDBSCAN": "Hierarchical DBSCAN: runs DBSCAN for every ε at once, builds a tree of clusters and keeps the most stable ones, so clusters of different densities can be found together.",
@@ -106,7 +106,7 @@
   <figure>
     {{FIG:reach}}
   </figure>
-  <p class="f">A cluster is everything you can reach by hopping from core point to core point, each hop shorter than ε.</p>
+  <p class="f">A cluster is everything you can reach by hopping from core point to core point, each hop no longer than ε.</p>
   <p class="notes-only">Three definitions make this precise. A point \(q\) is <b>directly density-reachable</b> from \(p\) if \(p\) is a core point and \(q \in N_\varepsilon(p)\). It is <dfn>density-reachable</dfn> from \(p\) if there is a chain \(p = p_0, p_1, \dots, p_m = q\) in which each point is directly density-reachable from the one before; every point of the chain except possibly the last must therefore be a core point. Two points \(a\) and \(b\) are <dfn>density-connected</dfn> if some point \(o\) reaches both of them.</p>
   <p class="notes-only">A DBSCAN cluster is a largest set of density-connected points. Reachability is not symmetric: in the figure \(q\) is reachable from \(p\), but nothing is reachable from the border point \(q\), because it is not a core point. Connection is symmetric, and it is what joins the two border points \(a\) and \(b\), which are too far apart to reach each other, into one cluster through the core point \(o\) between them.</p>
   <div class="speaker">The rule to remember: only core points pass the cluster on. Border points receive a label but never hand it further.</div>
