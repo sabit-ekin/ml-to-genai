@@ -169,7 +169,7 @@
     function curS() { return A.scenario(st.scn); }
     const verOn = () => st.scn && st.sv >= 0;
     const shortName = v => v.name.replace(/^(Fix|Mistake): /, '');
-    const live = () => (isDP() ? { mdp, D: { V, hist: dpHist, k, pi: piState } } : { mdp, L: LA });
+    const live = () => (isDP() ? { mdp, D: { V, prevV, hist: dpHist, k, kind: lastKind, pi: piState } } : { mdp, L: LA });
     const scoreOf = (s, R) => Object.assign(A.scenarioScore(s, R), { pi: !!(R.D && R.D.pi) });
     function scoreText(s, r) {
       if (!r || r.v == null) return 'not run yet';
@@ -183,7 +183,9 @@
       return { id, name, color, dp, exact: dp && !!R.D.pi && R.D.pi.exact, cells: R.mdp.n, hist: h, ret: dp ? null : R.L.returns.slice(), len: dp ? null : R.L.lengths.slice(), route: A.greedyRoute(R.mdp, q), score: s ? scoreOf(s, R) : null };
     }
     const started = R => (R.D ? R.D.hist.length > 0 : !!R.L && R.L.returns.length > 0);
-    const keepRun = (R, i) => { const s = curS(); kept = kept.filter(q => q.id !== 'v' + i).concat([record(R, 'v' + i, shortName(s.variants[i]), PG.SCN_COL[i], s)]); };
+    const keepRun = (R, i) => { const s = curS(); kept = kept.filter(q => q.id !== 'v' + i).concat([Object.assign(record(R, 'v' + i, shortName(s.variants[i]), PG.SCN_COL[i], s), { run: R, seed: st.seed })]); };
+    // the finished run of a version: its card shows this result, so the grid shows it too when you go back to the version
+    const runOf = i => { const q = st.mx !== 'guess' && kept.find(x => x.id === 'v' + i); return q && q.seed === st.seed ? q.run : null; };
     // the kept runs to draw: not the version that is on the page right now, and none beside a second learner (its colors are A and B)
     const ghosts = () => (cmpOn() ? [] : kept.filter(q => q.dp === isDP() && !(verOn() && q.id === 'v' + st.sv && started(live()))));
     function buildScen() {
@@ -206,7 +208,7 @@
     }
     function stopCompare() { clearTimeout(cmpT); cmpT = 0; if (scBar) scBar.busy(''); }
     function leaveScen() { stopCompare(); st.scn = null; st.sv = -1; kept = kept.filter(q => q.id[0] === 'k'); fitHeights(); save(); draw(); }
-    function applyScen(key, vi) {
+    function applyScen(key, vi, fresh) {
       const s = A.scenario(key); if (!s) return;
       runner.stop(); stopCompare();
       if (st.scn === key) { if (verOn() && started(live())) keepRun(live(), st.sv); }
@@ -218,7 +220,7 @@
       const w = worldOf(o, st.preset); g = w.g; st.edited = w.edited;
       syncControls(); makeRunner();
       if (two !== cmpOn()) buildStage();
-      rebuild(true); fitHeights(); insp.pin(null);
+      rebuild(true); if (!fresh) adopt(runOf(vi)); fitHeights(); insp.pin(null);
       runner.el._run.speed(s.variants[vi].speed || s.speed || (isDP() ? 'Normal' : 'Fast'));
     }
     // every control shows the settings again after a scenario changed them
@@ -244,7 +246,7 @@
     // page is adopted at the end, so the grid shows its values and the Inspector explains them.
     function compareAll() {
       const s = curS(); if (!s || cmpT) return;
-      runner.stop(); kept = []; applyScen(s.key, Math.max(0, st.sv)); kept = [];
+      runner.stop(); kept = []; applyScen(s.key, Math.max(0, st.sv), true); kept = [];
       scBar.busy('Running…');
       let i = 0, R = null; const mine = st.sv; let own = null;
       const go = () => {
@@ -683,6 +685,7 @@
         hover: p => { if (st.tool !== 'inspect' || mixOn()) return; insp.hover(selAt(p)); if (!insp.pinned) drawSoon(); },
         leave: () => { if (mixOn()) return; insp.hover(null); drawSoon(); }
       });
+      PG.keys(el, { at: 'the grid' });
       el.addEventListener('keydown', e => {
         const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
         if (mixOn()) {   // the arrow keys walk the mode's cell over the states

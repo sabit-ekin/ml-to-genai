@@ -171,10 +171,16 @@
       const s = A.scenario(key); if (!s) return; run.stop(); stopCompare();
       const same = st.scn === key, ws = st.ws; if (same) keepCurrent(); else kept = [];
       Object.assign(st, parse({}, A.scenarioSet(s, vi)), { scn: key, sv: vi }); if (same) st.ws = ws;
-      walk = null; sweep = false; selN = 0; layout(); make(); syncAll(); insp.pin(null); changed();
+      walk = null; sweep = false; selN = 0; layout(); make(); restore(); syncAll(); insp.pin(null); changed();
+    }
+    // a version that was run before comes back with its result, the one its card shows
+    function restore() {
+      const q = kept.find(k => k.id === 'v' + st.sv && k.ws === st.ws); if (!q) return;
+      if (st.mx === 'sum' && q.T && q.T.k) { TR = q.T; syncN(); }
+      if (st.mx === 'next' && q.nx) NX = { N: q.nx.N, k: q.upto };
     }
     const keepV = (i, d) => { kept = kept.filter(k => k.id !== 'v' + i).concat([Object.assign({ id: 'v' + i, name: short(curS().variants[i]), color: PG.SCN_COL[i], ws: st.ws }, d)]); };
-    function keepCurrent() { if (!curS() || st.sv < 0) return; if (st.mx === 'sum' && TR && TR.k) keepV(st.sv, { hist: TR.hist.slice(), L: TR.L }); if (st.mx === 'next' && NX && NX.k) keepV(st.sv, { nx: NX, upto: NX.k }); }
+    function keepCurrent() { if (!curS() || st.sv < 0) return; if (st.mx === 'sum' && TR && TR.k) keepV(st.sv, { T: TR, hist: TR.hist.slice(), L: TR.L }); if (st.mx === 'next' && NX && NX.k) keepV(st.sv, { nx: NX, upto: NX.k }); }
     function match(o) {
       const s = curS(); if (!s) return; const data = st.mx === 'sum' ? ['mx', 'tg'] : ['mx'];
       const m = PG.matchScenario(s, o, { set: A.scenarioSet, data, keys: KNOWN.filter(k => k !== 'ws' && k !== 'z'), cur: st.sv });
@@ -198,7 +204,7 @@
         if (st.mx === 'next') { s.variants.forEach((_, j) => keepV(j, { nx: { N: A.nextFrom(verSet(j), NMAX), k: s.E }, upto: s.E })); NX.k = s.E; stopCompare(); draw(); return; }
         if (!T) { T = A.trainerFrom(verSet(i)); left = s.E; }
         const t0 = performance.now(); while (left > 0 && performance.now() - t0 < 24) { T.step(); left--; }
-        if (!left) { keepV(i, { hist: T.hist.slice(), L: T.L }); if (i === st.sv) { TR = T; syncN(); } T = null; i++; draw(); }
+        if (!left) { keepV(i, { T, hist: T.hist.slice(), L: T.L }); if (i === st.sv) { TR = T; syncN(); } T = null; i++; draw(); }
         if (i < s.variants.length) cmpT = setTimeout(go, 0); else { stopCompare(); draw(); }
       };
       cmpT = setTimeout(go, 30);
@@ -440,7 +446,7 @@
 
     /* ---------- pointer ---------- */
     const setZ = x => { sweep = false; run.stop(); st.z = vF.iz(x); sZ.set(st.z, true); changed(); };
-    [cF, cD].forEach(c => { PG.pointer(c.el, { down: p => { setZ(p.x); return true; }, drag: p => setZ(p.x) }); c.el.addEventListener('keydown', e => { const d = { ArrowRight: 0.1, ArrowLeft: -0.1 }[e.key]; if (d) { e.preventDefault(); sweep = false; run.stop(); st.z = M.clamp(+(st.z + d).toFixed(2), -st.r, st.r); sZ.set(st.z, true); changed(); } }); });
+    [cF, cD].forEach(c => { PG.keys(c.el, { at: 'a chart of the functions', does: 'the left and right arrow keys move z' }); PG.pointer(c.el, { down: p => { setZ(p.x); return true; }, drag: p => setZ(p.x) }); c.el.addEventListener('keydown', e => { const d = { ArrowRight: 0.1, ArrowLeft: -0.1 }[e.key]; if (d) { e.preventDefault(); sweep = false; run.stop(); st.z = M.clamp(+(st.z + d).toFixed(2), -st.r, st.r); sZ.set(st.z, true); changed(); } }); });
     const tileOf = e => { const b = e.target.closest('[data-k]'); return b ? { kind: 'fn', id: b.dataset.k } : null; };
     tiles.addEventListener('click', e => { const s = tileOf(e); if (s) insp.toggle(s); }); tiles.addEventListener('pointerover', e => insp.hover(tileOf(e))); tiles.addEventListener('pointerleave', () => insp.hover(null));
     const mark = p => { const m = vS && vS.marks.map(q => [Math.hypot(q[0] - p.x, q[1] - p.y), q[2]]).sort((a, b) => a[0] - b[0])[0]; return m && m[0] < 18 ? m[1] : null; };

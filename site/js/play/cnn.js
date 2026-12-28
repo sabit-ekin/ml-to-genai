@@ -286,7 +286,10 @@
     // the runs that may be drawn in one chart: the same hidden kernel, the same random start
     const runKey = () => [st.lt, st.lseed, st.useBias].join('|');
     const record = (R, id, name, color, bad) => ({ id, name, color, rk: runKey(), hist: R.hist.slice(), bad });
-    const keepRun = (R, i, bad) => { kept = kept.filter(k => k.id !== 'v' + i).concat([record(R, 'v' + i, curS().variants[i].name, SCN_COL[i], bad)]); };
+    // runs: the learned kernels of the versions: a version comes back as it was left, or as "Compare all" trained it
+    let runs = [];
+    const keepRun = (R, i, bad) => { kept = kept.filter(k => k.id !== 'v' + i).concat([record(R, 'v' + i, curS().variants[i].name, SCN_COL[i], bad)]); Object.assign(R, { _tag: i, _bad: bad, _key: runKey() }); runs = runs.filter(r => r._tag !== i).concat([R]); };
+    const runOf = i => runs.find(r => r._tag === i && r._key === runKey());
     const keepCurrent = () => { if (curS() && learn && learn._tag != null && learn._tag >= 0 && learn.step > 0) keepRun(learn, learn._tag, diverged); };
     function leaveScen() {
       stopCompare(); st.scn = null; st.sv = -1; kept = kept.filter(k => k.id[0] === 'k'); if (learn) learn._tag = null;
@@ -296,7 +299,7 @@
       const s = A.scenario(key); if (!s) return;
       runScan.stop(); runLearn.stop(); stopStory(); stopCompare();
       const again = st.scn === key, q = A.settings(A.scenarioSet(s, vi)), seed = st.seed, keepImg = again && q.img === st.img && q.mode !== 'learn';
-      if (again) keepCurrent(); else kept = [];
+      if (again) keepCurrent(); else { kept = []; runs = []; }
       if (mixOn() && (q.mode !== 'conv' || st.mx === 'guess')) { st.mx = 'classic'; modeBar.set('classic'); grow.stick(true); }   // these scenarios need the classic view
       Object.assign(st, q, { seed, scn: key, sv: vi, rev: -1, guess: null });
       if (mixOn()) st.view0 = 'conv';
@@ -307,7 +310,7 @@
       if (insp.pinned && !again) insp.pin(null);
       if (!again || !cvMain) buildStage(); else buildKernelEditor();
       syncRail();
-      if (st.mode === 'learn') newLearn();
+      if (st.mode === 'learn') { if (!runOf(vi)) kept = kept.filter(k => k.id !== 'v' + vi); newLearn(false, runOf(vi)); }
       changed();
     }
     // every control shows the settings again after a scenario changed them
@@ -341,13 +344,14 @@
     function compareAll() {
       const s = curS(); if (!s || !s.E || cmpT) return;
       runLearn.stop(); if (st.sv < 0) applyScen(s.key, 0); else newLearn();
-      kept = kept.filter(k => k.id[0] === 'k'); scBar.busy('Training…');
+      kept = kept.filter(k => k.id[0] === 'k'); runs = []; scBar.busy('Training…');
       let i = 0, R = null, bad = false;
       const go = () => {
         if (!R) { R = learnFor(A.settings(A.scenarioSet(s, i))); bad = false; }
         const t0 = performance.now();
         while (R.step < s.E && !bad && performance.now() - t0 < 24) { const v = A.learnStep(R); bad = !isFinite(v) || v > 1e8; }
-        if (R.step >= s.E || bad) { keepRun(R, i, bad); R = null; i++; drawLoss(); paintScen(); }
+        // the version on the screen shows what it learned, unless the reader is training it already
+        if (R.step >= s.E || bad) { keepRun(R, i, bad); if (i === st.sv && learn && !learn.step) newLearn(false, R); R = null; i++; drawLoss(); paintScen(); }
         if (i < s.variants.length) cmpT = setTimeout(go, 0); else { stopCompare(); insp.refresh(); }
       };
       cmpT = setTimeout(go, 30);
@@ -386,7 +390,7 @@
     function save() {
       matchScen();
       // a setting that moves during a run: it is no longer the run of a version
-      if (learn && st.scn) { if (!learn.step) learn._tag = st.sv; else if (learn._tag !== st.sv) learn._tag = null; }
+      if (learn && st.scn) { if (!learn.step) learn._tag = st.sv; else if (learn._tag !== st.sv) { runs = runs.filter(r => r !== learn); learn._tag = null; } }
       const o = { m: st.mode, img: st.img, seed: st.seed > 1 ? st.seed : '', sh: st.sh || '' };
       if (st.mode === 'conv') Object.assign(o, { k: st.ker, kv: st.ker.startsWith('custom') ? st.K.flat().map(fk).join(',') : '', s: st.s, pad: st.padMode, p: st.padMode === 'custom' ? st.pc : '', d: st.d, b: st.bias || '', relu: st.relu ? 1 : '', g: img.color && st.gains.some(v => v !== 1) ? st.gains.join(',') : '' });
       if (st.mode === 'net') Object.assign(o, { bank: st.bank, np: st.npad, pool: st.pool, ps: st.psize });
@@ -488,11 +492,12 @@
       R.hist.push(A.lossGrad(R.X, R.Y, R.W, R.b).L);
       return R;
     }
-    function newLearn(keepRunning) {
+    // run: a run made before with these settings (a version of a scenario); without it learning starts again
+    function newLearn(keepRunning, run) {
       if (!keepRunning) runLearn.stop();
-      diverged = false;
+      diverged = !!(run && run._bad);
       learn = null; save();   // save first: it finds out which version the settings are
-      learn = learnFor(st); learn._tag = st.scn ? st.sv : null;   // the version this run belongs to
+      learn = run || learnFor(st); learn._tag = st.scn ? st.sv : null;   // the version this run belongs to
       kept = kept.filter(k => k.id[0] === 'k' || k.rk === runKey());
       paintScen(); learnInfo(); drawLearn(); insp && insp.refresh();
     }
@@ -774,6 +779,7 @@
         },
         leave: () => { if (!mixOn()) insp.hover(null); drawSoon(); }
       });
+      PG.keys(el);
       const key = e => {
         const s = insp.pinned, dd = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[e.key];
         const mh = out.length, mw = mh ? out[0].length : 0; if (!mh || st.mx === 'guess') return;
@@ -869,6 +875,7 @@
         hover: pt => { const h = hit(pt); insp.hover(clean(h)); el.style.cursor = h && h.kind === 'px' && h.s === 0 && st.tool !== 'inspect' ? 'crosshair' : h ? 'pointer' : 'default'; drawSoon(); },
         leave: () => { insp.hover(null); drawSoon(); }
       });
+      PG.keys(el, { does: 'Enter picks a cell and the arrow keys move it' });
       const key = e => {
         const s = insp.pinned, dd = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[e.key];
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); const t = net.stages.length - 1, m = net.stages[t].maps[0]; if (!m.length) return; const i = m.length >> 1; insp.pin({ kind: 'px', id: `${t},0,${i},${i}`, s: t, ch: 0, i, j: i }); draw(); }

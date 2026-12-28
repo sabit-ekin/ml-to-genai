@@ -992,6 +992,7 @@
         },
         leave: () => { if (hov >= 0) { hov = -1; drawSoon(); } if (!mixOn()) insp.hover(null); }
       });
+      if (name === 'three') PG.keys(el, { at: 'the 3-D picture', does: 'the arrow keys turn it' });
       el.addEventListener('keydown', e => {
         if (e.key === 'Escape') { insp.pin(null); clearBrush(); drawAll(); return; }
         if (name === 'three') {

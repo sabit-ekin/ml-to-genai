@@ -218,6 +218,7 @@
 
     /* ---------- scenarios: ready-made settings with a few versions each, and the curves kept for comparison ---------- */
     let kept = [], keptN = 0, cmpT = 0, lossX = null, scBar = null;
+    let runs = [];   // the trained networks of the open scenario's versions: a version comes back as it was left, or as "Compare all" trained it
     const curS = () => A.scenario(st.scn), curV = () => { const s = curS(); return s && st.sv >= 0 ? s.variants[st.sv] : null; };
     const metric = () => { const s = curS(); return s && (s.cmp === 'test' || s.stop || s.key === 'epochs') ? 'test' : 'train'; };
     const DATAKEYS = ['task', 'd', 'n', 'noise', 'test', 'seed'];
@@ -243,7 +244,8 @@
       });
     }
     const record = (T, id, name, color) => ({ id, name, color, ws: st.wseed, dk: dataKey(), hist: T.hist.slice(), steps: T.hist.length < 4 ? T.steps.slice() : null, end: T.diverged ? { train: NaN, test: NaN } : T.losses() });
-    const keepRun = (T, i) => { const s = curS(); kept = kept.filter(k => k.id !== 'v' + i).concat([record(T, 'v' + i, shortName(s.variants[i]), SCN_COL[i])]); };
+    const keepRun = (T, i) => { const s = curS(); kept = kept.filter(k => k.id !== 'v' + i).concat([record(T, 'v' + i, shortName(s.variants[i]), SCN_COL[i])]); T._tag = i; T._key = dataKey() + st.wseed; runs = runs.filter(r => r._tag !== i).concat([T]); };
+    const runOf = i => runs.find(r => r._tag === i && r._key === dataKey() + st.wseed);
     // leaving a version: its curve stays in the chart
     function keepCurrent() { if (TR && TR._tag != null && TR._tag >= 0 && TR.iter > 0 && curS()) keepRun(TR, TR._tag); }
     function stopCompare() { clearTimeout(cmpT); cmpT = 0; if (scBar) scBar.busy(''); }
@@ -252,14 +254,16 @@
       const s = A.scenario(key); if (!s) return;
       runner.stop(); stopCompare();
       if (st.scn === key) keepCurrent();
-      else { kept = []; st.show.log = !!s.log; st.show.batch = !!s.batch; runner.el._run.speed(s.slow ? 'Slow' : '5×'); }
+      else { kept = []; runs = []; st.show.log = !!s.log; st.show.batch = !!s.batch; runner.el._run.speed(s.slow ? 'Slow' : '5×'); }
       // the starting weights stay the student's own while they compare versions of one scenario
       const ws = st.scn === key ? st.wseed : null;
       Object.assign(st, parse(A.scenarioSet(s, vi)), { scn: key, sv: vi, spec: null, guess: null });
       if (ws != null) st.wseed = ws;
       EXT = null; loading = ''; extMsg = '';
-      syncControls(); insp.pin(null); newData();
-      if (s.bp && !mixOn()) enterBp();
+      syncControls(); insp.pin(null);
+      if (!s.bp && !runOf(vi)) kept = kept.filter(k => k.id !== 'v' + vi);   // no network to come back to: this version starts again, and its number says so
+      newData();
+      if (s.bp) { if (!mixOn()) enterBp(); } else if (runOf(vi)) rebuild(runOf(vi));
     }
     // every control shows the settings again after a scenario changed them
     function syncControls() {
@@ -279,14 +283,15 @@
     // train every version from the same start and draw the curves together, in small pieces so the page stays alive
     function compareAll() {
       const s = curS(); if (!s || !s.E || cmpT) return;
-      runner.stop(); kept = []; if (st.sv < 0) { applyScen(s.key, 0); kept = []; } else rebuild();
+      runner.stop(); kept = []; runs = []; if (st.sv < 0) { applyScen(s.key, 0); kept = []; } else rebuild();
       scBar.busy('Training…');
       let i = 0, T = null, left = 0;
       const go = () => {
         if (!T) { T = A.fromLink(Object.assign({}, A.scenarioSet(s, i), { ws: st.wseed })); left = Math.round(s.E * T.perEpoch()); }
         const t0 = performance.now();
         while (left > 0 && performance.now() - t0 < 24) { if (!T.step()) left = 1; left--; }
-        if (left <= 0) { keepRun(T, i); T = null; i++; drawLoss(); paintResults(); }
+        // the version on the screen shows its trained network, unless the reader is training it already
+        if (left <= 0) { keepRun(T, i); if (i === st.sv && !TR.iter) rebuild(T); T = null; i++; drawLoss(); paintResults(); }
         if (i < s.variants.length) cmpT = setTimeout(go, 0); else { stopCompare(); insp.refresh(); }
       };
       cmpT = setTimeout(go, 30);
@@ -391,9 +396,10 @@
 <div>${b.classes.map((c, k) => `<span class="nn-dot" style="--c:${C.cls[k]}">${['●', '■'][k]} ${'AB'[k]}</span> ${esc(c)} <span class="pg-note">(${b.counts[k]})</span>`).join('<br>')}</div>
 <div class="pg-note">x₁: ${esc(b.axes[0].name)}<br>x₂: ${esc(b.axes[1].name)}</div>` + (extMsg ? `<p class="pg-note">${esc(extMsg)}</p>` : '');
     }
-    function rebuild() {
+    // run: a network trained before with these settings (a version of a scenario); without it training starts again
+    function rebuild(run) {
       runner.stop();
-      TR = A.trainer({ X: D.X, y: D.y, isTest: D.isTest, task: st.task, feats: st.feats.slice(), hidden: st.hidden.slice(), act: st.act, init: st.init, seed: st.wseed, opt: st.opt, lr: st.lr, batch: bsize(), l2: st.l2, drop: st.drop, norm: st.norm, clip: st.clip, sched: st.sched, schedE: st.schedE, augment: st.aug, patience: st.wait });
+      TR = run || A.trainer({ X: D.X, y: D.y, isTest: D.isTest, task: st.task, feats: st.feats.slice(), hidden: st.hidden.slice(), act: st.act, init: st.init, seed: st.wseed, opt: st.opt, lr: st.lr, batch: bsize(), l2: st.l2, drop: st.drop, norm: st.norm, clip: st.clip, sched: st.sched, schedE: st.schedE, augment: st.aug, patience: st.wait });
       version++; wHist = []; cache.key = ''; mapCache.key = ''; st.guess = null; stopStory();
       if (st.mx === 'story') { if (st.bp != null) bpOff(); if (insp.pinned && insp.pinned.kind === 'bp') insp.pin(null); }
       save(); TR._tag = st.scn && st.sv >= 0 ? st.sv : null; drawAll(); insp.refresh();
@@ -402,7 +408,7 @@
     function structural() { bpOff(); syncArch(); rebuild(); if (insp.pinned && insp.pinned.kind !== 'pt' && insp.pinned.kind !== 'loss') insp.pin(null); }
     function bpOff() { st.bp = null; bpBtns.btns[0].textContent = 'Step through'; }
     // optimizer settings: the next step uses them; the replay and the guess start again
-    function changed() { if (st.mx !== 'classic') { st.guess = null; if (st.mx === 'story') { stopStory(); bpOff(); if (insp.pinned && insp.pinned.kind === 'bp') insp.pin(null); } } save(); if (TR._tag !== st.sv) TR._tag = null; drawAll(); }
+    function changed() { if (st.mx !== 'classic') { st.guess = null; if (st.mx === 'story') { stopStory(); bpOff(); if (insp.pinned && insp.pinned.kind === 'bp') insp.pin(null); } } save(); if (TR._tag !== st.sv) { runs = runs.filter(r => r !== TR); TR._tag = null; } drawAll(); }
     function syncArch() {
       archLabel.innerHTML = `Shape <b>${[st.feats.length].concat(st.hidden, [1]).join('–')}</b>`;
       archBtns.btns[0].disabled = !st.hidden.length; archBtns.btns[1].disabled = st.hidden.length >= MAXL;
@@ -1013,6 +1019,7 @@
       hover: p => { const h = hitNet(p); cvNet.el.style.cursor = h ? 'pointer' : 'default'; insp.hover(h && !h.btn ? h : null); if (!insp.pinned) drawSoon(); },
       leave: () => { insp.hover(null); drawSoon(); }
     });
+    [cvNet, cvMap].forEach(c => PG.keys(c.el, { at: 'the network or the output map' }));
     cvNet.el.addEventListener('keydown', e => {
       const sizes = TR.net.sizes, s = insp.pinned && insp.pinned.kind === 'neuron' ? insp.pinned : null;
       let l = s ? s.l : sizes.length - 1, j = s ? s.j : 0;
