@@ -215,7 +215,7 @@ button.go { background: var(--maroon); border-color: var(--maroon); color: #fff;
   addEventListener('keydown', e => {
     const k = e.key, on = e.target.closest ? e.target.closest('button') : null, z = (e.metaKey || e.ctrlKey) && /^[zy]$/i.test(k);
     if ((e.metaKey || e.ctrlKey || e.altKey) && !z) return;
-    if (k === 'Tab' || k === 'Shift' || (on && (k === ' ' || k === 'Enter')) || /^Arrow(Up|Down)$/.test(k)) return;   // those press the button that has the focus, or scroll the notes
+    if (k === 'Tab' || /^(Shift|Control|Alt|Meta|F\d+)$/.test(k) || (on && (k === ' ' || k === 'Enter')) || /^Arrow(Up|Down)$/.test(k)) return;   // those press the button that has the focus, or scroll the notes
     e.preventDefault(); key({ key: k, code: e.code, shiftKey: e.shiftKey, metaKey: e.metaKey, ctrlKey: e.ctrlKey });
   });
   addEventListener('storage', e => { if (e.key === 'entc689-theme') { if (e.newValue) root.dataset.theme = e.newValue; else delete root.dataset.theme; } });

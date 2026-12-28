@@ -1017,8 +1017,10 @@
     const sw = Math.max(280, Math.min(innerWidth - side - m, (innerHeight - m - pill) * 16 / 9));
     root.style.setProperty('--sw', sw + 'px');
     if (!PRES && mate) tell();   // how wide the class sees the slide: the pen in the presenter window is as thick in proportion
-    if (PRES) Ink.configure({ zoom: inkZoom = Math.min(1, sw / (parseFloat(root.style.getPropertyValue('--class-sw')) || 1264)) });
+    penZoom();
   }
+  // In the presenter window a line and the spotlight are as large, for the slide, as they are for the class
+  function penZoom() { if (PRES) Ink.configure({ zoom: inkZoom = (parseFloat(root.style.getPropertyValue('--sw')) || 1264) / (parseFloat(root.style.getPropertyValue('--class-sw')) || 1264) }); }
   const frags = u => [...u.querySelectorAll('.f')];
   // A worked example is open or closed (.closed), in the notes and on the slides alike. A closed solution keeps its room on
   // a slide, so opening it moves nothing: not the text size, not the pen marks.
@@ -1232,7 +1234,7 @@
     if (d.off) return;
     if (!PRES && (view !== 'lecture' || !slides)) { post({ off: 1, state: 1 }); return; }
     quiet = 0; want = d; wantT = performance.now();
-    if (PRES && d.sw) root.style.setProperty('--class-sw', d.sw);
+    if (PRES && d.sw) { root.style.setProperty('--class-sw', d.sw); penZoom(); }
     if (lecN !== d.pid || !slides) location.hash = d.hash; else followNow();
   }
   function followNow() {
