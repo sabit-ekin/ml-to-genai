@@ -71,6 +71,7 @@
   --good: #2e7d32;
   --warn: #b45309;
   --warn-soft: #fdf1e3;
+  --timer-done: #5b5f66;   /* the class timer when the time is up: gray with white text in both themes */
   --note-soft: #eef0f1;
   --c-low: #ffffff;
   --c-high: #d2a9a9;
@@ -1695,7 +1696,7 @@ mjx-container [class*="sym-"]:hover { fill: var(--maroon-ink); }
 .timer { position: fixed; top: calc(70px + env(safe-area-inset-top, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); z-index: 66; box-sizing: border-box; width: max-content; display: flex; align-items: center; gap: .3em; background: var(--maroon); color: var(--on-maroon); font: 600 28px/1.15 var(--mono); padding: .2em .35em .25em .6em; border-radius: .3em; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; white-space: nowrap; box-shadow: 0 10px 30px -12px rgba(0,0,0,.5); font-variant-numeric: tabular-nums; }
 .timer.moving { cursor: grabbing; }
 html:has(#toolsMenu:not([hidden])) .timer { z-index: 20; }   /* below the open Tools menu, where a new time is set */
-.timer.done { background: var(--warn); color: var(--surface); }
+.timer.done { background: var(--timer-done); color: #ffffff; }
 .tm-t { display: grid; justify-items: center; }
 .tm-t b { font-weight: 600; min-width: 5ch; text-align: center; }
 .tm-t span { font: 600 .5em/1.3 var(--ui); }
