@@ -441,6 +441,18 @@
     const drop = () => { if (dragI >= 0) { dragI = -1; draw(); } };
     cv.addEventListener('pointerup', drop);
     cv.addEventListener('pointercancel', drop);
+    let cur = 0;
+    root.GD.keys(cv, {
+      text: 'Arrows move the ringed point (Shift: bigger steps), N picks the next one.',
+      at: () => m && [m.X(xs[cur]), m.Y(ys[cur])],
+      to(x, y) {
+        xs[cur] = clamp(m.ix(x), BOX[0] + 0.05, BOX[1] - 0.05);
+        ys[cur] = clamp(m.iy(y), BOX[2] + 0.1, BOX[3] - 0.1);
+        draw();
+      },
+      next(d) { cur = (cur + d + xs.length) % xs.length; },
+      say: () => `Point ${cur + 1} of ${xs.length} at x ${xs[cur].toFixed(1)}, y ${ys[cur].toFixed(1)}. ${ui.status.textContent}`
+    });
     const ro = watch(el, draw);
     draw();
     return { redraw: draw, onSlide: draw, destroy() { dead = true; ro.disconnect(); } };
@@ -788,6 +800,13 @@
     cv.addEventListener('pointermove', e => { if (S.mode === 'query' && (down || e.pointerType === 'mouse') && !inking()) act(e); });
     cv.addEventListener('pointerup', () => { down = false; });
     cv.addEventListener('pointercancel', () => { down = false; });
+    root.GD.keys(cv, {
+      text: 'Arrows move the query ✕ (Shift: bigger steps). Enter adds a point there once “adds an A” or “adds a B” is on.',
+      at: () => m && [m.X(S.q[0]), m.Y(S.q[1])],
+      to(x, y) { const q = m.inv(x, y); S.q = [clamp(q[0], m.box[0], m.box[1]), clamp(q[1], m.box[2], m.box[3])]; draw(); },
+      act() { if (S.mode !== 'query' && pts.length < MAXPTS) { pts.push({ x: S.q[0], y: S.q[1], c: S.mode === 'add1' ? 1 : 0 }); change(); } },
+      say: () => ui.status.textContent
+    });
     const ro = watch(el, draw);
     draw();
     return { redraw: draw, onSlide: draw, destroy() { dead = true; ro.disconnect(); } };

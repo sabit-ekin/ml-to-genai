@@ -142,7 +142,7 @@
     <tr><td>Previous word only (best bigram)</td><td>0.727</td><td>2.07</td></tr>
     <tr><td>The language itself</td><td>0.529</td><td>1.70</td></tr>
   </table></div>
-  <p class="notes-only"><dfn>Perplexity</dfn> \(\class{sym-PPL}{\mathrm{PPL}}\) turns the loss back into a count: a model with perplexity \(k\) is as uncertain, on average, as one choosing uniformly among \(k\) tokens. The deck writes it with base-2 logarithms; the value is the same, since \(2^{\text{bits}} = e^{\text{nats}}\). The table shows the floor that no model can beat: the entropy of the language, 0.529 nats per token. Most tokens of the toy language are forced, so even the true language has perplexity below 2. Real text is far less predictable, and its entropy is unknown; published perplexities are only comparable when the tokenizer and the test text are the same.</p>
+  <p class="notes-only"><dfn>Perplexity</dfn> \(\class{sym-PPL}{\mathrm{PPL}}\) turns the loss back into a count: a model with perplexity \(k\) is as uncertain, on average, as one choosing uniformly among \(k\) tokens. Computed with base-2 logarithms the value is the same, since \(2^{\text{bits}} = e^{\text{nats}}\). The table shows the floor that no model can beat: the entropy of the language, 0.529 nats per token. Most tokens of the toy language are forced, so even the true language has perplexity below 2. Real text is far less predictable, and its entropy is unknown; published perplexities are only comparable when the tokenizer and the test text are the same.</p>
   <div class="speaker">Ask: can any model get below 1.70 on this language? No: that is the language's own uncertainty.</div>
 </section>
 
@@ -154,6 +154,7 @@
     <ul><li>0</li><li>about 1</li><li>\(\ln 16 \approx 2.77\)</li><li>16</li></ul>
   </div>
   <p class="notes-only">Then train it on the next slide and watch where the loss goes, and where it stops.</p>
+  <div class="speaker">Ask what probability each word gets when all 16 scores are equal: 1/16. If someone says 0 because nothing has been learned yet, turn it around: a loss of 0 would mean the model is always sure and always right.</div>
 </section>
 
 <section class="unit" data-id="c11-s07-train" data-title="Simulation: train a tiny language model">
@@ -223,7 +224,7 @@
   <p class="f">Three dials, three straight lines on log-log axes: more parameters, more data or more compute each lower the loss as a power law.</p>
   <p class="notes-only">Kaplan et al. (2020) trained many language models of different sizes and found that, when nothing else limits it, the test loss follows a power law in each of three quantities: \(L(N) = (N_c/N)^{0.076}\) with \(N_c = 8.8 \cdot 10^{13}\) parameters (not counting embeddings), \(L(D) = (D_c/D)^{0.095}\) with \(D_c = 5.4 \cdot 10^{13}\) tokens, and \(L(C) = (C_c/C)^{0.050}\) with \(C_c = 3.1 \cdot 10^{8}\) PF-days. A PF-day is \(10^{15}\) floating-point operations per second for one day, \(10^{15} \times 86{,}400 = 8.64 \cdot 10^{19}\) operations. Each law holds when the other two quantities are not the bottleneck: the data law for a model large enough, the compute law for the best model size at each budget.</p>
   <p class="notes-only">The exponents are small. Ten times more parameters multiplies the loss by \(10^{-0.076} = 0.839\), ten times more data by \(10^{-0.095} = 0.804\), ten times more compute by \(10^{-0.050} = 0.891\). But the lines are straight over many orders of magnitude, so a few small, cheap runs predict the loss of a run a thousand times larger. That predictability, more than any single result, is why companies were willing to spend so much on training. The next two units ask the practical question these laws raise: with a fixed compute budget, how should you split it between parameters and data?</p>
-  <div class="speaker">The three dials of the deck: parameters, data, compute. Alpha is about 0.05 to 0.1: these three exponents are 0.076, 0.095 and 0.050.</div>
+  <div class="speaker">Three dials, one panel each: parameters, data, compute. Alpha is about 0.05 to 0.1: these three exponents are 0.076, 0.095 and 0.050.</div>
 </section>
 
 <section class="unit" data-id="c11-s07-scalesim" data-title="Simulation: spend a compute budget">
@@ -265,7 +266,7 @@
   <p class="f">A router sends each token to a few experts. Compute follows the active parameters, not the total.</p>
   <p class="notes-only">In a <dfn>mixture of experts</dfn> (MoE), the feed-forward network of a block (11.5) is replaced by several feed-forward networks, the experts, and a small router that picks a few of them for each token. Mixtral 8x7B has eight experts per block and uses two for each token: 47 billion parameters in all, 13 billion active per token (Jiang et al., 2024). DeepSeek-V3 goes much further: 671 billion parameters, of which 37 billion, 5.5 %, are active for each token (DeepSeek-AI, 2024). Its training compute follows the active parameters: \(6 \cdot 37 \cdot 10^9 \cdot 14.8 \cdot 10^{12} = 3.29 \cdot 10^{24}\) FLOPs, 18 times less than a dense model of 671 billion parameters would need on the same tokens. The price is memory, since all experts must be stored, and the engineering needed to keep the experts evenly loaded.</p>
   <p class="notes-only">Section 11.13 builds a mixture-of-experts layer step by step, with the router, the load-balancing problem and the arithmetic of total and active parameters.</p>
-  <div class="speaker">The deck's DeepSeek table: 671B total, 37B activated. Ask which number decides the cost per token.</div>
+  <div class="speaker">Point at the six experts without an arrow: they do no work for this token. Then give a real model, DeepSeek-V3: 671 billion parameters stored, 37 billion active per token. Ask which number decides the cost per token, and which one the memory.</div>
 </section>
 
 <section class="unit" data-id="c11-s07-recipe" data-title="Training in practice">
@@ -307,6 +308,7 @@
     <a href="https://epoch.ai/" data-logo="epochai"><b>Epoch AI</b><span>data on the size and compute of AI models</span></a>
   </div>
   <p class="notes-only">Karpathy's video builds and pretrains a character-level GPT on a small text in about two hours of code; nanoGPT is the cleaned-up version that can reproduce GPT-2 small on a single machine with several GPUs. The FineWeb dataset card lets you browse real pretraining text. Epoch AI collects the parameters, data and compute of published models, the numbers behind the scaling plots of this section.</p>
+  <div class="speaker">If there is time, open the FineWeb page and read two or three documents aloud: this is what a model is trained on. Send the programmers to nanoGPT and everyone else to the video.</div>
 </section>
 
 <section class="unit" data-id="c11-s07-check" data-title="Check your understanding">
@@ -565,7 +567,7 @@ plt.tight_layout(); plt.show()
 <section class="unit py" data-id="c11-s07-hf" data-title="Perplexity of GPT-2">
   <h3 class="sub">The loss and perplexity of a real model</h3>
   <p>GPT-2 scores a sentence: one loss per token, their mean, and the perplexity. It needs the transformers and torch packages, so run it in Colab or on your own machine.</p>
-  <div class="cell" data-cell="c11-s07-gpt2ppl" data-static data-note="Needs the transformers and torch packages and downloads GPT-2 small (about 500 MB) the first time. Copy it into Colab or your own Python."><script type="text/x-python">
+  <div class="cell" data-cell="c11-s07-gpt2ppl" data-static data-note="Needs the transformers and torch packages and downloads GPT-2 small (about 500 MB) the first time. Copy it into Colab or your own Python. Tested with transformers 5.27.1 (on a tiny stand-in model), December 2026."><script type="text/x-python">
 import torch
 from transformers import AutoTokenizer, AutoModelForCausalLM
 

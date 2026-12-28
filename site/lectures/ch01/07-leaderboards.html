@@ -242,7 +242,7 @@ answer = 1240 + 32 * (0 - e_a)
       <ol class="r"><li>A higher score is always the more precise measurement</li><li>LiveBench is decided by human votes, which are harder to fool</li><li>Old public questions may have leaked into training data; LiveBench keeps adding new ones</li><li>Every benchmark is saturated as soon as it is published</li></ol>
       <div class="why">Questions that were on the web when the model was trained may have ended up in its training data, so part of the 92% can be memory (test-set contamination). LiveBench refreshes its questions to limit that. It is still a benchmark with automatic scoring, not a vote, and benchmarks do tell you something: only the old one has this blind spot.</div>
     </div>
-    <div class="pq" data-type="order">
+    <div class="pq" data-type="order" data-also="1 3 2 4 5">
       <p>You need a model for your project. Put the steps in order. One step does not belong.</p>
       <ol>
         <li>Write down what the model has to do</li>

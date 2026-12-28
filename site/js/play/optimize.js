@@ -96,8 +96,23 @@
 
     /* ---------- scenarios ---------- */
     const curS = () => (st.scn ? A.scenario(st.scn) : null), scnOn = () => !!st.scn && st.mx === 'classic';
-    // the color of an optimizer: its own, or in a scenario the color of the version shown
-    const colOf = k => (st.scn && st.sv >= 0 && st.on.has(k) ? PG.SCN_COL[st.sv] : COLOR[k]);
+    // the color of an optimizer: its own, or in a scenario the color of the version shown. After a change by hand (sv −1) the
+    // versions stay in the chart, so an optimizer whose own color a version has gets one that is free
+    const SPARE = ['teal', 'gold', 'rose', 'slate'];
+    const colOf = k => {
+      if (!st.scn || !st.on.has(k)) return COLOR[k];
+      if (st.sv >= 0) return PG.SCN_COL[st.sv];
+      const used = PG.SCN_COL.slice(0, curS().variants.length), on = KEYS.filter(q => st.on.has(q)), own = on.filter(q => !used.includes(COLOR[q])).map(q => COLOR[q]);
+      if (!used.includes(COLOR[k])) return COLOR[k];
+      return SPARE.filter(c => !own.includes(c))[on.filter(q => used.includes(COLOR[q])).indexOf(k)] || COLOR[k];
+    };
+    // the dot beside an optimizer in the list: the color its curve has. In a scenario one that is switched off gets the color of the
+    // version that uses it, and a gray dot if no version does
+    const dotOf = k => {
+      if (!st.scn || st.on.has(k)) return `var(--p-${colOf(k)})`;
+      const S0 = curS(), i = S0.variants.findIndex(v => (v.set.on || S0.set.on || '').split(',').includes(k));
+      return i < 0 ? 'var(--line)' : `var(--p-${PG.SCN_COL[i]})`;
+    };
     const scBar = PG.scenarios(body, {
       list: A.SCENARIOS, state: () => ({ key: st.scn, v: st.sv }), pick: applyScen, leave: () => { leaveScen(); rebuild(); },
       free: ['Every setting is yours: race several optimizers at once. Or pick a scenario: it sets up one idea, with three or four versions to compare.', 'Changing a setting later never breaks anything: click the scenario again to get it back.']
@@ -172,7 +187,7 @@
       const C = PG.col();
       KEYS.forEach(k => {
         const row = PG.el(optBox, 'div', 'op-opt');
-        const chk = PG.ui.check(row, { label: `<span class="op-sw" style="--c:var(--p-${colOf(k)})" data-k="${k}"></span> ${A.OPT[k].name}`, value: st.on.has(k), onChange: v => { v ? st.on.add(k) : st.on.delete(k); lrS.el.hidden = !v; rebuild(); } });
+        const chk = PG.ui.check(row, { label: `<span class="op-sw" style="--c:${dotOf(k)}" data-k="${k}"></span> ${A.OPT[k].name}`, value: st.on.has(k), onChange: v => { v ? st.on.add(k) : st.on.delete(k); lrS.el.hidden = !v; rebuild(); } });
         const def = S.lrs[k];
         const lrS = PG.ui.slider(row, { label: 'learning rate η', min: -40, max: 40, step: 1, value: st.lr[k] || def, map: v => +(def * Math.pow(10, v / 20)).toPrecision(2), unmap: v => Math.round(20 * Math.log10(v / def)), fmt: v => String(v), onInput: v => { st.lr[k] = v; rebuild(); } });
         lrS.el.hidden = !st.on.has(k);
@@ -228,7 +243,7 @@
         const v = A.matchVersion(curS(), o, st.sv);
         if (v == null) leaveScen(); else { st.sv = v; o.sn = st.scn; if (v >= 0) o.sv = curS().variants[v].key; if (curS().fresh && st.sd !== 7) o.sd = st.sd; }
       }
-      scBar.paint(); optBox.querySelectorAll('.op-sw').forEach(e => e.style.setProperty('--c', `var(--p-${colOf(e.dataset.k)})`));
+      scBar.paint(); optBox.querySelectorAll('.op-sw').forEach(e => e.style.setProperty('--c', dotOf(e.dataset.k)));
       api.save(o);
     }
     const at = (k, t) => { const p = paths[k]; return p ? p[Math.min(t, p.length - 1)] : null; };
@@ -713,6 +728,7 @@
       leave: () => { insp.hover(null); if (!insp.pinned) draw(); }
     });
     PG.pointer(chart.el, { click: p => { if (!chartGeom || hidden()) return; const t = Math.round((p.x - chartGeom.pad.l) / (chartGeom.w - chartGeom.pad.l - chartGeom.pad.r) * st.N); run.stop(); stopStory(); st.rev = -1; st.t = M.clamp(t, focus() ? 1 : 0, st.N); scrub.set(st.t, true); draw(); insp.refresh(); } });
+    PG.keys(map.el, { at: 'the map', does: 'Enter picks a path and the left and right arrow keys step along it', quiet: true });
     map.el.addEventListener('keydown', e => {
       if (hidden()) return;
       if (focus()) { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); stepK(e.key === 'ArrowRight' ? 1 : -1); } return; }

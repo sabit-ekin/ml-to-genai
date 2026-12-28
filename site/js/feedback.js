@@ -287,7 +287,7 @@
     });
   }
   function noteHTML() {
-    if (S.mode === 'local') return 'Saved in this browser only. Questions reach the instructor once the course site is connected to a shared service (see the authoring guide).';
+    if (S.mode === 'local') return 'Saved in this browser only. This copy of the site does not send questions to anyone.';
     if (S.error) return 'Comments could not be loaded right now.';
     if (S.slow && !S.loaded) return 'Still connecting to the comment store…';
     if (!S.canWrite) return 'You can read questions here. To post, ask the instructor for Contributor access to this page.';
@@ -313,7 +313,7 @@
       const b = document.createElement('button');
       b.className = 'fb-btn notes-only'; b.type = 'button';
       b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z"/></svg><span class="fb-n"></span><span class="fb-l">Ask or comment</span>';
-      b.setAttribute('aria-label', 'Questions and comments on ' + (u.dataset.title || 'this section'));
+      b.setAttribute('aria-label', 'Ask or comment: ' + (u.dataset.title || 'this section'));
       b.onclick = () => open(u);
       u.appendChild(b);
     });
@@ -332,7 +332,7 @@
     }
     b._ctx = Object.assign({ lec: 0, page: true }, ctx);
     b.dataset.fbId = ctx.id;
-    b.setAttribute('aria-label', 'Questions and comments on ' + ctx.title);
+    b.setAttribute('aria-label', 'Ask or comment: ' + ctx.title);
     updateCounts();
   }
   function updateCounts() {

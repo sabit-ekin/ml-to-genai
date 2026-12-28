@@ -999,7 +999,7 @@ def recall_at_k(found, truth):
 <section class="unit py" data-id="c13-s03-py-libs" data-title="In Python: real embeddings, Faiss and Chroma">
   <h3 class="sub">In Python: real embeddings, Faiss and Chroma</h3>
   <p class="notes-only">The same steps with real libraries. The first listing embeds sentences with all-MiniLM-L6-v2 from the sentence-transformers library (384 numbers per sentence, normalized) and searches them with three Faiss indexes. With normalized vectors, the inner-product index ranks by cosine, and the IVF and HNSW indexes, which use Euclidean distance by default, give the same ranking. The second listing does the same with Chroma, which embeds the text for you and filters on metadata. Neither runs in the browser.</p>
-  <div class="cell" data-cell="c13-s03-faiss" data-static data-note="Needs faiss-cpu and sentence-transformers (pip install faiss-cpu sentence-transformers). Downloads the embedding model on first use. Does not run in the browser."><script type="text/x-python">
+  <div class="cell" data-cell="c13-s03-faiss" data-static data-note="Needs faiss-cpu and sentence-transformers (pip install faiss-cpu sentence-transformers). Downloads the embedding model on first use. Does not run in the browser. Tested with faiss-cpu 1.16.1 and sentence-transformers 6.3.0, December 2026."><script type="text/x-python">
 import numpy as np
 import faiss
 from sentence_transformers import SentenceTransformer
@@ -1028,16 +1028,16 @@ hnsw = faiss.IndexHNSWFlat(d, 32)           # HNSW with 32 links per point
 hnsw.hnsw.efSearch = 64                     # candidate list at search time: more = higher recall
 # hnsw.add(X_big); hnsw.search(q, 10)
 </script></div>
-  <div class="cell" data-cell="c13-s03-chroma" data-static data-note="Needs chromadb (pip install chromadb), which downloads a default embedding model on first use. Does not run in the browser."><script type="text/x-python">
+  <div class="cell" data-cell="c13-s03-chroma" data-static data-note="Needs pip install chromadb &quot;tokenizers&lt;1&quot; (chromadb 1.5.9 fails with tokenizers 1.0). Downloads a default embedding model on first use. Does not run in the browser. Tested with chromadb 1.5.9 and tokenizers 0.23.3, December 2026."><script type="text/x-python">
 import chromadb
 
 client = chromadb.Client()                                  # in memory, inside this Python process
-col = client.create_collection(name="handbook")
-col.add(ids=["r1", "h1", "s1"],
-        documents=["Refunds are issued within 30 days of purchase.",
-                   "Our office is closed on public holidays.",
-                   "To return an item, print the shipping label."],
-        metadatas=[{"section": "billing"}, {"section": "general"}, {"section": "shipping"}])
+col = client.get_or_create_collection(name="policies")      # so this cell can run twice
+col.upsert(ids=["r1", "h1", "s1"],                          # upsert: add new ids, replace existing ones
+           documents=["Refunds are issued within 30 days of purchase.",
+                      "Our office is closed on public holidays.",
+                      "To return an item, print the shipping label."],
+           metadatas=[{"section": "billing"}, {"section": "general"}, {"section": "shipping"}])
 
 res = col.query(query_texts=["How do I get my money back?"], n_results=2)
 print(res["documents"])

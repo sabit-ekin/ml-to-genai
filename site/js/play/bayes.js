@@ -651,7 +651,7 @@
       params();
       L.stage.className = 'pg-stage by-gp';
       const main = PG.canvas(L.stage, { label: 'Gaussian process: observations, posterior mean, 95% band and sampled functions', cls: 'by-main', drag: true });
-      const hm = PG.canvas(L.stage, { label: 'Covariance heat map: k(x, x′) or the posterior covariance on a grid. Arrow keys move between cells.', cls: 'by-small' });
+      const hm = PG.canvas(L.stage, { label: 'Covariance heat map: k(x, x′) or the posterior covariance on a grid', cls: 'by-small' });
       const lm = PG.canvas(L.stage, { label: 'Log marginal likelihood over two hyperparameters, with the path of the fit', cls: 'by-small' });
       function makeZ() { const r = M.rng(1000 + s.zseed); Z = Array.from({ length: 5 }, () => GRID.map(() => r.normal())); }
       function load() { hand = false; const D = A.gpData(s.preset, st.seed); X = D.X; Y = D.y; ver++; stopFit(); trail = []; insp.pin(null); refit(true); }
@@ -803,6 +803,7 @@
       const cellAt = p => { const g = hm.geo; if (!g) return null; const i = Math.floor((p.y - g.oy) / g.cs), j = Math.floor((p.x - g.ox) / g.cs); return i >= 0 && j >= 0 && i < g.n && j < g.n ? { kind: 'cell', id: i + ',' + j, i, j } : null; };
       listen(hm, { hover: p => { insp.hover(cellAt(p)); if (!insp.pinned) drawSoon(); }, click: p => { const c = cellAt(p); if (c) { insp.toggle(c); draw(); } }, leave: () => { insp.hover(null); drawSoon(); } });
       // keyboard: the arrow keys move the pinned cell (Enter pins the middle one)
+      PG.keys(hm.el, { at: 'the table of covariances', quiet: true });
       hm.el.addEventListener('keydown', e => {
         const g = hm.geo; if (!g) return;
         const d = { ArrowLeft: [0, -1], ArrowRight: [0, 1], ArrowUp: [-1, 0], ArrowDown: [1, 0] }[e.key];

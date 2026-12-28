@@ -206,7 +206,8 @@
       </div>`;
     const $ = s => el.querySelector(s), svg = $('svg'), say = $('.say');
     let t = R * DT, raf = 0, t0 = 0, seen = null;
-    const BOX = [[8, 'slate', 'Embedding', 'lookup', 104], [128, 'blue', 'Decoder', 'layers × N', 110], [254, 'purple', 'Linear', 'layer', 82]];
+    // the first box starts at 22: the way back to the text runs up on its left, at x = 8
+    const BOX = [[22, 'slate', 'Embedding', 'lookup', 90], [128, 'blue', 'Decoder', 'layers × N', 110], [254, 'purple', 'Linear', 'layer', 82]];
     const ease = x => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
     const seg = (f, a, b) => ease((f - a) / (b - a));
     function chipW(w) { return 7.4 * w.length + 14; }
@@ -226,7 +227,7 @@
       });
       if (done) P.push(`<g style="${pal('rose')}"><rect class="ps" x="${x}" y="12" width="${chipW(END) + 10}" height="24" rx="6" style="stroke-width:1.6;stroke-dasharray:4 3"/><text class="pt" x="${x + (chipW(END) + 10) / 2}" y="28.5" text-anchor="middle">${END} stop</text></g>`);
       // pipeline boxes; the active one is drawn thicker while the pulse passes through it
-      const pulse = f >= 0.08 && f < 0.42 ? 8 + (340 - 8) * seg(f, 0.08, 0.42) : -1;
+      const pulse = f >= 0.08 && f < 0.42 ? 22 + (340 - 22) * seg(f, 0.08, 0.42) : -1;
       P.push(`<g style="${pal('slate')}"><path class="ps" d="M60,37 L60,70" style="stroke-width:1.8"/><path class="pd" d="M60,72 L56.5,64 L63.5,64 Z"/></g>`);
       BOX.forEach(([bx, c, a, b, bw]) => {
         const on = pulse >= bx && pulse <= bx + bw;
@@ -253,11 +254,11 @@
       P.push(`<g style="${pal(chk ? (isEnd ? 'rose' : 'green') : 'slate')}"><line class="ps" x1="681" y1="117" x2="681" y2="144" style="stroke-width:1.8"/><path class="pf" d="M681,148 L705,167 L681,186 L657,167 Z" style="stroke-width:${chk ? 2.4 : 1.2}"/><text class="pt" x="681" y="171" text-anchor="middle" style="font-size:10px">end?</text></g>`);
       P.push(`<g style="${pal(chk && isEnd ? 'rose' : 'slate')};opacity:${chk && isEnd ? 1 : 0.5}"><text class="pt" x="651" y="207" text-anchor="end" style="font-weight:700">yes: stop</text></g>`);
       const back = chk && !isEnd;
-      P.push(`<g style="${pal(back ? 'green' : 'slate')};opacity:${back ? 1 : 0.5}"><path class="ps" d="M681,187 L681,228 L24,228 L24,24 L36,24" style="stroke-width:${back ? 2.2 : 1.4}"/><path class="pd" d="M42,24 L34,20.5 L34,27.5 Z"/>` +
+      P.push(`<g style="${pal(back ? 'green' : 'slate')};opacity:${back ? 1 : 0.5}"><path class="ps" d="M681,187 L681,228 L8,228 L8,24 L36,24" style="stroke-width:${back ? 2.2 : 1.4}"/><path class="pd" d="M42,24 L34,20.5 L34,27.5 Z"/>` +
         `<text class="pt" x="360" y="244" text-anchor="middle" style="font-weight:700">no: append the word to the text and run the model again</text></g>`);
       if (back && f < 0.985) {
         // the picked word rides back along the path to the text
-        const pts = [[681, 187], [681, 228], [24, 228], [24, 24]], len = [41, 657, 204], tot = 902;
+        const pts = [[681, 187], [681, 228], [8, 228], [8, 24]], len = [41, 673, 204], tot = 918;
         let d = tot * seg(f, 0.86, 0.985), k = 0;
         while (k < 2 && d > len[k]) { d -= len[k]; k++; }
         const a = pts[k], b = pts[k + 1], u = Math.min(1, d / len[k]);

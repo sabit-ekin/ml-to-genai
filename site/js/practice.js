@@ -11,7 +11,8 @@
    </section>
 
    Types (data-type): choice (data-confidence for "how sure are you?"), twotier, tf, cloze, num, order, bug, sort,
-   critique, explain, estimate. The authoring rules are in CLAUDE.md; tools/check_lecture.py checks every item.
+   critique, explain, estimate. An order question with more than one right order lists the others in data-also
+   ("2 1 3 4 | 1 3 2 4", places in the written order). The authoring rules are in CLAUDE.md; tools/check_lecture.py checks every item.
    A card stack: one question at a time, every option explained, retries (full credit first try, half after),
    the detailed solution in a panel over the card, a summary, "retry the ones I missed", and a panel that builds a prompt for making new problems in the student's own chatbot.
    All cards share one grid cell, so the block keeps the height of its tallest card (no jump on Next).
@@ -52,7 +53,8 @@
       case 'tf': { it.truth = String(d.answer).toLowerCase() === 'true'; break; }
       case 'cloze': { const bank = takeEl(':scope > .bank'); it.extra = bank ? [...bank.children].map(x => x.innerHTML.trim()) : []; break; }
       case 'num': case 'estimate': it.ans = parseFloat(d.answer); it.tol = parseFloat(d.tol || '0'); it.unit = d.unit || ''; it.label = d.label || 'Answer'; it.min = parseFloat(d.min); it.max = parseFloat(d.max); it.log = q.hasAttribute('data-log'); break;
-      case 'order': { const ol = takeEl(':scope > ol'), tr = takeEl(':scope > ul.trap'); it.code = !!(ol && ol.classList.contains('code')); it.items = ol ? [...ol.children].map(li => li.innerHTML.replace(/^\n+|\s+$/g, '')) : []; it.traps = tr ? [...tr.children].map(li => { const why = whyOf(li); return { html: li.innerHTML.replace(/^\n+|\s+$/g, ''), why }; }) : []; break; }
+      // data-also="2 1 3 | …": other orders of the same pieces (numbered from 1) that are just as right
+      case 'order': { const ol = takeEl(':scope > ol'), tr = takeEl(':scope > ul.trap'); it.also = String(d.also || '').split('|').map(o => o.trim().split(/\s+/).filter(Boolean).map(x => +x - 1)).filter(o => o.length); it.code = !!(ol && ol.classList.contains('code')); it.items = ol ? [...ol.children].map(li => li.innerHTML.replace(/^\n+|\s+$/g, '')) : []; it.traps = tr ? [...tr.children].map(li => { const why = whyOf(li); return { html: li.innerHTML.replace(/^\n+|\s+$/g, ''), why }; }) : []; break; }
       case 'bug': { const ol = takeEl(':scope > ol'); it.lines = ol ? [...ol.children].map(li => ({ html: li.innerHTML.replace(/^\n+|\s+$/g, ''), hint: li.dataset.hint || '' })) : []; it.ans = +d.answer; break; }
       case 'sort': { const ul = takeEl(':scope > ul, :scope > ol'); it.bins = String(d.bins || '').split('|').map(s => s.trim()); it.cards = ul ? [...ul.children].map(li => { const why = whyOf(li); return { html: li.innerHTML.trim(), bin: +li.dataset.bin, why }; }) : []; break; }
       case 'critique': { it.ask = take(':scope > .ask'); const rep = takeEl(':scope > .reply'); it.sents = rep ? [...rep.querySelectorAll('.s')].map(s => { const why = whyOf(s); return { html: s.innerHTML.trim(), bad: s.classList.contains('bad'), why }; }) : []; break; }
@@ -72,9 +74,17 @@
   }
 
   /* ---------------- renderers: R[type](box, item, api) ----------------
-     api.done(score 0..1) once the item is finished; api.tried() after the first attempt (shows the solution button). */
+     api.done(score 0..1) once the item is finished (api.score(v) while a self-graded score still changes);
+     api.tried() after the first attempt (shows the solution button); api.miss() after a wrong try: from the second one
+     on, "Show the answer" is offered. api.kb() is true while the keyboard is in use: only then is focus moved.
+     A renderer's .pz-row (Check, Clear) is moved to the bar under the cards, where it is always in sight, so keep a
+     reference to its buttons and never look them up in the box later. */
   const R = {};
   const fb = (box, html) => { const f = box.querySelector('.pz-fb'); f.innerHTML = html; typeset(f); };
+  // the explanation of a right pick, without its own "Right." after the one just shown
+  const good = w => String(w || '').replace(/^\s*Right[.:]\s+/, '').replace(/^[a-z]/, c => c.toUpperCase());
+  const focusOn = el => { if (el) el.focus({ preventScroll: true }); return !!el; };
+  const MARK = ok => `<span class="pz-mk" aria-hidden="true">${ok ? '✓' : '✗'}</span><span class="sr-only">${ok ? 'right: ' : 'not right: '}</span>`;
   const FB = '<div class="pz-fb" aria-live="polite"></div>';
   const stem = it => (it.stem ? `<div class="pz-q">${it.stem}</div>` : '');
 
@@ -82,9 +92,9 @@
     const C = [['Guessing', 1, 0], ['Fairly sure', 2, -2], ['Certain', 3, -6]];
     let tries = 0, conf = -1;
     box.innerHTML = stem(it) + `<div class="pz-opts">${it.opts.map((o, k) => `<button type="button" class="pz-opt" data-k="${k}"><span class="pz-key">${LET[k]}</span><span>${o.html}</span></button>`).join('')}</div>`
-      + (it.conf ? `<div class="pz-sub">How sure are you? Choose before you answer.</div><div class="pz-conf">${C.map((c, k) => `<button type="button" class="pz-opt" data-cf="${k}"><b>${c[0]}</b><small>right +${c[1]} · wrong ${c[2] ? '−' + -c[2] : '0'}</small></button>`).join('')}</div>` : '') + FB;
+      + (it.conf ? `<div class="pz-sub">How sure are you? Choose before you answer.</div><div class="pz-conf">${C.map((c, k) => `<button type="button" class="pz-opt" data-cf="${k}" aria-pressed="false"><b>${c[0]}</b><small>right +${c[1]} · wrong ${c[2] ? '−' + -c[2] : '0'}</small></button>`).join('')}</div>` : '') + FB;
     const bs = [...box.querySelectorAll('.pz-opts > [data-k]')], cs = [...box.querySelectorAll('[data-cf]')];
-    cs.forEach(b => (b.onclick = () => { conf = +b.dataset.cf; cs.forEach(x => x.classList.toggle('sel', x === b)); }));
+    cs.forEach(b => (b.onclick = () => { conf = +b.dataset.cf; cs.forEach(x => { x.classList.toggle('sel', x === b); x.setAttribute('aria-pressed', String(x === b)); }); }));
     bs.forEach(b => (b.onclick = () => {
       if (it.conf && conf < 0 && !tries) { fb(box, 'First say how sure you are.'); return; }
       const k = +b.dataset.k, ok = k === it.ans; tries++; api.tried();
@@ -94,17 +104,18 @@
         const p = ok ? C[conf][1] : C[conf][2]; cs.forEach(x => (x.disabled = true));
         pts = `<b>${p > 0 ? '+' : ''}${p} point${Math.abs(p) === 1 ? '' : 's'}.</b> ` + (ok ? (conf === 0 ? 'You knew more than you thought. ' : '') : (conf === 2 ? 'Certain and wrong is the costly case: it points to a misconception worth fixing now. ' : ''));
       }
-      fb(box, (ok ? OK : NO) + pts + (it.opts[k].why || '') + (ok ? (it.why ? ' ' + it.why : '') : ' Try another option.'));
+      if (!ok && api.kb()) focusOn(bs.slice(k + 1).concat(bs).find(x => !x.disabled));
+      fb(box, (ok ? OK : NO) + pts + (ok ? good(it.opts[k].why) : it.opts[k].why || '') + (ok ? (it.why ? ' ' + it.why : '') : ' Try another option.'));
       if (ok) { bs.forEach(x => (x.disabled = true)); api.done(tries === 1 ? 1 : 0.5); }
     }));
   };
 
   R.twotier = (box, it, api) => {
-    const grp = (g, arr) => `<div class="pz-opts g-${g}">${arr.map((o, k) => `<button type="button" class="pz-opt" data-k="${k}"><span class="pz-key">${LET[k]}</span><span>${o}</span></button>`).join('')}</div>`;
+    const grp = (g, arr) => `<div class="pz-opts g-${g}" role="group" aria-label="${g === 'a' ? 'Your answer' : 'Your reason'}">${arr.map((o, k) => `<button type="button" class="pz-opt" data-k="${k}" aria-pressed="false"><span class="pz-key">${LET[k]}</span><span>${o}</span></button>`).join('')}</div>`;
     box.innerHTML = stem(it) + `<div class="pz-sub">1 · Your answer</div>${grp('a', it.a)}<div class="pz-sub">2 · Your reason</div>${grp('r', it.r)}<div class="pz-row"><button type="button" class="btn primary pz-go" disabled>Check</button></div>` + FB;
     const s = { a: -1, r: -1 }, go = box.querySelector('.pz-go'); let tries = 0;
     ['a', 'r'].forEach(g => box.querySelectorAll(`.g-${g} .pz-opt`).forEach(b => (b.onclick = () => {
-      s[g] = +b.dataset.k; box.querySelectorAll(`.g-${g} .pz-opt`).forEach(x => (x.className = 'pz-opt' + (+x.dataset.k === s[g] ? ' sel' : '')));
+      s[g] = +b.dataset.k; box.querySelectorAll(`.g-${g} .pz-opt`).forEach(x => { const on = +x.dataset.k === s[g]; x.className = 'pz-opt' + (on ? ' sel' : ''); x.setAttribute('aria-pressed', String(on)); });
       go.disabled = s.a < 0 || s.r < 0;
     })));
     go.onclick = () => {
@@ -112,7 +123,8 @@
       const A = s.a === it.ans[0], Rr = s.r === it.ans[1];
       ['a', 'r'].forEach((g, i) => box.querySelectorAll(`.g-${g} .pz-opt`).forEach(x => { if (+x.dataset.k === s[g]) x.className = 'pz-opt ' + (s[g] === it.ans[i] ? 'right' : 'wrong'); }));
       if (A && Rr) { box.querySelectorAll('.pz-opt').forEach(x => (x.disabled = true)); go.disabled = true; fb(box, OK + it.why); api.done(tries === 1 ? 1 : 0.5); return; }
-      fb(box, NO + (A ? '<b>Right answer, wrong reason.</b> Look again at the reason. ' : Rr ? 'Your reason is right, but it leads to a different answer. ' : '') + 'Change your picks and check again.');
+      api.miss();
+      fb(box, NO + (A ? '<b>Right answer, wrong reason.</b> Look again at the reason. ' : Rr ? 'Your reason is right, but it leads to a different answer. ' : 'Neither the answer nor the reason is right yet. ') + (it.hint ? it.hint + ' ' : '') + 'Change your picks and check again.');
     };
   };
 
@@ -129,7 +141,7 @@
       });
     })(holder);
     const bad = toks.find(t => t.bad);
-    box.innerHTML = `<div class="pz-sub">True or false?</div><div class="pz-stmt">${toks.map((t, i) => `<span class="pz-tok" data-i="${i}">${t.html}</span>`).join(' ')}</div>
+    box.innerHTML = `<div class="pz-sub">True or false?</div><div class="pz-stmt">${toks.map((t, i) => `<span class="pz-tok" data-i="${i}">${t.html}</span>`).join(' ').replace(/ (<span class="pz-tok" data-i="\d+">[.,;:!?)])/g, '$1')}</div>
       <div class="pz-tf"><button type="button" class="pz-opt" data-v="1">True</button><button type="button" class="pz-opt" data-v="0">False</button></div><div class="pz-fix" hidden></div>` + FB;
     const st = box.querySelector('.pz-stmt'), tf = [...box.querySelectorAll('[data-v]')], fx = box.querySelector('.pz-fix');
     let score = 1;
@@ -141,6 +153,7 @@
       fb(box, (ok ? OK : NO) + 'It is false. <b>Now click the word or phrase that makes it false.</b>');
       st.classList.add('pick');
       st.querySelectorAll('.pz-tok').forEach(t => { t.tabIndex = 0; t.setAttribute('role', 'button'); });
+      if (api.kb()) focusOn(st.querySelector('.pz-tok'));
     }));
     const pickTok = t => {
       if (!st.classList.contains('pick')) return;
@@ -150,6 +163,7 @@
       const choices = shuffle([bad.fix, ...bad.alts], bad.fix.length + 7);
       fx.hidden = false; fx.innerHTML = '<span class="pz-sub">Replace it with</span>' + choices.map(c => `<button type="button" class="pz-chip" data-f="${esc(c)}">${c}</button>`).join('');
       typeset(fx); fb(box, 'Found it. Which replacement makes the statement true?');
+      if (api.kb()) focusOn(fx.querySelector('.pz-chip'));
       fx.querySelectorAll('.pz-chip').forEach(c => (c.onclick = () => {
         if (c.dataset.f !== bad.fix) { c.classList.add('wrong'); score = Math.min(score, 0.5); fb(box, NO + 'With that, the statement is still false. Try another.'); return; }
         c.classList.add('right'); fx.querySelectorAll('.pz-chip').forEach(x => (x.disabled = true));
@@ -169,16 +183,24 @@
     box.innerHTML = `<div class="pz-q pz-cl">${holder.innerHTML}</div><div class="pz-sub">Tap a word to fill the next empty blank; tap a filled blank to empty it.</div>
       <div class="pz-bank">${bank.map((t, i) => `<button type="button" class="pz-chip" data-ci="${i}">${t}</button>`).join('')}</div><div class="pz-row"><button type="button" class="btn primary pz-go">Check</button></div>` + FB;
     const blanks = [...box.querySelectorAll('.pz-gap')], chips = [...box.querySelectorAll('.pz-bank .pz-chip')], fill = blanks.map(() => -1);
+    const go = box.querySelector('.pz-go');
     let first = true;
-    const paint = i => { const b = blanks[i]; b.innerHTML = fill[i] < 0 ? '&nbsp;' : bank[fill[i]]; b.classList.remove('right', 'wrong'); typeset(b); };
-    chips.forEach(c => (c.onclick = () => { const i = fill.indexOf(-1); if (i < 0) return; fill[i] = +c.dataset.ci; c.hidden = true; paint(i); }));
+    // the name of a blank holds the word in it and, after a check, whether it is right
+    const name = (i, st) => blanks[i].setAttribute('aria-label', `Blank ${i + 1}: ` + (fill[i] < 0 ? 'empty' : chips[fill[i]].dataset.t + (st || '')));
+    chips.forEach(c => (c.dataset.t = c.textContent));   // the word as text, before MathJax changes it
+    const paint = i => { const b = blanks[i]; b.innerHTML = fill[i] < 0 ? '&nbsp;' : bank[fill[i]]; b.classList.remove('right', 'wrong'); name(i); typeset(b); };
+    blanks.forEach((b, i) => name(i));
+    chips.forEach((c, n) => (c.onclick = () => {
+      const i = fill.indexOf(-1); if (i < 0) return; fill[i] = +c.dataset.ci; c.hidden = true; paint(i);
+      if (api.kb()) focusOn(fill.includes(-1) ? chips.slice(n + 1).concat(chips).find(x => !x.hidden) : go);
+    }));
     blanks.forEach((b, i) => (b.onclick = () => { if (fill[i] < 0 || b.classList.contains('right')) return; chips[fill[i]].hidden = false; fill[i] = -1; paint(i); }));
-    box.querySelector('.pz-go').onclick = () => {
+    go.onclick = () => {
       if (fill.includes(-1)) { fb(box, 'Fill every blank first.'); return; }
       api.tried(); let right = 0;
-      blanks.forEach((b, i) => { const ok = bank[fill[i]] === answers[i]; b.classList.add(ok ? 'right' : 'wrong'); right += ok; });
-      if (right === blanks.length) { fb(box, OK + it.why); box.querySelector('.pz-go').disabled = true; api.done(first ? 1 : 0.5); }
-      else fb(box, NO + `${right} of ${blanks.length} blanks are right. Tap an orange blank to empty it, then try again.`);
+      blanks.forEach((b, i) => { const ok = bank[fill[i]] === answers[i]; b.classList.add(ok ? 'right' : 'wrong'); name(i, ok ? ', right' : ', not right'); right += ok; });
+      if (right === blanks.length) { fb(box, OK + it.why); go.disabled = true; api.done(first ? 1 : 0.5); }
+      else { api.miss(); fb(box, NO + `${right} of ${blanks.length} blanks are right. ${it.hint ? it.hint + ' ' : ''}Tap a blank marked ✗ to empty it, then try again.`); }
       first = false;
     };
   };
@@ -199,19 +221,19 @@
 
   R.num = (box, it, api) => {
     const id = 'pzn' + (++uid); let tries = 0, done = false;
-    box.innerHTML = stem(it) + `<div class="pz-num"><label for="${id}">${it.label}</label><input id="${id}" inputmode="decimal" autocomplete="off" spellcheck="false"><span>${it.unit}</span><button type="button" class="btn primary pz-go">Check</button></div>` + FB;
-    const inp = box.querySelector('input');
+    box.innerHTML = stem(it) + `<div class="pz-num"><label for="${id}">${it.label}</label><input id="${id}" inputmode="decimal" autocomplete="off" spellcheck="false"><span>${it.unit}</span></div><div class="pz-row"><button type="button" class="btn primary pz-go">Check</button></div>` + FB;
+    const inp = box.querySelector('input'), go = box.querySelector('.pz-go');
     const check = () => {
       if (done) return;
       const v = parseNum(inp.value, it.unit);
       if (!isFinite(v)) { fb(box, 'Please enter a number, such as 0.25, -3, 1,200, 2e-3 or 3/4.'); inp.focus(); return; }
       tries++; api.tried();
       const ok = Math.abs(v - it.ans) <= it.tol + 1e-12;
-      if (ok) { done = true; inp.disabled = true; box.querySelector('.pz-go').disabled = true; }
+      if (ok) { done = true; inp.disabled = true; go.disabled = true; } else api.miss();
       fb(box, ok ? OK + (it.why || `The answer is ${fmtA(it)}${it.unit ? ' ' + it.unit : ''}.`) : NO + (it.hint || 'Check your working.') + (it.sol ? ' The detailed solution is below the card.' : ''));
       if (ok) api.done(tries === 1 ? 1 : 0.5);
     };
-    box.querySelector('.pz-go').onclick = check;
+    go.onclick = check;
     inp.addEventListener('keydown', e => { if (e.key === 'Enter') check(); });
   };
 
@@ -239,26 +261,31 @@
     let first = true;
     box.innerHTML = stem(it) + `<div class="pz-ord"><div><div class="pz-sub">Pieces · tap to add</div><div class="pz-lines pz-pool"></div></div><div><div class="pz-sub">Your answer · tap to remove</div><div class="pz-lines pz-ans"></div></div></div>
       <div class="pz-row"><button type="button" class="btn primary pz-go">Check</button><button type="button" class="btn pz-clr">Clear</button></div>` + FB;
-    const P = box.querySelector('.pz-pool'), A = box.querySelector('.pz-ans');
-    const line = (x, k, w) => `<button type="button" class="pz-ln${it.code ? ' code' : ''}" data-w="${w}" data-k="${k}">${it.code ? '' : `<span class="pz-n">${w === 'a' ? k + 1 : '•'}</span>`}<span>${x.html}</span></button>`;
+    const P = box.querySelector('.pz-pool'), A = box.querySelector('.pz-ans'), go = box.querySelector('.pz-go'), clr = box.querySelector('.pz-clr');
+    const line = (x, k, w, m) => `<button type="button" class="pz-ln${it.code ? ' code' : ''}${m == null ? '' : m ? ' right' : ' wrong'}" data-w="${w}" data-k="${k}">${m == null ? '' : MARK(m)}${it.code ? '' : `<span class="pz-n">${w === 'a' ? k + 1 : '•'}</span>`}<span>${x.html}</span></button>`;
+    // the order this answer comes closest to, among the accepted ones: the first pieces placed decide
+    const orders = [it.items.map((_, k) => k), ...it.also];
+    const marksOf = o => ans.map((x, k) => !x.trap && x.i === o[k]);
+    const count = m => m.filter(Boolean).length;
     function draw(marks) {
-      P.innerHTML = pool.map((x, k) => line(x, k, 'p')).join(''); A.innerHTML = ans.map((x, k) => line(x, k, 'a')).join('');
-      if (marks) [...A.children].forEach((b, k) => b.classList.add(marks[k] ? 'right' : 'wrong'));
-      P.querySelectorAll('button').forEach(b => (b.onclick = () => { ans.push(pool.splice(+b.dataset.k, 1)[0]); draw(); }));
-      A.querySelectorAll('button').forEach(b => (b.onclick = () => { pool.push(ans.splice(+b.dataset.k, 1)[0]); draw(); }));
+      P.innerHTML = pool.map((x, k) => line(x, k, 'p')).join(''); A.innerHTML = ans.map((x, k) => line(x, k, 'a', marks ? marks[k] : null)).join('');
+      // after a move the keyboard goes on with the piece that took the place of the moved one
+      const from = (list, k, other) => { if (api.kb()) focusOn(list.children[Math.min(k, list.children.length - 1)] || other.children[0] || go); };
+      P.querySelectorAll('button').forEach(b => (b.onclick = () => { const k = +b.dataset.k; ans.push(pool.splice(k, 1)[0]); draw(); if (ans.length >= it.items.length && api.kb()) focusOn(go); else from(P, k, A); }));
+      A.querySelectorAll('button').forEach(b => (b.onclick = () => { const k = +b.dataset.k; pool.push(ans.splice(k, 1)[0]); draw(); from(A, k, P); }));
       typeset(P); typeset(A);
     }
-    box.querySelector('.pz-go').onclick = () => {
+    go.onclick = () => {
       if (!ans.length) { fb(box, 'Tap the pieces in order first.'); return; }
       api.tried();
-      const marks = ans.map((x, k) => !x.trap && x.i === k), trap = ans.find(x => x.trap);
+      const marks = orders.map(marksOf).reduce((a, b) => (count(b) > count(a) ? b : a)), trap = ans.find(x => x.trap);
       const ok = ans.length === it.items.length && marks.every(Boolean);
       draw(marks);
-      if (ok) { [...box.querySelectorAll('.pz-ln')].forEach(b => (b.disabled = true)); box.querySelector('.pz-go').disabled = box.querySelector('.pz-clr').disabled = true; fb(box, OK + it.why); api.done(first ? 1 : 0.5); }
-      else fb(box, NO + (trap ? 'One piece does not belong: ' + trap.why : ans.length < it.items.length ? `You have ${ans.length} of ${it.items.length} pieces.` : 'Green pieces are in the right place; move the orange ones.'));
+      if (ok) { [...box.querySelectorAll('.pz-ln')].forEach(b => (b.disabled = true)); go.disabled = clr.disabled = true; fb(box, OK + it.why); api.done(first ? 1 : 0.5); }
+      else { api.miss(); fb(box, NO + (trap ? 'One piece does not belong: ' + trap.why : ans.length < it.items.length ? `You have ${ans.length} of ${it.items.length} pieces.` : 'Pieces marked ✓ are in the right place; move the ones marked ✗.')); }
       first = false;
     };
-    box.querySelector('.pz-clr').onclick = () => { while (ans.length) pool.push(ans.pop()); draw(); };
+    clr.onclick = () => { while (ans.length) pool.push(ans.pop()); draw(); };
     draw();
   };
 
@@ -280,27 +307,28 @@
     box.innerHTML = stem(it) + `<div class="pz-sub">Tap a card, then the box it belongs in. Tap a placed card to take it back.</div><div class="pz-bank"></div>
       <div class="pz-bins" style="--nb:${it.bins.length}">${it.bins.map((b, k) => `<div class="pz-bin ${PAL[k % PAL.length]}" role="button" tabindex="0" data-b="${k}"><b>${esc(b)}</b></div>`).join('')}</div>
       <div class="pz-row"><button type="button" class="btn primary pz-go">Check</button></div>` + FB;
-    const bank = box.querySelector('.pz-bank'), bins = [...box.querySelectorAll('.pz-bin')];
+    const bank = box.querySelector('.pz-bank'), bins = [...box.querySelectorAll('.pz-bin')], go = box.querySelector('.pz-go');
     function draw(check) {
       bank.innerHTML = ''; bins.forEach(b => b.querySelectorAll('.pz-chip').forEach(c => c.remove()));
       order.forEach(k => {
         const x = it.cards[k], c = document.createElement('button'); c.type = 'button';
         c.className = 'pz-chip' + (k === sel ? ' sel' : '') + (check && where[k] >= 0 ? (where[k] === x.bin ? ' right' : ' wrong') : '');
-        c.innerHTML = x.html; c.setAttribute('aria-pressed', String(k === sel));
-        c.onclick = e => { e.stopPropagation(); if (where[k] >= 0) { if (check && where[k] === x.bin) return; where[k] = -1; sel = -1; } else sel = sel === k ? -1 : k; draw(); };
+        c.dataset.c = k;
+        c.innerHTML = (check && where[k] >= 0 ? MARK(where[k] === x.bin) : '') + x.html; if (where[k] < 0) c.setAttribute('aria-pressed', String(k === sel));
+        c.onclick = e => { e.stopPropagation(); if (where[k] >= 0) { if (check && where[k] === x.bin) return; where[k] = -1; sel = -1; } else sel = sel === k ? -1 : k; draw(); if (api.kb()) focusOn(sel === k ? bins[0] : box.querySelector(`[data-c="${k}"]`)); };
         (where[k] < 0 ? bank : bins[where[k]]).appendChild(c);
       });
       typeset(box.querySelector('.pz-bins')); typeset(bank);
     }
-    const drop = k => { if (sel < 0) { fb(box, 'Tap a card first.'); return; } where[sel] = k; sel = -1; draw(); };
+    const drop = k => { if (sel < 0) { fb(box, 'Tap a card first.'); return; } where[sel] = k; sel = -1; draw(); if (api.kb()) focusOn(bank.querySelector('.pz-chip') || go); };
     bins.forEach((b, k) => { b.onclick = () => drop(k); b.onkeydown = e => { if (e.target === b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); drop(k); } }; });
-    box.querySelector('.pz-go').onclick = () => {
+    go.onclick = () => {
       if (where.includes(-1)) { fb(box, 'Place every card first.'); return; }
       api.tried();
       const wrong = it.cards.map((x, k) => k).filter(k => where[k] !== it.cards[k].bin);
       draw(true);
-      if (!wrong.length) { box.querySelector('.pz-go').disabled = true; fb(box, OK + it.why); api.done(first ? 1 : 0.5); }
-      else fb(box, NO + `${it.cards.length - wrong.length} of ${it.cards.length} placed correctly. ` + (it.cards[wrong[0]].why ? 'Hint: ' + it.cards[wrong[0]].why + ' ' : '') + 'Tap an orange card to take it back.');
+      if (!wrong.length) { go.disabled = true; fb(box, OK + it.why); api.done(first ? 1 : 0.5); }
+      else { api.miss(); fb(box, NO + `${it.cards.length - wrong.length} of ${it.cards.length} placed correctly. ` + (it.cards[wrong[0]].why ? 'Hint: ' + it.cards[wrong[0]].why + ' ' : '') + 'Tap a card marked ✗ to take it back.'); }
       first = false;
     };
     draw();
@@ -329,7 +357,7 @@
     const id = 'pzx' + (++uid), sk = 'practice-text:' + key;
     let saved = ''; try { saved = localStorage.getItem(sk) || ''; } catch (e) { /* storage off */ }
     box.innerHTML = `<label class="pz-q" for="${id}">${it.stem}</label><textarea id="${id}" class="pz-ta" placeholder="Write it in your own words first.">${esc(saved)}</textarea>
-      <div class="pz-row"><button type="button" class="btn primary pz-go">Compare with a model answer</button><small class="pz-note">Saved in this browser only.</small></div>
+      <div class="pz-row"><button type="button" class="btn primary pz-go">Compare with a model answer</button></div><small class="pz-note">Saved in this browser only.</small>
       <div class="pz-cmp" hidden><div class="pz-model"><b>Model answer.</b> ${it.model}</div><div class="pz-sub">Tick the ideas your answer contains</div>${it.ideas.map((t, k) => `<label class="pz-chk"><input type="checkbox" data-k="${k}"><span>${t}</span></label>`).join('')}</div>` + FB;
     const ta = box.querySelector('textarea'), cmp = box.querySelector('.pz-cmp');
     ta.oninput = () => { try { localStorage.setItem(sk, ta.value); } catch (e) { /* storage off */ } };
@@ -337,7 +365,7 @@
       if (ta.value.trim().length < 15) { ta.focus(); fb(box, 'Write at least a sentence before you look: that is where the learning happens.'); return; }
       api.tried(); cmp.hidden = false; typeset(cmp);
       const boxes = [...cmp.querySelectorAll('input')];
-      const upd = () => { const n = boxes.filter(b => b.checked).length; fb(box, `You covered <b>${n} of ${boxes.length}</b> key ideas.` + (n === boxes.length ? ' Complete.' : ' Add what is missing to your answer.')); if (n === boxes.length) api.done(1); };
+      const upd = () => { const n = boxes.filter(b => b.checked).length; fb(box, `You covered <b>${n} of ${boxes.length}</b> key ideas.` + (n === boxes.length ? ' Complete.' : ' Add what is missing to your answer.')); api.score(n / boxes.length); };   // the share of the ideas covered is the score
       boxes.forEach(b => (b.onchange = upd)); upd();
     };
   };
@@ -374,26 +402,36 @@
     }).join('') + '</ol>';
   }
 
-  /* ---------------- the card stack ---------------- */
+  /* ---------------- the card stack ----------------
+     opt.saved: { item number: score } from an earlier visit, shown on the dots; opt.onScore(item number, score) and
+     opt.onReset() let the page keep them (js/app.js: Progress, off when the reader's progress is off). */
+  let kbUsed = false;   // the last thing the reader used was the keyboard, not the pointer
+  document.addEventListener('keydown', () => { kbUsed = true; }, true);
+  document.addEventListener('pointerdown', () => { kbUsed = false; }, true);
+  const MISSES = 2, SHOWS = /^(twotier|cloze|order|sort|num)$/;   // after two misses these offer to show the answer
+  const said = s => (s === 1 ? 'right on the first try' : s > 0 ? 'partly right, or right after a retry' : 'missed');
   function build(el, items, opt) {
     opt = opt || {};
+    const no = n => (items[n].n == null ? n : items[n].n);   // an item keeps its number when some are left out
+    const kept = Object.assign({}, opt.saved);
     el.classList.add('practice');
     const live = document.createElement('div'); live.className = 'pz-live';
     const pr = document.createElement('div'); pr.className = 'pz-print'; pr.innerHTML = `<div class="pz-ptitle">${esc(opt.title || 'Practice')}</div>` + printHTML(items);
     el.innerHTML = ''; el.append(live, pr);
-    el.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter' || e.key.startsWith('Arrow')) && e.target.closest('button, [role=button], input, textarea')) e.stopPropagation(); });
+    live.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter' || e.key.startsWith('Arrow')) && e.target.closest('button, [role=button], input, textarea')) e.stopPropagation(); });
 
     // the cards share one grid cell; lock its height (tallest card plus room for feedback) so nothing jumps,
     // and let a card scroll inside if its feedback runs longer
     let lockCards = () => {};
-    function run(idx) {
+    function run(idx, fresh) {
       const sc = {}, tried = {}; let i = 0;
+      if (!fresh) idx.forEach((n, k) => { if (kept[no(n)] != null) sc[k] = kept[no(n)]; });
       live.innerHTML = `<div class="pz-h"><b>${esc(opt.title || 'Practice')}</b><span class="pz-dots" role="group" aria-label="Questions">${idx.map((_, k) => `<button type="button" title="Question ${k + 1}" aria-label="Question ${k + 1}"></button>`).join('')}<button type="button" class="sum" title="Summary" aria-label="Summary"></button></span></div>
         <div class="pz-b"><div class="pz-cards"></div><div class="pz-solp" hidden role="region" aria-label="Detailed solution"><div class="pz-solh"><b>Detailed solution</b><button type="button" class="pz-x">Close</button></div><div class="pz-solb"></div></div>${opt.gen ? genPanelHTML() : ''}</div>
-        <div class="pz-f"><button type="button" class="btn pz-prev">Previous</button><button type="button" class="btn pz-sol" hidden>Show the detailed solution</button><span class="pz-cnt" aria-live="polite"></span><button type="button" class="btn primary pz-next">Next</button></div>${opt.gen ? '<div class="pz-g"><button type="button" class="pz-genb">Make new problems with your own chatbot</button><span>a ready prompt and how to use it</span></div>' : ''}`;
+        <div class="pz-f"><button type="button" class="btn pz-prev">Previous</button><span class="pz-acts"></span><button type="button" class="btn pz-sol" hidden>Show the detailed solution</button><span class="pz-cnt" aria-live="polite"></span><button type="button" class="btn primary pz-next">Next</button></div>${opt.gen ? '<div class="pz-g"><button type="button" class="pz-genb">Make new problems with your own chatbot</button><span>a ready prompt and how to use it</span></div>' : ''}`;
       const cards = live.querySelector('.pz-cards'), dots = [...live.querySelectorAll('.pz-dots button')];
       const prev = live.querySelector('.pz-prev'), next = live.querySelector('.pz-next'), solB = live.querySelector('.pz-sol'), cnt = live.querySelector('.pz-cnt');
-      const solP = live.querySelector('.pz-solp'), solBody = live.querySelector('.pz-solb');
+      const solP = live.querySelector('.pz-solp'), solBody = live.querySelector('.pz-solb'), acts = live.querySelector('.pz-acts'), rows = [];
       const cardEls = idx.map((n, k) => {
         const c = document.createElement('div'); c.className = 'pz-card';
         const it = items[n];
@@ -401,7 +439,44 @@
         const body = document.createElement('div'); c.appendChild(body); cards.appendChild(c);
         const fn = R[it.type];
         if (!fn) { body.innerHTML = `<p>Unknown question type “${esc(it.type)}”.</p>`; return c; }
-        fn(body, it, { done: once(s => { sc[k] = s; paint(); }), tried: () => { tried[k] = true; paint(); } }, it.key || (opt.key || 'p') + ':' + n);   // Mixed review draws new questions, so there each has its own key
+        let misses = 0, row = null, showB = null;
+        const keep = s => {   // the better result stays when a question is answered again
+          sc[k] = s; const was = kept[no(n)];
+          if (was == null || s > was) { kept[no(n)] = s; if (opt.onScore) opt.onScore(no(n), s); }
+          if (showB) showB.hidden = true;
+          paint();
+        };
+        const api = {
+          score: keep,
+          done: once(s => {
+            keep(s);
+            // the button just pressed is switched off now: the keyboard goes on with Next
+            const a = document.activeElement;
+            if (kbUsed && k === i && (!a || a === document.body || a.disabled)) focusOn(next);
+          }),
+          tried: () => { tried[k] = true; paint(); },
+          miss: () => { if (++misses >= MISSES && showB && sc[k] == null) showB.hidden = false; },
+          kb: () => kbUsed
+        };
+        fn(body, it, api, it.key || (opt.key || 'p') + ':' + no(n));   // Mixed review draws new questions, so there each has its own key
+        // Check and its neighbors go to the bar under the cards, so a long question cannot push them out of sight
+        row = body.querySelector('.pz-row');
+        if (row) {
+          row.classList.add('pz-act'); row.hidden = true;
+          if (SHOWS.test(it.type)) {
+            showB = document.createElement('button'); showB.type = 'button'; showB.className = 'btn pz-show'; showB.hidden = true; showB.textContent = 'Show the answer';
+            showB.onclick = () => {
+              row.querySelectorAll('button').forEach(b => (b.disabled = true));
+              body.querySelectorAll('button, input').forEach(b => (b.disabled = true));
+              fb(body, `<b>The answer.</b> ${answerHTML(it)}<br><b>Why.</b> ${it.why}`);
+              api.done(0);
+            };
+            row.appendChild(showB);
+          }
+          acts.appendChild(row);
+        }
+        rows[k] = row;
+        if (sc[k] != null) body.querySelector('.pz-fb').innerHTML = `<b>Answered before:</b> ${said(sc[k])}. You can answer it again.`;
         return c;
       });
       const sum = document.createElement('div'); sum.className = 'pz-card pz-sum'; cards.appendChild(sum);
@@ -414,6 +489,7 @@
           if (k === i) d.setAttribute('aria-current', 'step'); else d.removeAttribute('aria-current');
         });
         const it = items[idx[i]];
+        rows.forEach((r, k) => { if (r) r.hidden = k !== i; });
         solB.hidden = !(i < idx.length && it && it.sol && (tried[i] || sc[i] != null));
       }
       function show(k) {
@@ -444,13 +520,13 @@
       function summary() {
         const tot = idx.reduce((s, _, k) => s + (sc[k] || 0), 0), missed = idx.filter((_, k) => (sc[k] || 0) < 1);
         const mark = k => (sc[k] === 1 ? '<span class="pz-m r">✓</span>' : sc[k] > 0 ? '<span class="pz-m h">½</span>' : sc[k] === 0 ? '<span class="pz-m w">✗</span>' : '<span class="pz-m">–</span>');
-        sum.innerHTML = `<div class="pz-score"><b>${String(+tot.toFixed(1))}</b> of ${idx.length}</div><p class="pz-note">Full credit on the first try, half after a retry. This is a self-check: nothing is sent anywhere.</p>
+        sum.innerHTML = `<div class="pz-score"><b>${String(+tot.toFixed(1))}</b> of ${idx.length}</div><p class="pz-note">Full credit on the first try, half after a retry; in your own words, the share of the ideas you covered. This is a self-check: ${opt.onScore ? 'the results are kept in this browser and' : 'nothing is kept, and'} nothing is sent anywhere.</p>
           <ul class="pz-slist${idx.length >= 8 ? ' two' : ''}">${idx.map((n, k) => `<li><button type="button" data-go="${k}">${mark(k)}<span>${items[n].short}</span></button></li>`).join('')}</ul>
           <div class="pz-row">${missed.length ? `<button type="button" class="btn primary pz-retry">Retry the ${missed.length === 1 ? 'one' : missed.length} I missed</button>` : ''}<button type="button" class="btn pz-again">Start over</button>${opt.gen ? '<button type="button" class="btn pz-ai">Make new problems with your own chatbot</button>' : ''}${opt.reviewHref ? `<a class="btn" href="${opt.reviewHref}">${esc(opt.reviewLabel || 'Mixed review')}</a>` : ''}</div>`;
         typeset(sum);
         sum.querySelectorAll('[data-go]').forEach(b => (b.onclick = () => show(+b.dataset.go)));
-        const r = sum.querySelector('.pz-retry'); if (r) r.onclick = () => run(missed);
-        sum.querySelector('.pz-again').onclick = () => run(items.map((_, k) => k));
+        const r = sum.querySelector('.pz-retry'); if (r) r.onclick = () => { run(missed, true); if (kbUsed) focusOn(next); };
+        sum.querySelector('.pz-again').onclick = () => { Object.keys(kept).forEach(k => delete kept[k]); if (opt.onReset) opt.onReset(); run(items.map((_, k) => k), true); if (kbUsed) focusOn(next); };
         const ai = sum.querySelector('.pz-ai'); if (ai) ai.onclick = () => openGen('sum');
         if (opt.onFinish && Object.keys(sc).length === idx.length) opt.onFinish(tot, idx.length);
       }
@@ -521,6 +597,7 @@
   /* ---------------- the widget ---------------- */
   W.practice = function (el, ctx) {
     const items = [...el.querySelectorAll(':scope > .pq')].map(parse);
+    items.forEach((it, n) => { it.n = n; });
     const unit = el.closest('.unit');
     const chapEl = unit && unit.parentElement;
     // the section's take-aways, read before MathJax typesets them (TeX stays readable in the prompt)
@@ -540,16 +617,31 @@
     const plain = h => { const d = document.createElement('div'); d.innerHTML = h || ''; return txt(d); };
     const examples = items.filter(it => /^(choice|num|tf|twotier)$/.test(it.type)).slice(0, 2).map(it => plain(it.stem) + (it.type === 'choice' ? ' ' + it.opts.map((o, k) => `(${LET[k]}) ${plain(o.html)}`).join(' ') : it.type === 'tf' ? ' (True or false?)' : ''));
     const gen = pid ? { section: `${pid} ${secTitle}`, url: sp.file ? SITE + sp.file : '', goals, subs, takeaways: takeaways.filter(t => !/^next( section)?\s*:/i.test(t)), examples } : null;
-    const api = build(el, items, {
-      title: (pid ? pid + ' ' : '') + (secTitle || 'Practice') + ` · ${items.length} questions`, key: pid || 'p', section: (pid ? pid + ' ' : '') + secTitle, takeaways, gen,
-      reviewHref: pi >= 0 ? `#review-${pi + 1}` : '', reviewLabel: pi >= 0 ? `Mixed review: ${plan.parts[pi].title}` : '',
-      onFinish: () => { if (pid && window.Progress) Progress.mark('practice', pid); }
-    });
+    // Results are kept per section under its name (slug), which stays when sections are renumbered.
+    const slug = (sp && sp.slug) || '', P = window.Progress, keeps = !!(slug && P && P.score);
+    let api = null, noPy = null;
+    function make() {
+      noPy = pyHidden();
+      const use = noPy ? items.filter(it => !isCode(it)) : items;   // with Python hidden, no questions about code
+      api = build(el, use, {
+        title: (pid ? pid + ' ' : '') + (secTitle || 'Practice') + ` · ${use.length} questions`, key: pid || 'p', section: (pid ? pid + ' ' : '') + secTitle, takeaways, gen,
+        reviewHref: pi >= 0 ? `#review-${pi + 1}` : '', reviewLabel: pi >= 0 ? `Mixed review: ${plan.parts[pi].title}` : '',
+        saved: keeps ? P.scores(slug) : null,
+        onScore: keeps && P.on() ? (n, s) => P.score(slug, n, s, items.length) : null,
+        onReset: keeps ? () => P.score(slug, null) : null,
+        onFinish: () => { if (pid && P) P.mark('practice', pid); }
+      });
+    }
+    make();
+    const redraw = () => { if (noPy !== pyHidden()) { make(); typeset(el); } api.redraw(); };   // Show Python was switched
     let t = 0;
-    const onResize = () => { clearTimeout(t); t = setTimeout(api.redraw, 150); };
+    const onResize = () => { clearTimeout(t); t = setTimeout(redraw, 150); };
     window.addEventListener('resize', onResize);
-    return { redraw: api.redraw, onSlide: api.redraw, destroy() { window.removeEventListener('resize', onResize); } };
+    return { redraw, onSlide: redraw, destroy() { window.removeEventListener('resize', onResize); } };
   };
+  // questions that are about a piece of code: find the bug, or put lines of code in order
+  const isCode = it => it.type === 'bug' || (it.type === 'order' && it.code);
+  const pyHidden = () => document.documentElement.classList.contains('nopy');
 
-  window.Practice = { parse, build, typeset, shuffle, parseNum };
+  window.Practice = { parse, build, typeset, shuffle, parseNum, isCode, pyHidden };
 })();

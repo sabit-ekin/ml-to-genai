@@ -577,7 +577,7 @@ plt.show()
   <p>The notes hold two read-only listings:</p>
   <ul><li>Ultralytics YOLO: predict, fine-tune and validate,</li><li>torchvision: a pretrained Faster R-CNN, and <code>torchvision.ops.nms</code>.</li></ul>
   <p class="notes-only">Ultralytics YOLO is the quickest way to train a detector on your own labeled images. The calls below follow its documentation (predict, train and val modes); the model file names change with each release, so check the documentation for the current one. The library is under the AGPL-3.0 license (GNU Affero General Public License); using it in a closed-source product needs an Enterprise license from Ultralytics.</p>
-  <div class="cell notes-only" data-cell="c09-s06-yolo" data-static data-note="Ultralytics does not run in the browser. Install it with pip install ultralytics and run this in Colab or your own Python."><script type="text/x-python">
+  <div class="cell notes-only" data-cell="c09-s06-yolo" data-static data-note="Ultralytics does not run in the browser. Install it with pip install ultralytics and run this in Colab or your own Python. Tested with ultralytics 8.4.263, December 2026."><script type="text/x-python">
 from ultralytics import YOLO
 
 model = YOLO("yolo26n.pt")                   # a small detector pretrained on COCO
@@ -592,7 +592,7 @@ metrics = model.val()
 print(metrics.box.map50, metrics.box.map75, metrics.box.map)   # mAP50, mAP75, mAP50-95
 </script></div>
   <p class="notes-only">torchvision ships Faster R-CNN, Mask R-CNN and segmentation models (DeepLabV3, FCN) with weights pretrained on COCO. A detection model takes a list of image tensors of shape [C, H, W] with values in 0 to 1 and, in eval mode, returns one dictionary per image with <code>boxes</code> in (x1, y1, x2, y2) format, <code>labels</code> and <code>scores</code>. <code>torchvision.ops.nms</code> is the same algorithm as the cell above and can run on the GPU; it ignores classes, so call it per class (or use <code>torchvision.ops.batched_nms</code>) when boxes of different classes may overlap.</p>
-  <div class="cell notes-only" data-cell="c09-s06-tvdet" data-static data-note="PyTorch does not run in the browser. Install torch and torchvision and run this in Colab or your own Python."><script type="text/x-python">
+  <div class="cell notes-only" data-cell="c09-s06-tvdet" data-static data-note="PyTorch does not run in the browser. Install torch and torchvision and run this in Colab or your own Python. Tested with torch 2.16.0 and torchvision 0.29.2, December 2026."><script type="text/x-python">
 import torch
 from torchvision.io import decode_image
 from torchvision.models.detection import fasterrcnn_resnet50_fpn_v2, FasterRCNN_ResNet50_FPN_V2_Weights

@@ -306,6 +306,11 @@ def check_practice(src, errs, warns, run):
             ol = lists("ol")
             if not ol or len([n for n in ol[0]["kids"] if n["tag"] == "li"]) < 3:
                 errs.append(f"{where}: needs an <ol> of at least three pieces in the right order")
+            elif a.get("data-also"):
+                n_li = len([n for n in ol[0]["kids"] if n["tag"] == "li"])
+                for o in a["data-also"].split("|"):
+                    if sorted(o.split()) != sorted(str(i + 1) for i in range(n_li)) or o.split() == [str(i + 1) for i in range(n_li)]:
+                        errs.append(f'{where}: data-also="{o.strip()}" must be another order of the pieces 1 to {n_li}')
             for tr in lists("ul", "trap"):
                 for li in [n for n in tr["kids"] if n["tag"] == "li"]:
                     if not _find(li, lambda n: "why" in _cls(n), deep=False):

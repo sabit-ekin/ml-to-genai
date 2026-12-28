@@ -285,21 +285,21 @@
 <section class="unit" data-id="c11-s02-example" data-title="Worked example: attention by hand">
   <h3 class="sub">Worked example: attention by hand</h3>
   <div class="example" data-title="Three tokens, dₖ = 2">
-    <div class="ex-prob"><p>Three tokens, animal, street and it, have queries, keys and values (one row per token, in that order):
-      \(Q = \begin{pmatrix} 1 & 0 \\ 0 & 1 \\ 2 & 0 \end{pmatrix}\), \(K = \begin{pmatrix} 2 & 0 \\ 0 & 2 \\ 1 & 1 \end{pmatrix}\), \(V = \begin{pmatrix} 1 & 0 \\ 0 & 1 \\ 0.5 & 0.5 \end{pmatrix}\).
+    <div class="ex-prob"><p>One row each for animal, street and it:
+      \(Q =\begin{pmatrix} 1 & 0 \\ 0 & 1 \\ 2 & 0 \end{pmatrix}\), \(K = \begin{pmatrix} 2 & 0 \\ 0 & 2 \\ 1 & 1 \end{pmatrix}\), \(V = \begin{pmatrix} 1 & 0 \\ 0 & 1 \\ 0.5 & 0.5 \end{pmatrix}\).
       Compute the attention weights of "it" and its output \(h_{\text{it}}\).</p></div>
     <div class="ex-sol">
       <ol class="ex-steps">
-        <li><span>Scores of "it" (row 3 of \(QK^\top\)): \(q_{\text{it}} = (2, 0)\) against the three keys gives \(2\cdot2 + 0\cdot0 = 4\), \(2\cdot0 + 0\cdot2 = 0\) and \(2\cdot1 + 0\cdot1 = 2\).</span></li>
+        <li><span>Scores: \(q_{\text{it}} = (2, 0)\) with each key: \(2\cdot2 + 0\cdot0 = 4\), \(2\cdot0 + 0\cdot2 = 0\), \(2\cdot1 + 0\cdot1 = 2\).</span></li>
         <li><span>Scale by \(\sqrt{d_k} = \sqrt{2} \approx 1.414\): \(z = (2.828,\ 0,\ 1.414)\).</span></li>
         <li><span>Exponentials: \(e^{2.828} = 16.919\), \(e^{0} = 1\), \(e^{1.414} = 4.113\); their sum is 22.032.</span></li>
         <li><span>Weights: \(16.919/22.032 = 0.768\), \(1/22.032 = 0.045\), \(4.113/22.032 = 0.187\). They add up to 1.</span></li>
         <li><span>Output: \(h_{\text{it}} = 0.768\,(1, 0) + 0.045\,(0, 1) + 0.187\,(0.5, 0.5) = (0.861,\ 0.139)\).</span></li>
       </ol>
-      <p class="ex-ans">"It" puts 0.768 of its weight on "animal", and its output is \((0.861, 0.139)\). The full weight matrix has rows \((0.576, 0.140, 0.284)\), \((0.140, 0.576, 0.284)\) and \((0.768, 0.045, 0.187)\).</p>
+      <p class="ex-ans">"It" puts 0.768 of its weight on "animal", and its output is \((0.861, 0.139)\).</p>
     </div>
   </div>
-  <p class="notes-only">The NumPy code at the end of this section computes the same numbers for all three rows at once; use it to check your own hand calculation.</p>
+  <p class="notes-only">The scores of "it" are row 3 of \(QK^\top\). <span class="ans">Done for all three tokens, the full weight matrix has rows \((0.576, 0.140, 0.284)\), \((0.140, 0.576, 0.284)\) and \((0.768, 0.045, 0.187)\).</span> The NumPy code at the end of this section computes the same numbers for all three rows at once; use it to check your own hand calculation.</p>
   <div class="speaker">Do steps 1 to 3 on the board together; let the class do steps 4 and 5.</div>
 </section>
 
@@ -619,7 +619,7 @@ plt.colorbar(shrink=0.8); plt.tight_layout(); plt.show()
 <section class="unit py" data-id="c11-s02-torch" data-title="Attention in PyTorch">
   <h3 class="sub">Attention in PyTorch</h3>
   <p>PyTorch has the layer built in, in a fast fused form. This listing checks it against the formula. It needs PyTorch, so run it in Colab or on your own machine.</p>
-  <div class="cell" data-cell="c11-s02-pt" data-static data-note="Needs the torch package. Copy it into Colab or your own Python."><script type="text/x-python">
+  <div class="cell" data-cell="c11-s02-pt" data-static data-note="Needs the torch package. Copy it into Colab or your own Python. Tested with torch 2.16.0, December 2026."><script type="text/x-python">
 import torch
 import torch.nn.functional as F
 

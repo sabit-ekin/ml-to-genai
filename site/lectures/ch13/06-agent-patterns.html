@@ -621,8 +621,8 @@ print("full tree has", full, "nodes below the start")
 
 <section class="unit py" data-id="c13-s06-pylib" data-title="The same agent with a real framework">
   <h3 class="sub">The same agent with a real framework</h3>
-  <p class="notes-only">With a framework, you write the tools as plain Python functions with type hints and docstrings, and the library runs the think-act-observe loop with a real model. This listing uses LangChain's <code>create_agent</code>, which builds the loop on LangGraph; it replaced the older <code>create_react_agent</code> of LangGraph. It needs an application programming interface (API) key from the model provider and cannot run in the browser, so copy it to Colab or your own Python.</p>
-  <div class="cell notes-only" data-cell="c13-s06-langchain" data-static data-note="Needs the langchain package, a provider package and an API key; it does not run in the browser. Copy it into Colab or your own Python."><script type="text/x-python">
+  <p class="notes-only">With a framework, you write the tools as plain Python functions with type hints and docstrings, and the library runs the think-act-observe loop with a real model. This listing uses LangChain's <code>create_agent</code>, which builds the loop on LangGraph; it replaced the older <code>create_react_agent</code> of LangGraph. It needs an application programming interface (API) key from the model provider and cannot run in the browser, so copy it to Colab or your own Python. The <code>calc</code> tool returns its errors as results, the rule from Section 13.5: here an exception inside a tool, such as a division by zero, would end the whole run.</p>
+  <div class="cell notes-only" data-cell="c13-s06-langchain" data-static data-note="Needs the langchain package, a provider package and an API key; it does not run in the browser. Copy it into Colab or your own Python. Tested with langchain 1.7.1 (with a stand-in for the model), December 2026."><script type="text/x-python">
 # pip install langchain   (plus your model provider's package, for example langchain-openai)
 from langchain.agents import create_agent
 
@@ -633,11 +633,14 @@ def datasheet(part: str) -> str:
     return DATASHEETS.get(part, "not found. Known parts: " + ", ".join(DATASHEETS))
 
 def calc(expression: str) -> str:
-    """Evaluate an arithmetic expression such as '50*12*0.8/60'."""
+    """Evaluate an arithmetic expression with + - * / and parentheses, such as '50*12*0.8/60'."""
     allowed = set("0123456789+-*/(). ")
-    if not set(expression) <= allowed:
-        return "error: only arithmetic is allowed"
-    return str(eval(expression))
+    if not set(expression) <= allowed or "**" in expression:   # 9**9**9 would keep the computer busy for ages
+        return "error: only numbers, + - * / and parentheses are allowed"
+    try:
+        return str(eval(expression))
+    except Exception as e:                # such as 1/0: the model reads the error and can try again
+        return f"error: {type(e).__name__}: {e}"
 
 agent = create_agent(
     model="provider:model-name",          # a "provider:model" string; see the LangChain docs

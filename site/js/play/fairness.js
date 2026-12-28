@@ -258,6 +258,7 @@
           hover: p => { const s = pick(key, p); if (dr) c.el.style.cursor = c.map && p.x < c.map.r + 8 && Math.abs(p.x - c.map.X(thr(rowAt(c.map, p.y)))) < 12 ? 'ew-resize' : 'pointer'; insp.hover(s); drawAll(); }, leave: () => { insp.hover(null); drawAll(); },
           click: p => { const s = pick(key, p); if (s && s.kind === 'u') scrub(s.k); insp.toggle(s); }
         }));
+        PG.keys(c.el);
         const k = e => onKey(key, e); c.el.addEventListener('keydown', k); offs.push(() => c.el.removeEventListener('keydown', k));
       });
       if (st.part === 'B' && st.mx === 'classic') {

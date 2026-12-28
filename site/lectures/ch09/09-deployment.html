@@ -574,7 +574,7 @@ answer = min(B for B in range(1, 100) if 1000 * B / (10 + B) >= 200)
       </ul>
       <div class="why">Data drift changes what the model sees and can be detected from the inputs alone. Concept drift changes what the right answer is for the same input; it shows up only in the labels, and it often, though not always, lowers accuracy.</div>
     </div>
-    <div class="pq" data-type="order">
+    <div class="pq" data-type="order" data-also="1 4 2 3 5 6">
       <p>Put the steps of shipping an int8 model to an edge device in order.</p>
       <ol><li>Train the float model and test it</li><li>Export it to a portable format such as ONNX</li><li>Check that the exported model gives the same outputs on test inputs</li><li>Quantize to int8 with a few hundred calibration inputs</li><li>Measure accuracy and latency on the target device</li><li>Release it to a few devices first, then to all, while monitoring</li></ol>
       <ul class="trap"><li>Choose the quantization ranges from the test set<span class="why">ranges come from calibration data drawn from the training distribution; tuning anything on the test set makes its score optimistic.</span></li></ul>
@@ -699,27 +699,30 @@ for B in (1, 2, 3, 4, 8, 16, 32):
   <h3 class="sub">More Python: export to ONNX, convert for LiteRT, serve with FastAPI</h3>
   <p>The notes hold three listings to run on your own computer:</p>
   <ul><li>export a PyTorch model to ONNX, check it with ONNX Runtime, quantize it,</li><li>convert a PyTorch model to a LiteRT <code>.tflite</code> file,</li><li>a FastAPI web service around the ONNX model.</li></ul>
-  <p class="notes-only">The first listing follows the PyTorch and ONNX Runtime documentation. It exports a tiny network with the <code>torch.export</code>-based exporter (<code>dynamo=True</code>, the default since PyTorch 2.9), runs the file in ONNX Runtime on the CPU, compares the outputs with PyTorch's, and makes an int8 copy with ONNX Runtime's dynamic quantization.</p>
-  <div class="cell notes-only" data-cell="c09-s09-onnx" data-static data-note="PyTorch and ONNX Runtime do not run in the browser. Install them with pip install torch onnx onnxscript onnxruntime and run this in Colab or your own Python."><script type="text/x-python">
+  <p class="notes-only">The first listing follows the PyTorch and ONNX Runtime documentation. It exports a tiny network with the <code>torch.export</code>-based exporter (<code>dynamo=True</code>, the default since PyTorch 2.9), runs the file in ONNX Runtime on the CPU, compares the outputs with PyTorch's, and makes an int8 copy with ONNX Runtime's dynamic quantization. With <code>external_data=False</code> the weights go inside <code>tiny.onnx</code>; otherwise the exporter puts them in a second file, <code>tiny.onnx.data</code>, and the model does not load if you copy only the first one (models over the format's 2 GB limit need that second file). With <code>dynamic_shapes</code> the batch size stays open; otherwise the file accepts only batches of the size used in the export, here 8.</p>
+  <div class="cell notes-only" data-cell="c09-s09-onnx" data-static data-note="PyTorch and ONNX Runtime do not run in the browser. Install them with pip install torch onnx onnxscript onnxruntime and run this in Colab or your own Python. Tested with torch 2.16.0 and onnxruntime 1.32.0, December 2026."><script type="text/x-python">
 import numpy as np
 import torch
 import onnxruntime as ort
 from onnxruntime.quantization import quantize_dynamic
 
 model = torch.nn.Sequential(torch.nn.Linear(6, 16), torch.nn.ReLU(), torch.nn.Linear(16, 3)).eval()
-x = torch.randn(1, 6)
-torch.onnx.export(model, (x,), "tiny.onnx", input_names=["input"], output_names=["scores"], dynamo=True)
+x = torch.randn(8, 6)                                                          # an example batch: 8 readings of 6 numbers
+torch.onnx.export(model, (x,), "tiny.onnx", input_names=["input"], output_names=["scores"], dynamo=True,
+                  dynamic_shapes=({0: "batch"},),                              # axis 0, the batch size, may change
+                  external_data=False)                                         # keep the weights inside tiny.onnx
 
 sess = ort.InferenceSession("tiny.onnx", providers=["CPUExecutionProvider"])   # list GPU providers first if you have them
 name = sess.get_inputs()[0].name
-onnx_out = sess.run(None, {name: x.numpy()})[0]
-torch_out = model(x).detach().numpy()
-print("largest difference:", np.abs(onnx_out - torch_out).max())            # should be tiny, around 1e-7
+for batch in (x[:1], x):                                                       # one reading, then all 8 at once
+    onnx_out = sess.run(None, {name: batch.numpy()})[0]
+    torch_out = model(batch).detach().numpy()
+    print(onnx_out.shape, "largest difference:", np.abs(onnx_out - torch_out).max())   # should be tiny, around 1e-7
 
 quantize_dynamic("tiny.onnx", "tiny.int8.onnx")                               # int8 weights, activations scaled at run time
 </script></div>
   <p class="notes-only">LiteRT converts PyTorch models with the <code>litert-torch</code> package. The model must be capturable by <code>torch.export</code>. The conversion below gives a float model; LiteRT's documentation now recommends quantizing the converted model with its separate quantization tools rather than during conversion, so follow its current quantization guide for the int8 step.</p>
-  <div class="cell notes-only" data-cell="c09-s09-litert" data-static data-note="Needs pip install litert-torch torchvision; run it on your own computer or in Colab."><script type="text/x-python">
+  <div class="cell notes-only" data-cell="c09-s09-litert" data-static data-note="Needs pip install litert-torch torchvision; run it on your own computer or in Colab. Tested with litert-torch 0.12.0, December 2026."><script type="text/x-python">
 import torch
 import torchvision
 import litert_torch
@@ -730,20 +733,31 @@ sample_inputs = (torch.randn(1, 3, 224, 224),)          # resize and normalize r
 edge_model = litert_torch.convert(resnet18.eval(), sample_inputs)
 edge_model.export("resnet18.tflite")                    # a float32 LiteRT model; quantize it afterwards
 </script></div>
-  <p class="notes-only">A minimal online service: FastAPI checks that the request body has the right fields (through a Pydantic model, which here also requires exactly six numbers, so a request with the wrong number of features gets a 422 validation error instead of reaching the model), and ONNX Runtime runs the exported file. Start it with <code>fastapi dev main.py</code> and send a POST request to <code>/predict</code>; in production, run it with <code>fastapi run</code> inside a container.</p>
-  <div class="cell notes-only" data-cell="c09-s09-fastapi" data-static data-note="Save as main.py next to tiny.onnx. Needs pip install &quot;fastapi[standard]&quot; onnxruntime numpy."><script type="text/x-python">
+  <p class="notes-only">A minimal online service: FastAPI checks that the request body has the right fields (through a Pydantic model, which here also requires exactly six numbers, each within the range its sensor can physically report), and ONNX Runtime runs the exported file. A request with the wrong number of features, a temperature of −300 °C, or the "not a number" value (NaN) that a dead sensor can send gets a 422 validation error that says which value is wrong, instead of a normal-looking prediction. Start it with <code>fastapi dev main.py</code> and send a POST request to <code>/predict</code>; in production, run it with <code>fastapi run</code> inside a container.</p>
+  <div class="cell notes-only" data-cell="c09-s09-fastapi" data-static data-note="Save as main.py next to tiny.onnx. Needs pip install &quot;fastapi[standard]&quot; onnxruntime numpy. Tested with fastapi 0.169.1 and onnxruntime 1.32.0, December 2026."><script type="text/x-python">
 import numpy as np
 import onnxruntime as ort
 from typing import Annotated
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 sess = ort.InferenceSession("tiny.onnx", providers=["CPUExecutionProvider"])   # load once, at start-up
 input_name = sess.get_inputs()[0].name
 app = FastAPI()
 
-class Reading(BaseModel):
-    features: Annotated[list[float], Field(min_length=6, max_length=6)]   # exactly six numbers, same order and units as in training
+# What each kind of sensor can physically report (made-up limits: use your own). NaN and infinity are refused too.
+Temperature = Annotated[float, Field(ge=-40, le=150, allow_inf_nan=False)]     # °C
+Vibration = Annotated[float, Field(ge=0, le=100, allow_inf_nan=False)]         # mm/s
+
+class Reading(BaseModel):                 # exactly six numbers, same order and units as in training
+    features: tuple[Temperature, Temperature, Temperature, Vibration, Vibration, Vibration]
+
+@app.exception_handler(RequestValidationError)
+def refuse(request, exc):                 # FastAPI's own reply repeats the bad value, and JSON has no way to write NaN
+    problems = [{"where": e["loc"], "problem": e["msg"]} for e in exc.errors()]
+    return JSONResponse({"detail": problems}, status_code=422)
 
 @app.post("/predict")
 def predict(reading: Reading):

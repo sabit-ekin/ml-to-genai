@@ -154,7 +154,7 @@
       if (st.mx !== mode) { st.mx = mode; modeBar.set(mode); } st.back = null; st.part = o.part; st.scn = key; st.sv = vi; st.k = null;
       if (!again) Object.assign(st, viewOf(s), view || {});
       if (o.part === 'A') { if (o.cn !== st.cn) st.z = null; Object.assign(st, { beta: o.ae ? st.beta : o.b, cn: o.cn, ae: o.ae, n: o.n }); models = fam(st); model(); }
-      else { Object.assign(st.a, o.a); mkRun('A'); st.goal = Math.max(A.stepsOf(s), R.A.it); }
+      else { Object.assign(st.a, o.a); mkRun('A'); st.goal = Math.max(A.stepsOf(s), R.A.it); if (R.A.it > A.stepsOf(s)) st.k = A.stepsOf(s) / A.EVERY; }   // trained further elsewhere: show the step of the card
       noScen = false; st.rev = -1; syncPart(); syncA(); syncB(); if (!again) buildStage();
       insp.pin(null); save(); refresh(); paintDiag(); paintScen();
       if (st.part === 'A') openVae(() => paintDiag()); else if (itMin() < st.goal) openGan(() => paintDiag());
@@ -381,6 +381,7 @@
             insp.toggle(s); if (st.mx === 'pipe' || sdOn()) paintDiag(); drawAll();
           }
         }));
+        PG.keys(c.el);
         const kd = e => onKey(j, e); c.el.addEventListener('keydown', kd); offs.push(() => c.el.removeEventListener('keydown', kd));
       });
     }

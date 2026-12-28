@@ -558,6 +558,7 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
           leave: () => { insp.hover(null); drawChart(); },
           click: p => { const j = chartJ(p); if (j != null) { stopAll(); setJ(j); } }
         }));
+        PG.keys(V.chart.el, { at: 'the chart', does: 'the left and right arrow keys move from merge to merge' });
         V.chart.el.addEventListener('keydown', e => { const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (d) { e.preventDefault(); stopAll(); setJ(st.j + d * (e.shiftKey ? 10 : 1)); } });
       } else if (st.part === 'lm') {
         V.held = panel('held', 'Hidden (held-out) text', { paged: true });
@@ -569,6 +570,7 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
           leave: () => { insp.hover(null); drawBars(); },
           click: p => { const w = barHit(p); if (w != null) { insp.toggle({ kind: 'cand', id: w }); drawBars(); } }
         }));
+        PG.keys(V.bars.el, { at: 'the bars', does: 'the left and right arrow keys move the pick' });
         V.bars.el.addEventListener('keydown', e => { const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (d) { e.preventDefault(); const cs = getCS(lmJ()); st.lmPos = Math.max(cs.split, Math.min(cs.seq.length - 1, lmPos() + d)); insp.pin({ kind: 'ho', id: st.lmPos }); renderHeld(); drawBars(); } });
         offs.push(PG.pointer(V.curve.el, {
           hover: p => { const n = curveHit(p); insp.hover(n == null ? null : { kind: 'pp', id: n }); drawCurve(); },
@@ -579,6 +581,7 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
         V.a = panel('a', 'Setting A', { paged: true }); V.b = panel('b', 'Setting B', { paged: true });
         V.view = cvs('view', 'The selected step: the distribution after each transform and the uniform number that picked the token, or the beam search tree', '');
         for (const [pn, s] of [[V.a, 'A'], [V.b, 'B']]) tokenEvents(pn.body, '.lg-t[data-t]', el => ({ kind: 'gtok', id: s + ':' + el.dataset.t, s, t: +el.dataset.t }), sel => { st.sel = { s: sel.s, t: sel.t }; renderDecText(); drawView(); }, () => drawView());
+        PG.keys(V.view.el, { at: 'the picture', does: 'the left and right arrow keys move the pick' });
         V.view.el.addEventListener('keydown', e => { const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (d) { e.preventDefault(); st.sel.t = Math.max(0, Math.min(st.shown - 1, st.sel.t + d)); insp.pin({ kind: 'gtok', id: st.sel.s + ':' + st.sel.t, s: st.sel.s, t: st.sel.t }); renderDecText(); drawView(); } });
       }
       renderStage();

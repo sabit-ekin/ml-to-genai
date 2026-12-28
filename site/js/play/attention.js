@@ -595,6 +595,7 @@
       hover: p => { const t = hitSeq(p); cvSeq.el.style.cursor = t ? 'pointer' : 'default'; if (mixOn()) return; insp.hover(t && t.sel ? t.sel : null); drawSoon(); },
       leave: () => { if (mixOn()) return; insp.hover(null); drawSoon(); }
     });
+    [cvSeq, cvAtt, cvCur].forEach(c => PG.keys(c.el));
     cvSeq.el.addEventListener('keydown', e => {
       if (/^\d$/.test(e.key)) { if (editPos < 0) editPos = mixOn() ? st.qi : 0; e.preventDefault(); setToken(+e.key); return; }
       const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;

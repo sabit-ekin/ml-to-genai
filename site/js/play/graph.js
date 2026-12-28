@@ -328,6 +328,7 @@
         const h = { hover: p => { insp.hover(pick(j, p)); drawAll(); }, leave: () => { insp.hover(null); drawAll(); }, click: p => onClick(j, p) };
         if (st.part === 'A' && j === 0 && cls) Object.assign(h, { down: p => downA(p), drag: p => dragA(p), up: p => upA(p) });
         offs.push(PG.pointer(q.el, h));
+        PG.keys(q.el);
         const k = e => onKey(j, e), f = () => drawAll(); q.el.addEventListener('keydown', k); q.el.addEventListener('focus', f); q.el.addEventListener('blur', f);
         offs.push(() => { q.el.removeEventListener('keydown', k); q.el.removeEventListener('focus', f); q.el.removeEventListener('blur', f); });
       });

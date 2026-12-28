@@ -526,6 +526,20 @@ html.slides table.c6-tbl { font-size: 1.08em; }
       },
       tap(i) { stop(); pts[i].c = -pts[i].c; touched = true; capped = false; draw(); }
     });
+    let cur = 0;
+    root.GD.keys(cv, {
+      text: 'Arrows move the marked point (Shift: bigger steps), N picks the next one, Enter flips its label.',
+      at() { const m = mapNow(); cur = Math.min(cur, pts.length - 1); return [m.X(pts[cur].x), m.Y(pts[cur].y), 13, 13]; },
+      to(x, y) {
+        const m = mapNow(), q = m.inv(x, y);
+        pts[cur].x = Math.round(clamp(q[0], m.box[0] + 0.05, m.box[1] - 0.05) * 100) / 100;
+        pts[cur].y = Math.round(clamp(q[1], m.box[2] + 0.05, m.box[3] - 0.05) * 100) / 100;
+        stop(); touched = true; capped = false; draw();
+      },
+      next(d) { cur = (cur + d + pts.length) % pts.length; },
+      act() { stop(); pts[cur].c = -pts[cur].c; touched = true; capped = false; draw(); },
+      say: () => `Point ${cur + 1} of ${pts.length}, label ${pts[cur].c > 0 ? '+1' : '−1'}, at ${num(pts[cur].x, 2)}, ${num(pts[cur].y, 2)}`
+    });
     const ro = onWidth(el, draw);
     sel.value = preset;
     draw();

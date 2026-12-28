@@ -173,6 +173,18 @@
       [B.w0, B.b0] = m.inv(e.clientX - r.left, e.clientY - r.top);
       stop(); rec(); B.i = 0; play();
     });
+    const map = $('.map'), mapNow = () => G.mapper(G.VIEW, map.clientWidth, map.clientHeight);
+    G.keys(map, {
+      text: 'Arrows move the start point (Shift: bigger steps), Enter runs from there.',
+      at() { const m = mapNow(); return [m.x(B.w0), m.y(B.b0)]; },
+      to(x, y) {
+        const v = G.VIEW, q = mapNow().inv(x, y);
+        B.w0 = Math.max(v.w0, Math.min(v.w1, q[0])); B.b0 = Math.max(v.b0, Math.min(v.b1, q[1]));
+        stop(); rec(); B.i = B.path.length - 1; draw();
+      },
+      act() { stop(); B.i = 0; play(); },
+      say: () => `Start at w ${B.w0.toFixed(1)}, b ${B.b0.toFixed(1)}. Loss after ${$('.it').textContent} iterations: ${$('.ls').textContent}`
+    });
     rec(); B.i = B.path.length - 1;
     return { redraw: draw, onSlide: draw, destroy: stop };
   };
@@ -271,11 +283,13 @@
     while (target && !target.classList.contains('reveal-target')) target = target.nextElementSibling;
     let nextSlide = false;     // the simulation may be the next unit's own slide
     if (!target) { const nu = el.closest('.unit') && el.closest('.unit').nextElementSibling; target = nu && nu.querySelector(':scope > .reveal-target'); nextSlide = !!target; }
+    if (target && !target.classList.contains('revealed')) target.inert = true;   // blurred: out of reach for the keyboard and screen readers too
+    const open = () => { target.inert = false; target.classList.add('revealed'); };
     // A simulation on the next slide would look broken if the vote was skipped: offer to show it anyway (no layout shift).
     if (nextSlide && target && !(target.previousElementSibling && target.previousElementSibling.classList.contains('reveal-skip'))) {
       const sk = h('<div class="reveal-skip"><button type="button" class="btn">Answer the prediction on the previous slide, or show it now</button></div>');
       sk.querySelector('button').addEventListener('click', () => {
-        target.classList.add('revealed'); sk.remove();
+        open(); if (sk.contains(document.activeElement)) { target.tabIndex = -1; target.focus({ preventScroll: true }); } sk.remove();
         const inst = ctx && ctx.instanceOf(target.matches('[data-widget]') ? target : target.querySelector('[data-widget]'));
         if (inst && inst.play) setTimeout(() => inst.play(), 250);
       });
@@ -285,7 +299,7 @@
       box.querySelectorAll('button').forEach(x => x.classList.add(+x.dataset.k === ans ? 'right' : (x === b ? 'wrong' : 'dim')));
       fb.innerHTML = (+b.dataset.k === ans ? 'You predicted correctly. ' : 'Not quite. ') + why + (target ? (nextSlide && document.documentElement.classList.contains('slides') ? ' Watch it on the next slide.' : ' Watch it below.') : '');
       if (target && !target.classList.contains('revealed')) {
-        target.classList.add('revealed');
+        open();
         const inst = ctx && ctx.instanceOf(target.matches('[data-widget]') ? target : target.querySelector('[data-widget]'));
         if (inst && inst.play) setTimeout(() => inst.play(), 250);
       }
@@ -306,7 +320,7 @@
     el.classList.add('poll');
     el.innerHTML = `<div class="pk">${window.ActIcon ? window.ActIcon('poll') : ''}Class poll</div><div class="pq">${q}</div><div class="bars"></div>
       <div class="btns"><button class="btn" data-a="reveal">Reveal answer</button><button class="btn" data-a="reset">Reset votes</button><a class="btn" data-a="open" href="#vote-${pid}" target="_blank" rel="noopener">Open voting page</a></div>
-      <div class="pnote">Click a bar to add a vote, or open the voting page in other windows. Votes from students' phones need a shared server (see the authoring guide).</div>`;
+      <div class="pnote">Click a bar to add a vote. Voting pages opened on this computer count too.</div>`;
     const bars = el.querySelector('.bars');
     let revealed = false;
     // the bars are built once (MathJax typesets their labels with the rest of the section) and then only their

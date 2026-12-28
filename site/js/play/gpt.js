@@ -728,6 +728,7 @@
       hover: p => { const t = flowHit(p); cvFlow.el.style.cursor = t ? 'pointer' : 'default'; insp.hover(t ? t.sel : null); drawSoon(); },
       leave: () => { insp.hover(null); drawSoon(); }
     });
+    [cvFlow, cvAtt, cvBars].forEach(c => PG.keys(c.el));
     cvFlow.el.addEventListener('keydown', e => {
       if (!f) return;
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); setFocus(focus + (e.key === 'ArrowRight' ? 1 : -1)); }

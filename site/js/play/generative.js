@@ -1057,6 +1057,7 @@
       hover: p => { const h = hitTop(p); cvTop.el.style.cursor = h ? 'pointer' : 'default'; if (mixOn()) return; insp.hover(h); if (!insp.pinned) drawSoon(); },
       leave: () => { if (!mixOn()) { insp.hover(null); drawSoon(); } }
     }));
+    PG.keys(cvMain.el, { at: 'the plane', does: 'the left and right arrow keys move through the steps of diffusion' });
     cvMain.el.addEventListener('keydown', e => {
       if (hidden()) return;   // a guess is open: the step stays where the question is
       if (st.method === 'diff' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); runner.stop(); stopStory(); const end = st.proc === 'rev' ? (res ? res.ts.length - 1 : 0) : st.T; st.k = M.clamp(st.k + (e.key === 'ArrowRight' ? 1 : -1), 0, end); kf = st.k; if (sScrub) sScrub.set(st.k, true); update(true); }

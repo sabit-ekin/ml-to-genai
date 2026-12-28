@@ -157,6 +157,7 @@
       LAY[(st.mx === 'classic' ? '' : st.mx === 'pipe' ? 'p' : 'g') + st.part].forEach(([key, wide, low]) => {
         const c = cv[key] = PG.canvas(L.stage, { label: NAME[key], cls: (wide ? 'sq-wide ' : '') + (low ? 'sq-low' : key === 'cmp' ? 'sq-cmp' : '') });
         offs.push(PG.pointer(c.el, { hover: p => { insp.hover(pick(key, p)); drawAll(); }, leave: () => { insp.hover(null); drawAll(); }, click: p => { if (key === 'cmp') { const i = cmpAt(p); if (i != null && i !== st.sv) applyScen(st.scn, i); return; } const s = pick(key, p); if (s) choose(s); insp.toggle(s); } }));
+        if (key !== 'cmp') PG.keys(c.el);
         const k = e => onKey(key, e); c.el.addEventListener('keydown', k); offs.push(() => c.el.removeEventListener('keydown', k));
       });
       const sw = (key, o, lab) => { const s = PG.ui.seg(cv[key].wrap, o); s.el.classList.add('sq-sw'); s.el.querySelector('.pg-seg').setAttribute('aria-label', lab); return s; };

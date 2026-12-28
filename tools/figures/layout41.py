@@ -26,7 +26,7 @@ HEAD = r'''<section class="unit section-head" data-id="c04-s01-head" data-title=
 
 ROSTER = r'''<section class="unit" data-id="c04-s01-roster" data-title="The models of this chapter">
   <h3 class="sub">The models of this chapter</h3>
-  <figure>@@roster@@
+  <figure class="fig-table">@@roster@@
     <figcaption><b>Figure.</b> The supervised models of this chapter, plus neural networks (Chapter 6). Dots show relative cost: one is very low, four is high.</figcaption>
   </figure>
   <p class="notes-only">This table is a map for the whole chapter; each row gets its own section. Read it across. <b>What it learns</b> is what training stores: two numbers for a line, a set of questions for a tree, nothing at all for k-nearest neighbors, which simply keeps the training data and does its work at prediction time. <b>Task</b> says whether the model predicts numbers (regression), categories (classification) or both. Several models named after one task have a version for the other: there are regression trees, support vector regression and k-nearest-neighbor regression.</p>

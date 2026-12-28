@@ -415,6 +415,25 @@
         if (!loop.running) draw();
       }
     });
+    let sel = 0;
+    const to = (x, y) => {
+      const q = m.inv(x, y), b = m.box;
+      pts[sel].x = clamp(q[0], b[0], b[1]); pts[sel].y = clamp(q[1], b[2], b[3]);
+      if (!loop.running) draw();
+    };
+    GD.keys(cv, {
+      text: 'Arrows move the ringed point (Shift: bigger steps), N picks the next one, Enter adds a point beside it.',
+      at: () => m && [m.X(pts[sel].x), m.Y(pts[sel].y)],
+      to,
+      next(d) { sel = (sel + d + pts.length) % pts.length; },
+      act() {
+        const p = pts[sel];
+        pts.push({ x: p.x, y: p.y, c: adding });
+        sel = pts.length - 1;
+        to(m.X(p.x) + 24 * (m.X(p.x) + 24 > m.X(m.box[1]) ? -1 : 1), m.Y(p.y));
+      },
+      say: () => `Point ${sel + 1} of ${pts.length}, class ${pts[sel].c ? 'A' : 'B'}, at ${pts[sel].x.toFixed(1)}, ${pts[sel].y.toFixed(1)}. Accuracy ${M[2].textContent}`
+    });
     const ro = onWidth(el, draw);
     draw();
     return { redraw: draw, destroy() { dead = true; loop.stop(); ro.disconnect(); } };
@@ -878,6 +897,18 @@
         pts[i].x = clamp(q[0], b[0], b[1]); pts[i].y = clamp(q[1], b[2], b[3]);
         draw();
       }
+    });
+    let sel = 0;
+    GD.keys(cv, {
+      text: 'Arrows move the ringed point (Shift: bigger steps), N picks the next one.',
+      at: () => m && [m.X(pts[sel].x), m.Y(pts[sel].y)],
+      to(x, y) {
+        const q = m.inv(x, y), b = m.box;
+        pts[sel].x = clamp(q[0], b[0], b[1]); pts[sel].y = clamp(q[1], b[2], b[3]);
+        draw();
+      },
+      next(d) { sel = (sel + d + pts.length) % pts.length; },
+      say: () => `Point ${sel + 1} of ${pts.length} at ${pts[sel].x.toFixed(1)}, ${pts[sel].y.toFixed(1)}. PC1 explains ${M[0].textContent} of the variance`
     });
     const ro = onWidth(el, draw);
     draw();

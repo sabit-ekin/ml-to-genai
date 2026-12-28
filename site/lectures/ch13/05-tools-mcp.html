@@ -722,7 +722,7 @@ def dispatch(call, registry):
 <section class="unit py" data-id="c13-s05-claude" data-title="The same loop with the Claude API">
   <h3 class="sub">The same loop with the Claude API</h3>
   <p class="notes-only"><b>The same loop with a real model.</b> This uses the Anthropic library and the field names of the Claude documentation. Only the model call differs from the cell above: the history, the tool results and the loop are the same.</p>
-  <div class="cell" data-cell="c13-s05-claude" data-static data-note="This needs internet access and your own Anthropic key, so it does not run in the browser. Run it on your computer or in Colab after pip install anthropic."><script type="text/x-python">
+  <div class="cell" data-cell="c13-s05-claude" data-static data-note="This needs internet access and your own Anthropic key, so it does not run in the browser. Run it on your computer or in Colab after pip install anthropic. Tested with anthropic 2.25.0 (with a stand-in for the Claude model), December 2026."><script type="text/x-python">
 import anthropic
 
 client = anthropic.Anthropic()                       # reads ANTHROPIC_API_KEY from the environment
@@ -742,7 +742,7 @@ def get_weather(city):                               # your real lookup goes her
 
 messages = [{"role": "user", "content": "What is the weather in Paris right now?"}]
 for _ in range(10):                                  # a step limit
-    response = client.messages.create(model="claude-sonnet-5-5", max_tokens=1024,
+    response = client.messages.create(model="claude-sonnet-5-5", max_tokens=16000,
                                       tools=tools, messages=messages)
     messages.append({"role": "assistant", "content": response.content})
     if response.stop_reason != "tool_use":
@@ -765,7 +765,7 @@ print("".join(b.text for b in response.content if b.type == "text"))
 <section class="unit py" data-id="c13-s05-mcpserver" data-title="A minimal MCP server">
   <h3 class="sub">A minimal MCP server</h3>
   <p class="notes-only"><b>A minimal MCP server.</b> With the official MCP Python SDK (version 2; version 1 called the class <code>FastMCP</code>), a decorated Python function becomes a tool: the SDK builds the input schema from the type hints and the description from the docstring. The same file also offers a resource and a prompt, the other two kinds of things a server can offer. <code>mcp.run()</code> with no argument speaks stdio, so a host such as a chat app or code editor can start the file as a local process.</p>
-  <div class="cell" data-cell="c13-s05-mcpserver" data-static data-note="This needs the MCP SDK, which does not run in the browser. Save it as server.py on your computer after pip install &quot;mcp[cli]&quot; (Python 3.11 or newer)."><script type="text/x-python">
+  <div class="cell" data-cell="c13-s05-mcpserver" data-static data-note="This needs the MCP SDK, which does not run in the browser. Save it as server.py on your computer after pip install &quot;mcp[cli]&quot; (Python 3.11 or newer). Tested with mcp 2.4.1, December 2026."><script type="text/x-python">
 # server.py: a minimal MCP server with the official Python SDK (version 2)
 from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError

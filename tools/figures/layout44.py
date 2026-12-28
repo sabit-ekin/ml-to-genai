@@ -134,7 +134,7 @@ ROCPR = r'''<section class="unit" data-id="c04-s04-rocpr" data-title="ROC or pre
     ''' + card('p-teal', 'scale', 'Choose the threshold last', 'Pick the operating point from the cost of each error, on validation data, never on the test set.') + '''
     ''' + card('p-slate', 'bars', 'Report more than one number', 'For a rare class: precision and recall at your threshold, next to the ROC AUC and the average precision.') + '''
   </div>
-  <p class="notes-only">The deck's practical notes in one place. Because TPR and FPR are computed inside one class each, the ROC curve and its AUC do not change when the share of positives changes. That is a strength when you compare models on datasets with different balance, and a weakness when the number of false alarms per true detection is what matters. On heavily imbalanced data, look at the precision-recall curve as well, as in the previous subsection.</p>
+  <p class="notes-only">The practical advice in one place. Because TPR and FPR are computed inside one class each, the ROC curve and its AUC do not change when the share of positives changes. That is a strength when you compare models on datasets with different balance, and a weakness when the number of false alarms per true detection is what matters. On heavily imbalanced data, look at the precision-recall curve as well, as in the previous subsection.</p>
   <div class="speaker">One card per click. Ask for an example of each from their own field.</div>
 </section>'''
 

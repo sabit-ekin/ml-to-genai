@@ -979,6 +979,19 @@ html.slides .c4b-tbl.wide th,html.slides .c4b-tbl.wide td{padding:.28em .5em}
       solve(); draw();
     });
     ['pointerup', 'pointercancel'].forEach(n => cv.addEventListener(n, () => { S.drag = -1; cv.style.cursor = ''; }));
+    let cur = 0;
+    const mapNow = () => mapper(view(), cv.clientWidth, cv.clientHeight);
+    window.GD.keys(cv, {
+      text: 'Arrows move the marked point (Shift: bigger steps), N picks the next one.',
+      at() { cur = Math.min(cur, P.X.length - 1); const m = mapNow(); return [m.x(P.X[cur][0]), m.y(P.X[cur][1]), 13, 13]; },
+      to(x, y) {
+        const m = mapNow(), v = view(), px = 0.017 * (v.x1 - v.x0);
+        P.X[cur] = [clamp(m.ix(x), v.x0 + px, v.x1 - px), clamp(m.iy(y), v.y0 + px, v.y1 - px)];
+        solve(); draw();
+      },
+      next(d) { cur = (cur + d + P.X.length) % P.X.length; },
+      say: () => `Point ${cur + 1} of ${P.X.length}, class ${P.y[cur] ? '+1' : '−1'}, ${model.sv.includes(cur) ? 'a support vector' : 'not a support vector'}. ${$('.nsv').textContent} are support vectors, training errors ${$('.err').textContent}`
+    });
     cIn.addEventListener('input', () => { S.logC = +cIn.value; solve(); draw(); });
     gIn.addEventListener('input', () => { S.logG = +gIn.value; solve(); draw(); });
     onSeg(el, 'kernel', v => { S.kernel = v; solve(); draw(); });
@@ -1078,6 +1091,13 @@ html.slides .c4b-tbl.wide th,html.slides .c4b-tbl.wide td{padding:.28em .5em}
       onSeg(el, 'set', v => { S.set = v; build(); draw(); });
       const cv = $('.plane');
       cv.addEventListener('click', e => { if (inkBusy()) return; const r = cv.getBoundingClientRect(), m = mapper(C.VIEW, r.width, r.height); S.probe = [m.ix(e.clientX - r.left), m.iy(e.clientY - r.top)]; draw(); });
+      const mapNow = () => mapper(C.VIEW, cv.clientWidth, cv.clientHeight);
+      window.GD.keys(cv, {
+        text: 'Arrows move the query point ✕ (Shift: bigger steps).',
+        at() { const m = mapNow(); return [m.x(S.probe[0]), m.y(S.probe[1])]; },
+        to(x, y) { const m = mapNow(), v = C.VIEW; S.probe = [clamp(m.ix(x), v.x0, v.x1), clamp(m.iy(y), v.y0, v.y1)]; draw(); },
+        say: () => `Query at ${S.probe[0].toFixed(1)}, ${S.probe[1].toFixed(1)}: ${$('.gc').textContent}, probability of class 1 ${$('.gp').textContent}`
+      });
     }
     if (showW) {
       $('.wt').addEventListener('click', e => { const b = e.target.closest('button[data-w]'); if (!b || S.msg.length >= 8) return; S.msg.push(+b.dataset.w); draw(); });

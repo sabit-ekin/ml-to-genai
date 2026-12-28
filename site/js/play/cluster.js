@@ -1154,6 +1154,7 @@
         },
         leave: () => { insp.hover(null); if (insp.pinned == null) drawSoon(); }
       });
+      PG.keys(el, { at: 'the plane' });
       el.addEventListener('keydown', e => {
         if (st.mx === 'guess' && (e.key === 'Enter' || e.key === ' ' || hidden())) return;
         if ((e.key === 'Enter' || e.key === ' ') && st.mx === 'story') { e.preventDefault(); storyAct('fwd'); return; }
