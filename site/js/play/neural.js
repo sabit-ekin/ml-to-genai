@@ -43,22 +43,25 @@
 
   if (!document.getElementById('neural-style')) {
     const s = document.createElement('style'); s.id = 'neural-style';
-    s.textContent = '.pg-stage.nn-stage{grid-template-columns:repeat(20,minmax(0,1fr));grid-template-rows:minmax(0,1.45fr) minmax(0,1fr)}'
+    s.textContent = '.pg-stage.nn-stage{grid-template-columns:repeat(20,minmax(0,1fr));grid-template-rows:minmax(0,1.75fr) minmax(0,1fr)}'
       + '.nn-stage>.nn-c11{grid-column:span 11}.nn-stage>.nn-c9{grid-column:span 9}.nn-stage>.nn-c12{grid-column:span 12}.nn-stage>.nn-c8{grid-column:span 8}'
       // the pictures use the height of the window (the panel on the left is longer still), so the loss chart is large enough to read
-      + '@media (min-width:761px){.pg-lab.pg-grow.nn-lab{--pg-h:max(38em,min(calc(100vh - 17.5em),56em))}}'
+      + '@media (min-width:761px){.pg-lab.pg-grow.nn-lab{--pg-h:max(46em,min(calc(100vh - 17.5em),56em))}}'
+      // the Inspector is as tall as the pictures beside it (or, under them, as its text), so the lab's summary never scrolls inside
+      + '@media (min-width:1181px){.pg-lab.pg-grow.nn-lab .pg-insp{height:min(calc(100vh - 54px - 1.6em),var(--pg-h))}}'
+      + '@media (min-width:761px) and (max-width:1180px){.pg-lab.pg-grow.nn-lab:has(>.nn-stage){grid-template-rows:minmax(var(--pg-h),auto) 44em 1fr auto}.pg-lab.pg-grow.nn-lab:has(>.nn-stage) .pg-insp{height:100%}}'
       // small buttons on the loss chart
-      + '.nn-off{opacity:.45}'
+      + '.nn-off{opacity:.45}.nn-res{display:grid}.nn-res>span{grid-area:1/1;min-width:0}.nn-res>[aria-hidden]{visibility:hidden}'
       + '.nn-lab .pg-runinfo{flex-basis:100%;min-height:1.5em}.pg-note.nn-metnote{min-height:6.5em}.nn-ex{display:block;min-height:3.2em;margin-top:.35em;font-weight:600;color:var(--ink)}'
       + '.nn-lt{position:absolute;top:.35em;right:.4em;display:flex;gap:.25em}.nn-lt button{font:600 .74em/1.1 var(--ui);padding:.35em .6em;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--ink);cursor:pointer}.nn-lt button:hover{border-color:var(--iv)}.nn-lt button[aria-pressed="true"]{background:var(--iv-fill);border-color:var(--iv-fill);color:var(--on-maroon)}.nn-lt button[hidden]{display:none}'
       + '.nn-feats{display:grid;grid-template-columns:1fr 1fr;gap:.35em .6em}'
-      // Classic: the boxes stand beside the input neurons, one row per slot of the input column (top and bottom: F_TOP and BOT in layout())
-      + '.pg-cv>.nn-feats{position:absolute;left:8px;top:60px;bottom:26px;display:flex;flex-direction:column;gap:0}.pg-cv>.nn-feats .pg-chk{flex:1 1 0;min-height:0;white-space:nowrap}'
+      // Classic: the boxes stand beside the input neurons, one row per slot of the input column (--ft and --fh, top and height, come from layout())
+      + '.pg-cv>.nn-feats{position:absolute;left:8px;top:var(--ft,95px);height:var(--fh,14em);display:flex;flex-direction:column;gap:0}.pg-cv>.nn-feats .pg-chk{flex:1 1 0;min-height:0;white-space:nowrap}'
       + '@media (max-width:760px){.pg-cv>.nn-feats{left:5px}.pg-cv>.nn-feats .pg-chk{gap:.25em}}'
       + '.nn-arch{display:flex;align-items:center;gap:.4em;flex-wrap:wrap;font:600 .85em var(--ui)}.nn-arch b{font:700 1em var(--mono);color:var(--p-blue)}'
       + '.nn-arch .btn{padding:.3em .6em;font-size:.85em}.nn-warn{color:var(--warn);font-weight:700}'
       + '.nn-cur{font-weight:700;color:var(--p-purple)}.nn-sw{display:inline-block;width:.75em;height:.75em;border-radius:2px;background:var(--c);vertical-align:-.05em;margin-right:.25em}'
-      + '@media (max-width:760px){.pg-stage.nn-stage{grid-template-columns:minmax(0,1fr);grid-template-rows:none}.pg-stage.nn-stage>.pg-cv{grid-column:auto}.pg-stage.nn-stage .pg-cv.nn-loss{min-height:72vw}.pg-stage.nn-stage .pg-cv.nn-small{min-height:56vw}}'
+      + '@media (max-width:760px){.pg-stage.nn-stage{grid-template-columns:minmax(0,1fr);grid-template-rows:none}.pg-stage.nn-stage>.pg-cv{grid-column:auto}.pg-stage.nn-stage .pg-cv.nn-loss{min-height:72vw}.pg-stage.nn-stage .pg-cv.nn-small{min-height:56vw}.pg-stage.nn-stage>.pg-cv.nn-c11{min-height:min(118vw,30em)}}'
       // the explain modes: the plane above (or beside) the panel; the lab grows with the panel instead of scrolling
       + '.pg-stage.nn-mix{grid-template-columns:minmax(0,1fr);grid-template-rows:22em auto;align-content:start}'
       + '.pg-stage.nn-mix.nn-side{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);grid-template-rows:minmax(26em,1fr);align-content:stretch}'
@@ -714,23 +717,35 @@
 
     /* ---------- the network diagram ---------- */
     const uname = (l, j) => (l === 0 ? A.FEAT[feats()[j]].label : l === TR.net.sizes.length - 1 ? 'ŷ' : `h${SUP(l)}${SUB(j + 1)}`);
-    const F_TOP = 60, BOT = 26;   // where the feature boxes start and end (the same numbers are in the style of .nn-feats); BOT: the legend
+    // One grid of 8 rows for all columns, so neurons stand level with each other and with the inputs (instructor, Dec 2026).
+    // Every column is centered on the same line; x₁ and x₂ are the rows just above and below it.
+    // In a low picture a grid tile would be too small: up to 6 neurons then keep larger tiles, on the same center line.
+    const ROWS = 8, NUM = 14.5;   // NUM: the room for the number under a tile
+    let boxKey = '';
     function layout(w, h) {
-      const sizes = TR.net.sizes, nc = sizes.length, top = 95, bot = BOT, rows = Math.max(1, ...sizes.slice(1));   // top: names and −/+ buttons
-      const roomy = (h - top - bot - 15 * (rows - 1)) / rows;   // the largest tile that leaves room for a number under each
+      const sizes = TR.net.sizes, nc = sizes.length, top = 95, B = h - top - 26, rows = Math.max(...sizes.slice(1));   // top: names and −/+ buttons; 26: the legend
       const x0 = featBox.offsetLeft + featBox.offsetWidth + 7;   // the feature boxes stand left of the input neurons
-      const s = Math.max(14, Math.min(56, (h - top - bot) / (rows * 1.32), (w - x0 - 40) / (nc * 2.1), roomy >= 25 ? roomy : 1e9));
-      const gapY = Math.max(s * 0.32, Math.min(17, (h - top - bot - rows * s) / Math.max(1, rows - 1)));   // room for the number under a tile, where the panel has it
-      const x1 = w - 40 - s;
-      // the input column has one slot for every feature, level with its box; a feature that is off leaves its slot empty
-      const nums = gapY >= 14 && s >= 24, pitch = (h - F_TOP - bot) / A.FEATURES.length, numIn = nums && pitch >= 32.5;   // is there room for the numbers?
-      const sIn = Math.max(14, Math.min(s, numIn ? pitch - 14.5 : pitch - 5));
-      const slots = A.FEATURES.map((f, k) => ({ k, key: f.key, on: feats().includes(f.key), y: F_TOP + pitch * (F_ORDER.indexOf(f.key) + 0.5) - sIn / 2 }));
+      const pIn = B / ROWS, wide = (w - x0 - 40) / (nc * 2.1), grid = rows > 6 || pIn >= 37;
+      let s, p, nums, sIn, numIn;   // tile, distance between rows, room for the numbers? (In: the input column)
+      if (grid) {
+        p = pIn; nums = numIn = p >= 34 && (w - x0 - 40) / nc >= 42;   // 42: the width of a number such as -0.45, with some air
+        s = sIn = Math.max(14, Math.min(wide, nums ? p - NUM : p / 1.32));
+      } else {
+        const roomy = B / rows - NUM;   // the largest tile that leaves room for a number under each
+        s = Math.max(14, Math.min(56, B / (rows * 1.32), wide, roomy >= 24 ? roomy : 1e9));
+        p = s + Math.max(s * 0.32, Math.min(17, (B - rows * s) / rows));
+        nums = p - s >= 14 && s >= 24; numIn = nums && pIn >= 32.5;
+        sIn = Math.max(14, Math.min(s, numIn ? pIn - NUM : pIn - 5));
+      }
+      const mid = top + B / 2 - (nums ? NUM / 2 : 0), first = F_ORDER.indexOf('x1') + 0.5, x1 = w - 40 - s;
+      const key = [mid, pIn].map(v => v.toFixed(1)).join();
+      if (key !== boxKey) { boxKey = key; featBox.style.setProperty('--ft', (mid - (first + 0.5) * pIn).toFixed(1) + 'px'); featBox.style.setProperty('--fh', (A.FEATURES.length * pIn).toFixed(1) + 'px'); }
+      // one slot for every feature, level with its box; a feature that is off leaves its slot empty
+      const slots = A.FEATURES.map((f, k) => ({ k, key: f.key, on: feats().includes(f.key), y: mid + pIn * (F_ORDER.indexOf(f.key) - first) - sIn / 2 }));
       const cols = sizes.map((n, l) => {
         const x = x0 + (x1 - x0) * l / (nc - 1);
-        if (l === 0) return { l, n, x, s: sIn, nums: numIn, ys: feats().map(key => slots.find(q => q.key === key).y) };
-        const H = n * s + (n - 1) * gapY, y0 = top + Math.max(0, (h - top - bot - H) / 2);
-        return { l, n, x, s, nums, ys: Array.from({ length: n }, (_, j) => y0 + j * (s + gapY)) };
+        if (l === 0) return { l, n, x, s: sIn, nums: numIn, ys: feats().map(q => slots.find(z => z.key === q).y) };
+        return { l, n, x, s, nums, ys: Array.from({ length: n }, (_, j) => mid + p * (j - (n - 1) / 2) - s / 2) };
       });
       return { cols, slots, w, h, btns: [] };
     }
@@ -1356,10 +1371,15 @@
         if (!TR) return { title: 'Starting…' };
         if (mixOn()) { const c = mixIdle(); if (c) return c; }
         const C = PG.col(), net = TR.net, Lx = net.sizes.length - 1;
+        // res(shown, longest): the longest text this place can hold lies under it, unseen, so the panel keeps its height when a setting changes
+        const res = (a, z) => `<span class="nn-res"><span>${a}</span><span aria-hidden="true">${z}</span></span>`, actT = k => `${A.ACTS[k].name}: \\(${A.ACTS[k].tex}\\)`, initT = k => `${A.INITS[k].name}: \\(${A.INITS[k].tex}\\)`;
+        const long = { sgd: 'stochastic gradient descent (SGD)', momentum: 'stochastic gradient descent (SGD) with momentum', rmsprop: 'RMSProp (root mean square propagation)', adam: 'Adam (adaptive moment estimation)' };
+        const intro = (layers, opt) => `A multilayer perceptron (MLP) passes the input features through ${layers}. Each neuron computes a weighted sum and applies an activation; each small picture shows what one neuron computes over the whole plane. Training repeats: take a batch, run it forward, send the error backward (backpropagation), update every weight with ${long[opt]}.`;
         return { kicker: 'Neural network lab', color: C.purple, title: `A ${net.sizes.join('–')} multilayer perceptron`,
-          body: `<p>A multilayer perceptron (MLP) passes the input features through ${Lx - 1 === 0 ? 'no hidden layer (so it is ' + (st.task === 'cls' ? 'logistic' : 'linear') + ' regression)' : Lx - 1 + ' hidden layer' + (Lx > 2 ? 's' : '')}. Each neuron computes a weighted sum and applies an activation; each small picture shows what one neuron computes over the whole plane. Training repeats: take a batch, run it forward, send the error backward (backpropagation), update every weight with ${{ sgd: 'stochastic gradient descent (SGD)', momentum: 'stochastic gradient descent (SGD) with momentum', rmsprop: 'RMSProp (root mean square propagation)', adam: 'Adam (adaptive moment estimation)' }[st.opt]}.</p>`,
+          body: `<p>${res(intro(Lx - 1 === 0 ? 'no hidden layer (so it is ' + (st.task === 'cls' ? 'logistic' : 'linear') + ' regression)' : Lx - 1 + ' hidden layer' + (Lx > 2 ? 's' : ''), st.opt), intro('6 hidden layers', 'momentum'))}</p>`,
           tex: ['z^{(l)}=W^{(l)}a^{(l-1)}+b^{(l)},\\quad a^{(l)}=f(z^{(l)})', st.task === 'cls' ? '\\hat y=\\sigma(z^{(L)}),\\quad L=-\\big[y\\log\\hat y+(1-y)\\log(1-\\hat y)\\big]' : '\\hat y=z^{(L)},\\quad L=\\tfrac12(\\hat y-y)^2', 'w\\leftarrow w-\\eta\\,\\frac{\\partial J}{\\partial w}\\quad(\\text{SGD; momentum, RMSProp and Adam reshape it})'],
-          rows: [['parameters', String(A.paramCount(net.sizes))], ['activation', `${A.ACTS[st.act].name}: \\(${A.ACTS[st.act].tex}\\)`], ['initialization', `${A.INITS[st.init].name}: \\(${A.INITS[st.init].tex}\\)`], ['optimizer', `${A.OPTS[st.opt]}, η = ${st.lr}`], ['batch', st.batch === 'all' ? 'all (full batch)' : String(st.batch)], ['L2 λ · dropout p', `${st.l2 || 'off'} · ${st.drop || 'off'}`]].concat(st.wait ? [['early stopping', `after ${st.wait} epochs without a new low`]] : [], st.aug ? [['augmentation', `points moved by about ${st.aug}`]] : [],st.norm === 'layer' ? [['normalization', 'layer']] : [], st.clip ? [['gradients clipped at', String(st.clip)]] : [], st.sched !== 'none' ? [['schedule', `${A.SCHEDS[st.sched]}, ${st.schedE} epochs`]] : []),
+          rows: [['parameters', String(A.paramCount(net.sizes))], ['activation', res(actT(st.act), actT('sigmoid'))], ['initialization', res(initT(st.init), initT('xavier'))], ['optimizer', res(`${A.OPTS[st.opt]}, η = ${st.lr}`, `${A.OPTS.momentum}, η = 0.0001`)], ['batch', st.batch === 'all' ? 'all (full batch)' : String(st.batch)], ['L2 λ · dropout p', `${st.l2 || 'off'} · ${st.drop || 'off'}`]].concat(   // always the same rows, "off" too: the panel keeps its height when a setting changes
+            [['early stopping', st.wait ? `wait ${st.wait} epochs` : 'off'], ['augmentation', st.aug ? `move by ${st.aug}` : 'off'], ['normalization', st.norm === 'layer' ? 'layer' : 'off'], ['gradients clipped at', st.clip ? String(st.clip) : 'off'], ['schedule', res(st.sched !== 'none' ? `${A.SCHEDS[st.sched]}, ${st.schedE} epochs` : 'off', `${A.SCHEDS.warmcos}, 100 epochs`)]]),
           foot: 'Click a neuron, a connection, a point on the map, the loss chart or the gradient bars. ReLU = rectified linear unit.' + extAbout() };
       },
       explain: sel => {
