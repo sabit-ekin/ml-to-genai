@@ -15,11 +15,16 @@
       s.ch = c; s.m = i + 1; s.pid = c.n + '.' + (i + 1);
       s.file = `lectures/ch${pad(c.n)}/${pad(i + 1)}-${s.slug}.html`;
       s.ready = (PLAN.ready || []).includes(s.pid);
+      s.min = (PLAN.minutes || {})[s.slug] || 0;
+      // Core, Optional or Self-study (the refresher and the self-study chapter); what the tags mean is said on the home page
+      s.tag = c.review || c.selfStudy ? 'Self-study' : (PLAN.core || []).includes(s.slug) ? 'Core' : 'Optional';
     });
     c.readySecs = (c.sections || []).filter(s => s.ready);
   });
   const chByN = n => CHAPTERS.find(c => c.n === n);
   const READY = CHAPTERS.flatMap(c => c.readySecs);
+  const CORE = READY.filter(s => s.tag === 'Core');
+  const hours = list => Math.round(list.reduce((t, s) => t + s.min, 0) / 60);
   const secHash = (s, asSlides) => `#lecture-${s.ch.n}-${s.m}${asSlides ? '-slides' : ''}`;
   // The site shows no term, dates or weeks, so it can be reused in any teaching setting (instructor, Nov 2026).
   const featured = CHAPTERS.find(c => c.readySecs.length && !c.review && !c.selfStudy) || CHAPTERS.find(c => c.readySecs.length);
@@ -252,9 +257,9 @@
     if (v === 'design') loadScript('js/design-page.js').then(ok => { if (ok) window.DesignPage.render($('designBody')); else $('designBody').textContent = 'This page could not be loaded. Check the connection and open it again.'; });
     if (v === 'license') renderCredits();
     if (v === 'teach') document.querySelectorAll('.teach-path:not(:has(ol))').forEach(d => {   // the paths are written as slugs, so their numbers follow the plan
-      const l = d.dataset.teach.split(' ').map(x => READY.find(s => s.slug === x)).filter(Boolean);
-      d.querySelector('summary').insertAdjacentText('beforeend', ` (${l.length} sections)`);
-      d.insertAdjacentHTML('beforeend', '<ol>' + l.map(s => `<li><a href="${secHash(s)}">${s.pid} ${esc(s.title)}</a></li>`).join('') + '</ol>');
+      const l = d.dataset.teach === 'core' ? CORE : d.dataset.teach.split(' ').map(x => READY.find(s => s.slug === x)).filter(Boolean);
+      d.querySelector('summary').insertAdjacentText('beforeend', ` (${l.length} sections, about ${hours(l)} hours of reading)`);
+      d.insertAdjacentHTML('beforeend', '<ol>' + l.map(s => `<li><a href="${secHash(s)}">${s.pid} ${esc(s.title)}</a> <small>${s.min} min</small></li>`).join('') + '</ol>');
     });
     if (v === 'feedback') Feedback.renderPage($('v-feedback'), feedbackChapters());
     // "Ask or comment" on every page, not only in the notes (instructor, Dec 2026); a lab and a review part set their own in renderPlay / renderReview
@@ -632,6 +637,7 @@
       const headUnit = [...chap.querySelectorAll('.unit')].find(u => u.querySelector(':scope > h2'));
       headUnit.classList.add('section-head');
       if (!headUnit.querySelector('.kick')) headUnit.insertAdjacentHTML('afterbegin', `<div class="kick">Chapter ${c.n} · ${esc(c.title)}</div>`);
+      if (s.min) headUnit.querySelector(':scope > h2').insertAdjacentHTML('afterend', `<p class="read-line notes-only"><span class="stag${s.tag === 'Core' ? ' core' : ''}">${s.tag}</span> About ${s.min} minutes to read<span class="practonly pyonly">, without the practice and the Python</span></p>`);
       // the first section of a chapter opens its slides with a chapter-opener slide (slides only, like whiteboard pages)
       if (c.sections[0] === s && !chap.querySelector('.unit.chopen')) chap.prepend(chapterOpener(c));
       if (meta.references && meta.references.length) {
@@ -920,8 +926,9 @@
         const secs = (c.sections || []).map(s => {
           const on = sec && s.pid === sec.pid;
           if (!s.ready) return `<span class="odsec off" ${find(s.pid, s.title)}>${row(s.pid, esc(s.title))}<span class="opn">soon</span></span>`;
-          const tick = (Progress.has('read', s.pid) ? ' <i class="tick" title="Read">✓</i>' : '') + `<i class="pscore practonly" data-ps="${esc(s.slug)}">${scoreText(s.slug)}</i>`;
-          return `<a class="odsec${on ? ' cur' : ''}" href="${secHash(s)}"${on ? ' aria-current="page"' : ''} ${find(s.pid, s.title)}>${row(s.pid, esc(s.title) + tick)}</a>`
+          const tick = (Progress.has('read', s.pid) ? ' <i class="tick" title="Read">✓</i>' : '') + `<i class="pscore practonly" data-ps="${esc(s.slug)}">${scoreText(s.slug)}</i>`
+            + (s.min ? ` <span class="smin">${s.tag === 'Self-study' ? '' : s.tag + ' · '}${s.min} min</span>` : '');
+          return `<a class="odsec${on ? ' cur' : ''}" href="${secHash(s)}"${on ? ' aria-current="page"' : ''} ${find(s.pid, s.title + ' ' + s.tag)}>${row(s.pid, esc(s.title) + tick)}</a>`
             + (on && subs.length ? '<div class="odslides">' + subs.map(u => { const t = u.dataset.toc || u.dataset.title || ''; return `<button type="button" class="odi" data-u="${esc(u.dataset.id)}" ${find(u.dataset.no, t)}>${row(u.dataset.no, esc(t))}</button>`; }).join('') + '</div>' : '');
         }).join('');
         return `<details class="odc" data-ch="${c.n}" ${find(c.n, c.title)}${navState.open.has(c.n) ? ' open' : ''}><summary>${row(String(c.n), esc(c.title))}</summary>${secs || '<span class="odsec off"><span class="on"></span><span>Sections coming soon</span></span>'}</details>`;
@@ -2440,14 +2447,15 @@
     syncNavCh();
     const nm = ['what-is-ai', 'history', 'responsible-ai', 'prompting', 'leaderboards', 'ai-policy-law'].map(x => READY.find(s => s.slug === x)).filter(Boolean);
     if (nm.length && $('noMath')) $('noMath').innerHTML = nm.map(s => `<a href="${secHash(s)}" title="${esc(s.title)}">${s.pid}</a>`).join(', ');
+    $('coreNote').textContent = `The ${CORE.length} core sections are the shortest path through the course, about ${hours(CORE)} hours of reading; the optional ones go deeper or cover one more topic. Each section says which it is and how long it takes to read.`;
     // chapters grouped by part, in the part colors of the sidebar: topics on the left, sections and related labs (plan: labs) on the right.
     // What every section has is said once, above the table. A part with nothing to open yet is left out. Progress is in the right column.
     const PCOL = ['--p-teal', '--p-blue', '--p-purple', '--p-orange', '--p-gold'];
     const partRow = (p, pi) => `<tr class="part" style="--pc:var(${PCOL[pi % PCOL.length]})"><th colspan="2" scope="rowgroup"><span class="ph"><span>${esc(p.title)}</span><a class="mrev practonly" href="#review-${pi + 1}" title="Mixed practice from every section of this part" aria-label="Mixed review: ${esc(p.title)}">Mixed review</a></span></th></tr>`;
     const FLASK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6L4.500 18.500A1.700 1.700 0 0 0 6 21h12a1.700 1.700 0 0 0 1.500-2.500L14 9V3M7.500 15h9"/></svg>';
     const schedRow = (x, pi) => {
-      const nr = x.readySecs.length, total = (x.sections || []).length;
-      const chips = nr ? `<span class="chip">${nr < total ? nr + ' of ' + total : nr} section${total === 1 ? '' : 's'}</span>${x.review || x.selfStudy ? '<span class="chip">self-study</span>' : ''}` : '<span class="chip soon">Coming soon</span>';
+      const nr = x.readySecs.length, total = (x.sections || []).length, nCore = x.readySecs.filter(s => s.tag === 'Core').length;
+      const chips = nr ? `<span class="chip">${nr < total ? nr + ' of ' + total : nr} section${total === 1 ? '' : 's'}${nCore ? ` · ${nCore} core` : ''}</span>${x.review || x.selfStudy ? '<span class="chip">self-study</span>' : ''}` : '<span class="chip soon">Coming soon</span>';
       const labs = nr && x.labs ? `<ul class="labs" aria-label="Labs for chapter ${x.n}">${Object.entries(x.labs).map(([slug, t]) => `<li><a href="#play-${esc(slug)}">${FLASK}<span>${esc(t)}</span></a></li>`).join('')}</ul>` : '';
       return `<tr style="--pc:var(${PCOL[pi % PCOL.length]});--ps:var(${PCOL[pi % PCOL.length]}-soft)"${nr ? '' : ' class="soon"'}><td class="tt">${x.n ? `<span class="cn">${x.n}</span>` : ''}${nr ? `<a href="#lecture-${x.n}">${esc(x.title)}</a>` : esc(x.title)}${x.topics ? `<div class="topics">${esc(x.topics)}</div>` : ''}</td><td class="mat"><div class="chips">${chips}</div>${labs}</td></tr>`;
     };
