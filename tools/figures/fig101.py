@@ -280,7 +280,7 @@ def markov():
     o.append('<g class="p-orange"><circle class="pf" cx="508" cy="122" r="16" style="opacity:.45"/><circle class="pd" cx="572" cy="92" r="16"/>'
              f'{arrow(526, 114, 552, 102, 2.2, 7)}<text class="pt h" x="540" y="148" text-anchor="middle">two frames</text></g>')
     o.append('<text class="sm" x="344" y="180">Which way is the ball going? One frame</text><text class="sm" x="344" y="196">cannot say; two frames can.</text>')
-    aria = ('Two cards. Markov: a board game position, where where the pieces are now is all that matters for the next move. '
+    aria = ('Two cards. Markov: a board game position, where the pieces are now is all that matters for the next move. '
             'Not Markov: a single frame of a moving ball, which cannot tell which way the ball is going; two frames, shown as a faded and a solid ball with an arrow, can.')
     return f'<svg class="fig big" viewBox="0 0 640 222" role="img" aria-label="{aria}">' + ''.join(o) + '</svg>'
 FIG['markov'] = markov()

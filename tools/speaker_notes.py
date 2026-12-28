@@ -15,6 +15,7 @@ import glob, html, os, re, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LABELS = ['Say', 'Do', 'Ask', 'Watch for', 'Next']
 LOW, HIGH = 55, 170
+TAG = r'</?[a-zA-Z][^>]*>'   # a "<" in a formula is not a tag
 BANNED = re.compile(r'\b(semester|midterm|homework|this week|next week|last week|last class|next class|today\'s class)\b|https?:|—', re.I)
 
 
@@ -23,12 +24,18 @@ def units(path):
 
 
 def text(h):
-    h = re.sub(r'<svg[^>]*aria-label="([^"]*)".*?</svg>', r' [figure: \1] ', h, flags=re.S)
-    h = re.sub(r'<svg.*?</svg>|<!--.*?-->', ' ', h, flags=re.S)
+    def fig(m):   # a figure: its label, and the words written in it
+        lab = re.search(r'aria-label="([^"]*)"', m[0])
+        words = [w for w in (re.sub(r'\s+', ' ', re.sub(TAG, ' ', x)).strip() for x in re.findall(r'<text.*?</text>|<foreignObject.*?</foreignObject>', m[0], re.S)) if w]
+        return f"\n[figure: {lab[1] if lab else ''} | words in it: {' / '.join(words)}]\n" if lab or words else ' '
+    h = re.sub(r'<!--.*?-->', ' ', h, flags=re.S)
+    h = re.sub(r'<svg(?:(?!<svg|</svg>).)*</svg>', lambda m: '' if 'licon' in m[0][:60] or 'class="ic"' in m[0][:60] else fig(m), h, flags=re.S)
+    h = re.sub(r'<svg.*?</svg>', fig, h, flags=re.S)
+    h = re.sub(r'data-why="([^"]*)"[^>]*>', r'> [explanation after answering: \1] ', h)
     h = re.sub(r'<div[^>]*data-widget="([^"]*)"[^>]*data-title="([^"]*)"[^>]*>', r' [simulation \1: \2] ', h)
     h = re.sub(r'<img[^>]*alt="([^"]*)"[^>]*>', r' [image: \1] ', h)
     h = re.sub(r'</(p|li|h2|h3|div|tr|figcaption)>', '\n', h)
-    return re.sub(r'\s*\n\s*', '\n', re.sub(r'[ \t]+', ' ', html.unescape(re.sub(r'<[^>]+>', ' ', h)))).strip()
+    return re.sub(r'\s*\n\s*', '\n', re.sub(r'[ \t]+', ' ', html.unescape(re.sub(TAG, ' ', h)))).strip()
 
 
 def kind(u):

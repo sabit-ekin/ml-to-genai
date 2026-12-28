@@ -241,7 +241,7 @@ def principle():
     g += text(636, 14, 'B Bread · M Milk · E Eggs · C Chips · S Salsa', 'sm', 'end')
     NUM['principle'] = dict(nodes=len(pos), supersets=sum(sup(s) for s in pos) - 1)
     assert NUM['principle'] == dict(nodes=31, supersets=7)
-    OUT['principle'] = svg((W, H), 'The lattice of all 31 itemsets of the five items, one row per size from 1 to 5, each joined to the sets one item larger that contain it. Items are abbreviated B Bread, M Milk, E Eggs, C Chips, S Salsa. The pair ES (Eggs and Salsa) is in only one basket, so it is not frequent at a minimum support of 0.3; it and the 7 larger sets that contain it are crossed out in red without being counted. In green, the frequent pair BM and its subsets B and M, which must be frequent too.', g, 'fig big xl')
+    OUT['principle'] = svg((W, H), 'The lattice of all 31 itemsets of the five items, one row per size from 1 to 5, each joined to the sets one item larger that contain it. Items are abbreviated B Bread, M Milk, E Eggs, C Chips, S Salsa. The pair ES (Eggs and Salsa) is in only one basket, so it is not frequent at a minimum support of 0.3; it is crossed out in red together with the 7 larger sets that contain it, which never need to be counted. In green, the frequent pair BM and its subsets B and M, which must be frequent too.', g, 'fig big xl')
 
 # ================================================================== 8. the algorithm as a flowchart (the deck's slide 78, redrawn)
 def algo():

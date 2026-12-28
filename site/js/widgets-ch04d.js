@@ -1047,7 +1047,7 @@ html.slides .bench[data-widget=c4nbwalk] .c4d-msg { font-size: .8em; }
     let wq = 'Sunny', dq = 'Strong', lap = false, st = NS - 1, timer = 0, seen = null;
     const seg = (key, vals) => vals.map(v => `<button type="button" class="btn" data-${key}="${v}">${v}</button>`).join('');
     el.innerHTML = `
-      <div class="bench-h"><b>${(el.dataset.title || 'Animation').replace(/</g, '&lt;')}</b><span class="mini">the deck's ten days: weather, wind, play?</span></div>
+      <div class="bench-h"><b>${(el.dataset.title || 'Animation').replace(/</g, '&lt;')}</b><span class="mini">the same ten days: weather, wind, play?</span></div>
       <div class="bench-b">
         <div class="panel"><canvas class="c4d-cv" aria-label="The ten-day table on the left, with rows colored by Play Yes or No and the cells that match the chosen day outlined. On the right, for each class: the prior, the share of days that match the weather, the share that match the wind, the score, and the posterior as a bar."></canvas></div>
         <div class="panel">
