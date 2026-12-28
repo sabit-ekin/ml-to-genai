@@ -279,6 +279,18 @@
       T.net.W = T.best.W.map(Wl => Wl && Wl.map(r => r.slice())); T.net.b = T.best.b.map(q => q && q.slice());
       T.opt = optInit(T.net, T.cfg.opt); T.stopped = { at: T.epoch, best: T.best.epoch }; return true;
     };
+    // points added, deleted or put back while training: the network, the optimizer and the curves stay, and the epoch goes on.
+    // A point is known by its array, so X must reuse the arrays of the points that stay. New training points take a random place
+    // among those the epoch has still to use. Early stopping starts to watch again, since the test loss may be over other points
+    T.setData = (X, y, isTest) => {
+      const at = new Map(X.map((x, i) => [x, i])), old = new Set(cfg.X), now = q => q.map(i => at.get(cfg.X[i])).filter(i => i != null && !isTest[i]);
+      const used = now(T.order.slice(0, T.pos)), next = now(T.order.slice(T.pos));
+      cfg = Object.assign({}, cfg, { X, y, isTest }); Object.assign(T.cfg, { X, y, isTest });
+      T.F = X.map(x => features(x, cfg.feats));
+      T.train = X.map((_, i) => i).filter(i => !isTest[i]); T.test = X.map((_, i) => i).filter(i => isTest[i]);
+      T.train.forEach(i => { if (!old.has(X[i])) next.splice(Math.floor(T.shuf() * (next.length + 1)), 0, i); });
+      T.order = used.concat(next); T.pos = used.length; T.copies = {}; T.best = null; T.stopped = null; T.from = T.epoch;
+    };
     T.step = () => {
       if (!T.train.length) return false;
       if (T.stopped) { T.stopped = null; T.from = T.epoch; }   // going on after a stop: the waiting starts again
@@ -353,6 +365,27 @@
     const tot = parts.reduce((s, p) => s + Math.abs(p.c), Math.abs(b));
     parts.forEach(p => (p.share = tot > 0 ? Math.abs(p.c) / tot : 0));
     return { z: c.z, a: c.a, flow, out: { b, bShare: tot > 0 ? Math.abs(b) / tot : 0, parts, sum: parts.reduce((s, p) => s + p.c, b), z: c.z[L][0], yhat: c.a[L][0] } };
+  }
+  // who contributes at one input: how much the output sum z falls when one neuron is switched off (its output set to 0) or one
+  // connection is cut. node[l][j] and edge[l][j][i] are z − z(without it): above 0 it pushes z up (toward class B), below 0
+  // down. In the last hidden layer this is exactly w_j a_j. share = |change| / Σ|changes| over its column (or weight layer)
+  function contrib(net, a0) {
+    const L = L_(net), f = ACTS[net.act].f, ln = normed(net), c = forward(net, a0), z0 = c.z[L][0];
+    const out = (l, z) => ((ln ? layerNorm(z).n : z).map(f));   // the outputs of hidden layer l from its sums
+    const rest = (l, a) => {   // the output sum when layer l gives the outputs a
+      for (let k = l + 1; ; k++) { const z = net.W[k].map((row, j) => { let s = net.b[k][j]; for (let i = 0; i < row.length; i++) s += row[i] * a[i]; return s; }); if (k === L) return z[0]; a = out(k, z); }
+    };
+    const node = [], edge = [null];
+    for (let l = 0; l < L; l++) node.push(c.a[l].map((v, j) => { if (l === L - 1) return net.W[L][0][j] * v; const a = c.a[l].slice(); a[j] = 0; return z0 - rest(l, a); }));
+    for (let l = 1; l <= L; l++) edge.push(net.W[l].map((row, j) => row.map((w, i) => { const t = w * c.a[l - 1][i]; if (l === L) return t; const z = c.z[l].slice(); z[j] -= t; return z0 - rest(l, out(l, z)); })));
+    const shares = v => { const s = v.reduce((q, d) => q + Math.abs(d), 0); return v.map(d => (s > 1e-12 && isFinite(s) ? Math.abs(d) / s : 0)); };
+    return { z: z0, b: net.b[L][0], yhat: c.a[L][0], node, edge, share: node.map(shares), edgeShare: edge.map(E => { if (!E) return null; const s = shares(E.flat()), n = E[0].length; return E.map((_, j) => s.slice(j * n, j * n + n)); }) };
+  }
+  // shares as whole percentages that add up to 100 (the largest remainders are rounded up); all zero stays all zero
+  function percents(share) {
+    const p = share.map(s => Math.floor(100 * s + 1e-9)), left = Math.round(100 * share.reduce((q, s) => q + s, 0)) - p.reduce((q, v) => q + v, 0);
+    share.map((s, j) => [100 * s - p[j], j]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, Math.max(0, left)).forEach(q => p[q[1]]++);
+    return p;
   }
   // one plain gradient descent step on a single example, on a copy of the network (the live one is untouched):
   // w ← w − η δ_j a_i, b ← b − η δ_j (no batch, no optimizer state, no penalty). Output and loss before and after.
@@ -484,5 +517,5 @@
   }
   const paramCount = sizes => { let s = 0; for (let l = 1; l < sizes.length; l++) s += sizes[l] * (sizes[l - 1] + 1); return s; };
 
-  return { FEATURES, FEAT, features, ACTS, LEAK, INITS, initWeights, REG, CLS_DATA, makeData, splitTest, anatomy, sgdOne, createNet, forward, predict, lossZ, backward, dataLoss, objective, l2Sum, accuracy, r2, dropMasks, batchGrad, OPT_DEF, OPTS, optInit, optStep, layerNorm, layerNormBack, LN_EPS, gradNorm, clipScale, SCHEDS, SCH, lrAt, trainer, neuronTerms, edgeInfo, phases, compile, paramCount, health, SCN_DEF, SCENARIOS, scenario, scenarioSet, fromLink };
+  return { FEATURES, FEAT, features, ACTS, LEAK, INITS, initWeights, REG, CLS_DATA, makeData, splitTest, anatomy, contrib, percents, sgdOne, createNet, forward, predict, lossZ, backward, dataLoss, objective, l2Sum, accuracy, r2, dropMasks, batchGrad, OPT_DEF, OPTS, optInit, optStep, layerNorm, layerNormBack, LN_EPS, gradNorm, clipScale, SCHEDS, SCH, lrAt, trainer, neuronTerms, edgeInfo, phases, compile, paramCount, health, SCN_DEF, SCENARIOS, scenario, scenarioSet, fromLink };
 });

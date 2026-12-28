@@ -571,7 +571,8 @@
       }
     };
     const api = {
-      pin(sel, direct) { pinned = sel; pinTag.hidden = !sel; render(sel || hovered); if (sel) peek.offer(direct); else peek.close(); o.onPin && o.onPin(sel); },
+      // (a hover that ended just before must not paint over the pin)
+      pin(sel, direct) { clearTimeout(hoverT); pinned = sel; pinTag.hidden = !sel; render(sel || hovered); if (sel) peek.offer(direct); else peek.close(); o.onPin && o.onPin(sel); },
       toggle(sel) { if (sel && pinned && same(sel, pinned)) api.pin(null); else api.pin(sel, true); },
       hover(sel) {
         if (sel && hovered && same(sel, hovered)) return;
