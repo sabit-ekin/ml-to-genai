@@ -406,7 +406,7 @@
       requestAnimationFrame(() => { setTopBars(); u.scrollIntoView(); });
     }
     requestAnimationFrame(() => { redrawIn($('chap')); Ink.redrawAll(); });
-    syncDock(); tell(); pvApply();
+    syncDock(); tell(); pvApply(); followNow();
     // back from the slides: look again at what is on screen, so the breadcrumb and the Contents panel name the right subsection
     if (switchTo === 'notes' && otpIO) requestAnimationFrame(() => requestAnimationFrame(() => units.forEach(u => { otpIO.unobserve(u); otpIO.observe(u); })));
   }
@@ -547,13 +547,14 @@
     const short = sec ? `${sec.pid} ${sec.short || sec.title.split(':')[0]}` : '';
     units.forEach((u, k) => { const f = u.querySelector(':scope > .slidefoot > span:last-child'); if (f) f.textContent = `${short ? short + ' · ' : ''}${k + 1} / ${units.length}`; });
   }
+  const slideFoot = u => u.insertAdjacentHTML('beforeend', `<div class="slidefoot"><span>${esc(COURSE.short || COURSE.title || '')}</span><span>${esc(COURSE.instructor || '')} · ${esc(COURSE.school || '')}</span><span></span></div>`);
   function addWhiteboard() {
     if (!slides || !units.length) return;
     const after = units[cur], id = `wb-${lecN}-${Date.now().toString(36)}`;
     // a page added after a whiteboard goes after that whiteboard's anchor slide, in order
     let anchor = after; while (anchor && anchor.classList.contains('wb')) anchor = anchor.previousElementSibling;
     const u = wbUnit(id);
-    u.insertAdjacentHTML('beforeend', `<div class="slidefoot"><span>${esc(COURSE.short || COURSE.title || '')}</span><span>${esc(COURSE.instructor || '')} · ${esc(COURSE.school || '')}</span><span></span></div>`);
+    slideFoot(u);
     after.after(u);
     units = [...$('chap').querySelectorAll('.unit')];
     const list = wbList(), at = list.findIndex(w => w.id === after.dataset.id);
@@ -677,8 +678,7 @@
       units = [...chap.querySelectorAll('.unit')];
       // slide footer on every slide: course, instructor and school, section and page number
       units.forEach(u => {
-        if (u.querySelector(':scope > .slidefoot')) return;
-        u.insertAdjacentHTML('beforeend', `<div class="slidefoot"><span>${esc(COURSE.short || COURSE.title || '')}</span><span>${esc(COURSE.instructor || '')} · ${esc(COURSE.school || '')}</span><span></span></div>`);
+        if (!u.querySelector(':scope > .slidefoot')) slideFoot(u);
       });
       footNums();
       numberHeadings(s);
@@ -1005,14 +1005,19 @@
   }, true);
 
   /* ===== slides ===== */
-  let spkOn = false;
+  let spkOn = false, inkZoom = 1;   // inkZoom: how much smaller the slide is in the presenter window than for the class
   function sizeStage() {
     // the slide fills the window (a small margin) or, in full screen, the whole screen edge to edge
     const m = root.classList.contains('fs') || root.classList.contains('pv') ? 0 : 16;
     // on a phone held sideways the stage keeps room at its sides for the toolbar, the Next arrow and the camera cutout
     const st = root.classList.contains('slides') ? getComputedStyle(document.querySelector('.stagewrap')) : null;
     const side = st ? parseFloat(st.paddingLeft) + parseFloat(st.paddingRight) : 0;
-    root.style.setProperty('--sw', Math.max(280, Math.min(innerWidth - side - m, (innerHeight - m) * 16 / 9)) + 'px');
+    const pill = PRES ? $('sPill').offsetHeight + 14 : 0;   // in the presenter window the toolbar is under the slide, never on it
+    if (PRES) root.style.setProperty('--ph', pill + 'px');
+    const sw = Math.max(280, Math.min(innerWidth - side - m, (innerHeight - m - pill) * 16 / 9));
+    root.style.setProperty('--sw', sw + 'px');
+    if (!PRES && mate) tell();   // how wide the class sees the slide: the pen in the presenter window is as thick in proportion
+    if (PRES) Ink.configure({ zoom: inkZoom = Math.min(1, sw / (parseFloat(root.style.getPropertyValue('--class-sw')) || 1264)) });
   }
   const frags = u => [...u.querySelectorAll('.f')];
   // A worked example is open or closed (.closed), in the notes and on the slides alike. A closed solution keeps its room on
@@ -1171,40 +1176,139 @@
     try { sessionStorage.setItem('slide-' + t.pid, d > 0 ? '0' : 'last'); } catch (e) { /* ignore */ }
     location.hash = secHash(t, true);
   }
-  /* ===== speaker notes: in the presenter window (presenter.html, instructor, Dec 2026), or as a strip on the slide (••• menu; iPad and phone) =====
+  /* ===== speaker notes: in the presenter window (presenter.html, instructor, Dec 2026), or as a strip on the slide (••• menu; phones) =====
      The slides tell the window where they are and take Next and Back from it over a BroadcastChannel; sid pairs this tab with its own window. */
   const strip = () => { spkOn = !spkOn; $('spk').hidden = !spkOn; };
-  let chan = null, sid = '', presWin = null, tellT = 0;
+  // PRES: this page is the slide inside the presenter window, with the toolbar (instructor, Dec 2026: PowerPoint style, every tool usable there).
+  // That slide and the one the class sees are equals: each tells the other what changed, and takes over what it hears without telling it back.
+  const PRES = root.classList.contains('pres'), QUERY = new URLSearchParams(location.search);
+  let chan = null, sid = '', presWin = null, tellT = 0, mate = false, echo = '', want = null, wantT = 0, quiet = 0, last = '';   // mate: the other one is there; echo: the state both know of; want: heard, but its section is still loading
+  const post = m => { if (chan) chan.postMessage(Object.assign({ s: sid, r: PRES ? 'pres' : 'show' }, m)); };
+  const share = m => { if (mate) post(m); };
+  function setMate(on) { if (mate === on) return; mate = on; Ink.configure({ share: on ? m => post({ ink: m }) : null }); }
   if (!root.classList.contains('pv')) try {
-    sid = sessionStorage.getItem('present-sid') || Math.random().toString(36).slice(2, 10); sessionStorage.setItem('present-sid', sid);
+    sid = (PRES && QUERY.get('s')) || sessionStorage.getItem('present-sid') || Math.random().toString(36).slice(2, 10); if (!PRES) sessionStorage.setItem('present-sid', sid);
     chan = new BroadcastChannel('course-present');
     chan.onmessage = e => {
-      const d = e.data || {}; if (!d.cmd || d.s !== sid) return;
-      if (d.cmd === 'hello') return tellNow();
-      if (view !== 'lecture' || !slides || !units.length) return;
-      ({ next, prev, first: () => show(0, 'all'), last: () => show(units.length - 1, 'all'), blank: () => toggleBlank(false) }[d.cmd] || (() => {}))();
+      const d = e.data || {}; if (d.s !== sid || !d.r || d.r === (PRES ? 'pres' : 'show')) return;
+      if (d.bye) return setMate(false);
+      setMate(true);
+      if (d.hello) { echo = ''; quiet = 0; tellNow(); }
+      else if (d.state) follow(d);
+      else if (d.come) { if (!PRES) location.hash = d.come; }
+      else if (view === 'lecture' && slides) hearTool(d);
     };
-    addEventListener('pagehide', () => chan.postMessage({ s: sid, state: 1, bye: 1 }));
-    addEventListener('pageshow', e => { if (e.persisted) tellNow(); });
+    const hello = () => post({ hello: 1 });
+    quiet = performance.now() + 900;   // just opened: the other one says first where it is
+    setTimeout(() => { hello(); setTimeout(tell, 900); }, 0);
+    addEventListener('pagehide', () => post({ bye: 1 }));
+    addEventListener('pageshow', e => { if (e.persisted) hello(); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) hello(); });   // a tab in the background of a tablet hears nothing
   } catch (e) { chan = null; }
   const tell = () => { if (chan) { clearTimeout(tellT); tellT = setTimeout(tellNow, 30); } };
-  function tellNow() {
-    if (!chan) return;
-    if (view !== 'lecture' || !slides || !units.length || !sec) { chan.postMessage({ s: sid, state: 1, off: 1 }); return; }
+  function slideState() {
     const u = units[cur], fs = stepsOn(u) ? frags(u) : [], name = x => ((x.dataset.no || '') + ' ' + (x.dataset.title || '')).trim();
     const at = x => ({ pid: sec.pid, id: x.dataset.id, hash: `${secHash(sec, true)}/${x.dataset.id}`, title: name(x), wb: x.classList.contains('wb') });
     const nx = units[cur + 1], ns = nx ? null : nextSec(1);
-    chan.postMessage(Object.assign(at(u), {
-      s: sid, state: 1, i: cur + 1, n: units.length, sec: `${sec.pid} ${sec.title}`, steps: fs.length, shown: fs.length ? fs.filter(f => f.classList.contains('shown')).length : 999,
+    return Object.assign(at(u), {
+      state: 1, i: cur + 1, n: units.length, sec: `${sec.pid} ${sec.title}`, steps: fs.length, shown: fs.length ? fs.filter(f => f.classList.contains('shown')).length : 999,
       open: [...u.querySelectorAll('.example')].map((x, k) => (x.classList.contains('closed') ? -1 : k)).filter(k => k >= 0),
+      wbs: wbNow(), rev: stepReveal, parts: Object.assign({}, shown), sw: parseFloat(root.style.getPropertyValue('--sw')) || 0,
       notes: (u.querySelector('.speaker') || {}).innerHTML || '', next: nx ? at(nx) : ns ? { pid: ns.pid, id: '', hash: secHash(ns, true), title: `Next section: ${ns.pid} ${ns.title}` } : null
-    }));
+    });
   }
+  const stateKey = d => [d.pid, d.id, d.shown, d.open.join(), d.wbs.map(w => w.id).join(), d.rev, JSON.stringify(d.parts), PRES ? '' : Math.round(d.sw)].join(' ');
+  function tellNow() {
+    if (!chan || (want && performance.now() - wantT < 8000)) return;
+    if (PRES && (view !== 'lecture' || !slides)) { if (last) location.hash = last; return; }   // that window shows slides and nothing else
+    if (view !== 'lecture' || !slides || !units.length || !sec) { if (echo !== 'off') { echo = 'off'; post({ off: 1, state: 1 }); } return; }
+    const d = slideState(), key = stateKey(d); last = d.hash;
+    if (PRES) try { parent.PresenterView.state(d); } catch (e) { /* opened by hand, outside the presenter window */ }
+    if (key === echo || performance.now() < quiet) return;
+    echo = key; post(d);
+  }
+  // The other window went somewhere: go there too, unless this one shows another page of the site.
+  function follow(d) {
+    if (d.off) return;
+    if (!PRES && (view !== 'lecture' || !slides)) { post({ off: 1, state: 1 }); return; }
+    quiet = 0; want = d; wantT = performance.now();
+    if (PRES && d.sw) root.style.setProperty('--class-sw', d.sw);
+    if (lecN !== d.pid || !slides) location.hash = d.hash; else followNow();
+  }
+  function followNow() {
+    if (!want || lecN !== want.pid || !slides || !units.length || $('chap').querySelector(':scope > .soon-note')) return;
+    const d = want; want = null;
+    if (stepReveal !== d.rev) { stepReveal = d.rev; syncPill(); }
+    Object.keys(d.parts || {}).forEach(h => { if (h in shown && shown[h] !== d.parts[h]) setShown(h, d.parts[h]); });
+    wbPlace(d.wbs);
+    const k = units.findIndex(u => u.dataset.id === d.id);
+    if (k >= 0) {
+      const u = units[k];
+      if (k !== cur || !u.classList.contains('cur')) show(k, 'all');
+      frags(u).forEach((f, i) => f.classList.toggle('shown', i < d.shown));
+      u.querySelectorAll('.example').forEach((x, i) => setExample(x, d.open.includes(i)));
+      onSlide(u); syncPill();
+    }
+    const s = slideState(); echo = stateKey(s);
+    if (PRES) tell();
+  }
+  // The added blank pages, as the other window has them
+  const wbNow = () => { const out = []; let a = null; units.forEach(u => { if (!u.classList.contains('wb')) a = u.dataset.id; else out.push({ id: u.dataset.id, after: a }); }); return out; };
+  function wbPlace(list) {
+    if (JSON.stringify(wbNow()) === JSON.stringify(list)) return;
+    const chap = $('chap'), on = units[cur], old = new Map(units.filter(u => u.classList.contains('wb')).map(u => [u.dataset.id, u])), fresh = [];
+    old.forEach(u => u.remove());
+    list.forEach(w => {
+      let a = chap.querySelector(`.unit[data-id="${CSS.escape(w.after)}"]`), u = old.get(w.id); if (!a) return;
+      while (a.nextElementSibling && a.nextElementSibling.classList.contains('wb')) a = a.nextElementSibling;
+      if (!u) { u = wbUnit(w.id); slideFoot(u); fresh.push(u); }
+      a.after(u);
+    });
+    units = [...chap.querySelectorAll('.unit')]; cur = Math.max(0, units.indexOf(on));
+    footNums(); if (fresh.length) Ink.attach(fresh);
+  }
+  // What else the class sees: marks and laser, blank screen, spotlight, timer, and the buttons and sliders of a simulation.
+  const CTL = 'button, select, summary, input[type="range"], input[type="checkbox"], input[type="radio"], input[type="number"]', NOCTL = '.cell, .exercise, .ex-tog, .bench-more, .feedback, .fb-btn';
+  const ctls = u => [...u.querySelectorAll(CTL)].filter(x => !x.closest(NOCTL));
+  let hearing = false;
+  function hearTool(d) {
+    if (d.ink) Ink.hear(d.ink);
+    else if ('blank' in d) { blank.hidden = !d.blank; blank.classList.toggle('white', d.blank === 'w'); }
+    else if ('spot' in d) { spot.hidden = !d.spot; if (d.spot) { const r = $('chap').getBoundingClientRect(); [['--x', r.left + d.spot[0] * r.width], ['--y', r.top + d.spot[1] * r.width], ['--r', d.spot[2] * r.width]].forEach(([k, v]) => spot.style.setProperty(k, v + 'px')); } }
+    else if ('timer' in d) { hearing = true; startTimer(d.timer); hearing = false; }
+    else if (d.ctl) {
+      const u = units[cur], x = u && u.dataset.id === d.ctl.id && ctls(u)[d.ctl.k];
+      if (!x || x.tagName !== d.ctl.tag) return;
+      if (d.ctl.v == null) { x.click(); return; }
+      x.value = d.ctl.v; ['input', 'change'].forEach(t => x.dispatchEvent(new Event(t, { bubbles: true })));
+    }
+  }
+  const shareCtl = (e, v) => {
+    if (!mate || !e.isTrusted || !slides || !units[cur]) return;
+    const x = e.target.closest && e.target.closest(CTL), u = units[cur];
+    if (!x || !u.contains(x) || x.matches('select, input:not([type="checkbox"], [type="radio"])') !== v) return;
+    const k = ctls(u).indexOf(x); if (k >= 0) post({ ctl: { id: u.dataset.id, k, tag: x.tagName, v: v ? x.value : null } });
+  };
+  document.addEventListener('click', e => shareCtl(e, false), true);
+  document.addEventListener('input', e => shareCtl(e, true), true);
+  // In the presenter window the slide stays a slide: a link to anything else opens in a tab of its own, and the toolbar's height sets the room for the slide.
+  if (PRES) {
+    document.addEventListener('click', e => {
+      const a = e.target.closest && e.target.closest('a[href]'), h = a && a.getAttribute('href');
+      if (!a || e.defaultPrevented) return;
+      if (/^#lecture-\d+-\d+(\/|$)/.test(h)) { e.preventDefault(); location.hash = h.replace(/^(#lecture-\d+-\d+)/, '$1-slides'); }
+      else if (!/^#lecture-/.test(h) && a.target !== '_blank') { e.preventDefault(); window.open(h[0] === '#' ? location.pathname + h : a.href, '_blank'); }
+    });
+    let ph = 0; new ResizeObserver(() => { const h = $('sPill').offsetHeight; if (h === ph || !slides || !units[cur]) return; ph = h; sizeStage(); fitSlide(units[cur]); onSlide(units[cur]); Ink.redrawAll(); }).observe($('sPill'));
+  }
+  // On a computer the presenter window opens beside the slides; on a tablet it is a tab of its own (a second window there is the reader's choice).
   function openPresenter() {
-    if (IOS || !chan || innerWidth < 700) return strip();   // no second window there
-    if (presWin && !presWin.closed) { presWin.focus(); return; }
-    presWin = window.open('presenter.html?s=' + sid, 'present-' + sid, 'width=1180,height=780');
-    if (!presWin) toast('Your browser blocked the speaker notes window. Allow pop-ups for this site, then press N again.', 8000);
+    if (PRES) return;
+    if (!chan || PHONE || Math.min(screen.width, screen.height) < 600 || innerWidth < 600) return strip();   // too small for it
+    if (presWin && !presWin.closed && mate) { presWin.focus(); return; }
+    const at = units[cur] && sec ? `${secHash(sec, true)}/${units[cur].dataset.id}` : '';
+    presWin = window.open(`presenter.html?s=${sid}${at}`, 'present-' + sid, IOS || matchMedia('(pointer: coarse)').matches ? '' : `width=${Math.min(1440, screen.availWidth - 60)},height=${Math.min(900, screen.availHeight - 60)}`);
+    if (!presWin) toast('Your browser blocked the presenter window. Allow pop-ups for this site, then press N again.', 8000);
   }
   $('sNotes').onclick = openPresenter;
   // The other end: a picture of one slide inside that window (root class "pv"). It is told which slide, how many steps and which solutions show.
@@ -1332,12 +1436,12 @@
     if (!root.classList.contains('mouse-live')) root.classList.add('mouse-live');   // adding it again would count as a change of theme (GD.onTheme) and repaint everything
     clearTimeout(liveT); liveT = setTimeout(() => root.classList.remove('mouse-live'), 2200);
     // (not while the pointer is in the bar or one of its menus, which reach below it)
-    if (slides) { const bar = document.querySelector('.lecbar'); if (e.clientY < 30) bar.classList.add('peek'); else if (!bar.classList.contains('pin') && e.clientY > bar.offsetHeight + 30 && !(e.target.closest && e.target.closest('.lecbar'))) { bar.classList.remove('peek'); syncPill(); } }
+    if (slides) { const bar = document.querySelector('.lecbar'); if (e.clientY < 30 && !PRES) bar.classList.add('peek'); else if (!bar.classList.contains('pin') && e.clientY > bar.offsetHeight + 30 && !(e.target.closest && e.target.closest('.lecbar'))) { bar.classList.remove('peek'); syncPill(); } }
   });
   // A touch screen has no mouse to reach the top edge: the pill's top-bar button or a swipe down from the top
   // of the slide shows the bar; a tap on the slide outside the bar hides it again.
   let swipeY = null;
-  document.addEventListener('touchstart', e => { swipeY = slides && e.touches.length === 1 && e.touches[0].clientY < 60 ? e.touches[0].clientY : null; }, { passive: true });
+  document.addEventListener('touchstart', e => { swipeY = slides && !PRES && e.touches.length === 1 && e.touches[0].clientY < 60 ? e.touches[0].clientY : null; }, { passive: true });
   document.addEventListener('touchmove', e => {
     if (swipeY === null || Ink.tool) return;
     if (e.touches[0].clientY - swipeY > 40) { document.querySelector('.lecbar').classList.add('peek'); swipeY = null; syncPill(); }
@@ -1402,7 +1506,17 @@
   function toggleBlank(white) { const on = blank.hidden || blank.classList.contains('white') !== !!white; blank.hidden = !on; blank.classList.toggle('white', !!white); }
   blank.onclick = () => (blank.hidden = true);
   function toggleSpot() { spot.hidden = !spot.hidden; }
-  document.addEventListener('pointermove', e => { if (!spot.hidden) { spot.style.setProperty('--x', e.clientX + 'px'); spot.style.setProperty('--y', e.clientY + 'px'); } });
+  document.addEventListener('pointermove', e => {
+    if (spot.hidden) return;
+    const R = 130 * inkZoom, r = mate && $('chap').getBoundingClientRect();
+    spot.style.setProperty('--x', e.clientX + 'px'); spot.style.setProperty('--y', e.clientY + 'px'); spot.style.setProperty('--r', R + 'px');
+    if (r) post({ spot: [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.width, R / r.width] });
+  });
+  // The other of the two windows (presenter view) goes blank, or ends its spotlight, with this one
+  const screenNow = () => (blank.hidden ? '' : blank.classList.contains('white') ? 'w' : 'b');
+  let screenWas = '';
+  new MutationObserver(() => { const b = screenNow(); if (b !== screenWas) { screenWas = b; share({ blank: b }); } }).observe(blank, { attributes: true, attributeFilter: ['hidden', 'class'] });
+  new MutationObserver(() => { if (spot.hidden) share({ spot: null }); }).observe(spot, { attributes: true, attributeFilter: ['hidden'] });
   // The class timer (instructor, Dec 2026): any time, the total under the time left, and a place and size of the
   // reader's own. tBox is what the browser remembers: x and y as shares of the free room (so they fit any screen),
   // f the font size in px, c the last time typed as [minutes, seconds].
@@ -1413,6 +1527,7 @@
   const mmss = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
   function startTimer(min) {
     clearInterval(tInt);
+    if (!hearing) share({ timer: min || 0 });
     if (!min) { timerEl.hidden = true; return; }
     const all = mmss(Math.round(min * 60)), left = $('tmLeft');
     tEnd = Date.now() + min * 60000; timerEl.hidden = false; timerEl.classList.remove('done');
@@ -2858,7 +2973,7 @@
   // In the notes: .fold when all the buttons do not fit in one row (or column); then the writing tools show only while in use (.tools).
   function layoutPill() {
     const pill = $('sPill'), room = innerHeight - (parseFloat(root.style.getPropertyValue('--topbars')) || 120);
-    const want = pill.dataset.dock || 'b', at = 'lr'.includes(want) && (slides ? innerHeight < 674 : room < 528) ? 'b' : want;   // no room for a column
+    const want = PRES ? 'b' : pill.dataset.dock || 'b', at = 'lr'.includes(want) && (slides ? innerHeight < 674 : room < 528) ? 'b' : want;   // no room for a column
     DOCKS.forEach(x => pill.classList.toggle('dock-' + x, x === at));
     pill.classList.toggle('fold', !slides && ('lr'.includes(at) ? room < 814 : innerWidth - (navDocked() ? 310 : 0) < 1000));
     pill.classList.toggle('tools', !!Ink.tool);
@@ -3105,7 +3220,7 @@
     }
     if (k === 'p' || k === 'P') toggleTool('pen');
     else if (k === 'g' || k === 'G') toggleTool('pencil');   // G for graphite
-    else if (k === 'f' || k === 'F') $('sFull').click();
+    else if (k === 'f' || k === 'F') { if (!PRES) $('sFull').click(); }
     else if (k === 'd' || k === 'D') toggleTheme();
     else if (k === 'h' || k === 'H') toggleTool('hl');
     else if (k === 'e' || k === 'E') toggleTool('eraser');
@@ -3143,6 +3258,11 @@
     syncTheme();
   }
   $('themeBtn').addEventListener('click', toggleTheme);
+  addEventListener('storage', e => {   // light or dark, chosen in another window of the site: the slides and the presenter window stay alike
+    if (e.key !== TKEY) return;
+    if (e.newValue) document.documentElement.dataset.theme = e.newValue; else delete document.documentElement.dataset.theme;
+    syncTheme();
+  });
   // "Library" in the header: opens on a click, closes on a choice, a click elsewhere or Esc
   const lib = $('navLib'), libBtn = lib.querySelector('.lib-btn');
   const setLib = open => { lib.classList.toggle('open', open); libBtn.setAttribute('aria-expanded', String(open)); };
