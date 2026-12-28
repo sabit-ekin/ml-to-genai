@@ -52,6 +52,9 @@
       + '.nn-lab .pg-runinfo{flex-basis:100%;min-height:1.5em}.pg-note.nn-metnote{min-height:6.5em}.nn-ex{display:block;min-height:3.2em;margin-top:.35em;font-weight:600;color:var(--ink)}'
       + '.nn-lt{position:absolute;top:.35em;right:.4em;display:flex;gap:.25em}.nn-lt button{font:600 .74em/1.1 var(--ui);padding:.35em .6em;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--ink);cursor:pointer}.nn-lt button:hover{border-color:var(--iv)}.nn-lt button[aria-pressed="true"]{background:var(--iv-fill);border-color:var(--iv-fill);color:var(--on-maroon)}.nn-lt button[hidden]{display:none}'
       + '.nn-feats{display:grid;grid-template-columns:1fr 1fr;gap:.35em .6em}'
+      // Classic: the boxes stand beside the input neurons, one row per slot of the input column (top and bottom: F_TOP and BOT in layout())
+      + '.pg-cv>.nn-feats{position:absolute;left:8px;top:60px;bottom:26px;display:flex;flex-direction:column;gap:0}.pg-cv>.nn-feats .pg-chk{flex:1 1 0;min-height:0;white-space:nowrap}'
+      + '@media (max-width:760px){.pg-cv>.nn-feats{left:5px}.pg-cv>.nn-feats .pg-chk{gap:.25em}}'
       + '.nn-arch{display:flex;align-items:center;gap:.4em;flex-wrap:wrap;font:600 .85em var(--ui)}.nn-arch b{font:700 1em var(--mono);color:var(--p-blue)}'
       + '.nn-arch .btn{padding:.3em .6em;font-size:.85em}.nn-warn{color:var(--warn);font-weight:700}'
       + '.nn-cur{font-weight:700;color:var(--p-purple)}.nn-sw{display:inline-block;width:.75em;height:.75em;border-radius:2px;background:var(--c);vertical-align:-.05em;margin-right:.25em}'
@@ -167,14 +170,18 @@
     const bNew = PG.ui.buttons(gData, [{ label: 'New sample', onClick: () => { st.seed++; newData(); } }]);
 
     // features
+    // from top to bottom beside the input neurons: x₁ and x₂ level with the middle of the hidden layers (instructor, Dec 2026). The network keeps the order of A.FEATURES
+    const F_ORDER = ['x1sq', 'x2sq', 'x1x2', 'x1', 'x2', 'sin1', 'sin2'];
     const gFeat = PG.ui.group(L.rail, 'Input features');
-    const featBox = PG.el(gFeat, 'div', 'nn-feats');
+    const featBox = PG.el(gFeat, 'div', 'nn-feats');   // Classic moves it beside the input neurons (layoutMode)
+    featBox.setAttribute('role', 'group'); featBox.setAttribute('aria-label', 'Input features');
     const featChecks = A.FEATURES.map(f => PG.ui.check(featBox, { label: f.label, value: st.feats.includes(f.key), onChange: v => {
       const on = A.FEATURES.filter((g, k) => featChecks[k] && featChecks[k].get()).map(g => g.key);
       if (!on.length) { featChecks[A.FEATURES.indexOf(f)].set(true, true); return; }
       st.feats = on; structural();
     } }));
-    PG.ui.note(gFeat, 'Each feature is one input neuron. sin x means sin(πx).');
+    featChecks.forEach((c, k) => { if (/^sin/.test(A.FEATURES[k].key)) c.el.title = `sin(π${A.FEATURES[k].label.slice(4)})`; });
+    const featNote = PG.ui.note(gFeat, 'Each feature is one input neuron. sin x means sin(πx).');
 
     // network
     const gNet = PG.ui.group(L.rail, 'Network');
@@ -182,6 +189,7 @@
     const archLabel = PG.el(arch, 'span');
     const archBtns = PG.ui.buttons(arch, [{ label: '− layer', title: 'Remove the last hidden layer', onClick: () => removeLayer() }, { label: '+ layer', title: 'Add a hidden layer', onClick: () => addLayer() }]);
     PG.ui.note(gNet, 'Click − or + above a hidden layer in the diagram to change its number of neurons (1 to 8).');
+    const featHint = PG.ui.note(gNet, 'Tick an input feature beside the first column to feed it in. sin x means sin(πx).');
     const sAct = PG.ui.select(gNet, { label: 'Activation (hidden layers)', value: st.act, options: ACT_KEYS.map(k => [k, A.ACTS[k].name]), onChange: v => { st.act = v; structural(); } });
     const sInit = PG.ui.select(gNet, { label: 'Initialization', value: st.init, options: INIT_KEYS.map(k => [k, A.INITS[k].name]), onChange: v => { st.init = v; structural(); } });
     const cNorm = PG.ui.check(gNet, { label: 'Layer normalization', value: st.norm === 'layer', onChange: v => { st.norm = v ? 'layer' : 'none'; structural(); } });
@@ -450,6 +458,10 @@
       diag.hidden = !on;
       L.stage.classList.toggle('nn-stage', !on); L.stage.classList.toggle('nn-mix', on);
       gBp.hidden = on; gShow.hidden = on;
+      // the feature boxes: beside the input neurons, or in the rail when a mode hides the network picture
+      gFeat.hidden = !on; featHint.hidden = on;
+      if (on) gFeat.insertBefore(featBox, featNote); else cvNet.wrap.appendChild(featBox);
+      (on ? A.FEATURES.map(f => f.key) : F_ORDER).forEach(key => featBox.appendChild(featChecks[A.FEATURES.findIndex(f => f.key === key)].el));
       grow.stick(!on);
       cvMap.el.style.touchAction = on ? 'none' : '';
       sideBySide();
@@ -702,22 +714,30 @@
 
     /* ---------- the network diagram ---------- */
     const uname = (l, j) => (l === 0 ? A.FEAT[feats()[j]].label : l === TR.net.sizes.length - 1 ? 'ŷ' : `h${SUP(l)}${SUB(j + 1)}`);
+    const F_TOP = 60, BOT = 26;   // where the feature boxes start and end (the same numbers are in the style of .nn-feats); BOT: the legend
     function layout(w, h) {
-      const sizes = TR.net.sizes, nc = sizes.length, top = 95, bot = 26, rows = Math.max(...sizes);   // top: names and −/+ buttons; bot: the legend
+      const sizes = TR.net.sizes, nc = sizes.length, top = 95, bot = BOT, rows = Math.max(1, ...sizes.slice(1));   // top: names and −/+ buttons
       const roomy = (h - top - bot - 15 * (rows - 1)) / rows;   // the largest tile that leaves room for a number under each
-      const s = Math.max(14, Math.min(56, (h - top - bot) / (rows * 1.32), (w - 90) / (nc * 2.1), roomy >= 25 ? roomy : 1e9));
+      const x0 = featBox.offsetLeft + featBox.offsetWidth + 7;   // the feature boxes stand left of the input neurons
+      const s = Math.max(14, Math.min(56, (h - top - bot) / (rows * 1.32), (w - x0 - 40) / (nc * 2.1), roomy >= 25 ? roomy : 1e9));
       const gapY = Math.max(s * 0.32, Math.min(17, (h - top - bot - rows * s) / Math.max(1, rows - 1)));   // room for the number under a tile, where the panel has it
-      const x0 = 50, x1 = w - 40 - s;
+      const x1 = w - 40 - s;
+      // the input column has one slot for every feature, level with its box; a feature that is off leaves its slot empty
+      const nums = gapY >= 14 && s >= 24, pitch = (h - F_TOP - bot) / A.FEATURES.length, numIn = nums && pitch >= 32.5;   // is there room for the numbers?
+      const sIn = Math.max(14, Math.min(s, numIn ? pitch - 14.5 : pitch - 5));
+      const slots = A.FEATURES.map((f, k) => ({ k, key: f.key, on: feats().includes(f.key), y: F_TOP + pitch * (F_ORDER.indexOf(f.key) + 0.5) - sIn / 2 }));
       const cols = sizes.map((n, l) => {
-        const x = x0 + (x1 - x0) * l / (nc - 1), H = n * s + (n - 1) * gapY, y0 = top + Math.max(0, (h - top - bot - H) / 2);
-        return { l, n, x, ys: Array.from({ length: n }, (_, j) => y0 + j * (s + gapY)) };
+        const x = x0 + (x1 - x0) * l / (nc - 1);
+        if (l === 0) return { l, n, x, s: sIn, nums: numIn, ys: feats().map(key => slots.find(q => q.key === key).y) };
+        const H = n * s + (n - 1) * gapY, y0 = top + Math.max(0, (h - top - bot - H) / 2);
+        return { l, n, x, s, nums, ys: Array.from({ length: n }, (_, j) => y0 + j * (s + gapY)) };
       });
-      return { s, gapY, cols, w, h, btns: [] };
+      return { cols, slots, w, h, btns: [] };
     }
     function drawNet() {
       if (!cvNet.visible()) return;
       const f = cvNet.fit(), ctx = f.ctx, C = PG.col(), K = kit(C), net = TR.net, Lx = net.sizes.length - 1;
-      const g = layout(f.w, f.h), s = g.s, sel = insp.active(), bp = bpPhase();
+      const g = layout(f.w, f.h), sel = insp.active(), bp = bpPhase();
       ctx.fillStyle = C.surface; ctx.fillRect(0, 0, f.w, f.h);
       // per-example values at the pinned point (for numbers and the step-through)
       const c0 = A.forward(net, A.features(probe.x, feats()));
@@ -725,7 +745,7 @@
       // the active layer band in the step-through
       if (bp) {
         const ph = bp.ph, l = ph.type === 'grad' ? -1 : ph.l, back = ph.type === 'bwd' || ph.type === 'loss';
-        if (l >= 0) { const col = g.cols[l], H = col.ys[col.n - 1] + s - col.ys[0]; ctx.fillStyle = PG.rgba(back ? C.rose : C.purple, 0.13); ctx.strokeStyle = back ? C.rose : C.purple; ctx.lineWidth = 1.5; roundRect(ctx, col.x - 8, col.ys[0] - 8, s + 16, H + 16 + (st.show.nums ? 12 : 0), 8); ctx.fill(); ctx.stroke(); }
+        if (l >= 0) { const col = g.cols[l], s = col.s, yTop = Math.min(...col.ys), H = Math.max(...col.ys) + s - yTop; ctx.fillStyle = PG.rgba(back ? C.rose : C.purple, 0.13); ctx.strokeStyle = back ? C.rose : C.purple; ctx.lineWidth = 1.5; roundRect(ctx, col.x - 8, yTop - 8, s + 16, H + 16 + (st.show.nums ? 12 : 0), 8); ctx.fill(); ctx.stroke(); }
       }
       // edges
       const edgeHot = (l) => { if (!bp) return true; const t = bp.ph.type; if (t === 'fwd') return l === bp.ph.l; if (t === 'bwd') return l === bp.ph.l + 1; return t === 'grad' || t === 'input' ? true : false; };
@@ -739,28 +759,32 @@
           ctx.strokeStyle = PG.rgba(w >= 0 ? C.orange : C.blue, alpha); ctx.lineWidth = width;
           // negative: dashed too, so the sign does not rest on color alone
           ctx.setLineDash(w < 0 ? [Math.max(4, width * 2.2), Math.max(3, width * 1.4)] : []);
-          ctx.beginPath(); ctx.moveTo(a.x + s, a.ys[i] + s / 2); ctx.lineTo(b.x, b.ys[j] + s / 2); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(a.x + a.s, a.ys[i] + a.s / 2); ctx.lineTo(b.x, b.ys[j] + b.s / 2); ctx.stroke();
         }
         ctx.setLineDash([]);
       }
       if (sel && sel.kind === 'edge' && sel.l <= Lx && g.cols[sel.l] && sel.j < g.cols[sel.l].n && sel.i < g.cols[sel.l - 1].n) {
         const a = g.cols[sel.l - 1], b = g.cols[sel.l];
-        ctx.strokeStyle = C.ink; ctx.lineWidth = 3.2; ctx.beginPath(); ctx.moveTo(a.x + s, a.ys[sel.i] + s / 2); ctx.lineTo(b.x, b.ys[sel.j] + s / 2); ctx.stroke();
+        ctx.strokeStyle = C.ink; ctx.lineWidth = 3.2; ctx.beginPath(); ctx.moveTo(a.x + a.s, a.ys[sel.i] + a.s / 2); ctx.lineTo(b.x, b.ys[sel.j] + b.s / 2); ctx.stroke();
         ctx.strokeStyle = net.W[sel.l][sel.j][sel.i] >= 0 ? C.orange : C.blue; ctx.lineWidth = 1.6; ctx.stroke();
       }
       // neurons
       ctx.imageSmoothingEnabled = true;
-      const px = s * (probe.x[0] + 1) / 2, py = s * (1 - probe.x[1]) / 2;
+      g.slots.forEach(q => {   // a feature that is off: an empty slot, and a click on it switches the feature on
+        if (q.on) return;
+        const c = g.cols[0]; roundRect(ctx, c.x, q.y, c.s, c.s, c.s * 0.2);
+        ctx.strokeStyle = C.line; ctx.lineWidth = 1.2; ctx.setLineDash([3, 3]); ctx.stroke(); ctx.setLineDash([]);
+        g.btns.push({ x: c.x, y: q.y, w: c.s, h: c.s, act: { type: 'feat', k: q.k } });
+      });
       g.cols.forEach(col => col.ys.forEach((y, j) => {
-        const x = col.x;
+        const x = col.x, s = col.s, px = s * (probe.x[0] + 1) / 2, py = s * (1 - probe.x[1]) / 2;
         const rad = s * 0.2;   // round corners on every node (instructor, Dec 2026)
         ctx.save(); roundRect(ctx, x, y, s, s, rad); ctx.clip(); ctx.drawImage(neuronImg(col.l, j, K), x, y, s, s); ctx.restore();
         const isSel = sel && sel.kind === 'neuron' && sel.l === col.l && sel.j === j;
         ctx.strokeStyle = isSel ? C.ink : C.ink2; ctx.lineWidth = isSel ? 2.6 : 1.4; roundRect(ctx, x, y, s, s, rad); ctx.stroke();   // a dark frame on every node (instructor, Dec 2026)
-        if (s >= 20) { ctx.beginPath(); ctx.arc(x + px, y + py, 2.6, 0, 7); ctx.strokeStyle = C.ink; ctx.lineWidth = 1.2; ctx.stroke(); }
-        if (col.l === 0) PG.text(ctx, uname(0, j), x - 6, y + s / 2, { C, size: 11, align: 'right', color: C.ink2 });
+        if (s >= 18) { ctx.beginPath(); ctx.arc(x + px, y + py, Math.min(2.6, s * 0.13), 0, 7); ctx.strokeStyle = C.ink; ctx.lineWidth = 1.2; ctx.stroke(); }
         // the number under the tile: activation at the pinned point, or δ in the backward phases
-        if (st.show.nums && g.gapY >= 14 && s >= 24) {
+        if (st.show.nums && col.nums) {
           let txt = F(c0.a[col.l][j], 2), color = C.ink2;
           if (ex) {
             const t = bp.ph.type, fwdDone = t === 'input' ? 0 : t === 'fwd' ? bp.ph.l : Lx;
@@ -772,7 +796,7 @@
         }
       }));
       // output label
-      const oc = g.cols[Lx]; PG.text(ctx, st.task === 'cls' ? 'p(B)' : 'ŷ', oc.x + s + 6, oc.ys[0] + s / 2, { C, size: 11, color: C.ink2 });
+      const oc = g.cols[Lx]; PG.text(ctx, st.task === 'cls' ? 'p(B)' : 'ŷ', oc.x + oc.s + 6, oc.ys[0] + oc.s / 2, { C, size: 11, color: C.ink2 });
       // headers and the architecture buttons
       const btn = (x, y, w, h, label, act, dis, hit) => {
         roundRect(ctx, x, y, w, h, 5); ctx.fillStyle = dis ? C.sunk : PG.rgba(C.blue, 0.12); ctx.fill(); ctx.strokeStyle = dis ? C.line : C.blue; ctx.lineWidth = 1; ctx.stroke();
@@ -786,7 +810,7 @@
       // narrow columns (many layers on a phone): short names and narrower −/+ so neighbours do not overlap; the area to tap is always half the column
       const sp = g.cols[1].x - g.cols[0].x, tight = sp < 48, bw2 = sp < 40 ? 11 : sp < 58 ? 15 : sp < 70 ? 20 : 24, bo = sp < 40 ? 4 : sp < 70 ? 6 : 8, hw = Math.min(40, sp / 2);
       g.cols.forEach(col => {
-        const cx = col.x + s / 2, name = col.l === 0 ? (tight ? 'In' : 'Input') : col.l === Lx ? (tight ? 'Out' : 'Output') : (tight ? 'H' : 'Hidden ') + col.l;
+        const cx = col.x + col.s / 2, name = col.l === 0 ? (tight ? 'In' : 'Input') : col.l === Lx ? (tight ? 'Out' : 'Output') : (tight ? 'H' : 'Hidden ') + col.l;
         PG.text(ctx, name, cx, 52, { C, size: sp < 60 ? 10.5 : 11.5, bold: true, align: 'center', color: C.ink });
         if (col.l > 0 && col.l < Lx) {
           btn(cx - bw2 - bo, 61, bw2, 24, '−', { type: 'neur', l: col.l, d: -1 }, col.n <= 1, { x: cx - hw, y: 57, w: hw, h: 32 });
@@ -804,14 +828,13 @@
     function hitNet(p) {
       if (!geo) return null;
       for (const b of geo.btns) if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) return { btn: b.act };
-      const s = geo.s;
-      for (const col of geo.cols) for (let j = 0; j < col.n; j++) { const y = col.ys[j]; if (p.x >= col.x && p.x <= col.x + s && p.y >= y && p.y <= y + s) return { kind: 'neuron', id: col.l + '-' + j, l: col.l, j }; }
+      for (const col of geo.cols) for (let j = 0; j < col.n; j++) { const y = col.ys[j], s = col.s; if (p.x >= col.x && p.x <= col.x + s && p.y >= y && p.y <= y + s) return { kind: 'neuron', id: col.l + '-' + j, l: col.l, j }; }
       let best = null, bd = 5;
       for (let l = 1; l < geo.cols.length; l++) {
         const a = geo.cols[l - 1], b = geo.cols[l];
-        if (p.x < a.x + s || p.x > b.x) continue;
+        if (p.x < a.x + a.s || p.x > b.x) continue;
         for (let j = 0; j < b.n; j++) for (let i = 0; i < a.n; i++) {
-          const x0 = a.x + s, y0 = a.ys[i] + s / 2, x1 = b.x, y1 = b.ys[j] + s / 2, dx = x1 - x0, dy = y1 - y0;
+          const x0 = a.x + a.s, y0 = a.ys[i] + a.s / 2, x1 = b.x, y1 = b.ys[j] + b.s / 2, dx = x1 - x0, dy = y1 - y0;
           const t = M.clamp(((p.x - x0) * dx + (p.y - y0) * dy) / (dx * dx + dy * dy), 0, 1), d = Math.hypot(p.x - x0 - t * dx, p.y - y0 - t * dy);
           if (d < bd) { bd = d; best = { kind: 'edge', id: `${l}-${j}-${i}`, l, j, i }; }
         }
@@ -1027,7 +1050,7 @@
     PG.pointer(cvNet.el, {
       click: p => {
         const h = hitNet(p);
-        if (h && h.btn) { if (h.btn.type === 'layer') (h.btn.d > 0 ? addLayer : removeLayer)(); else neurons(h.btn.l, h.btn.d); return; }
+        if (h && h.btn) { if (h.btn.type === 'layer') (h.btn.d > 0 ? addLayer : removeLayer)(); else if (h.btn.type === 'feat') featChecks[h.btn.k].set(true); else neurons(h.btn.l, h.btn.d); return; }
         if (h) { insp.toggle(h); drawPics(); }
       },
       hover: p => { const h = hitNet(p); cvNet.el.style.cursor = h ? 'pointer' : 'default'; insp.hover(h && !h.btn ? h : null); if (!insp.pinned) drawSoon(); },
@@ -1038,7 +1061,11 @@
       const sizes = TR.net.sizes, s = insp.pinned && insp.pinned.kind === 'neuron' ? insp.pinned : null;
       let l = s ? s.l : sizes.length - 1, j = s ? s.j : 0;
       if (e.key === 'ArrowLeft') l = Math.max(0, l - 1); else if (e.key === 'ArrowRight') l = Math.min(sizes.length - 1, l + 1);
-      else if (e.key === 'ArrowUp') j--; else if (e.key === 'ArrowDown') j++; else if (e.key !== 'Enter') return;
+      else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        const d = e.key === 'ArrowUp' ? -1 : 1;
+        if (l > 0) j += d;
+        else { const o = F_ORDER.filter(k => feats().includes(k)); j = feats().indexOf(o[M.clamp(o.indexOf(feats()[j]) + d, 0, o.length - 1)]); }   // the input column has its own order on the screen
+      } else if (e.key !== 'Enter') return;
       e.preventDefault(); j = M.clamp(j, 0, sizes[l] - 1);
       insp.pin({ kind: 'neuron', id: l + '-' + j, l, j }); drawPics();
     });
@@ -1374,7 +1401,7 @@
 <p>A multilayer perceptron (MLP) is a stack of layers of neurons; each neuron adds up its inputs times weights and applies an activation function. This lab trains one in your browser and lets you open every part of it.</p>
 <ul><li><b>Scenarios.</b> The bar above the lab sets everything up for one idea: backpropagation, underfitting, overfitting, epochs, batch size, learning rate, vanishing and exploding gradients, initialization, normalization, optimizers and learning-rate schedules. Each one has a few versions. Click a version and press Play, or press “Compare all” to train every version from the same start and see the curves together. Change any setting you like; “Free play” leaves the scenario.</li>
 <li><b>Train.</b> Press Play to train the network live, several minibatch steps per frame; Step takes one step; Reset starts again from the same random weights. The map shows the output over the plane: filled points are for training, hollow points are held out to test it.</li>
-<li><b>Build.</b> Click − and + above a hidden layer to change its width, "+ layer" and "− layer" to change the depth (0 to 6 hidden layers). Switch input features, the activation (ReLU, short for rectified linear unit; leaky ReLU; tanh; sigmoid; linear), the initialization and the optimizer (SGD, short for stochastic gradient descent; SGD with momentum; RMSProp, short for root mean square propagation; Adam, short for adaptive moment estimation) in the panel on the left. Changes to the network re-initialize it; changes to the optimizer settings take effect on the next step.</li>
+<li><b>Build.</b> Click − and + above a hidden layer to change its width, "+ layer" and "− layer" to change the depth (0 to 6 hidden layers). Tick the input features you want beside the input neurons, on the left of the diagram. Switch the activation (ReLU, short for rectified linear unit; leaky ReLU; tanh; sigmoid; linear), the initialization and the optimizer (SGD, short for stochastic gradient descent; SGD with momentum; RMSProp, short for root mean square propagation; Adam, short for adaptive moment estimation) in the panel on the left. Changes to the network re-initialize it; changes to the optimizer settings take effect on the next step.</li>
 <li><b>Look inside.</b> Every neuron is a small heat map of its activation over the plane (orange positive, blue negative). Click a neuron for its weighted sum with numbers, a connection for its gradient and the optimizer's update, a point on the map for its forward pass. The clicked point stays pinned: every number in the diagram is for it.</li>
 <li><b>Backpropagation.</b> "Step through" walks one example forward layer by layer, then sends the error δ backward, with every formula filled in. Next ▶&#xFE0E; and ◀&#xFE0E; Back move through the steps.</li>
 <li><b>Loss chart.</b> The solid line is the training loss, the dashed line the test loss. “Log scale” makes small and huge losses readable together, “Batches” adds the loss of every step, and “Keep curve” holds a run in the chart while you train another. Move along the chart to read the values.</li>
