@@ -45,7 +45,7 @@ body { margin: 0; height: 100dvh; background: var(--bg); color: var(--ink); font
 .notes div b:first-child { display: inline-block; width: 5.6em; text-indent: 0; color: var(--maroon-ink); }
 @container (max-width: 26em) { .notes div { padding-left: 0; text-indent: 0; } .notes div b:first-child { width: auto; margin-right: .4em; } }
 .bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; } .grp { display: flex; align-items: center; gap: 6px; }
-.bar .sp { flex: 1; } .clock { font: 600 28px/1 "JetBrains Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; min-width: 5ch; } .bar small { color: var(--ink-2); font-size: 14px; white-space: nowrap; }
+.bar .sp { flex: 1; } .bar .grp:last-child { margin-left: auto; } .clock { font: 600 28px/1 "JetBrains Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; min-width: 5ch; } .bar small { color: var(--ink-2); font-size: 14px; white-space: nowrap; }
 button { font: 600 14.5px/1.2 var(--ui); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; min-height: 40px; min-width: 44px; cursor: pointer; touch-action: manipulation; }
 button:hover { border-color: currentColor; } button:focus-visible { outline: 3px solid var(--maroon-ink); outline-offset: 2px; } button[aria-pressed="true"] { border-color: var(--maroon-ink); color: var(--maroon-ink); box-shadow: inset 0 0 0 1px var(--maroon-ink); }
 button.go { background: var(--maroon); border-color: var(--maroon); color: #fff; padding-inline: 20px; } button.big { font-size: 16px; }
@@ -83,10 +83,10 @@ button.go { background: var(--maroon); border-color: var(--maroon); color: #fff;
   let chan = null, last = null;
   try { chan = new BroadcastChannel('course-present'); } catch (e) { /* no channel in this browser */ }
 
-  // Now: a page of the site, at least 780 by 560 px inside (below that the slides and the toolbar take their phone layout, and marks would land
+  // Now: a page of the site, at least 840 by 560 px inside (below that the slides and the toolbar take their phone layout, and marks would land
   // elsewhere), scaled to its part of the window; its buttons keep their size (--z)
   const now = document.createElement('iframe'), fitNow = () => {
-    const w = $('fNow').clientWidth, h = $('fNow').clientHeight, s = Math.min(1, w / 780, h / 560); if (!w || !h) return;
+    const w = $('fNow').clientWidth, h = $('fNow').clientHeight, s = Math.min(1, w / 840, h / 560); if (!w || !h) return;
     now.style.width = Math.round(w / s) + 'px'; now.style.height = Math.round(h / s) + 'px'; now.style.transform = s < 1 ? `scale(${s})` : 'none';
     try { now.contentDocument.documentElement.style.setProperty('--z', Math.max(1, Math.min(1.8, .96 / s)).toFixed(3)); } catch (e) { /* not loaded yet */ }
   };
