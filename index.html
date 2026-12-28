@@ -217,6 +217,8 @@ html.navopen .side-nav { transform: none; visibility: visible; transition: trans
 .side-nav .tick { font-style: normal; color: var(--good); font-weight: 700; }
 .side-nav .pscore { font: 600 .82em var(--ui); color: var(--ink-2); white-space: nowrap; margin-left: .35em; } .side-nav .pscore:empty { display: none; }
 .side-nav :is(.odi, .odsec, summary):focus-visible { outline-offset: -2px; }
+.side-nav .smin { font: 500 11px var(--ui); color: var(--ink-2); white-space: nowrap; margin-left: .35em; }
+.teach-path small { font: 500 13px var(--ui); color: var(--ink-2); white-space: nowrap; margin-left: .35em; }
 .sn-pin { width: 30px; height: 28px; margin-right: 4px; padding: 0; display: grid; place-items: center; border: 1px solid transparent; border-radius: 6px; background: none; color: inherit; cursor: pointer; }
 .sn-pin svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .sn-pin:hover { border-color: currentColor; }
@@ -1655,6 +1657,9 @@ html.printing.print-slides .unit.pz-pslide.print-grow .pz-pa { break-inside: avo
 html.print-solutions .pz-pa { display: block; }
 
 /* symbol + glossary tooltips */
+/* Core, Optional or Self-study, and the reading time (plan: core, minutes) under the section title in the notes */
+.unit.section-head > p.read-line { margin: 0 0 1em; font: 500 .95em/1.6 var(--ui); color: var(--ink-2); }
+.stag { display: inline-block; margin-right: .7em; padding: 0 .7em; border: 1px solid var(--line); border-radius: 999px; font-weight: 600; } .stag.core { border-color: currentColor; color: var(--maroon-ink); }
 .unit.section-head > p.lab-line { margin: 1em 0 0; font: 500 .95em/1.6 var(--ui); color: var(--ink-2); } .lab-line b { margin-right: .5em; color: var(--ink); }
 dfn:focus-visible, .eq:focus-visible { outline: 2px solid var(--maroon-ink); outline-offset: 2px; border-radius: 3px; }
 .tip { white-space: pre-line; }
@@ -2199,7 +2204,7 @@ html:not(.slides) .spill:not(.vs) .pseg { display: none; }
       <h2 class="sec" id="insideH">What is inside the course</h2>
       <div id="homeInside" aria-labelledby="insideH"></div>
       <h2 class="sec" id="schedH">Chapters</h2>
-      <p class="sched-note">Every section has notes<span class="practonly">, slides and practice questions</span><span class="practoff"> and slides</span><span class="pyonly">, and almost all have Python you can run</span>. The labs open in <a href="#playgrounds">Playgrounds</a>.</p>
+      <p class="sched-note">Every section has notes<span class="practonly">, slides and practice questions</span><span class="practoff"> and slides</span><span class="pyonly">, and almost all have Python you can run</span>. The labs open in <a href="#playgrounds">Playgrounds</a>. <span id="coreNote"></span></p>
       <div class="tblw"><table class="sched" aria-labelledby="schedH"><thead><tr><th scope="col">Topic</th><th scope="col">Sections and labs</th></tr></thead><tbody id="schedBody"></tbody></table></div>
       <h2 class="sec" id="howH">How this site works</h2>
       <div class="ccards home-how" role="list" aria-labelledby="howH">
@@ -2434,8 +2439,9 @@ html:not(.slides) .spill:not(.vs) .pseg { display: none; }
     <p>Each section is one web page of notes and one slide deck made from the same text. The teaching part of a section is about 11 to 33 slides, and many of them hold a simulation. As a starting point, plan <b>one section for a 75-minute class</b>, or two short ones, and leave the rest of the notes, the practice questions and the Python for reading afterward. Chapter 2, the mathematics, works well as reading before the course.</p>
     <p>Students are expected to know some Python, basic calculus, linear algebra and probability. Chapters 1 and 3 need the least of it.</p>
 
-    <h2>Three sample paths</h2>
-    <p>You do not have to teach all of it, or in the order of the chapters. These are suggestions; each one keeps a section after the ones it builds on:</p>
+    <h2>Four sample paths</h2>
+    <p>You do not have to teach all of it, or in the order of the chapters. These are suggestions; each one keeps a section after the ones it builds on. The first is made of the sections marked core; the others are for one kind of class, so they use some optional sections too:</p>
+    <details class="teach-path" data-teach="core"><summary><b>The core sections</b>: the shortest path from the first ideas to modern AI</summary></details>
     <details class="teach-path" data-teach="what-is-ai history genai-today responsible-ai prompting leaderboards vibe-coding applications ai-policy-law"><summary><b>AI for everyone</b>: what it is, what it can do and what to watch for, with almost no math</summary></details>
     <details class="teach-path" data-teach="what-is-ai what-is-ml types-of-ml pipeline data generalization linear-regression gradient-descent logistic-regression classification-metrics cross-validation regularization knn decision-trees ensembles messy-data explainability kmeans pca anomaly-detection responsible-ai"><summary><b>A first course in machine learning</b>: from data to honest evaluation</summary></details>
     <details class="teach-path" data-teach="perceptron mlp activations losses backpropagation minibatch-sgd learning-curves optimizers regularizing-networks cnn transfer-learning tokens-embeddings self-attention multi-head-attention positional-encoding transformer-block encoder-decoder pretraining fine-tuning decoding rag tools-mcp"><summary><b>Neural networks to language models</b>: for students who already know machine learning</summary></details>
