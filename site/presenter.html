@@ -1,13 +1,15 @@
 <!DOCTYPE html>
-<!-- The presenter window: speaker notes, this slide, the next slide and a timer, for the teacher's own screen. The slides open it (N, or the
-     speaker notes button; openPresenter in js/app.js) and tell it where they are over a BroadcastChannel. The two pictures are the site itself in a frame, with ?pv in the
-     address: no toolbar, nothing saved, no animation (root class "pv"). Opened by hand it waits for slides in the same browser. -->
+<!-- The presenter window, laid out like PowerPoint's (instructor, Dec 2026): this slide with its whole toolbar, the next slide, the speaker notes and a
+     timer, for the teacher's own screen. The slides open it (N, or the speaker notes button; openPresenter in js/app.js).
+     "Now" is the site itself in a frame, with ?pres in the address (root class "pres"): what is written or clicked there shows for the class, and the
+     other way round; that page and the class's slides talk over a BroadcastChannel. "Next" is a still picture of a slide (?pv, root class "pv").
+     The parts are resized by dragging the two bars between them; wide windows put them side by side, upright ones below each other. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>Speaker notes · ML to Gen AI</title>
+<title>Presenter view · ML to Gen AI</title>
 <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
 <script>try { const t = localStorage.getItem('entc689-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) { /* storage unavailable */ }</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -18,68 +20,97 @@
 :root[data-theme="dark"] { color-scheme: dark; --maroon: #6b1414; --maroon-ink: #e2a3a3; --bg: #161414; --surface: #1f1c1c; --ink: #ece8e8; --ink-2: #b3adad; --line: #453f3f; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { color-scheme: dark; --maroon: #6b1414; --maroon-ink: #e2a3a3; --bg: #161414; --surface: #1f1c1c; --ink: #ece8e8; --ink-2: #b3adad; --line: #453f3f; } }
 * { box-sizing: border-box; } [hidden] { display: none !important; }
-html, body { height: 100%; } body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.5 var(--ui); display: flex; flex-direction: column; gap: 12px; padding: 14px 18px; }
-.top { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 18px; align-items: start; flex: none; }
-.pic { width: 100%; max-width: calc(38vh * 16 / 9); } .pic.n { max-width: calc(31vh * 16 / 9); }
-.l { display: flex; gap: .6em; align-items: baseline; margin: 0 0 5px; font: 600 14px/1.4 "Oswald", var(--ui); letter-spacing: .08em; text-transform: uppercase; color: var(--maroon-ink); }
-.l span { font: 500 13.5px/1.4 var(--ui); letter-spacing: 0; text-transform: none; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fr { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+body { margin: 0; height: 100dvh; background: var(--bg); color: var(--ink); font: 400 16px/1.5 var(--ui); display: flex; flex-direction: column; gap: 8px;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) calc(12px + env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) calc(12px + env(safe-area-inset-left, 0px)); }
+.parts, .side { display: flex; min-width: 0; min-height: 0; }
+.parts { flex: 1 1 0; } .side { flex: 1 1 0; flex-direction: column; }
+.up .parts { flex-direction: column; } .up .side { flex-direction: row; }
+.pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; } .main { flex: 0 0 var(--a, 64%); } .nx { flex: 0 0 var(--b, 36%); } .nt { flex: 1 1 0; }
+.l { flex: none; display: flex; gap: .6em; align-items: baseline; margin: 0 0 4px; font: 600 14px/1.4 "Oswald", var(--ui); letter-spacing: .08em; text-transform: uppercase; color: var(--maroon-ink); white-space: nowrap; }
+.l span { min-width: 0; font: 500 13.5px/1.4 var(--ui); letter-spacing: 0; text-transform: none; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; }
+.box { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; }
+#fNow { border: 1px solid var(--line); border-radius: 6px; } #fNow iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; }
+.fr { position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
 .fr iframe { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; border: 0; transform-origin: 0 0; pointer-events: none; }
-.fr p { position: absolute; inset: 0; margin: 0; display: grid; place-items: center; text-align: center; padding: 1em; background: var(--surface); color: var(--ink-2); }
-.notes { flex: 1 1 0; min-height: 5.5em; overflow: auto; border: 1px solid var(--line); border-left: 4px solid var(--maroon); border-radius: 6px; padding: .5em 1em .8em; background: var(--surface); font: 400 var(--fs, 19px)/1.5 var(--read); }
+.box > p, .fr p { position: absolute; inset: 0; margin: 0; display: grid; place-items: center; text-align: center; padding: 1em; background: var(--surface); color: var(--ink-2); }
+/* the two bars between the parts */
+.div { position: relative; flex: 0 0 14px; z-index: 2; touch-action: none; -webkit-user-select: none; user-select: none; }
+.div::before { content: ""; position: absolute; inset: 0 -5px; } .div::after { content: ""; position: absolute; inset: 0; margin: auto; width: 5px; height: 54px; border-radius: 3px; background: var(--line); }
+.div.c { cursor: col-resize; } .div.r { cursor: row-resize; } .div.r::before { inset: -5px 0; } .div.r::after { width: 54px; height: 5px; }
+.div:hover::after, .drag .div.on::after { background: var(--maroon-ink); } .div:focus-visible { outline: none; } .div:focus-visible::after { background: var(--maroon-ink); outline: 3px solid var(--maroon-ink); outline-offset: 3px; }
+.drag iframe { pointer-events: none !important; } .drag { -webkit-user-select: none; user-select: none; }
+.notes { flex: 1 1 0; min-height: 0; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-left: 4px solid var(--maroon); border-radius: 6px; padding: .4em .8em .8em; background: var(--surface); font: 400 var(--fs, 18px)/1.5 var(--read); container-type: inline-size; }
 .notes div { max-width: 62em; margin: .45em 0 0; padding-left: 5.6em; text-indent: -5.6em; } .notes div.free { padding: 0; text-indent: 0; }
 .notes div b:first-child { display: inline-block; width: 5.6em; text-indent: 0; color: var(--maroon-ink); }
-.bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
-.bar .sp { flex: 1; } .clock { font: 600 30px/1 "JetBrains Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; min-width: 5ch; } .bar small { color: var(--ink-2); font-size: 14px; }
-button { font: 600 15px/1.2 var(--ui); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 9px 14px; min-height: 40px; cursor: pointer; }
-button:hover { border-color: currentColor; } button:focus-visible { outline: 3px solid var(--maroon-ink); outline-offset: 2px; }
-button.go { background: var(--maroon); border-color: var(--maroon); color: #fff; padding-inline: 24px; } button.big { font-size: 17px; }
-#say { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-@media (max-width: 620px) { .top { grid-template-columns: minmax(0, 1fr); } .pic.n { display: none; } .notes div { padding-left: 0; text-indent: 0; } .notes div b:first-child { width: auto; margin-right: .4em; } }
+@container (max-width: 26em) { .notes div { padding-left: 0; text-indent: 0; } .notes div b:first-child { width: auto; margin-right: .4em; } }
+.bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; } .grp { display: flex; align-items: center; gap: 6px; }
+.bar .sp { flex: 1; } .bar .grp:last-child { margin-left: auto; } .clock { font: 600 28px/1 "JetBrains Mono", ui-monospace, monospace; font-variant-numeric: tabular-nums; min-width: 5ch; } .bar small { color: var(--ink-2); font-size: 14px; white-space: nowrap; }
+button { font: 600 14.5px/1.2 var(--ui); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; min-height: 40px; min-width: 44px; cursor: pointer; touch-action: manipulation; }
+button:hover { border-color: currentColor; } button:focus-visible { outline: 3px solid var(--maroon-ink); outline-offset: 2px; } button[aria-pressed="true"] { border-color: var(--maroon-ink); color: var(--maroon-ink); box-shadow: inset 0 0 0 1px var(--maroon-ink); }
+button.go { background: var(--maroon); border-color: var(--maroon); color: #fff; padding-inline: 20px; } button.big { font-size: 16px; }
+.seg { gap: 0; } .seg button { border-radius: 0; margin-left: -1px; } .seg button:first-child { border-radius: 8px 0 0 8px; margin: 0; } .seg button:last-child { border-radius: 0 8px 8px 0; } .seg button[aria-pressed="true"] { position: relative; }
+.say { flex: none; display: flex; align-items: center; gap: 12px; border: 1px solid var(--maroon-ink); border-radius: 8px; padding: 6px 8px 6px 14px; font-size: 15px; } .say span { flex: 1; } .say button { flex: none; }
+#live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 </style>
 </head>
 <body>
-<div class="top">
-  <div class="pic"><p class="l">Now <span id="now"></span></p><div class="fr" id="fNow"><p id="wNow">Waiting for the slides…</p></div></div>
-  <div class="pic n"><p class="l">Next <span id="next"></span></p><div class="fr" id="fNext"><p id="wNext"></p></div></div>
+<div class="say" id="warn" role="status" hidden><span id="warnT"></span><button id="warnB"></button></div>
+<div class="say" id="tip" hidden><span>For notes that only you see, the slides need a window of their own: open this page and the slides in two windows, and put the slides on the projector. If the projector copies this whole screen, the class sees your notes too.</span><button id="tipB">OK</button></div>
+<div class="parts" id="parts">
+  <section class="pane main" aria-label="This slide"><p class="l">Now <span id="now"></span></p><div class="box" id="fNow"><p id="wNow">Waiting for the slides…</p></div></section>
+  <div class="div" id="dA" role="separator" tabindex="0" aria-label="Size of this slide" title="Drag to resize. Double-click for the usual size."></div>
+  <div class="side" id="side">
+    <section class="pane nx" aria-label="Next slide"><p class="l">Next <span id="next"></span></p><div class="box" id="bNext"><div class="fr" id="fNext"><p id="wNext"></p></div></div></section>
+    <div class="div" id="dB" role="separator" tabindex="0" aria-label="Size of the next slide" title="Drag to resize. Double-click for the usual size."></div>
+    <section class="pane nt" aria-label="Speaker notes"><p class="l">Notes <span id="pos"></span></p><div class="notes" id="notes" tabindex="0" role="region" aria-label="Speaker notes"></div></section>
+  </div>
 </div>
-<main class="notes" id="notes" tabindex="0" aria-label="Speaker notes"></main>
 <div class="bar">
-  <span class="clock" id="clock" role="timer" aria-label="Time since you started">00:00</span>
-  <button id="pause">Pause</button><button id="reset">Reset</button>
-  <small id="time"></small><small id="pos"></small>
+  <div class="grp"><span class="clock" id="clock" role="timer" aria-label="Time since you started">00:00</span><button id="pause">Pause</button><button id="reset">Reset</button><small id="time"></small></div>
   <span class="sp"></span>
-  <button id="less" aria-label="Smaller notes" title="Smaller notes">A−</button><button id="more" aria-label="Larger notes" title="Larger notes">A+</button>
-  <button id="prev" class="big">← Back</button><button id="fwd" class="go big">Next →</button>
+  <div class="grp seg" role="group" aria-label="Sizes"><button data-set="0">Big slide</button><button data-set="1">Even</button><button data-set="2">Big notes</button></div>
+  <div class="grp seg" role="group" aria-label="Text size of the notes"><button id="less" aria-label="Smaller notes" title="Smaller notes">A−</button><button id="more" aria-label="Larger notes" title="Larger notes">A+</button></div>
+  <div class="grp"><button id="prev" class="big">← Back</button><button id="fwd" class="go big">Next →</button></div>
 </div>
-<p id="say" aria-live="polite"></p>
+<p id="live" aria-live="polite"></p>
 <script>
 (function () {
-  const $ = id => document.getElementById(id), sid = new URLSearchParams(location.search).get('s') || '';
+  const $ = id => document.getElementById(id), root = document.documentElement;
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
-  let chan = null, last = null, heard = false;
+  const sid = new URLSearchParams(location.search).get('s') || Math.random().toString(36).slice(2, 10);
+  try { sessionStorage.setItem('present-sid', sid); } catch (e) { /* storage off */ }   // slides opened from here belong to this window
+  let chan = null, last = null;
   try { chan = new BroadcastChannel('course-present'); } catch (e) { /* no channel in this browser */ }
-  const send = cmd => chan && chan.postMessage({ s: sid, cmd });
 
-  // the two pictures: the slides of the site in a frame, scaled to its box
-  const frame = (box, wait) => {
-    let f = null, want = null;
-    const fit = () => { if (f) f.style.transform = `scale(${box.clientWidth / 1280})`; };
-    new ResizeObserver(fit).observe(box);
-    const say = t => { wait.textContent = t || ''; wait.hidden = !t; };
-    const push = () => { try { if (f && want && f.contentWindow.CoursePV) f.contentWindow.CoursePV.go(want); } catch (e) { /* not ready */ } };
-    return {
-      show(o) {
-        want = o; if (!o || !o.hash) return say(o && o.say);
-        if (!f) {
-          f = document.createElement('iframe'); f.tabIndex = -1; f.inert = true; f.setAttribute('aria-hidden', 'true'); f.title = 'Slide';
-          f.src = 'index.html?pv=1' + o.hash; f.onload = push; box.prepend(f); fit();
-        } else push();
-        say('');
-      }
-    };
+  // Now: a page of the site, at least 840 by 560 px inside (below that the slides and the toolbar take their phone layout, and marks would land
+  // elsewhere), scaled to its part of the window; its buttons keep their size (--z)
+  const now = document.createElement('iframe'), fitNow = () => {
+    const w = $('fNow').clientWidth, h = $('fNow').clientHeight, s = Math.min(1, w / 840, h / 560); if (!w || !h) return;
+    now.style.width = Math.round(w / s) + 'px'; now.style.height = Math.round(h / s) + 'px'; now.style.transform = s < 1 ? `scale(${s})` : 'none';
+    try { now.contentDocument.documentElement.style.setProperty('--z', Math.max(1, Math.min(1.8, .96 / s)).toFixed(3)); } catch (e) { /* not loaded yet */ }
   };
-  const now = frame($('fNow'), $('wNow')), next = frame($('fNext'), $('wNext'));
+  function openNow(hash) { now.title = 'This slide, with the toolbar'; now.allow = 'clipboard-read; clipboard-write'; now.onload = fitNow; now.src = `index.html?pres=1&s=${sid}${hash}`; $('fNow').prepend(now); fitNow(); }
+  new ResizeObserver(fitNow).observe($('fNow'));
+  const key = o => { try { const w = now.contentWindow; w.document.dispatchEvent(new w.KeyboardEvent('keydown', Object.assign({ bubbles: true, cancelable: true }, o))); } catch (e) { /* not loaded yet */ } };
+
+  // Next: a picture of a slide, made when there is a first one to show
+  const next = (() => {
+    const box = $('fNext'), wait = $('wNext');
+    let f = null, want = null;
+    const fit = () => { const b = $('bNext'), w = Math.floor(Math.min(b.clientWidth, b.clientHeight * 16 / 9)); box.style.width = w + 'px'; box.style.height = Math.floor(w * 9 / 16) + 'px'; if (f) f.style.transform = `scale(${(w - 2) / 1280})`; };
+    new ResizeObserver(fit).observe($('bNext'));
+    const say = t => { wait.textContent = t || ''; wait.hidden = !t; };
+    const push = () => { try { if (f && want && want.hash && f.contentWindow.CoursePV) f.contentWindow.CoursePV.go(want); } catch (e) { /* not ready */ } };
+    return o => {
+      want = o; if (!o.hash) return say(o.say);
+      if (!f) {
+        f = document.createElement('iframe'); f.tabIndex = -1; f.inert = true; f.setAttribute('aria-hidden', 'true'); f.title = 'Next slide';
+        f.src = 'index.html?pv=1' + o.hash; f.onload = push; box.prepend(f); fit();
+      } else push();
+      say('');
+    };
+  })();
 
   // "Say: … Ask: …": every label starts a line of its own
   function notes(html) {
@@ -96,56 +127,98 @@ button.go { background: var(--maroon); border-color: var(--maroon); color: #fff;
     box.scrollTop = 0;
   }
 
-  function state(d) {
-    heard = true;
-    if (d.off || d.bye) {
-      now.show({ say: d.bye ? 'The slides were closed. Open them again to go on.' : 'The slides are not showing. Go back to the slides to go on.' }); next.show({ say: ' ' });
-      $('now').textContent = $('next').textContent = $('pos').textContent = ''; last = null; $('notes').textContent = ''; return;
-    }
+  // The slide in "Now" tells where it is (tellNow in js/app.js)
+  window.PresenterView = { state(d) {
+    $('wNow').hidden = true;
     const same = last && last.id === d.id && last.pid === d.pid;
-    now.show(d.wb ? { say: 'A blank page to write on' } : { hash: d.hash, pid: d.pid, id: d.id, shown: d.shown, open: d.open });
-    next.show(d.next ? (d.next.wb ? { say: 'A blank page to write on' } : { hash: d.next.hash, pid: d.next.pid, id: d.next.id, shown: 999, open: [] }) : { say: 'End of the course' });
+    next(d.next ? (d.next.wb ? { say: 'A blank page to write on' } : { hash: d.next.hash, pid: d.next.pid, id: d.next.id, shown: 999, open: [] }) : { say: 'End of the course' });
     $('now').textContent = d.title + (d.steps > 1 ? ` · step ${d.shown} of ${d.steps}` : '');
     $('next').textContent = d.shown < d.steps ? 'one more step on this slide first' : d.next ? d.next.title : '';
     $('pos').textContent = `Slide ${d.i} of ${d.n} · ${d.sec}`;
-    document.title = `${d.sec} · Speaker notes`;
-    if (!same) { notes(d.notes); $('say').textContent = `Slide ${d.i} of ${d.n}: ${d.title}`; }
+    document.title = `${d.sec} · Presenter view`;
+    if (!same) { notes(d.notes); $('live').textContent = `Slide ${d.i} of ${d.n}: ${d.title}`; }
     last = d;
+  } };
+
+  // What the class sees: closed, on another page, or fine
+  const TABLET = navigator.maxTouchPoints > 1 && matchMedia('(pointer: coarse)').matches;
+  let warnT = 0, warnDo = null, heard = false;
+  function warn(text, button, act, wait) {
+    clearTimeout(warnT);
+    if (!text) { $('warn').hidden = true; return; }
+    warnT = setTimeout(() => { $('warnT').textContent = text; $('warnB').textContent = button; warnDo = act; $('warn').hidden = false; }, wait);
   }
-  if (chan) chan.onmessage = e => { const d = e.data || {}; if (d.state && (!sid || d.s === sid)) state(d); };
-  send('hello');
-  setTimeout(() => { if (!heard) $('wNow').textContent = chan ? 'Open a section as slides in this browser and press N there.' : 'This browser cannot connect two windows. Use Chrome, Edge, Safari or Firefox.'; }, 2500);
-  const off = () => { try { chan.close(); } catch (e) { /* closed */ } }; addEventListener('pagehide', e => { if (!e.persisted) off(); });
+  $('warnB').onclick = () => { $('warn').hidden = true; if (warnDo) warnDo(); };
+  const openClass = () => window.open('index.html' + (last ? last.hash : '#home'), '_blank');
+  if (chan) chan.onmessage = e => {
+    const d = e.data || {}; if (d.s !== sid || d.r !== 'show') return;
+    heard = true;
+    if (d.bye) warn('The slides the class sees were closed.', 'Open them', openClass, 1800);   // a reload says goodbye too, and is back at once
+    else if (d.off) warn('The class sees another page, not the slides.', 'Show the slides', () => chan.postMessage({ s: sid, r: 'pres', come: last ? last.hash : '#home' }), 300);
+    else warn('');
+  };
+  setTimeout(() => { if (!heard && !TABLET) warn(chan ? 'The class does not see these slides yet.' : 'This browser cannot connect two windows. Use Chrome, Edge, Safari or Firefox.', chan ? 'Open them' : 'OK', chan ? openClass : null, 0); }, 5000);   // a tablet may have put the slides' tab to sleep
+  if (TABLET && !store('entc689-present-tip')) $('tip').hidden = false;
+  $('tipB').onclick = () => { $('tip').hidden = true; store('entc689-present-tip', '1'); };
+  addEventListener('pagehide', e => { if (!e.persisted && chan) chan.close(); });
+  if (/^#lecture-\d+-\d+/.test(location.hash)) openNow(location.hash);
+  else { $('wNow').textContent = 'Open a section as slides and press N there.'; warn(''); }
+
+  // Sizes: a = this slide's share of the window, b = the next slide's share of the rest. Kept for wide and upright windows apart.
+  const SETS = { wide: [[.76, .34], [.64, .36], [.46, .24]], up: [[.66, .42], [.56, .4], [.42, .28]] };
+  const up = () => innerWidth < innerHeight, name = () => (up() ? 'up' : 'wide'), sizes = {};
+  ['wide', 'up'].forEach(k => { let v = null; try { v = JSON.parse(store('entc689-present-' + k)); } catch (e) { /* nothing kept */ } sizes[k] = Array.isArray(v) && v.length === 2 && v.every(x => x > 0 && x < 1) ? v : SETS[k][1].slice(); });
+  const clamp = (v, all, lo, hi) => Math.max(Math.min(lo / all, .5), Math.min(1 - Math.min(hi / all, .5), v));
+  function layout() {
+    const u = up(), s = sizes[name()], P = $('parts'), S = $('side');
+    root.classList.toggle('up', u); $('dA').className = 'div ' + (u ? 'r' : 'c') + ($('dA').classList.contains('on') ? ' on' : ''); $('dB').className = 'div ' + (u ? 'c' : 'r') + ($('dB').classList.contains('on') ? ' on' : '');
+    $('dA').setAttribute('aria-orientation', u ? 'horizontal' : 'vertical'); $('dB').setAttribute('aria-orientation', u ? 'vertical' : 'horizontal');
+    s[0] = clamp(s[0], u ? P.clientHeight : P.clientWidth, u ? 300 : 430, u ? 130 : 230); P.style.setProperty('--a', s[0] * 100 + '%');
+    s[1] = clamp(s[1], u ? S.clientWidth : S.clientHeight, u ? 150 : 90, u ? 220 : 120); S.style.setProperty('--b', s[1] * 100 + '%');
+    $('dA').setAttribute('aria-valuenow', Math.round(s[0] * 100)); $('dB').setAttribute('aria-valuenow', Math.round(s[1] * 100));
+    document.querySelectorAll('[data-set]').forEach(b => b.setAttribute('aria-pressed', String(SETS[name()][+b.dataset.set].every((v, i) => Math.abs(v - s[i]) < .015))));
+  }
+  const keep = () => store('entc689-present-' + name(), JSON.stringify(sizes[name()].map(v => +v.toFixed(3))));
+  [['dA', 0], ['dB', 1]].forEach(([id, i]) => {
+    const d = $(id), along = () => (i === 0) !== up();   // true: the bar moves left and right
+    let from = null;
+    d.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); d.focus({ preventScroll: true }); d.setPointerCapture(e.pointerId); const r = d.getBoundingClientRect(); from = along() ? e.clientX - r.left : e.clientY - r.top; d.classList.add('on'); root.classList.add('drag'); });
+    d.addEventListener('pointermove', e => { if (from === null) return; const r = d.parentElement.getBoundingClientRect(); sizes[name()][i] = along() ? (e.clientX - from - r.left) / r.width : (e.clientY - from - r.top) / r.height; layout(); });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => d.addEventListener(t, () => { if (from === null) return; from = null; d.classList.remove('on'); root.classList.remove('drag'); keep(); }));
+    d.addEventListener('dblclick', () => { sizes[name()][i] = SETS[name()][1][i]; layout(); keep(); });
+    d.addEventListener('keydown', e => { const m = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key]; if (!m) return; e.preventDefault(); e.stopPropagation(); sizes[name()][i] += m * .02; layout(); keep(); });
+  });
+  document.querySelectorAll('[data-set]').forEach(b => (b.onclick = () => { sizes[name()] = SETS[name()][+b.dataset.set].slice(); layout(); keep(); }));
+  addEventListener('resize', layout); layout();
 
   // timer: counts from the moment the window opened, and goes on when the window is reloaded
   const TK = 'present-timer-' + sid;
   let t = { from: Date.now(), at: 0 };   // at: when it was paused, 0 = running
   try { t = JSON.parse(sessionStorage.getItem(TK)) || t; } catch (e) { /* storage off */ }
-  const keep = () => { try { sessionStorage.setItem(TK, JSON.stringify(t)); } catch (e) { /* storage off */ } tick(); };
+  const keepT = () => { try { sessionStorage.setItem(TK, JSON.stringify(t)); } catch (e) { /* storage off */ } tick(); };
   function tick() {
     const s = Math.max(0, Math.floor(((t.at || Date.now()) - t.from) / 1000)), p = n => String(n).padStart(2, '0');
     $('clock').textContent = (s >= 3600 ? Math.floor(s / 3600) + ':' : '') + p(Math.floor(s / 60) % 60) + ':' + p(s % 60);
     $('time').textContent = 'Now ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
     $('pause').textContent = t.at ? 'Go on' : 'Pause';
   }
-  $('pause').onclick = () => { if (t.at) { t.from += Date.now() - t.at; t.at = 0; } else t.at = Date.now(); keep(); };
-  $('reset').onclick = () => { t.from = Date.now(); if (t.at) t.at = t.from; keep(); };
-  keep(); setInterval(tick, 500);
+  $('pause').onclick = () => { if (t.at) { t.from += Date.now() - t.at; t.at = 0; } else t.at = Date.now(); keepT(); };
+  $('reset').onclick = () => { t.from = Date.now(); if (t.at) t.at = t.from; keepT(); };
+  keepT(); setInterval(tick, 500);
 
   let fs = +store('entc689-notes-size') || 18;
-  const size = d => { fs = Math.max(15, Math.min(34, fs + d)); $('notes').style.setProperty('--fs', fs + 'px'); if (d) store('entc689-notes-size', String(fs)); };
+  const size = d => { fs = Math.max(13, Math.min(44, fs + d)); $('notes').style.setProperty('--fs', fs + 'px'); if (d) store('entc689-notes-size', String(fs)); };
   size(0); $('less').onclick = () => size(-2); $('more').onclick = () => size(2);
 
-  $('fwd').onclick = () => send('next'); $('prev').onclick = () => send('prev');
+  // Next, Back and every key work on the slide in "Now", wherever the focus is
+  $('fwd').onclick = () => key({ key: 'ArrowRight' }); $('prev').onclick = () => key({ key: 'ArrowLeft' });
   addEventListener('keydown', e => {
-    if (e.metaKey || e.ctrlKey || e.altKey) return;
-    const k = e.key, press = k === ' ' && e.target.closest && e.target.closest('button');
-    if (press) return;   // Space presses the button that has the focus
-    if (k === 'ArrowRight' || k === 'PageDown' || k === ' ') { e.preventDefault(); send('next'); }
-    else if (k === 'ArrowLeft' || k === 'PageUp') { e.preventDefault(); send('prev'); }
-    else if (k === 'Home' || k === 'End' || k === 'b' || k === 'B') { e.preventDefault(); send({ Home: 'first', End: 'last' }[k] || 'blank'); }
+    const k = e.key, on = e.target.closest ? e.target.closest('button') : null, z = (e.metaKey || e.ctrlKey) && /^[zy]$/i.test(k);
+    if ((e.metaKey || e.ctrlKey || e.altKey) && !z) return;
+    if (k === 'Tab' || /^(Shift|Control|Alt|Meta|F\d+)$/.test(k) || (on && (k === ' ' || k === 'Enter')) || /^Arrow(Up|Down)$/.test(k)) return;   // those press the button that has the focus, or scroll the notes
+    e.preventDefault(); key({ key: k, code: e.code, shiftKey: e.shiftKey, metaKey: e.metaKey, ctrlKey: e.ctrlKey });
   });
-  addEventListener('storage', e => { if (e.key === 'entc689-theme') { if (e.newValue) document.documentElement.dataset.theme = e.newValue; else delete document.documentElement.dataset.theme; } });
+  addEventListener('storage', e => { if (e.key === 'entc689-theme') { if (e.newValue) root.dataset.theme = e.newValue; else delete root.dataset.theme; } });
 })();
 </script>
 </body>
