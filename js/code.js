@@ -78,7 +78,8 @@ def _course_figs():
     pyQueue = job.catch(() => {});   // a failed job does not block the next one
     return job;
   }
-  // Run code in a fresh namespace; returns { ns, figs, error }.
+  // Run code in a fresh namespace; returns { ns, figs, error }. extra: an exercise's tests, run after the code;
+  // an error in there never ends the run, it fails the check it happened in (HARNESS), so error is always the student's own code.
   async function executeNow(code, write, status, extra) {
     const py = await python(status);
     status(/matplotlib/.test(code) ? 'Loading packages…' : 'Running…');
@@ -91,7 +92,7 @@ def _course_figs():
     const t0 = performance.now();
     try {
       await py.runPythonAsync(code, { globals: ns });
-      if (extra) await py.runPythonAsync(extra, { globals: ns });
+      if (extra) { ns.set('_tests_src', extra); await py.runPythonAsync(HARNESS, { globals: ns, filename: '<harness>' }); }   // its own name: only the student's lines are "<exec>"
     } catch (e) { error = e; }
     const ms = Math.round(performance.now() - t0);
     let figs = [];
@@ -113,8 +114,11 @@ def _course_figs():
   }
   const raw = s => (s ? s.textContent.replace(/^\n/, '').replace(/\s+$/, '') + '\n' : '');
 
+  // Tab indents in the editor, so it says how to leave with the keyboard: a line that shows while the editor has the focus
+  let edN = 0;
   function buildEditor(host, def, storeKey, onRun) {
-    host.innerHTML = '<div class="ed-in"><pre class="ed-gutter" aria-hidden="true">1</pre><div class="ed-code"><pre aria-hidden="true"><code class="language-python"></code></pre><textarea spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-label="Python code editor"></textarea></div></div>';
+    const tip = 'ed-tip-' + (++edN);
+    host.innerHTML = '<div class="ed-in"><pre class="ed-gutter" aria-hidden="true">1</pre><div class="ed-code"><pre aria-hidden="true"><code class="language-python"></code></pre><textarea spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" wrap="off" aria-label="Python code editor" aria-describedby="' + tip + '"></textarea></div><small class="ed-tip" id="' + tip + '">Tab indents. To leave the editor: Esc, then Tab.</small></div>';
     const ta = host.querySelector('textarea'), codeEl = host.querySelector('code'), gutter = host.querySelector('.ed-gutter');
     let saved = null;
     try { saved = localStorage.getItem(storeKey); } catch (e) { /* none */ }
@@ -132,7 +136,7 @@ def _course_figs():
     ta.addEventListener('keydown', e => {
       const s = ta.selectionStart, en = ta.selectionEnd, v = ta.value;
       if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); onRun(); return; }
-      if (e.key === 'Escape') { ta.blur(); return; }
+      if (e.key === 'Escape') { ta.blur(); return; }   // the next Tab goes on from here, and the slide keys work again
       if (e.key === 'Tab') {
         e.preventDefault();
         const ls = v.lastIndexOf('\n', s - 1) + 1;
@@ -195,7 +199,7 @@ def _course_figs():
     let busy = false;
     async function run() {
       if (busy) return;
-      busy = true; runB.disabled = true;
+      busy = true; runB.setAttribute('aria-disabled', 'true');   // not "disabled", which would throw the keyboard focus off the button
       out.hidden = false; out.textContent = ''; out.classList.remove('err');
       const status = m => (statusEl.textContent = m), write = s => { out.textContent += s + '\n'; out.scrollTop = out.scrollHeight; };
       try {
@@ -212,21 +216,60 @@ def _course_figs():
       } catch (e) {
         out.classList.add('err'); out.textContent = UNAVAILABLE + '\n\n(' + String(e && e.message || e) + ')';
         status('Python is unavailable in this view.');
-      } finally { busy = false; runB.disabled = false; }
+      } finally { busy = false; runB.removeAttribute('aria-disabled'); }
     }
     runB.onclick = run;
     return { run, get code() { return ed.value; }, defaultCode: def };
   }
 
   /* ---------------- auto-graded exercise ---------------- */
+  // The tests run one statement at a time. When one raises (a function that returned the wrong kind of thing), the
+  // check it belongs to fails with its own hint and a line of the student's code, and the other checks still run.
   const HARNESS = `
 _results = []
+def _said(e):
+    import html, traceback
+    own = [f.lineno for f in traceback.extract_tb(e.__traceback__) if f.filename == "<exec>" and f.name != "<module>"]
+    msg = f"{type(e).__name__}: {e}" if str(e) else type(e).__name__
+    where = f"Your function stopped at line {own[-1]} with" if own else "What your function returned could not be used:"
+    return f"{where} <code>{html.escape(msg)}</code>"
+
 def check(name, cond, hint=""):
     try:
         ok = bool(cond)
     except Exception as e:
-        ok, hint = False, f"{hint} ({type(e).__name__}: {e})"
-    _results.append((name, ok, hint))
+        ok, hint = False, (f"{hint}<br>" if hint else "") + _said(e)
+    _results.append((str(name), ok, str(hint)))
+
+def _run_tests(src, ns):
+    import ast, traceback
+    earlier = None      # what a line that only prepares the checks raised
+    for st in ast.parse(src, "<tests>").body:
+        code = compile(ast.Module([st], []), "<tests>", "exec")
+        try:
+            exec(code, ns)
+        except Exception as e:
+            at = next((f.lineno for f in traceback.extract_tb(e.__traceback__) if f.filename == "<tests>"), st.lineno)
+            calls = [c for c in ast.walk(st) if isinstance(c, ast.Call) and getattr(c.func, "id", "") == "check"]
+            hit = next((c for c in calls if c.lineno <= at <= c.end_lineno), calls[0] if calls else None)
+            why = _said(e)
+            if hit is None:
+                earlier = earlier or why
+                continue
+            if earlier and isinstance(e, NameError):
+                why = earlier
+            def value(node):
+                try:
+                    return str(eval(compile(ast.Expression(node), "<tests>", "eval"), ns))
+                except Exception:
+                    return ""
+            args = list(hit.args) + [k.value for k in hit.keywords if k.arg == "hint"]
+            hint = value(args[2]) if len(args) > 2 else ""
+            _results.append((value(args[0]) or "Test", False, (hint + "<br>" if hint else "") + why))
+    if earlier and all(r[1] for r in _results):
+        _results.append(("Your code runs on the test data", False, earlier))
+
+_run_tests(_tests_src, globals())
 `;
   function mountExercise(root) {
     const id = root.dataset.ex || 'ex';
@@ -256,7 +299,7 @@ def check(name, cond, hint=""):
     const passed = () => window.Progress && Progress.has('ex', id);
     const setState = () => { state.textContent = passed() ? '✓ Passed' : ''; state.className = 'ex-state' + (passed() ? ' ok' : ''); };
     setState();
-    let tries = 0;
+    let tries = 0, busy = false;
     resetB.onclick = () => { ed.value = starter; list.hidden = true; out.hidden = true; };
     solB.onclick = () => {
       const s = root.querySelector('.solution'); s.hidden = !s.hidden;
@@ -264,12 +307,12 @@ def check(name, cond, hint=""):
       const c = s.querySelector('code'); c.innerHTML = hl(solution);
     };
     async function check() {
-      if (checkB.disabled) return;   // Ctrl+Enter while it runs
-      checkB.disabled = true; list.hidden = true; out.hidden = true; out.textContent = '';
+      if (busy) return;   // Ctrl+Enter while it runs
+      busy = true; checkB.setAttribute('aria-disabled', 'true'); list.hidden = true; out.hidden = true; out.textContent = '';
       const write = s => { out.hidden = false; out.textContent += s + '\n'; };
       const status = m => (state.textContent = m);
       try {
-        const r = await execute(ed.value, write, status, HARNESS + tests);
+        const r = await execute(ed.value, write, status, tests);
         tries++; solB.disabled = false;
         if (r.error) {
           out.hidden = false; out.classList.add('err'); out.textContent += formatError(r.error);
@@ -288,7 +331,7 @@ def check(name, cond, hint=""):
       } catch (e) {
         out.hidden = false; out.classList.add('err'); out.textContent = UNAVAILABLE;
         state.textContent = 'Python unavailable here'; state.className = 'ex-state bad';
-      } finally { checkB.disabled = false; }
+      } finally { busy = false; checkB.removeAttribute('aria-disabled'); }
     }
     checkB.onclick = check;
     return { check };

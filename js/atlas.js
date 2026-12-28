@@ -413,6 +413,7 @@
     const prev = i > 0 ? `<a class="btn" href="${base}${i}">${SVGI.back}Back</a>` : `<button class="btn" type="button" disabled>${SVGI.back}Back</button>`;
     const next = i < n - 1 ? `<a class="btn primary" href="${base}${i + 2}">Next${SVGI.next}</a>` : `<a class="btn primary" href="#/paths">Finish</a>`;
     fillPanel($('pathPanel'), id, prev + next);
+    if (p.id === 'first-steps') $('pathPanel').querySelectorAll('.fm').forEach(x => x.remove());   // this path promises no math; the concept's own page keeps the formula
     curPath = { base, i, n };
     const cur = v.querySelector('.stations li.cur');
     if (cur) { const r = cur.getBoundingClientRect(); if (r.top < 106 || r.bottom > innerHeight) cur.scrollIntoView({ block: 'center' }); }
@@ -433,12 +434,12 @@
       const stackN = {};
       const evs = EV.map((e, j) => { const s = stackN[e[0]] = (stackN[e[0]] || 0) + 1; return `<button class="tl-ev" type="button" data-i="${j}" style="${pal(colorOf(e[3]))};left:${(100 * yx(e[0])).toFixed(2)}%;bottom:calc(2.2em + ${(0.9 + (s - 1) * 1.45).toFixed(2)}em)" aria-label="${e[0]}: ${esc(e[1])}" title="${e[0]}: ${esc(e[1])}"></button>`; }).join('');
       const eras = A.eras.map(r => `<div class="tl-era" style="left:${(100 * yx(Math.max(T0, r[0]))).toFixed(2)}%;width:${(100 * (yx(Math.min(T2, r[1] + 1)) - yx(Math.max(T0, r[0])))).toFixed(2)}%">${esc(r[2])}</div>`).join('');
-      const ticks = [1940, 1950, 1960, 1970, 1980, 1990, 2000, 2005, 2010, 2015, 2020, 2025].map(y => `<span class="tl-yr" style="left:${(100 * yx(y)).toFixed(2)}%">${y}</span>`).join('');
+      const ticks = [1940, 1950, 1960, 1970, 1980, 1990, 2000, 2005, 2010, 2015, 2020, 2025].map(y => `<span class="tl-yr" style="left:${(100 * yx(y)).toFixed(2)}%${y === T0 ? ';transform:none' : ''}">${y}</span>`).join('');
       v.innerHTML = `<div class="tl"><div class="tl-scroll"><div class="tl-track" id="track">${eras}<div class="tl-axis"></div>${ticks}<div class="tl-cur" id="tlCur"></div>${evs}</div></div>
         <div class="tl-ctl"><button class="btn" type="button" data-act="tprev">${SVGI.back}Earlier</button><button class="btn" type="button" data-act="tplay" id="tplay">${SVGI.play}Play</button><button class="btn" type="button" data-act="tnext">Later${SVGI.next}</button>
           <input type="range" id="tRange" min="0" max="${EV.length - 1}" value="0" aria-label="Milestone"><span class="prog" id="tCount"></span></div>
         <div class="tl-card" id="tCard" aria-live="polite"></div></div>
-        <p class="ov-note" style="margin-left:0">The years after 2000 are drawn wider because so much happened in them. Each milestone links to its concept in the atlas.</p>`;
+        <p class="ov-note" style="margin-left:0">The years after 2000 are drawn wider because so much happened in them. Each milestone links to its concept in the atlas. The newest one here is from ${EV[EV.length - 1][0]}; for newer work, see the <a href="index.html#resources">Resources</a>.</p>`;
       $('tRange').addEventListener('input', e => { stopPlay(); location.replace('#/time/' + e.target.value); });
     }
     tIndex = Math.min(Math.max(0, isNaN(i) ? tIndex : i), EV.length - 1);
@@ -497,7 +498,31 @@
 
   // ---------- search ----------
   const words = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9*]+/g, ' ').trim();
-  const HAY = IDS.map(id => ({ id, n: ' ' + words(C[id].n), a: ' ' + words(C[id].aka || ''), d: ' ' + words(C[id].d || '') }));
+  // everyday words for a concept that its own name and description do not hold
+  const SYN = {
+    'coding-agent': 'vibe coding programming assistant copilot', 'medical-imaging': 'healthcare health medicine medical doctor radiology x-ray',
+    'algorithmic-bias': 'unfair discrimination biased', chatbot: 'chatgpt claude gemini assistant', 'large-language-model': 'chatgpt claude gemini',
+    'text-to-image': 'ai art image generator picture drawing', 'text-to-speech': 'voice cloning', 'autonomous-driving': 'self driving cars',
+    'recommender-system': 'recommendations netflix youtube', 'ai-governance': 'law regulation policy eu ai act', 'copyright-data': 'law copyright',
+    'energy-footprint': 'electricity water climate environment', deepfakes: 'fake videos misinformation', 'adversarial-search': 'game theory chess',
+    overfitting: 'memorizing memorization', 'narrow-general-ai': 'agi superintelligence', 'local-llm': 'on my laptop', 'model-based-rl': 'world model'
+  };
+  const HAY = IDS.map(id => ({ id, n: ' ' + words(C[id].n), a: ' ' + words((C[id].aka || '') + ' ' + (SYN[id] || '')), d: ' ' + words(C[id].d || '') }));
+  // the boxes of the landscape map are searched too; its script loads when the map or the search box is first used
+  let landLib = null;
+  function loadLand() {
+    return landLib = landLib || new Promise(res => {
+      const s = document.createElement('script');
+      s.src = 'js/widgets-ch01d.js?v=7';
+      s.onload = () => {
+        const L = window.Widgets.c1alib;
+        Object.values(L.N).forEach(n => { const [t, d] = L.INFO[n.id] || [n.label, '']; HAY.push({ box: n.id, t, n: ' ' + words(n.label + ' ' + t), a: ' ', d: ' ' + words(d || '') }); });
+        res(true);
+      };
+      s.onerror = () => { s.remove(); landLib = null; res(false); };
+      document.head.appendChild(s);
+    });
+  }
   function search(q) {
     const w = words(q).split(' ').filter(Boolean);
     if (!w.length) return [];
@@ -507,25 +532,31 @@
       for (const t of w) {
         if (h.n.startsWith(' ' + t)) s += 6; else if (h.n.includes(' ' + t)) s += 4; else if (h.a.includes(' ' + t)) s += 3; else if (h.n.includes(t)) s += 2; else if (h.d.includes(' ' + t)) s += 1; else { s = 0; break; }
       }
-      if (s) res.push([s - C[h.id].l * 0.1, h.id]);
+      if (s) res.push([s - (h.box ? 0.35 : C[h.id].l * 0.1), h]);
     });
-    return res.sort((a, b) => b[0] - a[0]).slice(0, 9).map(r => r[1]);
+    res.sort((a, b) => b[0] - a[0]);
+    const names = new Set(res.filter(r => r[1].id).map(r => words(C[r[1].id].n)));     // a box that is also a concept: the concept is enough
+    return res.map(r => r[1]).filter(h => h.id || !names.has(words(h.t.replace(/\s*\(.*\)$/, '')))).slice(0, 9)
+      .map(h => h.id ? { hash: '#/c/' + h.id, n: C[h.id].n, s: D[C[h.id].dom].name, c: colorOf(h.id) } : { hash: '#/landscape/' + h.box, n: h.t, s: 'On the AI landscape map', c: 'slate' });
   }
+  function goTo(r) { q.value = ''; qres.hidden = true; q.blur(); if (location.hash === r.hash) route(); else location.hash = r.hash; }
   const q = $('q'), qres = $('qres');
   let qsel = 0, qlist = [];
   function drawResults() {
     qres.hidden = !q.value.trim();
     q.setAttribute('aria-expanded', String(!qres.hidden));
-    qres.innerHTML = qlist.length ? qlist.map((id, j) => `<li role="option" id="qo${j}" data-id="${id}" aria-selected="${j === qsel}" style="${pal(colorOf(id))}"><span class="dot"></span><b>${esc(C[id].n)}</b><small>${esc(D[C[id].dom].name)}</small></li>`).join('') : '<li class="none">No concept matches. Try another word.</li>';
+    qres.innerHTML = qlist.length ? qlist.map((r, j) => `<li role="option" id="qo${j}" data-j="${j}" aria-selected="${j === qsel}" style="${pal(r.c)}"><span class="dot"></span><b>${esc(r.n)}</b><small>${esc(r.s)}</small></li>`).join('') : '<li class="none">No concept matches. Try another word.</li>';
     if (qlist.length) q.setAttribute('aria-activedescendant', 'qo' + qsel); else q.removeAttribute('aria-activedescendant');
   }
-  q.addEventListener('input', () => { qlist = search(q.value); qsel = 0; drawResults(); });
+  const find = () => { qlist = search(q.value); qsel = 0; drawResults(); };
+  q.addEventListener('input', find);
+  q.addEventListener('focus', () => loadLand().then(() => { if (q.value.trim() && document.activeElement === q) find(); }));
   q.addEventListener('keydown', e => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (qlist.length) { qsel = (qsel + (e.key === 'ArrowDown' ? 1 : -1) + qlist.length) % qlist.length; drawResults(); } }
-    else if (e.key === 'Enter') { if (qlist[qsel]) { location.hash = '#/c/' + qlist[qsel]; q.value = ''; qres.hidden = true; q.blur(); } }
+    else if (e.key === 'Enter') { if (qlist[qsel]) goTo(qlist[qsel]); }
     else if (e.key === 'Escape') { q.value = ''; qres.hidden = true; q.blur(); }
   });
-  qres.addEventListener('pointerdown', e => { const li = e.target.closest('li[data-id]'); if (!li) return; e.preventDefault(); location.hash = '#/c/' + li.dataset.id; q.value = ''; qres.hidden = true; q.blur(); });
+  qres.addEventListener('pointerdown', e => { const li = e.target.closest('li[data-j]'); if (!li) return; e.preventDefault(); goTo(qlist[+li.dataset.j]); });
   q.addEventListener('blur', () => setTimeout(() => { qres.hidden = true; q.setAttribute('aria-expanded', 'false'); }, 120));
 
   // ---------- global events ----------
@@ -578,19 +609,18 @@
 
   // ---------- the AI landscape on one map (the widget of Section 1.1; its script loads when the tab first opens) ----------
   let landscape = null;
-  function renderLandscape() {
+  function renderLandscape(box) {
     show('landscape');
     document.title = 'The AI landscape · AI Atlas';
-    if (landscape) { landscape.then(w => { if (w && w.redraw && !$('v-landscape').hidden) w.redraw(); }); return; }
     const v = $('v-landscape');
-    v.innerHTML = '<h2 class="ls-h">The AI landscape on one map</h2><div class="bench" data-title="Explainer · The AI landscape"></div>';
-    landscape = new Promise(res => {
-      const s = document.createElement('script');
-      s.src = 'js/widgets-ch01d.js?v=6';
-      s.onload = () => res(window.Widgets.c1atlas(v.querySelector('.bench'), {}));
-      s.onerror = () => { s.remove(); landscape = null; v.innerHTML = '<p>The map could not be loaded. Check your connection and open this tab again.</p>'; res(null); };
-      document.head.appendChild(s);
-    });
+    if (!landscape) {
+      v.innerHTML = '<h2 class="ls-h">The AI landscape on one map</h2><div class="bench" data-title="Explainer · The AI landscape"></div>';
+      landscape = loadLand().then(ok => {
+        if (ok) return window.Widgets.c1atlas(v.querySelector('.bench'), {});
+        landscape = null; v.innerHTML = '<p>The map could not be loaded. Check your connection and open this tab again.</p>'; return null;
+      });
+    } else landscape.then(w => { if (w && w.redraw && !v.hidden) w.redraw(); });
+    if (box) landscape.then(w => { if (w && w.show && !v.hidden) w.show(box); });
   }
 
   // ---------- router ----------
@@ -606,7 +636,7 @@
     else if (v === 'time') renderTime(parseInt(a, 10));
     else if (v === 'list') renderList();
     else if (v === 'map') renderMap();
-    else renderLandscape();
+    else renderLandscape(v === 'landscape' ? a : '');
   }
   addEventListener('hashchange', route);
   refreshKnown();
