@@ -1691,8 +1691,26 @@ mjx-container [class*="sym-"]:hover { fill: var(--maroon-ink); }
 .blank { position: fixed; inset: 0; z-index: 70; background: #000; cursor: pointer; }
 .blank.white { background: #fff; }
 .spot { position: fixed; inset: 0; z-index: 65; pointer-events: none; background: radial-gradient(circle var(--r, 130px) at var(--x, 50%) var(--y, 50%), transparent 0 98%, rgba(0,0,0,.72) 100%); }
-.timer { position: fixed; top: calc(70px + env(safe-area-inset-top, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); z-index: 66; background: var(--maroon); color: var(--on-maroon); font: 600 28px var(--mono); padding: 6px 16px; border-radius: 8px; cursor: pointer; box-shadow: 0 10px 30px -12px rgba(0,0,0,.5); font-variant-numeric: tabular-nums; }
-.timer.done { background: var(--warn); }
+/* everything in the timer is in em: dragging a corner changes only its font size (placeTimer in app.js) */
+.timer { position: fixed; top: calc(70px + env(safe-area-inset-top, 0px)); right: max(16px, env(safe-area-inset-right, 0px)); z-index: 66; box-sizing: border-box; width: max-content; display: flex; align-items: center; gap: .3em; background: var(--maroon); color: var(--on-maroon); font: 600 28px/1.15 var(--mono); padding: .2em .35em .25em .6em; border-radius: .3em; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; white-space: nowrap; box-shadow: 0 10px 30px -12px rgba(0,0,0,.5); font-variant-numeric: tabular-nums; }
+.timer.moving { cursor: grabbing; }
+html:has(#toolsMenu:not([hidden])) .timer { z-index: 20; }   /* below the open Tools menu, where a new time is set */
+.timer.done { background: var(--warn); color: var(--surface); }
+.tm-t { display: grid; justify-items: center; }
+.tm-t b { font-weight: 600; min-width: 5ch; text-align: center; }
+.tm-t span { font: 600 .5em/1.3 var(--ui); }
+.tm-x { position: relative; z-index: 1; width: 1.3em; height: 1.3em; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; font: 500 .8em/1 var(--ui); cursor: pointer; opacity: .8; }
+.tm-x:hover { opacity: 1; background: rgba(255,255,255,.2); }
+.tm-c { position: absolute; width: 32px; height: 32px; }
+.tm-c::after { content: ""; position: absolute; width: .3em; height: .3em; border: 0 solid currentColor; opacity: 0; transition: opacity .15s; }
+.tm-c[data-c="nw"] { left: -14px; top: -14px; cursor: nwse-resize; } .tm-c[data-c="nw"]::after { left: calc(14px + .14em); top: calc(14px + .14em); border-width: 2px 0 0 2px; }
+.tm-c[data-c="ne"] { right: -14px; top: -14px; cursor: nesw-resize; } .tm-c[data-c="ne"]::after { right: calc(14px + .14em); top: calc(14px + .14em); border-width: 2px 2px 0 0; }
+.tm-c[data-c="sw"] { left: -14px; bottom: -14px; cursor: nesw-resize; } .tm-c[data-c="sw"]::after { left: calc(14px + .14em); bottom: calc(14px + .14em); border-width: 0 0 2px 2px; }
+.tm-c[data-c="se"] { right: -14px; bottom: -14px; cursor: nwse-resize; } .tm-c[data-c="se"]::after { right: calc(14px + .14em); bottom: calc(14px + .14em); border-width: 0 2px 2px 0; }
+.timer:is(:hover, :focus-within, .moving) .tm-c::after { opacity: .75; }
+@media (hover: none) { .tm-c::after { opacity: .55; } }
+.tm-set { align-items: center; }
+.tm-set input { width: 4em; font: 600 16px var(--ui); padding: .4em .5em; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
 
 /* vote */
 .pstatus { font: 600 13px var(--ui); color: var(--ink-2); }
@@ -2290,8 +2308,10 @@ html:not(.slides) .lecbar .seg { display: none; }
               <h4>Classroom tools</h4>
               <div class="row"><button class="btn" data-tool="blank">Blank screen (B)</button><button class="btn" data-tool="white">White screen (W)</button></div>
               <div class="row"><button class="btn" data-tool="spot">Spotlight (L)</button></div>
-              <div class="row"><button class="btn" data-tool="t1">1 min</button><button class="btn" data-tool="t2">2 min</button><button class="btn" data-tool="t3">3 min</button><button class="btn" data-tool="t5">5 min</button><button class="btn" data-tool="toff">Stop timer</button></div>
-              <div class="note">T starts a 2-minute timer. Click the timer to stop it. Fullscreen: F. Contents: M. All slides: O.</div>
+              <div class="row"><button class="btn" data-tool="t1">1 min</button><button class="btn" data-tool="t2">2 min</button><button class="btn" data-tool="t3">3 min</button><button class="btn" data-tool="t5">5 min</button></div>
+              <div class="row tm-set"><label><input id="tMin" type="number" inputmode="numeric" min="0" max="999" value="10"> min</label><label><input id="tSec" type="number" inputmode="numeric" min="0" max="59" value="0"> s</label><button class="btn primary" id="tGo">Start</button></div>
+              <div class="row"><button class="btn" data-tool="toff">Stop timer</button></div>
+              <div class="note">Drag the timer to move it and drag a corner to resize it. A double-click puts it back, and × stops it. T starts or stops a 2-minute timer. Full screen: F. Contents: M. All slides: O.</div>
             </div>
           </div>
           <button class="btn lb" style="--bc:var(--p-green)" id="sFull" aria-label="Full screen" title="Full screen (F)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span class="bl">Full screen</span></button>
@@ -2464,6 +2484,7 @@ html:not(.slides) .lecbar .seg { display: none; }
       <li><b>N</b> opens the speaker notes in a window of your own, with this slide, the next slide and a timer. Open it before you go full screen, drag it to your laptop screen and leave the slides on the projector. The arrow keys work in both. Every teaching slide has a note: what to say, what to do, what to ask, and the mistakes to watch for.</li>
       <li>If you have only one screen, <b>Speaker notes on the slide itself</b> in the ••• menu shows them under the slide, where the class sees them too. On an iPad or a phone, N does the same.</li>
       <li><b>P</b> is the pen, <b>H</b> the highlighter, <b>X</b> the laser and <b>E</b> the eraser. <b>A</b> adds an empty page for writing, <b>B</b> blanks the screen, <b>L</b> is a spotlight and <b>T</b> starts a 2-minute timer.</li>
+      <li>For any other time, choose <b>Timer for any time</b> in the ••• menu, or <b>Tools</b> in the top bar, and type the minutes and seconds. The timer shows the time left and the total. Drag it to move it and drag a corner to resize it; the browser remembers both.</li>
       <li>The button with the stairs shows a slide step by step. It is off until you turn it on.</li>
       <li>Polls count your clicks, and votes from voting windows opened on the same computer. Phones cannot vote yet, so ask for a show of hands and click the bars.</li>
       <li>To send students to one slide or subsection, use <b>Share a link</b> in the ••• menu.</li>
@@ -2565,7 +2586,7 @@ ready: [ ..., '4.11' ]</pre>
   <span class="psep"></span>
   <button data-p="bar" class="sonly" aria-label="Show the top bar" title="Show the top bar (section menu, Notes, Share, Print)" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/><path d="M9 14l3 2.5 3-2.5"/></svg></button><button data-p="ask" aria-label="Ask or comment on this slide" title="Ask or comment on this slide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z"/></svg></button><button data-p="theme" class="ptheme" aria-label="Switch to dark theme" title="Switch to dark theme (D)"><svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg></button><button data-p="full" aria-label="Full screen" title="Full screen (F)"><svg class="fs-in" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><svg class="fs-out" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button><button data-p="more" aria-label="More" aria-expanded="false" title="More"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
   <div class="pmenu pstyle" id="pStyle" role="group" hidden></div>
-  <div class="pmenu" id="pMenu" hidden><button data-m="top" class="nonly">Back to the top</button><button data-m="wbdel" class="sonly" hidden>Delete this blank page</button><button data-m="wbdelall" class="sonly" hidden>Delete all added blank pages</button><button data-m="spk" class="sonly">Speaker notes on the slide itself</button><button data-m="blank" class="sonly">Blank screen (B)</button><button data-m="white" class="sonly">White screen (W)</button><button data-m="spot" class="sonly">Spotlight (L)</button><button data-m="timer" class="sonly">2-minute timer (T)</button><button data-m="shape">Draw a shape…</button><button data-m="finger" hidden>Draw with finger: on</button><button data-m="snip">Copy part of the page…</button><button data-m="paste">Paste what you copied</button><button data-m="inksec" hidden>Delete this section’s marks (notes + slides)</button><button data-m="inkall" hidden>Delete all marks in the whole course</button><button data-m="share">Share a link…</button><button data-m="print">Print or save…</button><button data-m="cite">Copy citation</button><button data-m="keys" title="Turn the one-letter shortcuts (P, H, D, R and others) on or off in this browser">Letter shortcuts: on</button><button data-m="tour">New here? Take the tour</button><div class="pdock" role="group" aria-label="Toolbar position"><span>Toolbar</span><button data-d="b" aria-label="Toolbar at the bottom">Bottom</button><button data-d="t" aria-label="Toolbar at the top">Top</button><button data-d="l" aria-label="Toolbar on the left">Left</button><button data-d="r" aria-label="Toolbar on the right">Right</button></div></div>
+  <div class="pmenu" id="pMenu" hidden><button data-m="top" class="nonly">Back to the top</button><button data-m="wbdel" class="sonly" hidden>Delete this blank page</button><button data-m="wbdelall" class="sonly" hidden>Delete all added blank pages</button><button data-m="spk" class="sonly">Speaker notes on the slide itself</button><button data-m="blank" class="sonly">Blank screen (B)</button><button data-m="white" class="sonly">White screen (W)</button><button data-m="spot" class="sonly">Spotlight (L)</button><button data-m="timer" class="sonly">2-minute timer (T)</button><button data-m="anytime" class="sonly">Timer for any time…</button><button data-m="shape">Draw a shape…</button><button data-m="finger" hidden>Draw with finger: on</button><button data-m="snip">Copy part of the page…</button><button data-m="paste">Paste what you copied</button><button data-m="inksec" hidden>Delete this section’s marks (notes + slides)</button><button data-m="inkall" hidden>Delete all marks in the whole course</button><button data-m="share">Share a link…</button><button data-m="print">Print or save…</button><button data-m="cite">Copy citation</button><button data-m="keys" title="Turn the one-letter shortcuts (P, H, D, R and others) on or off in this browser">Letter shortcuts: on</button><button data-m="tour">New here? Take the tour</button><div class="pdock" role="group" aria-label="Toolbar position"><span>Toolbar</span><button data-d="b" aria-label="Toolbar at the bottom">Bottom</button><button data-d="t" aria-label="Toolbar at the top">Top</button><button data-d="l" aria-label="Toolbar on the left">Left</button><button data-d="r" aria-label="Toolbar on the right">Right</button></div></div>
 </div>
 
 <div class="search" id="search" hidden><div class="search-box" role="dialog" aria-modal="true" aria-label="Search"><input id="searchIn" type="search" placeholder="Search sections, terms, labs, code…" aria-label="Search" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="searchRes" aria-autocomplete="list"><div class="search-res" id="searchRes" role="listbox" aria-label="Results"></div><span class="sr-only" id="searchSay" role="status"></span></div></div>
@@ -2573,7 +2594,7 @@ ready: [ ..., '4.11' ]</pre>
 <div class="sr-only" id="slSay" role="status"></div>
 <div class="blank" id="blank" hidden title="Click or press B to return"></div>
 <div class="spot" id="spot" hidden></div>
-<div class="timer" id="timer" hidden title="Click to stop"></div>
+<div class="timer" id="timer" hidden role="group" tabindex="0" aria-label="Class timer. The arrow keys move it, plus and minus resize it." title="Drag to move, drag a corner to resize, double-click to put it back"><div class="tm-t"><b id="tmLeft" role="timer"></b><span id="tmAll"></span></div><button class="tm-x" id="tmX" aria-label="Stop the timer" title="Stop the timer">×</button><i class="tm-c" data-c="nw"></i><i class="tm-c" data-c="ne"></i><i class="tm-c" data-c="sw"></i><i class="tm-c" data-c="se"></i></div>
 
 <script>window.SITE_VERSION = "202612272258";</script>
 <script>

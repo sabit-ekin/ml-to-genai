@@ -1403,15 +1403,90 @@
   blank.onclick = () => (blank.hidden = true);
   function toggleSpot() { spot.hidden = !spot.hidden; }
   document.addEventListener('pointermove', e => { if (!spot.hidden) { spot.style.setProperty('--x', e.clientX + 'px'); spot.style.setProperty('--y', e.clientY + 'px'); } });
-  let tEnd = 0, tInt = 0;
+  // The class timer (instructor, Dec 2026): any time, the total under the time left, and a place and size of the
+  // reader's own. tBox is what the browser remembers: x and y as shares of the free room (so they fit any screen),
+  // f the font size in px, c the last time typed as [minutes, seconds].
+  const TIMEKEY = 'entc689-timer', TFONT = 28, TFMIN = 20;
+  let tEnd = 0, tInt = 0, tDrag = null, tTap = -1e9, tBox = {};
+  try { tBox = JSON.parse(localStorage.getItem(TIMEKEY)) || {}; } catch (e) { /* storage off */ }
+  const keepTimer = () => { try { localStorage.setItem(TIMEKEY, JSON.stringify(tBox)); } catch (e) { /* storage off */ } };
+  const mmss = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
   function startTimer(min) {
     clearInterval(tInt);
     if (!min) { timerEl.hidden = true; return; }
+    const all = mmss(Math.round(min * 60)), left = $('tmLeft');
     tEnd = Date.now() + min * 60000; timerEl.hidden = false; timerEl.classList.remove('done');
-    const tick = () => { const s = Math.max(0, Math.round((tEnd - Date.now()) / 1000)); timerEl.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); if (!s) { timerEl.classList.add('done'); timerEl.textContent = 'Time!'; clearInterval(tInt); } };
+    $('tmAll').textContent = 'Total ' + all;
+    left.style.minWidth = Math.max(5, all.length) + 'ch';   // "Time!" and every time left are as wide as this, so the box keeps its size
+    const tick = () => { const s = Math.max(0, Math.round((tEnd - Date.now()) / 1000)); left.textContent = s ? mmss(s) : 'Time!'; if (!s) { timerEl.classList.add('done'); clearInterval(tInt); } };
     tick(); tInt = setInterval(tick, 250);
+    placeTimer(); if (document.fonts) document.fonts.ready.then(placeTimer);   // the digits' font may load only now
   }
-  timerEl.onclick = () => startTimer(0);
+  // Put the box at x, y in px, kept inside the window
+  function moveTimer(x, y) {
+    const r = timerEl.getBoundingClientRect(), share = (v, room) => (room > 0 ? Math.min(1, Math.max(0, v / room)) : 0);
+    const W = root.clientWidth - r.width, H = innerHeight - r.height;
+    tBox.x = share(x, W); tBox.y = share(y, H);
+    Object.assign(timerEl.style, { right: 'auto', left: tBox.x * Math.max(0, W) + 'px', top: tBox.y * Math.max(0, H) + 'px' });
+  }
+  function placeTimer() {
+    if (timerEl.hidden || tDrag) return;
+    const st = timerEl.style, f = tBox.f || TFONT;
+    st.fontSize = f + 'px';
+    let r = timerEl.getBoundingClientRect();
+    const k = Math.min(1, (root.clientWidth - 8) / r.width, (innerHeight - 8) / r.height);
+    if (k < 1) { st.fontSize = f * k + 'px'; r = timerEl.getBoundingClientRect(); }   // a size kept on a larger screen
+    if (tBox.x == null) { st.left = st.top = st.right = ''; return; }
+    moveTimer(tBox.x * (root.clientWidth - r.width), tBox.y * (innerHeight - r.height));
+  }
+  window.addEventListener('resize', placeTimer);
+  document.addEventListener('fullscreenchange', placeTimer);
+  $('tmX').onclick = () => startTimer(0);
+  timerEl.addEventListener('mousedown', e => e.preventDefault());   // no focus from the mouse: the arrow keys go on turning the slides
+  timerEl.addEventListener('pointerdown', e => {
+    if (e.button > 0 || tDrag || e.target.closest('button')) return;
+    tDrag = { id: e.pointerId, c: e.target.dataset.c || '', x: e.clientX, y: e.clientY, r: timerEl.getBoundingClientRect(), f: parseFloat(getComputedStyle(timerEl).fontSize), moved: false };
+    timerEl.setPointerCapture(e.pointerId); timerEl.classList.add('moving');
+  });
+  timerEl.addEventListener('pointermove', e => {
+    const d = tDrag; if (!d || e.pointerId !== d.id) return;
+    const dx = e.clientX - d.x, dy = e.clientY - d.y, r = d.r;
+    if (!d.moved && Math.hypot(dx, dy) < 3) return;
+    d.moved = true;
+    if (!d.c) { moveTimer(r.left + dx, r.top + dy); return; }
+    // a corner: the opposite one stays where it is, and the box grows by the part of the drag along its diagonal
+    const top = d.c[0] === 'n', left = d.c[1] === 'w', gx = left ? -dx : dx, gy = top ? -dy : dy;
+    const room = Math.min((left ? r.right : root.clientWidth - r.left) / r.width, (top ? r.bottom : innerHeight - r.top) / r.height);
+    const k = Math.min(room, 1 + (gx * r.width + gy * r.height) / (r.width ** 2 + r.height ** 2));
+    tBox.f = Math.max(TFMIN, d.f * k); timerEl.style.fontSize = tBox.f + 'px';
+    const n = timerEl.getBoundingClientRect();
+    moveTimer(left ? r.right - n.width : r.left, top ? r.bottom - n.height : r.top);
+  });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => timerEl.addEventListener(t, e => {
+    if (!tDrag || e.pointerId !== tDrag.id) return;
+    const tap = t === 'pointerup' && !tDrag.moved, twice = tap && e.timeStamp - tTap < 450;
+    if (tDrag.moved) keepTimer();
+    tDrag = null; timerEl.classList.remove('moving');
+    tTap = tap && !twice ? e.timeStamp : -1e9;
+    if (twice) { tBox = tBox.c ? { c: tBox.c } : {}; keepTimer(); placeTimer(); }   // two taps or clicks: the usual place and size; counted here, so a finger and a stylus need no dblclick from the browser
+  }));
+  timerEl.addEventListener('keydown', e => {   // reached with Tab: the arrows move it, + and - resize it
+    if (e.target !== timerEl || e.metaKey || e.ctrlKey || e.altKey) return;
+    const by = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key], r = timerEl.getBoundingClientRect();
+    if (by) moveTimer(r.left + by[0] * 24, r.top + by[1] * 24);
+    else if (/^[-+=_]$/.test(e.key)) { tBox.f = Math.max(TFMIN, parseFloat(getComputedStyle(timerEl).fontSize) * (/[+=]/.test(e.key) ? 1.15 : 1 / 1.15)); placeTimer(); }
+    else return;
+    e.preventDefault(); e.stopPropagation(); keepTimer();
+  });
+  // a time of one's own, in the Tools menu
+  if (tBox.c) { $('tMin').value = tBox.c[0]; $('tSec').value = tBox.c[1]; }
+  const ownTime = () => {
+    const m = Math.min(999, Math.max(0, +$('tMin').value || 0)), s = Math.min(3599, Math.max(0, Math.round(+$('tSec').value || 0)));
+    if (m * 60 + s < 1) { toast('Type the minutes or the seconds first'); $('tMin').focus(); return; }
+    tBox.c = [m, s]; keepTimer(); closeMenus(); startTimer(m + s / 60);
+  };
+  $('tGo').onclick = ownTime;
+  ['tMin', 'tSec'].forEach(id => $(id).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); ownTime(); } }));
   document.querySelectorAll('[data-tool]').forEach(b => (b.onclick = () => {
     const t = b.dataset.tool; closeMenus();
     if (t === 'blank') toggleBlank(false); else if (t === 'white') toggleBlank(true); else if (t === 'spot') toggleSpot();
@@ -1420,7 +1495,8 @@
 
   /* ===== menus ===== */
   function menu(btn, box) {
-    btn.addEventListener('click', e => { e.stopPropagation(); const open = box.hidden; closeMenus(); box.hidden = !open; btn.setAttribute('aria-expanded', String(open)); });
+    btn.addEventListener('click', e => { e.stopPropagation(); const open = box.hidden; closeMenus(); box.hidden = !open; btn.setAttribute('aria-expanded', String(open));
+      box.style.right = ''; const l = box.getBoundingClientRect().left; if (open && l < 8) box.style.right = l - 8 + 'px'; });   // a phone: not off the left edge
     box.addEventListener('click', e => e.stopPropagation());
   }
   function closeMenus() { [['sTools', 'toolsMenu'], ['psBtn', 'psMenu']].forEach(([b, m]) => { $(m).hidden = true; $(b).setAttribute('aria-expanded', 'false'); }); }
@@ -2952,6 +3028,7 @@
   });
   const tool = n => { const b = document.querySelector(`#toolsMenu [data-tool="${n}"]`); if (b) b.click(); };
   const mact = { spk: strip, blank: () => tool('blank'), white: () => tool('white'), spot: () => tool('spot'), timer: () => tool('t2'),
+    anytime: () => { document.querySelector('.lecbar').classList.add('peek'); $('sTools').click(); $('tMin').select(); },
     print: () => { if (slides) document.querySelector('.lecbar').classList.add('peek'); $('psBtn').click(); }, top: () => hopTo(null), shape: () => openStyle('shape'),
     finger: () => { Ink.setFinger(!Ink.finger); toast(Ink.finger ? 'A finger draws too' : 'Fingers no longer draw, so a resting hand leaves no marks', 3000); }, snip: () => snip(), paste: () => pasteAny(), share: () => shareLink(), cite: () => copyCite(sec, 'text'), tour: () => Tour.start() };
   // One-letter shortcuts can be switched off in this browser, for readers who dictate or press keys by accident
