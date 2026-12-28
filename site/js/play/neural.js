@@ -56,7 +56,8 @@
       + '.nn-lt{position:absolute;top:.35em;right:.4em;display:flex;gap:.25em}.nn-lt button{font:600 .74em/1.1 var(--ui);padding:.35em .6em;border:1px solid var(--line);border-radius:5px;background:var(--surface);color:var(--ink);cursor:pointer}.nn-lt button:hover{border-color:var(--iv)}.nn-lt button[aria-pressed="true"]{background:var(--iv-fill);border-color:var(--iv-fill);color:var(--on-maroon)}.nn-lt button[hidden]{display:none}'
       // under the network: Values or Contribution. Under the map: what a click does
       + '.nn-nt{top:auto;right:auto;left:8px;bottom:4px}.nn-nt button{position:relative}.nn-nt button::after{content:"";position:absolute;inset:-9px -2px}.nn-nt[hidden]{display:none}'
-      + '.pg-cv.keyed>canvas{order:0}.nn-mt{order:1;flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:.3em;padding:0 .55em .4em;font-size:.82em}.nn-mt[hidden]{display:none}.pg-cv.keyed>.pg-key{order:2}'
+      + '.pg-cv.keyed>canvas{order:0}.nn-mt{order:1;flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:.3em;padding:0 .55em .4em;font-size:.82em}.nn-mt[hidden]{display:none}.pg-cv.keyed>.pg-key{order:2}.nn-c9>.pg-key{min-height:4.4em;align-content:flex-start}'
+      + '.nn-sr{gap:.3em 1.1em;padding:0 .6em .45em;font-size:1em}.nn-sr .pg-chk{min-height:24px}.nn-sr .pg-chk>span{display:inline-flex;align-items:center;gap:.35em}.nn-sr svg{width:12px;height:12px}'
       + '.nn-mt .ctl,.nn-mt .btns{margin:0;padding:0}.nn-mt .pg-seg{margin:0;flex-wrap:nowrap}.nn-mt .pg-seg button{white-space:nowrap;padding:.34em .5em}.nn-mt .btns{display:flex;flex-wrap:nowrap;gap:.25em;margin-left:auto}.nn-mt .btns .btn{min-height:26px;font:600 .9em/1.1 var(--ui);padding:.34em .5em;border-radius:6px}.nn-mt .btn:disabled{opacity:.45}'
       + '.nn-feats{display:grid;grid-template-columns:1fr 1fr;gap:.35em .6em}'
       // Classic: the boxes stand beside the input neurons, one row per slot of the input column (--ft and --fh, top and height, come from layout())
@@ -102,7 +103,7 @@
     };
     const S0 = A.scenario(P.sn);
     const st = Object.assign(parse(P), {
-      show: { test: true, nums: true, log: !!(S0 && S0.log), batch: !!(S0 && S0.batch) }, bp: null,
+      show: { train: true, test: true, nums: true, log: !!(S0 && S0.log), batch: !!(S0 && S0.batch) }, bp: null,
       // the scenario and its version (an index; -1: the settings were changed by hand), null: free play
       scn: S0 ? S0.key : null, sv: S0 ? Math.max(0, S0.variants.findIndex(v => v.key === P.sv)) : -1,
       // the explain mode (Classic: the lab as it was), the guess at ◆ and the score of Guess first
@@ -140,6 +141,13 @@
     // under the map: what a click on it does (look, add a point, delete one), and the way back
     const mapTools = PG.el(cvMap.wrap, 'div', 'nn-mt'), mapCap = cvMap.wrap.querySelector('.pg-cap');
     mapCap.setAttribute('role', 'status');
+    // show or hide the training and the test points (instructor, Dec 2026); each box carries its marker, so the legend leaves these two out
+    const showRow = PG.el(cvMap.wrap, 'div', 'nn-mt nn-sr');
+    showRow.setAttribute('role', 'group'); showRow.setAttribute('aria-label', 'Points shown on the map');
+    const dotSvg = f => `<svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.4" fill="var(--${f ? 'ink-2' : 'surface'})" stroke="var(--ink-2)" stroke-width="2"/></svg>`;
+    const showTrain = PG.ui.check(showRow, { label: `${dotSvg(1)}training points`, value: true, onChange: v => { st.show.train = v; drawAll(); } });
+    const showTest = PG.ui.check(showRow, { label: `${dotSvg(0)}test points`, value: true, onChange: v => { st.show.test = v; drawAll(); } });
+    const shown = i => (D.isTest[i] ? st.show.test : st.show.train);
     let edit = 'look', undo = [], editN = 0, segEdit = null, undoBtns = null, erasing = false;
     // the panel of the explain modes (block diagram, the output sum, the replay bar, the guess)
     const diag = PG.dpanel(L.stage, { onBox: (id, e) => boxClick(id, e), onHover: id => boxHover(id) });
@@ -247,7 +255,6 @@
 
     // show
     const gShow = PG.ui.group(L.rail, 'Show');
-    PG.ui.check(gShow, { label: 'Test points (hollow)', value: true, onChange: v => { st.show.test = v; drawAll(); } });
     PG.ui.check(gShow, { label: 'Numbers under the neurons', value: true, onChange: v => { st.show.nums = v; drawAll(); } });
 
     /* ---------- scenarios: ready-made settings with a few versions each, and the curves kept for comparison ---------- */
@@ -401,6 +408,7 @@
     function addPt(x) {
       if (D.X.length >= 1000) { editMsg('1,000 points is the most'); return; }
       const cls = st.task === 'cls', p = x.map(v => M.clamp(v, -1, 1));
+      if (!st.show.train) { st.show.train = true; showTrain.set(true, true); }   // a new point has to be seen
       keepPts(); setPts({ X: D.X.concat([p]), y: D.y.concat([cls ? +edit : edit === '1' ? 1 : -1]), isTest: D.isTest.concat([false]) });
       if (!(insp.pinned && /neuron|edge/.test(insp.pinned.kind))) setProbe({ kind: 'pt', id: 'i' + (D.X.length - 1), x: p, i: D.X.length - 1 });
     }
@@ -928,14 +936,13 @@
     const mapCache = { key: '' }, mapKey = PG.key(cvMap);
     // the legend under the map: only the markers that are on it now
     function drawMapKey() {
-      const C = PG.col(), cls = st.task === 'cls', test = st.show.test && D.isTest.some(Boolean), light = PG.rgba(C.surface, 0.9);
+      const C = PG.col(), cls = st.task === 'cls', train = st.show.train, light = PG.rgba(C.surface, 0.9);
       const nm = c => { const s = clsName(c); return s == null ? 'class ' + 'AB'[c] : esc(s.length > 16 ? s.slice(0, 15) + '…' : s); };
       const it = cls ? [0, 1].map(c => ({ s: c, fill: C.cls[c], stroke: light, lw: 1, t: nm(c) }))
         : [{ s: 0, fill: C.blue, stroke: PG.rgba(C.ink, 0.6), lw: 1, t: 'y below 0' }, { s: 0, fill: C.orange, stroke: PG.rgba(C.ink, 0.6), lw: 1, t: 'y above 0' }];
-      it.push({ s: 0, fill: C.ink2, t: 'training point' });
-      if (test) it.push({ s: 0, fill: C.surface, stroke: C.ink2, lw: 2, t: 'test point' });
-      if (cls && !hidden()) it.push({ s: 0, fill: PG.rgba(C.ink2, 0.4), stroke: C.ink, lw: 1.8, t: test ? 'training point it gets wrong' : 'point it gets wrong' });
-      if (cls && st.aug) it.push({ s: 0, r: 2.8, fill: PG.rgba(C.ink2, 0.6), t: 'moved copy' });
+      const anyTest = D.isTest.some(Boolean); showTest.input.disabled = !anyTest; showTest.el.classList.toggle('nn-off', !anyTest);
+      if (cls && train && !hidden()) it.push({ s: 0, fill: PG.rgba(C.ink2, 0.4), stroke: C.ink, lw: 1.8, t: 'training point it gets wrong' });
+      if (cls && train && st.aug) it.push({ s: 0, r: 2.8, fill: PG.rgba(C.ink2, 0.6), t: 'moved copy' });
       it.push(mixOn() ? { s: 'dia', fill: PG.rgba(C.purple, 0.25), stroke: C.purple, lw: 2.4, t: 'place explained' } : { s: 'ring', stroke: st.bp != null ? C.rose : C.purple, lw: 2.4, t: 'picked point' });
       mapKey.set(it);
     }
@@ -976,9 +983,9 @@
       ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.strokeRect(v.X(-1), v.Y(1), v.X(1) - v.X(-1), v.Y(-1) - v.Y(1));
       // points
       const cp = A.compile(net, feats()), sel = insp.active();
-      if (st.aug && st.task === 'cls') Object.keys(TR.copies).forEach(i => { const c = TR.copies[i]; if (Math.abs(c[0]) < 1 && Math.abs(c[1]) < 1) { ctx.globalAlpha = 0.6; PG.marker(ctx, v.X(c[0]), v.Y(c[1]), 2.8, D.y[i], C.cls[D.y[i]], C.surface, 0.8); ctx.globalAlpha = 1; } });   // augmentation: where each training point was moved to when it was last used
+      if (st.aug && st.show.train && st.task === 'cls') Object.keys(TR.copies).forEach(i => { const c = TR.copies[i]; if (Math.abs(c[0]) < 1 && Math.abs(c[1]) < 1) { ctx.globalAlpha = 0.6; PG.marker(ctx, v.X(c[0]), v.Y(c[1]), 2.8, D.y[i], C.cls[D.y[i]], C.surface, 0.8); ctx.globalAlpha = 1; } });   // augmentation: where each training point was moved to when it was last used
       D.X.forEach((x, i) => {
-        if (D.isTest[i] && !st.show.test) return;
+        if (!shown(i)) return;
         const X = v.X(x[0]), Y = v.Y(x[1]), y = D.y[i];
         if (st.task === 'cls') {
           const col = C.cls[y], wrong = !hid && (cp.run(x) > 0.5 ? 1 : 0) !== y;
@@ -1151,7 +1158,7 @@
       e.preventDefault(); j = M.clamp(j, 0, sizes[l] - 1);
       insp.pin({ kind: 'neuron', id: l + '-' + j, l, j }); drawPics();
     });
-    const nearestPt = (p, rad) => { const v = cvMap.v; if (!v) return -1; let b = -1, bd = rad; D.X.forEach((x, i) => { if (D.isTest[i] && !st.show.test) return; const d = Math.hypot(v.X(x[0]) - p.x, v.Y(x[1]) - p.y); if (d < bd) { bd = d; b = i; } }); return b; };
+    const nearestPt = (p, rad) => { const v = cvMap.v; if (!v) return -1; let b = -1, bd = rad; D.X.forEach((x, i) => { if (!shown(i)) return; const d = Math.hypot(v.X(x[0]) - p.x, v.Y(x[1]) - p.y); if (d < bd) { bd = d; b = i; } }); return b; };
     const ptSel = p => { const v = cvMap.v; if (!v) return null; const x = [v.ix(p.x), v.iy(p.y)]; if (Math.abs(x[0]) > 1.02 || Math.abs(x[1]) > 1.02) return null; const i = nearestPt(p, 9); const q = i >= 0 ? D.X[i].slice() : [M.clamp(x[0], -1, 1), M.clamp(x[1], -1, 1)]; return { kind: 'pt', id: i >= 0 ? 'i' + i : q.map(a => a.toFixed(3)).join(','), x: q, i }; };
     function setProbe(sel) {
       probe = { x: sel.x.slice(), i: sel.i };
@@ -1226,7 +1233,7 @@
         for (let k = 0; k < n * n; k++) { const c = divCol(isOut ? 2 * vals[k] - 1 : mx > 1e-12 ? vals[k] / mx : 0, K); img.data[4 * k] = c[0]; img.data[4 * k + 1] = c[1]; img.data[4 * k + 2] = c[2]; img.data[4 * k + 3] = 255; }
         oc.putImageData(img, 0, 0); ctx.imageSmoothingEnabled = true; ctx.save(); roundRect(ctx, x0, y0, sz, sz, 10); ctx.clip(); ctx.drawImage(off, x0, y0, sz, sz); ctx.restore();
         ctx.strokeStyle = C.ink2; ctx.lineWidth = 1.4; roundRect(ctx, x0, y0, sz, sz, 10); ctx.stroke();
-        D.X.forEach((x, i) => { if (D.isTest[i]) return; ctx.beginPath(); ctx.arc(x0 + sz * (x[0] + 1) / 2, y0 + sz * (1 - x[1]) / 2, 1.6, 0, 7); ctx.fillStyle = PG.rgba(C.ink, 0.45); ctx.fill(); });
+        D.X.forEach((x, i) => { if (D.isTest[i] || !st.show.train) return; ctx.beginPath(); ctx.arc(x0 + sz * (x[0] + 1) / 2, y0 + sz * (1 - x[1]) / 2, 1.6, 0, 7); ctx.fillStyle = PG.rgba(C.ink, 0.45); ctx.fill(); });
         ctx.beginPath(); ctx.arc(x0 + sz * (probe.x[0] + 1) / 2, y0 + sz * (1 - probe.x[1]) / 2, 5, 0, 7); ctx.strokeStyle = C.purple; ctx.lineWidth = 2; ctx.stroke();
         const tx = x0 + sz + 10;
         PG.text(ctx, 'scale', tx, y0 + 8, { C, size: 10, color: C.ink2 });
@@ -1515,7 +1522,7 @@
 <li><b>Build.</b> Click − and + above a hidden layer to change its width, "+ layer" and "− layer" to change the depth (0 to 6 hidden layers). Tick the input features you want beside the input neurons, on the left of the diagram. Switch the activation (ReLU, short for rectified linear unit; leaky ReLU; tanh; sigmoid; linear), the initialization and the optimizer (SGD, short for stochastic gradient descent; SGD with momentum; RMSProp, short for root mean square propagation; Adam, short for adaptive moment estimation) in the panel on the left. Changes to the network re-initialize it; changes to the optimizer settings take effect on the next step.</li>
 <li><b>Look inside.</b> Every neuron is a small heat map of its activation over the plane (orange positive, blue negative). Click a neuron for its weighted sum with numbers, a connection for its gradient and the optimizer's update, a point on the map for its forward pass. The clicked point stays pinned: every number in the diagram is for it, or for the place under the pointer while you move over the map.</li>
 <li><b>Contribution.</b> Move over the output map, or click a place on it: the diagram shows how much each neuron decides there. A neuron's contribution is how much the output sum z changes when that neuron is switched off (its output set to 0). The percentage is its share of its own column, and the letter is the class it pushes toward (in regression, + raises \\(\\hat y\\) and − lowers it). Thick lines carry the most, and neurons with little say fade. The two buttons under the diagram switch between Values and Contribution.</li>
-<li><b>Add or delete points.</b> Under the map, choose + ● A or + ■ B and click where the new training point should go, or choose Delete and click a point (drag to delete several). The network keeps what it has learned, so press Play and watch it adjust. Undo takes back one change, Restore brings back the original points. A link to the lab does not carry your changes; “Download CSV” saves them for classification, and “Your data…” opens the file again.</li>
+<li><b>Add or delete points.</b> Under the map, choose + ● A or + ■ B and click where the new training point should go, or choose Delete and click a point (drag to delete several). The network keeps what it has learned, so press Play and watch it adjust. The two boxes below hide or show the training points and the test points; Delete only touches points you can see. Undo takes back one change, Restore brings back the original points. A link to the lab does not carry your changes; “Download CSV” saves them for classification, and “Your data…” opens the file again.</li>
 <li><b>Backpropagation.</b> "Step through" walks one example forward layer by layer, then sends the error δ backward, with every formula filled in. Next ▶&#xFE0E; and ◀&#xFE0E; Back move through the steps.</li>
 <li><b>Loss chart.</b> The solid line is the training loss, the dashed line the test loss. “Log scale” makes small and huge losses readable together, “Batches” adds the loss of every step, and “Keep curve” holds a run in the chart while you train another. Move along the chart to read the values.</li>
 <li><b>More for training.</b> “Layer normalization” rescales the sums of every hidden layer. “Clip gradients” shortens a gradient that is too long. A schedule lowers the learning rate while the network trains.</li>
