@@ -255,6 +255,7 @@
     function drawLine() {
       const I = items(), X_ = now(), fits = I.map(q => fitR(q, X_)), fo = I.find(q => q.on), ff = fits[fo.i], D = A.DR[st.dr], me = st.me ? st.me.split('_').map(Number) : null, line = st.md === 'line';
       const cost = regCost(fo, X_, ff), foc = PG.col()[fo.c];
+      { const C = PG.col(); PG.key(cD).set([{ s: 0, fill: C.ink2, t: 'data point' }, { s: 0, r: 5.6, fill: C.rose, stroke: C.ink, lw: 2, t: 'marked point' }, { s: 'l', stroke: PG.rgba(foc, 0.55), lw: 2, t: `error for ${fo.name}` }]); }
       { const [f, ctx, C] = begin(cD), b = { x0: 34, x1: f.w - 14, y0: 32, y1: f.h - 34 }, X = u => b.x0 + (b.x1 - b.x0) * u / 10, Y = v => b.y1 - (b.y1 - b.y0) * v / 10; vD = { b, X, Y, ix: p => 10 * (p - b.x0) / (b.x1 - b.x0), iy: p => 10 * (b.y1 - p) / (b.y1 - b.y0) };
         axes(ctx, C, b, { X, Y, xt: [0, 2, 4, 6, 8, 10], yt: [0, 2, 4, 6, 8, 10], xl: D.xl });
         clip(ctx, b, () => {

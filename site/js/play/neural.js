@@ -820,9 +820,23 @@
     }
 
     /* ---------- the output map ---------- */
-    const mapCache = { key: '' };
+    const mapCache = { key: '' }, mapKey = PG.key(cvMap);
+    // the legend under the map: only the markers that are on it now
+    function drawMapKey() {
+      const C = PG.col(), cls = st.task === 'cls', test = st.show.test && D.isTest.some(Boolean), light = PG.rgba(C.surface, 0.9);
+      const nm = c => { const s = clsName(c); return s == null ? 'class ' + 'AB'[c] : esc(s.length > 16 ? s.slice(0, 15) + '…' : s); };
+      const it = cls ? [0, 1].map(c => ({ s: c, fill: C.cls[c], stroke: light, lw: 1, t: nm(c) }))
+        : [{ s: 0, fill: C.blue, stroke: PG.rgba(C.ink, 0.6), lw: 1, t: 'y below 0' }, { s: 0, fill: C.orange, stroke: PG.rgba(C.ink, 0.6), lw: 1, t: 'y above 0' }];
+      it.push({ s: 0, fill: C.ink2, t: 'training point' });
+      if (test) it.push({ s: 0, fill: C.surface, stroke: C.ink2, lw: 2, t: 'test point' });
+      if (cls && !hidden()) it.push({ s: 0, fill: PG.rgba(C.ink2, 0.4), stroke: C.ink, lw: 1.8, t: test ? 'training point it gets wrong' : 'point it gets wrong' });
+      if (cls && st.aug) it.push({ s: 0, r: 2.8, fill: PG.rgba(C.ink2, 0.6), t: 'moved copy' });
+      it.push(mixOn() ? { s: 'dia', fill: PG.rgba(C.purple, 0.25), stroke: C.purple, lw: 2.4, t: 'place explained' } : { s: 'ring', stroke: st.bp != null ? C.rose : C.purple, lw: 2.4, t: 'picked point' });
+      mapKey.set(it);
+    }
     function drawMap() {
       if (!cvMap.visible()) return;
+      drawMapKey();
       const f = cvMap.fit(), ctx = f.ctx, C = PG.col(), K = kit(C), v = PG.view(BOX, f.w, f.h, { equal: true, pad: 8 });
       ctx.fillStyle = C.surface; ctx.fillRect(0, 0, f.w, f.h);
       // Storyteller's last step shows the map after its one gradient step; Guess first hides the map until the guess

@@ -716,6 +716,13 @@
       function draw() {
         const C = PG.col(), sel = insp.active();
         if (main.visible()) {
+          const kf = vfit(), kh = gHid(), it = [];   // the legend under the plot: only what is on it now
+          if (X.length) it.push({ s: 0, r: 5, fill: C.ink, stroke: C.surface, t: 'observation' });
+          if (X.length && st.mx === 'story') it.push({ s: 0, r: 5, stroke: PG.rgba(C.ink, 0.45), lw: 1.5, t: 'not used yet' });
+          if (kf && !kh) { it.push({ s: 'l', stroke: C.blue, lw: 3, t: 'mean' }); if (kf.samples.length) it.push({ s: 'l', stroke: C.teal, lw: 1.5, t: 'sampled function' }); }
+          if (versOn() && !hand && A.gpTruth(s.preset)) it.push({ s: 'l', stroke: C.gold, lw: 2.2, dash: '5 3', t: 'true curve' });
+          if (mxOn() && kf && !kh) it.push({ s: 'dia', r: 5.5, fill: C.ink, t: 'mean at x*' });
+          PG.key(main).set(it);
           const { ctx, w, h } = main.fit(), v = PG.view(BOX, w, h, { pad: 10 }); main.v = v;
           ctx.fillStyle = C.surface; ctx.fillRect(0, 0, w, h);
           ctx.strokeStyle = C.line; ctx.lineWidth = 1; [-1, -0.5, 0, 0.5, 1].forEach(t => { ctx.beginPath(); ctx.moveTo(v.X(t), 0); ctx.lineTo(v.X(t), h); ctx.stroke(); PG.text(ctx, String(t).replace('-', '−'), v.X(t) + 3, h - 9, { C, size: 11, color: C.ink2 }); });
