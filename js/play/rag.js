@@ -257,6 +257,7 @@
       const canvas = (key, cls) => {
         const c = cv[key] = PG.canvas(L.stage, { label: NAME[key], cls });
         offs.push(PG.pointer(c.el, { hover: p => { const s = pick(key, p); c.el.style.cursor = s ? 'pointer' : 'default'; insp.hover(s); mark(); }, leave: () => { insp.hover(null); mark(); }, click: p => { const s = pick(key, p); if (s) act(s); } }));
+        PG.keys(c.el);
         const k = e => onKey(key, e); c.el.addEventListener('keydown', k); offs.push(() => c.el.removeEventListener('keydown', k));
       };
       if (st.p === 'A') { card('q', 'rg-wide'); canvas('strip', 'rg-wide rg-strip'); const l = PG.el(L.stage, 'div', 'rg-left'); card('pg', 'rg-pg', l); card('list', 'rg-list', l); card('pr', 'rg-right'); }

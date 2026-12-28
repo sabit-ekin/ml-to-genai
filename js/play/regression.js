@@ -864,6 +864,7 @@
         },
         leave: () => { if (mixOn()) return; insp.hover(null); drawSoon(); }
       });
+      PG.keys(el, { at: 'the plot' });
       el.addEventListener('keydown', e => {
         const s = insp.pinned, d = e.key === 'ArrowLeft' ? -0.05 : e.key === 'ArrowRight' ? 0.05 : 0;
         if (mixOn()) {

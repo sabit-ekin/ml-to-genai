@@ -4,6 +4,7 @@
 
      parse(text)              → { header, rows, delim, hasHeader, notes }      rows are arrays of strings
      describe(table)          → [{ i, name, numeric, nNum, nMissing, nText, levels }]
+     textCells(cols, all)     → sentences that name the text cells in columns of numbers
      guess(cols)              → { label, x, y }  a sensible first choice of columns
      build(table, spec)       → { X, y, classes, axes, pca, full, report, notes }  or { error }
                                 spec.kind: 'class' (default: a label with 2 to maxClasses classes),
@@ -103,6 +104,19 @@
       return { i, name, numeric, nNum, nMissing, nText, levels: [...lv.entries()], unique: lv.size };
     });
   }
+  // text cells in columns that look like numbers, one sentence per column (at most 3), so that a reader can find and correct them.
+  // all: also columns where every number carries a unit (12 kg)
+  function textCells(cols, all) {
+    const cut = s => (s.length > 24 ? s.slice(0, 23) + '…' : s);
+    const out = cols.map(c => {
+      const words = c.levels.map(l => l[0]).filter(v => !isNum(v)), digit = words.filter(v => /^[+-]?[.,]?\d/.test(v)).length;
+      if (!c.nText || !(c.nNum > c.nText || (all && digit > 0.5 * words.length))) return '';
+      return `Column “${cut(c.name)}” has ${c.nText} text cell${c.nText === 1 ? '' : 's'}: ${words.slice(0, 3).map(v => `“${cut(v)}”`).join(', ')}${words.length > 3 ? ' and more' : ''}${c.numeric ? '' : ', so the whole column counts as text'}.`;
+    }).filter(Boolean);
+    return out.slice(0, 3).concat(out.length > 3 ? [`${out.length - 3} more column${out.length === 4 ? ' has' : 's have'} text cells.`] : []);
+  }
+  // the end of an error message about too few number columns
+  const fixText = cols => { const s = textCells(cols, true); return s.length ? ` ${s.join(' ')} Correct these cells or leave them empty.` : ' Text cells such as “12 kg” do not count as numbers.'; };
   // label: the last text column with 2 to 20 values, else the last column with at most 10 values
   function guess(cols) {
     const few = c => c.unique >= 2 && c.unique <= 20;
@@ -149,7 +163,7 @@
     let feats = usePca ? cols.filter(c => c.numeric && c.i !== lab.i).map(c => c.i) : [spec.x, spec.y];
     if (!usePca) {
       const others = cols.filter(c => c.numeric && c.i !== lab.i);
-      if (others.length < 2) return { error: others.length ? `Only one column besides the label holds numbers (“${others[0].name}”); a plane needs two. Text cells such as “1,5” or “12 kg” do not count as numbers.` : 'No column besides the label holds numbers. Text cells such as “1,5” or “12 kg” do not count as numbers.' };
+      if (others.length < 2) return { error: (others.length ? `Only one column besides the label holds numbers (“${others[0].name}”); a plane needs two.` : 'No column besides the label holds numbers.') + fixText(cols) };
       for (const [k, j] of [['horizontal', spec.x], ['vertical', spec.y]]) {
         const c = cols[j];
         if (!c) return { error: `Choose a column for the ${k} axis.` };
@@ -157,7 +171,7 @@
         if (c.i === lab.i) return { error: `“${c.name}” is the class label; choose another column for the ${k} axis.` };
       }
       if (spec.x === spec.y) return { error: 'Choose two different columns for the two axes.' };
-    } else if (feats.length < 2) return { error: 'Principal components need at least two numeric columns besides the label.' };
+    } else if (feats.length < 2) return { error: 'Principal components need at least two numeric columns besides the label.' + fixText(cols) };
     // classes: in order of first appearance; keep the most frequent ones when there are too many
     const order = [], cnt = new Map();
     for (const r of t.rows) { const v = r[lab.i]; if (isMissing(v)) continue; if (!cnt.has(v)) { order.push(v); cnt.set(v, 0); } cnt.set(v, cnt.get(v) + 1); }
@@ -240,7 +254,7 @@
     const cols = describe(t), notes = [], maxRows = spec.maxRows || 300;
     const tg = cols[spec.label];
     if (!tg) return { error: 'Choose the column that holds the number to predict.' };
-    if (!tg.numeric) return { error: `“${tg.name}” holds text, not numbers, so it cannot be predicted by regression.` };
+    if (!tg.numeric) return { error: `“${tg.name}” holds text, not numbers, so it cannot be predicted by regression.${fixText(cols)}` };
     const usePca = spec.x === 'pca', useRow = spec.x === 'row';   // 'row': the row number, for a series read top to bottom
     const feats = usePca ? cols.filter(c => c.numeric && c.i !== tg.i).map(c => c.i) : useRow ? [] : [spec.x];
     const grp = spec.group != null && spec.group >= 0 ? cols[spec.group] : null;
@@ -252,7 +266,7 @@
       if (!c) return { error: 'Choose the column for the horizontal axis.' };
       if (!c.numeric) return { error: `“${c.name}” holds text, not numbers, so it cannot be an axis.` };
       if (c.i === tg.i) return { error: `“${c.name}” is the target; choose another column for the horizontal axis.` };
-    } else if (feats.length < 2) return { error: 'A principal component needs at least two number columns besides the target.' };
+    } else if (feats.length < 2) return { error: 'A principal component needs at least two number columns besides the target.' + fixText(cols) };
     let bad = 0; const R = [], T = [], S = [];
     t.rows.forEach((r, ri) => {
       const v = r[tg.i], z = feats.map(j => (isNum(r[j]) ? +r[j] : NaN));
@@ -305,5 +319,5 @@
   const q = s => { s = String(s); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   const toCSV = (header, rows) => [header].concat(rows).map(r => r.map(q).join(',')).join('\n') + '\n';
 
-  return { parse, describe, guess, build, unscale, toCSV, isNum, isMissing, sniff, pca2 };
+  return { parse, describe, textCells, guess, build, unscale, toCSV, isNum, isMissing, sniff, pca2 };
 });

@@ -192,6 +192,7 @@
           hover: p => { if (key === 'hist') c.el.style.cursor = c.map && Math.abs(p.x - c.map.X(thrX())) < 12 ? 'ew-resize' : 'pointer'; const s = pick(key, p); insp.hover(s); drawAll(); }, leave: () => { insp.hover(null); drawAll(); },
           click: p => { const s = pick(key, p); if (s) choose(s); insp.toggle(s); }
         }));
+        PG.keys(c.el);
         const k = e => onKey(key, e); c.el.addEventListener('keydown', k); offs.push(() => c.el.removeEventListener('keydown', k));
       });
       if (withCmp()) cv.cmp = PG.canvas(L.stage, { label: NAME.cmp, cls: 'ev-wide ev-cmp', passive: true });

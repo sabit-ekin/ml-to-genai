@@ -299,6 +299,7 @@
       cv.forEach((c, j) => {
         offs.push(PG.pointer(c.el, { hover: p => { insp.hover(pick(j, p)); drawAll(); }, leave: () => { insp.hover(null); drawAll(); }, click: p => {
           const s = pick(j, p); if (s && s.kind === 'per') { if (s.i === st.who) st.real = !st.real; else st.who = s.i; changedA(); insp.pin(s); return; } insp.toggle(s); drawAll(); } }));
+        PG.keys(c.el);
         const kd = e => onKey(j, e); c.el.addEventListener('keydown', kd); offs.push(() => c.el.removeEventListener('keydown', kd));
       });
     }

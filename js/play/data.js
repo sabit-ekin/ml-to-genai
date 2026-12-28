@@ -168,11 +168,17 @@
       rem.closest('label').hidden = !!s;
       reparse(s ? s.spec : null);
     }
+    // no usable table: nothing of the table before it may stay on the screen
+    function empty(err) {
+      built = null; selL.innerHTML = selX.innerHTML = selY.innerHTML = $('.pgd-cls').innerHTML = ''; paintTable(); paintPreview(); useB.disabled = true;
+      $('.pgd-out').innerHTML = err ? `<p class="pgd-err">${esc(err)}</p>` : '';
+      $('.pgd-msg').innerHTML = err ? '' : '<li>Choose a file, paste a table or pick a sample to begin.</li>';
+    }
+    const refuse = err => { setText('', ''); empty(err); };
     function reparse(spec) {
       const t = D.parse(text);
       $('.pgd-out').innerHTML = ''; table = null; cols = null;
-      if (!text.trim()) { built = null; paintTable(); paintPreview(); useB.disabled = true; $('.pgd-msg').innerHTML = '<li>Choose a file, paste a table or pick a sample to begin.</li>'; return; }
-      if (t.error) { built = null; $('.pgd-out').innerHTML = `<p class="pgd-err">${esc(t.error)}</p>`; paintTable(); paintPreview(); useB.disabled = true; $('.pgd-msg').innerHTML = ''; return; }
+      if (!text.trim() || t.error) { empty(text.trim() ? t.error : ''); return; }
       table = t; cols = D.describe(t);
       const g = Object.assign(D.guess(cols), spec || {});
       const opt = (c, why) => `<option value="${c.i}">${esc(c.name)}${why ? ' · ' + why : ''}</option>`;
@@ -217,7 +223,7 @@
           if (sel.length >= (kind === 'points' ? 1 : 2)) { keep = sel; rebuild(); }
         }));
       } else box.innerHTML = '';
-      const msgs = (table.notes || []).concat(built.error ? [] : built.notes);
+      const msgs = (table.notes || []).concat(built.error ? [] : D.textCells(cols), built.error ? [] : built.notes);
       if (!built.error) {
         msgs.unshift(built.target ? `${built.X.length} points: ${built.axes[0].name} across, ${built.axes[1].name} up.` + (built.group ? ` Groups from ${built.group.name}: ${built.group.levels.map((v, k) => `${v} (${built.group.counts[k]})`).join(', ')}.` : '')
           : built.unlabeled ? `${built.X.length} points, no groups.` + (built.full && built.full.names.length > 2 ? ` The lab also gets all ${built.full.names.length} number columns.` : '')
@@ -252,7 +258,7 @@
     // wiring
     const fileIn = $('#' + ids.file);
     $('.pgd-pick').addEventListener('click', () => fileIn.click());
-    const takeFile = f => api.readFile(f).then(t => setText(t, f.name), e => { $('.pgd-out').innerHTML = `<p class="pgd-err">${esc(e.message)}</p>`; });
+    const takeFile = f => api.readFile(f).then(t => setText(t, f.name), e => refuse(e.message));
     fileIn.addEventListener('change', () => { if (fileIn.files[0]) takeFile(fileIn.files[0]); fileIn.value = ''; });
     const drop = $('.pgd-drop');
     drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('on'); });
@@ -262,7 +268,7 @@
     dlg.querySelectorAll('.pgd-sm').forEach(b => b.addEventListener('click', () => {
       const s = o.samples.find(x => x.id === b.dataset.s);
       $('.pgd-msg').innerHTML = '<li>Loading…</li>';
-      api.sample(s).then(t => setText(t, s.name, s.id), () => { $('.pgd-out').innerHTML = `<p class="pgd-err">The sample could not be loaded. Check the connection and try again.</p>`; });
+      api.sample(s).then(t => setText(t, s.name, s.id), () => refuse('The sample could not be loaded. Check the connection and try again.'));
     }));
     selL.addEventListener('change', () => { keep = null; rebuild(); });
     selX.addEventListener('change', rebuild); selY.addEventListener('change', rebuild);

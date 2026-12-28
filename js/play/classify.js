@@ -724,6 +724,7 @@
         hover: p => { if (st.mode !== 'inspect') return; if (mixOn()) { el.style.cursor = nearest(p, 9) >= 0 ? 'grab' : 'crosshair'; return; } const i = nearest(p, 9); const t = toData(p); insp.hover(i >= 0 ? { kind: 'pt', id: i } : t.inside ? { kind: 'q', id: t.x.map(a => a.toFixed(2)).join(','), x: t.x } : null); el.style.cursor = i >= 0 ? 'grab' : 'crosshair'; if (insp.pinned == null) drawSoon(); },
         leave: () => { if (mixOn()) return; insp.hover(null); drawSoon(); }
       });
+      PG.keys(el, { at: 'the plane' });
       el.addEventListener('keydown', e => {
         const s = insp.pinned, d = { ArrowLeft: [-0.05, 0], ArrowRight: [0.05, 0], ArrowUp: [0, 0.05], ArrowDown: [0, -0.05] }[e.key];
         if (mixOn()) { if (d) { e.preventDefault(); moveQ([M.clamp(st.q[0] + d[0], -1, 1), M.clamp(st.q[1] + d[1], -1, 1)]); } return; }

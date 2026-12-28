@@ -236,7 +236,7 @@
     }
     function ensure() { lookUp(); if (info.why || !D || dataMsg) return false; if (!TR) { TR = NET.trainer({ steps: info.steps, data: D, d: st.d, seed: st.seed }); live = null; } return !TR.done; }
     const takeScore = () => { live = Object.assign(TR.test(), { at: performance.now(), e: TR.epoch }); };
-    function finish() { if (!TR || !TR.done || TR.kept) return; TR.kept = true; takeScore(); if (st.scn && st.sv >= 0) kept[st.sv] = { hist: TR.hist, score: live, name: curS().variants[st.sv].name }; insp.refresh(); paintResults(); }
+    function finish() { if (!TR || !TR.done || TR.kept) return; TR.kept = true; takeScore(); if (st.scn && st.sv >= 0) kept[st.sv] = { T: TR, hist: TR.hist, score: live, name: curS().variants[st.sv].name }; insp.refresh(); paintResults(); }
     function stopAll() { if (runner) runner.stop(); clearTimeout(runT); clearTimeout(cmpT); cmpT = 0; busyRun = false; if (scBar) scBar.busy(''); }
     function sayTry() {
       lookUp(); const T = info.data, n = D ? D.train.length : 0;
@@ -388,7 +388,7 @@
     function apply(key, i) {
       const s = A.scenario(key); if (!s) return; past.push(snap()); if (st.scn !== key) { kept = {}; st.by = null; }
       Object.assign(st, A.fromLink(A.scenarioSet(s, i)), { scn: key, sv: i, sel: -1 }); insp.pin(null); update();
-      const k = kept[i]; if (k && k.hist) { live = k.score; drawTry(); }
+      const k = kept[i]; if (k && k.hist) { TR = k.T; live = k.score; drawTry(); insp.refresh(); paintResults(); }   // trained before: show that run
     }
     function compareAll() {   // every version from the same data and start, in small pieces; the version on the screen may be one that is too large
       const s = curS(); if (!s || cmpT) return; if (st.sv < 0) apply(s.key, 0); go('try'); stopAll(); kept = {}; TR = null; live = null; scBar.busy('Training…');
@@ -401,7 +401,7 @@
           T = NET.trainer({ steps: x.t.steps, data, d: x.d, seed: st.seed });
         }
         const t0 = performance.now(); while (performance.now() - t0 < 24 && T.step());
-        if (T.done) { kept[x.i] = { hist: T.hist, score: Object.assign(T.test(), { e: T.epoch }), name: s.variants[x.i].name }; if (x.i === st.sv) { TR = T; TR.kept = true; live = kept[x.i].score; } T = null; drawTry(); }
+        if (T.done) { T.kept = true; kept[x.i] = { T, hist: T.hist, score: Object.assign(T.test(), { e: T.epoch }), name: s.variants[x.i].name }; if (x.i === st.sv) { TR = T; live = kept[x.i].score; } T = null; drawTry(); }
         cmpT = setTimeout(f, 0);
       };
       cmpT = setTimeout(f, 20);

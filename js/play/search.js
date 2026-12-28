@@ -661,6 +661,7 @@
         },
         leave: () => { if (hidden()) return; insp.hover(null); drawSoon(); }
       });
+      PG.keys(el, { at: 'the grid' });
       el.addEventListener('keydown', e => {
         const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key], cur = insp.pinned && insp.pinned.kind === 'cell' ? insp.pinned.s : g.start;
         if (hidden()) {   // Guess first: the arrow keys move a cursor, Enter guesses the cell under it
@@ -681,6 +682,7 @@
         hover: p => { insp.hover(at(p)); el.style.cursor = at(p) ? 'pointer' : 'default'; if (!insp.pinned) drawSoon(); },
         leave: () => { insp.hover(null); drawSoon(); }
       });
+      PG.keys(el, { at: 'the tree', does: 'the left and right arrow keys step through the search' });
       el.addEventListener('keydown', e => {
         const s = insp.pinned && insp.pinned.kind === 'node' ? T0.nodes[insp.pinned.id] : null;
         if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); runner.stop(); kEv = M.clamp(kEv + (e.key === 'ArrowRight' ? 1 : -1), 0, AB.events.length); frame(true); }

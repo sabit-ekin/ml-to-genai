@@ -39,7 +39,7 @@
       const xi = o.xs ? o.xs[i % o.xs.length] : a + (b - a) * r();
       x.push(xi); y.push(trueF(preset, xi) + noiseSd(preset, xi, noise) * r.normal());
     }
-    if (preset === 'outliers' && special) for (let i = 0; i < nOut; i++) { const xi = 0.35 + 0.6 * r(); x.push(xi); y.push(trueF(preset, xi) - 0.95 - 0.4 * r()); }
+    if (preset === 'outliers' && special) for (let i = 0; i < nOut; i++) { const xi = 0.35 + 0.6 * r(), yi = trueF(preset, xi) - 0.95 - 0.4 * r(); if (xi <= b) { x.push(xi); y.push(yi); } }   // none past hi: the plot says "no training points here"
     if (preset === 'leverage' && special) { x.push(0.95); y.push(trueF(preset, 0.95) - 1.15); }
     return { x, y };
   }

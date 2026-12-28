@@ -187,6 +187,7 @@
       }
       cv.forEach((c, j) => {
         offs.push(PG.pointer(c.el, { hover: p => insp.hover(pick(j, p)), leave: () => insp.hover(null), click: p => { const s = pick(j, p); if (s && s.kind === 'mapAt') pSel = s.p; if (s && s.kind === 'x') xSel = s.x; insp.toggle(s); drawAll(); } }));
+        PG.keys(c.el);
         const k = e => onKey(j, e); c.el.addEventListener('keydown', k); offs.push(() => c.el.removeEventListener('keydown', k));
       });
     }

@@ -455,6 +455,7 @@
       cv = [PG.canvas(main, { label: 'Simulated jobs', cls: 'ag-tall' }), PG.canvas(main, { label: 'Success against the number of calls', cls: 'ag-half' }), PG.canvas(main, { label: 'Share of finished jobs as runs add up', cls: 'ag-half' })];
       cv.forEach((c, j) => {
         offs.push(PG.pointer(c.el, { hover: p => insp.hover(pickB(j, p)), leave: () => insp.hover(null), click: p => { const s = pickB(j, p); if (s) insp.toggle(s); } }));
+        PG.keys(c.el, { quiet: true });
         const k = e => keyB(j, e); c.el.addEventListener('keydown', k); offs.push(() => c.el.removeEventListener('keydown', k));
       });
     }

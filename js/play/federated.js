@@ -294,6 +294,7 @@
       }
       cv.forEach((c, j) => {
         offs.push(PG.pointer(c.el, { hover: p => { insp.hover(pick(j, p)); drawAll(); }, leave: () => { insp.hover(null); drawAll(); }, click: p => { const s = pick(j, p); choose(s); insp.toggle(s); drawAll(); } }));
+        PG.keys(c.el);
         const kd = e => onKey(j, e); c.el.addEventListener('keydown', kd); offs.push(() => c.el.removeEventListener('keydown', kd));
       });
     }

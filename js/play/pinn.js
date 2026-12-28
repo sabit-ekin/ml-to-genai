@@ -134,6 +134,7 @@
         diag.addEventListener('click', onPanelBtn);
       }
       [[cvU, pickU], [cvS, p => pickSteps(cvS, p)], [cvL, pickL]].forEach(([c, pick]) => offs.push(PG.pointer(c.el, { hover: p => insp.hover(pick(p)), leave: () => insp.hover(null), click: p => { const s = pick(p); if (s && s.kind === 't') tSel = s.t; insp.toggle(s); drawAll(); } })));
+      [cvU, cvS, cvL].forEach(c => PG.keys(c.el));
       cvU.el.addEventListener('keydown', onKey); cvS.el.addEventListener('keydown', onStepKey); cvL.el.addEventListener('keydown', e => (st.lo === 'res' ? onKey(e) : onStepKey(e)));
     }
     function onKey(e) {

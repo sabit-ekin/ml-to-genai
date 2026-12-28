@@ -154,6 +154,7 @@
       }
       Object.entries(cv).forEach(([key, c]) => {
         offs.push(PG.pointer(c.el, { hover: p => insp.hover(pick(key, p)), leave: () => insp.hover(null), click: p => clickAt(key, p) }));
+        PG.keys(c.el);
         const kd = e => onKey(key, e); c.el.addEventListener('keydown', kd); offs.push(() => c.el.removeEventListener('keydown', kd));
       });
     }
