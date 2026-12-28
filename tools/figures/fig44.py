@@ -76,8 +76,8 @@ for (r, c, k) in [(0, 0, 'TP'), (0, 1, 'FN'), (1, 0, 'FP'), (1, 1, 'TN')]:
              + text(x + CWd / 2, y + 62, f'{k} · {WORD[k]}', 'pt h', 'middle', ' style="font-size:14px"') + '</g></g>')
 g.append('<g class="f">' + text(CX[0] + CWd / 2, 226, f'{CM["TP"] + CM["FP"]} flagged', 'sm', 'middle') + text(CX[1] + CWd / 2, 226, f'{CM["FN"] + CM["TN"]} passed', 'sm', 'middle')
          + text(320 + 156, 252, f'all four cells add up to {N} parts', 'sm', 'middle')
-         + f'<g class="p-green">' + text(590, 62, 'green, teal:', 'pt sm', 'middle') + text(590, 78, 'right', 'pt sm', 'middle') + '</g>'
-         + f'<g class="p-orange">' + text(590, 144, 'orange, gold:', 'pt sm', 'middle') + text(590, 160, 'the two errors', 'pt sm', 'middle') + '</g></g>')
+         + f'<g class="p-green">' + text(562, 62, 'green, teal:', 'pt sm', 'start') + text(562, 78, 'right', 'pt sm', 'start') + '</g>'
+         + f'<g class="p-orange">' + text(562, 144, 'orange, gold:', 'pt sm', 'start') + text(562, 160, 'two errors', 'pt sm', 'start') + '</g></g>')
 g.append('</svg>'); out['conf'] = ''.join(g)
 
 # ---- C. 1000 parts as two waffle charts: the model (96%) and "pass everything" (95%) ----
@@ -389,7 +389,9 @@ for pi, col, lab, ly in [(0.5, 'p-teal', '50% positives', 0), (0.05, 'p-orange',
     x80, y80 = qp(0.8, pr80[pi])
     grp = (f'<g class="{col}"><line class="ps" x1="{f(b0[0])}" y1="{f(b0[1])}" x2="{f(b1[0])}" y2="{f(b1[1])}" style="stroke-dasharray:5 4;stroke-width:1.4;opacity:.8"/>'
            f'<path class="ps" d="{poly(keep)}" style="fill:none;stroke-width:2.8"/><circle class="pd" cx="{f(x80)}" cy="{f(y80)}" r="6"/></g>')
-    lbl = (f'<g class="{col}">' + text(x80 - 12, y80 + 24, f'{lab}: precision {pr80[pi]:.2f} at recall 0.80', 'pt h', 'end', ' style="font-size:14px"') + '</g>')
+    fs14 = ' style="font-size:14px"'          # the upper label stands on two lines, clear of the orange curve
+    lbl = f'<g class="{col}">' + (text(x80 + 10, y80 + 26, f'{lab}: precision {pr80[pi]:.2f}', 'pt h', 'end', fs14) + text(x80 + 10, y80 + 44, 'at recall 0.80', 'pt h', 'end', fs14) if ly == 0
+                                  else text(x80 - 12, y80 + 24, f'{lab}: precision {pr80[pi]:.2f} at recall 0.80', 'pt h', 'end', fs14)) + '</g>'
     g.append(grp + lbl if ly == 0 else '<g class="f">' + grp + lbl + '</g>')
 g.append(text(QX0 + 8, qp(0, 0.5)[1] - 6, 'baseline 0.5', 'sm', 'start') + '<g class="f">' + text(QX0 + 8, qp(0, 0.05)[1] - 6, 'baseline 0.05', 'sm', 'start') + '</g>')
 g.append(text(QX0 + QW + 12, QY0 + 30, 'same model,', 'sm', 'start') + text(QX0 + QW + 12, QY0 + 48, 'same ROC curve,', 'sm', 'start') + text(QX0 + QW + 12, QY0 + 66, f'AUC {AUC(2.0):.2f}', 'sm', 'start', ' style="font-weight:700"'))

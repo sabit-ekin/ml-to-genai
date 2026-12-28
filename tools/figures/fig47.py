@@ -269,7 +269,7 @@ g.append('<g class="f">' + text(350, 20, 'Standard units (σ = 500 rpm, 2 mm/s)'
 g.append(f'<line class="axis" x1="{f(sx(-2.6))}" y1="{f(sy(0))}" x2="{f(sx(2.8))}" y2="{f(sy(0))}"/><line class="axis" x1="{f(sx(0))}" y1="{f(sy(-0.6))}" x2="{f(sx(0))}" y2="{f(sy(3.9))}"/>')
 for v_ in (-2, -1, 1, 2): g.append(f'<line x1="{f(sx(v_))}" y1="{f(sy(0))}" x2="{f(sx(v_))}" y2="{f(sy(0) + 4)}" style="stroke:var(--ink-2)"/>' + text(sx(v_), sy(0) + 16, str(v_), 'sm', 'middle'))
 for v_ in (1, 2, 3): g.append(f'<line x1="{f(sx(0))}" y1="{f(sy(v_))}" x2="{f(sx(0) - 4)}" y2="{f(sy(v_))}" style="stroke:var(--ink-2)"/>' + text(sx(0) - 7, sy(v_) + 4, str(v_), 'sm', 'end'))
-g.append(text(sx(2.8), sy(0) - 6, 'speed', 'sm', 'end') + text(sx(0) + 6, sy(3.9) + 4, 'vibration', 'sm', 'start'))
+g.append(text(sx(2.8) + 6, sy(0) + 4, 'speed', 'sm', 'start') + text(sx(0) + 6, sy(3.9) + 4, 'vibration', 'sm', 'start'))
 g.append(f'<circle cx="{f(sx(0))}" cy="{f(sy(0))}" r="{f(z2 * SS)}" style="fill:var(--p-gold-soft);stroke:var(--p-gold);stroke-width:1.6;stroke-dasharray:3 3"/>')
 d1, d2 = (m1 - qm) / sd, (m2 - qm) / sd
 g.append(dot(sx(d1[0]), sy(d1[1]), 'p-rose', 6.5) + dot(sx(d2[0]), sy(d2[1]), 'p-green', 6.5) + qmark(sx(0), sy(0), 7))

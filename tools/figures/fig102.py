@@ -207,8 +207,8 @@ def converge():
     ref = ' '.join(f'{X(k):.1f},{Y(10 * 0.9 ** k):.1f}' for k in range(1, kmax + 1))
     o.append(f'<polyline points="{ref}" style="fill:none;stroke:var(--ink-2);stroke-width:1.4;stroke-dasharray:5 4"/>')
     o.append(f'<g class="p-gold"><text class="pt h" x="{X(K_STAR)+6:.1f}" y="{Y(H_STAR[-1])-6:.1f}">value iteration: {K_STAR} sweeps</text></g>')
-    o.append(f'<g class="p-purple"><text class="pt h" x="{X(22):.1f}" y="{Y(H_RAND[21])+24:.1f}">random policy</text></g>')
-    o.append(f'<text class="sm" x="{X(46):.1f}" y="{Y(10*0.9**46)-10:.1f}">reference 10 × 0.9ᵏ</text>')
+    o.append(f'<g class="p-purple"><text class="pt h" x="264.0" y="98.0">random policy: {V_RAND_K} sweeps</text></g><text class="sm" x="620" y="98.0" text-anchor="end">(the chart ends at {kmax})</text>')
+    o.append(f'<text class="sm" x="{X(46):.1f}" y="27.0">reference 10 × 0.9ᵏ</text>')
     CHECK['converge'] = (K_STAR, V_RAND_K, H_STAR[:3])
     aria = (f'Line chart, log scale, of the largest change in any value per sweep, slippery world, gamma 0.9. Value iteration falls from {H_STAR[0]:.1f} to below 10 to the minus 12 in {K_STAR} sweeps; '
             f'evaluating the random policy falls more slowly and needs {V_RAND_K} sweeps. A dashed reference line falls by a factor 0.9 per sweep: both curves stay below it.')

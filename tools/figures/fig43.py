@@ -283,10 +283,10 @@ Xb, yb = two_classes(n=80, separation=2.0, spread=1.0, seed=1); thb = newton(Xb,
 X3, l3 = blobs(n=150, centers=3, spread=1.2, seed=0); Th3, g3 = fit_softmax(X3, l3, 3)
 acc3 = float(np.mean(np.argmax(np.column_stack([X3, np.ones(len(X3))]) @ Th3, 1) == l3))
 nums['multi3'] = dict(acc=round(acc3, 3), maxgrad=float(f'{g3:.1e}'))
-g = ['<svg class="fig big" viewBox="0 0 640 300" role="img" aria-label="Left: two classes split by one straight line. Right: three classes split into three regions whose edges are straight line segments that meet at one point.">']
+g = ['<svg class="fig big" viewBox="0 0 640 320" role="img" aria-label="Left: two classes split by one straight line. Right: three classes split into three regions whose edges are straight line segments that meet at one point.">']
 for j, (title, col) in enumerate([('Two classes: one line, sigmoid', 'p-slate'), ('Three classes: K scores, softmax', 'p-purple')]):
     x0 = 8 + j * 318
-    g.append('<g class="f">' + panel(x0, 6, 306, 288, col, title))
+    g.append('<g class="f">' + panel(x0, 6, 306, 308, col, title))
     bx_ = (-4.4, 4.4, -3.9, 3.9) if j else (-3.4, 3.4, -3.0, 3.0)
     sc = 270 / (bx_[1] - bx_[0]); Qf = (lambda x0_, bb, s_: (lambda a, c: (x0_ + 18 + (a - bb[0]) * s_, 36 + (bb[3] - c) * s_)))(x0, bx_, sc)
     hh = (bx_[3] - bx_[2]) * sc

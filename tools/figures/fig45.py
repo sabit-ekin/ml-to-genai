@@ -336,11 +336,11 @@ for i in range(5):
     s.append(M(OB + 5 * (OW + 3) + 8, yy + 12, rf'\(E_{i + 1}\)', 'ink', 'start', 14))
     s.append('</g>'); g.append(''.join(s))
 g.append(key(20, 228, TE, 'outer test fold') + key(160, 228, TR, 'given to the inner loop'))
-g.append('<g class="f">' + M(170, 246, r'\(\text{estimate} = \tfrac15\,(E_1 + \dots + E_5)\)', 'ink', 'middle', 15) + '</g>')
+g.append('<g class="f">' + M(170, 254, r'\(\text{estimate} = \tfrac15\,(E_1 + \dots + E_5)\)', 'ink', 'middle', 15) + '</g>')
 # zoom on round 1
 IX, IY = 372, 40
 g.append('<g class="f">')
-g.append(f'<g class="p-slate"><path class="ps" d="M{OB + OW + 3},{40} L{IX - 6},{IY - 4} M{OB + 5 * (OW + 3) - 3},{64} L{IX - 6},{IY + 172}" style="fill:none;stroke-width:1.2;stroke-dasharray:4 4"/></g>')
+g.append(f'<g class="p-slate"><path class="ps" d="M{OB + 216},{42} L{IX - 6},{IY - 2} M{OB + 216},{62} L{IX - 6},{IY + 170}" style="fill:none;stroke-width:1.2;stroke-dasharray:4 4"/></g>')
 g.append(f'<g class="p-purple"><rect class="pf" x="{IX - 6}" y="{IY - 4}" width="{640 - IX}" height="176" rx="12" style="stroke-width:1.4;fill-opacity:.3"/>'
          + text(IX + 6, IY + 16, 'Inner loop: chooses', 'pt h', 'start', ' style="font-size:14px"') + '</g>')
 for i in range(5):
@@ -350,7 +350,7 @@ g.append(text(IX + 150, IY + 50, '5 inner folds', 'sm', 'start') + text(IX + 150
 g.append(blk(IX + 10, IY + 116, 112, 28, 'p-green', 'winner', 13, 1.6, bold=True) + '<g class="p-slate">' + arrow(IX + 126, IY + 130, IX + 152, IY + 130, 'ps', 1.6, 7) + '</g>')
 g.append(text(IX + 158, IY + 126, 'refit, then score', 'sm', 'start') + text(IX + 158, IY + 142, 'once on outer test', 'sm', 'start'))
 g.append('</g>')
-g.append('<g class="f">' + text(372, 246, '5 × (20 × 5) = 500 fits + 5 refits', 'sm', 'start', ' style="font-family:var(--mono);font-weight:700"')
+g.append('<g class="f">' + text(372, 256, '5 × (20 × 5) = 500 fits + 5 refits', 'sm', 'start', ' style="font-family:var(--mono);font-weight:700"')
          + text(320, 286, 'The inner loop chooses the hyperparameter; the outer loop judges the whole procedure.', 'sm', 'middle', ' style="font-weight:700"') + '</g>')
 g.append('</svg>'); out['nested'] = ''.join(g)
 

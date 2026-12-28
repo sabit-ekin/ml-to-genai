@@ -3,7 +3,7 @@
 {
   "glossary": {
     "open weights": "A model whose trained parameters are published, so anyone can download, run, inspect and fine-tune it. The training data and code may still be private.",
-    "dataset card": "The page that documents a published dataset: where the data came from, how it was collected and labelled, its known gaps and biases, and its license.",
+    "dataset card": "The page that documents a published dataset: where the data came from, how it was collected and labeled, its known gaps and biases, and its license.",
     "Space": "A small web app hosted on the Hugging Face Hub, usually a demo of a model built with Gradio or Streamlit.",
     "NumPy": "The Python library for fast arithmetic on arrays. Nearly every other machine learning library is built on it or imitates it.",
     "scikit-learn": "A Python library of classical machine learning methods that share one interface: fit, predict, score.",
@@ -68,7 +68,7 @@
     <figcaption><b>Figure.</b> Each layer builds on the ones below it. The course moves up this picture: NumPy and scikit-learn in Chapters 3 to 5, deep-learning libraries from Chapter 6, pretrained models from Chapter 11.</figcaption>
   </figure>
   <p class="f"><dfn>NumPy</dfn> for arrays, <dfn>scikit-learn</dfn> for classical models, <dfn>PyTorch</dfn> or TensorFlow for neural networks, Hugging Face for pretrained ones.</p>
-  <p class="notes-only">Python became the common language of machine learning because of these libraries, not because the language itself is fast. NumPy stores numbers in compact arrays and hands the arithmetic to compiled code, so a line like <code>X @ w</code> runs at the speed of C. Almost everything else is built on that idea. pandas adds labelled tables (think of a spreadsheet you program), and matplotlib draws the plots.</p>
+  <p class="notes-only">Python became the common language of machine learning because of these libraries, not because the language itself is fast. NumPy stores numbers in compact arrays and hands the arithmetic to compiled code, so a line like <code>X @ w</code> runs at the speed of C. Almost everything else is built on that idea. pandas adds labeled tables (think of a spreadsheet you program), and matplotlib draws the plots.</p>
   <p class="notes-only">scikit-learn collects the classical methods of Chapters 4 and 5 (linear models, trees, support vector machines, clustering, dimensionality reduction) behind one consistent interface, and XGBoost is the usual choice for gradient-boosted trees on tabular data. PyTorch, TensorFlow and JAX are the deep-learning libraries. All three do two things NumPy does not: they run array arithmetic on graphics processing units (GPUs), and they compute gradients automatically, which is what makes training a deep network a few lines of code. Research code today is mostly written in PyTorch, and this course's deep-learning listings use it.</p>
   <div class="speaker"><b>Say:</b> Read this picture from the bottom. Python itself is not fast. NumPy keeps numbers in compact arrays and hands the arithmetic to compiled code, and almost everything above uses that idea. On top sit two families: scikit-learn for classical models, and PyTorch, TensorFlow or JAX for neural networks. Above them is Hugging Face, with models that someone has already trained. The course climbs the same way. <b>Do:</b> Point to each layer and ask for a show of hands: who has used it? <b>Ask:</b> What do the deep-learning libraries do that NumPy does not? (They run on graphics processing units, GPUs, and they compute gradients for you.) <b>Watch for:</b> Worry about installing all this. The first chapters need mainly NumPy, and the code cells run right on the page. <b>Next:</b> The same libraries, with links.</div>
 </section>
@@ -222,14 +222,14 @@
 <section class="unit" data-id="c01-s06-hubdata" data-title="Datasets on the Hub">
   <h3 class="sub">Datasets on the Hub</h3>
   <div class="ccards">
-    <div class="ccard p-rose f"><b><a href="https://huggingface.co/datasets/stanfordnlp/imdb">stanfordnlp/imdb</a></b>Movie reviews labelled positive or negative. Text classification.</div>
+    <div class="ccard p-rose f"><b><a href="https://huggingface.co/datasets/stanfordnlp/imdb">stanfordnlp/imdb</a></b>Movie reviews labeled positive or negative. Text classification.</div>
     <div class="ccard p-blue f"><b><a href="https://huggingface.co/datasets/rajpurkar/squad">rajpurkar/squad</a></b>Questions about Wikipedia passages, with answers. CC BY-SA 4.0.</div>
     <div class="ccard p-purple f"><b><a href="https://huggingface.co/datasets/openai/gsm8k">openai/gsm8k</a></b>Grade-school math word problems with worked solutions. MIT.</div>
     <div class="ccard p-teal f"><b><a href="https://huggingface.co/datasets/ylecun/mnist">ylecun/mnist</a></b>Handwritten digits, the classic first image dataset. MIT.</div>
     <div class="ccard p-gold f"><b><a href="https://huggingface.co/datasets/HuggingFaceFW/fineweb">HuggingFaceFW/fineweb</a></b>Cleaned web text at the scale used to pretrain language models. ODC-By.</div>
   </div>
   <p class="f">Each dataset has a <dfn>dataset card</dfn> and a viewer for browsing rows; one line of Python loads it.</p>
-  <p class="notes-only">A dataset card plays the same role as a model card: it says where the data came from, how it was collected and labelled, what it contains, its known gaps and biases, and its license. The viewer lets you look at real rows before downloading anything, which is the fastest way to find out whether a dataset fits your problem. Streaming reads a dataset row by row over the network, so even collections far larger than your disk can be used. Licenses vary as much as for models; SQuAD, for example, is CC BY-SA, which requires credit and sharing under the same terms.</p>
+  <p class="notes-only">A dataset card plays the same role as a model card: it says where the data came from, how it was collected and labeled, what it contains, its known gaps and biases, and its license. The viewer lets you look at real rows before downloading anything, which is the fastest way to find out whether a dataset fits your problem. Streaming reads a dataset row by row over the network, so even collections far larger than your disk can be used. Licenses vary as much as for models; SQuAD, for example, is CC BY-SA, which requires credit and sharing under the same terms.</p>
   <div class="speaker"><b>Say:</b> Datasets work like models: a page, a card and one line of Python. These five cover very different jobs, from movie reviews and handwritten digits to web text at the scale used to pretrain language models. The card tells you where the data came from, how it was labeled and what is missing. After Section 1.4 you know why that matters: a gap in the data becomes a gap in the model. <b>Do:</b> Open the page of the movie-review dataset, stanfordnlp/imdb, and scroll through the viewer. Read one review aloud. <b>Ask:</b> What does a label of 0 or 1 mean here, and where do you find out? (Negative or positive review; the card says which number is which.) <b>Watch for:</b> Downloading first and looking later. The viewer shows real rows before you download anything. <b>Next:</b> Trying a model without code.</div>
 </section>
 <section class="unit" data-id="c01-s06-spaces" data-title="Spaces: demos anyone can try">
@@ -337,7 +337,7 @@
   <div class="bench" data-widget="c1match" data-title="Practice · Match the tool to the job" data-cats="NumPy|scikit-learn|PyTorch|Hugging Face Hub|In-editor assistant|Agent" data-prompt="Choose the best tool for each job, then check.">
     <ul>
       <li data-cat="NumPy" data-why="Plain array arithmetic needs nothing more than NumPy.">Multiply a matrix of sensor readings by a vector of weights</li>
-      <li data-cat="scikit-learn" data-why="A classical model with fit and predict is scikit-learn's territory.">Fit a random forest to a table of labelled measurements</li>
+      <li data-cat="scikit-learn" data-why="A classical model with fit and predict is scikit-learn's territory.">Fit a random forest to a table of labeled measurements</li>
       <li data-cat="PyTorch" data-why="A custom network trained on a GPU needs automatic gradients.">Train your own neural network on a GPU</li>
       <li data-cat="Hugging Face Hub" data-why="Published pretrained models and their model cards live on the Hub.">Download a pretrained sentiment model and read its model card</li>
       <li data-cat="In-editor assistant" data-why="Completion as you type happens inside the editor.">Get a suggested next line while you type a function</li>
@@ -473,7 +473,7 @@ answer = p.max()
     <div class="pq" data-type="cloze">
       <p><b class="gap">NumPy</b> stores numbers in compact arrays and runs the arithmetic in compiled code. <b class="gap">scikit-learn</b> puts classical models behind the same verbs, fit and predict. <b class="gap">PyTorch</b> runs array arithmetic on graphics processing units (GPUs) and computes gradients automatically.</p>
       <div class="bank"><span>pandas</span><span>Matplotlib</span><span>Gradio</span></div>
-      <div class="why">Each layer of the ecosystem builds on the one below: arrays, then classical models, then deep-learning libraries, then pretrained models from the Hugging Face Hub. pandas adds labelled tables, Matplotlib draws plots, and Gradio turns a model into a web demo.</div>
+      <div class="why">Each layer of the ecosystem builds on the one below: arrays, then classical models, then deep-learning libraries, then pretrained models from the Hugging Face Hub. pandas adds labeled tables, Matplotlib draws plots, and Gradio turns a model into a web demo.</div>
     </div>
     <div class="pq" data-type="choice" data-answer="0">
       <p>You are building a commercial product on an open model from the Hub and want to use, change and redistribute it with the fewest restrictions. Which license on the model card fits best?</p>

@@ -170,10 +170,10 @@ for v in (0, 1, 2, 3): g.append(text(OX - 8, P(0, v)[1] + 4, str(v), 'sm', 'end'
 g.append(M(OX + 3.3 * SX, OY + 30, r'slope \(w\)', '', 'end') + M(OX - 8, 18, r'\(b\)', 'lbl', 'end'))
 s0 = P(*start); s1 = P(wst, bst)
 g.append(f'<g class="p-slate"><circle class="pd" cx="{f(s0[0])}" cy="{f(s0[1])}" r="6"/></g>' + M(s0[0] + 10, s0[1] - 6, 'start', 'sm'))
-g.append(f'<g class="f"><g class="p-gold">' + arrow(s0[0], s0[1], s1[0], s1[1], 'ps', 3.2, 12) + M((s0[0] + s1[0]) / 2 - 14, (s0[1] + s1[1]) / 2 + 26, 'closed form: one jump', 'pt h', 'end') + '</g></g>')
+g.append(f'<g class="f"><g class="p-gold">' + arrow(s0[0], s0[1], s1[0], s1[1], 'ps', 3.2, 12) + M((s0[0] + s1[0]) / 2 + 36, (s0[1] + s1[1]) / 2 + 46, 'closed form: one jump', 'pt h', 'end') + '</g></g>')
 pp = path[:160]
 g.append('<g class="f"><g class="p-blue"><path class="ps" style="stroke-width:1.8" d="M' + ' L'.join(f'{f(P(*p)[0])},{f(P(*p)[1])}' for p in pp) + '"/>'
-         + ''.join(f'<circle class="pd" cx="{f(P(*p)[0])}" cy="{f(P(*p)[1])}" r="2.6"/>' for p in pp[:40:2]) + M(P(*path[6])[0] + 12, P(*path[6])[1] + 30, 'gradient descent: many small steps', 'pt h') + '</g></g>')
+         + ''.join(f'<circle class="pd" cx="{f(P(*p)[0])}" cy="{f(P(*p)[1])}" r="2.6"/>' for p in pp[:40:2]) + M(P(*path[6])[0] + 45, P(*path[6])[1] + 30, 'gradient descent: many small steps', 'pt h') + '</g></g>')
 g.append(f'<g class="p-rose"><path class="pd" d="{"M" + " L".join(f"{f(s1[0] + 10 * math.cos(a))},{f(s1[1] + 10 * math.sin(a))}" for a in [(-90 + 72 * i) * math.pi / 180 if i % 2 == 0 else 0 for i in range(1)])}"/></g>')
 star = ' L'.join(f'{f(s1[0] + (10 if i % 2 == 0 else 4.2) * math.cos(math.radians(-90 + 36 * i)))},{f(s1[1] + (10 if i % 2 == 0 else 4.2) * math.sin(math.radians(-90 + 36 * i)))}' for i in range(10))
 g[-1] = f'<g class="p-rose"><path class="pd" d="M{star} z"/>' + M(s1[0] + 14, s1[1] + 24, rf'minimum \(({wst:.2f},\ {bst:.2f})\)', 'pt h') + '</g>'
