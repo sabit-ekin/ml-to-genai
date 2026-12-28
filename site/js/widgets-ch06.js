@@ -168,6 +168,8 @@
 .c6 canvas { outline: 1px solid var(--line); outline-offset: -1px; background: var(--surface); }
 .c6 canvas.c6-drag { touch-action: none; }
 .c6 .metrics b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.c6 .metrics div { container-type: inline-size; padding-inline: .35em; }
+.c6 .metrics b { font-size: min(1em, 100cqi / (8 * .61)); }
 .c6-note { font: 400 .8em/1.45 var(--ui); color: var(--ink-2); min-height: 2.9em; }
 .c6-note b { color: var(--ink); }
 .c6-select { font: 600 1em var(--ui); width: 100%; padding: .4em .5em; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }

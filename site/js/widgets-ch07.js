@@ -272,6 +272,9 @@
 .c7-hint { flex: 1 1 18em; font: 400 .78em/1.4 var(--ui); color: var(--ink-2); }
 .c7 canvas { outline: 1px solid var(--line); outline-offset: -1px; background: var(--surface); }
 .c7 .metrics b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.c7 .metrics div { container-type: inline-size; padding-inline: .35em; }
+.c7 .metrics b { font-size: min(1em, 100cqi / (var(--n, 8) * .61)); }
+.bench:is([data-widget=c7curves], [data-widget=c7epochs]) .metrics { --n: 11; }
 .c7-note { font: 400 .8em/1.45 var(--ui); color: var(--ink-2); min-height: 2.9em; }
 .c7-note b { color: var(--ink); }
 .c7 .liveeq { min-height: 3em; }

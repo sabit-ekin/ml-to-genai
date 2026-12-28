@@ -297,6 +297,9 @@
 .c9 canvas.c9-drag { touch-action: none; cursor: crosshair; }
 .c9 canvas.c9-click { cursor: pointer; }
 .c9 .metrics b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.c9 .metrics div { container-type: inline-size; padding-inline: .35em; }
+.c9 .metrics b { font-size: min(1em, 100cqi / (var(--n, 8) * .61)); }
+.bench:is([data-widget=c9conv], [data-widget=c9stride]) .metrics { --n: 10; }
 .c9-note { font: 400 .8em/1.45 var(--ui); color: var(--ink-2); min-height: 3em; }
 .c9-note b { color: var(--ink); }
 .c9-select { font: 600 1em var(--ui); width: 100%; padding: .4em .5em; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
