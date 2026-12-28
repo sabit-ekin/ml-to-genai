@@ -2784,9 +2784,7 @@
     const pill = $('sPill'), room = innerHeight - (parseFloat(root.style.getPropertyValue('--topbars')) || 120);
     const want = pill.dataset.dock || 'b', at = 'lr'.includes(want) && (slides ? innerHeight < 674 : room < 528) ? 'b' : want;   // no room for a column
     DOCKS.forEach(x => pill.classList.toggle('dock-' + x, x === at));
-    const vs = slides || !$('hView').getClientRects().length;   // Notes | Slides is in the pill when the maroon bar does not show it
-    pill.classList.toggle('vs', vs);
-    pill.classList.toggle('fold', !slides && ('lr'.includes(at) ? room < 814 : innerWidth - (navDocked() ? 310 : 0) < (vs ? 1000 : 850)));
+    pill.classList.toggle('fold', !slides && ('lr'.includes(at) ? room < 814 : innerWidth - (navDocked() ? 310 : 0) < 1000));
     pill.classList.toggle('tools', !!Ink.tool);
   }
   function setDock(d) {

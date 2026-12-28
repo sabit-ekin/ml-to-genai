@@ -34,7 +34,7 @@
     { hash: SHOW, title: 'Find your way', at: '#crumb',
       text: 'This line shows where you are: the chapter<span class="tour-w">, the section, and the part of the page you are reading</span><span class="tour-n"> and the section</span>. Press the chapter<span class="tour-w">, the section or <b>On this page</b></span><span class="tour-n"> or the section</span> to open its list and jump somewhere else. The house goes to the home page. The contents button on the left lists the whole course, and Search looks through every section.' },
     { hash: SHOW, title: 'Notes or slides', at: () => [$('#hView'), $('#sPill .pseg')].filter(seen).slice(0, 1),
-      text: 'Every section comes in two forms. <b>Notes</b> read like a textbook, with the full explanation. <b>Slides</b> give the short version, one idea per screen. Switching keeps your place. In the slides, this switch is in the bar at the bottom.' },
+      text: 'Every section comes in two forms. <b>Notes</b> read like a textbook, with the full explanation. <b>Slides</b> give the short version, one idea per screen. Switching keeps your place. The switch is always in the bar at the bottom, in the notes and in the slides.' },
     { hash: SHOW + '-slides', title: 'Write on the page', at: '#sPill',
       text: 'These are the slides. This bar turns the pages and has the drawing tools: tap the pen, then draw anywhere. The notes have the same bar. What you write is saved in this browser.' },
     { hash: SHOW, title: 'Try the interactive frames', at: '[data-id="c04-s02-search"] .bench', touch: true, tab: true,

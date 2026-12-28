@@ -2152,8 +2152,8 @@ html.printing .pg-read li { break-inside: avoid; }
   .pg-more { padding-block: 5px; }
   .pg-filter input { margin-left: 0; min-width: 0; width: 100%; }
 }
-/* Notes | Slides (instructor, Dec 2026): in the maroon bar in the notes; in the pill (.pseg) in the slides, and in the notes where the bar has no room for it
-   or is not on show (.vs, set by layoutPill in app.js). In a column, and nowhere else, the pill shows only the button for the other view. */
+/* Notes | Slides (instructor, Dec 2026): in the pill (.pseg) in the notes and the slides, and in the notes also in the maroon bar where it has room.
+   In a column, and nowhere else, the pill shows only the button for the other view. */
 .appbar .vseg { display: none; margin-left: auto; flex: none; background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.45); }
 .appbar .vseg a { color: var(--on-maroon); padding: 7px 14px; }
 .appbar .vseg a:not([aria-current]):hover { background: rgba(255,255,255,.14); }
@@ -2163,11 +2163,10 @@ html:not(.slides) .lecbar .seg { display: none; }
 @media (min-width: 1130px) { .appbar .vseg { display: inline-flex; } }
 @media (min-width: 1130px) and (max-width: 1269px) { .appbar:has(.vseg:not([hidden])) .help-btn { width: 34px; padding: 0; } .appbar:has(.vseg:not([hidden])) .help-btn svg { display: block; } .appbar:has(.vseg:not([hidden])) .help-btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 .spill .pseg { display: flex; border: 1px solid var(--pill-sep); border-radius: 999px; margin: 0 3px; }
-html:not(.slides) .spill:not(.vs) .pseg { display: none; }
 .spill .pseg button { width: auto; min-width: 32px; height: 30px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 11px; font: 700 12.5px var(--ui); }
 .spill .pseg button[aria-pressed="true"], .spill .pseg [data-p][aria-pressed="true"]:hover:not(:disabled) { background: var(--maroon); color: var(--on-maroon); }
 @media (min-width: 1130px) and (max-width: 1239px) { html.slides .spill .pseg svg { display: none; } }   /* the slides' pill stays on one row: words only, then pictures only */
-@media (max-width: 640px) { .spill .pseg span { display: none; } .spill .pseg { margin: 0 1px; } .spill .pseg button { width: 28px; min-width: 0; height: 28px; padding: 0; } html:not(.slides) .spill.vs [data-p="theme"], html.slides .spill:is(.dock-b, .dock-t) :is([data-p="bar"], .pgrip) { display: none; } }   /* the maroon bar has the theme button too; a swipe down opens the slides' top bar */
+@media (max-width: 640px) { .spill .pseg span { display: none; } .spill .pseg { margin: 0 1px; } .spill .pseg button { width: 28px; min-width: 0; height: 28px; padding: 0; } html:not(.slides) .spill [data-p="theme"], html.slides .spill:is(.dock-b, .dock-t) :is([data-p="bar"], .pgrip) { display: none; } }   /* the maroon bar has the theme button too; a swipe down opens the slides' top bar */
 @media (min-width: 1013px) and (max-width: 1129px) { html.slides .spill .pseg span { display: none; } html.slides .spill .pseg button { padding: 0 8px; } }
 @media (min-width: 1013px) and (max-width: 1080px) { html.slides .spill:is(.dock-b, .dock-t) [data-p="bar"] { display: none; } }
 .spill:is(.dock-l, .dock-r):not(.dragging) .pseg { border: 0; margin: 0; }
