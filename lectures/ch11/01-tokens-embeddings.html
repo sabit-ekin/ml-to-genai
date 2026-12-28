@@ -157,6 +157,7 @@
     </div>
   </div>
   <p class="notes-only ans">Ties are common in small corpora: e s, s t and t _ all occur 9 times here. The widget breaks ties by taking the pair met first when reading the corpus in order. Real tokenizers have their own rule; on large text, exact ties are rare.</p>
+  <div class="speaker">Count e s together with the class: 6 from newest, 3 from widest, so 9. The usual mistake is to count each word once and forget how often it occurs in the corpus.</div>
 </section>
 
 <section class="unit" data-id="c11-s01-tools" data-title="Tokenizers in practice">
@@ -272,6 +273,7 @@
   <h3 class="sub">An embedding lookup, token by token</h3>
   <div class="bench" data-widget="c11lookup" data-title="Explainer · One-hot times E picks one row"></div>
   <p class="notes-only">The vocabulary has 10 tokens and \(d = 6\), so \(E\) is a 10 × 6 table, drawn as colored cells (gold positive, blue negative, darker for larger magnitude). The numbers are placeholders standing in for learned values. Press <b>Next token</b>: the current token's one-hot vector lights its single 1, the matching row of \(E\) is outlined, and that row is copied into the next row of \(X\). After four tokens \(X\) is a 4 × 6 matrix. Notice that if a token appeared twice in the sentence, both of its rows in \(X\) would be identical: the lookup does not know where in the sentence the token is, or what is around it.</p>
+  <div class="speaker">Press Next token and follow the green marks: the single 1, the row of E, the new row of X. Then ask what X would look like if "the" came twice: two identical rows.</div>
 </section>
 
 <section class="unit" data-id="c11-s01-size" data-title="How big is the table?">
@@ -326,6 +328,7 @@
   </div>
   <p class="notes-only"><dfn>cosine similarity</dfn> is the standard way to compare embeddings. It is the dot product of 2.1 divided by the two lengths, which makes it the cosine of the angle between the vectors. Dividing by the lengths matters: a frequent token may get a long vector and a rare one a short one, and we want to compare what the vectors point at, not how long they are. In high dimensions two random vectors are almost perpendicular, with a cosine near 0, so a cosine of 0.5 between two embeddings already signals a strong relation.</p>
   <p class="notes-only">The dot product itself, without the division, will return in 11.2: attention scores how relevant one token is to another by a dot product between two vectors computed from their embeddings.</p>
+  <div class="speaker">Ask for the sign before anyone computes: u and w are more than a right angle apart, so their cosine is negative. Then ask what happens if v is doubled. Nothing: only the direction counts.</div>
 </section>
 
 <section class="unit" data-id="c11-s01-embsim" data-title="Simulation: a map of embeddings">
@@ -351,6 +354,7 @@
   </figure>
   <p class="notes-only">Mikolov et al. (2013) found that word2vec embeddings, trained on billions of words, answer many analogy questions by vector arithmetic: take the vector of "king", subtract "man", add "woman", and the nearest remaining word is "queen". The offset from "man" to "woman" is roughly the same as from "king" to "queen", so the relation "female version of" is roughly a direction in the space. Tense, plural, and country–capital pairs behave similarly. This shows that the dimensions of an embedding, though not designed, carry structure the model found useful.</p>
   <p class="notes-only">Do not over-read it. The input words are excluded from the answer, without which "king" itself would usually be nearest. Many analogies fail, the answers reflect the training text, including its biases (1.4), and in the toy model above the right answer wins by a hair. In a transformer the input embeddings are only the starting point: the useful, context-aware vectors are the ones the blocks compute from them.</p>
+  <div class="speaker">Trace the two parallel arrows: man to woman, king to queen. Then warn the class that the figure is schematic: many analogies fail, and the input words are left out of the answer, or "king" itself would usually win.</div>
 </section>
 
 <section class="unit" data-id="c11-s01-context" data-title="One vector per token, whatever the context">
@@ -624,7 +628,7 @@ print(f"cos(cat, dog) = {cos('cat', 'dog'):.2f},  cos(cat, red) = {cos('cat', 'r
 <section class="unit py" data-id="c11-s01-hf" data-title="Real tokenizers with Hugging Face">
   <h3 class="sub">Real tokenizers and embedding layers</h3>
   <p>The Hugging Face <code>transformers</code> library loads any model's tokenizer by name. It needs an internet connection, so run it in Colab or on your own machine.</p>
-  <div class="cell" data-cell="c11-s01-hfcode" data-static data-note="Needs the transformers and torch packages and an internet connection. Copy it into Colab or your own Python."><script type="text/x-python">
+  <div class="cell" data-cell="c11-s01-hfcode" data-static data-note="Needs the transformers and torch packages and an internet connection. Copy it into Colab or your own Python. Tested with transformers 5.27.1, December 2026."><script type="text/x-python">
 from transformers import AutoTokenizer
 import torch
 

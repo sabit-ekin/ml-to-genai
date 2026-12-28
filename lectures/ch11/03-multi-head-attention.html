@@ -116,6 +116,7 @@
   </div>
   <p class="f">A sentence holds all of these at once. Each head can specialize in one.</p>
   <p class="notes-only">The syntax example shows why this matters for predicting text: in "The keys to the cabinet are on the table", the verb must agree with "keys" (plural), not with the nearer word "cabinet". A head that links each verb to its subject gets this right; a head that looks at the previous word does not. Nobody tells a trained model which relations to look for. It is given \(h\) heads and learns their matrices from data, and the relations above are what researchers later find when they inspect the trained heads (11.3.12).</p>
+  <div class="speaker">Read the syntax card aloud and ask which word "are" agrees with. The tempting answer is "cabinet", because it is nearer; the right one is "keys", and a head that looks only one word back would miss it.</div>
 </section>
 
 <section class="unit" data-id="c11-s03-idea" data-title="Several heads side by side">
@@ -157,6 +158,7 @@
   <p class="f">In practice one big \(d \times d\) matrix makes all the queries; head \(r\) uses its own block of \(\class{sym-dk}{d_k} = d/h\) columns.</p>
   <p class="notes-only">Writing \(h\) separate \(d \times d_k\) matrices \(W_Q^{(1)}, \dots, W_Q^{(h)}\) and placing them side by side gives one \(d \times d\) matrix \(W_Q\). So implementations compute \(Q = XW_Q\) with one fast matrix product and then cut its \(d\) columns into \(h\) blocks of \(d_k\) columns: block \(r\) is exactly \(XW_Q^{(r)}\). The same is done for \(K\) and \(V\). In NumPy or PyTorch the cut is a reshape, from \(T \times d\) to \(T \times h \times d_k\) (the code at the end of this section checks that the two ways agree).</p>
   <p class="notes-only">The choice \(d_k = d/h\) is a convention, used by the original transformer, BERT (Bidirectional Encoder Representations from Transformers) and GPT (generative pre-trained transformer). It keeps the total width of the heads equal to \(d\), which keeps the cost and the number of parameters the same for any \(h\) (11.3.14). BERT-base has \(d = 768\) and 12 heads of 64; GPT-3 has \(d = 12{,}288\) and 96 heads of 128.</p>
+  <div class="speaker">Point at the four colored blocks: one matrix product makes all 16 columns, and each head takes its own 4. Let the class do BERT-base before you read it out: 768 / 12 = 64.</div>
 </section>
 
 <section class="unit" data-id="c11-s03-concat" data-title="Concatenate, then mix">
@@ -175,6 +177,7 @@
   </svg>
   <p class="f">\(W_O\) mixes the heads and gives every token a vector of length \(d\) again, so layers can be stacked.</p>
   <p class="notes-only">After concatenation, each token's row holds the answers of all heads in separate slots: the first \(d_k\) numbers come from head 1, the next \(d_k\) from head 2, and so on. Without \(W_O\), each slot would stay in its place forever. The <dfn>output projection</dfn> \(\class{sym-WO}{W_O}\) (\(d \times d\)) lets every output number combine information from every head, for example "the referent is animate" and "the next word is a verb". It also returns the result to width \(d\), the width of the input, which is what lets the next layer (and the residual connection of 11.5) treat it like any other token vector.</p>
+  <div class="speaker">Ask what would be missing without the last matrix: each head's numbers would stay in their own slots, and nothing would combine them. Then check the shapes: T × d goes in and T × d comes out.</div>
 </section>
 
 <section class="unit" data-id="c11-s03-formula" data-title="Multi-head attention in two lines">
@@ -216,6 +219,7 @@
     <ul><li>All three heads</li><li>Only head 1 (what "it" refers to)</li><li>Only heads 2 and 3 (the neighbors)</li></ul>
   </div>
   <p class="notes-only">Think about what each head compares. Head 1 compares meanings, and the ending changes the meaning of "it" (in this toy, the ending is already part of the vector of "it", as in 11.2). Heads 2 and 3 compare positions. Then check your answer with the simulation on the next slide.</p>
+  <div class="speaker">Take a vote, then ask what heads 2 and 3 compare. Only positions, so a new last word cannot move them. The next slide stays blurred until you pick an answer here.</div>
 </section>
 
 <section class="unit" data-id="c11-s03-mhasim" data-title="Simulation: three heads, three questions">
@@ -236,6 +240,7 @@
   <p class="f">You can look at the heads of real models yourself with <a href="https://github.com/jessevig/bertviz">BertViz</a>.</p>
   <p class="notes-only">These are findings about trained models, not hand-built ones. Clark et al. (2019) inspected the 144 heads of BERT-base (12 layers × 12 heads) and found heads that attend to the previous or next token, heads that attend broadly, and individual heads that track particular syntactic relations, such as a verb and its direct object, and coreference. Voita et al. (2019) found that in a translation model a few specialized heads (positional, syntactic, and one that attends to rare words) do most of the work, and that most other heads can be pruned. Michel et al. (2019) removed heads from trained models at test time and found that a large share of them can go with little loss; some layers can even be reduced to a single head. Several heads are still useful during training, even if fewer are needed afterwards.</p>
   <p class="notes-only">Do not over-read attention maps: a head's weights show where it reads from, not what it does with what it reads, and the same relation is often spread over several heads. BertViz draws the weights of every head of a model for a sentence you type; it runs in a Jupyter or Colab notebook.</p>
+  <div class="speaker">Stress that nobody assigned these roles; researchers found them by looking inside trained models. The usual mistake is to read an attention map as an explanation: it shows where a head reads, not what it does with it.</div>
 </section>
 
 <section class="unit" data-id="c11-s03-induction" data-title="Two heads that copy: induction heads">
@@ -254,6 +259,7 @@
   <p class="f">Two heads in two layers work together: one marks what came after each word, the next finds it and copies.</p>
   <p class="notes-only">The pattern is \([A][B] \dots [A] \to [B]\): if "Aggie Ring" appeared earlier, the model expects "Ring" after the next "Aggie". In layer 1 a previous-token head (like head 2 of our simulation) writes into the vector of "Ring" that the token before it was "Aggie". In layer 2 the <dfn>induction head</dfn>'s query for the current token "Aggie" matches keys that say "my previous token was Aggie", so it attends to "Ring" and copies it into the prediction. This needs two layers stacked on top of each other (11.5): the second head uses what the first one wrote.</p>
   <p class="notes-only">Olsson et al. (2022) found heads like this in many trained transformers and showed that they appear abruptly during training, at the same time as the model's ability to use examples given in the prompt (in-context learning) improves sharply. They are one of the best-understood mechanisms inside language models.</p>
+  <div class="speaker">Go in order: layer 1 notes that "Ring" came after "Aggie", layer 2 finds that note and copies "Ring". Ask why one layer is not enough: the second head needs what the first one wrote.</div>
 </section>
 
 <section class="unit" data-id="c11-s03-params" data-title="More heads, same parameters">
@@ -269,12 +275,14 @@
   </table></div>
   <p class="notes-only">Count the entries. Head \(r\) has three matrices of size \(d \times d_k\), and \(h\) heads have \(3hd\,d_k = 3d^2\) entries when \(d_k = d/h\); \(W_O\) adds \(d^2\). That makes \(4d^2 = 4 \times 768^2 = 2{,}359{,}296\) weights for any \(h\), plus \(4d = 3{,}072\) biases if the layer has them (PyTorch's layer does, for 2,362,368 in total). This holds only because \(d_k\) shrinks as \(h\) grows; heads of a fixed size would add parameters.</p>
   <p class="notes-only">The work is also the same. All scores together take \(h \cdot T^2 \cdot d_k = T^2 d\) multiply-adds: 768 million for \(T = 1{,}000\), whatever \(h\) is. One thing does grow: the number of attention weights, \(hT^2\), because every head has its own \(T \times T\) matrix (1 million for one head, 12 million for twelve heads at \(T = 1{,}000\)). Vaswani et al. (2017, Table 3) found that one head translated worse than eight, and that too many heads also hurt: the number of heads is a design choice, tuned like any other.</p>
+  <div class="speaker">Vote first; the table clears when you answer. The tempting answer is "12 times more", which forgets that each head gets narrower: only the size of a head changes from column to column, the weights do not.</div>
 </section>
 
 <section class="unit" data-id="c11-s03-splitsim" data-title="Simulation: more heads, same layer">
   <h3 class="sub">Simulation: more heads, same layer</h3>
   <div class="bench" data-widget="c11split" data-title="Playground · More heads, same layer"></div>
   <p class="notes-only">The weights are random, as at the start of training, and the six words are only labels. Move the slider: \(Q\) and \(K\) are cut into more and narrower blocks, and each block gives its own attention pattern. The parameter count and the score work stay fixed; with \(h = 12\) each head compares vectors of length \(d_k = 1\), which leaves it very little to work with. That is one reason the number of heads is not simply pushed as high as possible.</p>
+  <div class="speaker">Start at 3 heads and drag the slider to 12. The 576 weights stay, each head is left with 1 column to compare, and the stored attention weights grow from 108 to 432.</div>
 </section>
 
 <section class="unit" data-id="c11-s03-models" data-title="Heads in real models">
@@ -287,6 +295,7 @@
   </table></div>
   <p class="f">Attention holds about a quarter to a third of the parameters; the rest is mostly the feed-forward layers of 11.5.</p>
   <p class="notes-only">Each count is \(4d^2\) per layer times the number of layers, without biases: \(4 \times 768^2 \times 12 = 28{,}311{,}552\) for BERT-base and GPT-2 small, and \(4 \times 12{,}288^2 \times 96 = 57{,}982{,}058{,}496\) for GPT-3. The model sizes come from the BERT paper (Devlin et al.: 12 layers, \(d = 768\), 12 heads, 110 million parameters), the GPT-3 paper (Brown et al., Table 2.1: 96 layers, \(d = 12{,}288\), 96 heads of 128) and the released GPT-2 configuration (12 layers, \(d = 768\), 12 heads). In all three \(d_k = d/h\).</p>
+  <div class="speaker">Ask for the size of one head in GPT-3 before pointing at it: 12,288 / 96 = 128. Then ask where the rest of the parameters are: mostly in the feed-forward layers, which come in 11.5.</div>
 </section>
 
 <section class="unit" data-id="c11-s03-kv" data-title="Sharing keys and values between heads">
@@ -310,6 +319,7 @@
   </svg>
   <p class="f">Every head keeps its own queries; groups of heads share one key and one value matrix.</p>
   <p class="notes-only">When a model writes text, it produces one token at a time. To avoid recomputing the keys and values of all earlier tokens at every step, it stores them: the <dfn>key-value cache</dfn> (11.10). With ordinary multi-head attention the cache holds one key vector and one value vector per head, per layer, per token, and for long texts it fills the memory of the accelerator. In <dfn>multi-query attention</dfn> all the query heads are kept, but they share a single key head and a single value head. In between sits <dfn>grouped-query attention</dfn>: the query heads are split into groups, and each group shares one key and one value head. Each head still has its own attention pattern, because its queries are its own.</p>
+  <div class="speaker">Count the key-value heads in each panel: 8, 2, 1. The usual mistake is to think that heads sharing keys and values see the same thing; their queries differ, so their attention patterns do too.</div>
 </section>
 
 <section class="unit" data-id="c11-s03-kvcost" data-title="What sharing saves">
@@ -551,7 +561,7 @@ for A, name in zip((A1, A2, A3), names):
 <section class="unit py" data-id="c11-s03-torch" data-title="Multi-head attention in PyTorch">
   <h3 class="sub">Multi-head attention in PyTorch</h3>
   <p>PyTorch has the whole layer as <code>nn.MultiheadAttention</code>. It needs PyTorch, so run it in Colab or on your own machine.</p>
-  <div class="cell" data-cell="c11-s03-pt" data-static data-note="Needs the torch package. Copy it into Colab or your own Python."><script type="text/x-python">
+  <div class="cell" data-cell="c11-s03-pt" data-static data-note="Needs the torch package. Copy it into Colab or your own Python. Tested with torch 2.16.0, December 2026."><script type="text/x-python">
 import torch
 import torch.nn as nn
 

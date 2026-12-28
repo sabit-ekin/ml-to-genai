@@ -489,7 +489,7 @@ answer = 131072 * 1048576 / 1e9
       <div class="bank"><span>softmax</span><span>attention</span><span>position</span><span>cache</span></div>
       <div class="why">A fixed update unrolls into a fixed kernel (a convolution). Input-dependent updates have no single kernel, so Mamba uses a parallel scan, which still avoids a step-by-step loop during training.</div>
     </div>
-    <div class="pq" data-type="order">
+    <div class="pq" data-type="order" data-also="1 2 4 3 5">
       <p>Put the steps of a top-k mixture-of-experts layer, for one token, in order.</p>
       <ol><li>Compute the router logits ℓ = x W_r</li><li>Find the k experts with the largest logits</li><li>Take a softmax over those k logits to get the gates</li><li>Run the token through the k chosen experts</li><li>Add the expert outputs, each weighted by its gate</li></ol>
       <ul class="trap"><li>Run the token through all E experts and average their outputs<span class="why">That is a dense layer with E times the compute; the point of routing is to run only k experts.</span></li></ul>
@@ -646,7 +646,7 @@ print(f"KV cache at 1M tokens: {kv_per_token * 2**20 / 1e9:.1f} GB; state: {ssm_
   <p>The notes hold three more listings:</p>
   <ul><li>reading Mixtral's mixture-of-experts settings with Hugging Face Transformers,</li><li>generating text with a small Mamba model,</li><li>one Mamba block with the mamba_ssm package.</li></ul>
   <p class="notes-only">The first listing loads only Mixtral's configuration (a few kilobytes, no weights) and prints the settings this section computed with. Loading the weights themselves needs about 93 GB in 16 bits. If the model page asks you to accept its conditions, do that on Hugging Face first. The parameter names are those of the Transformers documentation; the listings were not run in the browser.</p>
-  <div class="cell notes-only" data-cell="c11-s13-mixlib" data-static data-note="Needs the transformers library and internet access. Install it with pip install transformers and run this in Colab or your own Python."><script type="text/x-python">
+  <div class="cell notes-only" data-cell="c11-s13-mixlib" data-static data-note="Needs the transformers library and internet access. Install it with pip install transformers and run this in Colab or your own Python. Tested with transformers 5.27.1, December 2026."><script type="text/x-python">
 from transformers import AutoConfig
 
 cfg = AutoConfig.from_pretrained("mistralai/Mixtral-8x7B-v0.1")
@@ -656,7 +656,7 @@ print("width, expert width, layers:", cfg.hidden_size, cfg.intermediate_size, cf
 print("balancing loss weight:", cfg.router_aux_loss_coef)   # used in training when output_router_logits=True
 </script></div>
   <p class="notes-only">A small Mamba model, 130 million parameters, runs on a laptop. This is the example of the Transformers documentation; on a computer with an NVIDIA GPU, installing the mamba-ssm and causal-conv1d packages makes it use the fast kernels.</p>
-  <div class="cell notes-only" data-cell="c11-s13-mambalib" data-static data-note="Needs PyTorch and the transformers library (device_map needs accelerate too). Install them with pip install torch transformers accelerate and run this in Colab or your own Python."><script type="text/x-python">
+  <div class="cell notes-only" data-cell="c11-s13-mambalib" data-static data-note="Needs PyTorch and the transformers library (device_map needs accelerate too). Install them with pip install torch transformers accelerate and run this in Colab or your own Python. Tested with transformers 5.27.1 (on a tiny untrained copy of the model), December 2026."><script type="text/x-python">
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
 tokenizer = AutoTokenizer.from_pretrained("state-spaces/mamba-130m-hf")

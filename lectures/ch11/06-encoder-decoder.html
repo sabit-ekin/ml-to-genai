@@ -153,6 +153,7 @@
     <ul><li>All six rows</li><li>Only the last row</li><li>None of them</li><li>The first and the last row</li></ul>
   </div>
   <p class="notes-only">Think about which tokens each row is allowed to use, then check your answer in the simulation on the next slide, in both modes.</p>
+  <div class="speaker">Ask which words row 1 of a decoder may read: only the first one. So how could a new last word reach it? The next slide stays blurred until you answer; there you can compare with an encoder.</div>
 </section>
 
 <section class="unit" data-id="c11-s06-masksim" data-title="Simulation: encoder or decoder">
@@ -548,8 +549,9 @@ print(f"stacks {stacks:,} + embedding {emb:,} = {stacks + emb:,} (paper: 65 mill
 <section class="unit py" data-id="c11-s06-hf" data-title="One model of each family">
   <h3 class="sub">One model of each family, with Hugging Face</h3>
   <p>An encoder fills in a blank, a decoder continues a text, an encoder–decoder translates. It needs the transformers and torch packages, so run it in Colab or on your own machine.</p>
-  <div class="cell" data-cell="c11-s06-pipes" data-static data-note="Needs the transformers and torch packages and downloads three models the first time. Copy it into Colab or your own Python."><script type="text/x-python">
-from transformers import pipeline
+  <p class="notes-only">The first two use a <code>pipeline</code>, which hides the tokenizer and the model. Version 5 of the library removed the translation pipeline, so the last part loads T5 itself and calls <code>generate</code>. T5 learned its tasks from a few words in front of the text, here "translate English to German:".</p>
+  <div class="cell" data-cell="c11-s06-pipes" data-static data-note="Needs the transformers and torch packages and downloads three models the first time. Copy it into Colab or your own Python. Tested with transformers 5.27.1 (T5 with a tiny untrained copy of the model), December 2026."><script type="text/x-python">
+from transformers import AutoModelForSeq2SeqLM, AutoTokenizer, pipeline
 
 # an encoder: fill in the blank (BERT)
 fill = pipeline("fill-mask", model="google-bert/bert-base-uncased")
@@ -560,9 +562,12 @@ for r in fill("The cat [MASK] on the mat."):
 gen = pipeline("text-generation", model="openai-community/gpt2")
 print(gen("The transformer is", max_new_tokens=20, do_sample=False)[0]["generated_text"])
 
-# an encoder-decoder: translate (T5)
-tr = pipeline("translation_en_to_de", model="google-t5/t5-small")
-print(tr("That is good.")[0]["translation_text"])
+# an encoder-decoder: translate (T5); the words before the colon name the task
+name = "google-t5/t5-small"
+tok, t5 = AutoTokenizer.from_pretrained(name), AutoModelForSeq2SeqLM.from_pretrained(name)
+inputs = tok("translate English to German: That is good.", return_tensors="pt")
+out = t5.generate(**inputs, max_new_tokens=20)
+print(tok.decode(out[0], skip_special_tokens=True))
 </script></div>
 </section>
 
