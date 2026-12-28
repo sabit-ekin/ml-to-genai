@@ -1461,7 +1461,7 @@
   function laserLift() { if (laser.cur) { laser.cur.end = performance.now(); laser.cur = null; } }
   function laserOff() { laserLift(); laser.dot = null; laser.tail = []; if (laser.cv) laserSoon(); }
   window.addEventListener('pointerdown', e => {
-    if (!laserOn(e) || e.button > 0 || (e.target.closest && e.target.closest('button, a, input, select, .spill'))) return;
+    if (!laserOn(e) || e.button > 0 || (e.target.closest && e.target.closest('button, a, input, select, .spill, .timer'))) return;
     if (laser.cur) { if (e.pointerType !== 'pen' || laser.cur.type !== 'touch') return; laser.trails.pop(); laser.cur = null; }   // a stylus takes over from the hand
     laser.dot = [e.clientX, e.clientY]; laser.cur = { id: e.pointerId, type: e.pointerType, p: [[e.clientX, e.clientY]], end: 0 }; laser.trails.push(laser.cur); laserSoon();
   }, true);
