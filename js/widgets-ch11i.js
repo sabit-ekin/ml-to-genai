@@ -460,7 +460,7 @@
     el.innerHTML = `
       <div class="bench-h"><b>${esc(el.dataset.title || 'Top-k, top-p and min-p')}</b><span class="mini">the next-word distribution of the section's bigram model after "the" (flat) or after "on" (peaked); the twelve likeliest of 40 words</span></div>
       <div class="bench-b c11-i c11-fi">
-        <div><svg viewBox="0 0 560 270" role="img" aria-labelledby="c11fi-d${n}"><desc id="c11fi-d${n}">Bars of the twelve likeliest next words. Words the filters keep are colored and words they drop are grey; outlined bars show the kept probabilities after renormalizing. A rising line shows the cumulative probability.</desc></svg></div>
+        <div><svg viewBox="0 0 570 270" role="img" aria-labelledby="c11fi-d${n}"><desc id="c11fi-d${n}">Bars of the twelve likeliest next words. Words the filters keep are colored and words they drop are grey; outlined bars show the kept probabilities after renormalizing. A rising line shows the cumulative probability.</desc></svg></div>
         <div class="panel">
           <div class="btns" role="group" aria-label="Context"><button class="btn primary" type="button" data-c="the" aria-pressed="true">after "the"</button><button class="btn" type="button" data-c="on" aria-pressed="false">after "on"</button></div>
           ${ctlT(n, 'c11fi-t', 'temperature T', TS.length - 1, 3)}
@@ -494,7 +494,7 @@
       o.push(`<g style="${pal(restK ? 'blue' : 'slate')};opacity:${restK ? 1 : 0.4}"><rect class="pd" x="${xr}" y="${Y(restP).toFixed(1)}" width="${bw}" height="${(220 - Y(restP)).toFixed(1)}" rx="2"/></g><text class="sm" x="${xr + bw / 2}" y="236" text-anchor="end" transform="rotate(-35 ${xr + bw / 2} 236)">${rest.length} others</text>`);
       if (P < 1) {
         o.push(`<g style="${pal('orange')}"><path class="ps" d="${cum.map((pt, j) => `${j ? 'L' : 'M'}${pt[0].toFixed(1)},${pt[1].toFixed(1)}`).join('')}" style="stroke-width:2"/>${cum.map(pt => `<circle class="pd" cx="${pt[0].toFixed(1)}" cy="${pt[1].toFixed(1)}" r="2.6"/>`).join('')}` +
-          `<line class="ps" x1="40" x2="556" y1="${Y(P)}" y2="${Y(P)}" style="stroke-dasharray:6 4;stroke-width:1.4"/><text class="pt" x="552" y="${Y(P) - 5}" text-anchor="end">top-p = ${P}</text></g>`);
+          `<line class="ps" x1="40" x2="556" y1="${Y(P)}" y2="${Y(P)}" style="stroke-dasharray:6 4;stroke-width:1.4"/><text class="pt" x="${(cum[cum.length - 1][0] + 8).toFixed(1)}" y="${Y(P) - 5}" style="paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round">top-p = ${P}</text></g>`);
       }
       if (mp) o.push(`<g style="${pal('purple')}"><line class="ps" x1="40" x2="556" y1="${Y(mp * p[ord[0]])}" y2="${Y(mp * p[ord[0]])}" style="stroke-dasharray:3 3;stroke-width:1.4"/><text class="pt" x="552" y="${Y(mp * p[ord[0]]) - 5}" text-anchor="end">min-p × p_max = ${f3(mp * p[ord[0]])}</text></g>`);
       o.push(`<text class="sm" x="44" y="16">probability at T = ${T} (solid); kept words renormalized (dashed outline)</text>`);
