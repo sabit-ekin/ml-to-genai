@@ -84,6 +84,8 @@
 .sim canvas { outline: 1px solid var(--line); outline-offset: -1px; background: var(--surface); }
 .sim canvas.sim-drag { touch-action: none; }
 .sim .metrics b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sim .metrics div { container-type: inline-size; padding-inline: .35em; }
+.sim .metrics b { font-size: min(1em, 100cqi / (7 * .61)); }
 .sim-check { display: flex; gap: .5em; align-items: center; font: 600 .82em var(--ui); cursor: pointer; }
 .sim-check input { accent-color: var(--maroon); width: 1.1em; height: 1.1em; margin: 0; }
 .sim-select { font: 600 1em var(--ui); width: 100%; padding: .4em .5em; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); }
