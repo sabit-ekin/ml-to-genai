@@ -546,6 +546,8 @@
 .c4c .mini { margin: .5em 0 .2em; }
 .c4c .mini:first-child { margin-top: 0; }
 .c4c .metrics b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.c4c .metrics div { container-type: inline-size; padding-inline: .35em; }
+.c4c .metrics b { font-size: min(1em, 100cqi / (var(--n, 8) * .61)); }
 .c4c-key { display: inline-flex; align-items: center; gap: .35em; margin-left: .9em; text-transform: none; letter-spacing: 0; font-weight: 600; white-space: nowrap; }
 .c4c-key::before { content: ''; width: 1.3em; height: 0; border-top: .2em solid var(--k); }
 .c4c-key.c4c-dash::before { border-top-style: dashed; }
@@ -669,8 +671,10 @@ table.c4c-t td.c4c-zero { color: var(--maroon-ink); font-weight: 700; }
     ui.panel.append(row);
     return out;
   }
-  function metrics(ui, labels) {
+  // chars: the longest value a tile shows; on a narrow tile the values get smaller so that it fits on one line
+  function metrics(ui, labels, chars) {
     const box = mk('div', 'metrics');
+    if (chars) box.style.setProperty('--n', chars);
     const out = labels.map(l => {
       const d = mk('div'), b = mk('b', null, '–'), s = mk('span');
       s.textContent = l; d.append(s, b); box.append(d);
@@ -1156,7 +1160,9 @@ table.c4c-t td.c4c-zero { color: var(--maroon-ink); font-weight: 700; }
         dot(c, F.X(r.deg), F.Y(r.mean), Math.max(2.6, A.fs * 0.22), t.b); dot(c, F.X(r.deg), F.Y(r.train), Math.max(2, A.fs * 0.17), t.tr);
         // the value of an error above the chart: beside its error bar, under the line at the top; the last one on the left and lower, to stay inside
         const last = r.deg === DEGS[DEGS.length - 1];
-        if (r.mean > 0.7) text(A, t, sci(r.mean) + ' ↑', F.X(r.deg) + A.fs * (last ? -0.2 : 0.2), F.y0 + A.fs * (last ? 1.6 : 0.8), t.b, last ? 'right' : 'left', 0.54, 700);
+        // on a phone the degrees are closer together than such a number is wide: one decimal there
+        const val = F.X(1) - F.X(0) > A.fs * 2 ? sci(r.mean) : r.mean < 10 ? r.mean.toFixed(1) : r.mean < 1000 ? String(Math.round(r.mean)) : sci(r.mean);
+        if (r.mean > 0.7) text(A, t, val + ' ↑', F.X(r.deg) + A.fs * (last ? -0.2 : 0.2), F.y0 + A.fs * (last ? 1.6 : 0.8), t.b, last ? 'right' : 'left', 0.54, 700);
       });
     }
     function draw() {
@@ -1204,7 +1210,7 @@ table.c4c-t td.c4c-zero { color: var(--maroon-ink); font-weight: 700; }
     const sR = slider(ui, 'r', 'Tilt of the loss (correlation ρ)', { min: -0.9, max: 0.9, step: 0.05, value: S.rho, fmt: v => num(v, 2) }, v => { S.rho = v; draw(); });
     const sI = slider(ui, 'i', 'Penalty strength λ', { min: 0, max: LAMS.length - 1, step: 1, value: S.li, fmt: v => sci(LAMS[v]) }, v => { T.stop(); S.li = v; draw(); });
     const [bPlay] = buttons(ui, [['Sweep λ', true, () => play()], ['Reset', false, () => { T.stop(); S.lam = 0.8; S.rho = 0.5; S.c = [1.7, 0.75]; S.li = 34; sL.set(S.lam); sR.set(S.rho); sI.set(S.li); draw(); }]]);
-    const Mx = metrics(ui, ['', '', '']);
+    const Mx = metrics(ui, ['', '', ''], 10);
     const tbl = mk('table', 'c4c-t');
     ui.panel.append(tbl);
     const note = noteBox(ui);
@@ -1352,7 +1358,7 @@ table.c4c-t td.c4c-zero { color: var(--maroon-ink); font-weight: 700; }
     const S = { lam: 0, az: 0.55, el: 0.62, drag: null };
     const sL = slider(ui, 'l', 'Penalty strength λ', { min: 0, max: LMAX, step: 0.05, value: 0, fmt: v => num(v, 2) }, v => { T.stop(); S.lam = v; draw(); });
     const [bPlay] = buttons(ui, [['Add the penalty', true, () => play()], ['Reset', false, () => { T.stop(); S.lam = 0; S.az = 0.55; S.el = 0.62; sL.set(0); draw(); }]]);
-    const Mx = metrics(ui, ['Minimum', 'Lowest loss', 'XᵀX + λI']);
+    const Mx = metrics(ui, ['Minimum', 'Lowest loss', 'XᵀX + λI'], 10);
     const note = noteBox(ui);
     function draw() {
       const t = theme(), lo = css('--p-blue'), hi = css('--p-rose'), lam = S.lam;
