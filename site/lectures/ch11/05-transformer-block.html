@@ -238,6 +238,7 @@
     <ul><li>The first blocks, near the input</li><li>All about the same</li><li>The last blocks, near the output</li><li>None: post-norm blocks get no gradient</li></ul>
   </div>
   <p class="notes-only">Think about the path the gradient takes from the loss back to block 1, and what it passes through on the way. The simulation on the next slide answers the question.</p>
+  <div class="speaker">Take a vote, then give the hint: the gradient starts at the loss and has to pass every later block before it reaches block 1. The next slide stays blurred until you answer; it opens on exactly this case, 24 post-norm blocks.</div>
 </section>
 
 <section class="unit" data-id="c11-s05-depthsim" data-title="Simulation: deep stacks">
@@ -582,7 +583,7 @@ for mode in ("res", "post", "pre"):
 <section class="unit py" data-id="c11-s05-torch" data-title="A GPT-2 block in PyTorch">
   <h3 class="sub">A GPT-2 block in PyTorch</h3>
   <p>The same pre-norm block with PyTorch's layers, at the size of GPT-2 small. It needs PyTorch, so run it in Colab or on your own machine.</p>
-  <div class="cell" data-cell="c11-s05-pt" data-static data-note="Needs the torch package. Copy it into Colab or your own Python."><script type="text/x-python">
+  <div class="cell" data-cell="c11-s05-pt" data-static data-note="Needs the torch package. Copy it into Colab or your own Python. Tested with torch 2.16.0, December 2026."><script type="text/x-python">
 import torch
 import torch.nn as nn
 
