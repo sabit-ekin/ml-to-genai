@@ -927,7 +927,7 @@
     };
     el.classList.add('c5a');
     el.innerHTML = `
-      <div class="bench-h"><b>${el.dataset.title || 'Cut the tree'}</b><span class="c5a-hint">Drag the dashed cut up and down the tree, or move k. The shaded band is the gap around the cut: the wider, the clearer the clusters.</span></div>
+      <div class="bench-h"><b>${el.dataset.title || 'Cut the tree'}</b><span class="c5a-hint">Drag the dashed cut up and down the tree, or move k. The shaded band is the gap around the cut: a wide band is a good sign, not a proof.</span></div>
       <div class="bench-b">
         <div class="c5a-stack"><canvas class="c5a-pts" aria-label="The data colored by the clusters of the current cut"></canvas></div>
         <div class="panel">
