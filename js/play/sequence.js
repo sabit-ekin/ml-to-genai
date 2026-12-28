@@ -31,7 +31,7 @@
       // with a scenario: its versions side by side on top, and room for a larger loss chart
       + '.pg-cv.sq-cmp[hidden]{display:none}.pg-stage.sq-stage.sq-scn{height:auto;grid-template-rows:15em 26em 20em}.pg-stage.sq-stage.sq-B.sq-scn{grid-template-rows:13em 26em 19em}.sq-cmp canvas{cursor:pointer}'
       + '.pg-stage.sq-mix{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto;align-content:start}.pg-stage.sq-mix>.pg-cv{height:22em}.pg-stage.sq-mix>.pg-cv.sq-low{height:15em}'
-      + '.pg-stage .sq-wide,.pg-stage>.pg-dpanel{grid-column:1/-1}.pg-stage.sq-mix>.pg-dpanel{order:-1}'
+      + '.pg-stage .sq-wide,.pg-stage.sq-mix>.pg-dpanel{grid-column:1/-1}.pg-stage.sq-mix>.pg-dpanel{order:-1}'
       + '.sq-sw{position:absolute;right:.4em;top:.3em;margin:0}.sq-sw .pg-seg{margin:0;flex-wrap:nowrap}.sq-sw .pg-seg button{font-size:.78em;padding:.28em .5em}'
       + '.sq-bar{display:flex;gap:.4em;align-items:center;flex-wrap:wrap;margin:.1em 0 .4em;font-size:.92em;color:var(--ink-2)}.sq-bar .sq-pick{margin-left:auto;display:flex;gap:.3em}'
       + '.sq-src{font-size:.86em;line-height:1.4;padding:.5em .6em;border:1px solid var(--line);border-radius:8px;background:var(--sunk);display:flex;flex-direction:column;gap:.3em}.sq-src[hidden]{display:none}.sq-msg{color:var(--warn)}'

@@ -539,6 +539,19 @@
       }
       ctx.stroke();
     }
+    // the legend under a plane: only the markers that are on it now
+    function drawKey(o) {
+      const C = PG.col(), m = modelOf(o), ok = m && !m.err && !hidden(), test = isTest.some(Boolean), inner = ok && st.show.inner;
+      const nm = c => { const s = clsName(c); return s == null ? 'class ' + CLS[c] : esc(s.length > 16 ? s.slice(0, 15) + '…' : s); };
+      const it = [...Array(K).keys()].map(c => ({ s: c, fill: C.cls[c], stroke: PG.rgba(C.surface, 0.9), lw: 1, t: nm(c) }));
+      if (test) it.push({ s: 0, fill: C.ink2, t: 'training point' }, { s: 0, fill: C.surface, stroke: C.ink2, lw: 2, t: 'test point' });
+      if (ok) it.push({ s: 0, fill: PG.rgba(C.ink2, 0.4), stroke: C.ink, lw: 1.8, t: test ? 'training point it gets wrong' : 'point it gets wrong' });
+      if (inner && m.kind === 'svm') it.push({ s: 'ring', stroke: C.ink, lw: 1.6, t: 'support vector' }, { s: 'ring', stroke: C.rose, lw: 1.6, dash: '2 2', t: 'support vector with α = C' });
+      if (inner && (m.kind === 'lda' || m.kind === 'qda' || m.kind === 'gnb')) it.push({ s: 'x', r: 5, stroke: C.ink, lw: 2.5, t: 'class mean' });
+      if (st.view === 'two' && !mixOn()) it.push({ s: 'ring', stroke: C.purple, lw: 2, t: 'the models disagree' });
+      if (mixOn()) it.push({ s: 'dia', fill: C.ink, t: 'place explained' });
+      PG.key(o.c).set(it);
+    }
     function drawPoints(ctx, v, C, o, r) {
       const m = modelOf(o), other = twoModels() ? (o.slot === 'A' ? fit.B : fit.A) : null, hid = hidden();
       const sel = insp.active(), selPt = sel && sel.kind === 'pt' ? sel.id : -1;
@@ -658,6 +671,7 @@
       const q = mix ? st.q : sel ? (sel.kind === 'q' ? sel.x : sel.kind === 'pt' && X[sel.id] ? X[sel.id] : null) : null;
       cvs.forEach(o => {
         if (!o.c.visible()) return;
+        if (st.view !== 'all') drawKey(o);
         const { f, v } = pxBox(o.c), ctx = f.ctx;
         const step = st.view === 'all' ? 6 : dragging ? 9 : 4;
         if (hid) { ctx.fillStyle = C.surface; ctx.fillRect(0, 0, v.w, v.h); } else paintField(ctx, o, v, C, step);
