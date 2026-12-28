@@ -401,6 +401,7 @@
       return { pos, neg, fp: pos.map(v => v / c.P), fn: neg.map(v => v / c.N) };
     }
     function drawHist() {
+      { const C0 = PG.col(); PG.key(cv.hist).set([{ s: 0, fill: C0.rose, stroke: C0.ink, lw: 1.6, t: 'cost at this threshold' }, { s: 'down', r: 6, fill: C0.green, t: 'lowest cost' }].concat(ruleOK() ? { s: 'dia', r: 6, fill: C0.surface, stroke: C0.gold, lw: 2.2, t: 'threshold from the cost rule' } : [])); }
       const { c, ctx, w, h, C, b } = start('hist', [46, 14, 44, 24]), H = binsA(st.m), W = words(), sel = insp.active();
       const mid = b.t + 0.6 * (b.b - b.t), cT = mid + 26, X = v => b.l + (b.r - b.l) * (v - dom.lo) / (dom.hi - dom.lo), top = Math.max(...H.fp, ...H.fn) * 1.08, Y = v => mid - (mid - b.t) * v / top;
       const xt = X(thrX()), bw = (b.r - b.l) / nb, ax = isFinite(thr);

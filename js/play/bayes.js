@@ -1077,6 +1077,8 @@
         if (!ch) return;
         const C = PG.col();
         if (main.visible()) {
+          const gold = { mh: { s: 'ring', dash: '3 2.4', lw: 1.6, t: 'typical step, one σ' }, gibbs: { s: 'l', lw: 2, t: 'density along the moving coordinate' }, hmc: { s: 'l', lw: 2.4, t: 'starting push (momentum)' }, mala: { s: 'l', lw: 2.4, t: 'drift uphill' } }[s.sampler];
+          PG.key(main).set([{ s: 'ring', stroke: C.ink, lw: 2.4, t: 'where the chain is' }, { s: 0, r: 2.4, fill: C.ink2, t: 'sample' }, { s: 'l', stroke: C.blue, lw: 1.6, t: 'last 30 samples' }].concat(gold ? Object.assign({ stroke: C.gold }, gold) : [], { s: 1, r: 5.2, fill: PG.seq(0.85, C), t: 'highest density' }));
           const { ctx, w, h } = main.fit(), { v } = geom(w, h); main.v = v;
           ctx.fillStyle = C.surface; ctx.fillRect(0, 0, w, h);
           const f = fieldImg(v, C); ctx.save(); ctx.imageSmoothingEnabled = true; ctx.drawImage(f.off, 0, 0, f.W, f.H, f.px0, f.py0, f.pw, f.ph); ctx.restore();

@@ -378,6 +378,7 @@
     function drawGrid(o) {
       if (!o.c.visible()) return;
       if (st.mx === 'showdown') { drawShow(o); return; }
+      if (o.c.keyRow) o.c.keyRow.set([]);   // the legend of this picture is in the panel on the left
       const f = o.c.fit(), ctx = f.ctx, C = PG.col(), G = geo(f), cs = G.cs, r = runs[o.slot]; o.G = G;
       ctx.fillStyle = C.surface; ctx.fillRect(0, 0, f.w, f.h);
       if (!r) return;
@@ -416,6 +417,7 @@
     // Showdown: one grid, cells shaded by who expanded them (A only teal, B only purple, both grey), both paths, and
     // the two cells where the searches first chose differently
     function drawShow(o) {
+      { const K = PG.col(), ring = (stroke, t) => ({ s: 'ring', stroke, lw: 2.6, t }); PG.key(o.c).set([ring(K.teal, 'first different choice, A'), ring(K.purple, 'and B')]); }   // the cells and paths are explained in the panel below
       const f = o.c.fit(), ctx = f.ctx, C = PG.col(), G = geo(f), cs = G.cs; o.G = G;
       ctx.fillStyle = C.surface; ctx.fillRect(0, 0, f.w, f.h);
       if (runs.length < 2) return;
@@ -476,6 +478,7 @@
     }
     function drawTree(o) {
       if (!o.c.visible() || !T0) return;
+      { const K = PG.col(); PG.key(o.c).set([{ s: 'ring', stroke: K.gold, lw: 3, t: 'where the search is' }, { s: 1, r: 5.2, fill: PG.mix(K.surface, K.slate, 0.6), stroke: K.slate, t: 'visited' }, { s: 1, r: 5.2, fill: PG.mix(K.surface, K.slate, 0.14), stroke: K.slate, t: 'not visited yet' }].concat(st.gm === 'ab' ? { s: 'l', stroke: K.ink2, lw: 1.4, dash: '3 3', t: 'branch cut off' } : [])); }
       const { st: ns, cur } = A.replay(T0, AB.events, kEv), sel = insp.active(), selId = sel && sel.kind === 'node' ? sel.id : -1;
       const f = o.c.fit(), ctx = f.ctx, C = PG.col(), Lt = treeLayout(f, cur), { pos, r, stub } = Lt; treeGeo = Lt;
       ctx.fillStyle = C.surface; ctx.fillRect(0, 0, f.w, f.h);

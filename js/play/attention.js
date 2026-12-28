@@ -339,6 +339,8 @@
     /* ---------- the sequence strip ---------- */
     function drawSeq(C) {
       const c = cvSeq; if (!c.visible()) return;
+      { const goal = tk().target(x), sq = o => Object.assign({ s: 1, r: 5.2 }, o);
+        PG.key(c).set([sq({ fill: C.sunk, stroke: C.ink, lw: 1.3, t: 'the target token' }), sq({ fill: C.green, t: 'top guess, right' }), sq({ fill: C.rose, t: 'top guess, wrong' }), sq({ fill: PG.rgba(C.ink2, 0.45), t: 'another token' })].concat(goal.some(v => v < 0) ? [sq({ fill: C.ink2, t: 'top guess, not scored' })] : [])); }
       const { ctx, w, h } = c.fit(), f = cur.f, n = st.T, t = tk(), inL = t.inLabels, outL = t.outLabels(st.T), y = t.target(x), fo = focus();
       hits.seq = [];
       ctx.fillStyle = C.surface; ctx.fillRect(0, 0, w, h);

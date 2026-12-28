@@ -281,6 +281,7 @@
     }
     const follow = q => once(['f', idOf(q), st.md, mark, A.ptsText(XR)].join(), () => Array.from({ length: 41 }, (_, i) => { const X = XR.map((u, j) => (j === mark ? [u[0], i / 4] : u)); return at(A.fitReg(q.k, q.p, X, st.md), XR[mark][0]); }));
     function drawParams(I, fits, fo, me, X_, line) {
+      { const C = PG.col(); PG.key(cP).set(line ? [{ s: 'l', stroke: C[fo.c], lw: 1.6, t: 'lines with the same loss' }].concat(I.map(q => ({ s: 0, r: q.on ? 5.6 : 4.6, fill: C[q.c], t: `best for ${q.name}` }))) : []); }
       const [f, ctx, C] = begin(cP), b = { x0: 38, x1: f.w - 12, y0: 32, y1: f.h - 34 }, J = (q, w, h) => A.meanLoss(q.k, q.p, X_, w, h);
       if (!line) {   // one number: the average loss is a curve
         const best = I.map((q, i) => J(q, 0, fits[i].h)), hi = Math.max(...best) * 2.6 + 0.2, X = u => b.x0 + (b.x1 - b.x0) * u / 10, Y = v => b.y1 - (b.y1 - b.y0) * v / hi; vP = { b, inv: p => [0, 10 * (p.x - b.x0) / (b.x1 - b.x0)] };

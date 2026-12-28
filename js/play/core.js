@@ -204,7 +204,8 @@
   };
   // PG.key(c) → { set(items) }: a legend of the markers in a row under the plot c (from PG.canvas). Call set at the start of
   // every draw, before c.fit(): the row takes its room from the picture. An item is { t: label (HTML-safe), s: 0 circle,
-  // 1 square, 2 triangle, 'ring', 'x', 'dia', 'star', 'cen' (a cluster center) or 'l' (a line), fill, stroke, lw, dash, r },
+  // 1 square, 2 triangle, 'down' (a triangle on its tip), 'ring', 'x', 'dia', 'star', 'cen' (a cluster center), 'aim' (a cursor),
+  // 'l' (a line) or 'tick' (a short upright line), fill, stroke, lw, dash, r },
   // drawn like PG.marker draws the point itself. PG.key(c) gives the same row every time; no items: no row
   PG.key = c => {
     if (c.keyRow) return c.keyRow;
@@ -217,6 +218,9 @@
         : q.s === 2 ? `<path d="M9 ${n(-1.15)} L${n(1.05)} ${n(0.75)} L${n(-1.05)} ${n(0.75)} Z" ${a}/>`
         : q.s === 'x' ? `<path d="M${n(-1)} ${n(-1)} L${n(1)} ${n(1)} M${n(1)} ${n(-1)} L${n(-1)} ${n(1)}" ${a}/>`
         : q.s === 'dia' ? `<path d="M9 ${n(-1)} L${n(1)} 9 L9 ${n(1)} L${n(-1)} 9 Z" ${a}/>`
+        : q.s === 'down' ? `<path d="M9 ${n(1.15)} L${n(1.05)} ${n(-0.75)} L${n(-1.05)} ${n(-0.75)} Z" ${a}/>`
+        : q.s === 'aim' ? `<circle cx="9" cy="9" r="4.6" ${a}/><path d="M1 9 L6.5 9 M11.5 9 L17 9 M9 1 L9 6.5 M9 11.5 L9 17" ${a}/>`
+        : q.s === 'tick' ? `<path d="M9 5 L9 13" ${a}/>`
         : q.s === 'l' ? `<path d="M1 9 L17 9" ${a}/>`
         : q.s === 'star' ? `<path d="M${Array.from({ length: 10 }, (_, i) => { const u = (i % 2 ? 0.45 : 1) * 7, w = -Math.PI / 2 + i * Math.PI / 5; return (9 + u * Math.cos(w)).toFixed(2) + ' ' + (9 + u * Math.sin(w)).toFixed(2); }).join(' L')} Z" ${a}/>`
         : q.s === 'cen' ? `<circle cx="9" cy="9" r="6.5" ${a}/><path d="M5.6 9 L12.4 9 M9 5.6 L9 12.4" fill="none" stroke="${PG.col().surface}" stroke-width="2"/>`

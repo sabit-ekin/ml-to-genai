@@ -173,7 +173,7 @@
       const n = A.settings(set), old = st.part; if (again && !(keep && keep.sd != null)) n.sd = st.sd;
       stopAll(); noScen = true;
       if (guessing()) { leaveGuess(); st.mx = 'classic'; modeBar.set('classic'); D = null; }
-      Object.assign(st, n, { scn: key, sv: vi, rev: -1 }); insp.pin(null);
+      insp.pin(null); Object.assign(st, n, { scn: key, sv: vi, rev: -1 });   // unpin first: it redraws the stage, which is still the old part's
       if (st.part === 'A') { G = A.load(st.gk); base = st.gk; undo = []; from = -1; was = null; G.target = kc = st.tg; openA(); say(''); }
       else if (st.part === 'B') buildB(true); else buildC();
       sMu.set(st.mu, true); selBK.set(st.bk, true); sDeg.set(st.deg, true); sSg.set(st.sig, true); sNl.set(st.nl, true); selCG.set(st.ck, true); sD.set(st.l, true);
@@ -466,6 +466,7 @@
     /* ---------- Part A: drawing ---------- */
     function drawGraph() {
       const c = cv[0]; if (!c.visible()) return;
+      { const C = PG.col(), nd = (col, t) => ({ s: 0, r: 5.6, fill: PG.mix(C.surface, col, 0.5), stroke: col, lw: 1.6, t }); PG.key(c).set([nd(C.orange, 'positive value'), nd(C.blue, 'negative value'), { s: 'ring', stroke: C.gold, lw: 3, t: 'target node' }, { s: 'l', stroke: C.slate, lw: 2.4, dash: '4 3', t: 'message to come' }, { s: 'l', stroke: C.teal, lw: 3.6, t: 'message arrived' }]); }
       const { ctx, w, h } = c.fit(), C = PG.col(), n = G.pos.length, t = G.target, hd = hide(), sel = insp.active();
       ctx.clearRect(0, 0, w, h);
       const nar = w < 470, r = nar ? 17.5 : Math.max(15, Math.min(21, 0.075 * Math.min(w, 1.4 * h))), px = nar ? 10 : 30, b = { l: r + px, r: w - r - px, t: 30 + r, b: h - r - 20 };   // narrow: numbers instead of "node 4"
@@ -993,7 +994,7 @@
       if (st.part === 'A') { if (!Mx) openA(); syncA(); } else if (st.part === 'B') { if (!D) buildB(!guessing()); startSweep(); } else buildC();
     }
     function stopAll() { runA.stop(); runB.stop(); runC.stop(); clearTimeout(playT); clearTimeout(sweepT); clearTimeout(manyT); manyT = 0; stopReplay(); }
-    function setPart(v) { if (v === st.part) return; stopAll(); st.part = v; st.rev = -1; insp.pin(null); if (guessing()) roundStart(); show(); buildStage(); save(); refresh(); paintDiag(); }
+    function setPart(v) { if (v === st.part) return; stopAll(); insp.pin(null); st.part = v; st.rev = -1; if (guessing()) roundStart(); show(); buildStage(); save(); refresh(); paintDiag(); }
     function setMix(v) {
       stopAll(); const old = st.mx; st.mx = v; st.rev = -1; st.guess = null; modeBar.set(v); insp.pin(null);
       if (v === 'guess') { dropScen(); enterGuess(); } else if (old === 'guess') leaveGuess();

@@ -380,6 +380,9 @@
     let vN = {};
     const star = (ctx, C, x, y, r) => { ctx.beginPath(); for (let i = 0; i < 10; i++) { const t = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.45 : r; ctx.lineTo(x + q * Math.cos(t), y + q * Math.sin(t)); } ctx.closePath(); ctx.fillStyle = C.gold; ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = 1.2; ctx.stroke(); };
     function drawNext() {
+      { const C = PG.col(), o = C[COLOR[st.a]], m = C[curS() && st.sv >= 0 ? PG.SCN_COL[st.sv] : 'maroon'];
+        PG.key(cP).set([{ s: 0, r: 4, fill: PG.rgba(o, 0.9), t: 'example used' }, { s: 0, r: 4, fill: PG.rgba(o, 0.35), t: 'still to come' }, { s: 0, r: 5.6, fill: C.ink, stroke: C.surface, t: 'this one' }]);
+        PG.key(cW).set([{ s: 0, r: 5.6, fill: m, stroke: C.surface, t: 'weights now' }, { s: 0, r: 2.8, fill: m, t: 'after each example' }, { s: 'l', stroke: C.ink2, lw: 1, t: 'same loss' }]); }
       const Q = NX.N, k = NX.k, path = Q.path.slice(0, k + 1), me = c => c[curS() && st.sv >= 0 ? PG.SCN_COL[st.sv] : 'maroon'];
       { const [f, ctx, C] = begin(cP), pts = Q.path.slice(1, 101).map(p => p.a), ext = Math.max(1, ...pts.flat().map(Math.abs)) * 1.12, v = PG.view({ x0: -ext, x1: ext, y0: -ext, y1: ext }, f.w - 22, f.h - 44, { equal: true, pad: 12 }), X = x => v.X(x) + 20, Y = y => v.Y(y) + 28, bx = { x0: X(-ext), x1: X(ext), y0: Y(ext), y1: Y(-ext) };
         ctx.fillStyle = PG.rgba(C.gold, 0.13); ctx.fillRect(X(0), Y(ext), X(ext) - X(0), Y(0) - Y(ext));
