@@ -238,7 +238,7 @@ FAM = [('Autoregressive', 'p-slate', [2, 3, 1, 'exact', 3]),
        ('Normalizing flow', 'p-green', [2, 3, 3, 'exact', 2]),
        ('Diffusion', 'p-blue', [3, 3, 1, 'bound', 3])]
 COLS = ['quality', 'diversity', 'sampling speed', 'likelihood', 'stable training']
-g = ['<svg class="fig big xl" viewBox="0 0 640 262" role="img" aria-label="Table of five families rated on quality, diversity, sampling speed, likelihood and training stability. Autoregressive: medium quality on images, high diversity, slow, exact likelihood, stable. VAE: lower quality, high diversity, fast, a bound, stable. GAN: high quality, low diversity, fast, no likelihood, unstable. Normalizing flow: medium quality, high diversity, fast, exact likelihood, fairly stable. Diffusion: high quality, high diversity, slow, a bound, stable.">']
+g = ['<svg class="fig big xl" viewBox="0 0 640 274" role="img" aria-label="Table of five families rated on quality, diversity, sampling speed, likelihood and training stability. Autoregressive: medium quality on images, high diversity, slow, exact likelihood, stable. VAE: lower quality, high diversity, fast, a bound, stable. GAN: high quality, low diversity, fast, no likelihood, unstable. Normalizing flow: medium quality, high diversity, fast, exact likelihood, fairly stable. Diffusion: high quality, high diversity, slow, a bound, stable.">']
 cx0, cw = 186, 90
 for j, c in enumerate(COLS):
     words = c.split(' ')
@@ -258,7 +258,7 @@ for i, (name, col, vals) in enumerate(FAM):
                 st = '' if t < v else ' style="fill:none;stroke-width:1.6"'
                 g.append(f'<circle class="{cls}" cx="{f(xc - 18 + t * 18)}" cy="{y + 18}" r="6"{st}/>')
     g.append('</g>')
-g.append(text(320, 258, 'three dots = strong; a typical picture for images, with plenty of exceptions', 'sm', 'middle'))
+g.append(text(320, 270, 'three dots = strong; a typical picture for images, with plenty of exceptions', 'sm', 'middle'))
 g.append('</svg>'); out['compare'] = ''.join(g)
 
 # ---------------- 9. Elo: win probability against rating gap ----------------

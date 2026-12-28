@@ -513,6 +513,21 @@ html.slides .c10 .c10-wide { max-width: 30em; }`;
       if (polName !== 'own') { own = Object.assign({}, polName === 'middle' ? lib.MIDDLE : lib.TOP); polName = 'own'; polSeg.set('own'); }
       own[k] = (own[k] + 1) % 4; reset();
     });
+    let cell = L().START.slice();
+    const turnable = s => lib.nonTerminal().some(q => lib.key(q) === lib.key(s));
+    G().keys(cv, {
+      text: 'Arrow keys pick a cell, Enter turns its arrow.',
+      at() { if (!geo) return null; const p = geo.at(cell); return [p[0], p[1], geo.cs / 2 - 3]; },
+      move(dx, dy) { const s = [cell[0] + dx, cell[1] - dy]; if (turnable(s)) cell = s; },
+      act() {
+        if (polName !== 'own') { own = Object.assign({}, polName === 'middle' ? lib.MIDDLE : lib.TOP); polName = 'own'; polSeg.set('own'); }
+        const k = lib.key(cell); own[k] = (own[k] + 1) % 4; reset();
+      },
+      say() {
+        const pr = policy()[lib.key(cell)], a = pr.indexOf(1);
+        return `Column ${cell[0] + 1}, row ${cell[1] + 1}: ${a < 0 ? 'a random move' : 'arrow ' + L().ACTS[a][2]}. Expected return ${fmt(expected)}`;
+      }
+    });
     $('[data-a=one]').onclick = () => run(1);
     $('[data-a=many]').onclick = () => run(100);
     $('[data-a=reset]').onclick = reset;

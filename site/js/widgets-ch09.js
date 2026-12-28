@@ -716,6 +716,15 @@ html.slides table.c9-tbl { font-size: 1.08em; }
     const endPaint = () => { paint = null; };
     cv.addEventListener('pointerup', endPaint);
     cv.addEventListener('pointercancel', endPaint);
+    let kc = [8, 8];              // the pixel the keys are on: row, column
+    root.GD.keys(cv, {
+      text: 'Arrows move over the image (Shift: 4 pixels), Enter paints or clears a pixel, N inspects the next feature-map cell.',
+      at: () => lay && [lay.xi + (kc[1] + S.p + 0.5) * lay.cs, lay.y0 + (kc[0] + S.p + 0.5) * lay.cs, lay.cs / 2 + 2],
+      move(dx, dy, big) { const k = big ? 4 : 1; kc = [clamp(kc[0] - dy * k, 0, N - 1), clamp(kc[1] + dx * k, 0, N - 1)]; },
+      act() { const i = kc[0] * N + kc[1]; stop(); S.img[i] = S.img[i] > 0.5 ? 0 : 1; S.filled = S.m * S.m; recompute(false); },
+      next(d) { const n = S.m * S.m; if (!n) return; stop(); S.filled = n; S.cur = (S.cur + d + n) % n; draw(); },
+      say: () => `Row ${kc[0] + 1}, column ${kc[1] + 1}, ${S.img[kc[0] * N + kc[1]] > 0.5 ? 'white' : 'black'}`
+    });
     const ro = onWidth(el, draw);
     recompute(true);
     return { redraw: draw, onSlide: draw, play: run, destroy() { stop(); ro.disconnect(); } };
@@ -941,8 +950,8 @@ html.slides table.c9-tbl { font-size: 1.08em; }
     segmented(ui, 'Activation', [['tanh', 'tanh'], ['linear', 'No activation (linear)']], S.act, v => { S.act = v; draw(); }, gM);
     const Mx = metrics(ui, ['', '', '']);
     const note = noteBox(ui);
-    let lay = null;
-    function showMode() { gP.hidden = S.mode !== 'parity'; gM.hidden = S.mode !== 'memory'; ui.hint.innerHTML = HINT[S.mode]; cv.classList.toggle('c9-click', S.mode === 'parity'); }
+    let lay = null, keys = null;
+    function showMode() { if (keys) keys.on(S.mode === 'parity'); gP.hidden = S.mode !== 'parity'; gM.hidden = S.mode !== 'memory'; ui.hint.innerHTML = HINT[S.mode]; cv.classList.toggle('c9-click', S.mode === 'parity'); }
     function stop() { if (S.timer) { clearInterval(S.timer); S.timer = null; } }
     function step() { stop(); if (S.t >= TB) S.t = 0; S.t++; draw(); }
     function run() {
@@ -1064,6 +1073,14 @@ html.slides table.c9-tbl { font-size: 1.08em; }
       if (k < 0 || k >= TB || Math.abs(y - lay.yX) > lay.rx * 1.6) return;
       S.bits[k] = 1 - S.bits[k];
       draw();
+    });
+    let kb = 0;
+    keys = root.GD.keys(cv, {
+      text: 'Left and right arrows pick an input bit, Enter flips it.',
+      at: () => lay && [lay.left + lay.colW * (kb + 0.5), lay.yX, lay.rx + 5, lay.rx + 5],
+      move(dx, dy, big) { kb = clamp(kb + dx * (big ? 4 : 1), 0, TB - 1); },
+      act() { S.bits[kb] = 1 - S.bits[kb]; draw(); },
+      say: () => `Bit ${kb + 1} of ${TB} is ${S.bits[kb]}`
     });
     const ro = onWidth(el, draw);
     showMode(); draw();
@@ -1336,6 +1353,23 @@ html.slides table.c9-tbl { font-size: 1.08em; }
       draw();
     });
     cv.addEventListener('pointercancel', () => { drag = null; });
+    let cur = 0;
+    root.GD.keys(cv, {
+      text: 'N picks the next node, arrows move it (Shift: bigger steps), Enter selects it, or joins it to the selected node or cuts that edge.',
+      at() { if (!lay) return null; cur = Math.min(cur, S.pos.length - 1); const p = S.pos[cur]; return [lay.pad + p[0] * (lay.w - 2 * lay.pad), lay.pad + p[1] * (lay.h - 2 * lay.pad), lay.r + 5, lay.r + 5]; },
+      to(x, y) { S.pos[cur] = [clamp((x - lay.pad) / (lay.w - 2 * lay.pad), 0, 1), clamp((y - lay.pad) / (lay.h - 2 * lay.pad), 0, 1)]; draw(); },
+      next(d) { cur = (cur + d + S.pos.length) % S.pos.length; },
+      act() {
+        if (cur === S.sel) S.sel = -1;
+        else if (S.sel < 0) S.sel = cur;
+        else { stop(); S.edges = C10.toggleEdge(S.edges, S.sel, cur); S.sel = -1; }
+        draw();
+      },
+      say() {
+        const nb = S.edges.filter(e => e.includes(cur)).map(e => (e[0] === cur ? e[1] : e[0]) + 1);
+        return `Node ${cur + 1} of ${S.pos.length}${S.sel === cur ? ', selected' : ''}, value ${num(S.x[cur], 2)}, ${nb.length ? 'joined to ' + nb.join(', ') : 'no edges'}`;
+      }
+    });
     const ro = onWidth(el, draw);
     load();
     return { redraw: draw, onSlide: draw, play: run, destroy() { stop(); ro.disconnect(); } };

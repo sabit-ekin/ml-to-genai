@@ -895,6 +895,17 @@ html.slides table.c7b-tbl { font-size: 1.08em; }
       S.start = [V[0] + (e.clientX - r.left) / r.width * (V[1] - V[0]), V[3] - (e.clientY - r.top) / r.height * (V[3] - V[2])];
       stop(); rec(); S.i = 0; play();
     });
+    G.keys(cv, {
+      text: 'Arrows move the start (Shift: bigger steps), Enter starts the race from there.',
+      at() { const V = C8.SURF[S.surf].view; return [(S.start[0] - V[0]) / (V[1] - V[0]) * cv.clientWidth, (V[3] - S.start[1]) / (V[3] - V[2]) * cv.clientHeight, 13, 13]; },
+      to(x, y) {
+        const V = C8.SURF[S.surf].view;
+        S.start = [clamp(V[0] + x / cv.clientWidth * (V[1] - V[0]), V[0], V[1]), clamp(V[3] - y / cv.clientHeight * (V[3] - V[2]), V[2], V[3])];
+        stop(); rec(); S.i = 0; draw();
+      },
+      act() { stop(); S.i = 0; play(); },
+      say: () => `Start at ${num(S.start[0], 2)}, ${num(S.start[1], 2)}`
+    });
     preset(); rec(); S.i = el.dataset.open === 'start' ? 0 : STEPS;
     const ro = onWidth(el, draw);
     draw();

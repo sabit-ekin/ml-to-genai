@@ -421,6 +421,14 @@ html.slides table.c3-tbl { font-size: 1.05em; }
     cv.addEventListener('pointermove', e => { if (dragging) setFrom(e); });
     const end = () => { dragging = false; };
     cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+    window.GD.keys(cv, {
+      text: 'Arrows move your rule (Shift: bigger steps).',
+      move(dx, dy, big) {
+        const f = S.feat, d = dx || dy;
+        S.thr[f] = clamp(S.thr[f] + d * (f ? 1 : 0.2) * (big ? 5 : 1), 0, f ? 60 : 10);
+        draw();
+      }
+    });
     sel.addEventListener('change', () => { S.feat = +sel.value; draw(); });
     $('[data-a=learn]').onclick = () => {
       S.model = L.learnLine(S.pts, 400); S.modelWeek = S.week;

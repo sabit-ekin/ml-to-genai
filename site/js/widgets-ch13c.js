@@ -317,7 +317,11 @@
     }
     function setQ(e) {
       if (!map) return;
-      const r = cv.getBoundingClientRect(), p = map.inv(e.clientX - r.left, e.clientY - r.top);
+      const r = cv.getBoundingClientRect();
+      setAt(e.clientX - r.left, e.clientY - r.top);
+    }
+    function setAt(px, py) {
+      const p = map.inv(px, py);
       p[1] = Math.max(0.03, p[1]);
       const n = norm(p); if (n < 0.15) { p[0] *= 0.15 / n; p[1] *= 0.15 / n; }
       if (n > 1.75) { p[0] *= 1.75 / n; p[1] *= 1.75 / n; }
@@ -327,6 +331,12 @@
     cv.addEventListener('pointermove', e => { if (dragging) setQ(e); });
     cv.addEventListener('pointerup', () => { dragging = false; });
     cv.addEventListener('pointercancel', () => { dragging = false; });
+    G().keys(cv, {
+      text: 'Arrows move the query (Shift: bigger steps).',
+      at() { const d = normalize ? unit(q) : q; return map && [(d[0] - view.x0) / (view.x1 - view.x0) * cv.clientWidth, (view.y1 - d[1]) / (view.y1 - view.y0) * cv.clientHeight]; },
+      to: setAt,
+      say: () => 'Top results: ' + topK(q, PHRASE_PTS, k, measure, normalize).map(i => PHRASES[i][0]).join(', ')
+    });
     el.querySelectorAll('button[data-meas]').forEach(b => { b.onclick = () => { measure = b.dataset.meas; el.querySelectorAll('button[data-meas]').forEach(x => x.classList.toggle('on', x === b)); panel(); draw(); }; });
     $('#' + id + '-k').addEventListener('input', e => { k = +e.target.value; $('#' + id + '-ko').textContent = k; panel(); draw(); });
     $('#' + id + '-n').addEventListener('change', e => { normalize = e.target.checked; panel(); draw(); });
@@ -427,13 +437,23 @@
     }
     function setQ(e) {
       if (!map) return;
-      const r = cv.getBoundingClientRect(), p = map.inv(e.clientX - r.left, e.clientY - r.top);
+      const r = cv.getBoundingClientRect();
+      setAt(e.clientX - r.left, e.clientY - r.top);
+    }
+    function setAt(px, py) {
+      const p = map.inv(px, py);
       q = [Math.min(A, Math.max(0, p[0])), Math.min(1, Math.max(0, p[1]))]; draw();
     }
     cv.addEventListener('pointerdown', e => { dragging = true; cv.setPointerCapture(e.pointerId); setQ(e); });
     cv.addEventListener('pointermove', e => { if (dragging) setQ(e); });
     cv.addEventListener('pointerup', () => { dragging = false; });
     cv.addEventListener('pointercancel', () => { dragging = false; });
+    G().keys(cv, {
+      text: 'Arrows move the query star (Shift: bigger steps).',
+      at: () => map && [q[0] * cv.clientHeight, (1 - q[1]) * cv.clientHeight],
+      to: setAt,
+      say: () => `Recall for this query ${$('[data-m=rec]').textContent}, ${$('[data-m=ops]').textContent} distances computed`
+    });
     $('#' + id + '-K').addEventListener('input', e => {
       K = +e.target.value; $('#' + id + '-Ko').textContent = K;
       km = kmeans(pts, K, 5, 25); avg = null; grid = null; draw();

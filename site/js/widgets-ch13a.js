@@ -236,6 +236,15 @@
       const c = Math.min(I.g - 1, Math.floor((e.clientX - rc.left) / rc.width * I.g)), r = Math.min(I.g - 1, Math.floor((e.clientY - rc.top) / rc.height * I.g));
       sel = r * I.g + c; draw();
     });
+    G().keys(cv, {
+      text: 'Arrows pick a patch (Shift: 4 at a time).',
+      at() { const I = info(), cs = cv.clientWidth / I.g; return [(sel % I.g + 0.5) * cs, (Math.floor(sel / I.g) + 0.5) * cs, cs / 2 + 3]; },
+      move(dx, dy, big) {
+        const g = info().g, k = big ? 4 : 1, lim = v => Math.max(0, Math.min(g - 1, v));
+        sel = lim(Math.floor(sel / g) - dy * k) * g + lim(sel % g + dx * k); draw();
+      },
+      say() { const I = info(); return `Patch ${sel + 1} of ${I.n}: row ${Math.floor(sel / I.g) + 1}, column ${sel % I.g + 1}`; }
+    });
     const onTheme = () => { sceneKey = ''; draw(); };
     themeWatch.add(onTheme);
     sel = defaultSel(info());
@@ -433,6 +442,12 @@
     cv.addEventListener('pointermove', e => { if (dragging) { img = angleAt(e); update(); } });
     const end = () => { dragging = false; };
     cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+    G().keys(cv, {
+      text: 'Left and right arrows turn the image arrow (Shift: bigger steps).',
+      at() { const w = cv.clientWidth, a = img * Math.PI / 180; return [w / 2 + w * 0.33 * Math.cos(a), w / 2 - w * 0.33 * Math.sin(a)]; },
+      move(dx, dy, big) { img = (img + (dy - dx) * (big ? 15 : 3) + 360) % 360; update(); },
+      say: () => $('[data-m=msg]').textContent.split('Adding')[0]
+    });
     el.querySelectorAll('[data-pre]').forEach(b => b.addEventListener('click', () => { img = ZS_PRESETS[+b.dataset.pre].d; update(); }));
     ZS_LABELS.forEach((L, i) => $('#' + id + '-l' + i).addEventListener('change', e => { on[i] = e.target.checked; update(); }));
     $('#' + id + '-t').addEventListener('input', e => { tau = tauOf(+e.target.value); update(); });

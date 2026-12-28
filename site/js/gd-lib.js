@@ -225,6 +225,109 @@
     ctx.restore();
   }
 
+  // ---------- keyboard for a canvas or SVG that is worked with the pointer ----------
+  /* GD.keys(cv, o) makes cv focusable and gives it keys. Every part of o is optional except text.
+       o.text            the keys in words: added to the aria-label, and shown as a hint while cv has keyboard focus
+       o.at()            -> [x, y] or [x, y, halfWidth, halfHeight] of the selected thing, in CSS px of cv; null = no ring
+       o.to(x, y)        move the selected thing there: called with at() shifted by one step (o.step px, 4 times that with Shift)
+       o.move(dx, dy, big)   used instead of o.to; dx and dy are -1, 0 or 1, dy = 1 is up
+       o.next(dir)       pick the next (1) or previous (-1) thing: N or ], Shift+N or [
+       o.act()           Enter or Space
+       o.say()           a few words for screen readers, read out once the keys rest
+     Returns { on(yes, text), label(text) }: switch the keys on or off for a mode, or give cv a new aria-label.
+     A mouse or finger never gives cv the focus, so the arrows keep turning the slides after a drag. */
+  const kb = { all: null, cv: null, hint: null, mark: null, live: null, timer: 0, place: null };
+  function kbSetup() {
+    if (kb.hint) return;
+    const st = document.createElement('style');
+    st.textContent = '.gdk-on { outline: 2px solid var(--maroon-ink) !important; outline-offset: 2px !important; }' +
+      '.gdk-hint, .gdk-mark { position: absolute !important; margin: 0 !important; pointer-events: none; z-index: 6; box-sizing: border-box; }' +
+      '.gdk-hint { width: max-content; padding: .25em .7em !important; border-radius: .6em !important; background: var(--ink) !important; color: var(--surface); font: 600 .76em/1.35 var(--ui); }' +
+      '.gdk-mark { border: 2px solid var(--maroon-ink); background: none !important; box-shadow: 0 0 0 2px var(--surface), inset 0 0 0 2px var(--surface); }' +
+      '.gdk-live { position: fixed; left: 0; top: 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; pointer-events: none; }' +
+      '@media print { .gdk-hint, .gdk-mark { display: none !important; } }';
+    document.head.appendChild(st);
+    const mk = (cls, hide) => { const d = document.createElement('div'); d.className = cls; if (hide) d.setAttribute('aria-hidden', 'true'); return d; };
+    kb.hint = mk('gdk-hint', true); kb.mark = mk('gdk-mark', true); kb.live = mk('gdk-live');
+    kb.live.setAttribute('aria-live', 'polite');
+    document.body.appendChild(kb.live);
+    window.addEventListener('resize', () => { if (kb.place) requestAnimationFrame(() => kb.place && kb.place()); });
+  }
+  function keys(cv, o) {
+    const role = cv.getAttribute('role');
+    let base = cv.getAttribute('aria-label') || '', live = true, text = o.text, back = 0;
+    const paint = () => {
+      cv.setAttribute('aria-label', live ? base.replace(/[.\s]*$/, '. ') + 'With the keyboard: ' + text[0].toLowerCase() + text.slice(1) : base);
+      if (live) { cv.setAttribute('tabindex', '0'); cv.setAttribute('role', 'application'); }
+      else { cv.removeAttribute('tabindex'); if (role) cv.setAttribute('role', role); else cv.removeAttribute('role'); }
+    };
+    const host = () => cv.closest('.bench') || cv.parentElement;
+    function place() {
+      const h = host();
+      if (kb.hint.parentNode !== h) h.append(kb.mark, kb.hint);   // also after the widget rebuilt its inside
+      const a = h.getBoundingClientRect(), r = cv.getBoundingClientRect(), x0 = r.left - a.left - h.clientLeft, y0 = r.top - a.top - h.clientTop;
+      kb.hint.style.maxWidth = Math.round(r.width) + 'px';
+      kb.hint.style.left = Math.round(x0) + 'px';
+      kb.hint.style.top = Math.round(y0 - kb.hint.offsetHeight - 5) + 'px';
+      const p = o.at ? o.at() : null, s = kb.mark.style;
+      s.display = p ? 'block' : 'none';
+      if (!p) return;
+      const hw = p[2] || 11, hh = p[3] || hw;
+      s.left = (x0 + p[0] - hw) + 'px'; s.top = (y0 + p[1] - hh) + 'px'; s.width = 2 * hw + 'px'; s.height = 2 * hh + 'px';
+      s.borderRadius = p[2] && !p[3] ? '4px' : '50%';   // [x, y, half] marks a square cell, [x, y, r, r] a round point
+    }
+    function hide() {
+      if (kb.cv !== cv) return;
+      kb.cv = kb.place = null; clearTimeout(kb.timer);
+      kb.hint.remove(); kb.mark.remove(); cv.classList.remove('gdk-on');
+    }
+    const say = () => {
+      clearTimeout(kb.timer);
+      if (o.say) kb.timer = setTimeout(() => { const s = o.say(); kb.live.textContent = s === kb.live.textContent ? s + '\u00a0' : s; }, 450);
+    };
+    // listened for on the document: Chrome lets the mouse focus an SVG that has its own focus listeners
+    if (!kb.all) {
+      kb.all = new WeakMap();
+      document.addEventListener('focusin', e => { const k = kb.all.get(e.target); if (k) k.show(); });
+      document.addEventListener('focusout', e => { const k = kb.all.get(e.target); if (k) k.hide(); });
+    }
+    kb.all.set(cv, { hide, show() { kbSetup(); kb.cv = cv; kb.hint.textContent = text; kb.place = place; cv.classList.add('gdk-on'); place(); } });
+    // a press must leave the focus where it was: without a tabindex cv cannot take it
+    cv.addEventListener('pointerdown', () => {
+      if (!live || document.activeElement === cv) return;
+      clearTimeout(back); cv.removeAttribute('tabindex');
+      const give = () => {
+        removeEventListener('pointerup', give, true); removeEventListener('pointercancel', give, true);
+        back = setTimeout(() => { if (live) cv.setAttribute('tabindex', '0'); }, 400);
+      };
+      addEventListener('pointerup', give, true); addEventListener('pointercancel', give, true);
+    });
+    cv.addEventListener('keydown', e => {
+      if (!live || e.ctrlKey || e.metaKey || e.altKey) return;
+      const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
+      const n = !o.next ? 0 : e.key === ']' ? 1 : e.key === '[' ? -1 : /^n$/i.test(e.key) ? (e.shiftKey ? -1 : 1) : 0;
+      if (e.key === 'PageUp' || e.key === 'PageDown') return e.stopPropagation();   // still scrolls the notes, never turns the slide
+      if (!d && !n && e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault(); e.stopPropagation();
+      if (d && o.move) o.move(d[0], d[1], e.shiftKey);
+      else if (d && o.to) { const p = o.at(), k = (o.step || 5) * (e.shiftKey ? 4 : 1); if (p) o.to(p[0] + d[0] * k, p[1] - d[1] * k); }
+      else if (n) o.next(n);
+      else if (!d && o.act) { if (e.repeat) return; o.act(); }
+      else return;
+      if (kb.cv === cv) place();
+      say();
+    });
+    paint();
+    return {
+      on(yes, t) {
+        live = !!yes; if (t) text = t;
+        paint();
+        if (kb.cv === cv) { if (live) { kb.hint.textContent = text; place(); } else { hide(); cv.blur(); } }
+      },
+      label(t) { base = t; paint(); }
+    };
+  }
+
   // ---------- code templates ----------
   const fmt = v => (Math.round(v * 1000) / 1000).toString();
   const code = {
@@ -309,6 +412,6 @@ end`
   window.GD = {
     data: { x: X, y: Y }, loss, grad, run, lmax, lmin, wStar, bStar, Lmin, etaMax: 2 / lmax,
     css, rgb, onTheme, reducedMotion, fit, VIEW, mapper, contour, drawPath, drawStar, drawFit, drawLossCurve,
-    code, codeTabs, fmt
+    keys, code, codeTabs, fmt
   };
 })();

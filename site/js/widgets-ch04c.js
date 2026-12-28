@@ -1308,6 +1308,12 @@ table.c4c-t td.c4c-zero { color: var(--maroon-ink); font-weight: 700; }
     cvG.addEventListener('pointerdown', ev => { if (root.Ink && root.Ink.tool) return; T.stop(); S.drag = true; try { cvG.setPointerCapture(ev.pointerId); } catch (e) { /* not supported */ } point(ev); });
     cvG.addEventListener('pointermove', ev => { if (S.drag) point(ev); });
     ['pointerup', 'pointercancel'].forEach(n => cvG.addEventListener(n, () => { S.drag = false; }));
+    root.GD.keys(cvG, {
+      text: 'Arrows move the lowest point of the loss ✕ (Shift: bigger steps).',
+      at() { const m = (S.map || [])[0]; return m && [m.ox + (S.c[0] - VIEW[0]) * m.sc, m.oy + m.size - (S.c[1] - VIEW[0]) * m.sc]; },
+      to(x, y) { const m = S.map[0]; T.stop(); S.c = [clamp(VIEW[0] + (x - m.ox) / m.sc, -1, 2.5), clamp(VIEW[0] + (m.oy + m.size - y) / m.sc, -1, 2.5)]; draw(); },
+      say: () => `Lowest point at ${num(S.c[0], 2)}, ${num(S.c[1], 2)}. L1 solution ${Mx[0].b.textContent}, L2 solution ${Mx[1].b.textContent}`
+    });
     const T = ticker(el, 45, () => {
       if (S.view === 'paths') { if (S.li >= LAMS.length - 1) return false; S.li++; sI.set(S.li); draw(); return S.li < LAMS.length - 1; }
       if (S.lam >= LMAX) return false;
@@ -1417,6 +1423,11 @@ table.c4c-t td.c4c-zero { color: var(--maroon-ink); font-weight: 700; }
       draw();
     });
     ['pointerup', 'pointercancel'].forEach(n => cv.addEventListener(n, () => { S.drag = null; }));
+    root.GD.keys(cv, {
+      text: 'Arrows turn and tilt the surface (Shift: bigger steps).',
+      move(dx, dy, big) { const k = big ? 40 : 10; S.az += dx * k * 0.01; S.el = clamp(S.el - dy * k * 0.006, 0.15, 1.2); draw(); },
+      say: () => `Turned to ${Math.round(S.az * 180 / Math.PI)} degrees, tilted to ${Math.round(S.el * 180 / Math.PI)} degrees`
+    });
     const T = ticker(el, 50, () => {
       S.lam = Math.min(TARGET, +(S.lam + 0.02).toFixed(2)); sL.set(S.lam); draw();
       return S.lam < TARGET;
@@ -1512,7 +1523,10 @@ table.c4c-t td.c4c-zero { color: var(--maroon-ink); font-weight: 700; }
       }
       const L = fit(cvL, 2.8, 7);
       if (L) {
-        const c = L.c, F = frame(L, t, { x: 0, y: 0, w: L.w, h: L.h }, { x: [0, MAXIT], y: [0, 1.5], yt: [0, 0.5, 1, 1.5], xt: [0, 500, 1000, 1500], left: 2, right: 'training step →' });
+        // 2 fits the opening data; other data can climb higher, and the axis grows with the plain curve and yours
+        const top = Math.max(2, Math.ceil(Math.max(...P0.va, ...R.va, ...R.tr) * 2) / 2), dt = top > 2.5 ? 1 : 0.5;
+        const c = L.c, F = frame(L, t, { x: 0, y: 0, w: L.w, h: L.h }, { x: [0, MAXIT], y: [0, top], yt: Array.from({ length: Math.floor(top / dt) + 1 }, (_, i) => i * dt), xt: [0, 500, 1000, 1500], left: 2 });
+        text(L, t, 'step →', F.X(1250), F.y1 + L.fs * 0.62, t.ink2, 'center', 0.56, 500);   // among the ticks, clear of every curve
         line(c, F, P0.its, P0.tr, rgba(t.ink2, 0.9), 1.4); line(c, F, P0.its, P0.va, rgba(t.ink2, 0.9), 1.4, [5, 4]);
         line(c, F, R.its, R.tr, t.a, 2.2); line(c, F, R.its, R.va, t.b, 2.2);
         if (S.early && R.bestNet) { vline(c, F.X(R.bestIt), F.y0, F.y1, t.good, 1.4, [3, 3]); dot(c, F.X(R.bestIt), F.Y(R.best), Math.max(3, L.fs * 0.26), t.good, t.surface); text(L, t, R.stopped ? 'stopped; best step ' + R.bestIt : 'best so far', F.X(R.bestIt) + L.fs * 0.4, F.y0 + L.fs * 0.5, t.good, 'left', 0.58, 700); }
