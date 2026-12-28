@@ -150,6 +150,8 @@
 .c11-i .panel { display: grid; gap: .55em; }
 .c11-i .metrics { margin: 0; }
 .c11-i .metrics b { display: block; white-space: nowrap; overflow: hidden; }
+.c11-i .metrics div { container-type: inline-size; padding-inline: .35em; }
+.c11-i .metrics b { font-size: min(1em, 100cqi / (8 * .61)); }
 .c11-i .say { font: 400 .82em/1.45 var(--ui); background: var(--sunk); border-radius: 8px; padding: .45em .7em; overflow: hidden; height: 4.6em; }
 .c11-i .say b { color: var(--ink); }
 .c11-i text { font: 600 12px var(--ui); fill: var(--ink-2); }

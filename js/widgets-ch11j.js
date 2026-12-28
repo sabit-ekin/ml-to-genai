@@ -93,6 +93,8 @@
 .c11-j .panel { display: grid; gap: .55em; }
 .c11-j .metrics { margin: 0; }
 .c11-j .metrics b { display: block; white-space: nowrap; overflow: hidden; }
+.c11-j .metrics div { container-type: inline-size; padding-inline: .35em; }
+.c11-j .metrics b { font-size: min(1em, 100cqi / (8 * .61)); }
 .c11-j .say { font: 400 .82em/1.45 var(--ui); background: var(--sunk); border-radius: 8px; padding: .45em .7em; overflow: hidden; height: 4.6em; }
 .c11-j .say b { color: var(--ink); }
 .c11-j text { font: 600 12px var(--ui); fill: var(--ink-2); }
