@@ -119,7 +119,7 @@
       <path d="M132,170 L160,170" style="stroke:var(--ink-2);stroke-width:1.6" marker-end="url(#c13s01-ar1)"/>
       <g class="p-teal"><path class="ps" d="M166,170 l6,-12 l6,22 l6,-18 l6,14 l6,-8 l6,10 l6,-20 l6,24 l6,-14 l6,6 l6,-10 l6,16 l6,-12 l6,8 l6,-16 l6,20 l6,-10 l6,6 l6,-4 l6,8 l6,-6 l6,4 l6,-2 l6,0 l6,0 l6,0 l6,0 l6,0 l6,0" style="stroke-width:1.6"/></g>
       <path d="M212,150 L212,190 M258,150 L258,190 M304,150 L304,190" style="stroke:var(--ink-2);stroke-width:1.2;stroke-dasharray:3 3"/>
-      <text x="348" y="175" class="sm">time slices</text>
+      <text x="348" y="175" class="sm">slices</text>
       <!-- row 4: video -->
       <g class="p-rose"><rect class="pf" x="8" y="206" width="120" height="48" rx="10"/><text class="pt h" x="68" y="235" text-anchor="middle">Video</text></g>
       <path d="M132,230 L160,230" style="stroke:var(--ink-2);stroke-width:1.6" marker-end="url(#c13s01-ar1)"/>
@@ -139,7 +139,7 @@
       <g class="p-teal"><rect class="pd" x="430" y="158" width="10" height="24"/><rect class="pd" x="446" y="158" width="10" height="24"/><rect class="pd" x="462" y="158" width="10" height="24"/></g>
       <g class="p-rose"><rect class="pd" x="430" y="218" width="10" height="24"/><rect class="pd" x="446" y="218" width="10" height="24"/><rect class="pd" x="462" y="218" width="10" height="24"/><rect class="pd" x="478" y="218" width="10" height="24"/><rect class="pd" x="494" y="218" width="10" height="24"/></g>
       <g class="p-green"><rect class="pd" x="430" y="278" width="10" height="24"/><rect class="pd" x="446" y="278" width="10" height="24"/><rect class="pd" x="462" y="278" width="10" height="24"/></g>
-      <path d="M396,50 L424,50 M396,110 L424,110 M396,170 L424,170 M396,230 L424,230 M396,290 L424,290" style="stroke:var(--ink-2);stroke-width:1.6" marker-end="url(#c13s01-ar1)"/>
+      <g style="stroke:var(--ink-2);stroke-width:1.6"><path d="M408,50 L424,50" marker-end="url(#c13s01-ar1)"/><path d="M408,110 L424,110" marker-end="url(#c13s01-ar1)"/><path d="M408,170 L424,170" marker-end="url(#c13s01-ar1)"/><path d="M408,230 L424,230" marker-end="url(#c13s01-ar1)"/><path d="M408,290 L424,290" marker-end="url(#c13s01-ar1)"/></g>
       <!-- one transformer -->
       <g class="f">
         <path d="M512,50 C560,50 560,150 592,160 M512,110 C548,110 560,160 592,166 M512,170 L592,170 M512,230 C548,230 560,180 592,174 M512,290 C560,290 560,190 592,180" style="fill:none;stroke:var(--ink-2);stroke-width:1.6" marker-end="url(#c13s01-ar1)"/>
@@ -356,13 +356,14 @@
       <defs><marker id="c13s01-ar5" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--ink-2)"/></marker></defs>
       <!-- explanation block -->
       <text x="10" y="30" class="h ink">A batch of B pairs</text>
-      <text x="10" y="54" class="ink">Every image is compared with every caption:</text>
-      <text x="10" y="74" class="ink">B × B cosine similarities.</text>
+      <text x="10" y="50" class="ink">Every image is compared</text>
+      <text x="10" y="66" class="ink">with every caption:</text>
+      <text x="10" y="82" class="ink">B × B cosine similarities.</text>
       <g class="p-blue"><rect class="pf" x="10" y="92" width="16" height="16" rx="3" style="stroke-width:2.4"/><text x="32" y="105" class="ink">true pairs: pull together</text></g>
       <rect x="10" y="116" width="16" height="16" rx="3" style="fill:var(--sunk);stroke:var(--line)"/><text x="32" y="129" class="ink">all others: push apart</text>
       <!-- captions and text encoder -->
       <g class="p-purple"><rect class="pf" x="260" y="8" width="88" height="26" rx="4"/><rect class="pf" x="352" y="8" width="88" height="26" rx="4"/><rect class="pf" x="444" y="8" width="88" height="26" rx="4"/><rect class="pf" x="536" y="8" width="88" height="26" rx="4"/></g>
-      <text x="304" y="25" text-anchor="middle" class="sm ink">a dog on grass</text><text x="396" y="25" text-anchor="middle" class="sm ink">a puppy on grass</text><text x="488" y="25" text-anchor="middle" class="sm ink">a red car</text><text x="580" y="25" text-anchor="middle" class="sm ink">a cup of coffee</text>
+      <text x="304" y="25" text-anchor="middle" class="sm ink">a dog on grass</text><text x="396" y="25" text-anchor="middle" class="sm ink">puppy on grass</text><text x="488" y="25" text-anchor="middle" class="sm ink">a red car</text><text x="580" y="25" text-anchor="middle" class="sm ink">a cup of coffee</text>
       <g class="p-purple"><path class="pf" d="M256,42 L628,42 L604,78 L280,78 Z"/><text class="pt h" x="442" y="65" text-anchor="middle">Text encoder (a transformer)</text></g>
       <path d="M304,78 V92 M396,78 V92 M488,78 V92 M580,78 V92" style="stroke:var(--ink-2);stroke-width:1.4"/>
       <g class="p-purple"><rect class="pf" x="284" y="94" width="40" height="24" rx="4"/><rect class="pf" x="376" y="94" width="40" height="24" rx="4"/><rect class="pf" x="468" y="94" width="40" height="24" rx="4"/><rect class="pf" x="560" y="94" width="40" height="24" rx="4"/><text class="pt h" x="304" y="111" text-anchor="middle">T1</text><text class="pt h" x="396" y="111" text-anchor="middle">T2</text><text class="pt h" x="488" y="111" text-anchor="middle">T3</text><text class="pt h" x="580" y="111" text-anchor="middle">T4</text></g>
@@ -390,7 +391,7 @@
           <text x="304" y="275" text-anchor="middle">0.00</text><text x="396" y="275" text-anchor="middle">0.10</text><text x="488" y="275" text-anchor="middle" class="ink">0.80</text><text x="580" y="275" text-anchor="middle">0.20</text>
           <text x="304" y="323" text-anchor="middle">0.10</text><text x="396" y="323" text-anchor="middle">0.00</text><text x="488" y="323" text-anchor="middle">0.20</text><text x="580" y="323" text-anchor="middle" class="ink">0.70</text>
         </g>
-        <text x="636" y="170" class="sm">cell (i, j):</text><text x="636" y="186" class="sm">cosine of</text><text x="636" y="202" class="sm">I_i and T_j</text>
+        <text x="636" y="170" class="sm">cell (i, j):</text><text x="636" y="186" class="sm">cosine of</text><text x="636" y="202" class="sm">I<tspan dy="3" style="font-size:8.5px">i</tspan><tspan dy="-3"> and T</tspan><tspan dy="3" style="font-size:8.5px">j</tspan></text>
       </g>
     </svg>
     <figcaption><b>Figure.</b> CLIP's pre-training. An image encoder and a text encoder embed a batch of pairs; training raises the similarity of the true pairs (diagonal) and lowers all the others. Recreated from Figure 1 of Radford et al. (2021), with example values.</figcaption>
@@ -472,7 +473,7 @@
       <rect x="8" y="12" width="74" height="96" rx="6" style="fill:var(--surface);stroke:var(--line)"/>
       <g style="font:600 13px var(--mono)"><text x="20" y="34" class="ink">dog</text><text x="20" y="56" class="ink">cat</text><text x="20" y="78" class="ink">car</text><text x="20" y="100" class="ink">apple</text></g>
       <path d="M86,60 L112,60" style="stroke:var(--ink-2);stroke-width:1.6" marker-end="url(#c13s01-ar6)"/>
-      <g class="p-gold"><rect class="pf" x="116" y="40" width="168" height="40" rx="8"/><text x="200" y="65" text-anchor="middle" class="ink" style="font:600 13px var(--mono)">a photo of a {label}.</text></g>
+      <g class="p-gold"><rect class="pf" x="116" y="40" width="168" height="40" rx="8"/><text x="200" y="64.5" text-anchor="middle" class="ink" style="font:600 12px var(--mono)">a photo of a {label}.</text></g>
       <path d="M288,60 L314,60" style="stroke:var(--ink-2);stroke-width:1.6" marker-end="url(#c13s01-ar6)"/>
       <g class="p-purple"><path class="pf" d="M318,24 L392,40 L392,80 L318,96 Z"/><text class="pt h" x="352" y="56" text-anchor="middle" style="font-size:12px">Text</text><text class="pt h" x="352" y="72" text-anchor="middle" style="font-size:12px">encoder</text></g>
       <path d="M392,60 L408,60" style="stroke:var(--ink-2);stroke-width:1.4"/>

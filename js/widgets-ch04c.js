@@ -1143,7 +1143,7 @@ table.c4c-t td.c4c-zero { color: var(--maroon-ink); font-weight: 700; }
         (sel.best === sel.bestTest ? 'Here the pick is also the degree with the lowest true test error.' : `The lowest true test error is at degree ${sel.bestTest} (${sci(rows[sel.bestTest].test)} against ${sci(pick.test)}): a near miss, which reshuffling can change.`);
       const A = fit(cvS, 1.55, 16.5);
       if (!A) return;
-      const c = A.c, F = frame(A, t, { x: 0, y: 0, w: A.w, h: A.h }, { x: [-0.4, 10.4], y: [0, 0.7], yt: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7], xt: DEGS, left: 2.2, right: 'polynomial degree →' });
+      const c = A.c, F = frame(A, t, { x: 0, y: 0, w: A.w, h: A.h }, { x: [-0.4, 10.4], y: [0, 0.7], yt: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7], xt: DEGS, left: 2.2 });
       c.fillStyle = rgba(t.b, 0.12); c.fillRect(F.X(sel.best - 0.4), F.y0, F.X(sel.best + 0.4) - F.X(sel.best - 0.4), F.y1 - F.y0);
       text(A, t, 'picked', F.X(sel.best), F.y0 + A.fs * 1.5, t.b, 'center', 0.6, 700);
       line(c, F, DEGS, rows.map(r => r.test), t.te, 1.8, [5, 4]);
@@ -1154,7 +1154,9 @@ table.c4c-t td.c4c-zero { color: var(--maroon-ink); font-weight: 700; }
         vline(c, F.X(r.deg), F.Y(r.mean + r.se), F.Y(r.mean - r.se), t.b, 1.6);
         c.restore();
         dot(c, F.X(r.deg), F.Y(r.mean), Math.max(2.6, A.fs * 0.22), t.b); dot(c, F.X(r.deg), F.Y(r.train), Math.max(2, A.fs * 0.17), t.tr);
-        if (r.mean > 0.7) text(A, t, sci(r.mean) + ' ↑', F.X(r.deg), F.y0 + A.fs * 0.5, t.b, 'center', 0.54, 700);
+        // the value of an error above the chart: beside its error bar, under the line at the top; the last one on the left and lower, to stay inside
+        const last = r.deg === DEGS[DEGS.length - 1];
+        if (r.mean > 0.7) text(A, t, sci(r.mean) + ' ↑', F.X(r.deg) + A.fs * (last ? -0.2 : 0.2), F.y0 + A.fs * (last ? 1.6 : 0.8), t.b, last ? 'right' : 'left', 0.54, 700);
       });
     }
     function draw() {
@@ -1220,7 +1222,8 @@ table.c4c-t td.c4c-zero { color: var(--maroon-ink); font-weight: 700; }
       const h = hess(), w1 = C9.lasso2(h, S.c, S.lam), w2 = C9.ridge2(h, S.c, S.lam);
       const z1 = (w1[0] === 0 ? 1 : 0) + (w1[1] === 0 ? 1 : 0);
       Mx[0].s.textContent = 'L1 solution'; Mx[1].s.textContent = 'L2 solution'; Mx[2].s.textContent = 'Exact zeros L1 / L2';
-      Mx[0].b.textContent = fmtW(w1); Mx[1].b.textContent = fmtW(w2); Mx[2].b.textContent = z1 + ' / ' + ((w2[0] === 0 ? 1 : 0) + (w2[1] === 0 ? 1 : 0));
+      // without brackets, so that the pair fits its tile
+      Mx[0].b.textContent = fmtW(w1).slice(1, -1); Mx[1].b.textContent = fmtW(w2).slice(1, -1); Mx[2].b.textContent = z1 + ' / ' + ((w2[0] === 0 ? 1 : 0) + (w2[1] === 0 ? 1 : 0));
       note.innerHTML = S.lam === 0 ? 'With λ = 0 there is no penalty: both solutions sit on ✕.'
         : (z1 === 2 ? '<b>L1 has set both weights to exactly 0.</b> ' : z1 === 1 ? `<b>L1 has set w${w1[0] === 0 ? '₁' : '₂'} to exactly 0:</b> the contour touches the diamond at a corner, and corners lie on the axes. ` : 'The contour still touches the diamond on an edge, so both L1 weights are nonzero. Raise λ. ') +
           'The circle has no corners: L2 shrinks both weights and leaves neither at zero.';
@@ -1264,7 +1267,7 @@ table.c4c-t td.c4c-zero { color: var(--maroon-ink); font-weight: 700; }
         text(A, t, title, ox + A.fs * 0.4, oy + A.fs * 0.7, t.ink, 'left', 0.66, 700);
         text(A, t, 'w = ' + fmtW(w), ox + A.fs * 0.4, oy + size - A.fs * 0.6, t.b, 'left', 0.64, 700);
         text(A, t, 'w₁', ox + size - A.fs * 0.3, Y(0) - A.fs * 0.5, t.ink2, 'right', 0.58, 600);
-        text(A, t, 'w₂', X(0) + A.fs * 0.3, oy + A.fs * 0.6, t.ink2, 'left', 0.58, 600);
+        text(A, t, 'w₂', X(0) + A.fs * 0.3, oy + A.fs * 1.6, t.ink2, 'left', 0.58, 600);
       });
       vline(c, half, A.fs * 0.3, A.h - A.fs * 0.3, t.line, 1);
     }
