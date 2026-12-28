@@ -294,6 +294,63 @@ out = {{net, F: F.slice(0, 6), an: F.slice(0, 6).map(x => A.anatomy(net, x))}};"
                     close(an["z"][l], z[l], 1e-12, f"{task}/{hidden} z of layer {l}")
 
 
+def test_contributions_are_what_switching_off_changes(js):
+    """Contribution of a neuron = z minus z with its output set to 0; of a connection = z minus z with its weight set to 0.
+    NumPy switches every one of them off in turn. In the last hidden layer it is w_j a_j, and with the bias it adds up to z."""
+    def run(W, b, act, norm, x, off=None):
+        a, L = np.array(x, float), len(W) - 1
+        for l in range(1, L + 1):
+            if off and off[0] == l - 1:
+                a = a.copy(); a[off[1]] = 0
+            z = W[l] @ a + b[l]
+            if l == L:
+                return z[0]
+            a = ACT[act][0]((z - z.mean()) / np.sqrt(z.var() + 1e-5) if norm else z)
+    for act, task, hidden, norm in [("tanh", "cls", [4, 4], False), ("relu", "reg", [5, 3, 4], False), ("sigmoid", "cls", [], False), ("tanh", "cls", [4, 3], True), ("leaky", "reg", [1], False)]:
+        r = js(NET + f"""const {{D, F, net}} = build('{act}', '{task}', {hidden}, 'xavier', 5); net.norm = '{'layer' if norm else 'none'}';
+out = {{net, F: F.slice(0, 5), c: F.slice(0, 5).map(x => A.contrib(net, x)), p: F.slice(0, 5).map(x => A.contrib(net, x).share.map(A.percents))}};""")
+        W, b = mats(r["net"]); L = len(W) - 1; what = f"{act}/{hidden}/{norm}"
+        for x, c, p in zip(r["F"], r["c"], r["p"]):
+            z = run(W, b, act, norm, x)
+            close(c["z"], z, 1e-12, what + " z")
+            assert len(c["node"]) == L
+            for l in range(L):
+                d = np.array([z - run(W, b, act, norm, x, (l, j)) for j in range(len(c["node"][l]))])
+                close(c["node"][l], d, 1e-11, f"{what} neurons of column {l}")
+                close(c["share"][l], np.abs(d) / np.abs(d).sum() if np.abs(d).sum() > 1e-12 else 0 * d, 1e-9, f"{what} shares of column {l}")
+                assert sum(p[l]) in (0, 100) and (sum(p[l]) == 100) == (np.abs(d).sum() > 1e-12), f"{what}: percentages of column {l} add up to {sum(p[l])}"
+                assert max(abs(np.array(p[l]) - 100 * np.array(c["share"][l]))) < 1, f"{what}: a percentage is off by 1 or more"
+                E = np.zeros_like(W[l + 1])
+                for j in range(E.shape[0]):
+                    for i in range(E.shape[1]):
+                        W2 = [w if w is None else w.copy() for w in W]; W2[l + 1][j, i] = 0
+                        E[j, i] = z - run(W2, b, act, norm, x)
+                close(c["edge"][l + 1], E, 1e-11, f"{what} connections into layer {l + 1}")
+            close(c["b"] + sum(c["node"][L - 1]), z, 1e-12, what + ": bias + last hidden layer = z")
+
+
+def test_points_added_and_deleted_while_training(js):
+    """setData keeps the network, the curves and the epoch; every point is still used once per epoch; untouched data change nothing."""
+    r = js("""const mk = () => A.fromLink({h: '4-4', n: 60, bs: 7});
+const T = mk(), X = T.cfg.X, y = T.cfg.y, t = T.cfg.isTest; for (let k = 0; k < 9; k++) T.step();
+const W = JSON.stringify(T.net.W), it = T.iter, h = T.hist.length, S = mk(); for (let k = 0; k < 9; k++) S.step();
+S.setData(S.cfg.X.slice(), y.slice(), t.slice()); const same = [JSON.stringify(S.order) === JSON.stringify(T.order), S.pos === T.pos];
+const del = X.findIndex((_, i) => !t[i]), X2 = X.slice(), y2 = y.slice(), t2 = t.slice(); X2.splice(del, 1); y2.splice(del, 1); t2.splice(del, 1);
+X2.push([0.5, 0.5]); y2.push(1); t2.push(false); X2.push([-0.5, 0.5]); y2.push(0); t2.push(false);
+T.setData(X2, y2, t2);
+const kept = JSON.stringify(T.net.W) === W && T.iter === it && T.hist.length === h, order = T.order.slice(), train = T.train.slice(), pos = T.pos, l = T.losses();
+const use = []; for (let k = 0; k < 30; k++) { T.step(); use.push(...T.last.idx); }
+T.setData(X, y, t); T.step();
+out = {same, kept, order, train, pos, use, n: X2.length, F: T.F.length, l, l2: A.dataLoss(JSON.parse(`{"q":${JSON.stringify(T.net)}}`).q, T.train.map(i => T.F[i]), T.train.map(i => y[i])), l3: T.losses().train, nt: [T.train.length, t.filter(v => !v).length], live: T.cfg.X === X};""")
+    assert all(r["same"]), "the same points again: the order of the epoch must not change"
+    assert r["kept"], "the network, the steps and the curves must stay"
+    assert sorted(r["order"]) == sorted(r["train"]) and r["n"] - 1 in r["order"][r["pos"]:] and r["n"] - 2 in r["order"][r["pos"]:], "every training point once, the new ones still to come"
+    rest, n = len(r["order"]) - r["pos"], len(r["train"])
+    assert sorted(r["use"][:rest]) == sorted(r["order"][r["pos"]:]) and sorted(r["use"][rest:rest + n]) == sorted(r["train"]), "each epoch uses every training point once"
+    close(r["l2"], r["l3"], 1e-12, "the loss is over the points that were put back")
+    assert r["nt"][0] == r["nt"][1] and r["live"]
+
+
 def test_one_gradient_step_on_one_example(js):
     """Storyteller's last step: w <- w - eta * delta_j a_i on a copy; NumPy recomputes the gradient by finite
     differences of the single-example loss, and the output and loss before and after."""
