@@ -82,7 +82,7 @@
 </section>
 <section class="unit" data-id="c07-s01-graph" data-title="The chain rule on a graph">
   <h3 class="sub">The chain rule on a graph</h3>
-  <p class="f">Write the calculation as a graph of simple steps. Forward fills in every value, left to right. Backward gives every node its gradient, right to left.</p>
+  <p class="notes-only">Write the calculation as a graph of simple steps. Forward fills in every value, left to right. Backward gives every node its gradient, right to left.</p>
   <figure>
     <svg class="fig big" viewBox="0 0 690 256" role="img" aria-label="A computational graph. Inputs w equals 1.5 and x equals 2 give h equals 3. The value h feeds two nodes: r1 equals 1 and r2 equals 2. Their squares add to J equals 5. Local derivatives are written on the edges and gradients of J at the nodes. The gradient at h is the sum of two contributions, 2 times 1 plus 4 times minus 1, which is minus 2.">
       <rect x="20" y="54" width="84" height="36" rx="6" style="fill:none;stroke:var(--ink);stroke-width:1.8"/><text x="62" y="77" text-anchor="middle" style="fill:var(--ink)">w = 1.5</text>
@@ -116,7 +116,8 @@
     <figcaption><b>Figure.</b> A value that feeds two branches (here \(v_1 = 1\), \(v_2 = -1\)). Blue: the local derivative on each edge. Maroon: the gradient of \(J\) at each node. At \(h\) the two paths add.</figcaption>
   </figure>
   <div class="box thm f"><b>Rule · One backward step</b>
-    <p>The gradient at a node is the sum, over the edges leaving it, of the gradient at the far end times the <dfn>local derivative</dfn> on that edge: \(\;\dfrac{\partial J}{\partial u} = \sum_{v} \dfrac{\partial J}{\partial v}\cdot\dfrac{\partial v}{\partial u}\).</p>
+    <p class="slides-only">\(\dfrac{\partial J}{\partial u} = \sum_{v} \dfrac{\partial J}{\partial v}\cdot\dfrac{\partial v}{\partial u}\), added over the edges that leave \(u\).</p>
+    <p class="notes-only">The gradient at a node is the sum, over the edges leaving it, of the gradient at the far end times the <dfn>local derivative</dfn> on that edge: \(\;\dfrac{\partial J}{\partial u} = \sum_{v} \dfrac{\partial J}{\partial v}\cdot\dfrac{\partial v}{\partial u}\).</p>
   </div>
   <p class="notes-only">Start with the single chain of 2.3: \(J = (w x + b - y)^2\) with \(w = 2\), \(x = 3\), \(b = 1\), \(y = 5\). The forward pass computes \(z = wx + b = 7\), then \(r = z - y = 2\), then \(J = r^2 = 4\). The <dfn>backward pass</dfn> starts from \(\partial J/\partial J = 1\) and multiplies by one local derivative per step: \(\partial J/\partial r = 2r = 4\), then \(\partial J/\partial z = 4 \cdot 1 = 4\), then \(\partial J/\partial w = 4 \cdot x = 12\) and \(\partial J/\partial b = 4 \cdot 1 = 4\). Every local derivative is easy, because each node is a single simple operation, and each one is evaluated at the values the forward pass already produced.</p>
   <p class="notes-only">A network adds one thing that this chain lacks: a value that is used more than once. In the figure, \(h = w\cdot x = 3\) feeds two outputs with their own errors, \(r_1 = 1\) and \(r_2 = 2\), and \(J = r_1^2 + r_2^2 = 5\). A small change in \(h\) reaches \(J\) along both paths, so the two effects add: \(\partial J/\partial h = 2\cdot 1 + 4\cdot(-1) = -2\). The first output would like \(h\) smaller, the second would like it larger and feels twice as strongly about it, and the sum settles the matter. This is the multivariable chain rule, and it is exactly what happens to a hidden neuron whose activation feeds every neuron of the next layer.</p>
@@ -177,7 +178,7 @@
 </section>
 <section class="unit" data-id="c07-s01-hand" data-title="Backward by hand">
   <h3 class="sub">A backward pass by hand</h3>
-  <p class="f">The network and input of 6.2: \(\mathbf{z}^{(1)} = (1.5,\ 0.5,\ -1)\), \(\mathbf{a}^{(1)} = (1.5,\ 0.5,\ 0)\), \(z^{(2)} = 1\), \(\hat y = 0.731\). Let the correct label be \(y = 0\), so \(J = -\ln(1 - 0.731) = 1.313\).</p>
+  <p class="f">The network of 6.2 with \(\mathbf{x} = (2, 1)\) and \(W^{(2)} = [\,1\ \ {-2}\ \ 3\,]\): \(\mathbf{z}^{(1)} = (1.5,\ 0.5,\ -1)\), \(\mathbf{a}^{(1)} = (1.5,\ 0.5,\ 0)\), \(z^{(2)} = 1\), \(\hat y = 0.731\). Let the correct label be \(y = 0\), so \(J = -\ln(1 - 0.731) = 1.313\).</p>
   <div class="eq f">$$ \delta^{(2)} = \hat y - y = 0.731, \qquad \frac{\partial J}{\partial W^{(2)}} = \delta^{(2)}\,\mathbf{a}^{(1)\top} = \begin{bmatrix} 1.097 & 0.366 & 0 \end{bmatrix}, \qquad \frac{\partial J}{\partial b^{(2)}} = 0.731 $$</div>
   <div class="eq f">$$ \delta^{(1)} = \underbrace{\begin{bmatrix} 0.731 \\ -1.462 \\ 2.193 \end{bmatrix}}_{W^{(2)\top}\delta^{(2)}} \odot \underbrace{\begin{bmatrix} 1 \\ 1 \\ 0 \end{bmatrix}}_{\text{relu}'(\mathbf{z}^{(1)})} = \begin{bmatrix} 0.731 \\ -1.462 \\ 0 \end{bmatrix}, \qquad \frac{\partial J}{\partial W^{(1)}} = \delta^{(1)}\,\mathbf{x}^\top = \begin{bmatrix} 1.462 & 0.731 \\ -2.924 & -1.462 \\ 0 & 0 \end{bmatrix} $$</div>
   <p class="f">One gradient-descent step with \(\eta = 0.1\): \(\hat y\) goes from 0.731 to 0.193, and the loss from 1.313 to 0.214.</p>

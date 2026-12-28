@@ -425,7 +425,7 @@ plt.xlabel("damping c tried"); plt.ylabel("total loss after fitting"); plt.show(
 </script></div>
   <p class="notes-only">The estimate is 2.95 against a true value of 3, from noisy data. With a different noise sample it moves by a few tenths, as in the playground: the estimate is only as good as the data. A full PINN learns \(c\) by gradient descent together with the weights instead of scanning, which also works when there are several unknowns.</p>
   <p class="notes-only"><b>A full PINN in PyTorch.</b> The listing trains every weight with Adam and gets \(u'\) and \(u''\) from <code>torch.autograd.grad</code>. The flag <code>create_graph=True</code> keeps the derivative itself differentiable, so the loss that contains \(u''\) can be backpropagated to the weights. Setting <code>learn_c=True</code> turns it into the inverse problem.</p>
-  <div class="cell notes-only" data-cell="c09-s04-torch" data-static data-note="PyTorch does not run in the browser. Copy this into Colab or your own Python; it trains in about a minute on a laptop CPU."><script type="text/x-python">
+  <div class="cell notes-only" data-cell="c09-s04-torch" data-static data-note="PyTorch does not run in the browser. Copy this into Colab or your own Python; it trains in about a minute on a laptop CPU. Tested with torch 2.16.0, December 2026."><script type="text/x-python">
 import torch
 from torch import nn
 

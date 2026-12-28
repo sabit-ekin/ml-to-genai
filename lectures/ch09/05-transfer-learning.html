@@ -604,7 +604,7 @@ for name, n in [("head", head(3)), ("stage 4", stages[3]), ("stage 3", stages[2]
   <p>The notes hold two listings:</p>
   <ul><li>a torchvision ResNet-50 with its own transforms, a new head, two training stages, per-layer learning rates and batch normalization kept in evaluation mode,</li><li>the same start with timm, and cached features for a linear probe.</li></ul>
   <p class="notes-only">Section 9.1 showed the shortest version (freeze, replace the last layer, train). This listing adds what a real project needs. <code>weights.transforms()</code> returns the exact preprocessing of the chosen weights. The optimizer of stage 2 receives a list of parameter groups, each with its own learning rate, which is how discriminative learning rates are written in PyTorch. And <code>set_train_mode</code> puts the network in training mode but every batch normalization layer back in evaluation mode, so that its running statistics stay at their pretrained values.</p>
-  <div class="cell notes-only" data-cell="c09-s05-torch" data-static data-note="PyTorch does not run in the browser. Copy this into Colab or your own Python. The first run downloads the ResNet-50 weights. Write the training loop and the image folders for your own data."><script type="text/x-python">
+  <div class="cell notes-only" data-cell="c09-s05-torch" data-static data-note="PyTorch does not run in the browser. Copy this into Colab or your own Python. The first run downloads the ResNet-50 weights. Write the training loop and the image folders for your own data. Tested with torch 2.16.0 and torchvision 0.29.2, December 2026."><script type="text/x-python">
 import torch
 from torch import nn
 from torchvision import models
@@ -640,7 +640,7 @@ optimizer = torch.optim.AdamW([
 model.eval()                                           # for validation, testing and use
 </script></div>
   <p class="notes-only">timm loads a backbone with a new head in one call and records its preprocessing in the model's configuration. For feature extraction, <code>forward_features</code> skips the head and the pooling; with torchvision, replacing <code>model.fc</code> by <code>nn.Identity()</code> makes the model return the 2,048 pooled features, which you can compute once and feed to a scikit-learn logistic regression.</p>
-  <div class="cell notes-only" data-cell="c09-s05-timm" data-static data-note="timm and PyTorch do not run in the browser. Install them with pip install timm and run this in Colab or your own Python."><script type="text/x-python">
+  <div class="cell notes-only" data-cell="c09-s05-timm" data-static data-note="timm and PyTorch do not run in the browser. Install them with pip install timm scikit-learn and run this in Colab or your own Python. Tested with timm 1.0.32 and torch 2.16.0, December 2026."><script type="text/x-python">
 import timm
 import torch
 

@@ -827,7 +827,7 @@ plt.legend(); plt.title("Contrastive loss of a batch of 8 pairs"); plt.show()
 <section class="unit py" data-id="c13-s01-hf" data-title="CLIP with Hugging Face">
   <h3 class="sub">Zero-shot classification with a real CLIP model</h3>
   <p class="notes-only">This listing runs a real CLIP model released by OpenAI, the one with a ViT-B/32 image encoder, so a 224-pixel image becomes 7 × 7 = 49 patches plus the class token, and 512-number embeddings. It needs PyTorch and the Hugging Face <code>transformers</code> library, so it does not run in the browser. Replace the file name with any photo of your own.</p>
-  <div class="cell" data-cell="c13-s01-hfclip" data-static data-note="Needs PyTorch, transformers and Pillow, so it does not run in the browser. Copy it into Colab or your own Python; the first run downloads the model weights."><script type="text/x-python">
+  <div class="cell" data-cell="c13-s01-hfclip" data-static data-note="Needs PyTorch, transformers and Pillow, so it does not run in the browser. Copy it into Colab or your own Python; the first run downloads the model weights. Tested with transformers 5.27.1 (with a tiny untrained copy of the model), December 2026."><script type="text/x-python">
 import torch
 from PIL import Image
 from transformers import CLIPModel, CLIPProcessor

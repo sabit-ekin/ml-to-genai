@@ -278,7 +278,7 @@ html.slides .c9dep-msg { height: 4.7em; font-size: .8em; }
       const m = hist[hist.length - 1];
       // histogram (equal-frequency bins: every reference bar is 0.10)
       let out = `<text class="b" x="4" y="12">Live window vs training data, 10 bins</text>`;
-      const bw = 40, hy = 100, hs = v => Math.min(1, v / 0.4) * 78;
+      const bw = 40, hy = 92, hs = v => Math.min(1, v / 0.4) * 70;   // leaves room for "colder"/"hotter" above the next title
       m.frac.forEach((a, k) => {
         const x = 24 + k * bw;
         out += `<rect x="${x}" y="${hy - hs(S.bins ? 1 / S.bins : 0)}" width="${bw - 6}" height="${hs(1 / S.bins)}" style="fill:var(--p-slate-soft);stroke:var(--p-slate);stroke-width:1"/>`;
@@ -288,7 +288,7 @@ html.slides .c9dep-msg { height: 4.7em; font-size: .8em; }
       out += `<rect x="250" y="4" width="10" height="9" style="fill:var(--p-slate-soft);stroke:var(--p-slate)"/><text class="sm" x="264" y="12">training</text><rect x="320" y="4" width="10" height="9" style="fill:var(--p-orange);opacity:.75"/><text class="sm" x="334" y="12">live window</text>`;
       // PSI timeline
       const tx = k => 40 + k / (S.hist - 1) * 386, py0 = 204, pyh = 72, py = v => py0 - Math.min(0.6, v) / 0.6 * pyh;
-      out += `<text class="b" x="4" y="122">PSI over time</text><line class="ax" x1="40" y1="${py0}" x2="426" y2="${py0}"/>`;
+      out += `<text class="b" x="4" y="121">PSI over time</text><line class="ax" x1="40" y1="${py0}" x2="426" y2="${py0}"/>`;
       [[0.1, 'watch 0.1'], [0.25, 'alarm 0.25']].forEach(([v, t]) => { out += `<line class="grid" x1="40" y1="${py(v)}" x2="426" y2="${py(v)}"/><text class="sm" x="36" y="${py(v) + 4}" text-anchor="end">${v}</text><text class="sm" x="424" y="${py(v) - 3}" text-anchor="end">${t}</text>`; });
       out += `<path d="${hist.map((h, k) => (k ? 'L' : 'M') + tx(k).toFixed(1) + ',' + py(h.psi).toFixed(1)).join('')}" style="fill:none;stroke:var(--p-blue);stroke-width:2"/>`;
       // values above the 0.6 top of the axis: an up-pointing marker at the top edge, and the largest value in words
@@ -296,11 +296,11 @@ html.slides .c9dep-msg { height: 4.7em; font-size: .8em; }
       out += `<text class="sm" x="36" y="${py(0.6) + 4}" text-anchor="end">0.6</text>`;
       if (over.length) {
         out += over.map(p => `<path d="M${tx(p[0]).toFixed(1)},${py(0.6) - 7} l-3.5,6 h7z" style="fill:var(--p-rose)"/>`).join('');
-        out += `<text class="sm" x="424" y="122" text-anchor="end" style="fill:var(--p-rose)">▲ off the scale: up to ${Math.max.apply(null, over.map(p => p[1])).toFixed(2)}</text>`;
+        out += `<text class="sm" x="424" y="121" text-anchor="end" style="fill:var(--p-rose)">▲ off the scale: up to ${Math.max.apply(null, over.map(p => p[1])).toFixed(2)}</text>`;
       }
       // accuracy timeline
       const ay0 = 290, ayh = 62, ay = v => ay0 - (Math.max(0.5, Math.min(1, v)) - 0.5) / 0.5 * ayh;
-      out += `<text class="b" x="4" y="220">Accuracy, labels ${S.delay} ticks late</text><line class="ax" x1="40" y1="${ay0}" x2="426" y2="${ay0}"/>`;
+      out += `<text class="b" x="4" y="217">Accuracy, labels ${S.delay} ticks late</text><line class="ax" x1="40" y1="${ay0}" x2="426" y2="${ay0}"/>`;
       [0.5, 0.75, 1].forEach(v => { out += `<text class="sm" x="36" y="${ay(v) + 4}" text-anchor="end">${v}</text>`; });
       out += `<line class="grid" x1="40" y1="${ay(0.75)}" x2="426" y2="${ay(0.75)}"/>`;
       const okPts = hist.map((h, k) => [k, h.acc]).filter(p => !isNaN(p[1]));
