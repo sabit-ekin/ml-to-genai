@@ -170,7 +170,7 @@
      Each pull draws a uniform number; below epsilon it EXPLORES (a machine at random, the best one included),
      otherwise it EXPLOITS (the machine with the highest estimate; ties broken at random). The chosen machine pays
      1 with its true rate, and its estimate becomes the running average of its rewards. Seeded: Reset replays. */
-  const XRATES = [0.50, 0.20, 0.70, 0.35], XSEED = 11, XBEST = 2;
+  const XRATES = [0.50, 0.20, 0.70, 0.35], XSEED = 281, XBEST = 2;   // a typical run: with epsilon 0 the player gets stuck on D, not on the best machine
   function xNew(seed = XSEED) { return { rnd: rng(seed), Q: [0, 0, 0, 0], N: [0, 0, 0, 0], hist: [] }; }
   function xPull(S, eps) {
     const u = S.rnd(), explore = u < eps;

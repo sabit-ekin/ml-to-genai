@@ -63,7 +63,7 @@
     <div class="ccard p-purple f"><b><dfn>Artificial intelligence</dfn> (AI)</b>Machines doing tasks we associate with intelligence. The behavior may be written entirely by hand.</div>
     <div class="ccard p-blue f"><b><dfn>Machine learning</dfn> (ML)</b>The part of AI where the behavior is fitted to data.</div>
     <div class="ccard p-teal f"><b><dfn>Deep learning</dfn> (DL)</b>Machine learning with many-layer neural networks that learn their own features.</div>
-    <div class="ccard p-orange f"><b><dfn>Generative AI</dfn></b>Deep learning models that produce new content instead of only labelling inputs.</div>
+    <div class="ccard p-orange f"><b><dfn>Generative AI</dfn></b>Deep learning models that produce new content instead of only labeling inputs.</div>
   </div>
   <aside class="aside"><b>Sets inside sets.</b> Each term is a subset of the one before it. Every deep learning system is machine learning; not every machine learning system is deep.</aside>
   <p class="notes-only">The definitions get narrower from top to bottom. AI is a goal: get a machine to perceive, reason, plan or decide. It says nothing about the method. A <dfn>rule-based system</dfn>, such as a chess program whose evaluation rules were typed in by its programmers, is AI even though it never learns anything.</p>
@@ -80,7 +80,7 @@
 <section class="unit" data-id="c01-s01-terms" data-title="Key terms, ring by ring">
   <h3 class="sub">Key terms, ring by ring</h3>
   <figure>
-    <svg class="fig big xl" viewBox="0 0 700 582" role="img" aria-label="Five nested circles labelled artificial intelligence, machine learning, neural networks, deep learning and generative AI, each holding example methods and terms from this course.">
+    <svg class="fig big xl" viewBox="0 0 700 582" role="img" aria-label="Five nested circles labeled artificial intelligence, machine learning, neural networks, deep learning and generative AI, each holding example methods and terms from this course.">
       <g class="p-purple"><circle class="pf" cx="350" cy="292" r="280" style="stroke-width:2"/><text class="pt" x="350" y="62" text-anchor="middle" style="font:700 19px var(--ui)">Artificial intelligence</text></g>
       <g class="p-blue"><circle class="pf" cx="350" cy="342" r="230" style="stroke-width:2"/><text class="pt" x="350" y="146" text-anchor="middle" style="font:700 18px var(--ui)">Machine learning</text></g>
       <g class="p-teal"><circle class="pf" cx="350" cy="393" r="179" style="stroke-width:2"/><text class="pt" x="350" y="248" text-anchor="middle" style="font:700 17px var(--ui)">Neural networks</text></g>
@@ -129,12 +129,12 @@
   </div>
   <p class="reveal-target notes-only">A threshold fitted to data from the second machine recovers the lost accuracy (88.3% in the code at the end of this section). The rule and the learned model have the same form, \(x \gt \class{sym-t}{t}\). The difference is where the number \(t\) comes from.</p>
   <p class="notes-only">A motor is monitored by one temperature sensor. Call a reading \(\class{sym-x}{x}\), and let the <dfn>label</dfn> \(\class{sym-y}{y}\) be 1 if the motor failed soon after that reading and 0 otherwise. Both approaches below use the same kind of rule: predict a fault when \(x \gt t\). In the hand-written version an engineer picks \(t\) from experience. In the learned version an algorithm tries many values of \(t\) on past readings with known outcomes and keeps the one with the highest accuracy.</p>
-  <div class="speaker"><b>Say:</b> Top row: people supply the rules, the program applies them to data, and answers come out. Bottom row: data and answers go in, and the rules come out. Those learned rules are the model. For the motor both rows give the same kind of rule, "flag it above t". Only the source of the number t differs. <b>Do:</b> Take a vote on the prediction, then click the answer: the accuracy drops sharply, from 88.6% to 64.0%, because the hotter machine sets off the rule while it is still healthy. <b>Ask:</b> What would the learned version need on the second machine? (New labelled readings from that machine. With a threshold fitted to them, accuracy is 88.3%.) <b>Watch for:</b> "A learned model adapts by itself." It does not. <b>Next:</b> Three ways to learn, depending on what the learner is given.</div>
+  <div class="speaker"><b>Say:</b> Top row: people supply the rules, the program applies them to data, and answers come out. Bottom row: data and answers go in, and the rules come out. Those learned rules are the model. For the motor both rows give the same kind of rule, "flag it above t". Only the source of the number t differs. <b>Do:</b> Take a vote on the prediction, then click the answer: the accuracy drops sharply, from 88.6% to 64.0%, because the hotter machine sets off the rule while it is still healthy. <b>Ask:</b> What would the learned version need on the second machine? (New labeled readings from that machine. With a threshold fitted to them, accuracy is 88.3%.) <b>Watch for:</b> "A learned model adapts by itself." It does not. <b>Next:</b> Three ways to learn, depending on what the learner is given.</div>
 </section>
 <section class="unit" data-id="c01-s01-kinds" data-title="Three kinds of machine learning">
   <h3 class="sub">Three kinds of machine learning</h3>
   <figure>
-    <svg class="fig big" viewBox="0 0 660 250" role="img" aria-label="Three panels. Supervised learning: labelled points of two classes with a boundary, and points with a fitted line. Unsupervised learning: unlabelled points that fall into three clusters. Reinforcement learning: an agent acts on an environment and receives a new state and a reward.">
+    <svg class="fig big" viewBox="0 0 660 250" role="img" aria-label="Three panels. Supervised learning: labeled points of two classes with a boundary, and points with a fitted line. Unsupervised learning: unlabeled points that fall into three clusters. Reinforcement learning: an agent acts on an environment and receives a new state and a reward.">
       <defs><marker id="c1s1ar2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--ink-2)"/></marker></defs>
       <g class="p-blue"><rect class="pf" x="4" y="4" width="208" height="242" rx="12" style="stroke-width:1"/><text class="pt h" x="108" y="26" text-anchor="middle">Supervised</text><text x="108" y="42" text-anchor="middle" class="sm">inputs with correct answers</text></g>
       <g transform="translate(18,52)">
@@ -186,7 +186,7 @@
   <h3 class="sub">Which algorithm? Step by step</h3>
   <div class="bench" data-widget="c1cheat" data-title="Explainer · Walk the map for your own problem"></div>
   <p class="notes-only">Now walk the same map one question at a time, for a problem of your own. Your path lights up on the map as you answer, and the answer is a reasonable first model with a link to its documentation. "Not working?" follows the orange arrow to the next suggestion. Treat the result as a starting point, not a rule: Chapters 3 to 5 explain what each method does and how to compare methods properly.</p>
-  <div class="speaker"><b>Say:</b> You answer questions about your data and the path lights up on the map. The box at the end is a reasonable <i>first</i> model. <b>Do:</b> First run: 2,000 labelled sensor readings, fault or no fault. Answer Yes four times (more than 50 samples, a category, labelled, fewer than 100,000) and you reach Linear SVC. Press "Not working? Next suggestion" once to follow the orange arrow. Then press "Start over". Second run: 50,000 customer records without labels, number of groups unknown. Answer Yes, Yes, No, No, No and you reach "Tough luck". <b>Ask:</b> What would you do with the second problem? (Rethink the question, or look beyond this library.) <b>Watch for:</b> Taking the result as a rule. Chapters 3 to 5 show how to compare methods properly. <b>Next:</b> A different split: models that label and models that create.</div>
+  <div class="speaker"><b>Say:</b> You answer questions about your data and the path lights up on the map. The box at the end is a reasonable <i>first</i> model. <b>Do:</b> First run: 2,000 labeled sensor readings, fault or no fault. Answer Yes four times (more than 50 samples, a category, labeled, fewer than 100,000) and you reach Linear SVC. Press "Not working? Next suggestion" once to follow the orange arrow. Then press "Start over". Second run: 50,000 customer records without labels, number of groups unknown. Answer Yes, Yes, No, No, No and you reach "Tough luck". <b>Ask:</b> What would you do with the second problem? (Rethink the question, or look beyond this library.) <b>Watch for:</b> Taking the result as a rule. Chapters 3 to 5 show how to compare methods properly. <b>Next:</b> A different split: models that label and models that create.</div>
 </section>
 <section class="unit" data-id="c01-s01-discgen" data-title="Discriminative and generative models">
   <h3 class="sub">Discriminative and generative models</h3>
@@ -226,7 +226,7 @@
   <aside class="aside"><b>Why all three.</b> The ideas behind neural networks date from the 1950s to the 1980s. They became practical only when large datasets and fast parallel hardware arrived. Section 1.2 tells that story.</aside>
   <p class="notes-only">Why GPUs in particular? One layer of a neural network multiplies a matrix of weights by a vector of inputs. For a layer with 4096 inputs and 4096 outputs that is \(4096^2 = 16{,}777{,}216\) multiplications, and none of them depends on the result of another. A central processor with a handful of powerful cores works through them a few at a time. A graphics processor was built to compute millions of pixels at once, and it has thousands of small cores that can each take one of those multiplications. Training repeats this for every layer, every example and every step, so the speed-up decides whether a model trains in days or in years.</p>
   <p class="notes-only">The same reasoning applies when a trained model is used. Each word a language model writes costs one pass through all its layers, so serving many users quickly also needs parallel hardware. You do not need a GPU for this course's notes: every cell on these pages runs small NumPy examples in your browser. For the larger models in later chapters you will use a free cloud notebook with a GPU (Section 1.6).</p>
-  <div class="speaker"><b>Say:</b> Data: photos that people have labelled. Compute: graphics cards, built to draw millions of pixels at once. Algorithms: the training methods of Chapters 6 and 7. All three have to be there. The ideas behind neural networks are from the 1950s to the 1980s, and they waited for the other two. Why GPUs? One layer with 4096 inputs and 4096 outputs needs 16,777,216 multiplications, and none of them waits for another, so thousands of small cores can share the work. <b>Ask:</b> What kind of job would a GPU not speed up? (One where each step needs the result of the one before.) <b>Watch for:</b> "Then I need a GPU for this course." The cells here run in the browser, and later chapters use a free cloud notebook. <b>Next:</b> The whole field on one map.</div>
+  <div class="speaker"><b>Say:</b> Data: photos that people have labeled. Compute: graphics cards, built to draw millions of pixels at once. Algorithms: the training methods of Chapters 6 and 7. All three have to be there. The ideas behind neural networks are from the 1950s to the 1980s, and they waited for the other two. Why GPUs? One layer with 4096 inputs and 4096 outputs needs 16,777,216 multiplications, and none of them waits for another, so thousands of small cores can share the work. <b>Ask:</b> What kind of job would a GPU not speed up? (One where each step needs the result of the one before.) <b>Watch for:</b> "Then I need a GPU for this course." The cells here run in the browser, and later chapters use a free cloud notebook. <b>Next:</b> The whole field on one map.</div>
 </section>
 <section class="unit" data-id="c01-s01-atlas" data-title="The whole landscape on one map">
   <h3 class="sub">The whole landscape on one map</h3>
@@ -312,10 +312,10 @@ answer = cands[int(np.argmax(acc))]
 </script>
     </div>
     <div class="pq" data-type="twotier" data-answer="1,1">
-      <p>A threshold \(t\) is learned from labelled readings of machine 1. It is then used, unchanged, on machine 2, which runs 8 °C hotter. What happens to its accuracy?</p>
+      <p>A threshold \(t\) is learned from labeled readings of machine 1. It is then used, unchanged, on machine 2, which runs 8 °C hotter. What happens to its accuracy?</p>
       <ol class="a"><li>It stays high, because the threshold was learned</li><li>It drops, much like the engineer's hand-written rule</li><li>It improves, because hotter readings are easier to separate</li></ol>
-      <ol class="r"><li>A learned model adjusts its parameters by itself when conditions change</li><li>The learned \(t\) is a number fitted to machine 1's data; only labelled data from machine 2 can move it</li><li>Learned rules have a different form from hand-written ones</li></ol>
-      <div class="why">The rule and the learned model have the same form, \(x \gt t\); the difference is only where \(t\) comes from. Fitted to machine 1, the learned \(t\) works about as well as the engineer's 77 °C there, and on the hotter machine both flag many healthy readings. Learning helps only after you collect new labelled readings from machine 2 and fit \(t\) again: in the code at the end of this section that recovers 88.3%.</div>
+      <ol class="r"><li>A learned model adjusts its parameters by itself when conditions change</li><li>The learned \(t\) is a number fitted to machine 1's data; only labeled data from machine 2 can move it</li><li>Learned rules have a different form from hand-written ones</li></ol>
+      <div class="why">The rule and the learned model have the same form, \(x \gt t\); the difference is only where \(t\) comes from. Fitted to machine 1, the learned \(t\) works about as well as the engineer's 77 °C there, and on the hotter machine both flag many healthy readings. Learning helps only after you collect new labeled readings from machine 2 and fit \(t\) again: in the code at the end of this section that recovers 88.3%.</div>
     </div>
     <div class="pq" data-type="sort" data-bins="Discriminative model|Generative model">
       <p>Does each model answer "which label?" or "what would a new example look like?"</p>
@@ -344,7 +344,7 @@ answer = 2048 * 1024
 </script>
     </div>
     <div class="pq" data-type="bug" data-answer="4">
-      <p>This function should learn the threshold \(t\) for the rule \(x \gt t\) from labelled readings. It returns a poor threshold. Click the line at fault.</p>
+      <p>This function should learn the threshold \(t\) for the rule \(x \gt t\) from labeled readings. It returns a poor threshold. Click the line at fault.</p>
       <ol class="code">
         <li data-hint="The signature is fine.">def learn_threshold(x, y):</li>
         <li data-hint="Sorting the readings is fine.">    xs = np.sort(x)</li>
@@ -372,15 +372,15 @@ answer = 2048 * 1024
         <li>Keep the candidate with the highest accuracy</li>
         <li>Measure its accuracy on new readings it was not fitted to</li>
       </ol>
-      <ul class="trap"><li>Ask an engineer to choose \(t\) from experience<span class="why">that is the hand-written rule. In the learned version an algorithm picks \(t\) from labelled data.</span></li></ul>
-      <div class="why">Training in miniature: labelled data, a family of rules, a score for each member, and a search for the best one. Testing on new readings comes last, because accuracy on the readings used for fitting is too optimistic.</div>
+      <ul class="trap"><li>Ask an engineer to choose \(t\) from experience<span class="why">that is the hand-written rule. In the learned version an algorithm picks \(t\) from labeled data.</span></li></ul>
+      <div class="why">Training in miniature: labeled data, a family of rules, a score for each member, and a search for the best one. Testing on new readings comes last, because accuracy on the readings used for fitting is too optimistic.</div>
     </div>
   </div>
 </section>
 
 <section class="unit py" data-id="c01-s01-code" data-title="A rule and a learned rule in Python">
   <h3 class="sub">A rule and a learned rule in Python</h3>
-  <p class="notes-only">The cell makes toy data, applies the engineer's rule, then learns a threshold from 200 labelled readings. Press <b>Run</b>. Then change <code>shift=8</code> to another value, or change the training-set size from 200 to 10, and run it again.</p>
+  <p class="notes-only">The cell makes toy data, applies the engineer's rule, then learns a threshold from 200 labeled readings. Press <b>Run</b>. Then change <code>shift=8</code> to another value, or change the training-set size from 200 to 10, and run it again.</p>
   <div class="cell" data-cell="c01-s01-threshold"><script type="text/x-python">
 import numpy as np
 import matplotlib.pyplot as plt
@@ -423,7 +423,7 @@ plt.axvline(t2, color="k", label="learned threshold")
 plt.xlabel("temperature (°C)"); plt.ylabel("readings"); plt.legend(); plt.show()
 </script></div>
   <p class="notes-only">On machine 1 the engineer's rule is as good as the learned one. That is the honest result: when a problem is this simple and an expert knows the answer, a hand-written rule is fine. Learning pays off when the conditions change, when there are hundreds of inputs instead of one, or when nobody can write the rule down at all, as with recognizing a face in a photo.</p>
-  <div class="speaker">Run it, read the two printed lines aloud, then set shift=0 for machine 2 so the class sees the rule recover. Ask what the learned version needs that the rule does not: labelled data from the new machine.</div>
+  <div class="speaker">Run it, read the two printed lines aloud, then set shift=0 for machine 2 so the class sees the rule recover. Ask what the learned version needs that the rule does not: labeled data from the new machine.</div>
 </section>
 
 <section class="unit py" data-id="c01-s01-exercise" data-title="Exercise: learn a threshold">

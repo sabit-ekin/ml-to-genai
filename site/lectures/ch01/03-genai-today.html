@@ -20,7 +20,7 @@
     "logit": "A raw score that a model gives to a possible output before the scores are turned into probabilities.",
     "softmax": "The function that turns a list of scores into probabilities: exponentiate each score, then divide by the sum.",
     "temperature": "A setting that sharpens (low values) or flattens (high values) a model's next-token probabilities before one is picked. Low values make the output more predictable, high values more varied.",
-    "pretraining": "The first, expensive stage of training a language model: predicting the next token on a very large collection of unlabelled text.",
+    "pretraining": "The first, expensive stage of training a language model: predicting the next token on a very large collection of unlabeled text.",
     "self-supervised learning": "Training in which the correct answers come from the data itself, for example the next word of a sentence, so no person has to label anything.",
     "fine-tuning": "Continuing to train a pretrained model on a smaller, specific dataset to adapt it to a task or a style of behavior.",
     "foundation model": "A large model pretrained on broad data that can be adapted to many different tasks.",
@@ -245,7 +245,7 @@
     <li class="f">Fluent is not the same as true. Section 1.4 explains why, and how to check.</li>
     <li class="f"><b>Next section:</b> the risks that come with deploying these systems, and how to use them responsibly.</li>
   </ul>
-  <div class="speaker"><b>Say:</b> Repeat the first line and the fifth. A language model gives every possible next token a probability, picks one, adds it and repeats; everything else in this section hangs on that loop. And because the loop aims at likely text, fluent is not the same as true. The lines between are the controls and the training: temperature, pretraining, fine-tuning. Chapter 11 opens the box labelled "Model" in the loop figure; until then this picture is enough to use the tools with judgment. Section 1.4 takes up the risks: wrong answers, bias, privacy and security. <b>Ask:</b> Where in the loop does anything check whether the text is true? (Nowhere. The model rates how likely a token is, not whether the statement is right.) <b>Watch for:</b> "Low temperature fixes that." It only makes the most likely text more certain.</div>
+  <div class="speaker"><b>Say:</b> Repeat the first line and the fifth. A language model gives every possible next token a probability, picks one, adds it and repeats; everything else in this section hangs on that loop. And because the loop aims at likely text, fluent is not the same as true. The lines between are the controls and the training: temperature, pretraining, fine-tuning. Chapter 11 opens the box labeled "Model" in the loop figure; until then this picture is enough to use the tools with judgment. Section 1.4 takes up the risks: wrong answers, bias, privacy and security. <b>Ask:</b> Where in the loop does anything check whether the text is true? (Nowhere. The model rates how likely a token is, not whether the statement is right.) <b>Watch for:</b> "Low temperature fixes that." It only makes the most likely text more certain.</div>
 </section>
 <section class="unit practice" data-id="c01-s03-practice" data-title="Practice">
   <h3 class="sub">Practice</h3>

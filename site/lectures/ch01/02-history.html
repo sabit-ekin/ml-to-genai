@@ -9,14 +9,14 @@
   },
   "glossary": {
     "Turing test": "Turing's imitation game: a machine passes if a judge, exchanging written messages, cannot tell it from a person.",
-    "perceptron": "A single artificial neuron: it outputs 1 when a weighted sum of its inputs exceeds a threshold, and it learns the weights from labelled examples.",
+    "perceptron": "A single artificial neuron: it outputs 1 when a weighted sum of its inputs exceeds a threshold, and it learns the weights from labeled examples.",
     "linearly separable": "Two classes are linearly separable if one straight line (in higher dimensions, one flat plane) puts all of one class on one side and all of the other class on the other side.",
     "AI winter": "A period in which funding for and interest in AI fell sharply after results failed to match expectations.",
     "expert system": "A program that stores a specialist's knowledge as many if-then rules and applies them to new cases.",
     "hidden layer": "A layer of units between a network's inputs and its output. Its values are computed by the network, not given by the data.",
     "backpropagation": "The algorithm that computes how the error of a network changes with every weight, by applying the chain rule backward from the output to the input.",
     "universal approximation theorem": "A network with one hidden layer of suitable units, such as sigmoids, and enough of them can approximate any continuous function on a closed, bounded region as closely as desired.",
-    "ImageNet": "A dataset of more than a million labelled photographs in 1000 categories, used for a yearly image-recognition challenge.",
+    "ImageNet": "A dataset of more than a million labeled photographs in 1000 categories, used for a yearly image-recognition challenge.",
     "transformer": "A neural-network design for sequences that is built on attention and processes all positions in parallel. Covered in Chapter 11."
   },
   "references": [
@@ -101,7 +101,7 @@
     <figcaption><b>Figure.</b> Turing's imitation game. If the judge cannot reliably tell the two apart from typed conversation alone, the machine passes.</figcaption>
   </figure>
   <p class="notes-only">The 1956 workshop was proposed by John McCarthy, Marvin Minsky, Nathaniel Rochester and Claude Shannon. Their proposal, written in 1955, used the term "artificial intelligence" and rested on a bold conjecture: that every feature of learning and intelligence can in principle be described so precisely that a machine can simulate it. The attendees expected rapid progress. Most of the early work that followed was symbolic: programs that manipulate logic and rules written by people.</p>
-  <p class="notes-only">Rosenblatt's perceptron belonged to the other tradition. It is one artificial neuron. It multiplies each input by a weight, adds the results, and outputs 1 if the sum is above a threshold. What made it remarkable is that the weights are not typed in. A simple procedure adjusts them every time the machine makes a mistake on a labelled example.</p>
+  <p class="notes-only">Rosenblatt's perceptron belonged to the other tradition. It is one artificial neuron. It multiplies each input by a weight, adds the results, and outputs 1 if the sum is above a threshold. What made it remarkable is that the weights are not typed in. A simple procedure adjusts them every time the machine makes a mistake on a labeled example.</p>
   <div class="speaker"><b>Say:</b> Three dates, three ideas; keep it brisk. Turing replaces the vague question "can machines think?" with a test you could run: a judge exchanges typed messages with a person and a machine and must say which is which. The workshop at Dartmouth gives the field its name and very high hopes. Rosenblatt builds something different: a machine whose behavior is not typed in. It adjusts its own weights each time it makes a mistake on an example. So from the start there are two camps, people who write rules and people who build learners. <b>Ask:</b> Which camp does ChatGPT come from? (The learners. Its behavior is fitted to data.) <b>Watch for:</b> The Turing test as a test of thinking. It only tests whether a judge can tell. <b>Next:</b> What Rosenblatt's machine can and cannot learn.</div>
 </section>
 <section class="unit" data-id="c01-s02-perceptron" data-title="What one perceptron can and cannot do">
@@ -162,7 +162,7 @@
     <p class="f">Same headline, different machine: <b>search with written rules</b> in 1997, <b>learning from data</b> in 2016.</p>
     </div>
     <figure class="photo">
-    <img src="img/deep-blue.jpg" alt="A tall black IBM computer cabinet labelled Deep Blue, on display in a museum" width="400" height="601" loading="lazy">
+    <img src="img/deep-blue.jpg" alt="A tall black IBM computer cabinet labeled Deep Blue, on display in a museum" width="400" height="601" loading="lazy">
     <figcaption>An IBM Deep Blue machine. <span class="credit">James the photographer, CC BY 2.0, via Wikimedia Commons</span></figcaption>
   </figure>
   </div>
@@ -172,13 +172,13 @@
 <section class="unit" data-id="c01-s02-alexnet" data-title="2012: three ingredients meet">
   <h3 class="sub">2012: three ingredients meet</h3>
   <div class="ccards">
-    <div class="ccard p-blue f"><b>Data</b><dfn>ImageNet</dfn>: about 1.2 million labelled training photos in 1000 categories.</div>
+    <div class="ccard p-blue f"><b>Data</b><dfn>ImageNet</dfn>: about 1.2 million labeled training photos in 1000 categories.</div>
     <div class="ccard p-green f"><b>Compute</b>Two consumer graphics cards (GPUs) trained the network in five to six days.</div>
     <div class="ccard p-purple f"><b>Algorithms</b>A deep convolutional network, eight learned layers, with better training methods.</div>
   </div>
   <p class="f">AlexNet won the 2012 ImageNet challenge by a wide margin, and deep learning took over.</p>
-  <p class="notes-only">AlexNet, built by Alex Krizhevsky, Ilya Sutskever and Geoffrey Hinton, was a convolutional neural network with eight learned layers and about 60 million parameters. Networks of this kind had existed since the late 1980s. What was new was the combination. ImageNet supplied enough labelled images to fit that many parameters. Two consumer graphics cards made training practical. And a handful of refinements to the training recipe, which you will meet in Chapters 6 and 7, kept a network that deep trainable.</p>
-  <div class="speaker"><b>Say:</b> These are the three ingredients of Section 1.1. Data: ImageNet, about 1.2 million labelled photos. Compute: two graphics cards that anyone could buy, running for five to six days. Algorithms: a convolutional network with eight learned layers and a better training recipe. Networks of this kind had existed since the late 1980s, so the design was not the news. The combination was. AlexNet has about 60 million parameters, and ImageNet had enough photos to fit them. <b>Do:</b> Go through the three cards and ask for each one: was this there in 1989? (Data no, compute no, algorithm mostly yes.) <b>Ask:</b> What would have happened without the graphics cards? (The same idea would have been too slow to train in practice.) <b>Next:</b> How wide the margin was, year by year.</div>
+  <p class="notes-only">AlexNet, built by Alex Krizhevsky, Ilya Sutskever and Geoffrey Hinton, was a convolutional neural network with eight learned layers and about 60 million parameters. Networks of this kind had existed since the late 1980s. What was new was the combination. ImageNet supplied enough labeled images to fit that many parameters. Two consumer graphics cards made training practical. And a handful of refinements to the training recipe, which you will meet in Chapters 6 and 7, kept a network that deep trainable.</p>
+  <div class="speaker"><b>Say:</b> These are the three ingredients of Section 1.1. Data: ImageNet, about 1.2 million labeled photos. Compute: two graphics cards that anyone could buy, running for five to six days. Algorithms: a convolutional network with eight learned layers and a better training recipe. Networks of this kind had existed since the late 1980s, so the design was not the news. The combination was. AlexNet has about 60 million parameters, and ImageNet had enough photos to fit them. <b>Do:</b> Go through the three cards and ask for each one: was this there in 1989? (Data no, compute no, algorithm mostly yes.) <b>Ask:</b> What would have happened without the graphics cards? (The same idea would have been too slow to train in practice.) <b>Next:</b> How wide the margin was, year by year.</div>
 </section>
 <section class="unit" data-id="c01-s02-imagenet" data-title="ImageNet error, year by year">
   <h3 class="sub">ImageNet error, year by year</h3>
@@ -201,11 +201,11 @@
     </div>
     <figcaption>The paper that introduced the transformer; click the page or the button to open it. <span class="credit">Title and authors from page 1 of Vaswani et al., 2017, arXiv:1706.03762; all rights reserved, used for teaching with citation</span></figcaption>
   </figure>
-  <p class="f"><b>2018 to 2020.</b> Pretrain one large model on unlabelled text, then adapt it: BERT (Bidirectional Encoder Representations from Transformers), GPT (generative pre-trained transformer), and in 2020 GPT-3.</p>
+  <p class="f"><b>2018 to 2020.</b> Pretrain one large model on unlabeled text, then adapt it: BERT (Bidirectional Encoder Representations from Transformers), GPT (generative pre-trained transformer), and in 2020 GPT-3.</p>
   <p class="f"><b>November 2022.</b> ChatGPT puts a large language model behind a chat window that anyone can use.</p>
   <p class="f"><b>Since then.</b> Models that take images and audio as well as text, and that use tools to carry out tasks.</p>
   <p class="notes-only">Before 2017 the standard networks for language read a sentence one word at a time and carried a summary forward (the recurrent networks of Chapter 9). That is slow to train, because step 50 cannot start until step 49 has finished, and information from early words fades. The transformer, introduced by Vaswani and co-authors, drops the step-by-step reading. Every position looks directly at the other positions (in a decoder, at all earlier ones) through a mechanism called attention, and during training all positions are computed at once. This suits GPUs perfectly. The practical effect is that much larger models can be trained on much more text. Chapter 11 explains how it works.</p>
-  <p class="notes-only">The second idea is about data. Labelled data is scarce, but plain text is nearly unlimited. In 2018 two models showed that a transformer can first be trained on plain text with no human labels, by predicting hidden or upcoming words, and then adapted to a specific task with little labelled data. GPT-3 in 2020 took this further: with 175 billion parameters it could often perform a new task from an instruction and a few examples written into its input, with no additional training at all. The public release of ChatGPT in November 2022, and of text-to-image models in the same year, turned a research topic into a tool that millions of people use. Section 1.3 looks at how these systems work.</p>
+  <p class="notes-only">The second idea is about data. Labeled data is scarce, but plain text is nearly unlimited. In 2018 two models showed that a transformer can first be trained on plain text with no human labels, by predicting hidden or upcoming words, and then adapted to a specific task with little labeled data. GPT-3 in 2020 took this further: with 175 billion parameters it could often perform a new task from an instruction and a few examples written into its input, with no additional training at all. The public release of ChatGPT in November 2022, and of text-to-image models in the same year, turned a research topic into a tool that millions of people use. Section 1.3 looks at how these systems work.</p>
   <div class="speaker"><b>Say:</b> In one sentence: the transformer made it practical to use almost unlimited plain text as training data. Two ideas sit behind that. First, speed. Older networks read a sentence one word at a time, so step 50 had to wait for step 49. A transformer computes all positions at once during training, which is what GPUs are good at. Second, labels. Hide a word or ask for the next one, and the text supplies its own answers. Train once on that, then adapt. <b>Ask:</b> Which of the three ingredients did the transformer change? (The algorithm, and in a way that lets you use far more data and compute.) <b>Watch for:</b> Questions about how attention works. Do not explain it here; Chapter 11 does. <b>Next:</b> It did not stay with text.</div>
 </section>
 <section class="unit" data-id="c01-s02-everywhere" data-title="Transformers are everywhere">
@@ -278,7 +278,7 @@
   <h3 class="sub">Check your understanding</h3>
   <div data-widget="poll" data-poll="c01-s02-q1" data-answer="2">
     <p class="pq">Backpropagation was well known by 1986. Why did deep learning take off only around 2012?</p>
-    <ul><li>The universal approximation theorem had not yet been proved</li><li>Neural networks were banned from research funding until then</li><li>Large labelled datasets and GPU computing became available</li><li>The perceptron had not yet been invented</li></ul>
+    <ul><li>The universal approximation theorem had not yet been proved</li><li>Neural networks were banned from research funding until then</li><li>Large labeled datasets and GPU computing became available</li><li>The perceptron had not yet been invented</li></ul>
   </div>
   <div class="speaker"><b>Say:</b> The answer is C. The training method was there in 1986. What was missing was a dataset large enough to fit millions of parameters, and hardware fast enough to train on it. ImageNet and graphics cards supplied both, and a better training recipe helped. <b>Do:</b> Let the class vote first; click a bar to add a vote. Then press "Reveal answer". <b>Ask:</b> Which of the wrong answers can you rule out by dates alone? (A and D. The theorem is from 1989 and the perceptron from 1958, both long before 2012.) <b>Watch for:</b> A also mixes up two things: the theorem says what a network can represent, not how to train one. B exaggerates a real event: funding shrank in the winters, but nothing was banned. <b>Next:</b> The take-aways of the section.</div>
 </section>
@@ -361,9 +361,9 @@ answer = round(175e9 / 60e6)
         <li data-bin="0">Deep Blue beats Kasparov at chess (1997)<span class="why">it searched enormous numbers of positions, guided by rules tuned by experts.</span></li>
         <li data-bin="1">AlphaGo beats Lee Sedol at Go (2016)<span class="why">it still searches, but its networks learned which moves and positions are good, from human games and from playing itself.</span></li>
         <li data-bin="0">An expert system of the 1980s<span class="why">thousands of if-then rules, each elicited from a specialist and written by hand.</span></li>
-        <li data-bin="1">Rosenblatt's perceptron (1958)<span class="why">its weights are adjusted from labelled examples, not typed in.</span></li>
+        <li data-bin="1">Rosenblatt's perceptron (1958)<span class="why">its weights are adjusted from labeled examples, not typed in.</span></li>
         <li data-bin="0">Early symbolic programs after the Dartmouth workshop<span class="why">they manipulate logic and rules written by people.</span></li>
-        <li data-bin="1">AlexNet (2012)<span class="why">it learned its features from 1.2 million labelled photos.</span></li>
+        <li data-bin="1">AlexNet (2012)<span class="why">it learned its features from 1.2 million labeled photos.</span></li>
       </ul>
       <div class="why">From the start one camp wrote rules and logic by hand and the other built machines that learn. Their fortunes alternate through the whole story; since 2012 learning from data has led.</div>
     </div>
@@ -387,9 +387,9 @@ answer = round(175e9 / 60e6)
       <div class="why">The theorem is about what a network can represent, not about what training will find. It does not say how many units are needed, or that gradient descent will reach the right weights. By 1990 the theory and backpropagation both existed; what was still short was data and compute.</div>
     </div>
     <div class="pq" data-type="cloze">
-      <p>AlexNet (2012) brought three ingredients together: <b class="gap">ImageNet</b> supplied about 1.2 million labelled photos, two consumer <b class="gap">graphics cards</b> trained it in five to six days, and its algorithm was a deep <b class="gap">convolutional</b> network with better training methods.</p>
+      <p>AlexNet (2012) brought three ingredients together: <b class="gap">ImageNet</b> supplied about 1.2 million labeled photos, two consumer <b class="gap">graphics cards</b> trained it in five to six days, and its algorithm was a deep <b class="gap">convolutional</b> network with better training methods.</p>
       <div class="bank"><span>transformer</span><span>expert systems</span><span>central processors</span></div>
-      <div class="why">Data, compute and algorithms. Convolutional networks had existed since the late 1980s; what was new in 2012 was enough labelled data to fit about 60 million parameters and graphics processors fast enough to make training practical. The transformer came five years later.</div>
+      <div class="why">Data, compute and algorithms. Convolutional networks had existed since the late 1980s; what was new in 2012 was enough labeled data to fit about 60 million parameters and graphics processors fast enough to make training practical. The transformer came five years later.</div>
     </div>
     <div class="pq" data-type="explain">
       <p>In two or three sentences: why did the transformer (2017) make it practical to train language models on far more text than the recurrent networks before it?</p>
