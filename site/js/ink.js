@@ -1467,7 +1467,7 @@
   }, true);
   window.addEventListener('pointermove', e => {
     if (!laserOn(e) || (laser.cur && laser.cur.id !== e.pointerId)) return;
-    if (!laser.cur && e.target.closest && e.target.closest('.spill')) { if (laser.dot) laserOff(); return; }   // the usual arrow over the pill
+    if (!laser.cur && e.target.closest && e.target.closest('.spill, .timer')) { if (laser.dot) laserOff(); return; }   // the usual arrow over the pill
     laser.dot = [e.clientX, e.clientY];
     const evs = laser.cur && e.getCoalescedEvents ? e.getCoalescedEvents() : [];
     (evs.length ? evs : [e]).forEach(v => { if (laser.cur) laser.cur.p.push([v.clientX, v.clientY]); else laser.tail.push([v.clientX, v.clientY, performance.now()]); });

@@ -1407,7 +1407,7 @@
   // reader's own. tBox is what the browser remembers: x and y as shares of the free room (so they fit any screen),
   // f the font size in px, c the last time typed as [minutes, seconds].
   const TIMEKEY = 'entc689-timer', TFONT = 28, TFMIN = 20;
-  let tEnd = 0, tInt = 0, tDrag = null, tBox = {};
+  let tEnd = 0, tInt = 0, tDrag = null, tTap = -1e9, tBox = {};
   try { tBox = JSON.parse(localStorage.getItem(TIMEKEY)) || {}; } catch (e) { /* storage off */ }
   const keepTimer = () => { try { localStorage.setItem(TIMEKEY, JSON.stringify(tBox)); } catch (e) { /* storage off */ } };
   const mmss = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
@@ -1464,10 +1464,12 @@
   });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => timerEl.addEventListener(t, e => {
     if (!tDrag || e.pointerId !== tDrag.id) return;
+    const tap = t === 'pointerup' && !tDrag.moved, twice = tap && e.timeStamp - tTap < 450;
     if (tDrag.moved) keepTimer();
     tDrag = null; timerEl.classList.remove('moving');
+    tTap = tap && !twice ? e.timeStamp : -1e9;
+    if (twice) { tBox = tBox.c ? { c: tBox.c } : {}; keepTimer(); placeTimer(); }   // two taps or clicks: the usual place and size; counted here, so a finger and a stylus need no dblclick from the browser
   }));
-  timerEl.addEventListener('dblclick', e => { if (e.target.closest('button')) return; tBox = tBox.c ? { c: tBox.c } : {}; keepTimer(); placeTimer(); });
   timerEl.addEventListener('keydown', e => {   // reached with Tab: the arrows move it, + and - resize it
     if (e.target !== timerEl || e.metaKey || e.ctrlKey || e.altKey) return;
     const by = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key], r = timerEl.getBoundingClientRect();
