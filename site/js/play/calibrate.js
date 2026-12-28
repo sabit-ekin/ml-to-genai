@@ -347,7 +347,7 @@
     function stopAll() { runA.stop(); runB.stop(); clearTimeout(playT); stopReplay(); }
     function setPart(v) {
       if (v === st.part) return;
-      stopAll(); st.part = v; st.rev = -1; st.guess = null; insp.pin(null);
+      stopAll(); insp.pin(null); st.part = v; st.rev = -1; st.guess = null;   // unpin first: it redraws the stage, which is still the old part's
       syncPart(); buildStage(); save();
       if (st.mx === 'guess') { if (v === 'A') resetFits(); else { split = 0; covA = []; covB = []; runSplit(); } }
       if (v === 'A') refreshA(); else { syncB(); refreshB(); }
@@ -380,6 +380,8 @@
     }
     function drawRel() {
       const c = cv[0]; if (!c.visible()) return;
+      { const C = PG.col(), sq = (col, a, t, dash) => ({ s: 1, r: 5.2, fill: PG.rgba(col, a), stroke: dash === 0 ? 'none' : col, lw: 1.1, dash, t });
+        PG.key(c).set([sq(C.blue, 0.16, 'fraction of 1s, A'), sq(C.rose, 0.22, 'gap: p̂ too high', '3 2'), sq(C.gold, 0.22, 'gap: p̂ too low', '3 2'), sq(C.slate, 0.35, 'examples in the bin', 0)]); }
       const { ctx, w, h } = c.fit(), C = PG.col(), b = { l: 44, r: w - 12, t: 34, b: h - 30 };
       ctx.clearRect(0, 0, w, h);
       const X = p => b.l + (b.r - b.l) * p, Y = f => b.b - (b.b - b.t) * f;
@@ -419,6 +421,7 @@
     }
     function drawMap() {
       const c = cv[1]; if (!c.visible()) return;
+      { const C = PG.col(); PG.key(c).set([{ s: 'tick', stroke: C.teal, lw: 2, t: 'validation example, class 1' }, { s: 'tick', stroke: C.orange, lw: 2, t: 'class 0' }, { s: 'l', stroke: C.slate, lw: 1.4, dash: '2 3', t: 'no change' }]); }
       const { ctx, w, h } = c.fit(), C = PG.col(), b = { l: 40, r: w - 12, t: 34, b: h - 30 };
       ctx.clearRect(0, 0, w, h);
       const X = p => b.l + (b.r - b.l) * p, Y = f => b.b - (b.b - b.t) * f;
@@ -441,7 +444,6 @@
       }
       PG.text(ctx, 'calibration maps', b.l + 4, 15, { C, size: 11.5, bold: true, color: C.ink2 });
       if (madeUp() && st.tru && w > 300) { ctx.font = `700 11.5px ${C.font}`; const lx = b.l + 16 + ctx.measureText('calibration maps').width; dashLine(ctx, [[lx, 15], [lx + 18, 15]], C.green, 1.8, [9, 3, 2, 3]); PG.text(ctx, 'ideal', lx + 22, 15, { C, size: 11, color: C.ink2 }); }
-      if (w > 360) PG.text(ctx, '▮ 1s on top, 0s below', b.r, 15, { C, size: 11, align: 'right', color: C.ink2 });
       PG.text(ctx, 'raw probability p →', b.r, b.b + 23, { C, size: 11, align: 'right', color: C.ink2 });
       PG.text(ctx, 'calibrated p̂', b.l + 4, b.t + 14, { C, size: 11, color: C.ink2, halo: true });
       c.map = { X, Y, b };
@@ -495,6 +497,9 @@
 
     function drawBand() {
       const c = cv[0]; if (!c.visible()) return;
+      { const C = PG.col(), two = showA() && showB() && RB.B, m = { stroke: C.surface, lw: 0.9 };
+        PG.key(c).set([Object.assign({ s: 0, fill: C.teal, t: `test point inside ${two ? 'both bands' : 'the band'}` }, m), Object.assign({ s: 1, fill: C.rose, t: 'test point outside' }, m)]
+          .concat(two ? Object.assign({ s: 2, fill: C.gold, t: 'inside one band only' }, m) : [], { s: 'l', stroke: C.ink, lw: 2.2, t: 'the model' }, st.showCal ? { s: 0, r: 3.6, stroke: C.slate, t: 'calibration point' } : [])); }
       const { ctx, w, h } = c.fit(), C = PG.col(), b = { l: 48, r: w - 14, t: 32, b: h - 28 };
       ctx.clearRect(0, 0, w, h);
       const m = RB.model, a = RB.A, bb = RB.B, ys = RB.split.test.Y.concat(RB.split.cal.Y);
@@ -532,11 +537,6 @@
       let lx = b.l + 4;
       if (showA()) { PG.abBadge(ctx, 'A', lx, 15, C.blue, `same width ${pct(a.cov)}`, { C, size: 11.5 }); lx += 40 + ctx.measureText(`same width ${pct(a.cov)}`).width; }
       if (showB() && bb) { PG.abBadge(ctx, 'B', lx, 15, C.purple, `scaled ${pct(bb.cov)}`, { C, size: 11.5 }); lx += 40 + ctx.measureText(`scaled ${pct(bb.cov)}`).width; }
-      if (w > 560) {
-        PG.marker(ctx, lx + 4, 15, 3.6, 0, C.teal); PG.text(ctx, 'inside', lx + 11, 15, { C, size: 11, color: C.ink2 }); lx += 54;
-        PG.marker(ctx, lx + 4, 15, 3.6, 1, C.rose); PG.text(ctx, 'outside', lx + 11, 15, { C, size: 11, color: C.ink2 }); lx += 60;
-        if (showA() && showB() && bb) { PG.marker(ctx, lx + 4, 15, 3.6, 2, C.gold); PG.text(ctx, 'one band only', lx + 11, 15, { C, size: 11, color: C.ink2 }); }
-      }
       const xn = ownB() ? (EXTB.prep.asPred ? `prediction ŷ (${EXTB.names[0]})` : EXTB.names[0]) : 'x';
       PG.text(ctx, xn + ' →', b.r, b.b + 22, { C, size: 11, align: 'right', color: C.ink2 });
       PG.text(ctx, ownB() ? EXTB.names[1] : 'y', b.l + 4, b.t + 8, { C, size: 11, color: C.ink2, halo: true });

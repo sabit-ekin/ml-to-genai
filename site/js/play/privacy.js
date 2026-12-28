@@ -339,6 +339,7 @@
       c.el.setAttribute('aria-label', `Made-up table of ten people and a yes or no answer. The person in question is ${who()}, who answered ${RA.c.answer ? 'yes' : 'no'}; the count is ${RA.c.with} with ${who()} and ${RA.c.without} without. Arrow keys choose a person, Enter switches the real table.`);
     }
     function drawDist(j, ab) {
+      { const C = PG.col(); PG.key(cv[j]).set([{ s: 2, r: 5.4, fill: C.ink, t: 'latest release' }, { s: 1, r: 5.2, fill: PG.rgba(C.slate, 0.35), t: 'releases so far' }, { s: 'l', stroke: C.slate, lw: 2, t: 'what to expect' }]); }
       const { c, ctx, w, h, C } = start(j), o = RA[ab], col = ab === 'A' ? C.blue : C.purple, dash = ab === 'A' ? [] : D11, cc = RA.c;
       const b = { l: 46, r: w - 10, t: 50, b: Math.round(h * 0.6) }, q = { t: b.b + 38, b: h - 22 };
       const X = v => b.l + (b.r - b.l) * (v - RA.x0) / (RA.x1 - RA.x0), NB = Math.max(12, Math.min(70, Math.round((RA.x1 - RA.x0) / (0.5 * o.sd)))), bw = (RA.x1 - RA.x0) / NB, peak = A.density(o.mech, o.s, cc.with, cc.with), top = 1.3 * peak, Y = v => b.b - (b.b - b.t) * Math.min(1, v / top);

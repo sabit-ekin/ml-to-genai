@@ -811,7 +811,9 @@
       return { cols, top: 34, bot: 28, rows: R };
     }
     function stageScale(s) { let m = 0; for (const mp of s.maps) m = Math.max(m, A.absMax(mp)); return m || 1; }
+    const SIGNS = (pl, w) => [{ s: 1, r: 5.2, fill: `rgb(${pl.pos.slice(0, 3)})`, t: w + 'positive' }, { s: 1, r: 5.2, fill: `rgb(${pl.neg.slice(0, 3)})`, t: 'negative' }];
     function drawNet() {
+      { const pl = pal(), C = pl.C; PG.key(cvMain).set(SIGNS(pl, 'Conv 1: ').concat({ s: 1, r: 5.2, fill: C.teal, t: 'later maps: one color each, stronger for larger' }, { s: 1, r: 5.2, stroke: C.gold, lw: 2.4, t: 'picked pixel' }, { s: 1, r: 5.2, fill: PG.rgba(C.purple, 0.22), stroke: C.purple, lw: 1.8, t: 'what it sees' })); }
       const f = cvMain.fit(), ctx = f.ctx, w = f.w, h = f.h, pl = pal(), C = pl.C;
       ctx.fillStyle = C.surface; ctx.fillRect(0, 0, w, h);
       if (!net) return;
@@ -1010,6 +1012,7 @@
     }
     function drawLearn() {
       if (st.mode !== 'learn' || !cvMain || !cvMain.visible() || !learn) return;
+      PG.key(cvMain).set(SIGNS(pal(), '').concat({ s: 1, r: 5.2, fill: PG.mix(PG.col().surface, PG.col().ink, 0.6), t: 'input: stronger for larger' }));
       const f = cvMain.fit(), ctx = f.ctx, w = f.w, h = f.h, pl = pal(), C = pl.C, g = learnGeo(w, h), sel = insp && insp.active();
       ctx.fillStyle = C.surface; ctx.fillRect(0, 0, w, h);
       PG.text(ctx, 'Hidden kernel w*', g.hid.x, 16, { C, bold: true, size: 12 });

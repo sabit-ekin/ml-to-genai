@@ -25,61 +25,61 @@
 
   if (!document.getElementById('rag-style')) {
     const s = document.createElement('style'); s.id = 'rag-style';
-    s.textContent = '.pg-stage.rg-stage{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:none;grid-auto-rows:auto;align-content:start}'
-      + '.rg-wide,.pg-stage>.pg-dpanel{grid-column:1/-1}'
-      + '.rg-lab .pg-runinfo{flex-basis:100%;min-height:2.8em}.pg-note.rg-n2{min-height:2.9em}.pg-note.rg-n3{min-height:4.35em}'
-      + '.rg-card{min-width:0;border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:.5em .7em .6em;overflow:hidden}'
-      + '.rg-hd{display:flex;align-items:center;gap:.5em;font:700 .8em/1.3 var(--ui);color:var(--ink);margin:0 0 .35em;min-height:1.7em}.rg-hd small{font:600 .92em var(--ui);color:var(--ink-2);margin-left:auto;text-align:right}'
-      + '.rg-mini{font:600 .92em/1 var(--ui);padding:.3em .55em;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);cursor:pointer}.rg-mini:hover{border-color:var(--p-blue)}.rg-mini:disabled{opacity:.45;cursor:default}'
+    s.textContent = '.pg-stage.ra-stage{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:none;grid-auto-rows:auto;align-content:start}'
+      + '.ra-wide,.pg-stage.ra-stage>.pg-dpanel{grid-column:1/-1}'
+      + '.ra-lab .pg-runinfo{flex-basis:100%;min-height:2.8em}.pg-note.ra-n2{min-height:2.9em}.pg-note.ra-n3{min-height:4.35em}'
+      + '.ra-card{min-width:0;border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:.5em .7em .6em;overflow:hidden}'
+      + '.ra-hd{display:flex;align-items:center;gap:.5em;font:700 .8em/1.3 var(--ui);color:var(--ink);margin:0 0 .35em;min-height:1.7em}.ra-hd small{font:600 .92em var(--ui);color:var(--ink-2);margin-left:auto;text-align:right}'
+      + '.ra-mini{font:600 .92em/1 var(--ui);padding:.3em .55em;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);cursor:pointer}.ra-mini:hover{border-color:var(--p-blue)}.ra-mini:disabled{opacity:.45;cursor:default}'
       // the question, the five checks and the reader
-      + '.rg-qt{font:700 1.08em/1.35 var(--ui);color:var(--ink);margin:0 0 .45em;min-height:1.35em;overflow-wrap:anywhere}.rg-qt small{font:600 .72em var(--ui);color:var(--ink-2);margin-left:.5em;white-space:nowrap}'
-      + '.rg-chips{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.35em}'
-      + '.rg-chip{--c:var(--p-slate);position:relative;text-align:left;border:1.5px solid var(--c);border-radius:8px;background:color-mix(in srgb,var(--c) 9%,var(--surface));padding:.3em .5em .35em;cursor:pointer;color:var(--ink);font:600 .8em/1.25 var(--ui);min-width:0;min-height:3.6em}'
-      + '.rg-chip span{display:block;font:600 .88em var(--ui);color:var(--ink-2)}.rg-chip b{color:color-mix(in srgb,var(--c) 70%,var(--ink));font-weight:700}'
-      + '.rg-chip.ok{--c:var(--p-green)}.rg-chip.warn{--c:var(--p-gold)}.rg-chip.bad{--c:var(--p-rose)}.rg-chip.on,.rg-chip:hover{box-shadow:0 0 0 2px var(--c)}'
-      + '.rg-read{margin-top:.5em;font:400 .88em/1.4 var(--ui);min-height:3.1em;border-left:4px solid var(--p-slate);padding:.1em .6em;cursor:pointer;color:var(--ink)}.rg-read.q{border-color:var(--p-teal)}.rg-read b{font-weight:700}'
-      + '.rg-hid{visibility:hidden}'
-      + '.pg-cv.rg-strip{height:6.8em}'
+      + '.ra-qt{font:700 1.08em/1.35 var(--ui);color:var(--ink);margin:0 0 .45em;min-height:1.35em;overflow-wrap:anywhere}.ra-qt small{font:600 .72em var(--ui);color:var(--ink-2);margin-left:.5em;white-space:nowrap}'
+      + '.ra-chips{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.35em}'
+      + '.ra-chip{--c:var(--p-slate);position:relative;text-align:left;border:1.5px solid var(--c);border-radius:8px;background:color-mix(in srgb,var(--c) 9%,var(--surface));padding:.3em .5em .35em;cursor:pointer;color:var(--ink);font:600 .8em/1.25 var(--ui);min-width:0;min-height:3.6em}'
+      + '.ra-chip span{display:block;font:600 .88em var(--ui);color:var(--ink-2)}.ra-chip b{color:color-mix(in srgb,var(--c) 70%,var(--ink));font-weight:700}'
+      + '.ra-chip.ok{--c:var(--p-green)}.ra-chip.warn{--c:var(--p-gold)}.ra-chip.bad{--c:var(--p-rose)}.ra-chip.on,.ra-chip:hover{box-shadow:0 0 0 2px var(--c)}'
+      + '.ra-read{margin-top:.5em;font:400 .88em/1.4 var(--ui);min-height:3.1em;border-left:4px solid var(--p-slate);padding:.1em .6em;cursor:pointer;color:var(--ink)}.ra-read.q{border-color:var(--p-teal)}.ra-read b{font-weight:700}'
+      + '.ra-hid{visibility:hidden}'
+      + '.pg-cv.ra-strip{height:6.8em}'
       // text with marks
-      + '.rg-tx{font:400 .84em/1.62 var(--ui);color:var(--ink);overflow-wrap:anywhere}.rg-tx mark{background:color-mix(in srgb,var(--p-gold) 28%,transparent);color:inherit;font-weight:700;border-radius:3px;padding:0 .1em}'
-      + '.rg-tx u,.rg-key u,.rg-ans u{text-decoration:underline 2.5px var(--p-green);text-underline-offset:3px;background:color-mix(in srgb,var(--p-green) 15%,transparent)}'
-      + '.rg-pg .rg-tx{min-height:12.8em}'
-      + '.rg-seg{--c:var(--p-blue);background:color-mix(in srgb,var(--c) 9%,transparent);cursor:pointer;padding:.12em 0}.rg-seg.odd{--c:var(--p-orange)}.rg-seg.two{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--p-blue) 20%,transparent) 0 5px,color-mix(in srgb,var(--p-orange) 20%,transparent) 5px 10px)}'
-      + '.rg-seg.on{box-shadow:0 2px 0 var(--ink)}.rg-tag{--c:var(--p-blue);font:700 .8em/1 var(--ui);color:var(--surface);background:var(--c);border-radius:4px;padding:.12em .4em;margin:0 .25em 0 0;white-space:nowrap;cursor:pointer}.rg-tag.odd{--c:var(--p-orange)}'
+      + '.ra-tx{font:400 .84em/1.62 var(--ui);color:var(--ink);overflow-wrap:anywhere}.ra-tx mark{background:color-mix(in srgb,var(--p-gold) 28%,transparent);color:inherit;font-weight:700;border-radius:3px;padding:0 .1em}'
+      + '.ra-tx u,.ra-key u,.ra-ans u{text-decoration:underline 2.5px var(--p-green);text-underline-offset:3px;background:color-mix(in srgb,var(--p-green) 15%,transparent)}'
+      + '.ra-pg .ra-tx{min-height:12.8em}'
+      + '.ra-seg{--c:var(--p-blue);background:color-mix(in srgb,var(--c) 9%,transparent);cursor:pointer;padding:.12em 0}.ra-seg.odd{--c:var(--p-orange)}.ra-seg.two{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--p-blue) 20%,transparent) 0 5px,color-mix(in srgb,var(--p-orange) 20%,transparent) 5px 10px)}'
+      + '.ra-seg.on{box-shadow:0 2px 0 var(--ink)}.ra-tag{--c:var(--p-blue);font:700 .8em/1 var(--ui);color:var(--surface);background:var(--c);border-radius:4px;padding:.12em .4em;margin:0 .25em 0 0;white-space:nowrap;cursor:pointer}.ra-tag.odd{--c:var(--p-orange)}'
       // ranked chunks
-      + '.rg-row{display:grid;grid-template-columns:1.9em minmax(0,1fr);gap:0 .5em;padding:.32em .4em;border-radius:7px;cursor:pointer;height:4.75em;overflow:hidden;border:1.5px solid transparent;font-size:.84em;color:var(--ink)}'
-      + '.rg-row.keep{background:color-mix(in srgb,var(--p-teal) 9%,var(--surface))}.rg-row.nofit{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--p-rose) 13%,transparent) 0 4px,transparent 4px 10px)}.rg-row.low{opacity:.72}'
-      + '.rg-row:hover,.rg-row.on{border-color:var(--ink)}.rg-row.none{cursor:default;color:var(--ink-2);align-items:center;border-color:transparent}'
-      + '.rg-rk{display:grid;place-items:center;width:1.75em;height:1.75em;border-radius:50%;border:1.5px solid var(--p-teal);color:var(--ink);font:700 .95em var(--ui)}.keep .rg-rk{background:var(--p-teal);color:var(--surface)}'
-      + '.rg-r1{display:flex;gap:.45em;align-items:center;font:600 .95em/1.35 var(--ui);min-width:0}.rg-r1 span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}.rg-r1 em{font:700 .95em var(--mono);font-style:normal}'
-      + '.rg-row .rg-tx{font-size:.95em;line-height:1.42;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}'
-      + '.rg-lab .rg-tagl{font:700 .85em/1 var(--ui);border-radius:4px;padding:.18em .4em;white-space:nowrap}.rg-tagl.a{background:var(--p-green);color:var(--surface)}.rg-tagl.p{border:1.5px dashed var(--p-green);color:var(--ink)}.rg-tagl.r{color:color-mix(in srgb,var(--p-rose) 75%,var(--ink));border:1px solid var(--p-rose)}'
-      + '.rg-cut{height:1.5em;font:700 .74em/1.5em var(--ui);color:var(--ink-2);display:flex;align-items:center;gap:.5em}.rg-cut::before,.rg-cut::after{content:"";flex:1;border-top:2px dashed var(--ink-2);opacity:.6}'
+      + '.ra-row{display:grid;grid-template-columns:1.9em minmax(0,1fr);gap:0 .5em;padding:.32em .4em;border-radius:7px;cursor:pointer;height:4.75em;overflow:hidden;border:1.5px solid transparent;font-size:.84em;color:var(--ink)}'
+      + '.ra-row.keep{background:color-mix(in srgb,var(--p-teal) 9%,var(--surface))}.ra-row.nofit{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--p-rose) 13%,transparent) 0 4px,transparent 4px 10px)}.ra-row.low{opacity:.72}'
+      + '.ra-row:hover,.ra-row.on{border-color:var(--ink)}.ra-row.none{cursor:default;color:var(--ink-2);align-items:center;border-color:transparent}'
+      + '.ra-rk{display:grid;place-items:center;width:1.75em;height:1.75em;border-radius:50%;border:1.5px solid var(--p-teal);color:var(--ink);font:700 .95em var(--ui)}.keep .ra-rk{background:var(--p-teal);color:var(--surface)}'
+      + '.ra-r1{display:flex;gap:.45em;align-items:center;font:600 .95em/1.35 var(--ui);min-width:0}.ra-r1 span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}.ra-r1 em{font:700 .95em var(--mono);font-style:normal}'
+      + '.ra-row .ra-tx{font-size:.95em;line-height:1.42;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}'
+      + '.ra-lab .ra-tagl{font:700 .85em/1 var(--ui);border-radius:4px;padding:.18em .4em;white-space:nowrap}.ra-tagl.a{background:var(--p-green);color:var(--surface)}.ra-tagl.p{border:1.5px dashed var(--p-green);color:var(--ink)}.ra-tagl.r{color:color-mix(in srgb,var(--p-rose) 75%,var(--ink));border:1px solid var(--p-rose)}'
+      + '.ra-cut{height:1.5em;font:700 .74em/1.5em var(--ui);color:var(--ink-2);display:flex;align-items:center;gap:.5em}.ra-cut::before,.ra-cut::after{content:"";flex:1;border-top:2px dashed var(--ink-2);opacity:.6}'
       // the prompt
-      + '.rg-meter{position:relative;display:flex;height:1.7em;border-radius:5px;background:var(--sunk);margin:.1em 0 1.7em}.rg-meter i{--c:var(--p-teal);display:grid;place-items:center;height:100%;background:color-mix(in srgb,var(--c) 34%,var(--surface));border:1px solid var(--c);font:700 .74em/1 var(--ui);color:var(--ink);overflow:hidden;cursor:pointer;box-sizing:border-box}'
-      + '.rg-meter i.x{--c:var(--p-rose);background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--p-rose) 35%,var(--surface)) 0 3px,var(--surface) 3px 8px);border-style:dashed}.rg-meter i.x b{position:relative;z-index:2;background:var(--surface);border-radius:3px;padding:.05em .2em}.rg-meter i.s{--c:var(--p-slate)}.rg-meter i.on{outline:2px solid var(--ink);outline-offset:-1px}'
-      + '.rg-lim{position:absolute;top:-.25em;bottom:-.25em;border-left:2.5px solid var(--ink)}.rg-lim span{position:absolute;top:100%;font:700 .72em/1.5 var(--ui);white-space:nowrap;right:.2em}'
-      + '.rg-part{--c:var(--p-teal);border-left:4px solid var(--c);background:color-mix(in srgb,var(--c) 7%,var(--surface));border-radius:4px;padding:.18em .55em;margin:0 0 .35em;cursor:pointer}.rg-part.s{--c:var(--p-slate)}.rg-part.q{--c:var(--p-blue)}.rg-part.on,.rg-part:hover{box-shadow:0 0 0 1.5px var(--ink)}.rg-part.rg-tx{line-height:1.45}'
-      + '.rg-out{font:600 .8em/1.4 var(--ui);border:1.5px dashed var(--p-rose);border-radius:5px;padding:.2em .55em;margin:.3em 0 0;cursor:pointer;color:var(--ink)}.rg-out.on,.rg-out:hover{box-shadow:0 0 0 1.5px var(--ink)}'
-      + '.rg-left{display:grid;gap:.6em;align-content:start;min-width:0}.rg-right{min-height:34em}.pg-stage:has(.rg-guess) .rg-list{min-height:37.6em}'   // guess rounds differ in the number of ranked chunks
-      + '.rg-key{display:flex;flex-wrap:wrap;gap:.15em .9em;font:600 .74em/1.5 var(--ui);color:var(--ink-2);margin-top:.35em}.rg-key mark{background:color-mix(in srgb,var(--p-gold) 28%,transparent);color:var(--ink);font-weight:700}'
-      + '.rg-lab [data-sel]:focus-visible{outline:2px solid var(--p-blue);outline-offset:1px}'
+      + '.ra-meter{position:relative;display:flex;height:1.7em;border-radius:5px;background:var(--sunk);margin:.1em 0 1.7em}.ra-meter i{--c:var(--p-teal);display:grid;place-items:center;height:100%;background:color-mix(in srgb,var(--c) 34%,var(--surface));border:1px solid var(--c);font:700 .74em/1 var(--ui);color:var(--ink);overflow:hidden;cursor:pointer;box-sizing:border-box}'
+      + '.ra-meter i.x{--c:var(--p-rose);background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--p-rose) 35%,var(--surface)) 0 3px,var(--surface) 3px 8px);border-style:dashed}.ra-meter i.x b{position:relative;z-index:2;background:var(--surface);border-radius:3px;padding:.05em .2em}.ra-meter i.s{--c:var(--p-slate)}.ra-meter i.on{outline:2px solid var(--ink);outline-offset:-1px}'
+      + '.ra-lim{position:absolute;top:-.25em;bottom:-.25em;border-left:2.5px solid var(--ink)}.ra-lim span{position:absolute;top:100%;font:700 .72em/1.5 var(--ui);white-space:nowrap;right:.2em}'
+      + '.ra-part{--c:var(--p-teal);border-left:4px solid var(--c);background:color-mix(in srgb,var(--c) 7%,var(--surface));border-radius:4px;padding:.18em .55em;margin:0 0 .35em;cursor:pointer}.ra-part.s{--c:var(--p-slate)}.ra-part.q{--c:var(--p-blue)}.ra-part.on,.ra-part:hover{box-shadow:0 0 0 1.5px var(--ink)}.ra-part.ra-tx{line-height:1.45}'
+      + '.ra-out{font:600 .8em/1.4 var(--ui);border:1.5px dashed var(--p-rose);border-radius:5px;padding:.2em .55em;margin:.3em 0 0;cursor:pointer;color:var(--ink)}.ra-out.on,.ra-out:hover{box-shadow:0 0 0 1.5px var(--ink)}'
+      + '.ra-left{display:grid;gap:.6em;align-content:start;min-width:0}.ra-right{min-height:34em}.pg-stage:has(.ra-guess) .ra-list{min-height:37.6em}'   // guess rounds differ in the number of ranked chunks
+      + '.ra-key{display:flex;flex-wrap:wrap;gap:.15em .9em;font:600 .74em/1.5 var(--ui);color:var(--ink-2);margin-top:.35em}.ra-key mark{background:color-mix(in srgb,var(--p-gold) 28%,transparent);color:var(--ink);font-weight:700}'
+      + '.ra-lab [data-sel]:focus-visible{outline:2px solid var(--p-blue);outline-offset:1px}'
       // parts B and C
-      + '.pg-stage.rg-B{grid-template-columns:minmax(0,1fr) minmax(0,1.22fr)}.pg-cv.rg-map{height:30em}.pg-cv.rg-dim{height:13em}.pg-cv.rg-two{height:16.5em}'
-      + '.rg-tab{width:100%;border-collapse:collapse;font:600 .8em/1.3 var(--ui);table-layout:fixed}.rg-tab th,.rg-tab td{padding:.3em .3em;border-bottom:1px solid var(--line);text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rg-tab td.n,.rg-tab th.n{text-align:right;font-family:var(--mono)}.rg-tab thead th{color:var(--ink-2);font-weight:600;font-family:var(--ui)!important}.rg-tab thead th.now{color:var(--ink);text-decoration:underline 2px var(--p-teal);text-underline-offset:3px}'
-      + '.rg-tab tbody tr{cursor:pointer;height:2.35em}.rg-tab tbody tr:hover{background:color-mix(in srgb,var(--p-teal) 7%,var(--surface))}.rg-tab tbody tr.on{background:color-mix(in srgb,var(--p-teal) 15%,var(--surface));box-shadow:inset 4px 0 0 var(--p-teal)}.rg-tab tr.wait td{color:transparent}.rg-tab .ok{color:var(--good)}.rg-tab .no{color:var(--warn)}.rg-tab tr.topk td:first-child{font-weight:700}'
-      + '.rg-wait span{visibility:hidden}.rg-wait::before{content:"…";position:absolute;color:var(--ink-2)}@media (max-width:1399px){.rg-chip{min-height:4.7em}}'
-      + '.rg-tab.rg-wrap td,.rg-rank td:nth-child(2){white-space:normal}.rg-tab.rg-rank tbody tr{height:2.9em}.rg-tab.rg-rank td{padding-top:0;padding-bottom:0}.rg-2l{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-height:2.6em}.rg-tab.rg-rank .rg-tagl{margin:0 .3em 0 0;padding:.05em .35em}.rg-tab .rg-tagl{font-size:.85em;margin-left:.35em}'
+      + '.pg-stage.ra-B{grid-template-columns:minmax(0,1fr) minmax(0,1.22fr)}.pg-cv.ra-map{height:30em}.pg-cv.ra-dim{height:13em}.pg-cv.ra-two{height:16.5em}'
+      + '.ra-tab{width:100%;border-collapse:collapse;font:600 .8em/1.3 var(--ui);table-layout:fixed}.ra-tab th,.ra-tab td{padding:.3em .3em;border-bottom:1px solid var(--line);text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ra-tab td.n,.ra-tab th.n{text-align:right;font-family:var(--mono)}.ra-tab thead th{color:var(--ink-2);font-weight:600;font-family:var(--ui)!important}.ra-tab thead th.now{color:var(--ink);text-decoration:underline 2px var(--p-teal);text-underline-offset:3px}'
+      + '.ra-tab tbody tr{cursor:pointer;height:2.35em}.ra-tab tbody tr:hover{background:color-mix(in srgb,var(--p-teal) 7%,var(--surface))}.ra-tab tbody tr.on{background:color-mix(in srgb,var(--p-teal) 15%,var(--surface));box-shadow:inset 4px 0 0 var(--p-teal)}.ra-tab tr.wait td{color:transparent}.ra-tab .ok{color:var(--good)}.ra-tab .no{color:var(--warn)}.ra-tab tr.topk td:first-child{font-weight:700}'
+      + '.ra-wait span{visibility:hidden}.ra-wait::before{content:"…";position:absolute;color:var(--ink-2)}@media (max-width:1399px){.ra-chip{min-height:4.7em}}'
+      + '.ra-tab.ra-wrap td,.ra-rank td:nth-child(2){white-space:normal}.ra-tab.ra-rank tbody tr{height:2.9em}.ra-tab.ra-rank td{padding-top:0;padding-bottom:0}.ra-2l{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-height:2.6em}.ra-tab.ra-rank .ra-tagl{margin:0 .3em 0 0;padding:.05em .35em}.ra-tab .ra-tagl{font-size:.85em;margin-left:.35em}'
       // the versions of a scenario side by side
-      + '.rg-cmp{border:1px solid var(--line);border-left:4px solid var(--c);border-radius:7px;padding:.4em .55em .45em;margin:0 0 .5em}.rg-cmp.on{background:color-mix(in srgb,var(--c) 10%,var(--surface));border-color:var(--c)}.rg-cmp>b{display:block;font:600 .92em var(--ui);margin-bottom:.25em}'
-      + '.rg-cts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.25em}.rg-ct{--k:var(--p-slate);font:600 .74em/1.25 var(--ui);text-align:center;border-radius:5px;padding:.15em 0;color:var(--ink);background:color-mix(in srgb,var(--k) 17%,var(--surface))}.rg-ct b{display:block;font-weight:700;color:color-mix(in srgb,var(--k) 70%,var(--ink))}.rg-ct.ok{--k:var(--p-green)}.rg-ct.warn{--k:var(--p-gold)}.rg-ct.bad{--k:var(--p-rose)}'
-      + '.rg-cm{position:relative;display:flex;gap:1px;height:.8em;margin:.5em 0 .35em;background:var(--sunk);border-radius:3px}.rg-cm i{--k:var(--p-teal);background:color-mix(in srgb,var(--k) 60%,var(--surface));border-radius:2px}.rg-cm i.s{--k:var(--p-slate)}.rg-cm i.a{--k:var(--p-green);background:var(--k)}.rg-cm u{position:absolute;top:-.2em;bottom:-.2em;border-left:2.5px solid var(--ink);margin-left:-2px}'
-      + '.rg-cq{font:400 .84em/1.4 var(--ui)}.rg-cl{display:grid;grid-template-columns:5.6em minmax(0,1fr) 2.8em;gap:.4em;align-items:center;font-size:.84em;line-height:1.5}.rg-cl i{display:block;height:.85em;border-radius:3px;background:linear-gradient(90deg,var(--k) var(--w),transparent 0),linear-gradient(90deg,transparent var(--w2),var(--sunk) 0),repeating-linear-gradient(135deg,var(--k) 0 2px,var(--sunk) 2px 5px)}.rg-cl em{font:600 .95em var(--mono);text-align:right}'
+      + '.ra-cmp{border:1px solid var(--line);border-left:4px solid var(--c);border-radius:7px;padding:.4em .55em .45em;margin:0 0 .5em}.ra-cmp.on{background:color-mix(in srgb,var(--c) 10%,var(--surface));border-color:var(--c)}.ra-cmp>b{display:block;font:600 .92em var(--ui);margin-bottom:.25em}'
+      + '.ra-cts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.25em}.ra-ct{--k:var(--p-slate);font:600 .74em/1.25 var(--ui);text-align:center;border-radius:5px;padding:.15em 0;color:var(--ink);background:color-mix(in srgb,var(--k) 17%,var(--surface))}.ra-ct b{display:block;font-weight:700;color:color-mix(in srgb,var(--k) 70%,var(--ink))}.ra-ct.ok{--k:var(--p-green)}.ra-ct.warn{--k:var(--p-gold)}.ra-ct.bad{--k:var(--p-rose)}'
+      + '.ra-cm{position:relative;display:flex;gap:1px;height:.8em;margin:.5em 0 .35em;background:var(--sunk);border-radius:3px}.ra-cm i{--k:var(--p-teal);background:color-mix(in srgb,var(--k) 60%,var(--surface));border-radius:2px}.ra-cm i.s{--k:var(--p-slate)}.ra-cm i.a{--k:var(--p-green);background:var(--k)}.ra-cm u{position:absolute;top:-.2em;bottom:-.2em;border-left:2.5px solid var(--ink);margin-left:-2px}'
+      + '.ra-cq{font:400 .84em/1.4 var(--ui)}.ra-cl{display:grid;grid-template-columns:5.6em minmax(0,1fr) 2.8em;gap:.4em;align-items:center;font-size:.84em;line-height:1.5}.ra-cl i{display:block;height:.85em;border-radius:3px;background:linear-gradient(90deg,var(--k) var(--w),transparent 0),linear-gradient(90deg,transparent var(--w2),var(--sunk) 0),repeating-linear-gradient(135deg,var(--k) 0 2px,var(--sunk) 2px 5px)}.ra-cl em{font:600 .95em var(--mono);text-align:right}'
       // own text
-      + '.rg-in{width:100%;box-sizing:border-box;font:400 .88em/1.4 var(--ui);padding:.4em .5em;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);margin-top:.2em}textarea.rg-in{height:9em;resize:vertical}.rg-lb{font:600 .86em var(--ui);display:block}.rg-msg{color:var(--warn)}'
-      + '.rg-bar{display:flex;gap:.4em;align-items:center;flex-wrap:wrap;margin:.1em 0 .4em;font-size:.92em;color:var(--ink-2)}'
-      + '.rg-guess{min-height:20.8em}.rg-guess .pg-guess{padding:.4em}.rg-verdict{text-align:center;margin:.3em 0 0;min-height:6.4em}.rg-guess .btn:disabled{opacity:.5;cursor:default}.rg-guess .btn[aria-pressed=true]{opacity:1;background:color-mix(in srgb,var(--c) 18%,var(--surface));font-weight:700}.rg-verdict b.ok{color:var(--good)}.rg-verdict b.no{color:var(--warn)}'
-      + '@media (max-width:760px){.pg-stage.rg-stage,.pg-stage.rg-B{grid-template-columns:minmax(0,1fr)}.rg-chips{grid-template-columns:repeat(2,minmax(0,1fr))}.rg-read{min-height:6em}.pg-stage .pg-cv.rg-strip{min-height:0;height:6.4em}.pg-stage .pg-cv.rg-map{min-height:0;height:96vw}.pg-stage .pg-cv.rg-dim{min-height:0;height:62vw}.pg-stage .pg-cv.rg-two{min-height:0;height:74vw}.rg-right{min-height:0}.rg-tab{font-size:.76em}.rg-tab th,.rg-tab td{padding:.35em .15em}.rg-guess{min-height:31em}.rg-verdict{min-height:12em}.pg-stage.rg-mix:not(.rg-g)>.pg-dpanel{min-height:19.5em}.rg-hs{display:none}}';
+      + '.ra-in{width:100%;box-sizing:border-box;font:400 .88em/1.4 var(--ui);padding:.4em .5em;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);margin-top:.2em}textarea.ra-in{height:9em;resize:vertical}.ra-lb{font:600 .86em var(--ui);display:block}.ra-msg{color:var(--warn)}'
+      + '.ra-bar{display:flex;gap:.4em;align-items:center;flex-wrap:wrap;margin:.1em 0 .4em;font-size:.92em;color:var(--ink-2)}'
+      + '.ra-guess{min-height:20.8em}.ra-guess .pg-guess{padding:.4em}.ra-verdict{text-align:center;margin:.3em 0 0;min-height:6.4em}.ra-guess .btn:disabled{opacity:.5;cursor:default}.ra-guess .btn[aria-pressed=true]{opacity:1;background:color-mix(in srgb,var(--c) 18%,var(--surface));font-weight:700}.ra-verdict b.ok{color:var(--good)}.ra-verdict b.no{color:var(--warn)}'
+      + '@media (max-width:760px){.pg-stage.ra-stage,.pg-stage.ra-B{grid-template-columns:minmax(0,1fr)}.ra-chips{grid-template-columns:repeat(2,minmax(0,1fr))}.ra-read{min-height:6em}.pg-stage .pg-cv.ra-strip{min-height:0;height:6.4em}.pg-stage .pg-cv.ra-map{min-height:0;height:96vw}.pg-stage .pg-cv.ra-dim{min-height:0;height:62vw}.pg-stage .pg-cv.ra-two{min-height:0;height:74vw}.ra-right{min-height:0}.ra-tab{font-size:.76em}.ra-tab th,.ra-tab td{padding:.35em .15em}.ra-guess{min-height:31em}.ra-verdict{min-height:12em}.pg-stage.ra-mix:not(.ra-g)>.pg-dpanel{min-height:19.5em}.ra-hs{display:none}}';
     document.head.appendChild(s);
   }
 
@@ -149,10 +149,10 @@
 
     /* ---------- layout and rail ---------- */
     const L = PG.layout(body), grow = PG.grow(body, { stick: false }), modeBar = PG.modes(body, MIXES, st.mx, v => setMix(v));
-    body.classList.add('rg-lab');
+    body.classList.add('ra-lab');
     const gPart = PG.ui.group(L.rail, 'Part', { lead: true });
     const segPart = PG.ui.seg(gPart, { label: '', value: st.p, options: [['A', 'A · One question', 'From the text to the prompt'], ['B', 'B · Embedding map', 'Chunks as points, three similarities'], ['C', 'C · Evaluate', '13 questions, two retrievers']], onChange: v => setPart(v) });
-    const partNote = PG.ui.note(gPart, '', 'rg-n2');
+    const partNote = PG.ui.note(gPart, '', 'ra-n2');
     const guard = f => () => { if (guessing() && st.guess == null) { guessNudge(); return false; } return f(); }, vis = () => !!L.stage.offsetParent;
     const endRun = () => { run = -1; }, len = () => (st.p === 'A' ? total() : st.p === 'B' ? (guessing() ? A.dims(cur.ix, cur.c.l) : cur.full) : NQ);
     const mkRun = (g, label, speeds) => PG.runner(g, { playLabel: label, speeds, speed: 1, visible: vis,
@@ -167,15 +167,15 @@
 
     const gQ = PG.ui.group(L.rail, 'Question');
     const selQ = PG.ui.select(gQ, { label: 'Ask the handbook', value: st.qa, options: A.QS.map(q => [q.id, q.q]).concat([['own', 'Your own question…']]), onChange: v => { stopRun(); st[st.p === 'A' ? 'qa' : 'qb'] = v; st.pg = null; insp.pin(null); syncQ(); save(); refresh(); if (v === 'own') inQ.focus(); } });
-    const boxQ = PG.el(gQ, 'div', ''), idQ = PG.id('rgq'); boxQ.innerHTML = `<label class="rg-lb" for="${idQ}">Your question</label><input class="rg-in" type="text" id="${idQ}" maxlength="200" placeholder="Type a question" autocomplete="off">`;
+    const boxQ = PG.el(gQ, 'div', ''), idQ = PG.id('rgq'); boxQ.innerHTML = `<label class="ra-lb" for="${idQ}">Your question</label><input class="ra-in" type="text" id="${idQ}" maxlength="200" placeholder="Type a question" autocomplete="off">`;
     const inQ = boxQ.querySelector('input'); inQ.addEventListener('input', () => { stopRun(); ownQ = inQ.value.slice(0, 200); st.pg = null; save(); later(); });
-    const noteQ = PG.ui.note(gQ, '', 'rg-n2');
+    const noteQ = PG.ui.note(gQ, '', 'ra-n2');
 
     const gCh = PG.ui.group(L.rail, 'Chunks');
     const segSp = PG.ui.seg(gCh, { label: 'Where to cut', value: st.sp, options: [['fixed', 'Every n words', 'Cut after a fixed number of words, also inside a sentence'], ['sent', 'At sentence ends', 'Pack whole sentences up to the size']], onChange: change('sp') });
     const slSz = PG.ui.slider(gCh, { label: 'Chunk size (words)', min: 12, max: 100, step: 2, value: st.sz, onInput: v => { stopRun(); st.sz = v; st.ov = A.clampOv(v, st.ov); slOv.set(st.ov, true); st.pg = null; save(); later(); } });
     const slOv = PG.ui.slider(gCh, { label: 'Overlap (words)', min: 0, max: 40, step: 1, value: st.ov, onInput: v => { stopRun(); st.ov = A.clampOv(st.sz, v); if (st.ov !== v) slOv.set(st.ov, true); st.pg = null; save(); later(); } });
-    const noteCh = PG.ui.note(gCh, '', 'rg-n3');
+    const noteCh = PG.ui.note(gCh, '', 'ra-n3');
 
     const mOpts = METH.map(m => [m, A.METHODS[m]]);
     const gA = PG.ui.group(L.rail, 'Retriever A', { ab: 'A', color: 'blue' }), selA = PG.ui.select(gA, { label: 'Method', value: st.ra, options: mOpts, onChange: change('ra') });
@@ -186,13 +186,13 @@
     const slK = PG.ui.slider(gRet, { label: 'Chunks kept, k', min: 1, max: 8, value: st.k, onInput: change('k') });
     const slB = PG.ui.slider(gRet, { label: 'Prompt budget (tokens)', min: 60, max: 400, step: 10, value: st.b, onInput: change('b') });
     const slL = PG.ui.slider(gRet, { label: 'Latent dimensions, K', min: 1, max: KMAX, value: st.l, fmt: v => (cur && cur.ix.sv && v > cur.ix.sv.rank ? `${cur.ix.sv.rank} (all)` : String(v)), onInput: change('l') });
-    const noteRet = PG.ui.note(gRet, '', 'rg-n2');
+    const noteRet = PG.ui.note(gRet, '', 'ra-n2');
 
     const gOwn = PG.ui.group(L.rail, 'Your text'), bOwn = PG.el(gOwn, 'div', ''), i1 = PG.id('rgt'), i2 = PG.id('rgt');
-    bOwn.innerHTML = `<label class="rg-lb" for="${i1}">Paste a document</label><textarea class="rg-in" id="${i1}" placeholder="Up to ${A.MAXW} words. A blank line starts a new part."></textarea><label class="rg-lb" for="${i2}" style="margin-top:.5em">Its answer sentence (optional)</label><input class="rg-in" type="text" id="${i2}" placeholder="Copied from the document" autocomplete="off">`;
+    bOwn.innerHTML = `<label class="ra-lb" for="${i1}">Paste a document</label><textarea class="ra-in" id="${i1}" placeholder="Up to ${A.MAXW} words. A blank line starts a new part."></textarea><label class="ra-lb" for="${i2}" style="margin-top:.5em">Its answer sentence (optional)</label><input class="ra-in" type="text" id="${i2}" placeholder="Copied from the document" autocomplete="off">`;
     const inT = bOwn.querySelector('textarea'), inA = bOwn.querySelector('input');
     const btOwn = PG.ui.buttons(gOwn, [{ label: 'Use this text', primary: true, onClick: () => useOwn() }, { label: 'Back to the handbook', onClick: () => { OWN = null; ownMsg = ''; fresh(); } }]);
-    const noteOwn = PG.ui.note(gOwn, '', 'rg-n3');
+    const noteOwn = PG.ui.note(gOwn, '', 'ra-n3');
     const gReset = PG.ui.group(L.rail, '');
     PG.ui.buttons(gReset, [{ label: 'Reset the settings', title: 'Back to the opening settings of this lab', onClick: () => { ['sp', 'sz', 'ov', 'r', 'k', 'b', 'l', 'sim', 'ra', 'rb', 'qa', 'qb', 'cq'].forEach(k => (st[k] = DEF[k])); st.scn = null; st.sv = -1; fresh(); } }]);
 
@@ -203,7 +203,7 @@
       ver++; OWN = { C, at: at ? [at] : [], words: X.words }; fresh(); if (!ownQ.trim()) inQ.focus({ preventScroll: true });
     }
     function fresh() { stopRun(); st.pg = null; insp.pin(null); syncAll(); save(); refresh(); }
-    function paintOwn() { noteOwn.innerHTML = (ownMsg ? `<span class="rg-msg">${esc(ownMsg)}</span>` : '') + (OWN ? `Using your text: ${pl(OWN.words, 'word')} in ${pl(OWN.C.pages.length, 'part')}.` : 'It stays in this page: not uploaded, not in the link, gone after a reload.'); btOwn.btns[1].disabled = !OWN; }
+    function paintOwn() { noteOwn.innerHTML = (ownMsg ? `<span class="ra-msg">${esc(ownMsg)}</span>` : '') + (OWN ? `Using your text: ${pl(OWN.words, 'word')} in ${pl(OWN.C.pages.length, 'part')}.` : 'It stays in this page: not uploaded, not in the link, gone after a reload.'); btOwn.btns[1].disabled = !OWN; }
     function syncQ() {
       const o = own() || st[st.p === 'A' ? 'qa' : 'qb'] === 'own'; selQ.set(own() ? 'own' : st[st.p === 'A' ? 'qa' : 'qb'], true); selQ.el.hidden = own(); boxQ.hidden = !o;
       if (inQ.value !== ownQ) inQ.value = ownQ;
@@ -248,21 +248,21 @@
     const selOf = t => { const e = t.closest && t.closest('[data-sel]'); if (!e) return null; const [kind, a, b] = e.dataset.sel.split(':'); return { kind, id: b == null ? (/^\d+$/.test(a) ? +a : a) : a + ':' + b, a, b }; };
     function buildStage() {
       roomK = ''; offs.forEach(f => f()); offs = []; L.stage.innerHTML = '';
-      L.stage.className = `pg-stage rg-stage rg-${st.p}` + (st.mx === 'classic' ? '' : ' rg-mix') + (guessing() ? ' rg-g' : ''); cv = {}; el = {}; diag = null;
+      L.stage.className = `pg-stage ra-stage ra-${st.p}` + (st.mx === 'classic' ? '' : ' ra-mix') + (guessing() ? ' ra-g' : ''); cv = {}; el = {}; diag = null;
       if (st.mx !== 'classic') {
         diag = PG.dpanel(L.stage, { onBox: id => onBox(id), onHover: id => { if (st.mx === 'pipe') insp.hover(id && id.startsWith('rg') ? { kind: 'box', id: id.slice(2) } : null); } });
         diag.addEventListener('click', onPanelBtn);
       }
-      const card = (key, cls, parent) => (el[key] = PG.el(parent || L.stage, 'div', 'rg-card ' + cls));
+      const card = (key, cls, parent) => (el[key] = PG.el(parent || L.stage, 'div', 'ra-card ' + cls));
       const canvas = (key, cls) => {
         const c = cv[key] = PG.canvas(L.stage, { label: NAME[key], cls });
         offs.push(PG.pointer(c.el, { hover: p => { const s = pick(key, p); c.el.style.cursor = s ? 'pointer' : 'default'; insp.hover(s); mark(); }, leave: () => { insp.hover(null); mark(); }, click: p => { const s = pick(key, p); if (s) act(s); } }));
         PG.keys(c.el);
         const k = e => onKey(key, e); c.el.addEventListener('keydown', k); offs.push(() => c.el.removeEventListener('keydown', k));
       };
-      if (st.p === 'A') { card('q', 'rg-wide'); canvas('strip', 'rg-wide rg-strip'); const l = PG.el(L.stage, 'div', 'rg-left'); card('pg', 'rg-pg', l); card('list', 'rg-list', l); card('pr', 'rg-right'); }
-      else if (st.p === 'B') { card('qb', 'rg-wide'); canvas('map', 'rg-map'); card('tab', ''); canvas('dim', 'rg-wide rg-dim'); }
-      else { canvas('bars', 'rg-two'); canvas('curve', 'rg-two'); card('ev', 'rg-wide'); }
+      if (st.p === 'A') { card('q', 'ra-wide'); canvas('strip', 'ra-wide ra-strip'); const l = PG.el(L.stage, 'div', 'ra-left'); card('pg', 'ra-pg', l); card('list', 'ra-list', l); card('pr', 'ra-right'); }
+      else if (st.p === 'B') { card('qb', 'ra-wide'); canvas('map', 'ra-map'); card('tab', ''); canvas('dim', 'ra-wide ra-dim'); }
+      else { canvas('bars', 'ra-two'); canvas('curve', 'ra-two'); card('ev', 'ra-wide'); }
       // one listener for every clickable piece of HTML
       const on = (t, f) => { L.stage.addEventListener(t, f); offs.push(() => L.stage.removeEventListener(t, f)); };
       on('click', e => {
@@ -310,7 +310,7 @@
       return o + (inU ? '</u>' : '');
     }
     function evid(i) { const h = spans().map(s => A.holds(cur.ix.chunks[i], s)); return h.includes('whole') ? 'whole' : h.includes('part') ? 'part' : 'none'; }
-    const evTag = i => ({ whole: '<b class="rg-tagl a">answer</b>', part: '<b class="rg-tagl p">piece of answer</b>', none: '' }[evid(i)]);
+    const evTag = i => ({ whole: '<b class="ra-tagl a">answer</b>', part: '<b class="ra-tagl p">piece of answer</b>', none: '' }[evid(i)]);
     // about 24 words of a chunk: from the answer if it is there, else the stretch with the most question words
     function snippet(c) {
       const W = 26; if (c.b - c.a <= W) return [c.a, c.b];
@@ -339,9 +339,9 @@
     const CHIP = { split: '1 · Split', search: '2 · Search', top: '3 · Top k', budget: '4 · Budget', reader: '5 · Reader' };
     function paintQ() {
       const ph = phase(), seen = { split: ph.vec, search: ph.top || ph.scored >= cur.C.pages.length, top: ph.top, budget: ph.fill >= cur.r.pr.items.length && ph.top, reader: ph.ans }, b = cur.r.ans.best;
-      const ch = chips().map(([id, s, txt, sg]) => `<button type="button" class="rg-chip ${seen[id] ? s : ''}" data-sel="chip:${id}"><span>${CHIP[id]}</span>${seen[id] ? `<b>${sg && sg.length === 1 ? sg + ' ' : ''}</b>${esc(txt)}` : '…'}</button>`).join('');
+      const ch = chips().map(([id, s, txt, sg]) => `<button type="button" class="ra-chip ${seen[id] ? s : ''}" data-sel="chip:${id}"><span>${CHIP[id]}</span>${seen[id] ? `<b>${sg && sg.length === 1 ? sg + ' ' : ''}</b>${esc(txt)}` : '…'}</button>`).join('');
       const rd = !ph.ans ? '<span>Reader: waiting for the prompt.</span>' : !cur.r.pr.n ? '<b>Reader:</b> not found in the sources. The prompt holds no source.' : cur.r.ans.found ? `<b>Reader quotes [${b.n}]:</b> “<span class="${NOTEX}">${esc(b.text)}</span>”` : `<b>Reader:</b> not found in the sources.${cur.r.tr.some(t => t.in) ? ' The answer is there, but it shares too few words with the question.' : ''}`;
-      setH(el.q, `<p class="rg-qt ${NOTEX}">${cur.q.q ? esc(cur.q.q) : 'Type a question on the left.'}<small>${A.KIND[cur.q.kind]}</small></p><div class="rg-chips">${ch}</div><div class="rg-read ${ph.ans && cur.r.ans.found ? 'q' : ''}" role="button" tabindex="0" data-sel="chip:reader">${rd}</div>`);
+      setH(el.q, `<p class="ra-qt ${NOTEX}">${cur.q.q ? esc(cur.q.q) : 'Type a question on the left.'}<small>${A.KIND[cur.q.kind]}</small></p><div class="ra-chips">${ch}</div><div class="ra-read ${ph.ans && cur.r.ans.found ? 'q' : ''}" role="button" tabindex="0" data-sel="chip:reader">${rd}</div>`);
     }
     function shownPage() {
       if (st.pg != null && st.pg < cur.C.pages.length) return st.pg;
@@ -365,10 +365,10 @@
       if (!cut) html = words(p, a, b);
       else for (let i = a; i < b;) {
         const mem = cs.filter(c => i >= c.a && i < c.b), st0 = cs.find(c => c.a === i); let j = i + 1; while (j < b && !cs.some(c => c.a === j || c.b === j)) j++;
-        const own1 = mem[mem.length - 1], k = cs.indexOf(own1); if (st0) html += `<b class="rg-tag${cs.indexOf(st0) % 2 ? ' odd' : ''}" data-sel="ch:${st0.i}">✂&#xFE0E; chunk ${st0.i + 1}</b>`;
-        html += `<span class="rg-seg${mem.length > 1 ? ' two' : k % 2 ? ' odd' : ''}" data-sel="ch:${own1.i}">${words(p, i, j)} </span>`; i = j;
+        const own1 = mem[mem.length - 1], k = cs.indexOf(own1); if (st0) html += `<b class="ra-tag${cs.indexOf(st0) % 2 ? ' odd' : ''}" data-sel="ch:${st0.i}">✂&#xFE0E; chunk ${st0.i + 1}</b>`;
+        html += `<span class="ra-seg${mem.length > 1 ? ' two' : k % 2 ? ' odd' : ''}" data-sel="ch:${own1.i}">${words(p, i, j)} </span>`; i = j;
       }
-      return `<div class="rg-hd"><button type="button" class="rg-mini" data-do="prev" aria-label="Previous page"${cur.C.pages.length < 2 ? ' disabled' : ''}>‹</button><button type="button" class="rg-mini" data-do="next" aria-label="Next page"${cur.C.pages.length < 2 ? ' disabled' : ''}>›</button><span>${esc(pageName(p))}</span><small>${cut ? pl(cs.length, 'chunk') : 'not cut yet'}</small></div><div class="rg-tx ${NOTEX}">${a > 0 ? '… ' : ''}${html}${b < P.n ? ' …' : ''}</div><div class="rg-key"><span><u>answer</u></span><span><mark>question word</mark></span>${cur.ix.chunks.length && st.ov && cut ? '<span>striped: in two chunks</span>' : ''}</div>`;
+      return `<div class="ra-hd"><button type="button" class="ra-mini" data-do="prev" aria-label="Previous page"${cur.C.pages.length < 2 ? ' disabled' : ''}>‹</button><button type="button" class="ra-mini" data-do="next" aria-label="Next page"${cur.C.pages.length < 2 ? ' disabled' : ''}>›</button><span>${esc(pageName(p))}</span><small>${cut ? pl(cs.length, 'chunk') : 'not cut yet'}</small></div><div class="ra-tx ${NOTEX}">${a > 0 ? '… ' : ''}${html}${b < P.n ? ' …' : ''}</div><div class="ra-key"><span><u>answer</u></span><span><mark>question word</mark></span>${cur.ix.chunks.length && st.ov && cut ? '<span>striped: in two chunks</span>' : ''}</div>`;
     }
     function markOnly() { const s = insp.active(), key = s ? s.kind + ':' + s.id : ''; el.pg.querySelectorAll('[data-sel]').forEach(e => e.classList.toggle('on', e.dataset.sel === key)); }
     const scTxt = s => F(s, cur.c.r === 'hybrid' ? 4 : 2);
@@ -376,38 +376,38 @@
       const { r, c, ix } = cur, ph = phase(), done = ph.scored >= cur.C.pages.length, l = done ? r.list : r.list.filter(o => ix.chunks[o.i].p < ph.scored), mx = r.list.length ? r.list[0].s : 1; let o = '';
       const nr = Math.min(TOPN, Math.max(c.k, r.list.length + 1));       // set by the settings, not by the run
       for (let j = 0; j < nr; j++) {
-        const cutL = `<div class="rg-cut">${ph.top ? `top k = ${c.k} ends here` : ''}</div>`; if (j === c.k && c.k < TOPN) o += cutL;
-        if (!l[j]) { o += `<div class="rg-row none"><span></span><span>${j === l.length ? (ph.scored ? (done ? (r.list.length ? (c.r === 'lsa' || c.r === 'hybrid' ? 'No more chunks.' : 'No other chunk shares a word with the question.') : 'No chunk matches: the question has no word that the text knows.') : 'scoring…') : hidden() ? 'Shown after your guess.' : 'Not scored yet.') : ''}</span></div>`; continue; }
+        const cutL = `<div class="ra-cut">${ph.top ? `top k = ${c.k} ends here` : ''}</div>`; if (j === c.k && c.k < TOPN) o += cutL;
+        if (!l[j]) { o += `<div class="ra-row none"><span></span><span>${j === l.length ? (ph.scored ? (done ? (r.list.length ? (c.r === 'lsa' || c.r === 'hybrid' ? 'No more chunks.' : 'No other chunk shares a word with the question.') : 'No chunk matches: the question has no word that the text knows.') : 'scoring…') : hidden() ? 'Shown after your guess.' : 'Not scored yet.') : ''}</span></div>`; continue; }
         const i = l[j].i, ch = ix.chunks[i], it = r.pr.items.find(x => x.i === i), k = r.pr.items.indexOf(it), [a, b] = snippet(ch), kept = ph.top && it, nofit = kept && !it.in && k < ph.fill;
-        o += `<div class="rg-row ${kept ? (nofit ? 'nofit' : 'keep') : ph.top ? 'low' : ''}" role="button" tabindex="0" data-sel="ch:${i}" aria-label="Rank ${j + 1}: chunk ${i + 1}, ${esc(pageName(ch.p))}, score ${scTxt(l[j].s)}${evid(i) === 'whole' ? ', holds the answer' : evid(i) === 'part' ? ', holds a piece of the answer' : ''}${nofit ? ', did not fit' : ''}"><span class="rg-rk">${j + 1}</span><div style="min-width:0"><div class="rg-r1"><span>${esc(cur.C.pages[ch.p].t)}</span>${evTag(i)}${nofit ? '<b class="rg-tagl r">no room</b>' : ''}<em>${scTxt(l[j].s)}</em></div><div class="rg-tx ${NOTEX}">${a > ch.a ? '… ' : ''}${words(ch.p, a, b)}${b < ch.b ? ' …' : ''}</div></div></div>`;
+        o += `<div class="ra-row ${kept ? (nofit ? 'nofit' : 'keep') : ph.top ? 'low' : ''}" role="button" tabindex="0" data-sel="ch:${i}" aria-label="Rank ${j + 1}: chunk ${i + 1}, ${esc(pageName(ch.p))}, score ${scTxt(l[j].s)}${evid(i) === 'whole' ? ', holds the answer' : evid(i) === 'part' ? ', holds a piece of the answer' : ''}${nofit ? ', did not fit' : ''}"><span class="ra-rk">${j + 1}</span><div style="min-width:0"><div class="ra-r1"><span>${esc(cur.C.pages[ch.p].t)}</span>${evTag(i)}${nofit ? '<b class="ra-tagl r">no room</b>' : ''}<em>${scTxt(l[j].s)}</em></div><div class="ra-tx ${NOTEX}">${a > ch.a ? '… ' : ''}${words(ch.p, a, b)}${b < ch.b ? ' …' : ''}</div></div></div>`;
       }
-      if (c.k >= nr) o += `<div class="rg-cut">${ph.top ? `top k = ${c.k} ends here` : ''}</div>`;
-      setH(el.list, `<div class="rg-hd"><span>Ranked chunks</span><small>${SHORT[c.r]} score</small></div>${o}`);
+      if (c.k >= nr) o += `<div class="ra-cut">${ph.top ? `top k = ${c.k} ends here` : ''}</div>`;
+      setH(el.list, `<div class="ra-hd"><span>Ranked chunks</span><small>${SHORT[c.r]} score</small></div>${o}`);
     }
     function paintPrompt() {
-      const { r, c } = cur, pr = r.pr, ph = phase(), scale = Math.max(c.b * 1.04, pr.items.reduce((s, x) => s + x.tok, pr.base)), w = t => `style="width:${(100 * t / scale).toFixed(3)}%"`, vis1 = j => (j < ph.fill ? '' : ' rg-hid'), out = pr.items.filter(x => !x.in), full = ph.ans || (ph.top && ph.fill >= pr.items.length);
-      const meter = `<div class="rg-meter"><i class="s" ${w(pr.inst)} data-sel="pp:inst" title="Instructions: ${pr.inst} tokens"></i>${pr.items.map((x, j) => `<i class="${x.in ? '' : 'x'}${vis1(j)}" ${w(x.tok)} data-sel="pp:${x.n}" title="Source ${x.n}: ${x.tok} tokens">${100 * x.tok / scale > 8 ? '<b>[' + x.n + ']</b>' : ''}</i>`).join('')}<i class="s" ${w(pr.ques)} data-sel="pp:ques" title="Question: ${pr.ques} tokens"></i><div class="rg-lim" style="left:${(100 * c.b / scale).toFixed(2)}%"><span>budget ${c.b}</span></div></div>`;
+      const { r, c } = cur, pr = r.pr, ph = phase(), scale = Math.max(c.b * 1.04, pr.items.reduce((s, x) => s + x.tok, pr.base)), w = t => `style="width:${(100 * t / scale).toFixed(3)}%"`, vis1 = j => (j < ph.fill ? '' : ' ra-hid'), out = pr.items.filter(x => !x.in), full = ph.ans || (ph.top && ph.fill >= pr.items.length);
+      const meter = `<div class="ra-meter"><i class="s" ${w(pr.inst)} data-sel="pp:inst" title="Instructions: ${pr.inst} tokens"></i>${pr.items.map((x, j) => `<i class="${x.in ? '' : 'x'}${vis1(j)}" ${w(x.tok)} data-sel="pp:${x.n}" title="Source ${x.n}: ${x.tok} tokens">${100 * x.tok / scale > 8 ? '<b>[' + x.n + ']</b>' : ''}</i>`).join('')}<i class="s" ${w(pr.ques)} data-sel="pp:ques" title="Question: ${pr.ques} tokens"></i><div class="ra-lim" style="left:${(100 * c.b / scale).toFixed(2)}%"><span>budget ${c.b}</span></div></div>`;
       // the question's segment is drawn before the budget line only when everything fits, so put it right after the instructions
       const m2 = meter.replace(/(<i class="s"[^>]*pp:inst.*?<\/i>)([\s\S]*?)(<i class="s"[^>]*pp:ques.*?<\/i>)/, '$1$3$2');
-      const part = (id, cls, html, v) => `<div class="rg-part rg-tx ${cls}${v || ''} ${NOTEX}" role="button" tabindex="0" data-sel="pp:${id}">${html}</div>`;
-      setH(el.pr, `<div class="rg-hd"><span>The prompt</span><button type="button" class="rg-mini" data-do="copy" title="Copy the exact prompt, for your own chatbot">Copy</button><small>≈ ${full || ph.fill ? (ph.fill ? pr.items[ph.fill - 1].after : pr.base) : pr.base} of ${c.b} tokens</small></div>${m2}`
+      const part = (id, cls, html, v) => `<div class="ra-part ra-tx ${cls}${v || ''} ${NOTEX}" role="button" tabindex="0" data-sel="pp:${id}">${html}</div>`;
+      setH(el.pr, `<div class="ra-hd"><span>The prompt</span><button type="button" class="ra-mini" data-do="copy" title="Copy the exact prompt, for your own chatbot">Copy</button><small>≈ ${full || ph.fill ? (ph.fill ? pr.items[ph.fill - 1].after : pr.base) : pr.base} of ${c.b} tokens</small></div>${m2}`
         + part('inst', 's', esc(A.INSTRUCTION)) + pr.items.map((x, j) => (x.in ? part(x.n, '', `<b>[${x.n}] ${esc(cur.C.pages[cur.ix.chunks[x.i].p].t)}:</b> ${words(cur.ix.chunks[x.i].p, cur.ix.chunks[x.i].a, cur.ix.chunks[x.i].b)}`, vis1(j)) : '')).join('') + part('ques', 'q', '<b>Question:</b> ' + esc(cur.q.q))
-        + out.map((x, j) => `<div class="rg-out${vis1(pr.items.indexOf(x))}" role="button" tabindex="0" data-sel="pp:${x.n}">${j ? `Rank ${x.n} is not tried: the filling has stopped.` : `Rank ${x.n} does not fit: it needs ${x.tok} tokens, ${Math.max(0, c.b - x.after)} are left.`}${evTag(x.i) ? ' ' + evTag(x.i) : ''}</div>`).join('')
-        + (pr.base > c.b ? '<p class="pg-note rg-msg">The instructions and the question alone are over the budget.</p>' : ''));
+        + out.map((x, j) => `<div class="ra-out${vis1(pr.items.indexOf(x))}" role="button" tabindex="0" data-sel="pp:${x.n}">${j ? `Rank ${x.n} is not tried: the filling has stopped.` : `Rank ${x.n} does not fit: it needs ${x.tok} tokens, ${Math.max(0, c.b - x.after)} are left.`}${evTag(x.i) ? ' ' + evTag(x.i) : ''}</div>`).join('')
+        + (pr.base > c.b ? '<p class="pg-note ra-msg">The instructions and the question alone are over the budget.</p>' : ''));
     }
     const promptText = () => [A.INSTRUCTION, ...cur.r.pr.items.filter(x => x.in).map(x => x.line), 'Question: ' + cur.q.q].join('\n\n');
     function copyPrompt(b) { const done = t => { b.textContent = t; setTimeout(() => (b.textContent = 'Copy'), 1500); }; if (navigator.clipboard) navigator.clipboard.writeText(promptText()).then(() => done('Copied'), () => done('Failed')); else done('Failed'); }
 
     /* ---------- Parts B and C: tables ---------- */
     function paintTab() {
-      if (!el.tab) return; setH(el.qb, `<p class="rg-qt ${NOTEX}" style="margin:0">${cur.q.q ? esc(cur.q.q) : 'Type a question on the left.'}<small>${A.KIND[cur.q.kind]}</small></p>`);
+      if (!el.tab) return; setH(el.qb, `<p class="ra-qt ${NOTEX}" style="margin:0">${cur.q.q ? esc(cur.q.q) : 'Type a question on the left.'}<small>${A.KIND[cur.q.kind]}</small></p>`);
       const { list, c, ix, rank, dim } = cur, hide = hidden() && run < 0 && st.guess == null, sh = i => ix.chunks[i], rows = list.slice(0, TOPN), ansRow = list.findIndex(o => evid(o.i) === dim[c.sim].level && dim[c.sim].level !== 'none');
-      const row = (o, j, x) => (o && !hide ? `<tr data-sel="ch:${o.i}" tabindex="0" class="${j < c.k ? 'topk' : ''}"><td class="n">${j + 1}</td><td title="${esc(pageName(sh(o.i).p))}"><div class="rg-2l">${evTag(o.i).replace('piece of answer', 'piece')}${esc(cur.C.pages[sh(o.i).p].t)}</div></td>${['cos', 'dot', 'dist', 'map'].map(k => `<td class="n">${rank[k].get(o.i) || '–'}</td>`).join('')}</tr>` : `<tr class="wait"><td class="n">0</td><td>${x || ''}</td><td></td><td></td><td></td><td></td></tr>`);
+      const row = (o, j, x) => (o && !hide ? `<tr data-sel="ch:${o.i}" tabindex="0" class="${j < c.k ? 'topk' : ''}"><td class="n">${j + 1}</td><td title="${esc(pageName(sh(o.i).p))}"><div class="ra-2l">${evTag(o.i).replace('piece of answer', 'piece')}${esc(cur.C.pages[sh(o.i).p].t)}</div></td>${['cos', 'dot', 'dist', 'map'].map(k => `<td class="n">${rank[k].get(o.i) || '–'}</td>`).join('')}</tr>` : `<tr class="wait"><td class="n">0</td><td>${x || ''}</td><td></td><td></td><td></td><td></td></tr>`);
       let o = ''; for (let j = 0; j < TOPN; j++) o += row(rows[j], j);
       o += ansRow >= TOPN ? row(list[ansRow], ansRow) : row(null);
       const th = (k, t) => `<th scope="col" class="n${c.sim === k ? ' now' : ''}">${t}</th>`;
-      setH(el.tab, `<div class="rg-hd"><span>Ranking in ${cur.K === 1 ? 'one dimension' : `all ${cur.K} dimensions`}</span><small>by ${SIMS[c.sim].toLowerCase()}</small></div>${hide ? '<p class="pg-note" style="position:absolute;margin-top:2.6em">Shown after your guess.</p>' : !list.length ? '<p class="pg-note" style="position:absolute;margin-top:2.6em">No word of the question is in the text: a zero vector has no direction, so nothing is ranked.</p>' : ''}
-        <table class="rg-tab rg-rank"><colgroup><col style="width:1.9em"><col><col style="width:2.7em"><col style="width:2.7em"><col style="width:2.8em"><col style="width:3.1em"></colgroup><thead><tr><th scope="col" class="n">#</th><th scope="col">Chunk from</th>${th('cos', 'cos')}${th('dot', 'dot')}${th('dist', 'dist')}<th scope="col" class="n">map</th></tr></thead><tbody>${o}</tbody></table><p class="pg-note" style="margin-top:.4em">The last four columns are ranks: by cosine, dot product and distance in ${cur.K === 1 ? '1 dimension' : cur.K + ' dimensions'}, and by ${SIMS[c.sim].toLowerCase()} on the 2-D map. ${c.sim === 'dist' ? 'For distance, smaller is closer.' : ''}</p>`);
+      setH(el.tab, `<div class="ra-hd"><span>Ranking in ${cur.K === 1 ? 'one dimension' : `all ${cur.K} dimensions`}</span><small>by ${SIMS[c.sim].toLowerCase()}</small></div>${hide ? '<p class="pg-note" style="position:absolute;margin-top:2.6em">Shown after your guess.</p>' : !list.length ? '<p class="pg-note" style="position:absolute;margin-top:2.6em">No word of the question is in the text: a zero vector has no direction, so nothing is ranked.</p>' : ''}
+        <table class="ra-tab ra-rank"><colgroup><col style="width:1.9em"><col><col style="width:2.7em"><col style="width:2.7em"><col style="width:2.8em"><col style="width:3.1em"></colgroup><thead><tr><th scope="col" class="n">#</th><th scope="col">Chunk from</th>${th('cos', 'cos')}${th('dot', 'dot')}${th('dist', 'dist')}<th scope="col" class="n">map</th></tr></thead><tbody>${o}</tbody></table><p class="pg-note" style="margin-top:.4em">The last four columns are ranks: by cosine, dot product and distance in ${cur.K === 1 ? '1 dimension' : cur.K + ' dimensions'}, and by ${SIMS[c.sim].toLowerCase()} on the 2-D map. ${c.sim === 'dist' ? 'For distance, smaller is closer.' : ''}</p>`);
     }
     const STATE = { in: ['✓ in prompt', 'ok'], cut: ['cut in two', 'no'], missed: ['not returned', 'no'], low: ['below top k', 'no'], budget: ['no room', 'no'] };
     function cellTxt(r, q) {
@@ -417,8 +417,8 @@
     }
     function paintEv() {
       if (!el.ev) return; const hide = hidden() && st.guess == null, n = hide ? 0 : cur.n;
-      const rows = A.QS.map((q, i) => { const show = i < n, a = cellTxt(cur.a[i], q), b = cellTxt(cur.b[i], q); return `<tr data-sel="q:${i}" tabindex="0"><td title="${esc(q.q)}">${esc(q.q)}</td><td class="rg-hs">${A.KIND[q.kind]}</td><td class="${show ? a[1] : 'rg-wait'}"><span>${a[0]}</span></td><td class="${show ? b[1] : 'rg-wait'}"><span>${b[0]}</span></td></tr>`; }).join('');
-      setH(el.ev, `<table class="rg-tab rg-wrap"><colgroup><col><col class="rg-hs" style="width:23%"><col style="width:21%"><col style="width:21%"></colgroup><thead><tr><th scope="col">Question</th><th scope="col" class="rg-hs">What it tests</th><th scope="col"><span class="pg-abb" style="--abc:${C0('blue')}">A</span> ${SHORT[cur.c.ra]}</th><th scope="col"><span class="pg-abb" style="--abc:${C0('purple')}">B</span> ${SHORT[cur.c.rb]}</th></tr></thead><tbody>${rows}</tbody></table><p class="pg-note" style="margin-top:.4em">The number is the rank of the first chunk that holds the whole answer sentence. Click a row for its scores.</p>`);
+      const rows = A.QS.map((q, i) => { const show = i < n, a = cellTxt(cur.a[i], q), b = cellTxt(cur.b[i], q); return `<tr data-sel="q:${i}" tabindex="0"><td title="${esc(q.q)}">${esc(q.q)}</td><td class="ra-hs">${A.KIND[q.kind]}</td><td class="${show ? a[1] : 'ra-wait'}"><span>${a[0]}</span></td><td class="${show ? b[1] : 'ra-wait'}"><span>${b[0]}</span></td></tr>`; }).join('');
+      setH(el.ev, `<table class="ra-tab ra-wrap"><colgroup><col><col class="ra-hs" style="width:23%"><col style="width:21%"><col style="width:21%"></colgroup><thead><tr><th scope="col">Question</th><th scope="col" class="ra-hs">What it tests</th><th scope="col"><span class="pg-abb" style="--abc:${C0('blue')}">A</span> ${SHORT[cur.c.ra]}</th><th scope="col"><span class="pg-abb" style="--abc:${C0('purple')}">B</span> ${SHORT[cur.c.rb]}</th></tr></thead><tbody>${rows}</tbody></table><p class="pg-note" style="margin-top:.4em">The number is the rank of the first chunk that holds the whole answer sentence. Click a row for its scores.</p>`);
     }
 
     /* ---------- drawing ---------- */
@@ -567,7 +567,7 @@
     // the Inspector calls idle() at once, so everything above has to exist first
     compute();
     const insp = PG.inspector(L.insp, { explain, idle, onPin: s => { if (!s && el.pg) paintPage(); mark(); } });
-    const quote = c =>`<p class="rg-tx ${NOTEX}">${words(c.p, c.a, c.b)}</p>`;
+    const quote = c =>`<p class="ra-tx ${NOTEX}">${words(c.p, c.a, c.b)}</p>`;
     // why a chunk has its score, with the numbers of the method
     function why(i, m, K, qs) {
       const ix = cur.ix, l = A.search(ix, qs, { method: m, K }), j = l.findIndex(o => o.i === i), s = j < 0 ? 0 : l[j].s;
@@ -610,7 +610,7 @@
       if (!q.spans.length) return card('Question ' + (i + 1), esc(q.q), 'teal', 'The handbook does not answer this. Both retrievers return chunks anyway, because a search returns the closest thing it has. No chunk is relevant, so recall is 0/0: undefined, and left out of the means. What counts here is that the reader says “not found”.', null, [['Chunks returned A / B', `${a.list.length} / ${b.list.length}`], ['Reader A / B', `${a.ans.found ? 'quotes' : 'not found'} / ${b.ans.found ? 'quotes' : 'not found'}`]]);
       const tx = r => g(r).map((x, j) => [x, j]).filter(x => x[0]).map(([x, j]) => `\\frac{${Math.pow(2, x) - 1}}{\\log_2 ${j + 2}}`).join('+') || '0';
       const cutAll = a.tr.every(t => !t.whole);
-      return card('Question ' + (i + 1), esc(q.q), 'teal', `Answer: ${q.spans.map(([p, j]) => `<span class="rg-ans"><u>${esc(A.PAGES[p].s[j])}</u></span>`).join(' ')} ` + (cutAll ? '<br>No chunk holds the sentence whole: the split cut it. Every score is 0, whatever the retriever does.' : two ? '<br>Two sentences are needed, from two pages.' : ''), cutAll ? null : [`\\text{A: } \\mathrm{nDCG@}${k}=\\frac{${tx(a)}}{${T(id, 3)}}=${T(a.m.ndcg, 3)}`, `\\text{B: } \\mathrm{nDCG@}${k}=\\frac{${tx(b)}}{${T(id, 3)}}=${T(b.m.ndcg, 3)}`], [['Rank A / B', [a, b].map(r => r.tr.map(t => t.rank || '–').join(', ')).join(' / ')], [`Recall@${k} A / B`, `${num(a.m.recall)} / ${num(b.m.recall)}`], ['Reciprocal rank A / B', `${num(a.m.rr)} / ${num(b.m.rr)}`], ['In the prompt A / B', `${num(a.inPrompt)} / ${num(b.inPrompt)}`]], 'The reciprocal rank uses the first chunk that holds an answer sentence, over the whole returned list.');
+      return card('Question ' + (i + 1), esc(q.q), 'teal', `Answer: ${q.spans.map(([p, j]) => `<span class="ra-ans"><u>${esc(A.PAGES[p].s[j])}</u></span>`).join(' ')} ` + (cutAll ? '<br>No chunk holds the sentence whole: the split cut it. Every score is 0, whatever the retriever does.' : two ? '<br>Two sentences are needed, from two pages.' : ''), cutAll ? null : [`\\text{A: } \\mathrm{nDCG@}${k}=\\frac{${tx(a)}}{${T(id, 3)}}=${T(a.m.ndcg, 3)}`, `\\text{B: } \\mathrm{nDCG@}${k}=\\frac{${tx(b)}}{${T(id, 3)}}=${T(b.m.ndcg, 3)}`], [['Rank A / B', [a, b].map(r => r.tr.map(t => t.rank || '–').join(', ')).join(' / ')], [`Recall@${k} A / B`, `${num(a.m.recall)} / ${num(b.m.recall)}`], ['Reciprocal rank A / B', `${num(a.m.rr)} / ${num(b.m.rr)}`], ['In the prompt A / B', `${num(a.inPrompt)} / ${num(b.inPrompt)}`]], 'The reciprocal rank uses the first chunk that holds an answer sentence, over the whole returned list.');
     }
     function mCard(k) {
       const c = cur.c, nm = MET.find(m => m[0] === k)[1](), v = r => (k === 'inPrompt' ? r.inPrompt : k === 'mrr' ? r.m.rr : r.m[k]), l = r => r.slice(0, cur.n).filter(x => x.spans.length).map(v), sum = r => T(l(r).reduce((s, x) => s + x, 0), 2), n = cur.ma.n;
@@ -655,7 +655,7 @@
         label = 'How one question is scored'; note = `Question ${i + 1}: “${esc(q.q)}” Click another row of the table below to see its numbers here. A | B.`;
       }
       const rv = st.rev >= 0 ? `Step ${st.rev + 1} of ${ord.length}` : 'Click a box, or Replay to go through it in order.';
-      setH(diag, `<div class="rg-bar"><button type="button" class="btn primary" data-act="replay">${replayT ? '<span aria-hidden="true">❚❚</span> Pause' : '<span aria-hidden="true">▶&#xFE0E;</span> Replay'}</button><button type="button" class="btn" data-act="prev" aria-label="Previous box">‹</button><button type="button" class="btn" data-act="next" aria-label="Next box">›</button><span>${rv}</span></div>` + D.svg(150, s, label) + `<p class="pg-note rg-n2">${note}</p>`);
+      setH(diag, `<div class="ra-bar"><button type="button" class="btn primary" data-act="replay">${replayT ? '<span aria-hidden="true">❚❚</span> Pause' : '<span aria-hidden="true">▶&#xFE0E;</span> Replay'}</button><button type="button" class="btn" data-act="prev" aria-label="Previous box">‹</button><button type="button" class="btn" data-act="next" aria-label="Next box">›</button><span>${rv}</span></div>` + D.svg(150, s, label) + `<p class="pg-note ra-n2">${note}</p>`);
     }
     function onPanelBtn(e) {
       const btn = e.target.closest('[data-act]'); if (!btn) return; e.stopPropagation(); const ord = order(), a = btn.dataset.act;
@@ -720,12 +720,12 @@
     function paintGuess() {
       if (!diag || !guessing()) return; const g = st.gObj || guessQ(), done = st.guess != null && st.scored; let v = 'Pick an answer. Then the lab runs.';
       if (done) { const a = st.answer, ok = a === st.guess; v = `<b class="${ok ? 'ok' : 'no'}">${ok ? 'Right.' : 'Not this time.'}</b> The answer: ${esc(g.opts.find(o => o[0] === a)[1])}. ${st.why} <button type="button" class="btn" data-act2="next">Next question</button>`; } else if (st.guess != null) v = 'Running…';
-      const html = `<div class="rg-guess">${PG.guessCard({ question: esc(g.q), options: g.opts, score: st.score[st.p] })}<div class="rg-verdict" aria-live="polite">${v}</div></div>`;
+      const html = `<div class="ra-guess">${PG.guessCard({ question: esc(g.q), options: g.opts, score: st.score[st.p] })}<div class="ra-verdict" aria-live="polite">${v}</div></div>`;
       if (diag._h === html) return; setH(diag, html);
       diag.querySelectorAll('[data-guess]').forEach(b => { if (st.guess != null) { b.disabled = true; if (b.dataset.guess === st.guess) b.setAttribute('aria-pressed', 'true'); } b.onclick = () => { if (st.guess != null) return; st.guess = b.dataset.guess; st.gObj = g; st.scored = false; run = 0; refresh(); playT = setTimeout(() => runners[st.p].play(), 50); }; });
       const nx = diag.querySelector('[data-act2]'); if (nx) nx.onclick = () => { leaveQ(); insp.pin(null); open(); const b0 = diag.querySelector('[data-guess]'); if (b0) b0.focus({ preventScroll: true }); };
     }
-    function guessNudge() { const v = diag && diag.querySelector('.rg-verdict'); if (v) { v.innerHTML = '<b class="no">Guess first:</b> pick an answer above, and the run starts.'; diag._h = ''; } }
+    function guessNudge() { const v = diag && diag.querySelector('.ra-verdict'); if (v) { v.innerHTML = '<b class="no">Guess first:</b> pick an answer above, and the run starts.'; diag._h = ''; } }
     function reveal() { if (!guessing() || st.guess == null || st.scored) return; st.answer = st.gObj.ans(); st.why = st.gObj.why(); st.scored = true; const s = st.score[st.p]; s[1]++; if (st.answer === st.guess) s[0]++; refresh(); }
 
     /* ---------- link and start ---------- */
@@ -780,16 +780,16 @@
     // the versions side by side, in the Inspector while nothing is selected
     function scenCard() {
       const s = curS(), RS = s.variants.map((_, i) => scResult(s, i)), LAB = { split: 'split', search: 'search', top: 'top k', budget: 'budget', reader: 'reader' };
-      const bar = (t, p, col, note, p2) => `<div class="rg-cl"><span>${t}</span><i style="--w:${(100 * Math.max(0, Math.min(1, p))).toFixed(1)}%;--w2:${(100 * Math.max(0, Math.min(1, p2 == null ? p : p2))).toFixed(1)}%;--k:var(--p-${col})"></i><em>${note}</em></div>`, big = Math.max(...RS.filter(x => x.r).map(x => Math.max(x.o.b, x.r.pr.used)));
+      const bar = (t, p, col, note, p2) => `<div class="ra-cl"><span>${t}</span><i style="--w:${(100 * Math.max(0, Math.min(1, p))).toFixed(1)}%;--w2:${(100 * Math.max(0, Math.min(1, p2 == null ? p : p2))).toFixed(1)}%;--k:var(--p-${col})"></i><em>${note}</em></div>`, big = Math.max(...RS.filter(x => x.r).map(x => Math.max(x.o.b, x.r.pr.used)));
       const inner = x => {
         if (x.ma) return bar('A ' + SHORT[x.o.ra], x.ma.inPrompt, 'blue', pct(x.ma.inPrompt), x.ma.recall) + bar('B ' + SHORT[x.o.rb], x.mb.inPrompt, 'purple', pct(x.mb.inPrompt), x.mb.recall);
-        if (x.list) return bar('its cosine', x.s, 'green', F(Math.abs(x.s) < 1e-9 ? 0 : x.s, 2)) + `<div class="rg-cq">${x.tie > 1 ? `${x.tie} chunks have this cosine: a tie.` : `Rank ${x.rank} of ${x.ix.N}.`}</div>`;
-        const T5 = chips(x).map(([id, l, , sg]) => `<span class="rg-ct ${l}"><b>${l === 's' || (id === 'reader' && x.q.kind === 'none') ? '·' : sg}</b>${LAB[id]}</span>`).join(''), pr = x.r.pr, b = x.r.ans.best, at = i => x.q.at.some(z => A.holds(x.ix.chunks[i], z) === 'whole');
+        if (x.list) return bar('its cosine', x.s, 'green', F(Math.abs(x.s) < 1e-9 ? 0 : x.s, 2)) + `<div class="ra-cq">${x.tie > 1 ? `${x.tie} chunks have this cosine: a tie.` : `Rank ${x.rank} of ${x.ix.N}.`}</div>`;
+        const T5 = chips(x).map(([id, l, , sg]) => `<span class="ra-ct ${l}"><b>${l === 's' || (id === 'reader' && x.q.kind === 'none') ? '·' : sg}</b>${LAB[id]}</span>`).join(''), pr = x.r.pr, b = x.r.ans.best, at = i => x.q.at.some(z => A.holds(x.ix.chunks[i], z) === 'whole');
         const seg = (t, cls) => `<i class="${cls}" style="width:${(100 * t / big).toFixed(2)}%"></i>`;
-        return `<div class="rg-cts">${T5}</div><div class="rg-cm" role="img" aria-label="${pr.used} tokens in the prompt, ${pr.n} chunks">${seg(pr.base, 's')}${pr.items.filter(y => y.in).map(y => seg(y.tok, at(y.i) ? 'a' : '')).join('')}<u style="left:${(100 * x.o.b / big).toFixed(2)}%"></u></div><div class="rg-cq ${NOTEX}">${pr.used} tokens. ${x.r.ans.found ? `Reader: “${esc(b.text)}”` : 'Reader: not found.'}</div>`;
+        return `<div class="ra-cts">${T5}</div><div class="ra-cm" role="img" aria-label="${pr.used} tokens in the prompt, ${pr.n} chunks">${seg(pr.base, 's')}${pr.items.filter(y => y.in).map(y => seg(y.tok, at(y.i) ? 'a' : '')).join('')}<u style="left:${(100 * x.o.b / big).toFixed(2)}%"></u></div><div class="ra-cq ${NOTEX}">${pr.used} tokens. ${x.r.ans.found ? `Reader: “${esc(b.text)}”` : 'Reader: not found.'}</div>`;
       };
       const foot = RS[0].ma ? 'Solid: the share of the answers that reach the prompt. Striped: found among the best k, but there is no room in the prompt.' : RS[0].list ? 'The bar is the cosine of the answer chunk with the question.' : 'The bar is the prompt: gray for the rules and the question, green for a chunk with an answer, teal for the others. The black line is the budget.';
-      return { kicker: 'Scenario · the versions side by side', color: C0(s.color), title: esc(s.name), foot, body: s.variants.map((v, i) => `<div class="rg-cmp${i === st.sv ? ' on' : ''}" style="--c:var(--p-${PG.SCN_COL[i]})"><b>${esc(v.name)}</b>${inner(RS[i])}</div>`).join('') };
+      return { kicker: 'Scenario · the versions side by side', color: C0(s.color), title: esc(s.name), foot, body: s.variants.map((v, i) => `<div class="ra-cmp${i === st.sv ? ' on' : ''}" style="--c:var(--p-${PG.SCN_COL[i]})"><b>${esc(v.name)}</b>${inner(RS[i])}</div>`).join('') };
     }
     scBar = PG.scenarios(L.stage.parentNode, {
       list: A.SCENARIOS, state: () => ({ key: st.scn, v: st.sv }), pick: applyScen, leave: () => { st.scn = null; st.sv = -1; save(); refresh(); },
@@ -819,6 +819,6 @@
 <h2>References</h2>
 <ul><li>P. Lewis et al., Retrieval-augmented generation for knowledge-intensive NLP tasks, Advances in Neural Information Processing Systems, 2020.</li><li>S. Robertson and H. Zaragoza, The probabilistic relevance framework: BM25 and beyond, Foundations and Trends in Information Retrieval, 2009.</li><li>S. Deerwester, S. T. Dumais, G. W. Furnas, T. K. Landauer and R. Harshman, Indexing by latent semantic analysis, Journal of the American Society for Information Science, 1990.</li><li>G. V. Cormack, C. L. A. Clarke and S. Büttcher, Reciprocal rank fusion outperforms Condorcet and individual rank learning methods, SIGIR, 2009.</li><li>K. Järvelin and J. Kekäläinen, Cumulated gain-based evaluation of IR techniques, ACM Transactions on Information Systems, 2002.</li></ul>`);
 
-    return { destroy() { dead = true; body.classList.remove('rg-lab'); stopAll(); cancelAnimationFrame(raf); offR(); offT(); offs.forEach(f => f()); insp.destroy(); scBar.remove(); modeBar.destroy(); api.share(null); } };
+    return { destroy() { dead = true; body.classList.remove('ra-lab'); stopAll(); cancelAnimationFrame(raf); offR(); offT(); offs.forEach(f => f()); insp.destroy(); scBar.remove(); modeBar.destroy(); api.share(null); } };
   });
 })();

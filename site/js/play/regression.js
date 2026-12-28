@@ -632,7 +632,19 @@
       for (let px = v.X(1); px >= v.X(-1); px -= 3) ctx.lineTo(px, cl(b.predict(v.ix(px))));
       ctx.closePath(); ctx.fillStyle = PG.rgba(C.purple, 0.22); ctx.fill();
     }
+    // the legend of the points and thin lines; the names of the curves are in the picture
+    function setKey(o, C) {
+      const m = fit[o.slot], mix = mixOn(), hf = hidFit(), it = [{ s: 0, r: 4.4, fill: C.slate, t: 'data point' }];
+      if (st.show.resid && !hf && !storyState(m)) it.push({ s: 'l', stroke: PG.rgba(C.rose, 0.8), lw: 1.6, t: `residual${st.view === 'overlay' || cmp ? ' of ' + (cmp ? 'the thick curve' : 'A') : ''}` });
+      if (mix && !hf && m && !m.err && (m.kind === 'knn' || m.kind === 'tree')) it.push({ s: 0, r: 4.4, fill: C.purple, t: m.kind === 'knn' ? 'neighbor used at ◆' : 'in the same leaf as ◆' });
+      if (mix && !hf) it.push({ s: 'ring', r: 5.5, stroke: slotCol(o.slot, C), lw: 2.6, t: 'prediction at ◆' });
+      if (!mix && st.panel === 'bv') it.push({ s: 'l', stroke: PG.rgba(slotCol(o.slot, C), 0.45), lw: 1.2, t: 'thin: fit to another sample' });
+      if (!mix && st.show.terms) it.push({ s: 'l', stroke: C.P[3], lw: 1.4, t: 'thin: one term of the sum' });
+      if (st.show.band && hasTruth()) it.push({ s: 1, r: 5.2, fill: PG.rgba(C.green, 0.2), t: 'true curve ± 2σ of noise' });
+      PG.key(o.c).set(it);
+    }
     function drawMain(o, C) {
+      setKey(o, C);
       const { ctx, w, h } = o.c.fit(), v = PG.view(BOX, w, h, { pad: 8 });
       ctx.fillStyle = C.surface; ctx.fillRect(0, 0, w, h);
       axes(ctx, v, C, 'x', true);

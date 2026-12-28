@@ -307,6 +307,7 @@
     }
     function drawPD() {
       const c = cv.pd; if (!c || !c.visible()) return;
+      { const C = PG.col(); PG.key(c).set([{ s: 'tick', stroke: C.ink2, lw: 1.6, t: 'between two ticks: a tenth of the rows' }]); }
       const { ctx, w, h } = c.fit(), C = PG.col(), R = E.pd, a = insp.active();
       ctx.clearRect(0, 0, w, h); c.hits = [];
       const b = { l: 46, r: w - 12, t: w > 330 ? 48 : 30, b: h - 34 };
@@ -340,6 +341,7 @@
     }
     function drawWF() {
       const c = cv.wf; if (!c || !c.visible()) return;
+      { const C = PG.col(); PG.key(c).set([{ s: 1, r: 5.2, fill: PG.rgba(C.blue, 0.85), t: 'raises the prediction' }, { s: 1, r: 5.2, fill: PG.rgba(C.blue, 0.14), stroke: C.blue, dash: '3 2', t: 'lowers it' }]); }
       const { ctx, w, h } = c.fit(), C = PG.col(), S = E.S, n = d(), a = insp.active(), x = D.Xte[st.row];
       ctx.clearRect(0, 0, w, h); c.hits = [];
       PG.abBadge(ctx, 'A', 8, 14, C.blue, `Shapley values · row ${st.row + 1}`, { C, size: 12 });
@@ -411,6 +413,7 @@
     }
     function drawLime() {
       const c = cv.lime; if (!c || !c.visible()) return;
+      { const C = PG.col(); PG.key(c).set([{ s: 0, r: 5.5, fill: C.ink, stroke: C.surface, t: `row ${st.row + 1}, the one explained` }, { s: 0, r: 4.2, fill: PG.rgba(C.purple, 0.7), t: 'made-up row' }]); }
       const { ctx, w, h } = c.fit(), C = PG.col(), li = E.li, j = st.fs, x = D.Xte[st.row], a = insp.active();
       ctx.clearRect(0, 0, w, h); c.hits = [];
       const b = { l: 50, r: w - 14, t: 34, b: h - 34 };

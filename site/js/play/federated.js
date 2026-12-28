@@ -259,7 +259,7 @@
     function syncPart() { segPart.set(st.part, true); Object.keys(groups).forEach(p => groups[p].forEach(g => (g.hidden = p !== st.part || (sdOn() ? NOT_SD : ONLY_SD).includes(g) || (solo() && [gAB, gShA, gBB, gShB].includes(g))))); [metA, metB, metC].forEach(m => (m.el.hidden = sdOn() || (solo() && m !== metC))); [metA1, metB1].forEach(m => (m.el.hidden = !solo())); partNote.textContent = NOTES[st.part]; }
     function stopReplay() { clearInterval(replayT); replayT = 0; }
     function stopAll() { stopCmp(); runA.stop(); runB.stop(); runC.stop(); clearTimeout(playT); stopReplay(); stopReps(); }
-    function setPart(v) { if (v === st.part) return; stopAll(); st.part = v; enter(); }
+    function setPart(v) { if (v === st.part) return; stopAll(); st.part = v; matchScen(); enter(); }   // a scenario of another part ends before anything is drawn
     function setMix(v) { stopAll(); st.mx = v; modeBar.set(v); grow.stick(v === 'classic'); enter(); }
     function enter() { st.rev = -1; st.guess = null; ensure(); setR(st.mx !== 'guess'); syncPart(); buildStage(); insp.pin(null); save(); refresh(); paintDiag(); }
 

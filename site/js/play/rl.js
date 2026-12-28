@@ -414,8 +414,26 @@
     /* ---------- drawing ---------- */
     function heat(v, vmax, C) { if (!isFinite(v) || Math.abs(v) < 1e-12) return C.surface; return PG.mix(C.surface, v > 0 ? C.teal : C.rose, 0.12 + 0.78 * Math.min(1, Math.abs(v) / vmax)); }
     const fmtV = (v, cs) => { const a = Math.abs(v); return a >= 100 ? v.toFixed(0) : a >= 10 || cs < 40 ? v.toFixed(1) : v.toFixed(2); };
+    // the legend of a grid: the same entries for the whole run, so the grid keeps its size
+    function setKey(c) {
+      const C = PG.col(), hid = hidden(), dp = isDP(), it = [];
+      if (!hid) {
+        if (st.view === 'n') { if (!dp) it.push({ s: 1, r: 5.2, fill: PG.mix(C.surface, C.blue, 0.7), t: 'visits: stronger for more' }); }
+        else {
+          it.push({ s: 1, r: 5.2, fill: PG.mix(C.surface, C.teal, 0.7), t: 'value above 0' }, { s: 1, r: 5.2, fill: PG.mix(C.surface, C.rose, 0.7), t: 'value below 0' });
+          if (st.path && g.start >= 0) it.push({ s: 'l', stroke: st.scn && !cmpOn() ? C[liveColor()] : C.purple, lw: 2.6, dash: '5 3', t: 'best route it knows' });
+          if (st.method === 'pi') it.push({ s: 0, r: 3.5, fill: C.purple, t: 'the best move changed here' });
+        }
+        if (st.mx === 'showdown' && st.view !== 'n') it.push({ s: 1, r: 6, stroke: C.purple, lw: 2, dash: '4 2.5', t: 'A and B choose differently' });
+        if (!dp && st.mx !== 'story') it.push({ s: 0, r: 5, fill: C.gold, stroke: C.ink, t: 'the agent' });
+        if (!dp && st.mx === 'story') it.push({ s: 'l', stroke: C.gold, lw: 3, t: 'the move being replayed' });
+      }
+      if (g.start >= 0) it.unshift({ s: 'ring', r: 6.5, stroke: C.blue, lw: 2, t: 'start' });
+      PG.key(c).set(it);
+    }
     function drawGrid(o) {
       const c = o.c; if (!c.visible()) return;
+      setKey(c);
       const f = c.fit(), ctx = f.ctx, C = PG.col(), G = geo(f), cs = G.cs, slot = o.slot;
       ctx.fillStyle = C.surface; ctx.fillRect(0, 0, f.w, f.h);
       const l0 = isDP() ? null : learnerOf(slot), l = l0 && l0.Q.length === mdp.n * 4 ? l0 : null, Vd = l || isDP() ? valuesOf(slot) : new Float64Array(mdp.n);

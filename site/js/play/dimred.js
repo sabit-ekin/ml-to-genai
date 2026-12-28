@@ -98,7 +98,7 @@
         + '.dr-sm{grid-column:1/-1;display:grid;grid-template-columns:repeat(var(--nv,4),minmax(0,1fr));gap:.5em;min-height:0;min-width:0}.dr-sm .pg-cv{cursor:pointer}.dr-sm .pg-cv.dr-on{border-color:var(--vc,var(--p-blue));box-shadow:0 0 0 1px var(--vc,var(--p-blue))}.dr-vers .pg-cv{border-bottom:4px solid var(--vc)}'
         + '.pg-stage .pg-cv.dr-det{grid-column:1/-1}.dr-chip{color:var(--c);font:700 1em var(--ui);white-space:nowrap}.dr-sw{display:inline-block;width:.7em;height:.7em;border-radius:50%;background:var(--c);vertical-align:baseline;margin-right:.25em}'
         + '.dr-bar{display:inline-block;height:.55em;background:var(--c);border-radius:2px;vertical-align:middle;margin-right:.3em}'
-        + '@media (max-width:760px){.pg-stage.dr-stage{grid-template-columns:minmax(0,1fr);grid-template-rows:none}.pg-stage.dr-stage>.pg-cv{min-height:66vw}.dr-sm{grid-template-columns:repeat(2,minmax(0,1fr))}.pg-stage .dr-sm .pg-cv{min-height:0;aspect-ratio:1}.pg-stage.dr-stage>.pg-cv.dr-det{min-height:60vw}.pg-lab.pg-grow.dr-lab .pg-insp{min-height:590px}}';
+        + '@media (max-width:760px){.pg-stage.dr-stage{grid-template-columns:minmax(0,1fr);grid-template-rows:none}.pg-stage.dr-stage>.pg-cv{min-height:66vw}.pg-stage.dr-stage>.pg-cv.keyed{min-height:82vw}.dr-sm{grid-template-columns:repeat(2,minmax(0,1fr))}.pg-stage .dr-sm .pg-cv{min-height:0;aspect-ratio:1}.pg-stage.dr-stage>.pg-cv.dr-det{min-height:60vw}.pg-lab.pg-grow.dr-lab .pg-insp{min-height:590px}}';
       document.head.appendChild(s);
     }
     const L = PG.layout(body);
@@ -580,8 +580,17 @@
       ctx.fillStyle = C.sunk; ctx.fillRect(0, 0, f.w, f.h);
       lines.forEach((s, t) => PG.text(ctx, s, f.w / 2, f.h / 2 + (t - (lines.length - 1) / 2) * 20, { C, size: t ? 11.5 : 14, bold: !t, align: 'center', color: C.ink2 }));
     }
+    // the legend of a large map: what appears around the point in use, listed all the time so the map keeps its size
+    function mapKey(m) {
+      const C = PG.col(), ln = (col, t, dash, lw) => ({ s: 'l', stroke: col, lw: lw || 2, dash, t });
+      return [{ s: 0, r: 6, fill: PG.rgba(C.purple, 0.18), stroke: C.purple, lw: 2.4, t: 'the point you pick' }]
+        .concat(st.show.nbr ? [ln(C.green, 'neighbor kept'), ln(C.rose, 'neighbor lost'), ln(C.gold, 'new neighbor', '4 3')] : [],
+          m === 'tsne' ? [ln(C.teal, 'pull', null, 2.6), ln(C.orange, 'push', null, 2.6), ln(C.ink, 'both together', null, 3)] : [],
+          m === 'iso' ? [ln(C.purple, 'path along the graph', null, 3)].concat(st.show.graph && shortEdges.length ? ln(C.rose, 'shortcut edge') : []) : []);
+    }
     function drawEmb(cv, m, name, big) {
       if (!cv.visible() || !D) return;
+      if (big) PG.key(cv).set(hidden() ? [] : mapKey(m));
       if (hidden()) { placeholder(cv, name, big ? ['Hidden until you guess', 'Which method keeps the most neighbors?'] : ['?']); return; }
       const storyMap = st.mix === 'story' && name === 'big';
       if (storyMap && !sOn('y')) { placeholder(cv, name, st.rev < 0 ? ['Press Replay', `The ${NAME[m]} map appears at its stage.`] : ['No map yet', 'Step on: the map comes at its stage.']); return; }

@@ -489,6 +489,8 @@
     }
     function drawRuns() {
       const c = cv[0]; if (!c.visible()) return;
+      { const C = PG.col(), sq = o => Object.assign({ s: 1, r: 5.8 }, o);
+        PG.key(c).set([sq({ fill: PG.rgba(C.teal, 0.42), t: 'call worked' }), sq({ fill: PG.rgba(C.gold, 0.5), stroke: C.gold, t: 'failed, then repaired (dot)' }), sq({ fill: C.ink, t: 'failed: the job stops (×)' }), sq({ fill: PG.rgba(C.rose, 0.18), stroke: C.rose, dash: '2 1.6', t: 'wrong value, not noticed (stripes)' }), sq({ r: 3.4, stroke: C.ink2, lw: 1, t: 'never reached' })]); }
       const { ctx, w, h } = c.fit(), C = PG.col(); ctx.clearRect(0, 0, w, h); c.hits = [];
       if (locked()) { veil(ctx, w, h, C); return; }
       const side = w > 440, W = side ? (w - 34) / 2 : w - 20, H = side ? h - 24 : (h - 30) / 2, sel = insp.active();

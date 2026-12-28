@@ -478,8 +478,11 @@
       }));
       thumbF = f; thumbKey = key; return thumbImgs;
     }
+    // the two colors of every heat tile, for the legends
+    const SIGNS = (C, w) => [{ s: 1, r: 5.2, fill: C.orange, t: (w || '') + 'positive number' }, { s: 1, r: 5.2, fill: C.blue, t: 'negative number' }];
     function drawFlow(C) {
       const c = cvFlow; if (!c.visible()) return;
+      PG.key(c).set(f ? SIGNS(C) : []);
       const { ctx, w, h } = c.fit();
       hits.flow = [];
       if (!f) { empty(ctx, C, w, h, 'Type a prompt to see the model work.'); return; }
@@ -591,6 +594,7 @@
     /* ---------- attention view ---------- */
     function drawAtt(C) {
       const c = cvAtt; if (!c.visible()) return;
+      PG.key(c).set(f ? SIGNS(C, 'in q, k, v: ') : []);
       const { ctx, w, h } = c.fit();
       hits.att = [];
       if (!f) { empty(ctx, C, w, h, 'Attention appears here.'); return; }

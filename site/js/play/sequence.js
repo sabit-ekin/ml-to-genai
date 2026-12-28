@@ -552,6 +552,9 @@
     /* ---------- Part B: drawing ---------- */
     const valB = (b, t, j) => (b === 'c' ? SB.c : SB[b])[t * NB.nh + j];
     function drawMap() {
+      { const C = PG.col(), sq = (col, t) => ({ s: 1, r: 5.2, fill: PG.rgba(col, 0.5), t }), rw = MAPROWS[NB.cell], own = st.w === 'hand' ? C.teal : colOf(C, st.w);
+        PG.key(cv.map).set(NB.nh > 1 ? [] : [].concat(   // with more units the picture says it itself
+rw.some(g => ISGATE[g]) ? sq(C.gold, 'gate, 0 to 1') : [], rw.some(g => !ISGATE[g] && g !== 'h') ? sq(own, 'positive') : [], rw.includes('h') ? sq(C.maroon, 'positive, hidden state h') : [], sq(C.orange, 'negative'))); }
       const { c, ctx, w, h, C, b } = start('map', [w0() ? 92 : 118, 12, 30, 28]), rows = MAPROWS[NB.cell], nh = NB.nh, col = st.w === 'hand' ? C.teal : colOf(C, st.w), sel = insp.active(), num1 = nh === 1;
       const xh = NB.nx > 1 ? 62 : 38, top = b.t + xh + 8, gap = 7, rh = Math.min(num1 ? 34 : 150, (b.b - top - gap * (rows.length - 1)) / rows.length), ch = rh / nh, cw = (b.r - b.l) / TB, X = t => b.l + (t - 0.5) * cw;
       if (st.w === 'hand') title(ctx, C, `${nm(NB.cell)} set by hand, 1 unit`, 10, 14); else PG.abBadge(ctx, st.w, 8, 14, col, `${nm(NB.cell)} trained in Part A, ${nh} units`, { C, size: 12 });

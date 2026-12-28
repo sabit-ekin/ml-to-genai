@@ -289,6 +289,9 @@
       bars(ctx, w, h, C, `${BY[m][0]} on test data`, rows, { max: top, f: up ? pct : v => F(v, v < 10 ? 2 : 1), note: base.length ? (up ? 'longer is better' : 'shorter is better') : 'computing the simple models…' });
     }
     function drawExamples(C) {
+      { const sq = (col, t) => ({ s: 1, r: 5.2, fill: col, t });
+        PG.key(cv3).set(!info || info.why || !D || D.side || D.ids || D.links ? [] : !D.K ? [{ s: 0, r: 4, fill: PG.rgba(C.blue, 0.7), t: 'test example' }, { s: 'l', stroke: C.ink2, lw: 1.4, dash: '4 3', t: 'a perfect answer' }]
+          : D.T ? [C.blue, C.orange, C.green].map((c, i) => ({ s: 'l', stroke: c, lw: 2, t: `signal ${i + 1}` })) : [sq(C.orange, 'column above its average'), sq(C.blue, 'below')]); }
       const { ctx, w, h } = cv3.fit(); ctx.clearRect(0, 0, w, h); if (!info) return;
       if (info.why) { const c = C0, two = [['Weights, 32-bit numbers', c.mem], ['Weights, 8-bit numbers', c.mem8], ['Working memory, 8-bit', c.peak], ['One training step', c.trainMem]]; if (c.ok) bars(ctx, w, h, C, 'Memory', two.map(([name, v]) => ({ name, v, col: C.teal, on: true })), { log: true, max: Math.max(...two.map(x => x[1])), f: A.bytes, note: 'this design' }); return; }
       if (!D) return; const ready = TR && TR.epoch > 0; PG.text(ctx, ready ? 'What the network says about test examples' : 'Some test examples', 12, 15, { C, bold: true, size: 13 });

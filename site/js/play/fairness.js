@@ -411,6 +411,7 @@
       if (diag._h !== html) { diag._h = html; diag.innerHTML = html; if (kb) { const b = diag.querySelector(`button[data-k="${kb}"]`); if (b) b.focus({ preventScroll: true }); } }
     }
     function drawLanes() {
+      { const C = PG.col(), v = own() ? 'selected' : 'approved'; PG.key(cv.lanes).set([{ s: 1, r: 5.4, fill: PG.rgba(C.slate, 0.5), stroke: C.slate, t: v }, { s: 1, r: 5.4, fill: PG.rgba(C.slate, 0.1), stroke: C.slate, dash: '2 1.6', t: `${v} by chance (stripes)` }, { s: 'l', stroke: C.rose, lw: 3, t: 'the groups are treated differently' }]); }
       const { c, ctx, w, h, C } = start('lanes', [0, 0, 0, 0]), l = 30, r = w - 12, t = 24, bot = h - 22, rh = (bot - t) / CR.length, X = v => l + (r - l) * (v - dom.lo) / (dom.hi - dom.lo), ix = x => dom.lo + (dom.hi - dom.lo) * (x - l) / (r - l), s = curS(), sel = insp.active();
       title(ctx, C, `Scores each rule ${own() ? 'selects' : 'approves'}`, 10, 13); c.map = { l, r, t, rh, X, ix };
       if (!okB()) { PG.text(ctx, 'A rate is undefined in one group.', w / 2, h / 2, { C, size: 12, align: 'center', color: C.ink2 }); return; }
