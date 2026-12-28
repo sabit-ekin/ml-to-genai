@@ -538,7 +538,7 @@ answer = xi + lam * (xnn - xi)
       </ul>
       <div class="why">MCAR: unrelated to any value. MAR: explained by columns you have. MNAR: explained by the missing value itself, which the observed data cannot fully repair.</div>
     </div>
-    <div class="pq" data-type="order">
+    <div class="pq" data-type="order" data-also="2 1 3 4 5">
       <p>Put the steps of an honest evaluation on imbalanced data with missing values in order.</p>
       <ol><li>Split off a test set, stratified by class and grouped by machine</li><li>Build a pipeline: imputer, scaler, model with class weights</li><li>Cross-validate the pipeline on the training part with group folds</li><li>Choose the threshold from validation predictions and error costs</li><li>Fit the final pipeline on the whole training part and score the test set once</li></ol>
       <ul class="trap"><li>Impute and scale the whole dataset so every fold sees the same values<span class="why">fitting the imputer and scaler on all rows lets the test rows leak in; they belong inside the pipeline.</span></li></ul>

@@ -725,7 +725,7 @@ def guard(call):
 <section class="unit py" data-id="c13-s07-sdk" data-title="A lead with two workers">
   <h3 class="sub">A lead with two workers in the OpenAI Agents SDK</h3>
   <p class="notes-only">A real orchestrator–worker system in a few lines. The lead calls a researcher and a critic as tools; the framework runs the loop, passes each worker its own input and returns the workers' answers to the lead. It needs <code>pip install openai-agents</code> and an OpenAI application programming interface (API) key in the environment variable <code>OPENAI_API_KEY</code>; it does not run in this page.</p>
-  <div class="cell" data-cell="c13-s07-sdk" data-static data-note="Needs the openai-agents package and an OpenAI API key. Run it in Colab or on your own computer."><script type="text/x-python">
+  <div class="cell" data-cell="c13-s07-sdk" data-static data-note="Needs the openai-agents package and an OpenAI API key. Run it in Colab or on your own computer. Tested with openai-agents 0.30.0 (with a stand-in for the model), December 2026."><script type="text/x-python">
 # pip install openai-agents      (set OPENAI_API_KEY first)
 from agents import Agent, Runner
 

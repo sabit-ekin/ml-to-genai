@@ -629,7 +629,7 @@ def tile_tokens(width, height, tile, patch):
 <section class="unit py" data-id="c13-s02-libs" data-title="Real models: Whisper and a VLM">
   <h3 class="sub">Real models: Whisper and a vision–language model</h3>
   <p class="notes-only">These listings use libraries and services that cannot run in the browser. Copy them into Google Colab or your own Python environment. The first two download open models from the Hugging Face Hub the first time they run; the third calls a hosted model and needs an API key.</p>
-  <div class="cell" data-cell="c13-s02-hfasr" data-static data-note="Needs the transformers and torch packages and downloads the model on first use. Run it in Colab or your own Python."><script type="text/x-python">
+  <div class="cell" data-cell="c13-s02-hfasr" data-static data-note="Needs the transformers and torch packages and the ffmpeg program, which reads the audio file (Colab has it). Downloads the model on first use. Run it in Colab or your own Python. Tested with transformers 5.27.1 (with the smaller whisper-tiny), December 2026."><script type="text/x-python">
 # pip install transformers torch
 from transformers import pipeline
 
@@ -641,7 +641,7 @@ print(out["text"])
 out = asr("my_recording.flac", return_timestamps=True)   # with segment times
 print(out)
 </script></div>
-  <div class="cell notes-only" data-cell="c13-s02-hfvlm" data-static data-note="Runs a small open LLaVA-style model with Hugging Face transformers. Run it in Colab or your own Python."><script type="text/x-python">
+  <div class="cell notes-only" data-cell="c13-s02-hfvlm" data-static data-note="Runs a small open LLaVA-style model with Hugging Face transformers. Needs pip install transformers torch pillow. Run it in Colab or your own Python. Tested with transformers 5.27.1 (with a tiny untrained copy of the model), December 2026."><script type="text/x-python">
 from transformers import pipeline
 
 pipe = pipeline("image-text-to-text", model="llava-hf/llava-interleave-qwen-0.5b-hf")
@@ -655,7 +655,7 @@ messages = [{
 }]
 print(pipe(text=messages, max_new_tokens=60, return_full_text=False))
 </script></div>
-  <div class="cell notes-only" data-cell="c13-s02-claudevision" data-static data-note="Calls the Claude API: needs the anthropic package and an API key in ANTHROPIC_API_KEY. Model names change; check the documentation for a current one."><script type="text/x-python">
+  <div class="cell notes-only" data-cell="c13-s02-claudevision" data-static data-note="Calls the Claude API: needs the anthropic package and an API key in ANTHROPIC_API_KEY. Model names change; check the documentation for a current one. Tested with anthropic 2.25.0 (with a stand-in for the Claude model), December 2026."><script type="text/x-python">
 # pip install anthropic
 import base64
 import anthropic
@@ -668,7 +668,7 @@ with open("chart.png", "rb") as f:
 
 message = client.messages.create(
     model=MODEL,
-    max_tokens=1024,
+    max_tokens=16000,              # a limit on thinking plus answer, not a target length
     messages=[{
         "role": "user",
         "content": [
@@ -677,7 +677,8 @@ message = client.messages.create(
         ],
     }],
 )
-print(message.content[0].text)
+# the reply is a list of blocks, and a thinking block can come before the text
+print("".join(block.text for block in message.content if block.type == "text"))
 </script></div>
   <div class="speaker">Run the Whisper listing live in Colab on a 30-second clip of this lecture if time allows; it takes seconds on a GPU.</div>
 </section>

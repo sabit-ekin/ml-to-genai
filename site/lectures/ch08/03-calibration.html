@@ -342,7 +342,7 @@ answer = np.mean((p - y) ** 2)
       <ol class="r"><li>It is never right, because it never says rain or no rain</li><li>On the days it says 30%, which are all days, it rains 30% of the time; it is calibrated but not sharp</li><li>Calibration requires predictions near 0 and 1</li><li>Its expected calibration error is large</li></ol>
       <div class="why">Calibration only asks that each announced number match the observed frequency. This forecaster does that, with an ECE of 0, and is useless because it is not sharp. A proper score such as the Brier score rewards a forecaster that also separates rainy days from dry ones.</div>
     </div>
-    <div class="pq" data-type="order">
+    <div class="pq" data-type="order" data-also="1 4 2 3 5 | 1 2 4 3 5">
       <p>Put the steps of split conformal regression in order.</p>
       <ol><li>Train the model on the training set</li><li>Predict on a separate calibration set and compute each absolute error</li><li>Sort the errors and take the ⌈(n + 1)(1 − α)⌉-th smallest as q̂</li><li>For a new input, predict ŷ</li><li>Return the interval [ŷ − q̂, ŷ + q̂]</li></ol>
       <ul class="trap"><li>Compute the errors on the training set to save data<span class="why">training errors are too small, because the model has fitted those points; the intervals would cover far less than promised. The calibration set must be held out.</span></li></ul>

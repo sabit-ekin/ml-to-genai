@@ -507,7 +507,7 @@ print("stored at step 1: tanh(0.8) =", round(np.tanh(0.8), 3), "  forget gate:",
 </script></div>
   <p class="notes-only"><b>Bidirectional and stacked RNNs.</b></p>
     <p class="notes-only">Stacking adds depth in the usual sense. The first layer turns the raw inputs into a sequence of hidden states; the second layer treats that sequence as its input and builds more abstract features on top; and so on. Each layer has its own weights, shared across time within the layer. The two ideas combine freely, and any of the layers can use plain, LSTM or GRU cells. The listing shows an LSTM classifier in PyTorch; one extra argument each turns on stacking and bidirectionality.</p>
-  <div class="cell notes-only" data-cell="c09-s02-torch" data-static data-note="PyTorch does not run in the browser. Copy this into Colab or your own Python."><script type="text/x-python">
+  <div class="cell notes-only" data-cell="c09-s02-torch" data-static data-note="PyTorch does not run in the browser. Copy this into Colab or your own Python. Tested with torch 2.16.0, December 2026."><script type="text/x-python">
 import torch
 from torch import nn
 

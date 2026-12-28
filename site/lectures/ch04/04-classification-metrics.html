@@ -220,7 +220,7 @@
     <div class="ccard p-teal f"><svg class="ic" viewBox="0 0 24 24"><path d="M12 4v16M7 20h10M5 8h14M5 8l-2.5 6h5zM19 8l-2.5 6h5z"/></svg><b>Choose the threshold last</b>Pick the operating point from the cost of each error, on validation data, never on the test set.</div>
     <div class="ccard p-slate f"><svg class="ic" viewBox="0 0 24 24"><path d="M4 20h16"/><rect x="6" y="12" width="3" height="8"/><rect x="11" y="8" width="3" height="12"/><rect x="16" y="5" width="3" height="15"/></svg><b>Report more than one number</b>For a rare class: precision and recall at your threshold, next to the ROC AUC and the average precision.</div>
   </div>
-  <p class="notes-only">The deck's practical notes in one place. Because TPR and FPR are computed inside one class each, the ROC curve and its AUC do not change when the share of positives changes. That is a strength when you compare models on datasets with different balance, and a weakness when the number of false alarms per true detection is what matters. On heavily imbalanced data, look at the precision-recall curve as well, as in the previous subsection.</p>
+  <p class="notes-only">The practical advice in one place. Because TPR and FPR are computed inside one class each, the ROC curve and its AUC do not change when the share of positives changes. That is a strength when you compare models on datasets with different balance, and a weakness when the number of false alarms per true detection is what matters. On heavily imbalanced data, look at the precision-recall curve as well, as in the previous subsection.</p>
   <div class="speaker">One card per click. Ask for an example of each from their own field.</div>
 </section>
 <section class="unit" data-id="c04-s04-multi" data-title="More than two classes">
@@ -236,7 +236,8 @@
     <div class="ex-sol">
       <ol class="ex-steps">
         <li><span>Accuracy counts the diagonal: \((72 + 9 + 2)/100 = 0.83\).</span></li>
-        <li><span>Per class, the F1 scores are 0.906 for A, 0.581 for B and 0.400 for C.</span></li>
+        <li><span>Grade A against the rest: 79 parts were called A (its column: \(72 + 5 + 2\)) and 80 are A (its row). Precision is \(72/79 = 0.911\), recall is \(72/80 = 0.900\), so \(F_1 = 2 \cdot 0.911 \cdot 0.900/(0.911 + 0.900) = 0.906\).</span></li>
+        <li><span>The same for B (column 16, row 15): precision \(9/16\), recall \(9/15\), \(F_1 = 0.581\). For C (column 5, row 5): both are \(2/5\), \(F_1 = 0.400\).</span></li>
         <li><span>Macro average, every class counts the same: \((0.906 + 0.581 + 0.400)/3 = 0.629\).</span></li>
         <li><span>Weighted average, by class size: \(0.80 \times 0.906 + 0.15 \times 0.581 + 0.05 \times 0.400 = 0.832\).</span></li>
       </ol>

@@ -135,7 +135,7 @@
   <h3 class="sub">The loss and the line move together</h3>
   <div class="bench" data-widget="c4gdsync" data-title="Explainer · One parameter, two views"></div>
   <p class="notes-only">To see one step clearly, drop the intercept: the model is \(\hat y = \theta x\) with a single parameter \(\theta\), fitted to 20 points. The left panel is the loss \(L(\theta) = \frac1n\sum_i (\theta x_i - y_i)^2\), a parabola in \(\theta\); the right panel is the line \(\theta x\) through the data. Every step moves the dot on the left and turns the line on the right. The dotted tangent at the dot has slope \(L'(\theta)\), and the step is \(-\eta L'(\theta)\): where the bowl is steep the step is long, near the bottom it is short. That is why gradient descent slows down as it arrives, with no change of \(\eta\).</p>
-  <p class="notes-only">The bottom is at \(\theta^\star = \sum_i x_i y_i / \sum_i x_i^2 \approx 1.87\). The curvature of this parabola is \(L'' = \frac2n\sum_i x_i^2 \approx 0.57\), so gradient descent converges for \(\eta < 2/L'' \approx 3.54\). Try \(\eta = 0.8\) (steady), \(3.0\) (overshoots back and forth but settles) and \(3.7\) (each overshoot is larger than the last).</p>
+  <p class="notes-only">The bottom is at \(\theta^\star = \sum_i x_i y_i / \sum_i x_i^2 \approx 1.87\). The curvature of this parabola is \(L'' = \frac2n\sum_i x_i^2 \approx 0.57\), and it sets a limit on \(\eta\). One step multiplies the distance to the bottom by \(1 - \eta L''\). While that factor is between \(-1\) and \(1\), every step ends closer; beyond that, every step ends farther away. So gradient descent converges for \(\eta < 2/L'' \approx 3.54\). Try \(\eta = 0.8\) (steady), \(3.0\) (overshoots back and forth but settles) and \(3.7\) (each overshoot is larger than the last).</p>
   <div class="speaker">Let it play once at η = 0.8. Then drag η to 3.0 and to 3.7 and ask what changed. The slope on the left and the line on the right are the same information.</div>
 </section>
 
@@ -199,9 +199,9 @@
 <section class="unit" data-id="c04-s02-worked2" data-title="Worked example: the second step">
   <h3 class="sub">Worked example: the second step</h3>
   <div class="example" data-title="The second step of gradient descent">
-    <div class="ex-prob"><p>Continue the worked example from \((w_1, b_1) = (0.7667,\ 0.3333)\) with \(\eta = 0.05\). Compute \(w_2\) and \(b_2\).</p></div>
+    <div class="ex-prob"><p>Take a second step on the same three points: start from the \(w_1\) and \(b_1\) you found in the first step, again with \(\eta = 0.05\). Compute \(w_2\) and \(b_2\).</p></div>
     <div class="ex-sol"><ol class="ex-steps">
-      <li><span>Residuals of \(\hat y = 0.7667x + 0.3333\): \(r = (-0.9000,\ -1.1333,\) \(-2.3667).\)</span></li>
+      <li><span>From the first step, \(w_1 = 0.7667\) and \(b_1 = 0.3333\). Residuals of \(\hat y = 0.7667x + 0.3333\): \(r = (-0.9000,\ -1.1333,\) \(-2.3667).\)</span></li>
       <li><span>Slope gradient: \(\frac23\bigl[(-0.9000)(1)\) \(+ (-1.1333)(2)\) \(+ (-2.3667)(3)\bigr]\) \(= \frac23(-10.2667) = -6.8444.\)</span></li>
       <li><span>Intercept gradient: \(\frac23(-4.4000) = -2.9333.\)</span></li>
       <li><span>Step: \(w_2 = 0.7667 - 0.05(-6.8444)\) \(= 1.1089,\) \(b_2 = 0.3333 - 0.05(-2.9333)\) \(= 0.4800.\)</span></li>
@@ -216,9 +216,9 @@
 <section class="unit" data-id="c04-s02-worked3" data-title="Worked example: the third step">
   <h3 class="sub">Worked example: the third step</h3>
   <div class="example" data-title="The third step of gradient descent">
-    <div class="ex-prob"><p>Continue the worked example from \((w_2, b_2) = (1.1089,\ 0.4800)\) with \(\eta = 0.05\). Compute \(w_3\) and \(b_3\).</p></div>
+    <div class="ex-prob"><p>Take a third step: start from the \(w_2\) and \(b_2\) you found in the second step, again with \(\eta = 0.05\). Compute \(w_3\) and \(b_3\).</p></div>
     <div class="ex-sol"><ol class="ex-steps">
-      <li><span>Residuals of \(\hat y = 1.1089x + 0.4800\): \(r = (-0.4111,\ -0.3022,\) \(-1.1933).\)</span></li>
+      <li><span>From the second step, \(w_2 = 1.1089\) and \(b_2 = 0.4800\). Residuals of \(\hat y = 1.1089x + 0.4800\): \(r = (-0.4111,\ -0.3022,\) \(-1.1933).\)</span></li>
       <li><span>Slope gradient: \(\frac23\bigl[(-0.4111)(1)\) \(+ (-0.3022)(2)\) \(+ (-1.1933)(3)\bigr]\) \(= \frac23(-4.5956) = -3.0637.\)</span></li>
       <li><span>Intercept gradient: \(\frac23(-1.9067) = -1.2711.\)</span></li>
       <li><span>Step: \(w_3 = 1.1089 - 0.05(-3.0637)\) \(= 1.2621,\) \(b_3 = 0.4800 - 0.05(-1.2711)\) \(= 0.5436.\)</span></li>
@@ -261,9 +261,9 @@
 
 <section class="unit" data-id="l4-eta" data-title="Choosing η">
   <h3 class="sub">Choosing the learning rate</h3>
-  <div data-widget="predict" data-answer="2" data-why="Only η = 0.16 is above the limit 2/λmax ≈ 0.156.">
-    <p class="pq">Three runs start at the same point. Which learning rate will <b>diverge</b>?</p>
-    <ul><li>η = 0.02</li><li>η = 0.10</li><li>η = 0.16</li></ul>
+  <div data-widget="predict" data-answer="1" data-why="Along the steep direction, one step with η = 0.16 multiplies the distance to the valley floor by about −1.05: the run changes sides and ends 5% farther out, again and again. With η = 0.15 the factor is about −0.92, so it still settles. The limit, where the factor is exactly −1, is η ≈ 0.156.">
+    <p class="pq">On the last slide η = 0.15 worked and η = 0.16 <b>diverged</b>. Why does such a small change matter?</p>
+    <ul><li>The start is too far from the minimum for η = 0.16</li><li>Each step crosses the steep valley and lands farther from its floor than before</li><li>The gradient is less accurate when the step is larger</li></ul>
   </div>
   <div class="reveal-target" data-widget="gdmult"></div>
   <div class="speaker">Ask the class to predict before clicking. The three panels then animate together.</div>
@@ -273,7 +273,7 @@
   <h3 class="sub">When does it converge?</h3>
   <p class="f">Too small is slow, too large diverges. For a bowl-shaped (quadratic) loss the boundary is exact:</p>
   <div class="box thm f"><b>Theorem · Convergence on a quadratic</b>
-    <p>If \(L(\theta)=\tfrac12\theta^\top H\theta + c^\top\theta\) with \(H \succ 0\), gradient descent converges from every start if and only if \(0<\eta<2/\class{sym-lmax}{\lambda_{\max}}(H)\). Here \(2/\lambda_{\max}\approx 0.156\).</p>
+    <p>If \(L(\theta)=\tfrac12\theta^\top H\theta + c^\top\theta\) with \(H \succ 0\) (all eigenvalues positive: a bowl), gradient descent converges from every start if and only if \(0<\eta<2/\class{sym-lmax}{\lambda_{\max}}(H)\). Here \(2/\lambda_{\max}\approx 0.156\).</p>
     <details class="proof notes-only"><summary>Show proof sketch</summary><p>The error \(e_t=\theta_t-\theta^\star\) obeys \(e_{t+1}=(I-\eta H)e_t\). In the eigenbasis of the <dfn>Hessian</dfn> \(H\) each component is multiplied by \(1-\eta\lambda_i\), so we need \(|1-\eta\lambda_i|<1\) for every \(i\). The largest eigenvalue binds. ∎</p></details>
   </div>
   <div class="box pit notes-only"><b>Common pitfall</b><p>A loss that falls and then explodes usually means \(\eta\) is just above the limit. Halve it before changing anything else.</p></div>

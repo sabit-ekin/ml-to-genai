@@ -620,7 +620,7 @@ plt.show()
   <p>The notes hold two more listings:</p>
   <ul><li>the SimCLR augmentations and NT-Xent loss in PyTorch,</li><li>frozen DINOv2 features from Hugging Face with a k-NN and a linear probe.</li></ul>
   <p class="notes-only">In PyTorch the loss is a cross-entropy whose "class" for view \(i\) is the index of its partner, the same trick as CLIP's pseudocode in Section 13.1. The augmentation pipeline uses <code>torchvision.transforms.v2</code>; the strengths below are typical values, so tune them for your data.</p>
-  <div class="cell notes-only" data-cell="c09-s08-torch" data-static data-note="PyTorch does not run in the browser. Install torch and torchvision and run this in Colab or your own Python."><script type="text/x-python">
+  <div class="cell notes-only" data-cell="c09-s08-torch" data-static data-note="PyTorch does not run in the browser. Install torch and torchvision and run this in Colab or your own Python. Tested with torch 2.16.0 and torchvision 0.29.2, December 2026."><script type="text/x-python">
 import torch
 import torch.nn.functional as F
 from torchvision.transforms import v2
@@ -647,7 +647,7 @@ def nt_xent(z1, z2, tau=0.1):
 # inside the training loop:  h1, h2 = encoder(x1), encoder(x2);  loss = nt_xent(head(h1), head(h2))
 </script></div>
   <p class="notes-only">For most projects the better start is a published self-supervised encoder. The listing extracts frozen DINOv2 features (the classification token of the last layer) and evaluates them with scikit-learn. Replace <code>images</code> and <code>labels</code> with your own data.</p>
-  <div class="cell notes-only" data-cell="c09-s08-dinov2" data-static data-note="Hugging Face Transformers does not run in the browser. Install transformers, torch and scikit-learn and run this in Colab or your own Python."><script type="text/x-python">
+  <div class="cell notes-only" data-cell="c09-s08-dinov2" data-static data-note="Hugging Face Transformers does not run in the browser. Install transformers, torch, pillow and scikit-learn and run this in Colab or your own Python. Tested with transformers 5.27.1, December 2026."><script type="text/x-python">
 import torch
 from transformers import AutoImageProcessor, AutoModel
 from sklearn.linear_model import LogisticRegression

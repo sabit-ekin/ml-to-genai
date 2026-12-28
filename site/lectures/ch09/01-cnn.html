@@ -621,7 +621,7 @@ for name, v in [("input", x), ("conv 1 + relu + pool", a1), ("conv 2 + relu + po
 print("parameters: conv 1 =", K1.size + b1.size, "| conv 2 =", K2.size + b2.size, "| dense =", W3.size + b3.size)
 print("class probabilities of this untrained network:", np.round(prob, 3))
 </script></div>
-    <div class="cell notes-only" data-cell="c09-s01-torch" data-static data-note="PyTorch does not run in the browser. Copy this into Colab or your own Python. The first run downloads the MNIST digits (about 10 MB)."><script type="text/x-python">
+    <div class="cell notes-only" data-cell="c09-s01-torch" data-static data-note="PyTorch does not run in the browser. Copy this into Colab or your own Python. The first run downloads the MNIST digits (about 10 MB). Tested with torch 2.16.0 and torchvision 0.29.2, December 2026."><script type="text/x-python">
 import torch
 from torch import nn
 from torchvision import datasets, transforms
@@ -674,7 +674,7 @@ changed = int(np.sum(max_pool(f) != max_pool(f1)))
 print(f"2 x 2 max pooling after a 1-pixel shift: {changed} of {max_pool(f).size} cells changed")
 </script></div>
   <p class="notes-only"><b>Transfer learning: start from a trained network.</b></p>
-    <div class="cell notes-only" data-cell="c09-s01-transfer" data-static data-note="PyTorch does not run in the browser. Copy this into Colab or your own Python. The first run downloads the pretrained weights (about 45 MB)."><script type="text/x-python">
+    <div class="cell notes-only" data-cell="c09-s01-transfer" data-static data-note="PyTorch does not run in the browser. Copy this into Colab or your own Python. The first run downloads the pretrained weights (about 45 MB). Tested with torch 2.16.0 and torchvision 0.29.2, December 2026."><script type="text/x-python">
 import torch
 from torch import nn
 from torchvision import models

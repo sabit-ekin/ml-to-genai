@@ -549,8 +549,8 @@ for tr, te in cv.split(X):
     print(f"train hours {tr[0] + p}-{tr[-1] + p}, test {te[0] + p}-{te[-1] + p}: MAE boosting {boost[-1]:.2f}, linear {linear[-1]:.2f}")
 print(f"mean one-hour-ahead MAE: boosting {np.mean(boost):.2f}, linear {np.mean(linear):.2f}")
 </script></div>
-  <p class="notes-only">statsmodels is not available in the browser. The listing fits Holt-Winters exponential smoothing and a seasonal ARIMA model to the same series and prints the first forecasts and an 80% prediction interval. It was run with statsmodels 0.14.6; the classes and methods it uses are the same in the 0.15 documentation.</p>
-  <div class="cell notes-only" data-cell="c09-s07-statsmodels" data-static data-note="statsmodels does not run in the browser. Install it with pip install statsmodels and run this in Colab or your own Python."><script type="text/x-python">
+  <p class="notes-only">statsmodels is not available in the browser. The listing fits Holt-Winters exponential smoothing and a seasonal ARIMA model to the same series and prints the first forecasts and an 80% prediction interval.</p>
+  <div class="cell notes-only" data-cell="c09-s07-statsmodels" data-static data-note="statsmodels does not run in the browser. Install it with pip install statsmodels and run this in Colab or your own Python. Tested with statsmodels 0.15.0, December 2026."><script type="text/x-python">
 import numpy as np
 from statsmodels.tsa.stattools import acf
 from statsmodels.tsa.holtwinters import ExponentialSmoothing

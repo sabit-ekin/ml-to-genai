@@ -227,11 +227,12 @@ def ex_html(k):
     n4 = lambda v: f'{v:.4f}' if abs(v - round(v)) > 5e-5 else f'{v:.0f}'
     sg = lambda v: f'+ {n4(v)}' if v >= 0 else f'- {n4(-v)}'
     terms = '\\) \\(+ '.join(f'({n4(ri)})({xi:g})' for ri, xi in zip(r, ex))
-    ordw = {2: 'second', 3: 'third'}[k]
+    ordw, before = {2: ('second', 'first'), 3: ('third', 'second')}[k]
+    task = ('Take a second step on the same three points' if k == 2 else 'Take a third step') + f': start from the \\(w_{k-1}\\) and \\(b_{k-1}\\) you found in the {before} step, again with \\(\\eta = 0.05\\).'
     return (f'<div class="example" data-title="The {ordw} step of gradient descent">\n'
-            f'    <div class="ex-prob"><p>Continue the worked example from \\((w_{k-1}, b_{k-1}) = ({n4(w)},\\ {n4(b)})\\) with \\(\\eta = 0.05\\). Compute \\(w_{k}\\) and \\(b_{k}\\).</p></div>\n'
+            f'    <div class="ex-prob"><p>{task} Compute \\(w_{k}\\) and \\(b_{k}\\).</p></div>\n'
             f'    <div class="ex-sol"><ol class="ex-steps">\n'
-            f'      <li><span>Residuals of \\(\\hat y = {n4(w)}x {sg(b)}\\): \\(r = ({n4(r[0])},\\ {n4(r[1])},\\) \\({n4(r[2])}).\\)</span></li>\n'
+            f'      <li><span>From the {before} step, \\(w_{k-1} = {n4(w)}\\) and \\(b_{k-1} = {n4(b)}\\). Residuals of \\(\\hat y = {n4(w)}x {sg(b)}\\): \\(r = ({n4(r[0])},\\ {n4(r[1])},\\) \\({n4(r[2])}).\\)</span></li>\n'
             f'      <li><span>Slope gradient: \\(\\frac23\\bigl[{terms}\\bigr]\\) \\(= \\frac23({n4(np.sum(r * ex))}) = {n4(gw)}.\\)</span></li>\n'
             f'      <li><span>Intercept gradient: \\(\\frac23({n4(np.sum(r))}) = {n4(gb)}.\\)</span></li>\n'
             f'      <li><span>Step: \\(w_{k} = {n4(w)} - 0.05({n4(gw)})\\) \\(= {n4(w1)},\\) \\(b_{k} = {n4(b)} - 0.05({n4(gb)})\\) \\(= {n4(b1)}.\\)</span></li>\n'

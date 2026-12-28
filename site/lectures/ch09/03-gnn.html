@@ -391,7 +391,7 @@ for k in (1, 2):
     print(f"signal from node 1 after {k} round(s):", signal.ravel())
 </script></div>
   <p class="notes-only">After one round node 4 still holds 0: it is two edges from node 1. After two rounds it holds a nonzero value. Each round moves information exactly one edge further.</p>
-  <div class="cell notes-only" data-cell="c09-s03-torch" data-static data-note="PyTorch does not run in the browser. Copy this into Colab or your own Python. Libraries such as PyTorch Geometric provide the same layer for large sparse graphs."><script type="text/x-python">
+  <div class="cell notes-only" data-cell="c09-s03-torch" data-static data-note="PyTorch does not run in the browser. Copy this into Colab or your own Python. Libraries such as PyTorch Geometric provide the same layer for large sparse graphs. Tested with torch 2.16.0, December 2026."><script type="text/x-python">
 import torch
 from torch import nn
 

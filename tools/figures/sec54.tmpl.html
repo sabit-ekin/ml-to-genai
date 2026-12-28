@@ -174,7 +174,7 @@
     </div>
   </div>
   <div class="tw notes-only">{{NUM:ex_table}}</div>
-  <p class="notes-only">The table shows the arithmetic. The column \(\pi_k \mathcal N(x \mid \mu_k, 1)\) is the height of each weighted curve at the point; dividing each by their sum gives the responsibilities. The point 1.5 is the deck's "60 percent cluster 1, 40 percent cluster 2" example made exact: halfway between two components of equal width, the densities cancel and only the weights are left. The point 0.4, though closer to component 1, still gives component 2 a share of {{NUM:ex_g2_04}}.</p>
+  <p class="notes-only">The table shows the arithmetic. The column \(\pi_k \mathcal N(x \mid \mu_k, 1)\) is the height of each weighted curve at the point; dividing each by their sum gives the responsibilities. The point 1.5 belongs 60 percent to cluster 1 and 40 percent to cluster 2: halfway between two components of equal width, the densities cancel and only the weights are left. The point 0.4, though closer to component 1, still gives component 2 a share of {{NUM:ex_g2_04}}.</p>
   <p class="notes-only">The update moves both means toward the middle: component 1 picks up 60 percent of the point 1.5 and small shares of 2.6 and 3.5, so its mean rises from 0 to {{NUM:ex_mu1}}; component 2 falls from 3 to {{NUM:ex_mu2}}. The weights move toward the even split the data suggests. Each mean is an ordinary average in which each point counts with its responsibility, which is the whole M-step. With the standard deviations also updated, as in full EM, each would become the responsibility-weighted spread around the new mean.</p>
   <div class="speaker">Do step 1 for the point 1.5 on the board: two equal heights times 0.6 and 0.4. The rest is the same computation.</div>
 </section>
@@ -209,7 +209,7 @@
       <tr class="f"><td>covariance</td><td>\(\boldsymbol\Sigma_k = \frac{1}{N_k} \sum_{i} \gamma_{ik}\, (\mathbf x_i - \boldsymbol\mu_k)(\mathbf x_i - \boldsymbol\mu_k)^\top\)</td><td>weighted spread around the new mean</td></tr>
     </tbody>
   </table></div>
-  <p class="notes-only">These are the formulas for the mean and covariance of a sample, with every point counted \(\gamma_{ik}\) times instead of once. They follow from maximizing the expected log-likelihood, with the responsibilities held fixed, by setting derivatives to zero (Bishop and Bishop, 2024, Section 15.3). The covariance uses the new mean. In practice a small number is added to the diagonal of each covariance (scikit-learn's <code>reg_covar</code>, \(10^{-6}\) by default), for a reason the section on pitfalls explains.</p>
+  <p class="notes-only">These are the formulas for the mean and covariance of a sample, with every point counted \(\gamma_{ik}\) times instead of once. They follow from maximizing the expected log-likelihood, with the responsibilities held fixed, by setting derivatives to zero (Bishop and Bishop, 2024, Section 15.3). The covariance uses the new mean. In practice a small number is added to the diagonal of each covariance (scikit-learn's <code>reg_covar</code>, \(10^{-6}\) by default), for a reason the section on pitfalls explains. EM returns in <a href="#lecture-12-2">Section 12.2</a>: the variational autoencoder raises a lower bound on the log-likelihood too, and EM is the case where that bound can be made exact at every E-step.</p>
   <div class="speaker">Every formula is "average, weighted by responsibility". If γ were 0 or 1, these would be the k-means updates plus a covariance.</div>
 </section>
 
