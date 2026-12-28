@@ -31,7 +31,8 @@ site/                      the website (deployed as-is)
   js/course-plan.js        THE course plan (chapters, sections, ready list)
   js/app.js                router, section loading, notes/slides engine, class tools, search, print/save
   js/search.js             the ranking behind the search box (questions work, whole words, labs and glossary too); test: `node tools/test_search.js`
-  js/gd-lib.js             GD.* canvas helpers + the 40-point dataset
+                           #teach = "Teaching with this site" (Library menu): sample paths written as section slugs, numbered by the app
+  js/gd-lib.js             GD.* canvas helpers, GD.keys (keyboard for a canvas; in the labs PG.keys only says which keys work) + the 40-point dataset
   js/widgets-gd.js         gdstory, gdmult, gdbench, sgd, predict, poll
   js/sims.js               logreg, overfit, kmeans, nnplay, pca
   js/widgets-chNN[a|b].js  each chapter's own simulations (loaded only when that chapter opens)
@@ -40,7 +41,7 @@ site/                      the website (deployed as-is)
   js/design.js             the reader's own colors and paper, loaded in the head of index.html and atlas.html (there `design.js?v=N`: bump it by hand); js/design-page.js draws the Design page; test: `node tools/check_design.js`
   js/ink.js                the pen; js/ink-shapes.js recognizes and resizes shapes (hold still at the end of a stroke); test: `node tools/test_ink_shapes.js`
   js/feedback.js           "Ask or comment" (giscus): one discussion per unit/page, titled with its id; it opens with the place, notes or slides, and a link.
-                           #lecture-N-M[-slides]/<unit id> opens one subsection or slide (also as #/lecture-…, the only form giscus keeps). atlas.html loads its own copy of the CSS and `feedback.js?v=N`: bump it by hand
+                           #lecture-N-M[-slides]/<unit id> opens one subsection or slide (also as #/lecture-…, the only form giscus keeps). atlas.html loads its own copy of the CSS, `atlas.js?v=N` and `feedback.js?v=N`, and atlas.js loads `widgets-ch01d.js?v=N`: bump these by hand
   py/course.py             datasets + plotting helpers shared by browser, checks and students
   lectures/chNN/MM-slug.html   section files;  lectures/_template.html = starting point
   pyodide/                 in-browser Python 3.12: numpy 1.26, matplotlib 3.5, scipy 1.12, scikit-learn 1.4
@@ -74,7 +75,9 @@ Start from `site/lectures/_template.html`; `ch04/02-gradient-descent.html` and `
 
 **Worked examples.** `<div class="example" data-title="Short title"><div class="ex-prob">…the problem, with its numbers…</div><div class="ex-sol"><ol class="ex-steps"><li><span>…</span></li></ol><p class="ex-ans">…the answer…</p></div></div>`. The app numbers them per section ("Example 3.2.1"), hides the solution behind a "Show solution" button in the notes and on the slides (instructor, Dec 25, 2026); on a slide the closed solution keeps its room, and with step-by-step reveal on, Next opens it too. Add `f` or `notes-only` to the outer div as usual. Every number in an example is computed, not asserted. A figure in the same unit must not give the answer away: put `class="ans"` on the parts that do (a number as `<tspan class="ans">`, a line, a dot, a caption phrase, or a whole notes-only figure), and they wait for the solution too (instructor, Dec 25, 2026). The same goes for the text around the example: a paragraph that only discusses the answer gets `class="notes-only ans"`, and a sentence or clause that gives it away goes in `<span class="ans">…</span>`, cut so that what is left still reads as a whole sentence (instructor, Dec 25, 2026). List the marks of a generated figure, and of text in a section that a layout script writes, in `tools/figures/mark_answers.py` and run it after pasting the figure or re-running the script.
 
-**Boxes.** `<div class="box def">`, `box thm`, `box pit` with a leading `<b>Label</b>`. **Tables.** `<div class="tw"><table class="tbl">…</table></div>` (styled in `index.html`; scrolls sideways on phones).
+**Boxes.** `<div class="box def">`, `box thm`, `box pit` with a leading `<b>Label</b>`. **Tables.** `<div class="tw"><table class="tbl">…</table></div>` (styled in `index.html`; scrolls sideways on phones). A table drawn as an SVG goes in `<figure class="fig-table">`, which does the same.
+
+**From the review board** (Dec 2026): Print / Save has boxes for the solutions of worked examples and for an answer key; the ••• menu can switch the letter shortcuts off; a section head shows "Open the lab" by itself from `labs` in `course-plan.js`; Next and Previous go on across chapters. Report and repair log: `reviews/board/` (not in git).
 
 **Python cells.** `<div class="cell" data-cell="cNN-sMM-x"><script type="text/x-python">…</script></div>`
 - Runs in the browser: Python 3.12, **numpy 1.26, matplotlib 3.5, scipy 1.12, scikit-learn 1.4** only. No pandas, seaborn, torch, tensorflow, internet access or file downloads. Use plain matplotlib calls that exist in 3.5.
