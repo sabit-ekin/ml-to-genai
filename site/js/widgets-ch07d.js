@@ -116,7 +116,7 @@
         m.set(num(v ? v[0] : est, 3), num(g[sel], 3), String(runs));
         const off = Math.abs(est - g[sel]);
         n.innerHTML = job == null && mode === 'all' ? `<b>13 slopes, ${runs} forward passes</b>: one for the loss itself and one per parameter. The image network of Section 6.2 would need 109,387, for a single step of gradient descent.`
-          : `<b>${NM[sel]}: ${num(P0[sel], 1)} → ${num(P0[sel] + eps, eps < 0.1 ? 3 : 1)}.</b> The loss goes from ${num(J0, 4)} to ${num(J0 + est * eps, 4)}. ${Math.abs(g[sel]) < 1e-9 ? 'Nothing changes: this neuron is off (its z is −1), so its weights get no blame.' : off > 0.02 ? 'A nudge this large follows the curve of the loss, not its slope. Try a smaller ε.' : 'The measured slope agrees with the exact one.'}`;
+          : `<b>${NM[sel]}: ${num(P0[sel], 1)} → ${num(P0[sel] + eps, eps < 0.1 ? 3 : 1)}.</b> The loss goes from ${num(J0, 4)} to ${num(J0 + est * eps, 4)}. ${Math.abs(g[sel]) < 1e-9 ? (Math.abs(est) < 1e-9 ? 'Nothing changes: this neuron is off (its z is −1), so its weights get no blame.' : 'The neuron is off, so the exact slope is 0. A nudge this large switches it on. Try a smaller ε.') : off > 0.02 ? 'A nudge this large follows the curve of the loss, not its slope. Try a smaller ε.' : 'The measured slope agrees with the exact one.'}`;
       }
       s.label(`The 2-3-1 network with loss ${num(J0, 3)}. ${seen.size} of 13 slopes known.`);
     }
@@ -126,7 +126,7 @@
 
   /* ================= c7tape ================= */
   W.c7tape = function (el) {
-    const ui = K.bench(el, 'L = (wx + b − y)² with x = 3, b = 1, y = 5. The library writes a tape, then reads it backward.');
+    const ui = K.bench(el, 'J = (wx + b − y)² with x = 3, b = 1, y = 5. The library writes a tape, then reads it backward.');
     const s = K.svg(ui.vis, 620, 350, '', 17.5); let k = 0, w = 2;
     const sl = K.slider(ui.panel, 'Weight w', { min: -1, max: 3, step: 0.5, value: 2, fmt: v => num(v, 1) }, v => { w = v; draw(); });
     const ks = K.slider(ui.panel, 'Step', { min: 0, max: 8, step: 1, value: 0, fmt: v => `${v} of 8` }, v => { k = v; draw(); });
@@ -135,8 +135,8 @@
     const n = K.note(ui.panel, 7.6);
     function draw() {
       const p = w * 3, z = p + 1, r = z - 5, L = r * r, gr = 2 * r, N = v => num(v, Number.isInteger(+v.toFixed(6)) ? 0 : 1);
-      const rows = [['p = w · x', p, '∂p/∂w = x = 3', gr, 3], ['s = p + b', z, '∂s/∂p = ∂s/∂b = 1', gr, 1], ['r = s − y', r, '∂r/∂s = 1', gr, 1], ['L = r²', L, `∂L/∂r = 2r = ${N(gr)}`, 1, gr]];
-      const back = k - 4; let h = `<g class="p-blue">${txt(120, 24, 'forward: compute and record', 'pt h')}</g><g class="p-orange">${txt(540, 24, 'backward', 'pt h')}</g>` + txt(62, 50, 'operation', 'sm') + txt(196, 50, 'value', 'sm') + txt(350, 50, 'its own derivative', 'sm') + txt(540, 50, '∂L/∂(result)', 'sm');
+      const rows = [['p = w · x', p, '∂p/∂w = x = 3', gr, 3], ['s = p + b', z, '∂s/∂p = ∂s/∂b = 1', gr, 1], ['r = s − y', r, '∂r/∂s = 1', gr, 1], ['J = r²', L, `∂J/∂r = 2r = ${N(gr)}`, 1, gr]];
+      const back = k - 4; let h = `<g class="p-blue">${txt(120, 24, 'forward: compute and record', 'pt h')}</g><g class="p-orange">${txt(540, 24, 'backward', 'pt h')}</g>` + txt(62, 50, 'operation', 'sm') + txt(196, 50, 'value', 'sm') + txt(350, 50, 'its own derivative', 'sm') + txt(540, 50, '∂J/∂(result)', 'sm');
       rows.forEach((q, i) => {
         const y = 62 + i * 50, on = k > i, hot = k === i + 1, bon = back >= 4 - i, bhot = back === 4 - i;
         h += `<g class="p-blue" style="opacity:${on ? 1 : 0.28}"><rect x="8" y="${y}" width="450" height="42" rx="8" class="pf" style="stroke-width:${hot ? 3.4 : 1.2}"/>${txt(20, y + 27, q[0], 'ink mono', 'start')}${txt(196, y + 27, on ? N(q[1]) : '?', 'ink h')}${txt(350, y + 27, on ? q[2] : '', 'ink sm')}</g>`;
@@ -144,14 +144,14 @@
         if (i < 3) h += `<g class="p-orange" style="opacity:${back >= 4 - i ? 1 : 0.25}">${K.arrow(616, y + 74, 616, y + 24, 2, 7)}</g>`;
       });
       const done = k === 8;
-      h += `<g class="p-green" style="opacity:${done ? 1 : 0.28}"><rect x="8" y="276" width="594" height="58" rx="10" class="pf" style="stroke-width:${done ? 3 : 1.2}"/>${txt(160, 300, 'w.grad = ∂L/∂p · x', 'ink sm')}${txt(160, 322, done ? `${N(gr)} · 3 = ${N(3 * gr)}` : '?', 'pt h')}${txt(440, 300, 'b.grad = ∂L/∂s · 1', 'ink sm')}${txt(440, 322, done ? N(gr) : '?', 'pt h')}</g>`;
+      h += `<g class="p-green" style="opacity:${done ? 1 : 0.28}"><rect x="8" y="276" width="594" height="58" rx="10" class="pf" style="stroke-width:${done ? 3 : 1.2}"/>${txt(160, 300, 'w.grad = ∂J/∂p · x', 'ink sm')}${txt(160, 322, done ? `${N(gr)} · 3 = ${N(3 * gr)}` : '?', 'pt h')}${txt(440, 300, 'b.grad = ∂J/∂s · 1', 'ink sm')}${txt(440, 322, done ? N(gr) : '?', 'pt h')}</g>`;
       s.set(h); s.label(`Tape of four operations. Step ${k} of 8.`);
-      n.innerHTML = ['<b>Your code</b> is one line: L = (w·x + b − y)². Press Next step and watch the library run it.',
+      n.innerHTML = ['<b>Your code</b> is one line: J = (w·x + b − y)². Press Next step and watch the library run it.',
         `<b>Multiply.</b> p = ${N(p)}. The library stores the operation and its inputs. A product knows its own derivative: ∂p/∂w is the other factor, x.`,
         `<b>Add b.</b> s = ${N(z)}. A sum passes a change on unchanged: its derivative is 1.`, `<b>Subtract y.</b> r = ${N(r)}. Derivative 1 again.`,
-        `<b>Square.</b> L = ${N(L)}. Its derivative is 2r = ${N(gr)}. The forward pass is done and the tape has four rows.`,
-        '<b>Backward starts at the end.</b> ∂L/∂L = 1: a change in L changes L by the same amount.',
-        `<b>One row up.</b> Take the number below (1) times that row's own derivative (${N(gr)}): ∂L/∂r = ${N(gr)}.`, `<b>One row up.</b> ${N(gr)} · 1 = ${N(gr)}. The subtraction changes nothing.`,
+        `<b>Square.</b> J = ${N(L)}. Its derivative is 2r = ${N(gr)}. The forward pass is done and the tape has four rows.`,
+        '<b>Backward starts at the end.</b> ∂J/∂J = 1: a change in J changes J by the same amount.',
+        `<b>One row up.</b> Take the number below (1) times that row's own derivative (${N(gr)}): ∂J/∂r = ${N(gr)}.`, `<b>One row up.</b> ${N(gr)} · 1 = ${N(gr)}. The subtraction changes nothing.`,
         `<b>Last rows.</b> ${N(gr)} · 1 = ${N(gr)}, and at the leaves w.grad = ${N(3 * gr)}, b.grad = ${N(gr)}. ${gr === 0 ? 'The prediction is exact, so every gradient is 0.' : 'Nobody derived a formula for the whole expression.'}`][k];
     }
     draw(); return { redraw() {}, destroy() {}, sl };

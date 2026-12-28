@@ -84,8 +84,8 @@
     if (fs) fs.addEventListener('loadingdone', cb);
     return () => { if (fs) fs.removeEventListener('loadingdone', cb); mq.removeEventListener ? mq.removeEventListener('change', cb) : mq.removeListener(cb); mo.disconnect(); };
   }
-  // while the page is being printed nothing starts to animate (widgets keep their complete state)
-  const reducedMotion = () => document.documentElement.classList.contains('printing') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // while the page is being printed, and in the small pictures of the presenter window (pv), nothing starts to animate (widgets keep their complete state)
+  const reducedMotion = () => /\b(printing|pv)\b/.test(document.documentElement.className) || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // ---------- canvas helpers ----------
   function fit(canvas, aspect) {

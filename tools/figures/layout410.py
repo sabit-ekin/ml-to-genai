@@ -44,7 +44,7 @@ HEAD = r'''<section class="unit section-head" data-id="c04-s10-head" data-title=
 WHAT = r'''<section class="unit" data-id="c04-s10-what" data-title="What is an SVM?">
   <h3 class="sub">What is a support vector machine?</h3>
   <figure>@@what@@
-    <figcaption><b>Figure.</b> Left: an SVM trained on @@w_n@@ points, with its three key concepts. Right: a straight boundary, and a curved one drawn with a kernel (4.10 later).</figcaption>
+    <figcaption><b>Figure.</b> Left: an SVM trained on @@w_n@@ points, with its three key concepts. Right: a straight boundary, and a curved one drawn with a kernel (explained later in this section).</figcaption>
   </figure>
   <p class="f">A <dfn>support vector machine</dfn> (SVM) separates two classes with the <dfn>hyperplane</dfn> farthest from both: the empty band is the <dfn>margin</dfn>, the points on its edge the <dfn>support vector</dfn>s. Also used for regression: support vector regression (SVR).</p>
   <p class="notes-only">With two features the boundary is a line, with three a plane, and with \(d\) features a flat surface of dimension \(d - 1\): a hyperplane, \(\mathbf{w}^\top\mathbf{x} + b = 0\). Everything in this section works the same in any number of dimensions; the pictures are two-dimensional because a page is. The model was introduced by Cortes and Vapnik in 1995, building on the maximum-margin classifier of Boser, Guyon and Vapnik (1992). The same idea also exists for regression (support vector regression), where a band is placed around a fitted line and errors smaller than the band are ignored; this section treats classification.</p>

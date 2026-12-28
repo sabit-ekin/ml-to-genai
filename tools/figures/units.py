@@ -1,6 +1,20 @@
 """Helpers to rewrite units of a section file in place (used by the Chapter 3 slide-layout scripts).
     U = Units('lectures/ch03/01-what-is-ml.html'); U.replace(uid, html); U.after(uid, html); U.save()"""
-import re
+import os, re
+NOTE = re.compile(r'<div class="speaker">.*?</div>', re.S)
+def keep_note(old, new):
+    """Speaker notes are written in the section file (tools/speaker_notes.py), not in the layout scripts: a rewritten unit keeps the note it has there."""
+    a, b = NOTE.search(old), NOTE.search(new)
+    if not a: return new
+    if b: return new[:b.start()] + a[0] + new[b.end():]
+    i = new.rindex('</section>'); return new[:i] + '  ' + a[0] + '\n' + new[i:]
+def save_section(path, s):
+    """Write a whole section file; every unit that is already in the file keeps its speaker note."""
+    if os.path.exists(path):
+        unit = r'<section class="unit[^"]*" data-id="([^"]+)".*?</section>'
+        had = {m[1]: m[0] for m in re.finditer(unit, open(path).read(), re.S)}
+        s = re.sub(unit, lambda m: keep_note(had.get(m[1], ''), m[0]), s, flags=re.S)
+    open(path, 'w').write(s)
 class Units:
     def __init__(self, path): self.p = path; self.s = open(path).read()
     def span(self, uid):
@@ -8,7 +22,7 @@ class Units:
         if not m: raise KeyError(uid)
         return m.start(), self.s.index('</section>', m.start()) + len('</section>')
     def get(self, uid): a, b = self.span(uid); return self.s[a:b]
-    def replace(self, uid, html): a, b = self.span(uid); self.s = self.s[:a] + html.strip('\n') + self.s[b:]
+    def replace(self, uid, html): a, b = self.span(uid); self.s = self.s[:a] + keep_note(self.s[a:b], html.strip('\n')) + self.s[b:]
     def after(self, uid, html): a, b = self.span(uid); self.s = self.s[:b] + '\n' + html.strip('\n') + self.s[b:]
     def has(self, uid):
         try: self.span(uid); return True

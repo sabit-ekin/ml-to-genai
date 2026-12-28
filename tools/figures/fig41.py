@@ -70,7 +70,7 @@ ax_ = np.sort(rng.uniform(0.8, 9.4, 13)); ay_ = 0.62 * ax_ + 1.9 + rng.normal(0,
 aw, ab = lsq(ax_, ay_); nums['anatomy'] = dict(w=round(aw, 3), b=round(ab, 3))
 OX, OY, SX, SY = 54, 262, 31, 23           # data x 0..10, y 0..10
 P = lambda X, Y: (OX + X * SX, OY - Y * SY)
-g = ['<svg class="fig big" viewBox="0 0 640 300" role="img" aria-label="Scattered points with the least-squares line. The intercept b is where the line meets the vertical axis, the slope w is the rise over a run of one, and a residual is the vertical gap between a point and the line.">']
+g = ['<svg class="fig big" viewBox="0 0 640 300" role="img" aria-label="Scattered points with the least-squares line. The intercept b is where the line meets the vertical axis, the slope w is the rise divided by the run (drawn with a run of 2 and a rise of 2w), and a residual is the vertical gap between a point and the line.">']
 g.append(f'<line class="axis" x1="{OX}" y1="{OY}" x2="{OX + 10.4 * SX}" y2="{OY}"/><line class="axis" x1="{OX}" y1="{OY}" x2="{OX}" y2="{OY - 10.6 * SY}"/>')
 g.append(text(OX + 5.2 * SX, OY + 28, 'input x (independent variable)', 'sm', 'middle'))
 g.append(f'<text class="sm" transform="translate({OX - 14},{OY - 5 * SY}) rotate(-90)" text-anchor="middle">output y (dependent variable)</text>')

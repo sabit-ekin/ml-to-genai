@@ -127,7 +127,7 @@ lo, hi = 0.3, 60.0
 ox, oy, W_, H_ = 70, 266, 400, 244
 Xk = lambda k: ox + k / KMAX * W_
 Yl = lambda L: oy - (math.log10(min(max(L, lo), hi)) - math.log10(lo)) / (math.log10(hi) - math.log10(lo)) * H_
-g = ['<svg class="fig big" viewBox="0 0 640 300" role="img" aria-label="The loss after each step for four learning rates, on a logarithmic scale. Step size 0.02 falls slowly, 0.10 reaches the minimum quickly, 0.15 also gets there while oscillating, and 0.16 climbs off the chart.">']
+g = ['<svg class="fig big" viewBox="0 0 640 300" role="img" aria-label="The loss after each step for four learning rates, on a logarithmic scale. Step size 0.02 falls slowly, 0.10 and 0.15 both reach the minimum, and 0.16 climbs off the chart.">']
 g.append(f'<line class="axis" x1="{ox}" y1="{oy}" x2="{ox + W_}" y2="{oy}"/><line class="axis" x1="{ox}" y1="{oy}" x2="{ox}" y2="{oy - H_}"/>')
 for v in (0.3, 1, 3, 10, 30):
     yy = Yl(v); g.append(f'<line class="axis" x1="{ox - 4}" y1="{f(yy)}" x2="{ox}" y2="{f(yy)}"/>' + text(ox - 8, yy + 4, f'{v:g}', 'sm', 'end'))
