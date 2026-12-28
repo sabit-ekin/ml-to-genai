@@ -947,7 +947,7 @@ html.slides table.c9-tbl { font-size: 1.08em; }
     const gP = mk('div', 'panel'), gM = mk('div', 'panel');
     ui.panel.append(gP, gM);
     buttons(ui, [['Step', true, step], ['Run', false, run], ['Reset', false, () => { stop(); S.t = 0; draw(); }],
-      ['New bits', false, () => { stop(); const r = mulberry32(Math.floor(Math.random() * 1e9)); S.bits = S.bits.map(() => (r() < 0.5 ? 0 : 1)); S.t = 0; draw(); }]], gP);
+      ['New bits', false, () => { stop(); const r = mulberry32((S.nth = (S.nth || 0) + 1) * 7919); S.bits = S.bits.map(() => (r() < 0.5 ? 0 : 1)); S.t = 0; draw(); }]], gP);
     slider(ui, 'T', 'Sequence length T', { min: 2, max: 40, step: 1, value: S.T, fmt: v => String(v), into: gM }, v => { S.T = v; draw(); });
     slider(ui, 'w', 'Recurrent weight w<sub>h</sub>', { min: 0.1, max: 2.5, step: 0.05, value: S.wh, fmt: v => num(v, 2), into: gM }, v => { S.wh = v; draw(); });
     segmented(ui, 'Activation', [['tanh', 'tanh'], ['linear', 'No activation (linear)']], S.act, v => { S.act = v; draw(); }, gM);
