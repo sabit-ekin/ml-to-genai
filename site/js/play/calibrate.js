@@ -29,7 +29,7 @@
     const s = document.createElement('style'); s.id = 'cb-style';
     s.textContent = '.pg-stage.cb-stage{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1.45fr) minmax(0,1fr)}'
       + '.pg-stage.cb-mix{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:20em 12.5em auto;align-content:start}'
-      + '.pg-stage .cb-wide,.pg-stage>.pg-dpanel{grid-column:1/-1}'
+      + '.pg-stage .cb-wide,.pg-stage.cb-mix>.pg-dpanel{grid-column:1/-1}'
       + '.cb-bar{display:flex;gap:.4em;align-items:center;flex-wrap:wrap;margin:.1em 0 .5em;font-size:.92em;color:var(--ink-2)}'
       + '.cb-src{font-size:.86em;line-height:1.4;padding:.5em .6em;border:1px solid var(--line);border-radius:8px;background:var(--sunk);display:flex;flex-direction:column;gap:.3em;margin:.3em 0}.cb-src[hidden]{display:none}'
       + '.cb-cite{font-size:.9em;color:var(--ink-2)}.cb-msg{color:var(--warn)}'

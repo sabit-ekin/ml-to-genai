@@ -551,8 +551,23 @@
     const dataPos = i => (st.method === 'diff' && st.proc === 'fwd' && gen[i] ? gen[i].x : X[i]);
 
     /* ---------- the main plane ---------- */
+    // the legends under the two planes: only the markers that are on them now
+    function drawKeys() {
+      const C = PG.col(), m = st.method, fwd = m === 'diff' && st.proc === 'fwd', light = PG.rgba(C.surface, 0.85), it = [], top = [];
+      const train = { s: 0, r: 3.2, fill: PG.rgba(C.slate, C.dark ? 0.55 : 0.4), t: 'training point' };
+      const made = (fill, t) => ({ s: 0, r: 4.2, fill, stroke: light, lw: 1.4, t });
+      if (X.length) {
+        if (fwd) { if (gen.length) it.push(made(C.slate, 'training point with noise added')); } else it.push(train);
+        if (m === 'gmm' && gmm) it.push({ s: 'x', r: 4.5, stroke: C.ink, lw: 2.2, t: 'mean of a component' });
+        if (gen.length && !fwd) it.push(made(m === 'gmm' ? C.P[0] : m === 'kde' ? C.orange : m === 'diff' ? C.blue : zcolor([0.6, 0.6], C), m === 'gmm' ? 'generated, colored by component' : m === 'gan' || m === 'vae' ? 'generated, colored by its z' : 'generated point'));
+        if (m === 'diff') top.push(train, !fwd && resB ? made(C.orange, 'generated point') : made(C.green, 'guess for one point'));
+        else if (m === 'kde') top.push({ s: 0, r: 2.8, fill: C.ink2, t: 'training point' }, { s: 'ring', stroke: C.orange, lw: 1.4, t: 'its kernel, radius h' });
+      }
+      PG.key(cvMain).set(it); PG.key(cvTop).set(top);
+    }
     function draw() {
       if (!cvMain.visible()) return;
+      drawKeys();
       const C = PG.col(), { f, v } = box(cvMain), ctx = f.ctx, m = st.method, sel = insp.active();
       ctx.fillStyle = C.surface; ctx.fillRect(0, 0, f.w, f.h);
       const playing = runner.playing();

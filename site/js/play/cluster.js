@@ -654,8 +654,27 @@
       ctx.beginPath(); ctx.arc(x, y, s, 0, 7); ctx.fillStyle = col; ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.stroke();
       ctx.beginPath(); ctx.moveTo(x - s * 0.55, y); ctx.lineTo(x + s * 0.55, y); ctx.moveTo(x, y - s * 0.55); ctx.lineTo(x, y + s * 0.55); ctx.strokeStyle = C.surface; ctx.lineWidth = 2; ctx.stroke();
     }
+    // the legend under a plane: only the markers that are on it now
+    function drawKey(o) {
+      const C = PG.col(), r = R[o.slot], c0 = C.P[0], light = PG.rgba(C.surface, 0.9), it = [], done = r && r.res && (r.key === 'dbscan' || r.key === 'meanshift') && METH[r.key].done(r);
+      const grey = t => ({ s: 0, fill: PG.rgba(C.ink2, 0.6), stroke: light, lw: 1, t });
+      if (!r || editing || (hidden() && o.slot === 'A')) it.push(grey('point'));
+      else if (r.key === 'dbscan') {
+        it.push({ s: 0, fill: c0, stroke: light, lw: 1, t: 'core point' }, { s: 0, r: 4, fill: C.surface, stroke: c0, lw: 2, t: 'border point' });
+        it.push(done ? { s: 'x', r: 3.4, stroke: C.ink2, lw: 1.6, t: 'noise' } : { s: 0, r: 3.6, stroke: PG.rgba(C.ink2, 0.6), lw: 1.2, t: 'not visited yet' });
+      } else if (r.key === 'meanshift' && !done) it.push({ s: 0, r: 3.6, fill: PG.rgba(C.ink2, 0.35), t: 'point at its start' }, { s: 0, r: 2.4, fill: C.ink, t: 'the same point, climbing' });
+      else {
+        it.push({ s: 0, fill: c0, stroke: light, lw: 1, t: r.key === 'gmm' ? 'point, its clusters’ colors mixed' : 'point, colored by cluster' });
+        if (r.key === 'kmeans' || r.key === 'gmm') it.push({ s: 'cen', fill: c0, stroke: C.ink, lw: 2, t: r.key === 'gmm' ? 'mean of a Gaussian' : 'cluster center' });
+        if (r.key === 'meanshift') it.push({ s: 'ring', r: 6, fill: C.surface, stroke: c0, lw: 3, t: 'density peak and its points' });
+      }
+      if (r && st.view === 'two' && !editing && cmp) it.push({ s: 'ring', stroke: C.ink, lw: 1.6, t: 'the methods disagree' });
+      if (st.show.truth && hasTruth()) it.push({ s: 2, fill: PG.rgba(C.ink2, 0.6), t: 'shape: the true group' });
+      PG.key(o.c).set(it);
+    }
     function drawPlane(o) {
       if (!o.c.visible()) return;
+      drawKey(o);
       const C = PG.col(), { f, v } = plv(o.c), ctx = f.ctx, r = R[o.slot], slot = o.slot;
       ctx.fillStyle = C.surface; ctx.fillRect(0, 0, v.w, v.h);
       if (!r) return;

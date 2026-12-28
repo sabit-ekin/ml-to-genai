@@ -31,7 +31,7 @@
     s.textContent = '.pg-stage.ev-stage{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1.2fr) minmax(0,1fr)}'
       + '.pg-stage.ev-mix{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto;align-content:start}'
       + '.pg-stage.ev-mix>.pg-cv{height:17.5em}.pg-stage.ev-mix.ev-g>.pg-cv{height:21em}'
-      + '.pg-stage .ev-wide,.pg-stage>.pg-dpanel{grid-column:1/-1}.pg-stage.ev-mix>.pg-dpanel{order:-1}'
+      + '.pg-stage .ev-wide,.pg-stage.ev-mix>.pg-dpanel{grid-column:1/-1}.pg-stage.ev-mix>.pg-dpanel{order:-1}'
       + '.ev-sw{position:absolute;right:.4em;top:.3em;margin:0}.ev-sw .pg-seg{margin:0;flex-wrap:nowrap}.ev-sw .pg-seg button{font-size:.78em;padding:.28em .55em}'
       + '.ev-bar{display:flex;gap:.4em;align-items:center;flex-wrap:wrap;margin:.1em 0 .4em;font-size:.92em;color:var(--ink-2)}'
       + '.ev-src{font-size:.86em;line-height:1.4;padding:.5em .6em;border:1px solid var(--line);border-radius:8px;background:var(--sunk);display:flex;flex-direction:column;gap:.3em}.ev-src[hidden]{display:none}'
@@ -664,6 +664,7 @@
     const NX = 48, NY = 37, off = document.createElement('canvas');
     function drawNet(m) {
       if (!DC) return;
+      { const C0 = PG.col(); PG.key(cv['s' + m]).set([0, 1].map(k => ({ s: k, fill: k ? C0.teal : C0.orange, stroke: C0.surface, lw: 1.2, t: `training point, class ${k}` }))); }
       const { c, ctx, w, h, C } = start('s' + m, [0, 0, 0, 0]), R = net(m), top = 28, bx = A.BOX, X = x => w * (x - bx.x0) / (bx.x1 - bx.x0), Y = y => top + (h - top) * (bx.y1 - y) / (bx.y1 - bx.y0), sel = insp.active();
       const P = surf[m] || (surf[m] = A.surface(R.net, NX, NY)), c0 = PG.rgb(C.orange), c1 = PG.rgb(C.teal), bg = PG.rgb(C.surface);
       off.width = NX; off.height = NY; const oc = off.getContext('2d'), im = oc.createImageData(NX, NY);
