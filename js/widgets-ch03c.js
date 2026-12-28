@@ -456,6 +456,15 @@ html.slides .c3c-m4 b { white-space: nowrap; font-size: .9em; }   /* keeps "31% 
     });
     const endDrag = () => { drag = null; draw(); };
     cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
+    G().keys(cv, {
+      text: 'Arrows turn the cloud in the 3D view (Shift: bigger steps).',
+      move(dx, dy, big) {
+        if (Math.abs(pos) > 1e-6 || queue.length) return;
+        const k = (big ? 24 : 6) * deg;
+        spin = 0; th -= dx * k; ph = clampPh(ph - dy * k); draw();
+      },
+      say: () => (pos ? 'The cloud turns only in the 3D view' : `Turned to ${Math.round(th / deg)} degrees, tilted to ${Math.round(ph / deg)} degrees`)
+    });
     draw();
     // a gentle turn of the 3-D view when first seen, so the depth shows
     seen = whenSeen(el, () => { if (!G().reducedMotion() && pos === 0 && !drag) { spin = 3; run(); } });

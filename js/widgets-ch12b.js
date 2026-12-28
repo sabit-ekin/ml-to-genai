@@ -195,7 +195,7 @@
     const ui = shell(el, 'lat', 'The latent space of a trained model', 'drag in the map');
     if (!DD) { el.append(mk('div', 'c12b-err', 'The digit models did not load.')); return { redraw() {}, onSlide() {}, destroy() {} }; }
     const cv = canvas('Map of a two-number latent space: 400 held-out digits are drawn as colored numerals at their codes, with a dashed circle for the prior N(0, I). A cursor marks the point you choose; next to the map, the decoder turns that point into an 8 by 8 image.');
-    cv.className = 'c12b-drag'; cv.tabIndex = 0;
+    cv.className = 'c12b-drag';
     ui.vis.append(cv);
     let model = 'ae', z, down = false, geo = null;
     const rnd = L.mulberry32(17);
@@ -228,13 +228,14 @@
     cv.addEventListener('pointermove', ev => { if (down) setFrom(ev); });
     const up = () => { down = false; };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-    cv.addEventListener('keydown', ev => {
-      const st = ext[model].half / 25, k = { ArrowLeft: [-st, 0], ArrowRight: [st, 0], ArrowUp: [0, st], ArrowDown: [0, -st] }[ev.key];
-      if (k) {
-        ev.preventDefault();
-        const e = ext[model], cl = (v, c0) => Math.min(c0 + e.half, Math.max(c0 - e.half, v));
-        z = [cl(z[0] + k[0], e.cx), cl(z[1] + k[1], e.cy)]; draw();
-      }
+    G().keys(cv, {
+      text: 'Arrows move the cursor in the map (Shift: bigger steps).',
+      at() { const e = ext[model], k = geo && geo.S / (2 * e.half); return geo && [geo.x0 + (z[0] - e.cx + e.half) * k, geo.y0 + (e.cy + e.half - z[1]) * k]; },
+      move(dx, dy, big) {
+        const e = ext[model], st = e.half / 25 * (big ? 4 : 1), cl = (v, c0) => Math.min(c0 + e.half, Math.max(c0 - e.half, v));
+        z = [cl(z[0] + dx * st, e.cx), cl(z[1] + dy * st, e.cy)]; draw();
+      },
+      say: () => `z = ${m[0].textContent}, nearest digit ${m[2].textContent}, nearest code ${m[1].textContent}`
     });
     function draw() {
       if (!cv.offsetParent && cv.width) return;

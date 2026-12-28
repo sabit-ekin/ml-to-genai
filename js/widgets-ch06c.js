@@ -96,7 +96,7 @@
     const s = K.svg(ui.vis, 620, 400, '', 17.5), cs = 25, gx = 8, gy = 100, hx = 330, ox = 500;
     s.el.style.touchAction = 'pan-y';
     const hy = j => 32 + j * 30.5, oy = k => 40 + k * 36;
-    let x = DIG[3].slice(), net = digitNet(x), sel = -1, stage = 3, paint = false;
+    let x = DIG[3].slice(), net = digitNet(x), sel = -1, stage = 3, paint = false, keys = null;
     ui.panel.append(K.mk('div', 'kit-lab', 'Load a handwritten digit'));
     const pick = K.seg(ui.panel, 'Load a handwritten digit', '0123456789'.split(''), 3, k => { x = DIG[k].slice(); update(); go(); });
     const P = K.player(el, (() => { let hold = 0; return dt => { hold += dt; const st = Math.min(3, hold / 0.9); if (st !== stage) { stage = st; draw(); } if (st >= 3) { hold = 0; return false; } }; })());
@@ -131,7 +131,7 @@
       o += `<text x="${hx}" y="395" text-anchor="middle" class="sm">12 hidden (ReLU)</text><text x="${ox + 40}" y="${oy(9) + 32}" text-anchor="middle" class="sm">10 outputs (softmax)</text>`;
       s.set(o);
       const act = net.h.filter(a => a > 0).length, ink = x.some(v => v > 0);
-      s.label(`A digit network. ${ink ? 'It reads the drawing as ' + best + ' with probability ' + num(net.p[best]) : 'The grid is empty'}.`);
+      (keys || s).label(`A digit network. ${ink ? 'It reads the drawing as ' + best + ' with probability ' + num(net.p[best]) : 'The grid is empty'}.`);
       m.set(ink ? String(best) : '–', ink ? num(net.p[best]) : '–', act + ' of 12');
       if (sel >= 0) n.innerHTML = `<b>Hidden neuron ${sel + 1}</b>, activation ${num(net.h[sel])}. Blue pixels push it up, orange ones push it down. Nobody chose this pattern: training did. Click it again to let go.`;
       else if (stage < 1) n.innerHTML = '<b>Layer 1.</b> Each hidden neuron takes a weighted sum of all 64 pixels, adds its bias and applies ReLU.';
@@ -141,7 +141,8 @@
       else { const o2 = net.p.map((p, k) => [p, k]).sort((a, b) => b[0] - a[0]); n.innerHTML = `It says <b>${best}</b>; second choice ${o2[1][1]} (${num(o2[1][0])}). That took 888 multiplications. Click a hidden neuron to see the pattern it looks for, or draw something that is not a digit: it still has to answer.`; }
     }
     const cell = e => { const q = s.at(e), c = Math.floor((q[0] - gx) / cs), r = Math.floor((q[1] - gy) / cs); return c >= 0 && c < 8 && r >= 0 && r < 8 ? [r, c] : null; };
-    const dab = e => { const q = cell(e); if (!q) return; const [r, c] = q; x[r * 8 + c] = 1; [[0, 1], [0, -1], [1, 0], [-1, 0]].forEach(([a, b]) => { const R = r + a, C = c + b; if (R >= 0 && R < 8 && C >= 0 && C < 8) x[R * 8 + C] = Math.max(x[R * 8 + C], 0.3); }); pick.set(-1); update(); };
+    const dab = e => { const q = cell(e); if (q) dabAt(q); };
+    const dabAt = q => { const [r, c] = q; x[r * 8 + c] = 1; [[0, 1], [0, -1], [1, 0], [-1, 0]].forEach(([a, b]) => { const R = r + a, C = c + b; if (R >= 0 && R < 8 && C >= 0 && C < 8) x[R * 8 + C] = Math.max(x[R * 8 + C], 0.3); }); pick.set(-1); update(); };
     s.el.addEventListener('pointerdown', e => {
       const h = e.target.closest('[data-h]'); if (h) { sel = sel === +h.dataset.h ? -1 : +h.dataset.h; draw(); return; }
       if (!cell(e)) return; e.preventDefault(); P.stop(); stage = 3; sel = -1; paint = true; try { s.el.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ } dab(e);
@@ -149,6 +150,17 @@
     s.el.addEventListener('pointermove', e => { if (paint) dab(e); });
     ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => s.el.addEventListener(t, () => { paint = false; }));
     s.el.addEventListener('touchstart', e => { const t = e.touches[0]; if (t && cell(t)) e.preventDefault(); }, { passive: false });   // drawing must not scroll the page
+    let kc = [3, 3];           // the square the keys are on: row, column
+    keys = root.GD.keys(s.el, {
+      text: 'Arrow keys move over the 8 × 8 grid, Enter draws there.',
+      at() {
+        const M = s.el.getScreenCTM(), b = s.el.getBoundingClientRect(), k = M.a;
+        return [M.e - b.left + k * (gx + (kc[1] + 0.5) * cs - 0.5), M.f - b.top + k * (gy + (kc[0] + 0.5) * cs - 0.5), k * cs / 2 + 2];
+      },
+      move(dx, dy, big) { const k = big ? 4 : 1; kc = [Math.max(0, Math.min(7, kc[0] - dy * k)), Math.max(0, Math.min(7, kc[1] + dx * k))]; },
+      act() { P.stop(); stage = 3; sel = -1; dabAt(kc); },
+      say() { const best = net.p.indexOf(Math.max(...net.p)); return `Row ${kc[0] + 1}, column ${kc[1] + 1}, ${x[kc[0] * 8 + kc[1]] > 0.5 ? 'drawn' : 'empty'}. ${x.some(v => v > 0) ? 'It reads ' + best : 'The grid is empty'}`; }
+    });
     K.seg(ui.panel, 'Show the weights of one hidden neuron', ['Drawing'].concat(Array.from({ length: 12 }, (_, j) => String(j + 1))), 0, i => { sel = i - 1; draw(); }).box.style.fontSize = '.8em';
     draw();
     const io = K.whenSeen(el, go);

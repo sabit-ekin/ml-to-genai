@@ -1228,6 +1228,22 @@ html.slides .c5b-tbl { font-size: 1em; }
       data.X.forEach((p, i) => { const dx = map.X(p[0]) - px, dy = map.Y(p[1]) - py, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = i; } });
       if (best >= 0) { sel = best; update(); }
     });
+    window.GD.keys(cv, {
+      text: 'Arrows pick the nearest point that way, N picks the point with the next lower score.',
+      move(dx, dy) {
+        if (!map) return;
+        const p = data.X[sel]; let best = -1, bd = Infinity;
+        data.X.forEach((q, i) => {
+          const a = (q[0] - p[0]) * dx + (q[1] - p[1]) * dy, s = Math.abs((q[0] - p[0]) * dy - (q[1] - p[1]) * dx);   // along and across the arrow
+          if (i !== sel && a > 1e-9 && s <= 2 * a && a + 2 * s < bd) { bd = a + 2 * s; best = i; }
+        });
+        if (best >= 0) { sel = best; update(); }
+      },
+      next(d) {
+        const order = scores.map((_, i) => i).sort((i, j) => scores[j] - scores[i]);
+        sel = order[(order.indexOf(sel) + d + order.length) % order.length]; update();
+      }
+    });
     mSel.value = method;
     loadData(); setMethod(); score();
     const ro = onWidth(el, draw);
