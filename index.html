@@ -1007,9 +1007,10 @@ html:not(.slides) .spill.fold.tools:is(.dock-l, .dock-r) .psep { display: none; 
 .spill .pmenu.pstyle [data-l] { width: 70px; }
 .spill .pstyle [data-l] svg { width: 48px; height: 10px; stroke: var(--c); stroke-width: 3; }
 @media (max-height: 500px) { .spill .pstyle > span { display: none; } }   /* a phone held sideways: no room for the labels */
-.spill .pstyle > .kinds { display: grid; grid-template-columns: repeat(5, 40px); }
+.spill .pstyle > .kinds { display: grid; grid-template-columns: repeat(6, 40px); }
 .spill .pstyle [data-s] svg { width: 24px; height: 24px; }
-.spill .pmenu.pstyle [data-e] { width: auto; padding: 0 12px; font: 600 13px var(--ui); white-space: nowrap; }
+.spill .pmenu.pstyle [data-e], .spill .pmenu.pstyle [data-r] { width: auto; padding: 0 12px; font: 600 13px var(--ui); white-space: nowrap; }
+.spill .pmenu.pstyle [data-r] { display: flex; align-items: center; gap: 8px; justify-self: start; align-self: flex-start; } .spill .pstyle [data-r] svg { width: 24px; height: 24px; }
 .spill .pstyle.er [data-w] i { border-radius: 50%; background: none; border: 1.6px solid currentColor; }
 .spill .pmenu.pstyle.er [data-w] { width: 56px; height: 56px; }
 .spill .pstyle.hl [data-w] i { border-radius: 3px; opacity: .7; }
@@ -1176,7 +1177,21 @@ html[data-ink-tool="laser"] .ink-layer { cursor: none; }
 .selbar [data-w][data-f="hl"] i { border-radius: 3px; opacity: .7; }
 .selbar .sb-style [data-l] { width: 70px; }
 .selbar [data-l] svg { width: 48px; height: 10px; fill: none; stroke: var(--c); stroke-width: 3; stroke-linecap: round; }
-@media print { .sel-layer, .selbar, .snip, .snip-card { display: none !important; } }
+@media print { .sel-layer, .selbar, .snip, .snip-card, .ruler { display: none !important; } }
+/* the ruler for the pen (js/ruler.js): with a tool in use, the strip along each long edge lets the pen through */
+.ruler { position: fixed; left: 0; top: 0; z-index: 26; box-sizing: border-box; pointer-events: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; border-radius: 5px; color: var(--ink); background: color-mix(in srgb, var(--surface) 78%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 45%, transparent), 0 5px 18px rgba(0,0,0,.2); }
+.ruler:focus { outline: none; } .ruler:focus-visible { outline: 2px solid var(--maroon-ink); outline-offset: 3px; }
+.ruler svg { display: block; width: 100%; height: 100%; }
+.ruler > svg path { fill: none; stroke: currentColor; stroke-width: 1; opacity: .7; }
+.ruler > svg text { font: 600 11px var(--ui); fill: currentColor; text-anchor: middle; opacity: .8; }
+.ruler .rl-grab { position: absolute; inset: 0; pointer-events: auto; cursor: grab; touch-action: none; }
+html.inking .ruler .rl-grab { inset: 12px 0; }
+.ruler.moving .rl-grab, .ruler.moving .rl-t { cursor: grabbing; }
+.ruler button { position: absolute; top: 50%; left: 50%; width: 36px; height: 36px; margin: -18px; padding: 8px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: inherit; cursor: pointer; pointer-events: auto; touch-action: none; }
+.ruler button svg { fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.ruler button:hover { background: var(--sunk); }
+.ruler .rl-x { transform: translateX(calc(-1 * var(--rl-off))); } .ruler .rl-t { transform: translateX(var(--rl-off)); cursor: grab; }
+.ruler .rl-a { position: absolute; left: 50%; top: 50%; padding: 2px 9px; border-radius: 99px; background: var(--surface); font: 700 14px/1.4 var(--ui); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
 /* copying part of the page as a picture (js/snip.js): the page darkens, the box stays clear; then a card says it is done */
 .snip { position: fixed; inset: 0; z-index: 70; cursor: crosshair; touch-action: none; -webkit-user-select: none; user-select: none; background: rgba(20,12,12,.34); overflow: hidden; }
 .snip.drawing { background: none; }
@@ -1319,6 +1334,19 @@ html.is-dark .appbar .theme-btn .i-sun, html.is-dark .spill .ptheme .i-sun { dis
 .teach-path ol { list-style: none; margin: 0; padding: 0 1.1em .8em; } .teach-path li { padding: .15em 0; }
 .guide h2 { color: var(--maroon-ink); font: 600 22px var(--head); text-transform: uppercase; margin: 32px 0 8px; }
 .guide p, .guide li { font: 400 16.5px/1.6 var(--read); max-width: 46rem; }
+/* the list of keyboard shortcuts: on the Teaching page, and in the box that ? opens (.keybox, made in app.js) */
+.kb-list { max-width: 58rem; columns: 2 20rem; column-gap: 40px; }
+.kb-list section { break-inside: avoid; padding-bottom: 18px; } .kb-list section[hidden] { display: none; }
+.kb-list h3 { margin: 0; padding: 0 0 5px; border-bottom: 1.5px solid var(--maroon-ink); color: var(--maroon-ink); font: 700 16px/1.4 var(--ui); }
+.kb-list dl { margin: 0; } .kb-list dl div { display: grid; grid-template-columns: 8.6em minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.kb-list dt, .kb-list dd, .keybox .kb-say, .kb-list section p { margin: 0; font: 400 15px/1.5 var(--ui); } .kb-list section p { padding-top: 6px; color: var(--ink-2); }
+.kb-list dt { color: var(--ink-2); }
+#keyList kbd, .keybox kbd { display: inline-block; min-width: 1.9em; padding: .1em .45em; border: 1px solid var(--ink-2); border-radius: 5px; font: 600 13px/1.45 var(--ui); text-align: center; color: var(--ink); white-space: nowrap; }
+.keybox { width: min(60rem, calc(100vw - 24px)); max-width: none; max-height: calc(100dvh - 32px); padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); overflow: hidden; box-shadow: 0 20px 60px -20px rgba(0,0,0,.5); }
+.keybox[open] { display: flex; flex-direction: column; } .keybox::backdrop { background: rgba(20, 16, 16, .45); }
+.kb-h { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; border-bottom: 1px solid var(--line); } .kb-h h2 { margin: 0; font: 600 21px/1.3 var(--head); text-transform: uppercase; color: var(--maroon-ink); }
+.kb-h .btn { font-size: 15px; }
+.kb-b { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 14px 20px 6px; } .kb-b .kb-list { max-width: none; } .keybox .kb-say { padding-bottom: 16px; }
 .guide pre { background: var(--sunk); border-radius: 8px; padding: 14px; overflow-x: auto; font: 13px/1.55 var(--mono); }
 .guide code { font-family: var(--mono); font-size: .9em; }
 /* Resources page (classes .rs-*; colors come from the figure palette through --pc/--ps on each group, chip and badge) */
@@ -2500,12 +2528,75 @@ html:not(.slides) .lecbar .seg { display: none; }
       <li>In the presenter view, drag the bars between the parts to resize the slide, the next slide and the notes, or pick <b>Big slide</b>, <b>Even</b> or <b>Big notes</b>. <b>A−</b> and <b>A+</b> change the text size of the notes. The browser remembers all of it. Two things stay in the window where you do them: dragging inside a drawing or a simulation, and running Python.</li>
       <li>On an iPad or another tablet, N opens the presenter view as a page of its own. For notes that only you see, open it and the slides in two windows and put the slides on the projector. If the projector copies the whole screen, the class sees the notes too.</li>
       <li>If you have only one screen, <b>Speaker notes on the slide itself</b> in the ••• menu shows them under the slide, where the class sees them too. On a phone, N does the same.</li>
-      <li><b>P</b> is the pen, <b>H</b> the highlighter, <b>X</b> the laser and <b>E</b> the eraser. <b>A</b> adds an empty page for writing, <b>B</b> blanks the screen, <b>L</b> is a spotlight and <b>T</b> starts a 2-minute timer.</li>
-      <li>For any other time, choose <b>Timer for any time</b> in the ••• menu, or <b>Tools</b> in the top bar, and type the minutes and seconds. The timer shows the time left and the total. Drag it to move it and drag a corner to resize it; the browser remembers both.</li>
-      <li>The button with the stairs shows a slide step by step. It is off until you turn it on.</li>
+      <li><b>P</b> is the pen, <b>H</b> the highlighter, <b>X</b> the laser and <b>E</b> the eraser. <b>A</b> adds an empty page for writing, <b>B</b> blanks the screen, <b>L</b> is a spotlight and <b>T</b> starts a 2-minute timer. All the keys are in the list below, and <b>?</b> shows that list on any page.</li>
+      <li>For any other time, press <b>Shift+T</b>, or choose <b>Timer for any time</b> in the ••• menu, and type the minutes and seconds. The timer shows the time left and the total. Drag it to move it and drag a corner to resize it; the browser remembers both.</li>
+      <li>The button with the stairs, or <b>I</b>, shows a slide step by step. It is off until you turn it on.</li>
+      <li>On a slide with a worked example, <b>K</b> shows the solution and hides it again.</li>
       <li>Polls count your clicks, and votes from voting windows opened on the same computer. Phones cannot vote yet, so ask for a show of hands and click the bars.</li>
       <li>To send students to one slide or subsection, use <b>Share a link</b> in the ••• menu.</li>
     </ul>
+
+    <h2>Keyboard shortcuts</h2>
+    <!-- the box that ? opens on every page shows this same list (keyList in js/app.js) -->
+    <div id="keyList">
+      <p class="kb-say">Press <kbd>?</kbd> on any page to see this list. All the slide keys also work in the presenter view. To turn the letter and sign keys off in your browser, choose <b>Letter shortcuts</b> in the ••• menu of the toolbar.</p>
+      <div class="kb-list">
+        <section><h3>On every page</h3><dl>
+          <div><dt><kbd>?</kbd></dt><dd>This list</dd></div>
+          <div><dt><kbd>/</kbd></dt><dd>Search</dd></div>
+          <div><dt><kbd>R</kbd></dt><dd>Copy part of the page as a picture</dd></div>
+          <div><dt><kbd>Esc</kbd></dt><dd>Close what is open, or put the tool away</dd></div>
+        </dl></section>
+        <section><h3>Notes and slides</h3><dl>
+          <div><dt><kbd>V</kbd></dt><dd>Switch between the notes and the slides</dd></div>
+          <div><dt><kbd>M</kbd></dt><dd>Contents</dd></div>
+          <div><dt><kbd>J</kbd></dt><dd>Jump to a slide or subsection: type its number, then Enter</dd></div>
+          <div><dt><kbd>Shift</kbd> <kbd>→</kbd> <kbd>←</kbd></dt><dd>Next or previous section</dd></div>
+          <div><dt><kbd>K</kbd></dt><dd>Show or hide the solution of a worked example</dd></div>
+          <div><dt><kbd>Q</kbd></dt><dd>Ask a question or comment</dd></div>
+          <div><dt><kbd>F</kbd></dt><dd>Full screen</dd></div>
+          <div><dt><kbd>D</kbd></dt><dd>Light or dark</dd></div>
+        </dl></section>
+        <section><h3>Slides</h3><dl>
+          <div><dt><kbd>→</kbd> <kbd>Space</kbd></dt><dd>Next slide or step (also Page Down)</dd></div>
+          <div><dt><kbd>←</kbd></dt><dd>Back (also Page Up)</dd></div>
+          <div><dt><kbd>Home</kbd> <kbd>End</kbd></dt><dd>First or last slide</dd></div>
+          <div><dt><kbd>O</kbd></dt><dd>All slides</dd></div>
+          <div><dt><kbd>N</kbd></dt><dd>Presenter view with the speaker notes</dd></div>
+          <div><dt><kbd>I</kbd></dt><dd>Step by step, on or off</dd></div>
+          <div><dt><kbd>A</kbd></dt><dd>Add a blank page</dd></div>
+          <div><dt><kbd>B</kbd> <kbd>W</kbd></dt><dd>Black or white screen</dd></div>
+          <div><dt><kbd>L</kbd></dt><dd>Spotlight</dd></div>
+          <div><dt><kbd>T</kbd></dt><dd>2-minute timer, or stop the timer</dd></div>
+          <div><dt><kbd>Shift</kbd> <kbd>T</kbd></dt><dd>Timer for any time</dd></div>
+        </dl></section>
+        <section><h3>Pen and marks</h3><dl>
+          <div><dt><kbd>P</kbd></dt><dd>Pen</dd></div>
+          <div><dt><kbd>G</kbd></dt><dd>Pencil</dd></div>
+          <div><dt><kbd>H</kbd></dt><dd>Highlighter</dd></div>
+          <div><dt><kbd>U</kbd></dt><dd>Shapes</dd></div>
+          <div><dt><kbd>Shift</kbd> <kbd>R</kbd></dt><dd>Ruler: draw along its edge for a straight line</dd></div>
+          <div><dt><kbd>X</kbd></dt><dd>Laser pointer</dd></div>
+          <div><dt><kbd>E</kbd></dt><dd>Eraser</dd></div>
+          <div><dt><kbd>1</kbd> to <kbd>7</kbd></dt><dd>Color of the tool in use, in the order of its color panel</dd></div>
+          <div><dt><kbd>+</kbd> <kbd>−</kbd></dt><dd>Thicker or thinner line, larger or smaller eraser</dd></div>
+          <div><dt><kbd>Z</kbd> <kbd>Y</kbd></dt><dd>Undo, redo</dd></div>
+          <div><dt><kbd>C</kbd></dt><dd>Clear the marks on this slide, or in this section of the notes (press twice)</dd></div>
+        </dl></section>
+        <section><h3>Marks you have selected</h3><dl>
+          <div><dt><kbd>S</kbd></dt><dd>Select tool: drag around marks to pick them</dd></div>
+          <div><dt><kbd>Ctrl</kbd> <kbd>A</kbd></dt><dd>Select all</dd></div>
+          <div><dt><kbd>Ctrl</kbd> <kbd>C</kbd> <kbd>X</kbd> <kbd>V</kbd></dt><dd>Copy, cut, paste</dd></div>
+          <div><dt><kbd>Ctrl</kbd> <kbd>D</kbd></dt><dd>Duplicate</dd></div>
+          <div><dt><kbd>Delete</kbd></dt><dd>Delete</dd></div>
+        </dl><p>On a Mac, use <kbd>⌘</kbd> for <kbd>Ctrl</kbd>.</p></section>
+        <section class="pyonly"><h3>Python cells</h3><dl>
+          <div><dt><kbd>Ctrl</kbd> <kbd>Enter</kbd></dt><dd>Run the cell (<kbd>⌘</kbd> <kbd>Enter</kbd> on a Mac)</dd></div>
+          <div><dt><kbd>Tab</kbd></dt><dd>Indent; with <kbd>Shift</kbd>, the other way</dd></div>
+          <div><dt><kbd>Esc</kbd></dt><dd>Leave the editor, so the keys above work again</dd></div>
+        </dl></section>
+      </div>
+    </div>
 
     <h2>Practice and answers</h2>
     <p>Every section has ten practice questions after its take-aways, and each part of the course has a page of mixed review. Students see the answer and the reason after they try. That makes the questions good for study, and unsuitable for a grade.</p>
@@ -2596,14 +2687,14 @@ ready: [ ..., '4.11' ]</pre>
 <div class="spill dock-b" id="sPill" role="toolbar" aria-label="Page and pen controls" hidden>
   <span class="pgrip" id="pGrip" title="Drag to move the toolbar to another edge" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="6" r="1.3"/><circle cx="15" cy="6" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="18" r="1.3"/><circle cx="15" cy="18" r="1.3"/></svg></span>  <button data-p="prev" aria-label="Previous slide" title="Previous (←)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span class="pn" id="pNum" role="button" tabindex="0" title="Type a slide number to jump to it">1 / 1</span><button data-p="next" aria-label="Next slide" title="Next (→)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
   <span class="psep"></span>
-  <div class="pseg" role="group" aria-label="View"><button data-p="notesview" aria-label="Notes" aria-pressed="true" title="Notes: the full text"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg><span>Notes</span></button><button data-p="slidesview" aria-label="Slides" aria-pressed="false" title="Slides: one idea per screen"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8 20h8"/></svg><span>Slides</span></button></div>
+  <div class="pseg" role="group" aria-label="View"><button data-p="notesview" aria-label="Notes" aria-pressed="true" title="Notes: the full text (V)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg><span>Notes</span></button><button data-p="slidesview" aria-label="Slides" aria-pressed="false" title="Slides: one idea per screen (V)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8 20h8"/></svg><span>Slides</span></button></div>
   <button data-p="toc" aria-label="Contents" title="Contents (M)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><button data-p="over" class="sonly" aria-label="All slides" title="All slides (O)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg></button><button data-p="notes" class="sonly" aria-label="Presenter view: this slide, the next one and your notes" title="Presenter view: this slide, the next one and your notes (N)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg></button><button data-p="steps" class="sonly" aria-label="Reveal step by step" aria-pressed="false" title="Reveal step by step: off"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19h5v-5h5V9h5V4h3"/></svg></button>
   <span class="psep"></span>
   <button data-p="wb" class="sonly" aria-label="Add a blank page to draw on" title="Add a blank page to draw on (A)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M12 10v6M9 13h6"/></svg></button><button data-p="wbdel" class="pwbdel sonly" aria-label="Delete this blank page" title="Delete this blank page" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M9 13h6"/></svg></button><button data-p="pen" aria-label="Pen" aria-pressed="false" title="Pen (P)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21l2.2-10.4L12.5 7l4.5 4.5-3.6 7.3z"/><path d="M12.5 7l3-3 4.5 4.5-3 3"/><path d="M3 21l6-6"/><circle cx="10" cy="14" r="1.2"/></svg></button><button data-p="pencil" aria-label="Pencil" aria-pressed="false" title="Pencil (G)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3.2a2.2 2.2 0 013.1 0l.7.7a2.2 2.2 0 010 3.1L8.2 19.6 3 21l1.4-5.2z"/><path d="M14.2 6l3.8 3.8"/><path d="M4.4 15.8l3.8 3.8"/></svg></button><span class="pinks"><button data-p="penst" class="pst" aria-label="Pen color and thickness" aria-haspopup="true" aria-expanded="false" title="Pen color and thickness"><i></i></button><button data-p="hl" aria-label="Highlighter" aria-pressed="false" title="Highlighter (H)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l-6 6v3h3l6-6"/><path d="M22 6l-4-4-9 9 4 4z"/></svg></button><button data-p="hlst" class="pst" aria-label="Highlighter color and thickness" aria-haspopup="true" aria-expanded="false" title="Highlighter color and thickness"><i></i></button><button data-p="shape" aria-label="Shapes" aria-pressed="false" aria-haspopup="true" aria-expanded="false" title="Shapes: arrow, rectangle, circle, triangle… (U)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3H13V13H3zM16.500 9.600A6 6 0 119.600 16.500"/></svg></button><button data-p="er" aria-label="Eraser" aria-pressed="false" title="Eraser (E)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 20H8l-5-5 10-10 8 8-5 5"/><path d="M6 12l6 6"/></svg></button><button data-p="sel" aria-label="Select marks" aria-pressed="false" title="Select marks: move, copy, cut, delete, style (S)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 16.200C5 15.200 3 12.900 3 10.200 3 6.500 7 4 12 4s9 2.500 9 6.200c0 1-.3 1.900-.8 2.700" stroke-dasharray="3.200 3.400"/><path d="M12 11.500l8 3.400-3.500 1.400-1.500 3.500z" fill="currentColor"/></svg></button><button data-p="snip" aria-label="Copy part of the page as a picture" aria-pressed="false" title="Copy part of the page as a picture (R)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3.500L9 5.500h6L16.500 8H20a1 1 0 011 1v9.500a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1z"/><circle cx="12" cy="13.500" r="3.500"/></svg></button><button data-p="laser" aria-label="Laser pointer" aria-pressed="false" title="Laser pointer (X). Hold for red or green"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 19.5l5-5" stroke-width="5.5"/><path d="M13.2 10.8l2.6-2.6"/><circle cx="19" cy="5" r="3" style="fill:var(--c,#ff2020)" stroke="none"/></svg></button><button data-p="undo" aria-label="Undo" title="Undo (Z)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-3"/></svg></button><button data-p="redo" aria-label="Redo" title="Redo (Y)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 000 10h3"/></svg></button><button data-p="clr" aria-label="Clear ink on this slide" title="Clear ink (C)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/></svg></button></span>
   <span class="psep"></span>
   <button data-p="bar" class="sonly" aria-label="Show the top bar" title="Show the top bar (section menu, Notes, Share, Print)" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/><path d="M9 14l3 2.5 3-2.5"/></svg></button><button data-p="ask" aria-label="Ask or comment on this slide" title="Ask or comment on this slide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z"/></svg></button><button data-p="theme" class="ptheme" aria-label="Switch to dark theme" title="Switch to dark theme (D)"><svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg></button><button data-p="full" aria-label="Full screen" title="Full screen (F)"><svg class="fs-in" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><svg class="fs-out" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button><button data-p="more" aria-label="More" aria-expanded="false" title="More"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
   <div class="pmenu pstyle" id="pStyle" role="group" hidden></div>
-  <div class="pmenu" id="pMenu" hidden><button data-m="top" class="nonly">Back to the top</button><button data-m="wbdel" class="sonly" hidden>Delete this blank page</button><button data-m="wbdelall" class="sonly" hidden>Delete all added blank pages</button><button data-m="spk" class="sonly">Speaker notes on the slide itself</button><button data-m="blank" class="sonly">Blank screen (B)</button><button data-m="white" class="sonly">White screen (W)</button><button data-m="spot" class="sonly">Spotlight (L)</button><button data-m="timer" class="sonly">2-minute timer (T)</button><button data-m="anytime" class="sonly">Timer for any time…</button><button data-m="shape">Draw a shape…</button><button data-m="finger" hidden>Draw with finger: on</button><button data-m="snip">Copy part of the page…</button><button data-m="paste">Paste what you copied</button><button data-m="inksec" hidden>Delete this section’s marks (notes + slides)</button><button data-m="inkall" hidden>Delete all marks in the whole course</button><button data-m="share">Share a link…</button><button data-m="print">Print or save…</button><button data-m="cite">Copy citation</button><button data-m="keys" title="Turn the one-letter shortcuts (P, H, D, R and others) on or off in this browser">Letter shortcuts: on</button><button data-m="tour">New here? Take the tour</button><div class="pdock" role="group" aria-label="Toolbar position"><span>Toolbar</span><button data-d="b" aria-label="Toolbar at the bottom">Bottom</button><button data-d="t" aria-label="Toolbar at the top">Top</button><button data-d="l" aria-label="Toolbar on the left">Left</button><button data-d="r" aria-label="Toolbar on the right">Right</button></div></div>
+  <div class="pmenu" id="pMenu" hidden><button data-m="top" class="nonly">Back to the top</button><button data-m="wbdel" class="sonly" hidden>Delete this blank page</button><button data-m="wbdelall" class="sonly" hidden>Delete all added blank pages</button><button data-m="spk" class="sonly">Speaker notes on the slide itself</button><button data-m="blank" class="sonly">Blank screen (B)</button><button data-m="white" class="sonly">White screen (W)</button><button data-m="spot" class="sonly">Spotlight (L)</button><button data-m="timer" class="sonly">2-minute timer (T)</button><button data-m="anytime" class="sonly">Timer for any time… (Shift+T)</button><button data-m="shape">Draw a shape…</button><button data-m="ruler">Ruler (Shift+R)</button><button data-m="finger" hidden>Draw with finger: on</button><button data-m="snip">Copy part of the page…</button><button data-m="paste">Paste what you copied</button><button data-m="inksec" hidden>Delete this section’s marks (notes + slides)</button><button data-m="inkall" hidden>Delete all marks in the whole course</button><button data-m="share">Share a link…</button><button data-m="print">Print or save…</button><button data-m="cite">Copy citation</button><button data-m="keylist">Keyboard shortcuts (?)</button><button data-m="keys" title="Turn the one-letter shortcuts (P, H, D, R and others) on or off in this browser">Letter shortcuts: on</button><button data-m="tour">New here? Take the tour</button><div class="pdock" role="group" aria-label="Toolbar position"><span>Toolbar</span><button data-d="b" aria-label="Toolbar at the bottom">Bottom</button><button data-d="t" aria-label="Toolbar at the top">Top</button><button data-d="l" aria-label="Toolbar on the left">Left</button><button data-d="r" aria-label="Toolbar on the right">Right</button></div></div>
 </div>
 
 <div class="search" id="search" hidden><div class="search-box" role="dialog" aria-modal="true" aria-label="Search"><input id="searchIn" type="search" placeholder="Search sections, terms, labs, code…" aria-label="Search" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="searchRes" aria-autocomplete="list"><div class="search-res" id="searchRes" role="listbox" aria-label="Results"></div><span class="sr-only" id="searchSay" role="status"></span></div></div>

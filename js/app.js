@@ -240,7 +240,7 @@
       spot.hidden = blank.hidden = true; overview(false);   // they belong to the slides; the keys that close them work only there
     }
     view = root.dataset.view = v;   // on <html> for design.js: the paper lines can be off in the notes or the Playgrounds only
-    if (v !== 'lecture') { slides = false; root.classList.remove('slides'); iosFs(); if (Ink.tool) Ink.setTool(null); }   // the pen's buttons are only in the sections
+    if (v !== 'lecture') { slides = false; root.classList.remove('slides'); iosFs(); if (Ink.tool) Ink.setTool(null); if (window.Ruler) Ruler.show(false); }   // the pen's buttons are only in the sections
     VIEWS.forEach(x => { const el = $('v-' + x); if (el) el.hidden = x !== v; });
     document.querySelectorAll('[data-nav]').forEach(a => { a.toggleAttribute('aria-current', a.dataset.nav === v); if (a.dataset.nav === v) a.setAttribute('aria-current', 'page'); });
     $('sPill').hidden = $('hView').hidden = v !== 'lecture';
@@ -2747,7 +2747,8 @@
     shape: {   // one button for all the shapes (instructor, Dec 2026); InkShapes.make knows the kinds
       name: 'Shape', note: 'Drag on the page to draw it',
       kinds: [['line', 'Line', 'M4 19L20 5'], ['arrow', 'Arrow', 'M4 19L20 5M12.500 5H20V12.500'], ['curve', 'Curved arrow', 'M4 18C5 8 12 5 19 9M12.500 11.500L19.500 9.300 16.300 3'], ['triangle', 'Triangle', 'M12 4.500L21 19.500H3z'], ['right', 'Right triangle', 'M4.500 4.500V19.500H20z'],
-        ['rect', 'Rectangle', 'M2.500 6.500H21.500V17.500H2.500z'], ['square', 'Square', 'M5 5H19V19H5z'], ['ellipse', 'Ellipse', 'M2.500 12a9.500 6 0 1019 0a9.500 6 0 10-19 0z'], ['circle', 'Circle', 'M4 12a8 8 0 1016 0a8 8 0 10-16 0z'], ['diamond', 'Diamond', 'M12 3L21 12 12 21 3 12z']],
+        ['rect', 'Rectangle', 'M2.500 6.500H21.500V17.500H2.500z'], ['square', 'Square', 'M5 5H19V19H5z'], ['ellipse', 'Ellipse', 'M2.500 12a9.500 6 0 1019 0a9.500 6 0 10-19 0z'], ['circle', 'Circle', 'M4 12a8 8 0 1016 0a8 8 0 10-16 0z'], ['diamond', 'Diamond', 'M12 3L21 12 12 21 3 12z'],
+        ['star', 'Star', 'M12 2.900L14.250 9.810 21.510 9.810 15.630 14.080 17.880 20.990 12 16.720 6.120 20.990 8.370 14.080 2.490 9.810 9.750 9.810z']],
       colors: [['--ink-maroon', 'Maroon'], ['--ink-black', 'Black'], ['--ink-red', 'Red'], ['--ink-blue', 'Blue'], ['--ink-green', 'Green'], ['--ink-purple', 'Purple'], ['--ink-magenta', 'Magenta']],
       widths: [[1.5, 'Extra fine'], [2.5, 'Fine'], [4, 'Medium'], [6, 'Thick'], [9, 'Extra thick']],
       dashes: [['', 'Solid', ''], ['dash', 'Dashed', '7 6'], ['dot', 'Dotted', '.01 5.6']]
@@ -2901,10 +2902,12 @@
       + `<span>${o.kinds ? 'Color' : o.name + ' color'}</span><div>${o.colors.map(([c, n]) => `<button data-k="${c}" aria-label="${n}" title="${n}" style="--c:var(${c})"><i></i></button>`).join('')}</div>`
       + (o.widths ? `<span>Thickness</span><div>${o.widths.map(([w, n]) => `<button data-w="${w}" aria-label="${n}" title="${n}"><i style="height:${k === 'hl' ? Math.round(w * 0.55) : w}px"></i></button>`).join('')}</div>` : '')
       + (o.dashes ? `<span>Line</span><div>${o.dashes.map(([d, n, a]) => `<button data-l="${d}" aria-label="${n}" title="${n}"><svg viewBox="0 0 48 10" aria-hidden="true"><path d="M4 5H44" stroke-dasharray="${a}"/></svg></button>`).join('')}</div>` : '')
+      + (o.widths ? `<button data-r="1" title="A ruler to draw straight lines along (Shift+R)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8H22V16.500H2zM6 8V11M10 8V12.500M14 8V11M18 8V12.500"/></svg>Ruler</button>` : '')
       + (o.note ? `<span>${o.note}</span>` : '');
     pstyle.querySelectorAll('button').forEach(b => (b.onclick = e => {
       e.stopPropagation();
       use();
+      if (b.dataset.r) { ruler(); return; }
       Ink.setStyle(k, b.dataset.s ? { kind: b.dataset.s } : b.dataset.k ? { color: b.dataset.k } : b.dataset.w ? { width: +b.dataset.w } : b.dataset.e ? { mode: b.dataset.e } : { dash: b.dataset.l }); markStyle();
     }));
     markStyle(); syncPill();
@@ -2918,7 +2921,7 @@
   function markStyle() {
     const v = Ink.style(pstyle.dataset.for);
     if (v.color) pstyle.style.setProperty('--c', `var(${v.color})`);
-    pstyle.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.s ? b.dataset.s === v.kind : b.dataset.k ? b.dataset.k === v.color : b.dataset.w ? +b.dataset.w === v.width : b.dataset.e ? b.dataset.e === v.mode : b.dataset.l === (v.dash || ''))));
+    pstyle.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.r ? rulerOn() : b.dataset.s ? b.dataset.s === v.kind : b.dataset.k ? b.dataset.k === v.color : b.dataset.w ? +b.dataset.w === v.width : b.dataset.e ? b.dataset.e === v.mode : b.dataset.l === (v.dash || ''))));
   }
   function secIds() { return units.concat(...Object.values(away).map(a => (a ? a.nodes : []))).map(u => u.dataset.id); }   // the open section, with the parts that are hidden now
   function syncPill() {
@@ -2929,8 +2932,8 @@
     layoutPill();
     name(q('prev'), slides ? 'Previous slide' : 'Previous subsection', slides ? 'Previous (←)' : '');
     name(q('next'), slides ? 'Next slide' : 'Next subsection', slides ? 'Next (→)' : '');
-    name($('pNum'), $('pNum').getAttribute('aria-label') || '', slides ? 'Type a slide number to jump to it' : 'Type a subsection number to jump to it');
-    name(q('ask'), slides ? 'Ask or comment on this slide' : 'Ask or comment on this part');
+    name($('pNum'), $('pNum').getAttribute('aria-label') || '', slides ? 'Type a slide number to jump to it (J)' : 'Type a subsection number to jump to it (J)');
+    const ask = slides ? 'Ask or comment on this slide' : 'Ask or comment on this part'; name(q('ask'), ask, ask + ' (Q)');
     if (!q('clr').classList.contains('armed')) name(q('clr'), slides ? 'Clear ink on this slide' : 'Clear ink in this section', 'Clear ink (C)');
     for (const [k, b] of [[Ink.writer, q('penst')], ['hl', q('hlst')]]) {
       const v = Ink.style(k), o = INKS[k], c = o.colors.find(x => x[0] === v.color), w = o.widths.find(x => x[0] === v.width);
@@ -2945,7 +2948,7 @@
     name(q('er'), 'Eraser', t === 'eraser' ? 'Click again for the eraser’s size, or to erase whole strokes' : 'Eraser (E)');
     q('undo').disabled = !Ink.canUndo(); q('redo').disabled = !Ink.canRedo();
     if (q('bar')) q('bar').setAttribute('aria-pressed', String(document.querySelector('.lecbar').classList.contains('peek')));
-    q('steps').setAttribute('aria-pressed', String(stepReveal)); name(q('steps'), 'Reveal step by step', 'Reveal step by step: ' + (stepReveal ? 'on' : 'off'));
+    q('steps').setAttribute('aria-pressed', String(stepReveal)); name(q('steps'), 'Reveal step by step', `Reveal step by step: ${stepReveal ? 'on' : 'off'} (I)`);
     if (!slides) {
       const subs = noteSubs(), at = noteAt(), no = at ? at.dataset.no : sec ? sec.pid : '', n = $('pNum'), dot = no.lastIndexOf('.');
       q('prev').disabled = !at && !nextSec(-1); q('next').disabled = (subs.length ? at === subs[subs.length - 1] : true) && !nextSec(1);
@@ -3043,6 +3046,18 @@
     b.addEventListener('click', e => { if (held) { held = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
     b.addEventListener('contextmenu', e => { e.preventDefault(); clearTimeout(t); open(); });
   })();
+  // The ruler (js/ruler.js, loaded on first use): lies over the page until it is put away; the pen draws straight along its edges
+  function rulerOn() { return !!window.Ruler && Ruler.on; }
+  async function ruler() {
+    openStyle(null); pmenu.hidden = true; syncPill();
+    if (rulerOn()) { Ruler.show(false); return; }
+    const first = !window.Ruler;
+    if (first && !await loadScript('js/ruler.js')) { toast('The ruler could not be loaded. Check your connection.', 4000); return; }
+    if (view !== 'lecture') return;   // left while it loaded
+    if (!['pen', 'pencil', 'hl', 'shape'].includes(Ink.tool)) Ink.setTool(Ink.writer);
+    Ruler.show(true, { onChange: on => Ink.configure({ rule: on ? Ruler : null }) });
+    if (first) toast('Start a line at an edge of the ruler and it runs straight along it. Drag the ruler to move it, or its round handle to turn it.', 6000);
+  }
   // Copy part of the page as a picture (js/snip.js, with the picture maker of js/slide-pdf.js; both loaded on first use)
   async function snip() {
     openStyle(null); pmenu.hidden = true;
@@ -3146,7 +3161,7 @@
   const tool = n => { const b = document.querySelector(`#toolsMenu [data-tool="${n}"]`); if (b) b.click(); };
   const mact = { spk: strip, blank: () => tool('blank'), white: () => tool('white'), spot: () => tool('spot'), timer: () => tool('t2'),
     anytime: () => { document.querySelector('.lecbar').classList.add('peek'); $('sTools').click(); $('tMin').select(); },
-    print: () => { if (slides) document.querySelector('.lecbar').classList.add('peek'); $('psBtn').click(); }, top: () => hopTo(null), shape: () => openStyle('shape'),
+    print: () => { if (slides) document.querySelector('.lecbar').classList.add('peek'); $('psBtn').click(); }, top: () => hopTo(null), shape: () => openStyle('shape'), ruler: () => ruler(),
     finger: () => { Ink.setFinger(!Ink.finger); toast(Ink.finger ? 'A finger draws too' : 'Fingers no longer draw, so a resting hand leaves no marks', 3000); }, snip: () => snip(), paste: () => pasteAny(), share: () => shareLink(), cite: () => copyCite(sec, 'text'), tour: () => Tour.start() };
   // One-letter shortcuts can be switched off in this browser, for readers who dictate or press keys by accident
   const KEYSKEY = 'entc689-keys';
@@ -3177,9 +3192,46 @@
   }));
   document.addEventListener('pointerdown', e => { if (!pstyle.hidden && !pill.contains(e.target)) openStyle(null); if (!pmenu.hidden && !pill.contains(e.target)) { pmenu.hidden = true; syncPill(); } }, true);
 
-  /* ===== keyboard ===== */
+  /* ===== keyboard: a key added or changed here also goes into the list (#keyList in index.html) ===== */
+  // The list of shortcuts, from any page (? or the ••• menu): the one on the page "Teaching with this site", shown in a box
+  let keyBox = null;
+  function keyList() {
+    if (!keyBox) {
+      keyBox = document.createElement('dialog'); keyBox.className = 'keybox'; keyBox.setAttribute('aria-labelledby', 'keyBoxH');
+      keyBox.innerHTML = `<div class="kb-h"><h2 id="keyBoxH">Keyboard shortcuts</h2><button type="button" class="btn">Close</button></div><div class="kb-b" tabindex="0" role="region" aria-labelledby="keyBoxH">${$('keyList').innerHTML}</div>`;
+      keyBox.addEventListener('click', e => { if (e.target === keyBox || e.target.closest('.btn')) keyBox.close(); });
+      document.body.appendChild(keyBox);
+    }
+    if (keyBox.open) keyBox.close(); else { keyBox.showModal(); keyBox.querySelector('.kb-b').scrollTop = 0; }
+  }
+  mact.keylist = keyList;
+  // K: the next closed solution on this slide, or on the part of the notes on the screen; when all are open it closes them
+  function solutionKey() {
+    const top = slides ? 0 : parseFloat(root.style.getPropertyValue('--topbars')) || 0;
+    const all = [...(slides ? units[cur] || $('chap') : $('chap')).querySelectorAll('.example')].filter(x => {
+      const b = x.querySelector(':scope > .ex-tog'), r = x.getBoundingClientRect();
+      return b && b.offsetParent && (slides ? !x.closest('.f:not(.shown)') : r.bottom > top && r.top < innerHeight);
+    }), shut = all.find(x => x.classList.contains('closed'));
+    if (!all.length) toast(slides ? 'No worked example on this slide' : 'No worked example on the screen', 2000);
+    (shut ? [shut] : all).forEach(x => x.querySelector(':scope > .ex-tog').click());
+  }
+  // With a pen, pencil, highlighter, shape or laser in use, 1 to 7 pick its color; - and + its thickness, or the size of the eraser
+  function styleKey(k) {
+    const t = Ink.tool === 'eraser' ? 'er' : Ink.tool, o = INKS[t]; if (!o) return false;
+    if (/^[1-9]$/.test(k) && o.colors && o.colors[k - 1]) Ink.setStyle(t, { color: o.colors[k - 1][0] });
+    else if (/^[-+=_]$/.test(k) && o.widths) {
+      const w = o.widths.map(x => x[0]), now = Ink.style(t).width, i = w.reduce((a, x, j) => (Math.abs(x - now) < Math.abs(w[a] - now) ? j : a), 0);
+      Ink.setStyle(t, { width: w[Math.max(0, Math.min(w.length - 1, i + (/[+=]/.test(k) ? 1 : -1)))] });
+    } else return false;
+    if (!pstyle.hidden) markStyle();
+    return true;
+  }
   document.addEventListener('keydown', e => {
     const tgt = e.target;
+    if (keyBox && keyBox.open) {   // its keys stay in it; Escape or ? closes it
+      if ((e.key === 'Escape' || e.key === '?') && !e.metaKey && !e.ctrlKey) { e.preventDefault(); keyBox.close(); }
+      return;
+    }
     if (tgt && tgt.closest && tgt.closest('input, textarea, select, [contenteditable]')) return;
     if (e.altKey) return;
     const k = e.key;
@@ -3187,7 +3239,9 @@
     // Space on a control reached with the keyboard presses it, not the next slide; after a mouse click on a button Space still turns the slide
     if (k === ' ' && tgt && tgt.closest && tgt.closest('.pswitch, button:focus-visible, [role=button]:focus-visible, [role=link]:focus-visible, summary:focus-visible, audio, video')) return;
     if (k === '/' && !e.metaKey && !e.ctrlKey) { e.preventDefault(); openSearch(); return; }
-    if ((k === 'r' || k === 'R') && !e.metaKey && !e.ctrlKey && $('search').hidden) { e.preventDefault(); snip(); return; }   // on every page
+    if (k === '?' && !e.metaKey && !e.ctrlKey && $('search').hidden) { e.preventDefault(); keyList(); return; }   // on every page, like the next one
+    if ((k === 'r' || k === 'R') && e.shiftKey && view === 'lecture' && !e.metaKey && !e.ctrlKey && $('search').hidden) { e.preventDefault(); ruler(); return; }
+    if ((k === 'r' || k === 'R') && !e.metaKey && !e.ctrlKey && $('search').hidden) { e.preventDefault(); snip(); return; }
     if (view !== 'lecture') return;
     if ((e.metaKey || e.ctrlKey) && /^[zy]$/i.test(k)) { e.preventDefault(); if (e.shiftKey || /y/i.test(k)) Ink.redo(); else Ink.undo(); return; }
     // the marks picked with the select tool, or the shape that has the handles; the browser keeps these keys when none are, or when text is selected
@@ -3204,6 +3258,13 @@
     if (k === 'Escape' && (!pstyle.hidden || !pmenu.hidden)) { openStyle(null); pmenu.hidden = true; syncPill(); return; }
     if (k === 'Escape' && (!$('over').hidden || $('oDrawer').classList.contains('open'))) { overview(false); openOutline(false); return; }
     if (k === 'Escape' && root.classList.contains('fs') && !document.fullscreenElement) { setFs(false); return; }
+    if (e.shiftKey && !e.defaultPrevented && (k === 'ArrowRight' || k === 'ArrowLeft') && String(getSelection()) === '') {   // the start of the next or the previous section, in the notes and the slides
+      const s = nextSec(k === 'ArrowRight' ? 1 : -1);
+      e.preventDefault(); if (!s) return;
+      if (slides) { try { sessionStorage.setItem('slide-' + s.pid, '0'); } catch (err) { /* ignore */ } }
+      location.hash = secHash(s, slides); return;
+    }
+    if (styleKey(k)) { e.preventDefault(); return; }
     if (slides) {
       if (k === 'm' || k === 'M') return openOutline();
       if (k === 'ArrowRight' || k === 'PageDown' || k === ' ') { e.preventDefault(); next(); return; }
@@ -3215,7 +3276,9 @@
       if (k === 'b' || k === 'B' || k === '.') return toggleBlank(false);
       if (k === 'w' || k === 'W') return toggleBlank(true);
       if (k === 'l' || k === 'L') return toggleSpot();
+      if ((k === 't' || k === 'T') && e.shiftKey) { e.preventDefault(); return mact.anytime(); }
       if (k === 't' || k === 'T') return startTimer(timerEl.hidden ? 2 : 0);
+      if (k === 'i' || k === 'I') { setStepReveal(!stepReveal); toast('Reveal step by step is ' + (stepReveal ? 'on' : 'off'), 2000); return; }
     } else {   // the Contents panel of the notes
       if (k === 'm' || k === 'M') return navIsOpen() ? closeSideNav(true) : openSideNav(true, true);
       if (k === 'Escape' && navIsOpen() && !navDocked()) return closeSideNav(true);
@@ -3232,7 +3295,11 @@
     else if (k === 'y' || k === 'Y') Ink.redo();
     else if (k === 'z' || k === 'Z') Ink.undo();
     else if (k === 'c' || k === 'C') clearInk();
-    else if (k === 'Escape') { if (!blank.hidden) blank.hidden = true; else if (!spot.hidden) spot.hidden = true; else if (Ink.deselect()) return; else if (Ink.tool) Ink.setTool(null); }
+    else if (k === 'k' || k === 'K') solutionKey();
+    else if (k === 'v' || k === 'V') { const h = $(slides ? 'mNotes' : 'mSlides').getAttribute('href'); if (h && !PRES) location.hash = h; }   // the presenter window shows slides and nothing else
+    else if (k === 'j' || k === 'J') { e.preventDefault(); editNum(); }   // the field it opens must not get the letter
+    else if (k === 'q' || k === 'Q') { e.preventDefault(); pact.ask(); }
+    else if (k === 'Escape') { if (!blank.hidden) blank.hidden = true; else if (!spot.hidden) spot.hidden = true; else if (Ink.deselect()) return; else if (Ink.tool) Ink.setTool(null); else if (rulerOn()) Ruler.show(false); }
   });
 
   /* ===== feedback ===== */
