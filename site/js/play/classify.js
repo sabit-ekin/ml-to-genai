@@ -65,7 +65,7 @@
     if (isExt(st.data) && st.data !== 'own' && P.fx != null) st.spec = { label: +P.fl, x: P.fx === 'pca' ? 'pca' : +P.fx, y: +P.fy, scale: P.sc || undefined, keep: P.kc ? P.kc.split('|') : undefined };
 
     /* ---------- layout ---------- */
-    const L = PG.layout(body);
+    const L = PG.layout(body); body.classList.add('cl-lab');
     const grow = PG.grow(body, { stick: st.mix === 'classic' });   // no scrolling inside: in a mode the lab grows with the explain panel
     const C0 = PG.col();
     const gData = PG.ui.group(L.rail, 'Data');
@@ -98,10 +98,15 @@
       if (v === 'showdown' && st.B === st.A) { st.B = st.A === 'tree' ? 'logreg' : 'tree'; st.hp.B = hpDefaults(st.B); }
       insp.pin(null); buildStage(); syncRail(); refit();
     }
-    // training step by step (Classic, one model): the model as it is after k steps of its own training. Any other change
-    // (data, a setting, the method) ends it and the full fit returns. train: { k, total, unit, first, chunk } or null
+    // training step by step (Classic): the model as it is after k steps of its own training. The lab opens untrained: only the
+    // points, until Train (instructor, Dec 2026). New data, another method and Reset go back to that. seen: a training has reached
+    // its end on this data, and from then on a slider or a dragged point refits at once. The explain modes always show a fitted model.
+    // train: { k, total, unit, first, chunk, S } or null; S: per model its own steps (null: one pass); all ten: k models are trained
     const gTrain = PG.ui.group(L.rail, 'Run · train step by step', { run: true });
-    let train = null, byRunner = false;
+    let train = null, byRunner = false, seen = !!api.finished;
+    const WAIT = { err: 'Not trained yet: press Train', wait: true };
+    const waiting = () => !seen && !train && !mixOn();
+    const startOver = () => { train = null; trainRun.stop(); seen = !!api.finished; };
     const TRAIN_NOTE = {
       logreg: 'Training starts with every weight at 0 (50% everywhere). Each Newton step uses the slope and the curvature of the loss, so the boundary swings into place in a few steps.',
       tree: 'Splits are added level by level. Each one cuts a region where it lowers the impurity the most.',
@@ -115,34 +120,42 @@
       qda: 'Nothing to train step by step: QDA computes each class’s mean and covariance in one pass.'
     };
     const startTrain = () => {
-      const full = train ? fitOne(st.A, st.hp.A) : fit.A, s = full && !full.err ? A.trainSteps(full) : null;
-      train = s ? Object.assign(s, { k: s.first, chunk: s.unit === 'SMO iteration' ? Math.max(1, Math.ceil(s.total / 50)) : 1 }) : null;
-      // every model takes about 4 s at Normal (1.3 s Fast, 12 s Slow), whether it has 5 steps or 50
-      if (train) { const per = Math.max(1, Math.ceil(train.total / train.chunk) - train.first) / 240; SPEEDS[0][1] = per / 3; SPEEDS[1][1] = per; SPEEDS[2][1] = per * 3; }
+      const slots = st.view === 'all' ? [] : twoModels() ? ['A', 'B'] : ['A'], full = slots.map(s => fitOne(st[s], st.hp[s], true));
+      if (full.some(m => m.err)) { train = null; return; }
+      const S = full.map(m => A.trainSteps(m)), one = slots.length === 1;
+      if (!slots.length) train = { total: ORDER.length, unit: 'Model', first: 0, chunk: 1 };
+      else if (one) train = S[0] ? Object.assign({}, S[0], { chunk: S[0].unit === 'SMO iteration' ? Math.max(1, Math.ceil(S[0].total / 50)) : 1 }) : { total: 1, unit: 'Pass', first: 0, chunk: 1 };
+      else train = { total: Math.min(50, Math.max(1, ...S.map(s => (s ? s.total : 1)))), unit: 'Step', first: 0, chunk: 1 };   // two models side by side: each does its own steps in the same time
+      Object.assign(train, { k: 0, S, one });
+      // every model takes about 4 s at Normal (1.3 s Fast, 12 s Slow), whether it has 5 steps or 50; a single pass is done at once
+      const n = Math.ceil(train.total / train.chunk) - train.first, per = n < 2 ? 3 : n / 240; SPEEDS[0][1] = Math.min(1, per / 3); SPEEDS[1][1] = Math.min(1, per); SPEEDS[2][1] = Math.min(3, per * 3);
     };
     const SPEEDS = [['Slow', 0.01], ['Normal', 0.03], ['Fast', 0.1]];   // steps per frame; the runner reads them each frame
-    const upTo = () => Math.min(train.total, train.k * train.chunk);
+    const upTo = () => Math.min(train.total, train.k * train.chunk), done = () => !train || upTo() >= train.total;
+    // how many of its own steps the model of slot i has done (undefined: fitted completely, also after the last step)
+    const doneOf = i => { const s = train && train.S[i]; return !s || done() ? undefined : train.one ? upTo() : Math.min(s.total, Math.max(s.first, Math.round(s.total * upTo() / train.total))); };
     const trainFit = () => { byRunner = true; refit(); byRunner = false; };
     const trainRun = PG.runner(gTrain, {
       playLabel: 'Train', stepLabel: 'Step', speeds: SPEEDS, speed: 1,
       step: () => {
-        if (!train || upTo() >= train.total) { startTrain(); if (!train) return false; train.k--; }
-        train.k++; trainFit();
-        return upTo() < train.total;
+        if (done()) { startTrain(); if (!train) return false; }
+        train.k++; if (done()) seen = true;
+        trainFit();
+        return !done();
       },
-      reset: () => { startTrain(); if (train) trainFit(); },
-      toEnd: () => { train = null; refit(); },
+      reset: () => { train = null; seen = false; refit(); },
+      toEnd: () => { train = null; seen = true; refit(); },
       visible: () => !!L.stage.offsetParent
     });
     const trainNote = PG.ui.note(gTrain, '');
+    const unitOf = s => s.unit.replace(/^[A-Z](?=[a-z]+$)/, c => c.toLowerCase());
     function trainUI() {
-      const key = st.A, steps = !!A.trainSteps(fit.A);
-      gTrain.hidden = mixOn() || st.view !== 'one' || !fit.A || !!fit.A.err;
-      trainRun.el.hidden = !steps; trainNote.textContent = TRAIN_NOTE[key] || '';
-      if (!steps) return;
-      if (!train) { trainRun.info(`Fully trained: ${A.trainSteps(fit.A).total} ${A.trainSteps(fit.A).unit.replace(/^[A-Z](?=[a-z]+$)/, c => c.toLowerCase())}s. Press Train to watch it learn.`); return; }
-      const k = upTo();
-      trainRun.info(k === 0 ? 'Before training' : `${train.unit} ${k} of ${train.total}` + (k >= train.total ? ' · fully trained' : ''));
+      const all_ = st.view === 'all', two = twoModels(), s = all_ || two || !fit.A ? null : A.trainSteps(fit.A);
+      gTrain.hidden = mixOn() || !fit.A || (!!fit.A.err && !fit.A.wait && !(train && all_));
+      trainNote.textContent = all_ ? 'Trains the ten models one after the other on the same points, each with its default settings.' : two ? 'Trains both models side by side on the same points. A method without steps, such as k-nearest neighbors, is ready at once.' : TRAIN_NOTE[st.A] || '';
+      // short enough for one line, so the rail does not move
+      trainRun.info(waiting() ? 'Not trained yet.' : !done() ? `${train.unit} ${upTo()} of ${train.total}`
+        : all_ ? 'All ten are trained.' : two ? 'Both are trained.' : s ? `Trained: ${s.total} ${unitOf(s)}${s.total === 1 ? '' : 's'}` : 'Fitted in one pass.');
     }
     const gA = PG.ui.group(L.rail, 'Model'), gB = PG.ui.group(L.rail, 'Second model');
     const gShow = PG.ui.group(L.rail, 'Show');
@@ -159,7 +172,7 @@
       g.innerHTML = '';
       // two models: A and B carry the badge colors their planes use (B is the dashed purple rival in the Showdown)
       PG.ui.abHead(g, twoModels() ? slot : null, slot === 'A' ? (twoModels() ? 'Model A' : 'Model') : st.mix === 'showdown' ? 'Model B (the rival)' : 'Model B', slot === 'A' ? 'slate' : 'purple');
-      PG.ui.select(g, { label: 'Method', value: st[slot], options: ORDER.map(k => [k, A.MODELS[k].name]), onChange: v => { st[slot] = v; st.hp[slot] = hpDefaults(v); if (slot === 'A') st.guess = null; modelControls(slot); refit(); } });
+      PG.ui.select(g, { label: 'Method', value: st[slot], options: ORDER.map(k => [k, A.MODELS[k].name]), onChange: v => { st[slot] = v; st.hp[slot] = hpDefaults(v); if (slot === 'A') st.guess = null; startOver(); modelControls(slot); refit(); } });
       for (const [key, label, type, def, o] of HP[st[slot]]) {
         const cur = st.hp[slot][key];
         if (type === 'seg') PG.ui.seg(g, { label, value: String(cur), options: o, onChange: v => { st.hp[slot][key] = v; refit(); } });
@@ -209,7 +222,7 @@
         + '.cl-verdict{padding:.45em .7em;border-radius:7px;margin:.1em 0 .5em;font-weight:600;line-height:1.4;background:color-mix(in srgb,var(--c) 14%,var(--surface))}'
         + '.cl-gwrap{position:relative}.cl-ghide{visibility:hidden}.cl-gwrap .cl-guess{position:absolute;inset:0 0 auto 0}.cl-guess{text-align:center;padding:1.2em .5em}.cl-guess .btn{font-size:1em;padding:.5em 1.4em;margin:.3em;border:2px solid var(--c);color:var(--c);background:var(--surface)}.cl-guess .btn:hover{background:color-mix(in srgb,var(--c) 12%,var(--surface))}'
         + '.cl-empty{color:var(--ink-2);padding:2em 1em;text-align:center}'
-        + '@media (max-width:760px){.pg-stage.cl-mixs{grid-template-rows:84vw auto}.pg-stage.cl-mixs .pg-cv{min-height:0}}'
+        + '@media (max-width:760px){.cl-lab .pg-dock .pg-run{min-height:82px}.pg-stage.cl-mixs{grid-template-rows:84vw auto}.pg-stage.cl-mixs .pg-cv{min-height:0}}'
         + '.pg-stage.cl-scn{grid-template-rows:minmax(0,1fr) auto}.cl-strip{display:flex;gap:.6em;min-width:0}.cl-vb{flex:0 0 auto;width:10.4em;display:flex;flex-direction:column;gap:.3em;padding:.35em .35em .4em;border:1.5px solid var(--line);border-bottom:4px solid var(--c);border-radius:8px;background:var(--surface);color:var(--ink);font:600 .8em/1.2 var(--ui);text-align:left;cursor:pointer}.cl-vb:hover{border-color:var(--c)}.cl-vb[aria-pressed="true"]{border-color:var(--c);box-shadow:0 0 0 1.5px var(--c)}.cl-vb .pg-cv{width:100%;aspect-ratio:1;min-height:0!important;border-radius:5px}.cl-vb span{display:block}.cl-vb span b{display:inline-grid;place-items:center;width:1.5em;height:1.5em;border-radius:50%;background:var(--c);color:var(--surface);font-size:.95em}.cl-strip .cl-ch{flex:1 0 15.5em;min-width:0;min-height:10em}.cl-vb{flex-shrink:1;min-width:0;justify-content:center}@media (max-width:760px){.cl-strip{flex-wrap:wrap}.cl-vb{flex:1 1 0;width:0}.pg-stage .cl-strip .cl-ch{flex:1 1 100%;min-height:15em}}'
         + PG.clviews.CSS;
       document.head.appendChild(s);
@@ -228,9 +241,10 @@
         changed: 'You changed a setting. The chart below the plane marks where you are now; click a version above to go back to it.'
       });
     }
+    const shown = () => seen || mixOn();   // the results of the versions wait for the first training too
     function paintScen() {
       if (!scBar) return; scBar.paint();
-      const s = curS(); if (s && VER) scBar.results(i => (VER[i].r ? RES[s.by || 'acc'](VER[i].r) : 'not fitted'));
+      const s = curS(); if (s && VER) scBar.results(i => (!shown() ? 'not trained yet' : VER[i].r ? RES[s.by || 'acc'](VER[i].r) : 'not fitted'));
     }
     function endScen() {
       if (!st.scn) return;
@@ -260,7 +274,7 @@
     }
     function runVersions() {
       const s = curS(), ids = trainIdx(), Xt = ids.map(i => X[i]), Yt = ids.map(i => Y[i]), N = A.fresh({ d: st.data, noise: st.noise, seed: st.seed, share: st.share });
-      VER = s.variants.map((v, i) => { const o = A.scenarioSet(s, i), m = fitOne(o.m, A.hpOf(o)); return { m, o, r: m.err ? null : A.scoresOf(m, Xt, Yt, N.X, N.y), cache: null }; }); VER.N = N;
+      VER = s.variants.map((v, i) => { const o = A.scenarioSet(s, i), m = fitOne(o.m, A.hpOf(o), true); return { m, o, r: m.err ? null : A.scoresOf(m, Xt, Yt, N.X, N.y), cache: null }; }); VER.N = N;
       clearTimeout(swT); sweep = null;
       if (s.sweep && !VER[0].m.err) {   // the curve in small pieces, so that the page stays alive
         const xs = s.sweep[1], pts = (sweep = []);
@@ -295,11 +309,12 @@
       C = C || PG.col();
       strip.vs.forEach(({ b, c }, i) => {
         const q = VER[i], f = c.fit(), v = PG.view(BOX, f.w, f.h, { equal: true, pad: 2 }), ctx = f.ctx;
-        b.setAttribute('aria-pressed', String(i === st.sv)); paintField(ctx, q, v, C, 4);
+        b.setAttribute('aria-pressed', String(i === st.sv)); paintField(ctx, shown() ? q : { m: WAIT }, v, C, 4);
         if (!q.m.err) q.m.ids.forEach(k => PG.marker(ctx, v.X(X[k][0]), v.Y(X[k][1]), X.length > 200 ? 1.5 : 2, Y[k], C.cls[Y[k]], PG.rgba(C.surface, 0.85), 0.6));
       });
       const { ctx, w, h } = strip.chart.fit(); ctx.fillStyle = C.surface; ctx.fillRect(0, 0, w, h);
-      if (curS().sweep) drawSweep(ctx, w, h, C); else drawBars(ctx, w, h, C);
+      if (!shown()) PG.text(ctx, w < 300 ? 'Press Train first' : 'Press Train: this chart then compares the versions', w / 2, h / 2, { C, size: 12, align: 'center', color: C.ink2 });
+      else if (curS().sweep) drawSweep(ctx, w, h, C); else drawBars(ctx, w, h, C);
     }
     const axes = (ctx, w, h, C, y0, y1, step, fmt) => {
       const b = { l: 42, r: w - 12, t: 30, b: h - 36 }, Y_ = v => b.b - (v - y0) / (y1 - y0) * (b.b - b.t);
@@ -359,7 +374,7 @@
       else { const D = A.makeData({ d: st.data, n: st.n, noise: st.noise, seed: st.seed, share: st.share }); X = D.X; Y = D.y; K = D.k; SRC = X.map(() => -1); }
       if (!ext) EXT = null;
       sShare.el.hidden = ext || st.data === 'draw' || K > 2;   // only made-up shapes with two classes
-      prevData = st.data; paintSrc(); extMsg = ''; st.guess = null;   // a message shows once, with the data it is about
+      prevData = st.data; paintSrc(); extMsg = ''; st.guess = null; startOver();   // a message shows once, with the data it is about
       split(); save(); refit();
     }
     // a sample from its file, or your own table from this browser's storage (links never carry it)
@@ -432,7 +447,7 @@
     /* ---------- fitting ---------- */
     let soon = 0;
     const refitSoon = () => { cancelAnimationFrame(soon); soon = requestAnimationFrame(refit); };
-    function fitOne(key, hp) {
+    function fitOne(key, hp, now) {   // now: fit it even while the lab waits for Train (to count its steps, to score the versions)
       if (loading) return { err: `Loading ${loading}…` };
       const ids = trainIdx(), Xt = ids.map(i => X[i]), Yt = ids.map(i => Y[i]);
       const Kt = Math.max(2, ...Yt.map(v => v + 1));
@@ -440,6 +455,7 @@
       if (Xt.length < 2 || present.size < 2) return { err: 'Add points of at least two classes.' };
       for (let c = 0; c < Kt; c++) if (!present.has(c)) return { err: `Class ${CLS[c]} has no training points: add some, or erase the higher class.` };
       if ((key === 'lda' || key === 'qda') && [...Array(Kt).keys()].some(c => Yt.filter(v => v === c).length < 3)) return { err: 'Discriminant analysis needs at least three points per class.' };
+      if (!now && waiting()) return WAIT;
       try {
         const t0 = performance.now(), m = A.MODELS[key].fit(Xt, Yt, Kt, fitParams(key, hp));
         m.ms = performance.now() - t0; m.ids = ids; m.key = key; m.hp = hp; m.Kt = Kt;
@@ -447,10 +463,13 @@
       } catch (e) { return { err: /singular/i.test(e.message) && (key === 'lda' || key === 'qda') ? 'The covariance is singular: some class does not vary along one axis (or along a line).' + (key === 'qda' ? ' Raise the shrinkage r above 0.' : ' Try QDA with shrinkage, or other columns.') : 'This model could not be fitted to these points (' + e.message + ').' }; }
     }
     function refit() {
-      if (!byRunner && train) { train = null; trainRun.stop(); }   // any other change ends training step by step
+      if (!byRunner && train) { train = null; trainRun.stop(); }   // any other change ends training step by step: back to the start, or once trained to the full fit
       K = Math.max(2, ...Y.map(v => v + 1));
-      if (st.view === 'all') { all = {}; ORDER.forEach(k => (all[k] = fitOne(k, hpDefaults(k)))); fit.A = all[st.A]; }
-      else { fit.A = fitOne(st.A, train ? Object.assign({}, st.hp.A, { upTo: upTo() }) : st.hp.A); fit.B = twoModels() ? fitOne(st.B, st.hp.B) : null; }
+      const at = (s, i) => fitOne(st[s], train ? Object.assign({}, st.hp[s], { upTo: doneOf(i) }) : st.hp[s]);
+      if (st.view === 'all') {
+        const old = byRunner && train && train.k > 1 ? all : {}; all = {};
+        ORDER.forEach((k, i) => (all[k] = train && i >= train.k ? WAIT : old[k] && !old[k].err ? old[k] : fitOne(k, hpDefaults(k)))); fit.A = all[st.A];
+      } else { fit.A = at('A', 0); fit.B = twoModels() ? at('B', 1) : null; }
       trainUI();
       cvs.forEach(o => (o.cache = null)); oB.cache = null;
       if (st.scn && !VER && !dragging) runVersions();
@@ -464,7 +483,15 @@
     }
     const modelOf = o => o.m || (o.slot ? fit[o.slot] : all[o.key]);
     function metrics(ms) {   // ms: a time to write instead of the measured one (reserve)
-      const m = fit.A;
+      const m = fit.A, veil = on => { metAB.style.visibility = metNote.style.visibility = on ? 'hidden' : ''; };
+      if (m && m.wait) {   // not trained yet: the note and the table are written but not shown, so the lab keeps its height when training fills them
+        const f = [fit.A, fit.B];
+        fit.A = fitOne(st.A, st.hp.A, true); if (f[1]) fit.B = fitOne(st.B, st.hp.B, true);
+        if (!st.scn) metNote.style.minHeight = '';   // in a scenario, reserve() sets it
+        metrics('1000'); if (!st.scn) metNote.style.minHeight = metNote.offsetHeight + 'px';
+        [fit.A, fit.B] = f; met.set('–', isTest.some(Boolean) ? '–' : 'no test set', '–'); veil(true); return;
+      }
+      veil(false);
       if (!m || m.err) { met.set('–', '–', '–'); metAB.hidden = true; metNote.textContent = m ? m.err : ''; return; }
       const te = X.map((_, i) => i).filter(i => isTest[i]);
       const scores = mm => {
@@ -481,7 +508,7 @@
         metAB.innerHTML = `<table><caption>Both models: train on the same ${n} points${te.length ? `, test on the ${te.length} held out` : ' (no test set: tick “Hold out 30% as test points” to get one)'}</caption><tr><th></th><th>Train</th><th>Test</th><th>Log loss</th></tr>${row('A', 'slate', sA, m)}${row('B', 'purple', scores(fit.B), fit.B)}</table>`;
       }
       let note = `${twoModels() ? 'Model A: ' : ''}fitted in ${ms || (m.ms < 1 ? '<1' : m.ms.toFixed(0))} ms. `;
-      if (m.kind === 'svm') { const nsv = new Set(m.pairs.flatMap(p => p.sv.map(t => t.i))).size; note += `${nsv} support vectors. ` + (m.pairs.every(p => p.converged) ? '' : 'The solver stopped before full convergence. '); }
+      if (m.kind === 'svm') { const nsv = new Set(m.pairs.flatMap(p => p.sv.map(t => t.i))).size; note += `${nsv} support vectors. ` + ((!ms && !done()) || m.pairs.every(p => p.converged) ? '' : 'The solver stopped before full convergence. '); }
       if (m.kind === 'tree') note += `Depth ${m.depth}, ${m.leaves} leaves. `;
       if (m.kind === 'logreg') note += `${m.names.length} features, ${m.iters} Newton steps. `;
       if (m.kind === 'svm') note += 'Log loss needs probabilities; an SVM gives scores.';
@@ -541,7 +568,7 @@
     }
     // the legend under a plane: only the markers that are on it now
     function drawKey(o) {
-      const C = PG.col(), m = modelOf(o), ok = m && !m.err && !hidden(), test = isTest.some(Boolean), inner = ok && st.show.inner;
+      const C = PG.col(), m0 = modelOf(o), m = m0 && m0.wait ? { kind: o.slot ? st[o.slot] : o.key } : m0, ok = m && !m.err && !hidden(), test = isTest.some(Boolean), inner = ok && st.show.inner;   // the same legend before and after training, so the plane keeps its size
       const nm = c => { const s = clsName(c); return s == null ? 'class ' + CLS[c] : esc(s.length > 16 ? s.slice(0, 15) + '…' : s); };
       const it = [...Array(K).keys()].map(c => ({ s: c, fill: C.cls[c], stroke: PG.rgba(C.surface, 0.9), lw: 1, t: nm(c) }));
       if (test) it.push({ s: 0, fill: C.ink2, t: 'training point' }, { s: 0, fill: C.surface, stroke: C.ink2, lw: 2, t: 'test point' });
@@ -686,7 +713,8 @@
         drawPoints(ctx, v, C, o, st.view === 'all' ? 2.6 : 4.6);
         if (mix) drawDiamond(ctx, v, C, q);
         else if (q && sel.kind === 'q') drawQuery(ctx, v, C, q);
-        if (m && m.err) PG.text(ctx, m.err, v.w / 2, v.h / 2, { C, align: 'center', size: 13, halo: true, color: C.ink2 });
+        if (m && m.wait) { if (st.view !== 'all') PG.waitTag(ctx, [m.err, 'Press Train'], v.w / 2, v.Y(-1) - 24, C); }
+        else if (m && m.err) PG.text(ctx, m.err, v.w / 2, v.h / 2, { C, align: 'center', size: 13, halo: true, color: C.ink2 });
         if (strip && st.sv >= 0) { const s = curS(); const nm = s.variants[st.sv].name, p = nm.split(': '), side = v.X(-1) > 90 && p.length > 1; PG.abBadge(ctx, String(st.sv + 1), 8, 16, C[PG.SCN_COL[st.sv]], side ? p[0] + ':' : nm, { C }); if (side) PG.text(ctx, p[1], 34, 33, { C, size: 12, bold: true, halo: true }); }
         if (st.view === 'two') PG.abBadge(ctx, o.slot, 8, 16, o.slot === 'A' ? C.slate : C.purple, 'Model ' + o.slot + ' · ' + SHORT[st[o.slot]], { C });
         if (st.view === 'all' && m && !m.err) {
@@ -971,7 +999,7 @@
         if (!key) return { kicker: 'All ten models', title: 'The same points, ten ways', body: '<p>Each map shows one model with its default settings, with its accuracy in the corner (on the test points when some are held out). Hover a map to read about the model; click it to open it on its own.</p><p>Compare how each family draws boundaries: straight lines (logistic regression, LDA, linear SVM), conics (QDA, naive Bayes), rectangles (trees and their ensembles) and smooth curves (k-NN, kernel SVM).</p>' };
         const c = IDLE[key]();
         c.kicker = A.MODELS[key].name; c.title = 'How it decides';
-        c.foot = 'Click a point or anywhere on the plane to see the numbers behind that prediction. Drag a point to move it and watch the boundary react.' + (m && m.err ? ' ' + m.err : '') + extAbout();
+        c.foot = 'Click a point or anywhere on the plane to see the numbers behind that prediction. Drag a point to move it and watch the boundary react.' + (m && m.err && !m.wait ? ' ' + m.err : '') + extAbout();
         return c;
       },
       explain: sel => {
@@ -990,7 +1018,7 @@
         const x = sel.kind === 'pt' ? X[sel.id] : sel.x;
         if (!x) return null;
         const models = (st.view === 'two' ? [['A', fit.A], ['B', fit.B]] : [['', fit.A]]).filter(([, m]) => m && !m.err);
-        if (!models.length) return { title: 'No model yet', body: `<p>${(fit.A && fit.A.err) || 'Add points.'}</p>` };
+        if (!models.length) return { title: 'No model yet', body: `<p>${fit.A && fit.A.wait ? 'Press Train. Then this panel shows why the model decides as it does here.' : (fit.A && fit.A.err) || 'Add points.'}</p>` };
         const kicker = sel.kind === 'pt' ? `Training point #${sel.id} · true class ${CLS[Y[sel.id]]}${isTest[sel.id] ? ' (held out)' : ''}` : `The place x = (${F(x[0], 2)}, ${F(x[1], 2)})`;
         const parts = models.map(([lab, m]) => explainModel(m, x, C, lab));
         const preds = models.map(([, m]) => A.predict(m, x));
@@ -1011,7 +1039,8 @@
     let lastW = 0;
     const offR = PG.onResize(L.stage, () => { sideBySide(); if (L.stage.clientWidth !== lastW) { lastW = L.stage.clientWidth; reserve(); } repaintAll(); }), offT = PG.onTheme(() => { repaintAll(); renderMix(); });
     api.about(`<h2>How to use this lab</h2>
-<ul><li><b>Inspect.</b> Hover anywhere to preview; click a point or an empty place to pin it. The Inspector shows the numbers behind that prediction for the chosen model; Esc clears the pin. With the keyboard, focus the plane and use the arrow keys to move the pinned place.</li>
+<ul><li><b>Train.</b> The lab opens with the points only. Guess where the boundary will go, then press Train and watch it form, or press Step to go one step at a time. New data or another method starts untrained again. Once a model is trained, a slider or a dragged point updates it at once.</li>
+<li><b>Inspect.</b> Hover anywhere to preview; click a point or an empty place to pin it. The Inspector shows the numbers behind that prediction for the chosen model; Esc clears the pin. With the keyboard, focus the plane and use the arrow keys to move the pinned place.</li>
 <li><b>Edit the data.</b> Drag any point to move it and watch every boundary react. Choose "+ A", "+ B" or "+ C" to add points of a class, or Erase to remove them. "Draw your own" starts from an empty plane.</li>
 <li><b>Compare.</b> "Compare two" fits two models on the same points and rings every point where they disagree; pin one of those to read both explanations side by side. "All ten" shows every model with its default settings.</li>
 <li><b>Scenarios.</b> The bar above the lab opens ready-made cases, such as a k that is too small or a tree that is too deep, with two or three versions. The small planes under the large one show all versions on the same points, and the chart compares them. The percentage under each version is its score on 1,000 new points of the same shape. “New sample” draws other points and keeps the scenario, so you can see whether the lesson holds again.</li>

@@ -2,7 +2,8 @@
    Gaussian mixture (EM), kernel density, a GAN and a VAE trained live, and diffusion (DDPM and DDIM) with an exact
    oracle score, a smoothed oracle or a small noise-prediction network trained live. The Inspector explains any
    generated sample, training point, mixture component, latent point, diffusion particle or place on the plane with
-   the numbers of the same objects that draw the picture (generative-algo.js). */
+   the numbers of the same objects that draw the picture (generative-algo.js). Classic opens before the run: training
+   points only, or pure noise, until the reader presses Generate, Run EM or Train. */
 (function () {
   'use strict';
   const M = window.PGM, A = window.PGA.generative, T = PG.tex, F = PG.fmt;
@@ -115,6 +116,22 @@
     const paintR = M.rng(4242);
     // EXT: a table in use { X (in the lab's units), built (data-algo.js), meta { name, text, spec, sample } }
     let EXT = null, extMsg = '', loading = '';
+    // Classic opens before the run: no new points until Generate, Run EM or Train (instructor, Dec 2026). New data, another method and
+    // Reset go back to that. seen: a run has reached its end, and from then on a changed setting shows its result at once.
+    // fin: a tutorial example that opens finished, until Reset
+    let fin = !!api.finished, seen = fin, gmmEnd = false;
+    const fresh = () => !mixOn() && !seen && st.method !== 'kde';
+    // the noise network has not been trained, so there is nothing to generate with
+    const bare = () => !mixOn() && !fin && st.method === 'diff' && st.proc === 'rev' && st.score === 'net' && !netTrain && !(netM && netM.it);
+    // the picture stands before the first step of its run
+    const wait = () => {
+      const m = st.method; if (mixOn() || fin || !X.length) return false;
+      return m === 'gmm' ? fresh() && !gmmIt : m === 'gan' ? !(ganM && ganM.it) && !(ganM && ganM.optG.t) : m === 'vae' ? !(vaeM && vaeM.it) : m === 'diff' && !st.k && (fresh() || bare());
+    };
+    const waitText = () => {
+      const m = st.method, b = m === 'gmm' ? 'Run EM' : m !== 'diff' || bare() ? 'Train' : st.proc === 'fwd' ? 'Add noise' : 'Generate';
+      return [(m === 'gmm' ? 'Not fitted yet' : m !== 'diff' || bare() ? 'Not trained yet' : st.proc === 'fwd' ? 'No noise yet' : 'Only noise so far') + ': press ' + b, 'Press ' + b];
+    };
 
     /* ---------- layout ---------- */
     const L = PG.layout(body);
@@ -155,6 +172,7 @@
     const runNote = PG.ui.note(gRun, '');
     runner.el.addEventListener('click', e => {   // pressing Generate at the end of the timeline starts it again
       if (st.method !== 'diff' || runner.playing() || e.target.closest('button') !== runner.el.querySelector('button')) return;
+      if (bare()) { e.stopPropagation(); startNet(); buildOptions(); update(true); return; }   // the button reads "Train"
       const end = st.proc === 'rev' ? (res ? res.ts.length - 1 : 0) : st.T;
       if (st.k >= end) { st.k = 0; kf = 0; if (sScrub) sScrub.set(0, true); computeGen(); }
     }, true);
@@ -241,8 +259,8 @@
       PG.el(gOpt, 'h3', 'pg-gh', NAME[st.method]);
       const m = st.method;
       if (m === 'gmm') {
-        PG.ui.slider(gOpt, { label: 'Components K', min: 1, max: 16, value: st.K, onChange: v => { st.K = v; insp.pin(null); fitGMM(true); update(true); } });
-        PG.ui.note(gOpt, 'Changing K starts EM again from k-means++ starting means and runs it to convergence. Reset, then Step, to watch each E and M step.');
+        PG.ui.slider(gOpt, { label: 'Components K', min: 1, max: 16, value: st.K, onChange: v => { st.K = v; insp.pin(null); fitGMM(!fresh()); update(true); } });
+        PG.ui.note(gOpt, 'Changing K starts EM again from k-means++ starting means. After your first full run, a new K shows its finished fit at once. Press EM step to watch each E and M step.');
       } else if (m === 'kde') {
         // KDE has nothing to train, so its Run section holds the one control that changes the samples (Codex review)
         logSlider(gExtra, { label: 'Bandwidth h', lo: 0.01, hi: 0.8, value: st.h, fmt: v => v.toFixed(3), onInput: v => { st.h = v; update(true); } });
@@ -260,16 +278,16 @@
         PG.ui.check(gOpt, { label: 'Add decoder noise σₓ = 0.1 to samples', value: st.dnoise, onChange: v => { st.dnoise = v; computeGen(); update(true); } });
         PG.ui.note(gOpt, 'Click the latent view (right) to decode any z.');
       } else {
-        if (st.mx !== 'showdown' && st.mx !== 'guess') PG.ui.seg(gOpt, { label: 'Process', value: st.proc, options: [['rev', 'Reverse (generate)'], ['fwd', 'Forward (add noise)']], onChange: v => { stopStory(); st.proc = v; st.k = 0; kf = 0; st.f = 0; st.rev = -1; insp.pin(null); buildOptions(); update(true); } });
+        if (st.mx !== 'showdown' && st.mx !== 'guess') PG.ui.seg(gOpt, { label: 'Process', value: st.proc, options: [['rev', 'Reverse (generate)'], ['fwd', 'Forward (add noise)']], onChange: v => { stopStory(); st.proc = v; seen = fin; st.k = 0; kf = 0; st.f = 0; st.rev = -1; insp.pin(null); buildOptions(); update(true); } });
         PG.ui.select(gOpt, { label: 'Diffusion steps T', value: String(st.T), options: TSTEPS.map(t => [String(t), String(t)]), onChange: v => { st.T = +v; st.S = Math.min(st.S, st.T); st.S2 = Math.min(st.S2, st.T); newSchedule(); buildOptions(); } });
         PG.ui.seg(gOpt, { label: 'Noise schedule', value: st.sched, options: [['linear', 'Linear'], ['cosine', 'Cosine']], onChange: v => { st.sched = v; newSchedule(); } });
         if (st.proc === 'rev') {
           PG.ui.slider(gOpt, { label: 'Sampling steps', min: 1, max: Math.min(200, st.T), value: st.S, onChange: v => { st.S = v; resample(); buildOptions(); update(true); } });
           PG.ui.seg(gOpt, { label: 'Sampler', value: st.sampler, options: [['ddpm', 'DDPM', 'Stochastic: adds fresh noise each step'], ['ddim', 'DDIM / ODE', 'Deterministic (η = 0), a discretized probability-flow ODE']], onChange: v => { st.sampler = v; resample(); update(true); } });
         }
-        PG.ui.seg(gOpt, { label: 'Score (denoiser)', value: st.score, options: [['oracle', 'Exact oracle'], ['smooth', 'Smoothed'], ['net', 'Network']], onChange: v => { st.score = v; insp.pin(null); if (v === 'net') { ensureNets(); if (!netM.it) startNet(); } else stopNet(); resample(); buildOptions(); update(true); } });
+        PG.ui.seg(gOpt, { label: 'Score (denoiser)', value: st.score, options: [['oracle', 'Exact oracle'], ['smooth', 'Smoothed'], ['net', 'Network']], onChange: v => { if (bare()) st.k = 1e9; st.score = v; insp.pin(null); if (v === 'net') { ensureNets(); if (!netM.it && auto()) startNet(); } else stopNet(); resample(); buildOptions(); update(true); } });
         if (st.score === 'smooth') logSlider(gOpt, { label: 'Smoothing bandwidth', lo: 0.02, hi: 0.5, value: st.bw, fmt: v => v.toFixed(3), onChange: v => { st.bw = v; resample(); update(true); } });
-        if (st.score === 'net') PG.ui.buttons(gOpt, [{ label: netTrain ? 'Pause training' : 'Train network', primary: true, onClick: () => { netTrain ? stopNet() : startNet(); buildOptions(); } }, { label: 'New network', onClick: () => { stopNet(); netM = A.epsNet({ seed: st.seed }); resample(); buildOptions(); update(true); } }]);
+        if (st.score === 'net') PG.ui.buttons(gOpt, [{ label: netTrain ? 'Pause training' : 'Train network', primary: true, onClick: () => { netTrain ? stopNet() : startNet(); buildOptions(); update(true); } }, { label: 'New network', onClick: () => { stopNet(); netM = A.epsNet({ seed: st.seed }); resample(); buildOptions(); update(true); } }]);
         PG.ui.check(gOpt, { label: 'Score field (arrows)', value: st.field, onChange: v => { st.field = v; save(); draw(); } });
         if (st.proc === 'rev' && st.mx === 'classic') {
           PG.ui.seg(gOpt, { label: 'Compare (right panel)', value: st.cmp, options: [['off', 'Off'], ['sampler', 'Other sampler'], ['steps', 'Other step count'], ['z', 'Other noise', 'The same start, with other random numbers on the way']], onChange: v => { st.cmp = v; resample(); buildOptions(); update(true); } });
@@ -292,7 +310,7 @@
       metNote.style.minHeight = m === 'diff' ? '7.2em' : '';
       // the runner's meaning changes with the method
       runner.el.hidden = m === 'kde';
-      runOpts.playLabel = m === 'diff' ? (st.proc === 'rev' ? 'Generate' : 'Add noise') : m === 'gmm' ? 'Run EM' : 'Train';
+      runOpts.playLabel = m === 'diff' ? (st.proc === 'fwd' ? 'Add noise' : bare() ? 'Train' : 'Generate') : m === 'gmm' ? 'Run EM' : 'Train';
       runner.el.querySelectorAll('button')[1].textContent = m === 'gmm' ? 'EM step' : m === 'diff' ? 'Step' : 'Step';
       runner.stop();
       gMet.querySelectorAll('.pg-met').forEach(e => e.remove());
@@ -309,7 +327,7 @@
     /* ---------- data ---------- */
     // the training points are given (drawn or from a table), not sampled from a known shape
     const given = () => st.target === 'draw' || isExt(st.target);
-    function newData(resetNets) {
+    function newData(resetNets, same) {   // same: another version of the scenario, on the same points
       if (isExt(st.target)) {
         if (EXT && (EXT.meta.sample || 'own') === st.target) { X = EXT.X.map(p => p.slice()); }
         else { EXT = null; X = []; if (hasData()) loadExt(); }
@@ -319,18 +337,21 @@
         else X = A.target(st.target, st.n, st.seed);
       }
       paintSrc();
-      dataChanged(resetNets);
+      dataChanged(resetNets, same);
     }
-    function dataChanged(resetNets) {
+    function dataChanged(resetNets, same) {
       dataVer++;
+      if (!same && !fin) { ganM = vaeM = null; if (!mixOn()) { runner.stop(); resetNets = true; } }
       Xe = given() ? X : A.target(st.target, 400, 9000 + st.seed);
       Eref = given() ? NaN : A.energy(A.target(st.target, NG, 7000 + st.seed), Xe);
       baseCopy = given() || !X.length ? NaN : A.copies(A.target(st.target, NG, 5000 + st.seed), X);
       bank = A.noiseBank(NG, 1000 + st.seed); bank2 = A.noiseBank(NG, 2000 + st.seed);
       fwdEps = A.noiseBank(Math.max(1, X.length), 3000 + st.seed).map(b => b.z);
       if (resetNets) { stopNet(); ganM = vaeM = netM = null; latentPick = null; }
+      if (!same) seen = fin;
+      if (fresh()) st.k = 0;
       ensureNets();
-      fitGMM(true); kdeCurve = null; resample();
+      fitGMM(!fresh()); kdeCurve = null; resample();
       insp.pin(null); save(); update(true);
     }
     const median = a => { if (!a.length) return NaN; const b = a.slice().sort((p, q) => p - q); return b[Math.floor(b.length / 2)]; };
@@ -362,7 +383,7 @@
 
     /* ---------- the methods ---------- */
     function fitGMM(converge) {
-      gmmLL = []; gmmIt = 0;
+      gmmLL = []; gmmIt = 0; gmmEnd = false;
       if (X.length < 2) { gmm = null; return; }
       gmm = A.gmmInit(X, Math.min(st.K, X.length), st.seed);
       gmmLL.push(A.gmmLogLik(X, gmm));
@@ -372,7 +393,8 @@
       if (!gmm) return false;
       gmm = A.gmmStep(X, gmm, 1e-6); gmmIt++;
       const ll = A.gmmLogLik(X, gmm); gmmLL.push(ll);
-      return !(Math.abs(ll - gmmLL[gmmLL.length - 2]) < 1e-7 || gmmIt >= 1000);
+      gmmEnd = Math.abs(ll - gmmLL[gmmLL.length - 2]) < 1e-7 || gmmIt >= 1000;
+      return !gmmEnd;
     }
     function newSchedule() { insp.pin(null); sch = A.schedule(st.T, st.sched); st.k = Math.min(st.k, st.proc === 'rev' ? st.S : st.T); resample(); buildOptions(); update(true); }
     function scoreModel() { return A.scoreModel(st.score, { X, h: st.bw, net: netM }); }
@@ -385,7 +407,8 @@
       const ck = cmpKind();
       if (ck !== 'off') resB = A.sample({ sch, steps: ck === 'steps' ? st.S2 : st.S, N: NG, seed, zseed: ck === 'z' ? zseed + 7919 : zseed, sampler: ck === 'sampler' ? (st.sampler === 'ddpm' ? 'ddim' : 'ddpm') : st.sampler, model: ck === 'score' ? A.scoreModel(scoreB(), { X, h: st.bw, net: netM }) : mdl, xT: res.path[0] });
       runVer++; sdCache = null; netAtRun = netM ? netM.it : -1;
-      if (st.proc === 'rev') { const end = res.ts.length - 1; st.k = st.mx === 'guess' ? Math.min(st.k, end) : wasEnd ? end : Math.min(st.k, end); kf = runner.playing() ? Math.min(kf, end) : st.k; }
+      if (st.proc === 'rev' && ((fresh() && !netTrain) || bare())) { st.k = kf = 0; if (sScrub) sScrub.set(0, true); }   // before the first run: pure noise
+      else if (st.proc === 'rev') { const end = res.ts.length - 1; st.k = st.mx === 'guess' ? Math.min(st.k, end) : wasEnd ? end : Math.min(st.k, end); kf = runner.playing() ? Math.min(kf, end) : st.k; }
       if (st.f >= NG) st.f = 0;
     }
     // what the right panel compares: Classic's Compare setting, Showdown's rival run, or nothing (the other modes)
@@ -395,7 +418,7 @@
     // the generated samples of the current method, each { x, ... } (what the Inspector explains)
     function computeGen() {
       const m = st.method;
-      if (m === 'gmm') gen = gmm ? A.gmmSample(gmm, bank) : [];
+      if (m === 'gmm') gen = gmm && !wait() ? A.gmmSample(gmm, bank) : [];
       else if (m === 'kde') gen = A.kdeSample(X, st.h, bank);
       else if (m === 'gan') gen = bank.map(b => ({ x: ganM.gen(b.z), z: b.z }));
       else if (m === 'vae') gen = bank.map((b, i) => { const mu = vaeM.decode(b.z), e = bank2[i].z, x = st.dnoise ? [mu[0] + vaeM.sx * e[0], mu[1] + vaeM.sx * e[1]] : mu; return { x, z: b.z, mean: mu, e }; });
@@ -405,12 +428,19 @@
     }
 
     /* ---------- running: EM steps, training, or playing the diffusion timeline ---------- */
-    let kf = 0, frames = 0, lastInsp = 0;
+    let kf = 0, frames = 0, lastInsp = 0, hold = 0;   // hold: EM waits a little between two iterations, longer at first, so they can be seen
+    const auto = () => fin || mixOn();   // who trains by itself: the explain modes and a finished example
+    // the first run in Classic has reached its end: from now on results show at once
+    function arrive() {
+      if (!fresh() || !X.length || (netTrain && st.proc === 'rev')) return false;
+      const m = st.method; seen = m === 'gmm' ? gmmEnd : m === 'diff' && st.k >= (st.proc === 'fwd' ? st.T : res ? res.ts.length - 1 : Infinity);
+      return seen;
+    }
     // a version of a scenario stops at its number of rounds and its result is kept; press Train again to go on
     const ran = it => { if (it === curE()) { keepRun(); return false; } return it < 60000; };
     function stepMethod() {
       const m = st.method;
-      if (m === 'gmm') { if (gmmIt === 0 && !gmm) return false; const more = gmmStepOnce(); computeGen(); return more; }
+      if (m === 'gmm') { if (gmmIt === 0 && !gmm) return false; if (runner.playing() && ++hold % (gmmIt < 10 ? 40 : 8)) return true; const more = gmmStepOnce(); computeGen(); return more; }
       if (m === 'gan') { if (!X.length) return false; ganM.optD.lr = st.lrD; ganM.optG.lr = st.lrG; ganM.step(X, st.kD); if (curS() && curS().curve && ganM.optG.t % A.TRACK === 0) track.push([ganM.optG.t, A.ringModes(bank.map(b => ganM.gen(b.z))).covered]); return ran(ganM.optG.t); }
       if (m === 'vae') { if (!X.length) return false; vaeM.step(X); return ran(vaeM.it); }
       if (m === 'diff') {
@@ -423,12 +453,13 @@
       return false;
     }
     function resetMethod() {
-      const m = st.method;
+      const m = st.method, tr = netTrain;
+      if (!mixOn()) { stopNet(); seen = fin = false; }
       if (m === 'gmm') fitGMM(false);
       track = [];
       if (m === 'gan') ganM = A.gan({ seed: st.seed, lrD: st.lrD, lrG: st.lrG, loss: st.loss });
       if (m === 'vae') vaeM = A.vae({ seed: st.seed, beta: st.beta });
-      if (m === 'diff') { st.k = 0; kf = 0; if (sScrub) sScrub.set(0, true); }
+      if (m === 'diff') { st.k = 0; kf = 0; if (tr && !mixOn()) buildOptions(); else if (sScrub) sScrub.set(0, true); }
       computeGen(); update(true);
     }
     function toEnd() {   // reduced motion: jump to a finished state
@@ -441,6 +472,7 @@
     function afterRun() { computeGen(); update(true); }
     function frameDraw() {
       frames++;
+      if (arrive()) { update(true); return; }
       if (st.method === 'gan' || st.method === 'vae') computeGen();
       draw(); runInfo();
       const playing = runner.playing();
@@ -454,14 +486,19 @@
       const m = st.method;
       const txt = m === 'gmm' ? `EM iteration ${gmmIt}` : m === 'gan' ? `D steps ${ganM ? ganM.it : 0} · G steps ${ganM ? ganM.optG.t : 0}` : m === 'vae' ? `step ${vaeM ? vaeM.it : 0}` : m === 'diff' ? `t = ${curT(st.k)} of ${st.T}` : '';
       runner.info(txt);
+      runner.el.querySelector('.pg-runinfo').style.flexBasis = m === 'diff' ? '100%' : '';   // a row of its own: fewer digits must not pull it up beside the buttons
+      stripHead.querySelector('[data-k="keep"]').disabled = wait();
       runNote.innerHTML = m === 'diff' && st.score === 'net' ? `Network: ${netM ? netM.it : 0} training steps${netTrain ? ' (training…)' : ''}.` : '';
     }
     // the diffusion network trains in its own loop, so you can scrub the timeline while it learns
     let netRaf = 0;
     function startNet() {
       ensureNets(); if (!X.length) return;
-      if (PG.reduced()) { const n = curE() > netM.it ? curE() - netM.it : 1500; for (let i = 0; i < n; i++) netM.step(X, sch); if (netM.it === curE()) keepRun(); resample(); computeGen(); update(true); return; }
+      if (PG.reduced()) { const n = curE() > netM.it ? curE() - netM.it : 1500; for (let i = 0; i < n; i++) netM.step(X, sch); if (netM.it === curE()) keepRun(); if (!mixOn()) { netM.own = seen = true; if (st.proc === 'rev') st.k = 1e9; } resample(); if (sScrub) sScrub.set(st.k, true); computeGen(); update(true); return; }
+      const first = st.method === 'diff' && st.proc === 'rev' && wait();
       netTrain = 1; netCap = curE() > netM.it ? curE() : netM.it + 4000; netFrames = 0;
+      if (!mixOn()) netM.own = true;   // trained in Classic, so Classic keeps it after an explain mode
+      if (first) { st.k = 1e9; resample(); if (sScrub) sScrub.set(st.k, true); update(true); }   // show the end of the way, where the learning can be seen
       const loop = () => {
         netRaf = 0;
         if (!netTrain) return;
@@ -473,21 +510,28 @@
         // new samples from the improving network (not while a guess is open or a replay runs: they would change under it)
         if (netFrames % 45 === 0 && st.method === 'diff' && st.score === 'net' && st.mx !== 'guess' && !storyT) { resample(); computeGen(); metrics(); insp.refresh(); renderPanel(); }
         if (st.method === 'diff') { drawChart(); runInfo(); if (netFrames % 45 === 0) draw(); }
-        if (netM.it >= netCap) { stopNet(); if (st.method === 'diff') buildOptions(); return; }
+        if (netM.it >= netCap) { stopNet(); if (st.method === 'diff') { buildOptions(); update(true); } return; }
         netRaf = requestAnimationFrame(loop);
       };
       netRaf = requestAnimationFrame(loop);
     }
     function stopNet() {
       const was = netTrain; netTrain = 0; cancelAnimationFrame(netRaf); netRaf = 0;
+      if (was && !mixOn()) seen = true;
       if (was && !dead && st.method === 'diff' && st.score === 'net') { resample(); computeGen(); update(true); }
     }
-    function setMethod(v) {
+    // back: from an explain mode to the method Classic had before, with the run it had
+    function setMethod(v, back) {
       runner.stop(); st.method = v; latentPick = null; segMeth.set(v, true);
+      if (!back && !fin) { stopNet(); seen = false; ganM = vaeM = netM = null; track = []; }
+      begin();
       ensureNets(); computeGen(); insp.pin(null); buildOptions(); save(); update(true);
+      if (!auto()) return;
       if ((v === 'gan' && ganM.it === 0) || (v === 'vae' && vaeM.it === 0)) { if (X.length) runner.play(); }
       if (v === 'diff' && st.score === 'net' && netM.it === 0) startNet();
     }
+    // the start of a run that has not been made yet
+    function begin() { if (!fresh()) return; ensureNets(); st.k = kf = 0; if (st.method === 'gmm') fitGMM(false); else if (st.method === 'diff') resample(); }
 
     /* ---------- metrics ---------- */
     function metrics() {
@@ -505,7 +549,14 @@
       if (m === 'diff' && st.proc === 'rev' && isFinite(c.cp)) note += `Copies: ${(100 * c.cp).toFixed(0)}% of the samples lie within 0.01 of a training point${isFinite(baseCopy) ? ` (a fresh target sample: ${(100 * baseCopy).toFixed(0)}%)` : ''}${isFinite(baseCopy) && c.cp > 2 * baseCopy + 0.05 ? ': the model is copying its training data.' : '.'}`;
       if (m === 'diff' && st.proc === 'rev' && st.k < (res ? res.ts.length - 1 : 0)) note += ' (Scores the particles at the scrubbed step.)';
       if (!X.length) note = loading ? `Loading ${loading}…` : isExt(st.target) ? 'No table yet: choose “Your data…”.' : 'No training points yet: choose Paint and drag on the plane.';
+      if (wait() && (m === 'gmm' || m === 'diff')) {   // nothing generated: no scores, but the note keeps the room it will need
+        met.set('–', st.target === 'ring' ? '–' : 'n/a', '–');
+        metNote.innerHTML = (isFinite(Eref) ? `A fresh sample from the target scores about ${F(Eref, 4)}. ` : given() ? note.split('. ')[0] + '. ' : '') + '<span style="visibility:hidden">' + (st.target === 'ring' ? '10% of the samples land within 3σ of a ring center. ' : '')
+          + (m === 'diff' && st.proc === 'rev' ? 'Copies: 10% of the samples lie within 0.01 of a training point (a fresh target sample: 10%). (Scores the particles at the scrubbed step.)' : '') + '</span>';
+        return;
+      }
       metNote.textContent = note;
+      if (m === 'diff' && st.proc === 'rev' && X.length && st.k >= lastIx() && !/training data\.$/.test(note)) metNote.insertAdjacentHTML('beforeend', '<span style="visibility:hidden"> (Scores the particles at the scrubbed step.)</span>');   // the same height at every step
     }
     const ema = a => { let s = a[0]; for (let i = 1; i < a.length; i++) s = 0.97 * s + 0.03 * a[i]; return s; };
 
@@ -559,7 +610,7 @@
       if (X.length) {
         if (fwd) { if (gen.length) it.push(made(C.slate, 'training point with noise added')); } else it.push(train);
         if (m === 'gmm' && gmm) it.push({ s: 'x', r: 4.5, stroke: C.ink, lw: 2.2, t: 'mean of a component' });
-        if (gen.length && !fwd) it.push(made(m === 'gmm' ? C.P[0] : m === 'kde' ? C.orange : m === 'diff' ? C.blue : zcolor([0.6, 0.6], C), m === 'gmm' ? 'generated, colored by component' : m === 'gan' || m === 'vae' ? 'generated, colored by its z' : 'generated point'));
+        if ((gen.length || wait()) && !fwd) it.push(made(m === 'gmm' ? C.P[0] : m === 'kde' ? C.orange : m === 'diff' ? C.blue : zcolor([0.6, 0.6], C), m === 'gmm' ? 'generated, colored by component' : m === 'gan' || m === 'vae' ? 'generated, colored by its z' : 'generated point'));
         if (m === 'diff') top.push(train, !fwd && resB ? made(C.orange, 'generated point') : made(C.green, 'guess for one point'));
         else if (m === 'kde') top.push({ s: 0, r: 2.8, fill: C.ink2, t: 'training point' }, { s: 'ring', stroke: C.orange, lw: 1.4, t: 'its kernel, radius h' });
       }
@@ -614,6 +665,7 @@
       PG.text(ctx, lab, 10, 14, { C, size: 12, bold: true, halo: true });
       if (m === 'diff' && st.score === 'oracle' && st.proc === 'rev') PG.text(ctx, ['Exact oracle: the score of the training points themselves', 'Exact oracle: the score of the training points', 'Exact oracle'], 10, 31, { C, size: 11, halo: true, color: C.rose });
       if (!X.length) PG.text(ctx, loading ? `Loading ${loading}…` : st.target === 'draw' ? 'Choose Paint, then drag here to draw training points' : 'No training points', f.w / 2, f.h / 2, { C, align: 'center', size: 13, halo: true, color: C.ink2 });
+      else if (wait()) PG.waitTag(ctx, waitText(), v.X(0), v.Y(-2.05), C);
       drawTop(); drawChart();
     }
     function drawField(ctx, v, C) {
@@ -661,14 +713,14 @@
     // the whole reverse path of one particle, with its score arrows; the current step is ringed
     function drawPath(ctx, v, C, R, i, col) {
       if (!R || !R.path[0][i]) return;
-      ctx.beginPath(); R.path.forEach((p, k) => { const x = p[i]; k ? ctx.lineTo(v.X(x[0]), v.Y(x[1])) : ctx.moveTo(v.X(x[0]), v.Y(x[1])); });
+      const kk = R === res ? Math.min(st.k, R.path.length - 1) : Math.round(st.k / Math.max(1, res.path.length - 1) * (R.path.length - 1)), way = fresh() ? R.path.slice(0, kk + 1) : R.path;   // before the first run has ended: only the way so far
+      ctx.beginPath(); way.forEach((p, k) => { const x = p[i]; k ? ctx.lineTo(v.X(x[0]), v.Y(x[1])) : ctx.moveTo(v.X(x[0]), v.Y(x[1])); });
       ctx.strokeStyle = PG.rgba(C.ink, 0.75); ctx.lineWidth = 1.6; ctx.stroke();
       const mx = Math.max(1e-9, ...R.eps.map((E, k) => Math.hypot(E[i][0], E[i][1]) / Math.sqrt(1 - R.coef[k].abT) * (1 - R.coef[k].abT)));
-      R.path.forEach((p, k) => {
+      way.forEach((p, k) => {
         const x = p[i]; dot(ctx, v, x, 2.2, PG.mix(C.slate, col, k / Math.max(1, R.path.length - 1)));
         if (k < R.eps.length) { const c = R.coef[k], e = R.eps[k][i], s = [-e[0] / Math.sqrt(1 - c.abT), -e[1] / Math.sqrt(1 - c.abT)], len = (1 - c.abT) * 0.45 / mx; if (R.path.length <= 60 || k % Math.ceil(R.path.length / 60) === 0) PG.arrow(ctx, v.X(x[0]), v.Y(x[1]), v.X(x[0] + s[0] * len), v.Y(x[1] + s[1] * len), { color: PG.rgba(C.teal, 0.85), lw: 1.2, head: 4 }); }
       });
-      const kk = R === res ? Math.min(st.k, R.path.length - 1) : Math.round(st.k / Math.max(1, res.path.length - 1) * (R.path.length - 1));
       ring(ctx, v, R.path[kk][i], 7.5, C.ink);
       dot(ctx, v, R.path[0][i], 3.5, null, C.ink2);
     }
@@ -684,7 +736,8 @@
       if (m === 'gmm') {
         cap = 'Soft assignments (E step)';
         frame(ctx, v, C);
-        if (gmm) {
+        if (gmm && wait()) X.forEach(x => dot(ctx, v, x, 3.2, C.ink2));   // no owners before the first E step
+        else if (gmm) {
           const R = A.gmmLogResp(X, gmm), pal = C.P.map(PG.rgb);
           X.forEach((x, i) => { const rr = R[i].l.map(Math.exp), c = [0, 0, 0]; rr.forEach((p, k) => { const q = pal[k % 8]; c[0] += p * q[0]; c[1] += p * q[1]; c[2] += p * q[2]; }); dot(ctx, v, x, 3.2, `rgb(${c.map(Math.round).join(',')})`, PG.rgba(C.ink, 0.25)); });
         }
@@ -735,7 +788,7 @@
     }
     // x0^ = (x_t - sqrt(1 - abar) eps^) / sqrt(abar) for each particle at the current step
     function denoised() {
-      if (st.method !== 'diff' || !X.length) return [];
+      if (st.method !== 'diff' || !X.length || (st.proc === 'rev' && wait())) return [];
       if (st.proc === 'rev') { if (!res) return []; const k = Math.min(st.k, res.x0s.length - 1); return st.k >= res.x0s.length ? res.path[res.path.length - 1] : res.x0s[k]; }
       const ab = curAb(); if (ab >= 1) return X;
       const mdl = scoreModel();
@@ -816,7 +869,10 @@
     const curS = () => A.scenario(st.scn), curE = () => { const s = curS(); return s && st.sv >= 0 ? A.scenarioRounds(s, st.sv) : 0; };
     const itNow = () => (st.method === 'gan' ? (ganM ? ganM.optG.t : 0) : st.method === 'vae' ? (vaeM ? vaeM.it : 0) : st.score === 'net' ? (netM ? netM.it : 0) : 0);
     const roundKey = () => `${xRound}|${zRound}`;
-    const runOf = i => (runs[i] && runs[i].rk === roundKey() ? runs[i] : null);
+    // before the first run: only what the reader has trained (runs also holds what an explain mode or an earlier run has computed)
+    const kept = i => (runs[i] && runs[i].rk === roundKey() ? runs[i] : null);
+    const runOf = i => (!fresh() || (A.scenarioRounds(curS(), i) && !(i === st.sv && wait())) ? kept(i) : null);
+    const noRun = i => (A.scenarioRounds(curS(), i) && !(i === st.sv && itNow()) ? 'not trained' : fresh() ? 'not run yet' : '…');
     // the version on the screen trains now (or stopped before its budget)
     const partial = () => { const e = curE(), it = itNow(); return !!e && !cmpT && it > 0 && it < e; };
     function buildScen() {
@@ -830,18 +886,18 @@
     const store = (i, r, net) => { runs[i] = Object.assign({}, r, { rk: roundKey(), net }); };
     const measureNow = i => { const set = A.scenarioSet(curS(), i), net = set.m === 'gan' ? ganM : set.m === 'vae' ? vaeM : set.m === 'diff' && set.sm === 'net' ? netM : null; return [A.measure(set, A.dataOf(set), net, { x: xRound, z: zRound }), net]; };
     // the version on the screen has reached its budget: its result stays in the strip
-    function keepRun() { if (st.sv < 0 || !curS()) return; const [r, net] = measureNow(st.sv); r.track = track.slice(); store(st.sv, r, net); }
+    function keepRun() { if (st.sv < 0 || !curS()) return; if (!mixOn()) seen = true; const [r, net] = measureNow(st.sv); r.track = track.slice(); store(st.sv, r, net); }
     // versions with nothing to train are computed right away, one at a time so the page stays quick
     function fillRuns() {
       clearTimeout(fillT); fillT = 0;
-      const s = curS(); if (!s || dead) return;
+      const s = curS(); if (!s || dead || fresh()) return;
       const i = s.variants.findIndex((_, k) => !A.scenarioRounds(s, k) && !runOf(k));
       if (i < 0) return;
       fillT = setTimeout(() => { fillT = 0; if (dead || curS() !== s) return; const set = A.scenarioSet(s, i); store(i, A.measure(set, A.dataOf(set), null, { x: xRound, z: zRound }), null); paintResults(); drawStrip(); drawChart(); fillRuns(); }, 0);
     }
     function paintResults() {
       const s = curS(); if (!s || !scBar) return;
-      scBar.results(i => { if (i === st.sv && partial()) return `round ${itNow()}`; const r = runOf(i); return r ? A.MEASURES[s.main].small(r[s.main]) : A.scenarioRounds(s, i) ? 'not trained' : '…'; });
+      scBar.results(i => { if (i === st.sv && partial()) return `round ${itNow()}`; const r = runOf(i); return r ? A.MEASURES[s.main].small(r[s.main]) : noRun(i); });
     }
     function paintScen() {
       if (!scBar) return;
@@ -885,23 +941,24 @@
     function applyScen(key, vi) {
       const s = A.scenario(key); if (!s) return;
       runner.stop(); stopStory(); stopCompare(); stopNet();
-      if (st.scn !== key) { runs = {}; yard = null; xRound = zRound = 0; st.ch = s.chart === 'own' ? 'own' : 'vs'; st.field = false; }
+      if (st.scn !== key) { seen = fin; runs = {}; yard = null; xRound = zRound = 0; st.ch = s.chart === 'own' ? 'own' : 'vs'; st.field = false; }
       const o = parse(A.scenarioSet(s, vi));
       if (mixOn() && o.method !== 'diff') { st.m0 = null; setMix('classic'); }
       Object.assign(st, o, { scn: key, sv: vi, spec: null, guess: null, gkey: '', f: 0, rev: -1 });
+      sch = A.schedule(st.T, st.sched);   // each version brings its own noise schedule
       EXT = null; loading = ''; extMsg = ''; latentPick = null; res = resB = null; track = [];
       selT.input.value = st.target; sN.set(st.n, true); segMeth.set(st.method, true);
       ganM = vaeM = netM = null; gen = [];   // the old points belong to the old method: nothing may draw them again
-      const r = runOf(vi);   // a version that is trained already opens with its network
+      const r = kept(vi);   // a version that is trained already opens with its network
       if (r && r.net) { if (st.method === 'gan') { ganM = r.net; track = r.track.slice(); } else if (st.method === 'vae') vaeM = r.net; else netM = r.net; if (itNow() !== A.scenarioRounds(s, vi)) { ganM = vaeM = netM = null; track = []; } }
-      syncRail(); newData(false); fitHeights();
+      syncRail(); newData(false, true); fitHeights();
       runner.el._run.speed('Fast');
       if (st.mx === 'guess') newQuestion(false); else if (st.mx === 'story') { setK(0); update(true); } else update(true);
       trainVersion();
     }
-    // a version that needs training starts by itself, as a method does when you choose it
+    // a version that needs training waits for Train; in an explain mode and in a finished example it starts by itself
     function trainVersion() {
-      const e = curE(); if (!e || itNow() || !X.length || cmpT) return;
+      const e = curE(); if (!auto() || !e || itNow() || !X.length || cmpT) return;
       if (st.method === 'diff') startNet(); else runner.play();
     }
     // which version do the settings match? Other points: the scenario is over (its results would come from different data)
@@ -924,7 +981,7 @@
         while (j.left > 0 && performance.now() - t0 < 24) j.step();
         if (j.left <= 0) { store(i, xRound || zRound ? Object.assign(A.measure(j.set, j.D, j.net, { x: xRound, z: zRound }), { track: j.track }) : j.result(), j.net); j = null; i++; paintResults(); drawStrip(); drawChart(); }
         if (i < s.variants.length) { cmpT = setTimeout(go, 0); return; }
-        stopCompare(); applyScen(s.key, Math.max(0, st.sv));
+        stopCompare(); if (!mixOn()) seen = true; applyScen(s.key, Math.max(0, st.sv));
       };
       cmpT = setTimeout(go, 30);
     }
@@ -972,7 +1029,7 @@
         if (!s) { const k = keptF[i]; miniPlane(cv, k.X, k.G, col); put(big, isFinite(k.E) ? A.MEASURES.E.small(k.E) : '–'); put(small, k.inside == null ? ' ' : A.MEASURES.inside.small(k.inside)); return; }
         const live = i === st.sv && partial(), r = runOf(i), b = s.bars.find(k => k !== s.main) || 'E';
         miniPlane(cv, X, live ? gen.map(g => g.x) : r ? r.G : null, col);
-        put(big, live ? `round ${itNow()}` : r ? A.MEASURES[s.main].small(r[s.main]) : A.scenarioRounds(s, i) ? 'not trained' : '…');
+        put(big, live ? `round ${itNow()}` : r ? A.MEASURES[s.main].small(r[s.main]) : noRun(i));
         put(small, live ? `of ${curE()}` : r ? A.MEASURES[b].small(r[b]) : ' ');
       });
     }
@@ -988,7 +1045,7 @@
       }
       if (!yard) yard = A.yardstick(A.scenarioSet(s, 0));
       const rows = V.map((v, i) => ({ name: v.name.replace(/ \(.*\)$/, ''), r: i === st.sv && partial() ? null : runOf(i), col: col(i) }));
-      if (st.sv < 0 && gen.length && metCache && st.k >= (res && st.method === 'diff' ? res.ts.length - 1 : 0)) rows.push({ name: 'Yours', r: mine(s), col: C.slate });
+      if (st.sv < 0 && gen.length && metCache && !wait() && st.k >= (res && st.method === 'diff' ? res.ts.length - 1 : 0)) rows.push({ name: 'Yours', r: mine(s), col: C.slate });
       const n = s.bars.length, unit = (bx.h - 4) / (n * (rows.length + 1.25)), bh = Math.min(20, unit), size = Math.max(11, Math.min(12.5, bh * 0.66));
       ctx.font = `700 ${size}px ${C.font}`;
       // no room for the names beside the bars: their first words, where these tell the rows apart ("Smoothed formula" → "Smoothed")
@@ -1080,7 +1137,7 @@
     });
     let dsoon = 0;
     const drawSoon = () => { cancelAnimationFrame(dsoon); dsoon = requestAnimationFrame(draw); };
-    function update(refresh) { computeGen(); metrics(); draw(); runInfo(); save(); renderPanel(); if (refresh) insp.refresh(); }
+    function update(refresh) { arrive(); computeGen(); metrics(); draw(); runInfo(); save(); renderPanel(); if (refresh) insp.refresh(); }
 
     /* ---------- explain modes: Detective, Step by step, Showdown, Guess first (all about diffusion) ---------- */
     // The focus is the particle the student follows (reverse process) or the training point being noised (forward).
@@ -1389,13 +1446,15 @@
     function setMix(v) {
       stopStory(); runner.stop(); clearFit();
       if (v !== 'classic' && curS() && st.method !== 'diff') dropScen();   // the explain modes are about diffusion
-      if (v !== 'classic' && st.mx === 'classic') st.m0 = st.method;
+      if (v !== 'classic' && st.mx === 'classic') { st.m0 = st.method; if (st.proc === 'rev' && (!seen || st.method !== 'diff' || bare())) st.k = 1e9; }   // the modes show the finished run
       st.mx = v; st.rev = -1; st.guess = null; st.gkey = '';
       modeBar.set(v); grow.stick(v === 'classic'); L.stage.classList.toggle('gn-mx', v !== 'classic');
       insp.pin(null); insp.hover(null);
       if (v === 'classic') {
-        syncRail(); resample(); fitHeights();
-        if (st.m0 && st.m0 !== st.method) { setMethod(st.m0); return; }   // back to the method you had before the modes
+        // a network that only an explain mode has trained does not count as a run in Classic
+        if (!fin && netM && netM.it && !netM.own) { const own = seen; stopNet(); seen = own; netM = null; ensureNets(); for (const i in runs) if (runs[i].net && !runs[i].net.own) delete runs[i]; }
+        begin(); syncRail(); resample(); fitHeights();
+        if (st.m0 && st.m0 !== st.method) { setMethod(st.m0, true); return; }   // back to the method you had before the modes
         update(true); return;
       }
       st.method = 'diff'; segMeth.set('diff', true); latentPick = null;
@@ -1565,8 +1624,8 @@
         let note = `<p>Particle #${i} at t = ${c.t}, position ${vec(x, 3)}. ${ddim ? 'DDIM (η = 0) moves deterministically: it predicts the clean point x̂₀ and re-noises it to the next noise level with the same ε̂. It is a step of the probability-flow ODE.' : `DDPM removes the predicted noise and adds fresh noise σz, with σ² the posterior variance β̃ = (1 − ᾱ_s)/(1 − ᾱ_t)·β${c.s === 0 ? ' (zero on the last step)' : ''}.`}${skipped ? ` The sampler skips from t = ${c.t} to ${c.s}, so α and β are the respaced values α′ = ᾱ_t/ᾱ_s, β′ = 1 − α′.` : ''}</p>`;
         const rows = [['next step', `t = ${c.t} → ${c.s}`], ['predicted clean point x̂₀', vec(x0)]];
         if (st.score !== 'net') { const m = A.mixScore(X, c.abT, st.score === 'smooth' ? st.bw : 0, x); rows.push(['strongest training point', `#${m.top}, weight ${F(m.maxW, 3)}`]); if (st.score === 'oracle' && m.maxW > 0.9) note += `<p class="gn-warn">One training point (#${m.top}) carries ${(100 * m.maxW).toFixed(0)}% of the weight: the oracle is pulling this particle onto a copy of it.</p>`; }
-        if (resB && resB.path[0][i]) rows.push(['right panel, final position', vec(resB.final[i])]);
-        rows.push(['final position (t = 0)', vec(res.final[i])]);
+        if (resB && resB.path[0][i]) rows.push(['right panel, final position', fresh() ? 'not run yet' : vec(resB.final[i])]);
+        rows.push(['final position (t = 0)', fresh() ? 'not run yet' : vec(res.final[i])]);
         return { kicker: `${ddim ? 'DDIM' : 'DDPM'} step · ${SCORE[st.score]}`, color: C.blue, title: `Particle #${i}: t = ${c.t} → ${c.s}`, body: note + (st.k >= last ? '<p>(At t = 0 the path is finished: this is its last step.)</p>' : ''), tex, rows };
       }
       if (sel.kind === 'data' && X[sel.id]) {
@@ -1611,8 +1670,8 @@
     fitHeights();
     update(true);
     if (st.scn) runner.el._run.speed('Fast');
-    if (st.method === 'gan' || st.method === 'vae') { if (X.length) runner.play(); }
-    if (st.method === 'diff' && st.score === 'net') startNet();
+    if (auto() && (st.method === 'gan' || st.method === 'vae')) { if (X.length) runner.play(); }
+    if (auto() && st.method === 'diff' && st.score === 'net') startNet();
     if (st.mx === 'guess') newQuestion(false);
     runner.el.addEventListener('click', e => { if (e.target.closest('button')) stopStory(); }, true);   // the runner and the replay never run together
     const offDrop = hasData() ? PG.data.dropTarget(L.stage, f => openData(f)) : () => {};
@@ -1622,11 +1681,11 @@
       draw(); drawStrip();
     }), offT = PG.onTheme(() => { if (fitW > 0 && !runner.playing() && !netTrain) { fitHeights(); update(false); } draw(); drawStrip(); renderPanel(); });   // also called when a font arrives: the text heights change then
     api.about(`<h2>How to use this lab</h2>
-<ul><li><b>Scenarios.</b> Choose a ready-made case on top of the lab. Each has two to four versions that differ in one idea. Click a version to open it; one that needs training starts by itself. "Compare all" runs every version from the same start. The row of small pictures under the plane shows all versions side by side, and the chart has two views: "Versions" with the measures of all of them, and "This run". A changed setting is marked as yours, and other points bring you back to Free play.</li>
+<ul><li><b>Scenarios.</b> Choose a ready-made case on top of the lab. Each has two to four versions that differ in one idea. Click a version to open it, then press the Run button: Generate, Run EM or Train. "Compare all" runs every version from the same start. Once the first run is done, the row of small pictures under the plane shows the versions side by side (a version that needs training waits for its own Train). The chart has two views: "Versions" with the measures of all of them, and "This run". A changed setting is marked as yours, and other points bring you back to Free play.</li>
 <li><b>Compare your own results.</b> In Free play, press "Keep this result", change something and keep the next one: up to four results stay side by side.</li>
 <li><b>Pick a target and a method:</b> a Gaussian mixture, a kernel density estimate (KDE), a generative adversarial network (GAN), a variational autoencoder (VAE) or a diffusion model. The faint dots are the training points; the colored dots are ${NG} generated samples. The same target works for all five methods, so you can compare them on equal terms. "Draw your own" lets you paint the training points (Paint, then drag; Erase removes them).</li>
 <li><b>Inspect.</b> Hover anything to preview, click to pin: a generated sample, a training point, a mixture component (its center cross), a latent point (right panel, for the GAN and the VAE), a diffusion particle, or an empty place. The Inspector shows the formula with this point's numbers. Esc clears the pin.</li>
-<li><b>Run.</b> The run controls step expectation-maximization (EM) for the mixture, train the GAN and the VAE live, and play the diffusion timeline. The GAN also has single discriminator and generator steps.</li>
+<li><b>Run.</b> Each method opens before its run: the training points and no result. Picture the new points first, then press Run EM, Train or Generate. After a full run of the mixture or of diffusion, a changed setting shows its result at once; new points, another method and Reset take you back to the start. The run controls step expectation-maximization (EM) for the mixture, train the GAN and the VAE live, and play the diffusion timeline. The GAN also has single discriminator and generator steps.</li>
 <li><b>Diffusion.</b> Two samplers: DDPM (denoising diffusion probabilistic model, stochastic) and DDIM (denoising diffusion implicit model, deterministic: a step of the probability-flow ordinary differential equation, ODE). Drag the step slider (or use the arrow keys on the plane) to scrub time. Pin a particle to see its whole path with the score arrows along it. Compare two samplers or two step counts in the right panel, from the same starting noise.</li>
 <li><b>Quality.</b> Energy distance compares the generated samples with a fresh sample of the target (lower is better; the note gives the score of a fresh sample for scale). For a table or drawn points it compares with the training points themselves. On the ring, the lab also counts how many of the 8 modes are covered.</li>
 <li><b>Explain modes.</b> The tabs above the lab take diffusion apart; "Classic" is the lab with all five methods. Click a particle on the plane to follow it. <i>Detective</i> draws one denoising step as a block diagram with the real numbers of the noise schedule (β, α, ᾱ), and shows how the step adds up: keep part of x<sub>t</sub>, remove part of the predicted noise, add fresh noise. <i>Step by step</i> replays the process one box at a time while the plane draws each piece. <i>Showdown</i> runs a rival from the same starting noise with one change (the sampler, the number of steps, or the exact against the smoothed score) and joins the endpoints that end far apart. <i>Guess first</i> asks where a noisy particle will land before it gets there. Click any box or bar for its math in the Inspector. The forward process works in Detective and Step by step too.</li>
@@ -1639,7 +1698,7 @@ ${hasData() ? `<li><b>Your data.</b> “Your data…” opens a table: choose a 
 <li><b>Saturation.</b> GAN with the Minimax generator loss: pin a fake point where D is near 0 and compare \\(\\partial L_G/\\partial a\\) with the non-saturating loss.</li>
 <li><b>The KL trade-off.</b> Open "How strong a pull?" and watch the latent view while each version trains: when does the encoder ignore the prior, and when does it ignore the data?</li>
 <li><b>Choosing h.</b> KDE on the Swiss roll: find the bandwidth with the lowest energy distance on the chart, then compare h = 0.01 (copies) and h = 0.5 (blur).</li>
-<li><b>EM step by step.</b> Mixture with K = 8 on the ring: press Reset, then EM step a few times and watch the soft assignments sharpen. Try K = 3: which modes get merged?</li>
+<li><b>EM step by step.</b> Mixture with K = 8 on the ring: press EM step a few times and watch the soft assignments sharpen. Try K = 3: which modes get merged?</li>
 <li><b>When does a particle decide?</b> Guess first on the ring, from Pure noise, then Halfway, then Three quarters. How does your score change, and how far was the clean guess x̂₀ from the landing place each time?</li>
 <li><b>Same start, other score.</b> Showdown with Score: run A uses the exact oracle, run B the smoothed one. Compare the Copies row, then follow one particle in both panels.</li></ul>
 <p>Everything here is computed in your browser and checked against closed forms, NumPy, SciPy and scikit-learn (EM against GaussianMixture, kernel density against KernelDensity, the oracle score against finite differences, the samplers against their update formulas).</p>

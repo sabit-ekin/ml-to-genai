@@ -411,7 +411,7 @@ A small model trained on a small text repeats what it has seen. A large model tr
     am: 'greedy', ab: 3, at: 1, ak: 0, ap: 1, amp: 0, ar: 1, bm: 'sample', bb: 3, bt: 1, bk: 0, bp: 1, bmp: 0, br: 1 };
   const SCENARIOS = [
     { key: 'pieces', name: 'Letters or words', color: 'blue', notes: '11.1', res: 'tokens', keys: ['j'], data: ['c'], set: { part: 'tok' },
-      watch: 'The same rhymes, cut in three ways. Each merge glues the most frequent pair into one token. Look at the colored text, and at the chart: how long is the text, how long is the list of tokens?',
+      watch: 'The same rhymes, cut in three ways. Each merge glues the most frequent pair into one token. Press Play, then look at the colored text and at the chart: how long is the text, how long is the list of tokens?',
       variants: [{ key: 'none', name: 'No merges', set: { j: 0 }, see: 'Every letter is a token. The list is tiny, but the text is very long.' },
         { key: 'some', name: '50 merges', set: { j: 50 }, see: 'Frequent words such as “the”, “house” and “jack” are one token now. The text has become almost half as long.' },
         { key: 'all', name: 'All 185 merges', set: { j: 185 }, see: 'Frequent words are one token, rare ones still fall into pieces. The text is less than a third as long, but the list is much longer.' }] },

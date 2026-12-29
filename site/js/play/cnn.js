@@ -3,6 +3,7 @@
      Convolve       the sliding window, stride, padding, dilation, bias, ReLU, the output-size formula
      CNN pipeline   conv → ReLU → pool → conv → pool with hand-set kernels; receptive fields through the stack
      Learn a kernel train a 3×3 kernel by gradient descent to reproduce a hidden one
+   In Free play Convolve opens with an empty output: Play slides the window, and any change by hand fills the whole map.
    The modes (tab bar above the lab, link parameter mx; Classic = the three views above) work on the Convolve view:
      Inside a pixel  a block diagram of one output pixel (patch ⊙ kernel → products → Σ → + b → ReLU → pool) and the
                      products that add up to it
@@ -136,7 +137,7 @@
     const segView = PG.ui.seg(gView, { value: st.mode, options: [['conv', 'Convolve'], ['net', 'CNN pipeline'], ['learn', 'Learn a kernel']], onChange: v => setMode(v) });
 
     const gScan = PG.ui.group(L.rail, 'Run · sliding window', { run: true });
-    PG.ui.note(gScan, 'Play slides the kernel over the input and fills the output one pixel at a time.');
+    PG.ui.note(gScan, 'Play slides the kernel over the input and fills the output one pixel at a time. Painting or a changed setting fills it at once.');
     const runScan = PG.runner(gScan, {
       step: () => {   // after a full pass, Play or Step starts a new pass
         if (!scan.on || scan.filled >= scan.total) { scan.on = true; scan.filled = 0; }
@@ -146,7 +147,7 @@
       },
       reset: () => { scan.on = true; scan.filled = 0; },
       toEnd: () => { scan.on = false; scan.filled = scan.total; },
-      draw: () => { draw(); scanInfo(); refreshSoon(120); },
+      draw: () => { draw(); metrics(); refreshSoon(120); },
       done: () => { insp && insp.refresh(); },
       speeds: [['Slow', 0.12], ['Medium', 0.5], ['Fast', 3], ['Faster', 12]], speed: 1,
       visible: () => !!cvMain && cvMain.visible()
@@ -478,7 +479,7 @@
     function metrics() {
       if (st.mode === 'conv') {
         const mh = out.length, mw = mh ? out[0].length : 0, k = kLen();
-        metConv.set(mh ? `${mh}×${mw}` : 'empty', String(k * k * img.ch.length), mh ? F(A.absMax(out), 2) : '–');
+        metConv.set(mh ? `${mh}×${mw}` : 'empty', String(k * k * img.ch.length), mh && !scan.on ? F(A.absMax(out), 2) : '–');
         scanInfo();
       } else if (st.mode === 'net' && net) {
         const last = net.stages[net.stages.length - 1], sz = last.maps[0].length;
@@ -697,11 +698,12 @@
         const sk = PG.rgb(C.sunk);
         drawMap(ctx, out, ox, oy, cs, (v, i, j) => (i * mw + j < filled ? divC(v, vmax, pl) : sk));
         ctx.strokeStyle = C.ink2; ctx.lineWidth = 1.2; ctx.strokeRect(ox, oy, mw * cs, mh * cs);
+        if (scan.on && !filled) PG.waitTag(ctx, mw * cs > 215 ? 'Not computed yet: press Play' : 'Press Play', ox + mw * cs / 2, oy + mh * cs / 2, C);
         // legend
         const lx = ox, ly = Math.min(h - 18, oy + mh * cs + 14), lw2 = Math.min(170, Math.max(110, mw * cs));
         for (let t = 0; t < 40; t++) { ctx.fillStyle = css(divC(-vmax + 2 * vmax * t / 39, vmax, pl)); ctx.fillRect(lx + lw2 * t / 40, ly - 4, lw2 / 40 + 0.5, 8); }
         ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.strokeRect(lx, ly - 4, lw2, 8);
-        [[-vmax, 'left'], [0, 'center'], [vmax, 'right']].forEach(([v, al], q) => PG.text(ctx, F(v, v ? 2 : 0), lx + lw2 * q / 2, ly + 13, { C, size: 11, color: C.ink2, align: al, mono: true }));
+        [[-vmax, 'left'], [0, 'center'], [vmax, 'right']].forEach(([v, al], q) => PG.text(ctx, scan.on && !filled && v ? (v < 0 ? '−' : '+') : F(v, v ? 2 : 0), lx + lw2 * q / 2, ly + 13, { C, size: 11, color: C.ink2, align: al, mono: true }));
       } else PG.text(ctx, 'The window does not fit.', ox, oy + 10, { C, size: 12, color: C.ink2 });
       // selection overlays
       const sel = insp && insp.active(), fo = focusOut(), k = st.K.length, d = st.d, s = st.s;
@@ -1692,6 +1694,9 @@
     buildScen(); buildStage(); syncRail();
     if (st.mode === 'learn') newLearn();
     changed();
+    // Convolve opens before the first pass, as after Reset (instructor, Dec 2026). Any change by hand fills the map at once:
+    // painting and tuning the kernel need a live output. A scenario, a mode and a tutorial example open with their maps
+    if (st.mode === 'conv' && !st.scn && !mixOn() && !api.finished) { scan.on = true; scan.filled = 0; draw(); metrics(); insp.refresh(); }
     const offR = PG.onResize(L.stage, () => draw()), offT = PG.onTheme(() => { paintKernel(); draw(); renderPanel(); insp.refresh(); });
     // drop a picture file on the stage to load it as your image (read in this browser, never uploaded)
     let dragN = 0;
@@ -1703,7 +1708,7 @@
     L.stage.addEventListener('dragenter', dEnter); L.stage.addEventListener('dragover', dOver); L.stage.addEventListener('dragleave', dLeave); L.stage.addEventListener('drop', dDrop);
     api.about(`<h2>How to use this lab</h2>
 <ul><li><b>Scenarios.</b> The bar above the lab holds ten ready-made cases, such as edges, noise, padding or a shifted picture. Each has two to four versions; a strip under the picture shows their results side by side, on one color scale. In "Learning a kernel", "Compare all" trains every version and draws the loss curves in one chart. "Tutorial" opens the lesson behind a case. Change anything you like: "Free play" is the lab without a scenario.</li>
-<li><b>Convolve.</b> Paint on the 28×28 input with the brush (or pick a picture), choose a kernel, and set the stride, padding and dilation. The output updates as you paint. Hover or click any output pixel: the purple window shows the pixels it reads, and the Inspector lists every product in its sum. Drag the kernel numbers under the picture up or down to change them, or click one and type. Play slides the window across the image.</li>
+<li><b>Convolve.</b> Paint on the 28×28 input with the brush (or pick a picture), choose a kernel, and set the stride, padding and dilation. The output is empty when the lab opens: Play slides the window across the picture and fills it pixel by pixel. When you paint or change a setting, the whole output follows at once. Hover or click any output pixel: the purple window shows the pixels it reads, and the Inspector lists every product in its sum. Drag the kernel numbers under the picture up or down to change them, or click one and type.</li>
 <li><b>CNN pipeline.</b> The same picture goes through a small convolutional neural network (CNN): six detectors (four edge directions, a spot detector and a blur), a rectified linear unit (ReLU), pooling, a second convolution layer and pooling again. The shape of every stage is printed under it. Click a pixel in any map: its receptive field lights up on every earlier map, and the Inspector shows the sum, the ReLU or the pooling window behind it.</li>
 <li><b>Learn a kernel.</b> A kernel is hidden; the lab sees only images and their filtered versions, and trains a 3×3 kernel by gradient descent until it reproduces them. Click a learned weight for its gradient, computed term by term and checked against a finite difference. The loss chart has a log scale; "Keep curve" leaves a run in the chart so you can compare it with the next one.</li>
 <li><b>Modes.</b> The tabs above the lab pick a mode; "Classic" is the lab with its three views. The other modes work on one output pixel of the Convolve view (click or drag on the output map to choose it): <i>Inside a pixel</i> draws its block diagram, from the input patch times the kernel to the products, their sum, the bias, the ReLU and an optional 2×2 pooling, with the real numbers and a chart of the products adding up to the output. <i>Step by step</i> replays that computation one stage at a time and then slides the window to the next pixel. <i>Showdown</i> runs two kernels on the same picture, shows where each one fires, and explains their difference at your pixel as one convolution with the difference kernel. <i>Guess first</i> shows a kernel without its name: pick the feature map it makes, or what it finds, then see the answer and keep score. Click any box, number or bar for its math in the Inspector.</li>

@@ -5,6 +5,7 @@
        the held-out text and the next-token distribution for any context.
    (c) Decoding: two settings side by side from the same prompt and the same random numbers; click a token to see
        the distribution after each transform and the uniform number that picked it.
+   (a) and (c) open before their run: no merges until Play, only the prompt until Write. (b) only counts and needs no run.
    Modes (tab bar above the lab, link parameter mx; Classic = the three parts above):
      Detective   the decoding step of one generated token as a block diagram (context → n-gram model → penalty →
                  ÷T and softmax → top-k → top-p → min-p → renormalize → inverse CDF with u → token), with a table of
@@ -102,6 +103,7 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
 .lg-own{display:flex;flex-wrap:wrap;gap:.22em;align-items:center;cursor:pointer}
 .lg-own .lg-chip{position:relative}
 .lg-in input,.lg-in textarea{width:100%;box-sizing:border-box;font:500 .9em var(--mono);padding:.35em .45em;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink);margin-top:.2em}
+.lg-wr .pg-runinfo{min-height:2.9em}
 .lg-in textarea{height:7.5em;resize:vertical;font-size:.8em}
 .lg-msg{color:var(--warn)}
 .lg-ib .pg-ieq{font-size:.92em}
@@ -135,7 +137,7 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
     const st = {
       part: PARTS.some(p => p[0] === P.part) ? P.part : 'tok',
       corpus: A.CORPORA.some(c => c.id === P.c) ? P.c : 'alice',
-      j: P.j != null && P.j !== '' ? Math.round(num(P.j, 100, 0, 400)) : null,
+      j: 0,   // the merges on the screen; the merges asked for are "to" below
       scn: S0 ? S0.key : null, sv: v0,
       sent: typeof P.s === 'string' ? P.s.slice(0, 160) : SENT,
       unit: P.u === 'bpe' ? 'bpe' : 'char', n: Math.round(num(P.n, 4, 1, 4)), sm: P.sm === 'addk' ? 'addk' : 'abs', k: num(P.k, 0.1, 0.001, 5), d: num(P.d, 0.75, 0.05, 0.95),
@@ -148,6 +150,15 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
     };
     if (st.mx !== 'classic') { st.part0 = st.part; st.part = 'dec'; st.sel = { s: st.edit, t: 0 }; }
     let bpe = null, textVer = 0, gen = null;
+    // Classic opens before the run: no merges learned, no text written (instructor, Dec 2026). Another text, part, method or scenario and Reset
+    // go back to that. seen: a run has reached its end, and from then on a changed setting shows its result at once
+    let seen = !!api.finished;
+    const fresh = () => st.mx === 'classic' && !seen, anew = () => { seen = !!api.finished; settle(); };
+    // the merges asked for (link, scenario, slider): the tokenizer waits at 0 and learns them; the model of (b) and (c) always uses them
+    let to = P.j != null && P.j !== '' ? Math.round(num(P.j, 100, 0, 400)) : null;
+    const settle = () => { st.j = fresh() ? 0 : to; st.shown = fresh() ? 0 : st.len; sJ.set(st.j, true); };
+    // where Play stops: in a scenario at the merges of its version, otherwise when nothing is left to merge
+    const goal = () => (st.scn && to ? to : bpe.merges.length);
     const csCache = new Map(), lmCache = new Map(), evCache = new Map();
     const cap = (m, n) => { while (m.size > n) m.delete(m.keys().next().value); };
     const corpusInfo = () => A.CORPORA.find(c => c.id === st.corpus);
@@ -162,8 +173,7 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
     const mixOn = () => st.mx !== 'classic';
     L.stage.classList.add('lg-stage');
     const gPart = PG.ui.group(L.rail, 'Part', { lead: true });
-    // opening (c) shows the prompt alone: Write and Next token then have something to do (Codex review, Dec 2026)
-    const segPart = PG.ui.seg(gPart, { value: st.part, options: PARTS, onChange: v => { st.part = v; insp.pin(null); stopAll(); if (v === 'dec') { st.shown = 0; st.sel.t = 0; } buildStage(); syncRail(); save(); draw(); insp.refresh(); } });
+    const segPart = PG.ui.seg(gPart, { value: st.part, options: PARTS, onChange: v => { st.part = v; insp.pin(null); stopAll(); anew(); if (v === 'dec') st.sel.t = 0; buildStage(); syncRail(); save(); draw(); insp.refresh(); } });
     PG.ui.note(gPart, 'The three parts share one text: (a) learns merges from all of it; (b) learns the same kind of merges again from its training part only, so the held-out test stays unseen; the model of (b) writes in (c).');
 
     const gText = PG.ui.group(L.rail, 'Text');
@@ -200,8 +210,8 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
     const sJ = PG.ui.slider(gTok, { label: 'Merges learned', min: 0, max: 400, step: 1, value: 0, onInput: v => setJ(v) });
     const runTok = PG.runner(gTok, {
       stepLabel: 'Merge', speeds: [['Slow', 0.12], ['Medium', 0.4], ['Fast', 2]], speed: 1,
-      step: () => { if (st.j >= bpe.merges.length) return false; setJ(st.j + 1, true); return st.j < bpe.merges.length; },
-      reset: () => setJ(0, true), toEnd: () => setJ(bpe.merges.length, true), draw: () => { sJ.set(st.j, true); if (st.part === 'tok') renderStage(); save(); insp.refresh(); },
+      step: () => { const end = goal(), Mx = bpe.merges.length; if (st.j < Mx) setJ(st.j + 1, true); if (st.j !== end && st.j < Mx) return true; seen = true; return false; },
+      reset: () => { seen = false; st.j = 0; }, toEnd: () => { setJ(st.j < goal() ? goal() : bpe.merges.length, true); seen = true; }, draw: () => { sJ.set(st.j, true); if (st.part === 'tok') renderStage(); save(); insp.refresh(); },
       visible: () => st.part === 'tok' && !!L.stage.offsetParent
     });
     const sentIn = textInput(gTok, 'Tokenize your own sentence', st.sent, 160, v => { st.sent = v; soon(() => { renderOwn(); save(); insp.refresh(); }); });
@@ -229,7 +239,7 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
     // the edited setting's own controls sit in its A or B card (A blue, B purple, as on the stage's two panels)
     const abCol = s => (s === 'B' ? 'purple' : 'blue');
     const gSet = PG.ui.group(gDec, 'Setting A', { ab: 'A', color: 'blue' });
-    const segMeth = PG.ui.seg(gSet, { label: 'Method', value: st.dec[st.edit].m, options: [['greedy', 'Greedy'], ['beam', 'Beam'], ['sample', 'Sample']], onChange: v => { cur().m = v; syncDec(); changedDec(); } });
+    const segMeth = PG.ui.seg(gSet, { label: 'Method', value: st.dec[st.edit].m, options: [['greedy', 'Greedy'], ['beam', 'Beam'], ['sample', 'Sample']], onChange: v => { cur().m = v; syncDec(); anew(); changedDec(); } });
     const sB = PG.ui.slider(gSet, { label: 'Beam width', min: 1, max: 8, step: 1, value: 3, onInput: v => { cur().b = v; changedDec(true); } });
     const sT = PG.ui.slider(gSet, { label: 'Temperature T', min: -40, max: 28, step: 1, value: 1, map: v => +Math.pow(10, v / 40).toPrecision(2), unmap: v => Math.round(Math.log10(v) * 40), fmt: v => String(v), onInput: v => { cur().t = v; changedDec(true); } });
     const sTK = PG.ui.slider(gSet, { label: 'Top-k (0 = off)', min: 0, max: 40, step: 1, value: 0, fmt: v => (v ? String(v) : 'off'), onInput: v => { cur().k = v; changedDec(true); } });
@@ -239,15 +249,18 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
     const decNote = PG.ui.note(gSet, '');
     const runDec = PG.runner(gDec, {
       playLabel: 'Write', stepLabel: 'Next token', speeds: [['Slow', 0.07], ['Fast', 0.25]],
-      step: () => { if (st.shown >= st.len) st.shown = 0; st.shown++; st.sel.t = st.shown - 1; return st.shown < st.len; },   // at the end: write again from the prompt
-      reset: () => { st.shown = 0; st.sel.t = 0; }, toEnd: () => { st.shown = st.len; },
+      step: () => { if (st.shown >= st.len) st.shown = 0; st.shown++; st.sel.t = st.shown - 1; if (st.shown < st.len) return true; ended(); return false; },   // at the end: write again from the prompt
+      reset: () => { seen = false; st.shown = 0; st.sel.t = 0; metricsDec(); paintScen(); }, toEnd: () => { st.shown = st.len; ended(); },
       draw: () => { renderDecText(); drawView(); insp.refresh(); },
       visible: () => st.part === 'dec' && !!L.stage.offsetParent
     });
+    runDec.el.classList.add('lg-wr');   // room for the two lines at the end of a text
     const metLM = PG.ui.metrics(L.rail, ['Held-out perplexity', 'Bits per character', 'Training perplexity']);
     const metTok = PG.ui.metrics(L.rail, ['Tokens', 'Vocabulary', 'Characters per token']);
     const metDec = PG.ui.metrics(L.rail, ['A: bits per token', 'B: bits per token', 'A and B agree for']);
     const cur = () => st.dec[st.edit];
+    // the text is written to its end: its numbers and the results of the versions may show
+    const ended = () => { seen = true; metricsDec(); paintScen(); };
 
     function textInput(parent, label, value, max, onInput) {
       const id = PG.id('lgin'), box = PG.el(parent, 'div', 'ctl lg-in');
@@ -288,7 +301,7 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
     function save() {
       matchScen();
       const base = curS() ? A.scenarioSet(curS(), Math.max(0, st.sv)) : null;   // with a scenario, the link holds what differs from it
-      const o = { part: partNow(), c: st.corpus === 'own' ? '' : st.corpus, j: st.j, u: st.unit, n: st.n, sm: st.sm, len: st.len, seed: st.seed, e: st.edit };
+      const o = { part: partNow(), c: st.corpus === 'own' ? '' : st.corpus, j: to, u: st.unit, n: st.n, sm: st.sm, len: st.len, seed: st.seed, e: st.edit };
       if (base) { o.sn = st.scn; o.sv = (curS().variants[st.sv] || curS().variants[0]).key; }
       if (mixOn()) o.mx = st.mx;
       if (st.sm === 'addk') o.k = st.k; else o.d = st.d;
@@ -303,7 +316,7 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
     let scBar = null; const scRes = new Map();
     const curS = () => (st.scn ? A.scenario(st.scn) : null), partNow = () => (mixOn() ? st.part0 || 'dec' : st.part);
     function curSet() {
-      const o = { part: partNow(), c: st.corpus, j: st.j, s: st.sent, u: st.unit, n: st.n, sm: st.sm, k: st.k, d: st.d, p: st.prompt == null ? defPrompt() : st.prompt, len: st.len, seed: st.seed };
+      const o = { part: partNow(), c: st.corpus, j: to, s: st.sent, u: st.unit, n: st.n, sm: st.sm, k: st.k, d: st.d, p: st.prompt == null ? defPrompt() : st.prompt, len: st.len, seed: st.seed };
       for (const s of ['A', 'B']) for (const [key, v] of Object.entries(st.dec[s])) o[s.toLowerCase() + key] = v;
       return o;
     }
@@ -325,7 +338,10 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
       return scRes.get(key);
     }
     const pc0 = p => (p > 0 && p < 0.01 ? '<1' : p > 0.99 && p < 1 ? '>99' : Math.round(100 * p)) + '%', keeps = r => (r.lo === r.hi ? String(r.lo) : `${r.lo} to ${r.hi}`), neg = v => v.toFixed(3).replace('-', '−');
+    // the scenarios of (b) only count and need no run
+    const wait = () => fresh() && st.part !== 'lm';
     function scSmall(s, i) {
+      if (wait()) return st.part === 'tok' ? 'not run yet' : 'not written yet';
       const r = scResult(s, i);
       return s.res === 'tokens' ? `${r.tokens} tokens` : s.res === 'cut' ? (r.unknown ? `${r.ids.length}, ${r.unknown} unknown` : `${r.ids.length} tokens`) : s.res === 'pp' ? `perplexity ${r.held.toFixed(r.held < 100 ? 1 : 0)}`
         : s.res === 'score' ? 'score ' + neg(r.score) : s.res === 'loop' ? pc0(r.share) + ' repeated' : s.res === 'kept' ? 'keeps ' + keeps(r) : pc0(r.share) + ' real';
@@ -335,7 +351,7 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
       scBar = PG.scenarios(L.stage.parentNode, {
         list: A.SCENARIOS, state: () => ({ key: st.scn, v: st.sv }), pick: applyScen, leave: () => { st.scn = null; st.sv = -1; save(); insp.refresh(); draw(); },
         compare: () => '',   // every version is computed at once: there is nothing to wait for
-        free: ['Every setting is yours, and you can bring your own text. Or pick a scenario: it sets up a text and the settings for one idea, with two to four versions to compare.', 'Changing a setting later never breaks anything: click the scenario again to get it back.'],
+        free: ['Every setting is yours, and you can bring your own text. Or pick a scenario: it sets up a text and the settings for one idea, with two to four versions to compare. Press Play or Write to see what comes out.', 'Changing a setting later never breaks anything: click the scenario again to get it back.'],
         changed: 'You changed a setting. Compare with the versions above, or click one to go back to it.'
       });
     }
@@ -348,16 +364,18 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
       if (mixOn() && o.part !== 'dec') { st.scn = null; setMix('classic'); }   // the other tabs explain decoding only
       const built = partNow() === o.part, text = st.corpus !== o.c;
       if (mixOn()) st.part0 = 'dec'; else st.part = o.part;
-      const F1 = { j: 'j', s: 'sent', u: 'unit', n: 'n', sm: 'sm', k: 'k', d: 'd', p: 'prompt', len: 'len', seed: 'seed' };
+      if (put('j')) to = o.j;
+      const F1 = { s: 'sent', u: 'unit', n: 'n', sm: 'sm', k: 'k', d: 'd', p: 'prompt', len: 'len', seed: 'seed' };
       for (const k of Object.keys(F1)) if (put(k)) st[F1[k]] = o[k];
       for (const sd of ['A', 'B']) for (const k of Object.keys(DEF[sd])) if (put(sd.toLowerCase() + k)) st.dec[sd][k] = o[sd.toLowerCase() + k];
       if (!same) { st.edit = 'B'; st.sel = scSel(key); }
       if (mixOn()) { st.edit = st.dec.B.m === 'beam' ? 'A' : 'B'; resetPlay(); }   // beam search has no single step to take apart
-      Object.assign(st, { corpus: o.c, scn: key, sv: vi, shown: st.len });
+      Object.assign(st, { corpus: o.c, scn: key, sv: vi });
       if (text) retrain();
+      if (same) settle(); else anew();
       gen = null; st.lmPos = key === 'unseen' ? A.unseenPos(o) : null;
       insp.hover(null); if (insp.pinned) insp.pin(null);   // the Inspector compares the versions
-      segPart.set(st.part, true); selText.set(st.corpus, true); ownBox.hidden = true; sJ.set(st.j, true); sentIn.input.value = st.sent;
+      segPart.set(st.part, true); selText.set(st.corpus, true); ownBox.hidden = true; sentIn.input.value = st.sent;
       segUnit.set(st.unit, true); sN.set(st.n, true); segSm.set(st.sm, true); sK.set(st.k, true); sD.set(st.d, true);
       promptIn.input.value = st.prompt == null ? defPrompt() : st.prompt; sLen.set(st.len, true); segEdit.set(st.edit, true);
       if (built) renderStage(); else buildStage();
@@ -380,7 +398,8 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
       };
       const foot = { tokens: 'The first seven words, and the length of the whole text and of the list of tokens (both against the number of letters).', cut: 'Red: a sign that the tokenizer has never seen.', pp: 'Perplexity: as unsure as a fair choice among this many tokens. Lower is better.', score: 'The sum of the logarithms of the probabilities.', loop: 'Marked: a token that ends a run of four tokens which came before. The bar counts the whole text.', kept: 'One bar for each token written: how many tokens were left to choose from.', real: 'Marked: not a word of the rhymes. The bar counts the whole text.' }[s.res];
       return { kicker: 'Scenario · the versions side by side', color: PG.col()[s.color], title: esc(s.name), foot,
-        body: s.variants.map((v, i) => `<div class="lg-cmp${i === st.sv ? ' on' : ''}" style="--c:var(--p-${vars(i)})"><b>${esc(v.name)}</b>${inner(RS[i], i)}</div>`).join('') };
+        // before the run the results are there but hidden, so that the card keeps its height
+        body: s.variants.map((v, i) => `<div class="lg-cmp${i === st.sv ? ' on' : ''}" style="--c:var(--p-${vars(i)})"><b>${esc(v.name)}${wait() ? ' · ' + scSmall(s, i) : ''}</b>${wait() ? `<div style="visibility:hidden">${inner(RS[i], i)}</div>` : inner(RS[i], i)}</div>`).join('') };
     }
 
     /* ---------- text, BPE and the model (cached, rebuilt lazily) ---------- */
@@ -388,14 +407,14 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
       bpe = A.trainBPE(corpusText(), { maxMerges: 400 });
       textVer++;
       const Mx = bpe.merges.length;
-      if (st.j == null || st.j > Mx) st.j = Math.min(Mx, 100);
-      sJ.input.max = Mx; sJ.set(st.j, true);
+      if (to == null || to > Mx) to = Math.min(Mx, 100);
+      sJ.input.max = Mx; settle();
       csCache.clear(); lmCache.clear(); evCache.clear(); gen = null; st.lmPos = null;
       const info = st.corpus === 'own' ? 'Your own text.' : corpusInfo().source;
       srcNote.innerHTML = `${esc(info)} After cleaning (lowercase, letters, digits, basic punctuation, single spaces): ${bpe.nChars} characters, ${bpe.nChunks} words and marks.`;
     }
-    function afterText() { insp.pin(null); stopAll(); st.shown = st.len; buildStage(); syncRail(); save(); draw(); insp.refresh(); }
-    const lmJ = () => (st.unit === 'char' ? 0 : st.j);
+    function afterText() { insp.pin(null); stopAll(); anew(); buildStage(); syncRail(); save(); draw(); insp.refresh(); }
+    const lmJ = () => (st.unit === 'char' ? 0 : to);
     function getCS(j) { let c = csCache.get(j); if (!c) { c = A.corpusSeq(bpe, j); csCache.set(j, c); cap(csCache, 16); } return c; }
     // a token of the language model (parts b and c) as text: its tokenizer is fitted on the training chunks only
     const ltok = t => getCS(lmJ()).tok(t);
@@ -434,18 +453,19 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
       return gen;
     }
     function changedModel(drag) {
-      gen = null; st.lmPos = null; if (!drag) insp.pin(null); stopAll(); st.shown = st.len;
+      gen = null; st.lmPos = null; if (!drag) insp.pin(null); stopAll(); settle();
       if (st.part === 'lm' || st.part === 'dec') { renderStage(); }
       save(); insp.refresh();
     }
     function changedDec(drag) {
-      if (!drag) insp.pin(null); runDec.stop(); stopStory(); st.shown = st.len;
+      if (!drag) insp.pin(null); runDec.stop(); stopStory(); settle();
       later(() => { renderStage(); save(); insp.refresh(); });
     }
     function setJ(j, quiet) {
       j = Math.max(0, Math.min(bpe.merges.length, Math.round(j)));
       if (j === st.j && !quiet) return;
-      st.j = j; if (!quiet) sJ.set(j, true);
+      st.j = j; to = quiet ? Math.max(to, j) : j;
+      if (!quiet) { sJ.set(j, true); if (j && (st.scn || j === bpe.merges.length)) seen = true; }   // dragged there by hand: that is a run too
       if (st.unit === 'bpe') { gen = null; st.lmPos = null; }
       if (quiet) return;   // the runner repaints once per frame
       if (st.part === 'tok') renderStage();
@@ -635,7 +655,7 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
       for (let m = st.j - 1; m >= lo; m--) { const g = bpe.merges[m]; rows.push(`<tr data-m="${m}"><td class="n">${g.id}</td><td>${chip(g.a)} + ${chip(g.b)} → ${chip(g.id)}</td><td class="n">${g.n}</td></tr>`); }
       V.vocab.info.textContent = `${Vs} = ${bpe.base.length} characters + ${Vs - bpe.base.length} merges`;
       V.vocab.body.innerHTML = `<p class="lg-vbh">${bpe.base.length} base characters (ids 0 to ${bpe.base.length - 1})</p><div class="lg-vb lg-vb2" aria-label="Base characters">${bpe.base.map((c, i) => chip(i, ` title="id ${i}"`)).join('')}</div>`
-        + (rows.length ? `<table class="lg-tbl"><tr><th style="text-align:right">id</th><th>merge (newest first)</th><th style="text-align:right">count</th></tr>${rows.join('')}</table>` : '<p class="pg-note">No merges yet: the vocabulary is just the characters.</p>');
+        + (rows.length ? `<table class="lg-tbl"><tr><th style="text-align:right">id</th><th>merge (newest first)</th><th style="text-align:right">count</th></tr>${rows.join('')}</table>` : '<p class="pg-note">No merges yet: the vocabulary is just the characters. Press Play.</p>');
       const vb = V.vocab.body.querySelector('.lg-vb');
       clipItems(vb, [...vb.children], n => moreChip(vb, `+ ${n}`));
       const rs = [...V.vocab.body.querySelectorAll('tr[data-m]')];
@@ -653,7 +673,7 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
     function metricsTok() {
       const n = bpe.tokensAt[st.j];
       metTok.set(String(n), String(bpe.vsize[st.j]), (bpe.nChars / n).toFixed(2));
-      tokNote.textContent = `${bpe.merges.length} merges learned before every pair occurred only once. Character level: ${bpe.nChars} tokens, ${bpe.base.length} symbols. Word level: ${bpe.nChunks} tokens but ${bpe.nWordTypes} symbols, and any new word is unknown.`;
+      tokNote.textContent = `${bpe.merges.length} merges can be learned${bpe.merges.length < 400 ? '; after them no pair occurs twice' : ' (the lab stops there)'}. Character level: ${bpe.nChars} tokens, ${bpe.base.length} symbols. Word level: ${bpe.nChunks} tokens but ${bpe.nWordTypes} symbols, and any new word is unknown.`;
     }
     // highlight what the inspected thing refers to, in the token views
     function applyHL() {
@@ -681,7 +701,8 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
     const pc = (p, whole) => (p > 0 && p < 0.0005 ? '<0.1' : (100 * p).toFixed(p >= 0.0995 || whole ? 0 : 1)) + '%';
     // the chart of token counts against merges
     let chartBox = null;
-    function chartJ(p) { if (!chartBox) return null; const { x0, x1, Mx } = chartBox; if (p.x < x0 - 8 || p.x > x1 + 8) return null; return Math.max(0, Math.min(Mx, Math.round((p.x - x0) / (x1 - x0) * Mx))); }
+    function chartJ(p) { if (!chartBox) return null; const { x0, x1, Mx } = chartBox; if (p.x < x0 - 8 || p.x > x1 + 8) return null; const j = Math.max(0, Math.min(Mx, Math.round((p.x - x0) / (x1 - x0) * Mx))); return j <= drawn() ? j : null; }
+    const drawn = () => (seen ? bpe.merges.length : st.j);   // the curves grow with the first run
     function drawChart() {
       if (V.part !== 'tok' || !V.chart.visible()) return;
       const C = PG.col(), { ctx, w, h } = V.chart.fit(), Mx = Math.max(1, bpe.merges.length);
@@ -697,10 +718,11 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
       const hline = (v, col, lab, below) => { ctx.strokeStyle = col; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(x0, Y(v)); ctx.lineTo(x1, Y(v)); ctx.stroke(); ctx.setLineDash([]); PG.text(ctx, lab, x1 - 6, Y(v) + (below ? 11 : -9), { C, size: 11, color: col, halo: true, bold: true, align: 'right' }); };
       hline(bpe.nChars, C.slate, `all letters: ${bpe.nChars} tokens`);
       hline(bpe.nChunks, C.orange, `whole words: ${bpe.nChunks} tokens, list of ${bpe.nWordTypes}`, true);
-      ctx.beginPath(); bpe.tokensAt.forEach((v, j) => (j ? ctx.lineTo(X(j), Y(v)) : ctx.moveTo(X(j), Y(v)))); ctx.strokeStyle = C.blue; ctx.lineWidth = 3; ctx.stroke();
-      ctx.setLineDash([8, 4]); ctx.beginPath(); bpe.vsize.forEach((v, j) => (j ? ctx.lineTo(X(j), YV(v)) : ctx.moveTo(X(j), YV(v)))); ctx.strokeStyle = C.purple; ctx.lineWidth = 2.2; ctx.stroke(); ctx.setLineDash([]);
+      const upto = a => a.slice(0, drawn() + 1);
+      ctx.beginPath(); upto(bpe.tokensAt).forEach((v, j) => (j ? ctx.lineTo(X(j), Y(v)) : ctx.moveTo(X(j), Y(v)))); ctx.strokeStyle = C.blue; ctx.lineWidth = 3; ctx.stroke();
+      ctx.setLineDash([8, 4]); ctx.beginPath(); upto(bpe.vsize).forEach((v, j) => (j ? ctx.lineTo(X(j), YV(v)) : ctx.moveTo(X(j), YV(v)))); ctx.strokeStyle = C.purple; ctx.lineWidth = 2.2; ctx.stroke(); ctx.setLineDash([]);
       // the other versions of the scenario stay visible as dots in their own colors
-      if (st.scn === 'pieces') curS().variants.forEach((_, i) => { const j = A.scenarioSet(curS(), i).j; if (j !== st.j && j <= Mx) PG.marker(ctx, X(j), Y(bpe.tokensAt[j]), 5, 0, C[PG.SCN_COL[i]], C.surface, 1.5); });
+      if (seen && st.scn === 'pieces') curS().variants.forEach((_, i) => { const j = A.scenarioSet(curS(), i).j; if (j !== st.j && j <= Mx) PG.marker(ctx, X(j), Y(bpe.tokensAt[j]), 5, 0, C[PG.SCN_COL[i]], C.surface, 1.5); });
       const a = insp.active(), hj = a && a.kind === 'chart' ? a.id : null;
       for (const [j, strong] of [[st.j, true], [hj, false]]) {
         if (j == null) continue;
@@ -709,6 +731,7 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
       }
       PG.text(ctx, `● text: ${bpe.tokensAt[st.j]} tokens`, 10, 13, { C, size: 12, bold: true, color: C.blue });
       PG.text(ctx, `■ token list: ${bpe.vsize[st.j]}`, w - 8, 13, { C, size: 12, bold: true, color: C.purple, align: 'right' });
+      if (!st.j && !seen) PG.waitTag(ctx, ['No merges learned yet: press Play', 'Press Play'], (x0 + x1) / 2, (y0 + y1) / 2, C);
     }
 
     /* ---------- (b) language model views ---------- */
@@ -773,8 +796,8 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
     // the hidden-text perplexity of a version of “Never seen before” at order n
     const unseenPP = new Map();
     function scUnseen(o, n) {
-      const k = [o.sm, o.k, o.d, st.j, n].join();
-      if (!unseenPP.has(k)) { const m = A.scenarioModel(Object.assign({}, o, { n, j: st.j })); unseenPP.set(k, A.perplexity(m.lm, m.cs.seq, m.cs.split, m.cs.seq.length, m.sm).pp); }
+      const k = [o.sm, o.k, o.d, to, n].join();
+      if (!unseenPP.has(k)) { const m = A.scenarioModel(Object.assign({}, o, { n, j: to })); unseenPP.set(k, A.perplexity(m.lm, m.cs.seq, m.cs.split, m.cs.seq.length, m.sm).pp); }
       return unseenPP.get(k);
     }
     let curvePts = [];
@@ -830,7 +853,7 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
     function metricsDec() {
       const g = getGen(), avg = b => b.length ? (b.reduce((x, y) => x + y, 0) / b.length).toFixed(2) : '–';
       let same = 0; while (same < st.len && g.A.ids[same] === g.B.ids[same]) same++;
-      metDec.set(avg(g.A.bits), avg(g.B.bits), `${same}/${st.len}`);
+      if (fresh()) metDec.set('–', '–', '–'); else metDec.set(avg(g.A.bits), avg(g.B.bits), `${same}/${st.len}`);
       const pr = g.pr, msgs = [];
       if (pr.unknown) msgs.push(`${pr.unknown} prompt character${pr.unknown > 1 ? 's are' : ' is'} not in the vocabulary and ${pr.unknown > 1 ? 'were' : 'was'} dropped.`);
       if (pr.dropped) msgs.push('The trailing space of the prompt was dropped: BPE glues a space to the next word, so a bare space token almost never occurs in its training text.');
@@ -842,7 +865,7 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
       if (V.part !== 'dec' || !V.view.visible()) return;
       const C = PG.col(), { ctx, w, h } = V.view.fit(), g = getGen(), sel = selStep();
       ctx.fillStyle = C.surface; ctx.fillRect(0, 0, w, h);
-      if (!st.shown) { PG.text(ctx, 'Press Write or Next token to generate.', w / 2, h / 2, { C, size: 13, align: 'center', color: C.ink2 }); return; }
+      if (!st.shown) { PG.waitTag(ctx, ['Nothing written yet: press Write', 'Press Write'], w / 2, h / 2, C); return; }
       const t = Math.min(sel.t, st.shown - 1), r = g[sel.s];
       if (r.m === 'beam') drawBeam(ctx, w, h, C, r.beam, t, sel.s);
       else drawPipe(ctx, w, h, C, r.steps[t], r.m, sel.s);
@@ -950,8 +973,8 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
         const o = st.edit === 'A' ? 'B' : 'A';
         if ((st.dec[st.edit].m !== 'sample' && st.dec[o].m === 'sample') || (st.dec[st.edit].m === 'beam' && st.dec[o].m !== 'beam')) { st.edit = o; segEdit.set(o, true); }
       }
-      if (v === 'classic' && st.mx !== 'classic') { st.part = st.part0 || 'dec'; segPart.set(st.part, true); st.shown = st.len; }
-      st.mx = v; modeBar.set(v); grow.stick(v === 'classic');
+      if (v === 'classic' && st.mx !== 'classic') { st.part = st.part0 || 'dec'; segPart.set(st.part, true); }
+      st.mx = v; settle(); modeBar.set(v); grow.stick(v === 'classic');
       resetPlay(); insp.hover(null); insp.pin(null);
       buildStage(); syncRail(); save(); insp.refresh();
     }
@@ -1391,17 +1414,17 @@ ${soft.map((c, i) => `.lg-t.c${i},.lg-chip.c${i}{background:var(--p-${c}-soft)}`
     if (st.prompt == null) promptIn.input.value = defPrompt();
     if (st.scn && !mixOn()) st.sel = scSel(st.scn);
     if (st.scn === 'unseen') st.lmPos = A.unseenPos(A.scenarioSet(curS(), 0));
-    // decoding opens on the prompt, and Write reveals the tokens; a scenario opens on the whole text, because its versions compare texts
-    st.shown = st.part === 'dec' && !mixOn() && !st.scn ? 0 : st.len;
+    // an example of the tutorial that asks for Write opens on the prompt; with a scenario it opens on the whole text, because its versions compare texts
+    if (seen && st.part === 'dec' && !mixOn() && !st.scn) st.shown = 0;
     buildScen(); buildStage(); syncRail(); save(); insp.refresh();
     // a new size: re-fit the pages and the "+ n more" lists as well as the canvases
     const offR = PG.onResize(L.stage, () => { tokKey = ''; renderStage(); }), offT = PG.onTheme(() => draw());
     api.about(`<h2>How to use this lab</h2>
-<ul><li><b>Pick a scenario</b> in the bar at the top. Each one shows a single idea in three or four versions: click them one after the other. The number under each version and the cards in the Inspector let you compare them. Every scenario links to its lesson in the tutorial. "Free play" gives you the lab without a scenario, and any setting can still be changed.</li>
+<ul><li><b>Pick a scenario</b> in the bar at the top. Each one shows a single idea in three or four versions: press Play or Write, then click them one after the other. The number under each version and the cards in the Inspector let you compare them. Every scenario links to its lesson in the tutorial. "Free play" gives you the lab without a scenario, and any setting can still be changed.</li>
 <li><b>Pick a text</b> in the rail, or paste your own. The same text feeds all three parts: switch between them with the buttons at the top of the rail.</li>
-<li><b>(a) Tokenizer.</b> Press Play to watch byte-pair encoding (BPE) learn merges, or drag "Merges learned". The gold row of the pair table is the next merge; the newest token is underlined in gold in the text. Hover a token to light up all its copies; click a pair, a merge, a point on the chart or your own sentence to see the counts behind it.</li>
+<li><b>(a) Tokenizer.</b> It opens with single letters. Press Play to watch byte-pair encoding (BPE) learn merges, or drag "Merges learned". The gold row of the pair table is the next merge; the newest token is underlined in gold in the text. Hover a token to light up all its copies; click a pair, a merge, a point on the chart or your own sentence to see the counts behind it.</li>
 <li><b>(b) Language model.</b> Choose characters or BPE tokens, the order n and the smoothing. The held-out text is shaded by how many bits each token cost the model; click a token to see the counts and the formula behind its probability, and the full next-token distribution as bars. The chart compares training and held-out perplexity for n = 1 to 4.</li>
-<li><b>(c) Decoding.</b> Two settings, A and B, write from the same prompt with the same model and the same uniform random numbers. "The controls below change" picks Setting A (blue card) or Setting B (purple card). Click any generated token: the bars below show the likeliest tokens at that step as the model sees them, after the penalty and the temperature, and after the cuts, all on one scale. The bar under them shows where the random number u landed. For beam search you see the tree of texts instead. Write reveals the text one token at a time.</li>
+<li><b>(c) Decoding.</b> Two settings, A and B, write from the same prompt with the same model and the same uniform random numbers. Press Write to see the text appear one token at a time. "The controls below change" picks Setting A (blue card) or Setting B (purple card). Click any generated token: the bars below show the likeliest tokens at that step as the model sees them, after the penalty and the temperature, and after the cuts, all on one scale. The bar under them shows where the random number u landed. For beam search you see the tree of texts instead.</li>
 <li><b>Modes.</b> The tabs above the lab pick a mode. "Classic" is the three parts above. The other modes take one decoding step apart, for the setting you are editing: <i>Detective</i> draws the step as a block diagram (context, model, repetition penalty, temperature, top-k, top-p, min-p, renormalizing, and the inverse of the cumulative distribution function (CDF) that turns u into a token), with a table of the most likely tokens at every stage and a bar where the kept probabilities add up to 1; <i>Storyteller</i> writes the text one token at a time and lights one box per step; <i>Guess first</i> asks you for the next token before showing the step, and keeps score. Click any box for its formula with the real numbers.</li>
 <li><b>Your text.</b> Choose "Your own text" as the corpus and paste a text, or open a plain-text (.txt) file or drop it on the box. The text stays in this page: nothing is uploaded, and it is not saved in the link. Your prompt and your sentence work the same way.</li></ul>
 <h2>Things to try</h2>

@@ -22,6 +22,14 @@ End the text with "What is simplified" (what the lab does differently from the f
 read from the code) and "References" (the works behind the methods and data the lab uses). `destroy()` must stop every timer,
 animation frame, observer and listener on `window`/`document`.
 
+**A lab opens before its run** (instructor, Dec 2026): nothing is trained, converged, searched or generated until the reader presses
+Run, Train or Play, and the empty pictures say so. New data, another method, another part and a new scenario go back to that
+state, and so does Reset. Once a run has reached its end, a slider, a dragged point or another version of the same scenario
+updates the finished result at once in labs that can refit in one go; labs that train for seconds start over. The explain modes
+explain a finished model, so they open finished ("Guess first" excepted). `api.finished` is true in a tutorial example that has no
+`run`: its text describes the finished picture, so the lab opens (and stays) finished there. A picture without a result always has a
+visible Run button. Not for a part with nothing to wait for: a threshold to drag, a formula that follows the sliders.
+
 ## The kit (`core.js`, `window.PG`)
 - `PG.layout(body)` → `{ rail, stage, insp }`: controls on the left, the picture in the middle, the Inspector on the right.
   The lab area has a **fixed height**; the rail and the Inspector scroll inside. Nothing may change the height when you

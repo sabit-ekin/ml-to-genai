@@ -633,7 +633,7 @@
         { key: 'average', name: 'Average linkage', set: { link: 'average' }, see: 'All pairs count, so a few points in between cannot join two large groups.' },
         { key: 'ward', name: 'Ward linkage', set: { link: 'ward' }, see: 'It joins the clusters that raise the inertia least, and that keeps the two compact groups apart.' }] },
     { key: 'bw', name: 'Bandwidth', color: 'rose', show: 'n', set: { m: 'meanshift' },
-      watch: 'Mean shift finds the hills of the density. The bandwidth h decides how smooth the landscape is. Press Reset, then Play, to watch the points climb.',
+      watch: 'Mean shift finds the hills of the density. The bandwidth h decides how smooth the landscape is. Press Play to watch the points climb.',
       variants: [{ key: 'small', name: 'Too small: 0.05', set: { bw: 0.05 }, see: 'Every bump becomes a hill, so there are far too many clusters.' },
         { key: 'good', name: 'Good: 0.2', set: { bw: 0.2 }, see: 'Three hills for three groups.' },
         { key: 'large', name: 'Too large: 0.45', set: { bw: 0.45 }, see: 'All hills melt into one.' }] }

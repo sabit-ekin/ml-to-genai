@@ -334,7 +334,7 @@
         { key: 'few', name: 'Meaning, 2 numbers', set: { r: 'lsa', l: 2 }, see: 'Two numbers for each chunk are too few to keep a rare code apart. Two chunks without the code rank above the right one.' },
         { key: 'ten', name: 'Meaning, 10 numbers', set: { r: 'lsa', l: 10 }, see: 'Now the right chunk is first. But a search by meaning ranks everything, so three chunks without the code go into the prompt too.' }] },
     { key: 'dims', name: 'How many dimensions?', color: 'rose', notes: '13.3', res: 'dims', keys: ['l'], set: { p: 'B', q: 'stick' },
-      watch: 'The answer shares no word with the question. Search by meaning keeps K numbers (latent dimensions) for each chunk. How many does it need? Follow the curve below, or press Sweep.',
+      watch: 'The answer shares no word with the question. Search by meaning keeps K numbers (latent dimensions) for each chunk. How many does it need? Press Sweep and follow the curve below.',
       variants: [{ key: 'one', name: 'K = 1', set: { l: 1 }, see: 'One number can only say plus or minus. All 28 chunks get the same cosine, 1, so the order means nothing.' },
         { key: 'ten', name: 'K = 10', set: { l: 10 }, see: 'Words that appear together share their numbers. The answer is number 1, with a cosine of 0.87.' },
         { key: 'all', name: 'All 28', set: { l: 40 }, see: 'Nothing is compressed any more, so only shared words count. The answer has none: its cosine is 0, like that of 25 others.' }] },

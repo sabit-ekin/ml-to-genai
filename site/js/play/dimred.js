@@ -3,6 +3,8 @@
    detail strip (scree and reconstructions, Shepard diagrams, geodesics, the KL curve). Brushing is linked across
    every view. The Inspector explains a point (its neighbors kept, lost and new, plus the method's own numbers), a
    brushed group, or a principal component, from the same fitted objects that draw the picture (dimred-algo.js).
+   The lab opens with the data and no map: Play makes the PCA, MDS and Isomap maps at once and runs t-SNE. After that the
+   first three follow their settings live; t-SNE goes back to its start and waits for Play.
    Modes (tab bar above the lab): Classic (as above), Detective (the chosen method's pipeline as a block diagram with
    the real numbers for one point, and the parts that add up to its place on the map), Storyteller (the pipeline one
    stage at a time; for t-SNE on through the optimization), Showdown (two methods side by side, which neighbors each
@@ -75,6 +77,11 @@
     const fits = () => ({ pca: pcaF, mds: mdsF, iso: isoF });
     const mixOn = () => st.mix !== 'classic';
     const hidden = () => st.mix === 'guess' && st.guess == null;
+    // Classic opens before the run: the data, but no map until Play or Step (instructor, Dec 2026). New data and Reset go back to
+    // that. seen: Play was pressed for these data (in a scenario with t-SNE: its run reached the end). fin: a tutorial example that opens finished
+    let fin = !!api.finished, seen = fin, tOwn = 0;   // tOwn: the t-SNE iterations of Classic when a mode was opened
+    const fresh = () => !mixOn() && !seen;
+    const noMap = m => !mixOn() && (m === 'tsne' ? !ts.iter && !runner.playing() : !seen);
 
     /* ---------- layout ---------- */
     if (!styled && !document.getElementById('dimred-style')) {
@@ -93,12 +100,12 @@
         + '.dr-line{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:.25em 0;line-height:1.9}.dr-line>b{display:inline-block;min-width:8.5em}'
         + '.dr-pt{font:600 .9em var(--mono);padding:.05em .4em;margin:0 .15em;border:1.5px solid var(--c);border-radius:5px;background:var(--surface);color:var(--ink);cursor:pointer}.dr-pt:hover{background:color-mix(in srgb,var(--c) 14%,var(--surface))}'
         + '.dr-mn{display:grid}.dr-mn>span{grid-area:1/1}.dr-mn>.dr-mn-h{visibility:hidden}.dr-gw{min-height:17em}.dr-src{font-size:.86em;line-height:1.4;padding:.5em .6em;border:1px solid var(--line);border-radius:8px;background:var(--sunk);display:flex;flex-direction:column;gap:.3em}.dr-src[hidden]{display:none}.dr-src .pg-note{font-size:.95em}.dr-cite{font-size:.9em;color:var(--ink-2)}'
-        + '.pg-stage.dr-stage{position:relative}.dr-off .btn,.dr-off .pg-seg{opacity:.45}.dr-ison{min-height:5.9em}.dr-lab .pg-met span{letter-spacing:-.02em;font-size:.66em;white-space:nowrap}'
+        + '.pg-stage.dr-stage{position:relative}.dr-ison{min-height:5.9em}.dr-lab .pg-met span{letter-spacing:-.02em;font-size:.66em;white-space:nowrap}'
         + '@media (max-width:760px){.pg-stage.dr-stage.dr-mix,.pg-stage.dr-stage.dr-mix.dr-g{grid-template-rows:none}}'
         + '.dr-sm{grid-column:1/-1;display:grid;grid-template-columns:repeat(var(--nv,4),minmax(0,1fr));gap:.5em;min-height:0;min-width:0}.dr-sm .pg-cv{cursor:pointer}.dr-sm .pg-cv.dr-on{border-color:var(--vc,var(--p-blue));box-shadow:0 0 0 1px var(--vc,var(--p-blue))}.dr-vers .pg-cv{border-bottom:4px solid var(--vc)}'
         + '.pg-stage .pg-cv.dr-det{grid-column:1/-1}.dr-chip{color:var(--c);font:700 1em var(--ui);white-space:nowrap}.dr-sw{display:inline-block;width:.7em;height:.7em;border-radius:50%;background:var(--c);vertical-align:baseline;margin-right:.25em}'
         + '.dr-bar{display:inline-block;height:.55em;background:var(--c);border-radius:2px;vertical-align:middle;margin-right:.3em}'
-        + '@media (max-width:760px){.pg-stage.dr-stage{grid-template-columns:minmax(0,1fr);grid-template-rows:none}.pg-stage.dr-stage>.pg-cv{min-height:66vw}.pg-stage.dr-stage>.pg-cv.keyed{min-height:82vw}.dr-sm{grid-template-columns:repeat(2,minmax(0,1fr))}.pg-stage .dr-sm .pg-cv{min-height:0;aspect-ratio:1}.pg-stage.dr-stage>.pg-cv.dr-det{min-height:60vw}.pg-lab.pg-grow.dr-lab .pg-insp{min-height:590px}}';
+        + '@media (max-width:760px){.pg-stage.dr-stage{grid-template-columns:minmax(0,1fr);grid-template-rows:none}.pg-stage.dr-stage>.pg-cv{min-height:66vw}.pg-stage.dr-stage>.pg-cv.keyed{min-height:82vw}.dr-sm{grid-template-columns:repeat(2,minmax(0,1fr))}.pg-stage .dr-sm .pg-cv{min-height:0;aspect-ratio:1}.pg-stage.dr-stage>.pg-cv.dr-det{min-height:60vw}.pg-lab.pg-grow.dr-lab .pg-insp{min-height:660px}.dr-lab .pg-dock{min-height:128px}}';
       document.head.appendChild(s);
     }
     const L = PG.layout(body);
@@ -160,12 +167,20 @@
     const isoNote = PG.ui.note(gISO, '');
 
     const gT = PG.ui.group(L.rail, 't-SNE (runs live)');
-    const runner = PG.runner(PG.ui.group(L.rail, 'Run · t-SNE', { run: true }), {
+    // PCA, MDS and Isomap are done at once, t-SNE runs its iterations. In a scenario the other maps wait for the end of a t-SNE run
+    const solo = () => versOn() && st.m === 'tsne', once = () => versOn() && st.m !== 'tsne';
+    const show = end => { if (seen && !end) return; seen = true; paintResults(); drawAll(); insp.refresh(); };
+    const runner = PG.runner(PG.ui.group(L.rail, 'Run', { run: true }), {
       speeds: [['Slow', 1], ['Normal', 4], ['Fast', 12]], speed: 1,
-      step: () => { if (ts.iter >= MAXIT) return false; tstep(); if (ts.iter % 25 === 0) quality('tsne'); return ts.iter < MAXIT; },
-      reset: () => { resetTsne(); },
+      step: () => {
+        if (!solo()) show();
+        if (once() || ts.iter >= MAXIT) return false;
+        tstep(); if (ts.iter % 25 === 0) quality('tsne'); if (ts.iter < MAXIT) return true;
+        show(true); return false;
+      },
+      reset: () => { fin = seen = false; resetTsne(); paintResults(); drawAll(); insp.refresh(); },
       draw: () => tsneFrame(),
-      toEnd: () => { while (ts.iter < MAXIT) tstep(); quality('tsne'); },
+      toEnd: () => { if (!once()) while (ts.iter < MAXIT) tstep(); quality('tsne'); show(true); },
       done: () => { quality('tsne'); drawAll(); insp.refresh(); },
       visible: () => body.isConnected && cvBig.visible()
     });
@@ -267,7 +282,10 @@
       paintResults(); verT = setTimeout(work, 30);
     }
     const resultText = i => { const j = vers && vers.jobs[i]; return !j || !j.done ? 'computing' : hidden() ? '?' : A.scnResult(curS(), j.run, j.o.rk); };
-    function paintResults() { if (st.scn) scBar.results(resultText); }
+    // a t-SNE version on the screen shows its small map and its result only after its own run
+    const unrun = i => fresh() || (!mixOn() && !fin && i === st.sv && st.m === 'tsne' && ts.iter < MAXIT);
+    const smallText = i => (unrun(i) ? 'not run yet' : resultText(i));
+    function paintResults() { if (st.scn) scBar.results(smallText); }
     // the row of small maps: the four methods, or the versions of the open scenario
     function paintSmall() {
       const s = versOn() ? curS() : null, nv = s ? s.variants.length : 4;
@@ -287,6 +305,7 @@
       // a table not loaded yet: keep what is shown (or the Swiss roll at the start) until it arrives
       if (ext && !(EXT && (EXT.meta.sample || 'own') === st.data)) { loadExt(); if (D) { syncRail(); paintSrc(); return; } }
       if (!ext) EXT = null;
+      runner.stop(); seen = fin;
       D = ext && EXT ? extData(EXT.built) : A.makeData(ext ? 'roll' : st.data, { n: st.n, noise: st.noise, seed: st.seed }); if (st.std && !D.ext) D.X = A.standardize(D.X); N = D.X.length; ver++;
       D2 = A.sqdist(D.X); ord = A.neighborOrder(D2, N); pcaF = A.pca(D.X);
       if (D.ext && !D.labels) {   // no groups: color each point by its rank on the first principal component
@@ -381,7 +400,7 @@
       isoF.sp = new Map();
       shortEdges = A.shortcuts(D.sheet, isoF.adj);
       isoF.short = new Set(shortEdges.map(([i, j]) => i * N + j));
-      isoNote.innerHTML = `${isoF.edges} edges${isoF.pieces > 1 ? `; the graph fell into ${isoF.pieces} pieces, joined by their closest pairs (as scikit-learn does)` : ''}.` + (D.sheet ? ` <b style="color:var(--p-rose)">${shortEdges.length}</b> short-circuit edge${shortEdges.length === 1 ? '' : 's'} jump between layers.` : '');
+      isoF.note = `${isoF.edges} edges${isoF.pieces > 1 ? `; the graph fell into ${isoF.pieces} pieces, joined by their closest pairs (as scikit-learn does)` : ''}.` + (D.sheet ? ` <b style="color:var(--p-rose)">${shortEdges.length}</b> short-circuit edge${shortEdges.length === 1 ? '' : 's'} jump between layers.` : '');
     }
     function calibrate() { TP = A.tsneP(D2, N, Math.min(st.perp, maxPerp())); }
     function resetTsne() {
@@ -409,8 +428,8 @@
       if (PG.reduced()) { while (ts.iter < MAXIT) tstep(); quality('tsne'); return; }
       slice();
     }
-    // t-SNE starts on its own (not under reduced motion, not in the modes); stop first so two animation loops never run at once
-    function autoPlay() { if (mixOn()) { finishTsne(); return; } if (!PG.reduced()) { runner.stop(); runner.play(); } }
+    // t-SNE starts on its own only in a finished example (not under reduced motion); stop first so two animation loops never run at once
+    function autoPlay() { if (mixOn()) { finishTsne(); return; } if (fin && !PG.reduced()) { runner.stop(); runner.play(); } }
     function emb(m) {
       if (m !== 'tsne') return fits()[m].Y;
       if (tsCache.iter !== ts.iter || tsCache.ver !== ver || !tsCache.Y || tsCache.Y.length !== N) tsCache = { iter: ts.iter, ver, Y: Array.from({ length: N }, (_, i) => [ts.Y[2 * i], ts.Y[2 * i + 1]]) };
@@ -437,7 +456,9 @@
     function update() { drawAll(); renderMix(); insp.refresh(); }
     function setMix(v) {
       stopStory(); runner.stop(); clearTimeout(finT); finT = 0;
-      st.mix = v; st.rev = -1; st.guess = null; st.fj = null;
+      if (!mixOn()) tOwn = ts.iter;
+      st.mix = v; if (!mixOn() && !fin && !(seen && tOwn)) resetTsne();   // what a mode ran does not count in Classic
+      st.rev = -1; st.guess = null; st.fj = null;
       modeBar.set(v); grow.stick(v === 'classic'); stageClass();
       if (v === 'showdown' && st.mb === st.m) st.mb = st.m === 'pca' ? 'iso' : 'pca';
       insp.pin(null); insp.hover(null);
@@ -592,6 +613,11 @@
       if (!cv.visible() || !D) return;
       if (big) PG.key(cv).set(hidden() ? [] : mapKey(m));
       if (hidden()) { placeholder(cv, name, big ? ['Hidden until you guess', 'Which method keeps the most neighbors?'] : ['?']); return; }
+      if (noMap(m)) {   // before the run: an empty picture that names its button
+        if (!big) { placeholder(cv, name, ['not run yet']); return; }
+        const f = cv.fit(), C = PG.col(); views[name] = null; f.ctx.fillStyle = C.surface; f.ctx.fillRect(0, 0, f.w, f.h);
+        PG.waitTag(f.ctx, ['No map yet: press Play', 'Press Play'], f.w / 2, f.h / 2, C); return;
+      }
       const storyMap = st.mix === 'story' && name === 'big';
       if (storyMap && !sOn('y')) { placeholder(cv, name, st.rev < 0 ? ['Press Replay', `The ${NAME[m]} map appears at its stage.`] : ['No map yet', 'Step on: the map comes at its stage.']); return; }
       const snap = storyMap && m === 'tsne' ? storySnap() : null;
@@ -717,6 +743,7 @@
       const half = w < 520 ? null : Math.round(w * (st.m === 'pca' && D.image ? 0.4 : 0.5));
       const boxL = half ? [0, 0, half, h] : [0, 0, w, h / 2], boxR = half ? [half, 0, w - half, h] : [0, h / 2, w, h / 2];
       detBoxes = {};
+      if (st.m !== 'tsne' && noMap(st.m)) { PG.text(ctx, ['The charts of this map appear after Play', 'Charts: after Play'], w / 2, h / 2, { C, size: 12, align: 'center', color: C.ink2, max: w - 20 }); return; }
       if (st.m === 'pca') { scree(ctx, C, boxL); if (D.image) strip(ctx, C, boxR); else errHist(ctx, C, boxR); }
       else if (st.m === 'mds') { shepard(ctx, C, boxL, 'mds'); spectrum(ctx, C, boxR); }
       else if (st.m === 'iso') { geoScatter(ctx, C, boxL); shepard(ctx, C, boxR, 'iso'); }
@@ -836,7 +863,7 @@
       ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.strokeRect(x0 + 0.5, y0 + 0.5, x1 - x0, y1 - y0);
       [0, 250, 500, 750, 1000].forEach(t => { const x = x0 + (x1 - x0) * t / MAXIT; ctx.beginPath(); ctx.moveTo(x + 0.5, y1); ctx.lineTo(x + 0.5, y1 + 3); ctx.stroke(); PG.text(ctx, String(t), t === MAXIT ? x1 : x, y1 + 11, { C, size: 10.5, align: t === MAXIT ? 'right' : 'center', color: C.ink2 }); });
       if (!hs.length) { PG.text(ctx, 'Press Play to run t-SNE', (x0 + x1) / 2, (y0 + y1) / 2, { C, size: 11, align: 'center', color: C.ink2 }); return; }
-      const cmpKL = versOn() && curS().key === 'start' && !!vers;   // same data and perplexity in all versions: only then can the curves be compared
+      const cmpKL = versOn() && curS().key === 'start' && !!vers && !fresh();  // same data and perplexity in all versions: only then can the curves be compared
       const others = cmpKL ? vers.jobs.map((j, i) => [j, C[PG.SCN_COL[i]], i]).filter(([j, , i]) => j.done && i !== st.sv) : [];
       const my = Math.max(...hs.map(h => h[1]), ...others.flatMap(([j]) => j.run.ts.hist.map(h => h[1]))) * 1.05;
       others.forEach(([j, col]) => { ctx.beginPath(); j.run.ts.hist.forEach((hh, t) => { const x = x0 + (x1 - x0) * hh[0] / MAXIT, y = y1 - (y1 - y0) * hh[1] / my; t ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); ctx.strokeStyle = PG.rgba(col, 0.8); ctx.lineWidth = 1.4; ctx.stroke(); });
@@ -872,7 +899,7 @@
     // one version of the open scenario: its finished map, or for “How many components?” the rebuilt images
     function drawVersion(i) {
       const cv = cvSm[METHODS[i]], name = 'sm_' + METHODS[i], j = vers && vers.jobs[i]; if (!cv.visible() || !D) return;
-      if (!j || !j.done || j.run.B.n !== N) { placeholder(cv, name, ['computing']); return; }
+      if (unrun(i) || !j || !j.done || j.run.B.n !== N) { placeholder(cv, name, [unrun(i) ? 'not run yet' : 'computing']); return; }
       const f = cv.fit(), C = PG.col(), ctx = f.ctx, B = j.run.B; ctx.fillStyle = C.surface; ctx.fillRect(0, 0, f.w, f.h); views[name] = null;
       if (curS().show === 'var') {
         const gap = 6, s = Math.min((f.w - 16 - 4 * gap) / 5, (f.h - 34 - gap) / 2), x0 = (f.w - 5 * s - 4 * gap) / 2;
@@ -894,19 +921,24 @@
       // while playing, refresh the Inspector about once a second (it re-typesets its math each time)
       if (!runner.playing() || now - lastRefresh > 1000) { lastRefresh = now; const a = insp.active(); if (st.m === 'tsne' || (a && (a.kind === 'brush' || (a.kind === 'method' && a.id === 'tsne')))) insp.refresh(); }
     }
+    let isoText = '';
     function captions() {
       const r3 = 100 * (pcaF.ratio[0] + (pcaF.ratio[1] || 0) + (pcaF.ratio[2] || 0));
       setCap(cv3, D.d === 3 ? (D.ext ? 'Your three columns (standardized)' : 'Original data (3-D)') : D.d < 3 ? `The ${D.d} principal components of the data (flat: there is no third)` : `First three principal components of the ${D.d}-D data (${r3.toFixed(0)}% of the variance)`);
       const sd = st.mix === 'showdown';
       setCap(cvBig, hidden() ? 'Hidden until you guess' : (sd ? 'A · ' : '') + NAME[st.m] + ' map' + (st.m === 'tsne' && st.mix !== 'story' ? ` · iteration ${ts.iter}` : ''));
       setCap(cvB, 'B · ' + NAME[st.mb] + ' map');
-      const off = versOn() && st.m !== 'tsne'; runner.el.toggleAttribute('inert', off); runner.el.classList.toggle('dr-off', off);   // nothing to run
-      runner.info(off ? 'no steps to run' : `iteration ${ts.iter} · KL ${isFinite(ts.kl) ? ts.kl.toFixed(3) : '–'}`);
+      runner.info(once() ? (fresh() ? 'not run yet' : 'done at once') : `${st.m === 'tsne' ? '' : 't-SNE: '}iteration ${ts.iter} · KL ${isFinite(ts.kl) ? ts.kl.toFixed(3) : '–'}`);
+      const note = noMap('iso') ? 'Play builds the graph and counts its edges.' : isoF.note; if (note !== isoText) isoNote.innerHTML = isoText = note;
     }
     function metrics() {
       const full = `Trustworthiness uses k = ${KT}; "neighbors kept" is the average share of each point's ${st.k} nearest neighbors in the data that stay among its ${st.k} nearest in the ${NAME[st.m]} map. ` + METHODS.map(m => `${NAME[m]} ${Q[m] && (m !== 'tsne' || ts.iter) ? Q[m].trust.toFixed(3) : '–'}`).join(' · ');
       // before a guess the full note is laid out invisibly under the message, so revealing it keeps the lab's height
       if (hidden()) { met.set('?', '?', (100 * (pcaF.ratio[0] + pcaF.ratio[1])).toFixed(1) + '%'); metNote.innerHTML = `<span class="dr-mn"><span class="dr-mn-h" aria-hidden="true">${full}</span><span>The scores of the four maps are hidden until you guess.</span></span>`; return; }
+      if (noMap(st.m)) {   // the same room for the scores to come
+        met.set('–', '–', fresh() ? '–' : (100 * (pcaF.ratio[0] + pcaF.ratio[1])).toFixed(1) + '%');
+        metNote.innerHTML = `<span class="dr-mn"><span class="dr-mn-h" aria-hidden="true">${full.replace('t-SNE –', 't-SNE 0.000')}</span><span>Press Play to see the scores of this map.</span></span>`; holdHeight(); return;
+      }
       const q = Q[st.m]; if (!q) return;
       met.set(q.trust.toFixed(3), (100 * q.pres).toFixed(0) + '%', (100 * (pcaF.ratio[0] + pcaF.ratio[1])).toFixed(1) + '%');
       metNote.innerHTML = full; holdHeight();
@@ -1029,28 +1061,34 @@
     const chip = (c, t) => `<span class="dr-chip" style="--c:${c}">${t}</span>`;
     const ptName = i => D.ext ? (D.labels ? `group “${groupName(D.labels[i])}”` : `rank ${D.t[i].toFixed(2)} on PC1 (0 lowest, 1 highest)`) + `, table row ${EXT.built.rows[i] + 1}` : D.t ? `position ${D.t[i].toFixed(2)} ${st.data === 'cloud' ? 'in the order of the first number' : 'along ' + tWhat()}` : D.image ? `an image of the digit ${D.labels[i]}` : `cluster ${D.labels[i] + 1}`;
     const ptDot = (i, C) => `<span class="dr-sw" style="--c:${colorOf(i, C)}"></span>`;
+    // before the run the card keeps the idea and its formulas, with a question mark for each number of the map
     function idleCard(m, C) {
-      const q = Q[m], tr = q ? `trustworthiness ${q.trust.toFixed(3)}, ${(100 * q.pres).toFixed(0)}% of neighbors kept` : '';
+      const w = noMap(m), num = (v, d) => (w ? '{?}' : T.n(v, d)), c = methCard(m, C, w, num);
+      if (w) { c.foot = 'First press Play. ' + c.foot; if (m !== 'tsne' && c.rows) c.rows = c.rows.map((r, t) => (m === 'pca' && !t ? r : [r[0], '–'])); }
+      return c;
+    }
+    function methCard(m, C, w, num) {
+      const q = Q[m], tr = w ? 'press Play to see its trustworthiness and neighbors kept' : q ? `trustworthiness ${q.trust.toFixed(3)}, ${(100 * q.pres).toFixed(0)}% of neighbors kept` : '';
       if (m === 'pca') {
         const k = Math.min(D.d, 4);
         return { kicker: LONG.pca, title: 'Keep the directions of largest variance', color: C.blue,
           body: `<p>PCA rotates the data so the first axis follows the largest spread, the second the largest spread left over, and so on. The 2-D picture is the shadow of the data on the plane of the first two axes (the blue plane in the 3-D view; thin lines drop each point onto it).</p><p>It is linear: it can squash a curled sheet, but never unroll it. Here: ${tr}.</p>`,
-          tex: ['\\max_{\\lVert \\mathbf w\\rVert=1}\\ \\mathbf w^\\top S\\,\\mathbf w\\ \\Rightarrow\\ S\\mathbf w_j=\\lambda_j\\mathbf w_j,\\qquad S=\\tfrac{1}{n-1}\\sum_i(\\mathbf x_i-\\boldsymbol\\mu)(\\mathbf x_i-\\boldsymbol\\mu)^\\top', `\\frac{\\lambda_1+\\lambda_2}{\\sum_j\\lambda_j}=\\frac{${T.n(pcaF.values[0], 3)}+${T.n(pcaF.values[1], 3)}}{${T.n(pcaF.total, 3)}}=${T.n(pcaF.ratio[0] + pcaF.ratio[1], 3)}`],
+          tex: ['\\max_{\\lVert \\mathbf w\\rVert=1}\\ \\mathbf w^\\top S\\,\\mathbf w\\ \\Rightarrow\\ S\\mathbf w_j=\\lambda_j\\mathbf w_j,\\qquad S=\\tfrac{1}{n-1}\\sum_i(\\mathbf x_i-\\boldsymbol\\mu)(\\mathbf x_i-\\boldsymbol\\mu)^\\top', `\\frac{\\lambda_1+\\lambda_2}{\\sum_j\\lambda_j}=\\frac{${num(pcaF.values[0], 3)}+${num(pcaF.values[1], 3)}}{${num(pcaF.total, 3)}}=${num(pcaF.ratio[0] + pcaF.ratio[1], 3)}`],
           rows: [['component', 'eigenvalue λ · share']].concat(pcaF.values.slice(0, k).map((v, j) => [`PC${j + 1}`, `${F(v, 3)} · ${(100 * pcaF.ratio[j]).toFixed(1)}%`])),
           foot: 'Click a point to see its scores and reconstruction error, a bar of the scree chart to see a component, or drag in any view to select a group.' };
       }
       if (m === 'mds') {
         return { kicker: LONG.mds, title: 'Keep the distances, in the least-squares sense of inner products', color: C.teal,
           body: `<p>Classical multidimensional scaling (MDS) starts from the distances only. Double centering turns squared distances into inner products B; the best rank-2 approximation of B (its top two eigenvectors) gives the coordinates.</p><p>${st.md === 'l2' ? 'With Euclidean distances, B is the matrix of inner products of the centered data, so the answer is exactly the picture of principal component analysis (PCA).' : 'Manhattan distances do not come from points in any Euclidean space, so B has negative eigenvalues (red bars below) and no map can match all distances.'} Here: ${tr}.</p>`,
-          tex: ['B=-\\tfrac12 J D^{(2)} J,\\quad J=I-\\tfrac1n\\mathbf 1\\mathbf 1^\\top', '\\min_{Y}\\ \\lVert B-YY^\\top\\rVert_F^2\\ \\Rightarrow\\ Y=[\\sqrt{\\lambda_1}\\mathbf v_1,\\ \\sqrt{\\lambda_2}\\mathbf v_2]', `\\lambda_1=${T.n(mdsF.values[0], 2)},\\ \\lambda_2=${T.n(mdsF.values[1], 2)},\\ \\operatorname{tr}B=${T.n(mdsF.trace, 2)}`],
+          tex: ['B=-\\tfrac12 J D^{(2)} J,\\quad J=I-\\tfrac1n\\mathbf 1\\mathbf 1^\\top', '\\min_{Y}\\ \\lVert B-YY^\\top\\rVert_F^2\\ \\Rightarrow\\ Y=[\\sqrt{\\lambda_1}\\mathbf v_1,\\ \\sqrt{\\lambda_2}\\mathbf v_2]', `\\lambda_1=${num(mdsF.values[0], 2)},\\ \\lambda_2=${num(mdsF.values[1], 2)},\\ \\operatorname{tr}B=${num(mdsF.trace, 2)}`],
           rows: [['(λ₁ + λ₂) / tr B', mdsF.trace > 0 ? (100 * (mdsF.values[0] + mdsF.values[1]) / mdsF.trace).toFixed(1) + '%' : '–'], ['most negative eigenvalue', mdsF.negative.length ? F(Math.min(...mdsF.ritz), 2) : 'none (B is positive semidefinite)']],
           foot: 'Click a point to see its coordinates and how well its distances survive.' };
       }
       if (m === 'iso') {
         return { kicker: LONG.iso, title: 'Measure distance along the data, then lay it flat', color: C.purple,
           body: `<p>Isomap replaces straight-line distance by distance along the data: hop from neighbor to neighbor on a k-nearest-neighbor graph. On a rolled sheet this is the distance an ant would walk. Classical multidimensional scaling (MDS) on these geodesic distances unrolls the sheet.</p><p>One edge that jumps between layers (a short circuit, drawn in red) can ruin it: raise k or the noise to see. Here: ${tr}.</p>`,
-          steps: [`Graph: connect each point to its k = ${st.ik} nearest neighbors (${isoF.edges} edges${isoF.pieces > 1 ? `, ${isoF.pieces} pieces joined` : ''}).`, 'Geodesics: shortest paths through the graph (Dijkstra from every point).', 'Classical MDS on the geodesic distances.'],
-          tex: ['d_G(i,j)=\\min_{\\text{paths } i\\to j}\\ \\sum_{\\text{edges }(a,b)}\\lVert\\mathbf x_a-\\mathbf x_b\\rVert', `B=-\\tfrac12 J D_G^{(2)}J,\\qquad 1-R^2\\big(d_G,\\ d_Y\\big)=${T.n(isoF.resVar, 3)}`],
+          steps: [`Graph: connect each point to its k = ${st.ik} nearest neighbors${w ? '' : ` (${isoF.edges} edges${isoF.pieces > 1 ? `, ${isoF.pieces} pieces joined` : ''})`}.`, 'Geodesics: shortest paths through the graph (Dijkstra from every point).', 'Classical MDS on the geodesic distances.'],
+          tex: ['d_G(i,j)=\\min_{\\text{paths } i\\to j}\\ \\sum_{\\text{edges }(a,b)}\\lVert\\mathbf x_a-\\mathbf x_b\\rVert', `B=-\\tfrac12 J D_G^{(2)}J,\\qquad 1-R^2\\big(d_G,\\ d_Y\\big)=${num(isoF.resVar, 3)}${w ? '\\hphantom{0.00}' : ''}`],
           rows: D.sheet ? [['short-circuit edges', String(shortEdges.length)]] : null,
           foot: 'Click a point, then click a second one: the Inspector compares the walk along the graph (purple path) with the straight line. Without a second point it shows the longest detour.' };
       }
@@ -1067,6 +1105,7 @@
     }
     function explainPt(a, C) {
       const i = a.i, m = st.m; if (i >= N) return null;
+      if (noMap(m)) return { kicker: `${NAME[m]} · point #${i}`, title: 'Not on a map yet', color: colorOf(i, C), body: `<p>${ptDot(i, C)}Point #${i}: ${ptName(i)}.</p><p>Press Play. This card then says which of its ${st.k} nearest neighbors in the data the map keeps.</p>` };
       const nb = neighborPart(i, m, C), kept = nb.nd ? nb.nd.kept.length : 0;
       const card = { kicker: `${NAME[m]} · point #${i}`, title: `${kept} of ${st.k} neighbors kept`, color: colorOf(i, C), body: `<p>${ptDot(i, C)}Point #${i}: ${ptName(i)}.</p>` + nb.html };
       if (m === 'pca') {
@@ -1132,15 +1171,17 @@
       let what = '';
       if (D.t) { const ts2 = idx.map(i => D.t[i]); what = `${D.ext ? 'ranks' : 'positions'} ${Math.min(...ts2).toFixed(2)} to ${Math.max(...ts2).toFixed(2)} ${D.ext ? 'on' : 'along'} ${tWhat()}`; }
       else { const cnt = {}; idx.forEach(i => (cnt[D.labels[i]] = (cnt[D.labels[i]] || 0) + 1)); what = Object.entries(cnt).sort((a, b) => b[1] - a[1]).map(([c, v]) => `${v} × ${groupName(+c)}`).join(', '); }
-      const rows = [['method', 'relative spread · neighbors kept']].concat(METHODS.map(m => [NAME[m], `${spread(emb(m)).toFixed(2)} · ${(100 * keptIn(m)).toFixed(0)}%`]));
+      const run = METHODS.filter(m => !noMap(m));   // only the maps that are made
+      if (!run.length) return { kicker: 'Selection', title: `${idx.length} points selected`, color: C.blue, body: `<p>They are highlighted in every view: ${what}.</p><p>Press Play. This card then says how each map keeps the group together.</p>`, foot: 'Shift-drag adds to the selection. Click empty space or press Esc on a view to clear it.' };
+      const rows = [['method', 'relative spread · neighbors kept']].concat(run.map(m => [NAME[m], `${spread(emb(m)).toFixed(2)} · ${(100 * keptIn(m)).toFixed(0)}%`]));
       return { kicker: 'Selection', title: `${idx.length} points selected`, color: C.blue,
         body: `<p>They are highlighted in every view: ${what}.</p><p>Relative spread is the group's root-mean-square radius divided by that of all points. In the data it is <b>${sd.toFixed(2)}</b>. A map that keeps the group together shows a similar or smaller number; a map that tears it apart shows a larger one.</p>`,
         rows,
-        mini: (ctx, w, h) => { const bw = (w - 20) / 4; METHODS.forEach((m, t) => { const v = keptIn(m), hh = (h - 34) * v; ctx.fillStyle = [C.blue, C.teal, C.purple, C.orange][t]; ctx.fillRect(10 + t * bw + 6, h - 16 - hh, bw - 12, hh); PG.text(ctx, NAME[m], 10 + t * bw + bw / 2, h - 7, { C, size: 9.5, align: 'center', color: C.ink2 }); PG.text(ctx, (100 * v).toFixed(0) + '%', 10 + t * bw + bw / 2, h - 22 - hh, { C, size: 10, bold: true, align: 'center', color: C.ink }); }); PG.text(ctx, `neighbors kept, selected points (k = ${st.k})`, 10, 8, { C, size: 10, color: C.ink2 }); },
+        mini: (ctx, w, h) => { const bw = (w - 20) / 4; METHODS.forEach((m, t) => { if (!run.includes(m)) return; const v = keptIn(m), hh = (h - 34) * v; ctx.fillStyle = [C.blue, C.teal, C.purple, C.orange][t]; ctx.fillRect(10 + t * bw + 6, h - 16 - hh, bw - 12, hh); PG.text(ctx, NAME[m], 10 + t * bw + bw / 2, h - 7, { C, size: 9.5, align: 'center', color: C.ink2 }); PG.text(ctx, (100 * v).toFixed(0) + '%', 10 + t * bw + bw / 2, h - 22 - hh, { C, size: 10, bold: true, align: 'center', color: C.ink }); }); PG.text(ctx, `neighbors kept, selected points (k = ${st.k})`, 10, 8, { C, size: 10, color: C.ink2 }); },
         foot: 'Shift-drag adds to the selection. Click empty space or press Esc on a view to clear it.' };
     }
     function explainPC(j, C) {
-      if (j >= D.d) return null;
+      if (j >= D.d || noMap('pca')) return null;
       const w = pcaF.comps[j], cum = pcaF.ratio.slice(0, j + 1).reduce((s, v) => s + v, 0);
       const card = { kicker: `Principal component ${j + 1}`, title: `${(100 * pcaF.ratio[j]).toFixed(1)}% of the variance`, color: j === 0 ? C.blue : j === 1 ? C.orange : C.teal,
         body: `<p>The ${j + 1}${['st', 'nd', 'rd'][j] || 'th'} principal axis is the unit direction of largest variance that is perpendicular to the ones before it: an eigenvector of the covariance matrix S. Its eigenvalue is the variance of the data along it.</p>`,
@@ -1188,8 +1229,8 @@
       return [{ box: 'x' }, { box: 'd2' }, { box: 'sigma' }, { box: 'p' }, { box: 'y', it: 0 }, { box: 'q', it: 0 }, { box: 'kl', it: 0 }, { box: 'grad', it: 0 }].concat(SNAP.slice(1).map(it => ({ box: 'step', it })));
     }
     const storyFirst = id => storySeq().findIndex(s => s.box === id);
-    // has the Storyteller reached this stage? (always outside the Storyteller)
-    function sOn(id) { if (st.mix !== 'story') return true; const k = storyFirst(id); return k < 0 || k <= st.rev; }
+    // has the Storyteller reached this stage? (in the other tabs always, in Classic after Play)
+    function sOn(id) { if (st.mix !== 'story') return !(id === 'y' ? noMap(st.m) : fresh()); const k = storyFirst(id); return k < 0 || k <= st.rev; }
     // a t-SNE snapshot with its scores (one kept at a time)
     let snapCache = { key: '', v: null };
     function snapAt(it) {
@@ -1585,7 +1626,8 @@
     const offR = PG.onResize(L.stage, () => { scatCache = {}; drawAll(); });
     const offT = PG.onTheme(() => { scatCache = {}; colCache.key = ''; legend(); drawAll(); insp.refresh(); });
     api.about(`<h2>How to use this lab</h2>
-<ul><li><b>Start with a scenario.</b> The bar above the lab holds ten ready-made cases, from a rolled-up sheet to gaps that mean nothing. Each has two to four versions. The small pictures under the maps show the map of every version with its result: click one to open it in the large view. Hover a point to find it in all of them. <b>Free play</b> leaves everything as it is.</li>
+<ul><li><b>Start with a scenario.</b> The bar above the lab holds ten ready-made cases, from a rolled-up sheet to gaps that mean nothing. Each has two to four versions. Press Play first. After the run the small pictures under the maps show the map of every version with its result: click one to open it in the large view. Hover a point to find it in all of them. <b>Free play</b> leaves everything as it is.</li>
+<li><b>Run.</b> The lab opens with the data only. <i>Play</i> makes the maps: PCA, MDS and Isomap are done at once, and t-SNE moves its points for ${MAXIT} iterations. After that, a changed setting of the first three shows its result at once. t-SNE goes back to its start and waits for Play. New data and <i>Reset</i> clear all maps.</li>
 <li><b>Four methods, one data set.</b> The left picture is the original data, which you can rotate (drag, or the arrow keys). The large picture on the right is the 2-D map made by the chosen method; in Free play the four small maps below show principal component analysis (PCA), classical multidimensional scaling (MDS), Isomap and t-distributed stochastic neighbor embedding (t-SNE) side by side. Click a small map to make it the large one.</li>
 <li><b>Inspect a point.</b> Hover or click any point in any view. The same point lights up everywhere, with lines to its nearest neighbors in the data: green if the map kept them as neighbors, red if it lost them, and dashed gold for new neighbors that were not close in the data. The Inspector adds the method's own numbers.</li>
 <li><b>Select a group.</b> Drag in a map (or in the 3-D view with "Select", or Shift-drag) to lasso points; they stay highlighted in every view and the Inspector compares how each method keeps the group together.</li>
@@ -1594,8 +1636,8 @@
 <li><b>Modes (the tabs above the lab).</b> <i>Classic</i> is the lab as described above. <i>Detective</i> follows one point (click any point to choose it) through the chosen method as a block diagram with its real numbers, and shows why it lands where it does: for PCA and MDS the bars of each coordinate add up to its value on the map; for t-SNE you compare its neighbor probabilities in the data (p) with those on the map (q) and see the attraction and repulsion that move it. Click any box or bar for its math. <i>Storyteller</i> runs the method one stage at a time (Replay, Step, Reset); for t-SNE it then steps through the optimization at iterations ${SNAP.slice(1).join(', ')}. <i>Showdown</i> sets two methods side by side and lists, point by point, which neighbors each map keeps. <i>Guess first</i> asks which method keeps the most neighbors before it shows the maps and the scores, and keeps your score. In the modes t-SNE runs all ${MAXIT} iterations at once, so the numbers hold still.</li>
 <li><b>Your data.</b> "Your data…" under the data set (or drop a CSV file on the pictures) loads a table: one of three real samples, or your own file, which never leaves your browser. The lab uses every number column, standardized, up to ${MAXROWS} rows; a group column, if you choose one, only colors the points. With more than three columns the 3-D view shows the first three principal components.</li></ul>
 <h2>Things to try</h2>
-<ul><li><b>Scenario "Scale first".</b> Open the version "As measured" and click the first bar of the scree chart. Which measurements fill PC1? Then tick "Standardize every column" and click it again.</li>
-<li><b>Scenario "Another start".</b> Press "New random start" a few times. What stays the same on every map, and what moves?</li>
+<ul><li><b>Scenario "Scale first".</b> Open the version "As measured", press Play and click the first bar of the scree chart. Which measurements fill PC1? Then tick "Standardize every column", press Play and click it again.</li>
+<li><b>Scenario "Another start".</b> Press "New random start", then Play, a few times. What stays the same on every map, and what moves?</li>
 <li><b>Swiss roll, PCA against Isomap.</b> Pin a point on the PCA map: red lines go to neighbors on the next layer of the roll. Why can no linear projection unroll the sheet, while Isomap's colors come out in order?</li>
 <li><b>Break Isomap.</b> On the Swiss roll raise the graph neighbors k from 8 to 20, or the noise to 0.9. Red short-circuit edges appear between layers and the map folds. Why does one bad edge ruin the distances of every pair whose path uses it?</li>
 <li><b>Geodesic against straight.</b> With Isomap, click a point on the inner layer, then a point just across on the next layer. Compare the straight line with the walk along the graph in the Inspector.</li>

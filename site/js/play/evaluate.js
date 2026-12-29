@@ -8,7 +8,8 @@
    Modes (link parameter mx): Classic; Inside the math (block diagram with Replay); Guess first.
    Scenarios (PG.scenarios, link sn and sv): the cases of A.SCENARIOS, each in its Part. A chart below the plots compares
      the versions (A.measure), and the plots mark the other versions with numbered badges.
-   Your data (Part A): a 0/1 label and a score. Every Part opens on a finished run; Reset clears it, Play starts over. */
+   Your data (Part A): a 0/1 label and a score. Part A shows its scores at any threshold at once; Parts B and C open before
+     their run and wait for Run or Train. */
 (function () {
   'use strict';
   const A = window.PGA.evaluate, C9 = A.C9, esc = PG.esc, F = PG.fmt, T = PG.tex.n;
@@ -18,7 +19,7 @@
     ['guess', 'Guess first', 'Make a guess, then the lab runs and shows whether you were right.']
   ];
   const PIS = [0.001, 0.002, 0.005, 0.01, 0.02, 0.03, 0.05, 0.08, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9];
-  const COSTS = [1, 2, 3, 5, 10, 20, 30, 50, 100], BVMAX = 200, SHUFFLES = 20, GB = [8, 9, 7, 5], GC = [1, 2, 3, 4, 5, 6];
+  const COSTS = [1, 2, 3, 5, 10, 20, 30, 50, 100], BVMAX = 200, BVOPEN = 60, SHUFFLES = 20, GB = [8, 9, 7, 5], GC = [1, 2, 3, 4, 5, 6];
   const C0 = n => `var(--p-${n})`, int = v => Math.round(v).toLocaleString('en-US');
   const per10k = v => { const q = 1e4 * v; return q > 0 && q < 100 && Math.abs(q - Math.round(q)) > 0.05 ? q.toFixed(1) : int(q); };
   const pct = (v, d) => (isFinite(v) ? (100 * v).toFixed(d == null ? 1 : d) + '%' : '–');
@@ -43,7 +44,7 @@
       + '.ev-guess{min-height:18em}.ev-guess .pg-guess{padding:.4em}.ev-verdict{text-align:center;margin:.3em 0 0;min-height:5.3em}'
       + '.ev-guess .btn:disabled{opacity:.5;cursor:default}.ev-guess .btn[aria-pressed=true]{opacity:1;background:color-mix(in srgb,var(--c) 18%,var(--surface));font-weight:700}'
       + '.ev-verdict b.ok{color:var(--good)}.ev-verdict b.no{color:var(--warn)}'
-      + '@media (max-width:760px){.pg-stage.ev-stage,.pg-stage.ev-mix{grid-template-columns:minmax(0,1fr);grid-template-rows:auto}.pg-stage.ev-stage>.pg-cv,.pg-stage.ev-mix>.pg-cv,.pg-stage.ev-mix.ev-g>.pg-cv{min-height:0;height:76vw}.pg-stage.ev-mix:not(.ev-g)>.pg-dpanel{min-height:19.5em}.ev-guess{min-height:30em}.ev-verdict{min-height:8.4em}}';
+      + '@media (max-width:760px){.pg-stage.ev-stage,.pg-stage.ev-mix{grid-template-columns:minmax(0,1fr);grid-template-rows:auto}.pg-stage.ev-stage>.pg-cv,.pg-stage.ev-mix>.pg-cv,.pg-stage.ev-mix.ev-g>.pg-cv{min-height:0;height:76vw}.pg-stage.ev-mix:not(.ev-g)>.pg-dpanel{min-height:19.5em}.ev-guess{min-height:30em}.ev-verdict{min-height:8.4em}.pg-lab.ev-lab:has(.ev-pB) .pg-insp{min-height:27em}}';
     s.textContent += SCN_CSS;
     document.head.appendChild(s);
   }
@@ -74,6 +75,16 @@
     let D0 = null, DB = null, folds = [], losses = [], fitsB = [], sumB = [], one = null, nf = 0, foldSel = 0, ghosts = [], TE = null, BV = null, shuf = [], GD_ = null, bvC = {};
     // Part C: points, the two runs, cached test results and surfaces; netGuess: the runs belong to a Guess first question
     let DC = null, NA = null, NB = null, tests = {}, surf = {}, netGuess = false;
+    // Classic opens Parts B and C before the run (instructor, Dec 2026): no results until Run, Train or Step. New data, another part,
+    // experiment or scenario and Reset go back to that. seen: a run has reached its end (60 training sets are enough), and from then
+    // on a setting shows its finished run at once. Part A only reads given scores at a threshold, so it has nothing to wait for
+    let seen = !!api.finished;
+    const fresh = () => st.mx === 'classic' && st.part !== 'A' && !seen, wait = () => fresh() && !(st.part === 'C' ? NA && NA.it : st.w === 'cv' ? nf : BV && BV.K);
+    const startOver = () => { seen = !!api.finished; };
+    const ended = () => {
+      if (!fresh() || !(st.part === 'C' ? doneC() : st.w === 'cv' ? nf >= maxF() : BV.K >= BVOPEN)) return;
+      seen = true; if (st.part === 'B') preGhosts(); else if (needNets()) finish(); paintScen();
+    };
     const own = () => st.dA !== 'made' && !!EXT;
     const curveOf = m => (m === 'B' && !own() ? cB : cA);
     const piList = () => (own() && !PIS.some(v => Math.abs(v - EXT.prep.share) < 1e-9) ? PIS.concat([EXT.prep.share]).sort((a, b) => a - b) : PIS);
@@ -119,10 +130,10 @@
     /* Part B */
     const spB = [['Slow', 0.02], ['Normal', 0.05], ['Fast', 0.2]];
     const gView = PG.ui.group(L.rail, 'Experiment', { lead: true }); gPart.after(gView);
-    const segW = PG.ui.seg(gView, { label: '', value: st.w, options: [['cv', 'Cross-validation', 'One data set, split again and again'], ['bv', 'Bias and variance', 'Many fresh training sets']], onChange: v => { runB.stop(); st.w = v; st.rev = -1; insp.pin(null); syncB(); buildStage(); save(); refreshB(); } });
+    const segW = PG.ui.seg(gView, { label: '', value: st.w, options: [['cv', 'Cross-validation', 'One data set, split again and again'], ['bv', 'Bias and variance', 'Many fresh training sets']], onChange: v => { runB.stop(); st.w = v; st.rev = -1; insp.pin(null); startOver(); settleB(); syncB(); buildStage(); save(); refreshB(); } });
     const gRunB = PG.ui.group(L.rail, 'Run · fold by fold', { run: true });
-    const runB = PG.runner(gRunB, { playLabel: 'Run', speeds: spB, speed: 1, step: guard(() => stepB()), reset: () => resetB(), toEnd: guard(() => { if (st.mx === 'guess') { while (shuf.length < SHUFFLES) gStepB(); } else fillB(); }),
-      draw: () => { refreshB(); if (st.mx === 'guess' && shuf.length >= SHUFFLES) reveal(); }, visible: () => !!L.stage.offsetParent });
+    const runB = PG.runner(gRunB, { playLabel: 'Run', speeds: spB, speed: 1, step: guard(() => stepB()), reset: () => { seen = false; if (fresh()) ghosts = []; resetB(); paintScen(); }, toEnd: guard(() => { if (st.mx === 'guess') { while (shuf.length < SHUFFLES) gStepB(); } else fillB(); }),
+      draw: () => { ended(); refreshB(); if (st.mx === 'guess' && shuf.length >= SHUFFLES) reveal(); }, visible: () => !!L.stage.offsetParent });
     const metB = PG.ui.metrics(gRunB, ['–', '–', '–']), labB = [...metB.el.querySelectorAll('span')];
     const resB = PG.ui.note(gRunB, '', 'ev-res');
     const gDeg = PG.ui.group(L.rail, 'Model complexity');
@@ -133,16 +144,16 @@
     const kOne = PG.ui.check(gK, { label: 'Score only the first fold (one single split)', value: st.one, onChange: v => { st.one = v; ghosts = []; newFolds(); } });
     const kTe = PG.ui.check(gK, { label: 'True test error (known here: made-up data)', value: st.te, onChange: v => { st.te = v; save(); drawAll(); } });
     const gDB = PG.ui.group(L.rail, 'Data (made up)');
-    const sN = PG.ui.slider(gDB, { label: 'Training points n', min: 24, max: 80, step: 4, value: st.n, onInput: v => { const loo = st.k === st.n; st.n = v; if (loo || !A.KS(v).includes(st.k)) st.k = loo ? v : 5; buildB(); } });
-    const sSg = PG.ui.slider(gDB, { label: 'Noise σ', min: 0, max: 0.6, step: 0.05, value: st.sg, fmt: v => v.toFixed(2), onInput: v => { st.sg = v; buildB(); } });
+    const sN = PG.ui.slider(gDB, { label: 'Training points n', min: 24, max: 80, step: 4, value: st.n, onInput: v => { const loo = st.k === st.n; st.n = v; if (loo || !A.KS(v).includes(st.k)) st.k = loo ? v : 5; startOver(); buildB(); } });
+    const sSg = PG.ui.slider(gDB, { label: 'Noise σ', min: 0, max: 0.6, step: 0.05, value: st.sg, fmt: v => v.toFixed(2), onInput: v => { st.sg = v; startOver(); buildB(); } });
     const segDp = PG.ui.seg(gDB, { label: 'Every row twice?', value: String(st.dp), options: [['0', 'No', 'Each point is in the table once'], ['1', 'Yes', 'Each point is in the table twice, and the folds do not know it: a leak'], ['2', 'Yes, twins together', 'Each point is in the table twice, and both copies always go into the same fold']], onChange: v => { st.dp = +v; ghosts = []; newFolds(); } });
-    const btnND = PG.ui.buttons(gDB, [{ label: 'New data set', title: 'Draw another set of points from the same curve', onClick: () => { runB.stop(); st.sd = st.sd % 999 + 1; buildB(); } }]);
+    const btnND = PG.ui.buttons(gDB, [{ label: 'New data set', title: 'Draw another set of points from the same curve', onClick: () => { runB.stop(); st.sd = st.sd % 999 + 1; startOver(); buildB(); } }]);
     const noteDB = PG.ui.note(gDB, '');
 
     /* Part C */
     const gRunC = PG.ui.group(L.rail, 'Run · train both networks', { run: true });
-    const runC = PG.runner(gRunC, { playLabel: 'Train', speeds: [['Slow', 0.25], ['Normal', 1], ['Fast', 3]], speed: 1, step: guard(() => stepC()), reset: () => resetC(), toEnd: guard(() => { stopWarm(); if (doneC()) resetC(); while (!doneC()) advC(100); }),
-      draw: () => { refreshC(); if (st.mx === 'guess' && doneC()) reveal(); }, visible: () => !!L.stage.offsetParent });
+    const runC = PG.runner(gRunC, { playLabel: 'Train', speeds: [['Slow', 0.25], ['Normal', 1], ['Fast', 3]], speed: 1, step: guard(() => stepC()), reset: () => { seen = false; resetC(); paintScen(); }, toEnd: guard(() => { stopWarm(); if (doneC()) resetC(); while (!doneC()) advC(100); }),
+      draw: () => { ended(); refreshC(); if (st.mx === 'guess' && doneC()) reveal(); }, visible: () => !!L.stage.offsetParent });
     const tabC = PG.el(gRunC, 'div', '');
     const gCA = PG.ui.group(L.rail, 'Network A · plain', { ab: 'A', color: 'blue' }); PG.ui.note(gCA, 'No dropout, no weight decay, all 1,500 steps.');
     const gCB = PG.ui.group(L.rail, 'Network B · regularized', { ab: 'B', color: 'purple' });
@@ -151,9 +162,9 @@
     const kEs = PG.ui.check(gCB, { label: 'Early stopping', value: st.es, onChange: v => { st.es = v; sPa.el.hidden = !v; rebuildNetB(); } });
     const sPa = PG.ui.slider(gCB, { label: 'Patience (steps)', min: 50, max: 500, step: 50, value: st.pa, onChange: v => { st.pa = v; rebuildNetB(); } }); sPa.el.hidden = !st.es;
     const gDC = PG.ui.group(L.rail, 'Data (made up)');
-    const sNt = PG.ui.slider(gDC, { label: 'Training points', min: 20, max: 200, step: 20, value: st.nt, onChange: v => { st.nt = v; buildC(); } });
-    const sNz = PG.ui.slider(gDC, { label: 'Noise', min: 0.05, max: 0.5, step: 0.05, value: st.nz, fmt: v => v.toFixed(2), onChange: v => { st.nz = v; buildC(); } });
-    PG.ui.buttons(gDC, [{ label: 'New points', title: 'Draw new training, validation and test points', onClick: () => { st.sc = st.sc % 999 + 1; buildC(); } }]);
+    const sNt = PG.ui.slider(gDC, { label: 'Training points', min: 20, max: 200, step: 20, value: st.nt, onChange: v => { st.nt = v; startOver(); buildC(); } });
+    const sNz = PG.ui.slider(gDC, { label: 'Noise', min: 0.05, max: 0.5, step: 0.05, value: st.nz, fmt: v => v.toFixed(2), onChange: v => { st.nz = v; startOver(); buildC(); } });
+    PG.ui.buttons(gDC, [{ label: 'New points', title: 'Draw new training, validation and test points', onClick: () => { st.sc = st.sc % 999 + 1; startOver(); buildC(); } }]);
     PG.ui.note(gDC, '300 validation points draw the curves and stop B. 2,000 other points are the test set.');
 
     const groups = { A: [gRunA, gThr, gA, gB, gCost, gDA], B: [gView, gRunB, gDeg, gK, gDB], C: [gRunC, gCA, gCB, gDC] };
@@ -180,7 +191,7 @@
     function buildStage() {
       offs.forEach(f => f()); offs = [];
       [...L.stage.children].forEach(c => { if (!c.classList.contains('pgd-ov')) c.remove(); });
-      L.stage.className = 'pg-stage ' + (st.mx === 'classic' ? 'ev-stage' : 'ev-mix') + (st.mx === 'guess' ? ' ev-g' : '') + (withCmp() ? ' ev-withcmp' : '');
+      L.stage.className = 'pg-stage ' + (st.mx === 'classic' ? 'ev-stage ev-p' + st.part : 'ev-mix') + (st.mx === 'guess' ? ' ev-g' : '') + (withCmp() ? ' ev-withcmp' : '');
       body.classList.toggle('ev-scn', withCmp());
       cv = {};
       const lay = LAY[st.mx === 'guess' ? 'g' + st.part : st.part === 'B' ? 'B' + st.w : st.part];
@@ -215,7 +226,7 @@
     function onKey(key, e) {
       const d = { ArrowRight: 1, ArrowLeft: -1, ArrowUp: 1, ArrowDown: -1 }[e.key];
       if (d == null && e.key !== 'Enter') return;
-      e.preventDefault();
+      e.preventDefault(); if (noPick()) return;
       const a = insp.pinned, cyc = (list, at) => list[d == null ? Math.max(0, at) : Math.max(0, Math.min(list.length - 1, (at < 0 ? (d > 0 ? -1 : 1) : at) + d))];
       if (key === 'hist') { runA.stop(); if (d != null) setT(nudgeT(d)); insp.pin({ kind: 'thr', id: 'thr' }); }
       else if (key === 'cm') { const ids = ['tp', 'fn', 'fp', 'tn', 'rec', 'prec', 'acc'], id = cyc(ids, a && a.kind === 'cell' ? ids.indexOf(a.id) : -1); insp.pin({ kind: 'cell', id }); }
@@ -279,19 +290,26 @@
     function buildB() {
       runB.stop(); ghosts = []; if (!A.KS(st.n).includes(st.k)) st.k = A.KS(st.n).reduce((a, b) => (Math.abs(b - st.k) < Math.abs(a - st.k) ? b : a));
       D0 = A.dataB(st.n, st.sg, st.sd); DB = A.rowsB(D0, st.w === 'cv' ? st.dp : 0); TE = A.truthErrors(D0);
-      BV = A.bvInit(st.n, st.sg, 7); bvC = {}; while (BV.K < 60) A.bvAdd(BV);
+      BV = A.bvInit(st.n, st.sg, 7); bvC = {}; while (!fresh() && BV.K < BVOPEN) A.bvAdd(BV);
       sN.set(st.n, true); sSg.set(st.sg, true); sDeg.set(st.deg, true);
       newFolds();
     }
     const maxF = () => (st.one ? 1 : folds.length);   // a single split scores one fold only
-    function newFolds() { runB.stop(); DB = A.rowsB(D0, st.dp); folds = A.foldsRows(DB, st.k, st.fs, st.dp); losses = []; fitsB = []; nf = 0; while (nf < maxF()) addFold(); foldSel = 0; preGhosts(); syncB(); save(); refreshB(); }
+    function newFolds() { runB.stop(); DB = A.rowsB(D0, st.dp); folds = A.foldsRows(DB, st.k, st.fs, st.dp); losses = []; fitsB = []; nf = 0; sumUp(); if (fresh()) foldSel = -1; else { fillFolds(); preGhosts(); } syncB(); save(); refreshB(); }
+    const fillFolds = () => { while (nf < maxF()) addFold(); foldSel = 0; };
+    // the start in Classic before a run, the finished run everywhere else
+    function settleB() {
+      if (fresh()) { ghosts = []; resetB(); }
+      else if (st.w === 'cv') { if (nf < maxF()) { fillFolds(); preGhosts(); } }
+      else if (BV.K < BVOPEN) { while (BV.K < BVOPEN) A.bvAdd(BV); bvC = {}; }
+    }
     function addFold() { const r = A.foldFit(DB, folds[nf]); fitsB.push(r); losses.push(r.map(q => q.score)); foldSel = nf; nf++; sumUp(); }
     function sumUp() { sumB = nf ? A.cvSummary(losses) : []; one = nf ? A.oneSE(sumB) : null; }
-    // the scenario “One split is luck” shows other shuffles from the start
+    // the scenario “One split is luck” shows other shuffles with the finished run
     function preGhosts() { const s = curS(); if (s && s.ghosts) { runVersions(); if (st.sv >= 0 && VER) ghosts = VER[st.sv].curves.slice(1, 13); } }
     function resetB() {
       if (st.mx === 'guess') { shuf = []; return; }
-      if (st.w === 'cv') { losses = []; fitsB = []; nf = 0; foldSel = -1; sumUp(); } else { BV = A.bvInit(st.n, st.sg, 7); bvC = {}; A.bvAdd(BV); }
+      if (st.w === 'cv') { losses = []; fitsB = []; nf = 0; foldSel = -1; sumUp(); } else { BV = A.bvInit(st.n, st.sg, 7); bvC = {}; if (!fresh()) A.bvAdd(BV); }
     }
     function fillB() { if (st.w === 'cv') { if (nf >= maxF()) return; while (nf < maxF()) addFold(); } else { while (BV.K < BVMAX) A.bvAdd(BV); bvC = {}; } }
     function stepB() {
@@ -323,6 +341,7 @@
         runB.info(nf ? `${nf} of ${folds.length} folds scored.` : 'No fold scored yet.');
         resB.innerHTML = !ok ? 'Each fold is held out once. Two folds are needed for a standard error (SE).' : `Degree ${one.best} has the lowest mean loss. Line: ${F(sumB[one.best].mean, 4)} + ${F(one.se, 4)} = ${F(one.line, 4)}. ${one.pick < one.best ? `The one-standard-error rule takes the simpler degree ${one.pick}.` : 'No simpler degree is under it.'}`;
       } else {
+        if (wait()) { metB.set('–', '–', '–'); runB.info('No training set yet.'); resB.innerHTML = 'Every training set is a fresh draw from the same curve. Two are needed to estimate the variance.'; return; }
         const s = bvS(st.deg);
         metB.set(F(s.bias2, 3), F(s.variance, 3), F(s.total, 3)); runB.info(`${BV.K} training set${BV.K === 1 ? '' : 's'} so far.`);
         resB.innerHTML = BV.K < 2 ? 'One training set has no spread. Add another to estimate the variance.' : `Degree ${st.deg}, averaged over x: ${F(s.bias2, 3)} + ${F(s.variance, 3)} + ${F(s.noise, 3)} (noise σ²) = ${F(s.total, 3)}. Lowest total so far: degree ${bvBest()}.`;
@@ -337,9 +356,9 @@
     function stopWarm() { cancelAnimationFrame(warm); warm = 0; }
     function dataC() { DC = st.mx === 'guess' ? A.netData(GC[st.gq.C % GC.length], 60, 0.3) : A.netData(st.sc, st.nt, st.nz); }
     function resetC() { stopWarm(); NA = A.netRun(DC); NB = A.netRun(DC, optB()); tests = {}; surf = {}; }
-    function buildC() { runC.stop(); dataC(); resetC(); if (st.mx !== 'guess') finish(); save(); refreshC(); }
-    function rebuildNetB() { runC.stop(); stopWarm(); NB = A.netRun(DC, optB()); tests.B = surf.B = null; save(); finish(); refreshC(); }
-    // train to the end a few frames at a time, so that the lab opens on finished networks without freezing the page
+    function buildC() { runC.stop(); dataC(); resetC(); if (st.mx !== 'guess' && !fresh()) finish(); save(); refreshC(); }
+    function rebuildNetB() { runC.stop(); stopWarm(); if (fresh()) { resetC(); save(); refreshC(); return; } NB = A.netRun(DC, optB()); tests.B = surf.B = null; save(); finish(); refreshC(); }
+    // train to the end a few frames at a time, so that finished networks appear without freezing the page
     function finish() {
       stopWarm();
       const f = () => { warm = 0; if (dead || st.part !== 'C') return; if (!doneC()) { advC(100); if (!PG.reduced() || doneC()) refreshC(); } else moreNets(); if (!doneC() || needNets()) warm = requestAnimationFrame(f); };
@@ -353,9 +372,9 @@
     function refreshC() { if (st.part !== 'C' || !NA) return; paintRailC(); drawAll(); insp.refresh(); paintDiag(); }
     function paintRailC() {
       const R = NB, a = testOf('A');
-      runC.info(st.mx === 'guess' ? `Step ${int(NA.it)} of 1,500.` : `Step ${int(NA.it)}.${R.stopped ? ` B stopped at ${int(R.it)}.` : ''}`);
+      runC.info(wait() ? 'Step 0: not trained yet.' : st.mx === 'guess' ? `Step ${int(NA.it)} of 1,500.` : `Step ${int(NA.it)}.${R.stopped ? ` B stopped at ${int(R.it)}.` : ''}`);
       if (st.mx === 'guess') return;
-      const b = testOf('B'), row = (n, x, y) => `<tr><td>${n}</td><td>${x}</td><td>${y}</td></tr>`;
+      const b = testOf('B'), off = wait(), row = (n, x, y) => `<tr><td>${n}</td><td>${off ? '–' : x}</td><td>${off ? '–' : y}</td></tr>`;
       tabC.innerHTML = `<table class="ev-tab"><tr><th></th><th class="a">A</th><th class="b">B</th></tr>${row('Training loss', ...['A', 'B'].map(m => { const v = trainNow(m); return v < 0.001 ? '&lt; 0.001' : F(v, 3); }))}${row('Validation loss', F(lastV(NA), 3), F(lastV(NB), 3))}${row('Test loss', F(a.loss, 3), F(b.loss, 3))}${row('Test accuracy', pct(a.acc), pct(b.acc))}</table>`;
     }
 
@@ -370,14 +389,14 @@
       st.rev = -1; st.guess = null; st.gObj = null; st.scored = false; dotN = 0; shuf = [];
       buildStage();
       if (st.part === 'A') { if (!cA) buildA(); else { if (sweep >= 0) endSweep(); syncGroups(); refreshA(); } }
-      else if (st.part === 'B') { if (!DB) buildB(); else { syncB(); refreshB(); } }
+      else if (st.part === 'B') { if (!DB) buildB(); else { settleB(); syncB(); refreshB(); } }
       else if (st.mx === 'guess' || !NA || netGuess) { netGuess = st.mx === 'guess'; buildC(); }
-      else { if (!doneC() || needNets()) finish(); refreshC(); }
+      else { if (fresh()) resetC(); else if (!doneC() || needNets()) finish(); refreshC(); }
       paintDiag();
     }
     // the question counter moves on when the answered question leaves the screen, so its data stay in place until then
     function leaveQ() { if (st.scored) st.gq[st.part]++; st.scored = false; }
-    function setPart(v) { if (v === st.part) return; leaveQ(); stopAll(); insp.pin(null); st.part = v; syncPart(); open(); save(); }
+    function setPart(v) { if (v === st.part) return; leaveQ(); stopAll(); startOver(); insp.pin(null); st.part = v; syncPart(); open(); save(); }
     function setMix(v) { leaveQ(); stopAll(); insp.pin(null); st.mx = v; modeBar.set(v); grow.stick(v === 'classic'); syncPart(); open(); save(); }
 
     /* ---------- drawing helpers ---------- */
@@ -391,6 +410,7 @@
     const hatch = (ctx, x0, y0, x1, y1, color, gap) => { ctx.strokeStyle = color; ctx.lineWidth = 1.3; ctx.beginPath(); const H = y1 - y0; for (let x = x0 - H - (x0 - H) % (gap || 7); x < x1; x += gap || 7) { ctx.moveTo(x, y1); ctx.lineTo(x + H, y0); } ctx.stroke(); };
     const box = (ctx, x, y, w, h, color, a, hat, on, C) => { ctx.save(); ctx.fillStyle = PG.rgba(color, a); ctx.fillRect(x, y, w, h); if (hat && w > 0 && h > 0) { ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip(); hatch(ctx, x, y, x + w, y + h, PG.rgba(color, 0.55)); } ctx.restore(); ctx.strokeStyle = on ? C.ink : color; ctx.lineWidth = on ? 2.6 : 1.3; ctx.strokeRect(x, y, w, h); };
     const measure = (ctx, C, s, size, bold) => { ctx.font = `${bold ? 700 : 600} ${size}px ${C.font}`; return ctx.measureText(s).width; };
+    const tag = (g, x, y) => { if (wait()) PG.waitTag(g.ctx, st.part === 'C' ? ['Not trained yet: press Train', 'Press Train'] : ['Not run yet: press Run', 'Press Run'], x, y, g.C); };
     const niceTop = v => { const p = Math.pow(10, Math.floor(Math.log10(v || 1))); return [1, 1.5, 2, 3, 4, 5, 6, 8, 10].map(k => k * p).find(k => k >= v * 0.999) || v; };
 
     /* ---------- Part A: drawing ---------- */
@@ -550,6 +570,11 @@
       S.c.el.setAttribute('aria-label', `${DB.n} points around a sine curve${f >= 0 ? `; fold ${f + 1} is held out and the degree-${st.deg} fit to the others has loss ${F(losses[f][st.deg], 3)} on it` : ''}. Arrow keys step through the points.`);
     }
     function drawFits() {
+      if (wait()) {
+        const S = frameB('data', `Degree ${st.deg}: no training set yet`), ly = S.b.b - 10; S.clip(() => line(S.ctx, curvePts(S, C9.truth), S.C.ink, 1.8, [6, 4]));
+        line(S.ctx, [[S.b.l + 8, ly], [S.b.l + 22, ly]], S.C.ink, 3, [5, 3]); PG.text(S.ctx, 'truth', S.b.l + 27, ly, { C: S.C, size: 11, halo: true, color: S.C.ink2 }); tag(S, (S.b.l + S.b.r) / 2, (S.b.t + S.b.b) / 2);
+        S.c.map = null; S.c.el.setAttribute('aria-label', 'The true curve. No training set yet: press Run.'); return;
+      }
       const S = frameB('data', `Degree ${st.deg}: ${BV.K} fit${BV.K === 1 ? '' : 's'}, one per training set`), { ctx, C, X, Y } = S, z = bvX(st.deg), q = z[st.x], fs = BV.fits[st.deg];
       S.clip(() => {
         fs.slice(-60).forEach((co, i, l) => line(ctx, curvePts(S, x => C9.polyEval(co, x)), i === l.length - 1 ? C.blue : PG.rgba(C.blue, 0.16), i === l.length - 1 ? 1.4 : 1));
@@ -580,7 +605,7 @@
         .concat(st.one ? [] : [{ s: 0, r: 2.8, fill: PG.rgba(K.ink2, 0.6), t: 'loss of one fold' }, { s: 0, r: 4, fill: K.rose, t: 'the fold held out now' }])
         .concat([{ s: 'ring', stroke: K.green, lw: 2.4, t: 'lowest' }]).concat(st.one ? [] : [{ s: 1, r: 6.5, stroke: K.gold, lw: 2.4, t: '1-SE rule' }])
         .concat([{ s: 'l', stroke: K.teal, lw: 2, dash: '2 3', t: 'training' }]).concat(st.te ? [{ s: 'l', stroke: K.rose, lw: 2, dash: '8 4', t: 'true' }] : [])
-        .concat(ghosts.length ? [{ s: 'l', stroke: PG.rgba(K.slate, 0.6), lw: 1.6, t: 'other shuffles' }] : []));
+        .concat(ghosts.length || (fresh() && curS() && curS().ghosts) ? [{ s: 'l', stroke: PG.rgba(K.slate, 0.6), lw: 1.6, t: 'other shuffles' }] : []));
       const best = rows.length ? Math.min(...rows.map(r => r.mean)) : 0.1, top = niceTop(Math.max(0.2, Math.min(5 * Math.max(best, 0.02), Math.max(0.05, ...rows.map(r => r.mean))), rows.length ? Math.min(rows[1].mean * 1.3, 8 * Math.max(best, 0.02)) : 0.6));
       const S = frameErr('err', g ? (shuf.length ? `Shuffle ${shuf.length}: degree ${cur.best} wins` : 'Cross-validated error') : st.one ? 'Loss of one fold: a single split' : nf === folds.length ? `Mean loss of ${nf} folds ± 1 standard error` : `Mean loss of ${nf} of ${folds.length} folds`, top, 36), { ctx, C, X, Y, b, cw } = S, sel = insp.active();
       ctx.save(); ctx.beginPath(); ctx.rect(b.l, b.t - 14, b.r - b.l, b.b - b.t + 15); ctx.clip();
@@ -603,7 +628,7 @@
         });
         if (g || nf > 1 || st.one) { ctx.beginPath(); ctx.arc(X(cur.best), Y(rows[cur.best].mean), 9, 0, 7); ctx.strokeStyle = C.green; ctx.lineWidth = 2.6; ctx.stroke(); }
         if (!g && nf > 1) { ctx.strokeStyle = C.gold; ctx.lineWidth = 2.6; ctx.strokeRect(X(cur.pick) - 11, Y(rows[cur.pick].mean) - 11, 22, 22); }
-      } else PG.text(ctx, g ? 'The shuffles start with your guess.' : 'Press Run to score the first fold.', (b.l + b.r) / 2, (b.t + b.b) / 2, { C, size: 12, align: 'center', color: C.ink2 });
+      } else if (wait()) tag(S, (b.l + b.r) / 2, (b.t + b.b) / 2); else PG.text(ctx, g ? 'The shuffles start with your guess.' : 'Press Run to score the first fold.', (b.l + b.r) / 2, (b.t + b.b) / 2, { C, size: 12, align: 'center', color: C.ink2 });
       ctx.restore();
       S.c.el.setAttribute('aria-label', rows.length ? `Cross-validated error against the degree. Lowest at degree ${cur.best}, ${F(rows[cur.best].mean, 3)}.${g ? '' : ` The one-standard-error rule picks degree ${cur.pick}. Arrow keys change the degree.`}` : 'No fold scored yet.');
     }
@@ -620,7 +645,7 @@
       }
       const my = b.b - ch, mh = ch; tick(ctx, C, 'mean', b.l - 6, my + mh / 2, 'right');
       if (nf) sumB.forEach((r, d) => cell(b.l + d * cw, my, r.mean, nf > 1 && d === one.best, mh)); line(ctx, [[b.l, my - ch * 0.12], [b.r, my - ch * 0.12]], C.ink2, 1.2);
-      A.DEGS.forEach(d => tick(ctx, C, (cw > 52 ? 'degree ' : '') + d, b.l + (d + 0.5) * cw, b.b + 12));
+      A.DEGS.forEach(d => tick(ctx, C, (cw > 52 ? 'degree ' : '') + d, b.l + (d + 0.5) * cw, b.b + 12)); tag({ ctx, C }, (b.l + b.r) / 2, (b.t + b.b) / 2);
       c.map = { at: p => { const d = Math.floor((p.x - b.l) / cw), f = Math.floor((p.y - b.t) / ch); if (d < 0 || d > A.MAXD) return null; if (p.y >= my && p.y <= b.b && nf) return { kind: 'deg', id: 'g' + d, d }; return f >= 0 && f < nf ? { kind: 'loss', id: f + '_' + d, f, d } : null; } };
       c.el.setAttribute('aria-label', `Table of the losses: ${nf} of ${K} folds scored, 11 degrees. Arrow keys move the selected cell.`);
     }
@@ -628,7 +653,7 @@
     function legendB(ctx, C, x, y, w) { let lx = x; TERMS(C).forEach(([k, col, t], i) => { box(ctx, lx, y - 5, 11, 10, col, 0.35, i === 1, false, C); PG.text(ctx, t, lx + 16, y, { C, size: 11, color: C.ink2 }); lx += 26 + measure(ctx, C, t, 11); }); return lx; }
     function drawBV() {
       const s = A.DEGS.map(bvS), ok = BV.K > 1, top = niceTop(Math.max(0.05, ok ? Math.max(...s.map(q => q.total)) : 0.6)), S = frameErr('err', ok ? 'Error = bias² + variance + noise' : 'Two training sets are needed', top), { ctx, C, X, Y, b, cw } = S, sel = insp.active(), bw = cw * 0.66;
-      ctx.fillStyle = PG.rgba(C.slate, 0.14); ctx.fillRect(X(st.deg) - cw / 2, b.t, cw, b.b - b.t);
+      ctx.fillStyle = PG.rgba(C.slate, 0.14); ctx.fillRect(X(st.deg) - cw / 2, b.t, cw, b.b - b.t); tag(S, (b.l + b.r) / 2, (b.t + b.b) / 2);
       if (ok) {
         const bst = bvBest();
         s.forEach((q, d) => { let v = 0; [['noise', C.slate], ['variance', C.purple], ['bias2', C.rose]].forEach(([k, col]) => { const y1 = Y(v), y0 = Y(v + q[k]); if (y1 - y0 > 0.3) box(ctx, X(d) - bw / 2, y0, bw, y1 - y0, col, 0.38, k === 'variance', false, C); v += q[k]; }); if ((sel && sel.kind === 'bvdeg' && sel.d === d) || d === st.deg) { ctx.strokeStyle = C.ink; ctx.lineWidth = 2.2; ctx.strokeRect(X(d) - bw / 2 - 1, Y(q.total) - 1, bw + 2, b.b - Y(q.total) + 1); } });
@@ -652,7 +677,7 @@
         });
         line(ctx, [[X(q.x), b.t], [X(q.x), b.b]], C.ink, 2); PG.marker(ctx, X(q.x), Y(q.total), 5, 0, C.ink, C.surface, 1.4);
         const s = `x = ${F(q.x, 2)}: ${F(q.bias2, 3)} + ${F(q.variance, 3)} + ${F(q.noise, 3)} = ${F(q.total, 3)}`; if (w - lx > measure(ctx, C, s, 11.5, true) + 16) PG.text(ctx, s, b.r, 32, { C, size: 11.5, bold: true, align: 'right' });
-      } else PG.text(ctx, 'One training set has no spread yet: press Step.', (b.l + b.r) / 2, (b.t + b.b) / 2, { C, size: 12, align: 'center', color: C.ink2 });
+      } else if (wait()) tag({ ctx, C }, (b.l + b.r) / 2, (b.t + b.b) / 2); else PG.text(ctx, 'One training set has no spread yet: press Step.', (b.l + b.r) / 2, (b.t + b.b) / 2, { C, size: 12, align: 'center', color: C.ink2 });
       c.map = { X }; c.el.setAttribute('aria-label', `Bias squared, variance and noise at each x for degree ${st.deg}. At x = ${F(q.x, 2)}: ${F(q.bias2, 3)}, ${F(q.variance, 3)}, ${F(q.noise, 3)}. Arrow keys move x.`);
     }
     function drawPicks() {
@@ -668,19 +693,22 @@
       if (!DC) return;
       { const C0 = PG.col(); PG.key(cv['s' + m]).set([0, 1].map(k => ({ s: k, fill: k ? C0.teal : C0.orange, stroke: C0.surface, lw: 1.2, t: `training point, class ${k}` }))); }
       const { c, ctx, w, h, C } = start('s' + m, [0, 0, 0, 0]), R = net(m), top = 28, bx = A.BOX, X = x => w * (x - bx.x0) / (bx.x1 - bx.x0), Y = y => top + (h - top) * (bx.y1 - y) / (bx.y1 - bx.y0), sel = insp.active();
+      if (!wait()) {   // before the first run: only the points
       const P = surf[m] || (surf[m] = A.surface(R.net, NX, NY)), c0 = PG.rgb(C.orange), c1 = PG.rgb(C.teal), bg = PG.rgb(C.surface);
       off.width = NX; off.height = NY; const oc = off.getContext('2d'), im = oc.createImageData(NX, NY);
       for (let i = 0; i < NX * NY; i++) { const p = P[i], q = p >= 0.5 ? c1 : c0, a = 0.06 + 0.32 * Math.abs(2 * p - 1); for (let k = 0; k < 3; k++) im.data[4 * i + k] = bg[k] + (q[k] - bg[k]) * a; im.data[4 * i + 3] = 255; }
       oc.putImageData(im, 0, 0); ctx.save(); ctx.imageSmoothingEnabled = true; ctx.drawImage(off, 0, top, w, h - top); ctx.restore();
       const f = (x, y) => { const u = Math.max(0, Math.min(NX - 1.001, (x - bx.x0) / (bx.x1 - bx.x0) * NX - 0.5)), v = Math.max(0, Math.min(NY - 1.001, (bx.y1 - y) / (bx.y1 - bx.y0) * NY - 0.5)), i = u | 0, j = v | 0, a = u - i, e = v - j; return (P[j * NX + i] * (1 - a) + P[j * NX + i + 1] * a) * (1 - e) + (P[(j + 1) * NX + i] * (1 - a) + P[(j + 1) * NX + i + 1] * a) * e; };
       ctx.save(); ctx.beginPath(); ctx.rect(0, top, w, h - top); ctx.clip(); ctx.strokeStyle = C.ink; ctx.lineWidth = 2.2;
-      PG.contour(ctx, { w, h, ix: px => bx.x0 + px / w * (bx.x1 - bx.x0), iy: py => bx.y1 - (py - top) / (h - top) * (bx.y1 - bx.y0) }, f, 0.5, { step: 7 });
+      PG.contour(ctx, { w, h, ix: px => bx.x0 + px / w * (bx.x1 - bx.x0), iy: py => bx.y1 - (py - top) / (h - top) * (bx.y1 - bx.y0) }, f, 0.5, { step: 7 }); ctx.restore();
+      }
+      ctx.save(); ctx.beginPath(); ctx.rect(0, top, w, h - top); ctx.clip();
       const D = DC.train, pts = []; for (let i = 0; i < D.n; i++) { const x = X(D.X[2 * i]), y = Y(D.X[2 * i + 1]), k = D.y[i], on = sel && sel.kind === 'np' && sel.i === i; pts.push([x, y]); PG.marker(ctx, x, y, on ? 6.5 : 4.2, k, k ? C.teal : C.orange, on ? C.ink : C.surface, on ? 2.6 : 1.2); }
       if (sel && sel.kind === 'pl') { const x = X(sel.x), y = Y(sel.y); line(ctx, [[x - 8, y], [x + 8, y]], C.ink, 2); line(ctx, [[x, y - 8], [x, y + 8]], C.ink, 2); }
       ctx.restore();
-      const t = testOf(m); PG.abBadge(ctx, m, 6, 14, m === 'A' ? C.blue : C.purple, m === 'A' ? 'plain' : 'regularized', { C, size: 12, r: 9 }); PG.text(ctx, `test loss ${F(t.loss, 2)} · ${pct(t.acc, 1)}`, w - 8, 14, { C, size: 11.5, align: 'right', color: C.ink2 });
+      const t = testOf(m); PG.abBadge(ctx, m, 6, 14, m === 'A' ? C.blue : C.purple, m === 'A' ? 'plain' : 'regularized', { C, size: 12, r: 9 }); tag({ ctx, C }, w / 2, top + (h - top) / 2); PG.text(ctx, wait() ? 'test loss –' : `test loss ${F(t.loss, 2)} · ${pct(t.acc, 1)}`, w - 8, 14, { C, size: 11.5, align: 'right', color: C.ink2 });
       c.map = { pts, inv: p => (p.y < top ? null : [bx.x0 + p.x / w * (bx.x1 - bx.x0), bx.y1 - (p.y - top) / (h - top) * (bx.y1 - bx.y0)]) };
-      c.el.setAttribute('aria-label', `Network ${m} after ${R.it} steps: decision regions with ${D.n} training points. Test loss ${F(t.loss, 3)}, test accuracy ${pct(t.acc)}. Arrow keys step through the training points.`);
+      c.el.setAttribute('aria-label', wait() ? `Network ${m}: ${D.n} training points, not trained yet.` : `Network ${m} after ${R.it} steps: decision regions with ${D.n} training points. Test loss ${F(t.loss, 3)}, test accuracy ${pct(t.acc)}. Arrow keys step through the training points.`);
     }
     function drawLoss() {
       if (!NA) return;
@@ -691,8 +719,8 @@
       ctx.save(); ctx.beginPath(); ctx.rect(b.l, b.t - 8, b.r - b.l + 8, b.b - b.t + 10); ctx.clip();
       ser.forEach(([m, R, col]) => { line(ctx, R.its.map((v, i) => [X(v), Y(R.tr[i])]), col, 1.6, [3, 3]); line(ctx, R.its.map((v, i) => [X(v), Y(R.va[i])]), col, 2.4, []); });
       ctx.restore();
-      if (withCmp()) verNets.forEach((q, i) => { if (!q || !q.R.done || i === st.sv) return; const R = q.R, col = C[PG.SCN_COL[i]]; line(ctx, R.its.map((v, j) => [X(v), Y(R.va[j])]), PG.rgba(col, 0.75), 1.5); const n = R.its.length - 1; vBadge(ctx, i, Math.min(b.r - 9, X(R.its[n]) + 8), Y(R.va[n]), C); });
-      ser.forEach(([m, R, col]) => {
+      if (withCmp() && !fresh()) verNets.forEach((q, i) => { if (!q || !q.R.done || i === st.sv) return; const R = q.R, col = C[PG.SCN_COL[i]]; line(ctx, R.its.map((v, j) => [X(v), Y(R.va[j])]), PG.rgba(col, 0.75), 1.5); const n = R.its.length - 1; vBadge(ctx, i, Math.min(b.r - 9, X(R.its[n]) + 8), Y(R.va[n]), C); });
+      if (wait()) tag({ ctx, C }, (b.l + b.r) / 2, (b.t + b.b) / 2); else ser.forEach(([m, R, col]) => {
         const x = X(R.bestIt), y = Y(R.best); if (R.stopped) { line(ctx, [[X(R.it), b.t], [X(R.it), b.b]], col, 1.4, [5, 4]); PG.text(ctx, `B stops at step ${R.it}, goes back to ${R.bestIt}`, X(R.it) + 6, b.t + 6, { C, size: 11, color: C.ink, halo: true }); }
         const on = sel && sel.kind === 'stop' && sel.m === m; PG.marker(ctx, x, y, on ? 7 : 5.5, m === 'A' ? 0 : 1, C.surface, on ? C.ink : col, 2.4);
       });
@@ -701,13 +729,14 @@
       [['validation loss', [], 2.4], ['training loss', [3, 3], 1.8]].forEach(([t, d, lw]) => { line(ctx, [[lx, 14], [lx + 18, 14]], C.ink, lw, d); PG.text(ctx, t, lx + 23, 14, { C, size: 11.5, color: C.ink2 }); lx += 34 + measure(ctx, C, t, 11.5); });
       const s = '○ □ lowest validation loss'; if (w - lx > measure(ctx, C, s, 11.5) + 10) PG.text(ctx, g ? '○ lowest validation loss' : s, lx, 14, { C, size: 11.5, color: C.ink2 });
       c.map = { X, Y, b, ser: ser.map(q => [q[0], X(q[1].bestIt), Y(q[1].best)]) };
-      c.el.setAttribute('aria-label', `Loss against the training step. A: lowest validation loss ${F(NA.best, 3)} at step ${NA.bestIt}, ${F(NA.va[NA.va.length - 1], 3)} at step ${NA.it}.${g ? '' : ` B: lowest ${F(NB.best, 3)} at step ${NB.bestIt}${NB.stopped ? `, stopped at step ${NB.it}` : ''}.`} Arrow keys step through the checks.`);
+      c.el.setAttribute('aria-label', wait() ? 'Loss against the training step: not trained yet.' : `Loss against the training step. A: lowest validation loss ${F(NA.best, 3)} at step ${NA.bestIt}, ${F(NA.va[NA.va.length - 1], 3)} at step ${NA.it}.${g ? '' : ` B: lowest ${F(NB.best, 3)} at step ${NB.bestIt}${NB.stopped ? `, stopped at step ${NB.it}` : ''}.`} Arrow keys step through the checks.`);
     }
 
     /* ---------- picking ---------- */
     const nearest = (pts, p, r) => { let bi = -1, bd = r; pts.forEach((q, i) => { const d = Math.hypot(q[0] - p.x, q[1] - p.y); if (d < bd) { bd = d; bi = i; } }); return bi; };
+    const noPick = () => wait() && (st.part === 'C' || st.w === 'bv');   // nothing to read yet
     function pick(key, p) {
-      const m = cv[key] && cv[key].map; if (!m || (st.mx === 'guess' && key !== 'sA' && key !== 'loss')) return null;
+      const m = cv[key] && cv[key].map; if (!m || noPick() || (st.mx === 'guess' && key !== 'sA' && key !== 'loss')) return null;
       if (key === 'hist') {
         if (Math.hypot(p.x - m.xm, p.y - m.ym + 8) < 13) return { kind: 'min', id: 'min' };
         if (isFinite(m.xr) && Math.hypot(p.x - m.xr, p.y - m.yr) < 12) return { kind: 'rule', id: 'rule' };
@@ -748,9 +777,9 @@
       }
       if (!NA) return null;
       return card('Part C · a small network', 'Low training loss is not the goal', 'purple', `Both networks have two hidden layers of ${A.H} ReLU (rectified linear) units and start from the same weights on the same ${st.nt} noisy points. A trains freely. B uses what you switch on: <b>dropout</b>, <b>weight decay</b>, <b>early stopping</b>. Watch A’s validation loss turn upward while its training loss still falls: that is overfitting.`,
-        null, [['weights and biases', 2 * A.H + A.H + A.H * A.H + A.H + A.H + 1], ['training points', st.nt], ['A: validation loss, lowest → now', `${F(NA.best, 3)} → ${F(lastV(NA), 3)}`], ['B: validation loss, lowest → now', `${F(NB.best, 3)} → ${F(lastV(NB), 3)}`]], 'Click a training point, a place on the plane, a step on the curves, or a ○ □ marker.');
+        null, [['weights and biases', 2 * A.H + A.H + A.H * A.H + A.H + A.H + 1], ['training points', st.nt], ['A: validation loss, lowest → now', wait() ? 'not trained yet' : `${F(NA.best, 3)} → ${F(lastV(NA), 3)}`], ['B: validation loss, lowest → now', wait() ? 'not trained yet' : `${F(NB.best, 3)} → ${F(lastV(NB), 3)}`]], 'Click a training point, a place on the plane, a step on the curves, or a ○ □ marker.');
     }
-    function explain(s) { if (s.kind === 'box') return boxCard(s.id); return (st.part === 'A' ? explainA : st.part === 'B' ? explainB : explainC)(s) || idle(); }
+    function explain(s) { if (s.kind === 'box') return boxCard(s.id); if (noPick()) return idle(); return (st.part === 'A' ? explainA : st.part === 'B' ? explainB : explainC)(s) || idle(); }
     function explainA(s) {
       if (!cA) return null;
       const q = nowA(), { r, o, c } = q, w = words(), pi = T(st.pi, 3), mName = own() ? 'Your score' : `Model ${st.m}`;
@@ -970,14 +999,14 @@
     /* ---------- scenarios ---------- */
     function buildScen() {
       scBar = PG.scenarios(body, {
-        list: A.SCENARIOS, state: () => ({ key: st.scn, v: st.sv }), pick: applyScen, leave: () => { endScen(); drawAll(); save(); },
+        list: A.SCENARIOS, state: () => ({ key: st.scn, v: st.sv }), pick: applyScen, leave: () => { stopAll(); endScen(); startOver(); if (fresh()) open(); drawAll(); save(); },
         free: ['Every setting is yours, in all three Parts. Or pick a scenario: it opens the right Part with one idea and three or four versions to compare.', 'Changing a setting later never breaks anything: click a version again to get it back.'],
         changed: 'You changed a setting. Compare with the versions above, or click one to go back to it.'
       });
     }
     const num3 = v => (v >= 1 ? v.toFixed(2) : v.toFixed(3));
     const RES = { thr: m => `prec ${F(m.prec, 2)}, rec ${F(m.rec, 2)}`, rare: m => `acc ${pct(m.acc, 0)}, rec ${pct(m.rec, 0)}`, cost: m => 'cost ' + int(m.cost), views: m => 'AP ' + F(m.ap, 3), split: m => { const a = Math.min(...m.picks), b = Math.max(...m.picks); return a === b ? `always deg ${a}` : `deg ${a} to ${b}`; }, leak: m => `true ${F(m.truth, 3)}`, flex: m => 'error ' + F(m.total, 3), net: m => 'loss ' + num3(m.loss) };
-    function paintScen() { if (!scBar) return; scBar.paint(); if (curS() && VER) scBar.results(i => (VER[i] ? RES[st.scn](VER[i]) : '…')); }
+    function paintScen() { if (!scBar) return; scBar.paint(); if (curS() && VER) scBar.results(i => (fresh() ? (st.part === 'C' ? 'not trained yet' : 'not run yet') : VER[i] ? RES[st.scn](VER[i]) : '…')); }
     function endScen() { if (!st.scn) return; st.scn = null; st.sv = -1; VER = null; verNets.length = 0; [gRunB, gRunC, gA, gB, gCost, gCB, L.insp].forEach(e => { e.style.minHeight = ''; }); buildStage(); paintDiag(); paintScen(); }
     // the settings of the link → the lab's state and its controls
     function takeSettings(f) {
@@ -991,7 +1020,7 @@
       const f = A.full(A.scenarioSet(s, vi)), stay = st.scn === key;   // another version of the same scenario keeps the parts, points and shuffles
       leaveQ(); stopAll(); insp.pin(null);
       Object.assign(st, { scn: key, sv: vi });
-      if (!stay) { VER = null; verNets.length = 0; st.c = f.c; st.sa = f.sa; st.sd = f.sd; st.fs = f.fs; st.sc = f.sc; st.x = f.x; if (own() || !MD || f.p === 'A') { st.dA = 'made'; EXT = null; } st.part = f.p; }
+      if (!stay) { startOver(); VER = null; verNets.length = 0; st.c = f.c; st.sa = f.sa; st.sd = f.sd; st.fs = f.fs; st.sc = f.sc; st.x = f.x; if (own() || !MD || f.p === 'A') { st.dA = 'made'; EXT = null; } st.part = f.p; }
       else if (s.p !== 'C') { f.g = s.keys.includes('g') || f.p !== 'B' ? f.g : st.deg; if (f.p === 'B' && !s.set.te) f.te = +st.te; }
       takeSettings(f); ghosts = [];
       if (st.part === 'A') buildA(); else if (st.part === 'B') DB = null; else { NA = null; }
@@ -1043,6 +1072,10 @@
       net: [['loss', 'test loss (lower is better)', num3], ['acc', 'test accuracy', p1, 1]] };
     function drawCmp() {
       if (!cv.cmp || !curS() || !VER) return;
+      if (fresh()) {   // the results of the versions wait for the first run too
+        const { ctx, w, h, C } = start('cmp', [0, 0, 0, 0]), go = st.part === 'C' ? 'Train' : 'Run', s = `Press ${go}: this chart then compares the versions`;
+        PG.text(ctx, measure(ctx, C, s, 12) < w - 12 ? s : `Press ${go} first`, w / 2, h / 2, { C, size: 12, align: 'center', color: C.ink2 }); cv.cmp.el.setAttribute('aria-label', s + '.'); return;
+      }
       const { ctx, w, h, C } = start('cmp', [0, 0, 0, 0]), netS = st.scn === 'net', rows = VER.map((m, i) => ({ m, i })); if (netS) rows.unshift({ m: NA && NA.done ? testOf('A') : null, i: -1 });
       const top = 25, rh = (h - top - 4 - (st.scn === 'split' && w >= 480 ? 15 : 0)) / rows.length, y = j => top + rh * (j + 0.5);
       rows.forEach((r, j) => { if (r.i === st.sv && r.i >= 0) { ctx.fillStyle = PG.rgba(C[PG.SCN_COL[r.i]], 0.12); ctx.fillRect(3, y(j) - rh / 2 + 1, w - 6, rh - 2); } if (r.i < 0) PG.abBadge(ctx, 'A', 8, y(j), C.blue, '', { C, r: 9 }); else vBadge(ctx, r.i, 17, y(j), C); });
@@ -1089,18 +1122,19 @@
     api.about(`<h2>How to use this lab</h2>
 <ul><li><b>Scenarios.</b> The bar above the lab opens ready-made cases, each in its Part, with three or four versions. The chart at the bottom compares them; numbered badges mark the other versions in the plots. “New cases”, “Reshuffle”, “New data set” and “New points” draw new luck and keep the scenario.</li>
 <li><b>Part A, threshold.</b> Drag the black line through the two score histograms. The confusion matrix, precision, recall, F1 (the harmonic mean of precision and recall) and the expected cost follow. Then move the prevalence π: the histograms stay, the matrix changes. Switch the panel between the receiver operating characteristic (ROC) curve and the precision-recall (PR) curve. <i>Sweep</i> lowers the threshold score by score and draws both models’ curves.</li>
+<li><b>Run.</b> Parts B and C open before their run. Guess what will happen, then press <i>Run</i> or <i>Train</i>, or <i>Step</i> to go one step at a time. New data start again from nothing. After a run, another setting shows its new result at once.</li>
 <li><b>Part B, complexity.</b> <i>Cross-validation</i>: Run holds out one fold at a time and scores eleven polynomial degrees. <i>Bias and variance</i>: Run adds one fresh training set at a time. Click a degree, a cell or an x.</li>
 <li><b>Part C, network.</b> Two copies of one small network, from the same start. Choose dropout, weight decay and early stopping for B, then press Train.</li>
 ${HAS_DATA ? '<li><b>Your data (Part A).</b> A comma-separated values (CSV) table with a 0/1 label and a score. It is read in your browser and never uploaded.</li>' : ''}</ul>
 <h2>Things to try</h2>
 <ul><li>Scenario “Accuracy misleads”: predict the accuracy of “Never an alarm” before you read it. Then press New cases: which of the three columns hardly moves?</li>
-<li>Scenario “Copied rows”: press New data set a few times. The leak always makes the lowest cross-validated error look better. How often is the true error of its winner worse?</li>
+<li>Scenario “Copied rows”: press New data set and Run a few times. The leak always makes the lowest cross-validated error look better. How often is the true error of its winner worse?</li>
 <li>Part A: keep t = 0.5 and take π from 50% to 10% to 1%. The precision of model A drops from about 0.7 to under 0.25 to under 0.03. Recall and the ROC curve do not move.</li>
 <li>Part A: with a miss 10 times as costly as a false alarm, the rule ◇ says 0.09, but the lowest cost ▼ is above 0.4. There the rule costs over 50% more than the best threshold. Click ◇ to see why. Then set π to 50%: ▼ falls to about 0.17 and the rule costs only about 14% more.</li>
 <li>Part A: load the leak test table. The scores are whole numbers, so many cases are tied and the ROC curve has straight slanted pieces.</li>
-<li>Part B: the opening data set has its lowest mean loss at degree 5, and the one-standard-error rule takes degree 3. Press Reshuffle a few times and watch the winner change. Set k to leave-one-out: now it cannot.</li>
-<li>Part B, bias and variance: compare degree 1 with degree 10, then raise n from 24 to 80. The variance of degree 10 falls to less than a quarter; the bias of degree 1 hardly moves.</li>
-<li>Part C: train B with early stopping only, then with dropout 0.4 only, then with weight decay 0.1 only. On these points each one ends with a lower test loss than A, and early stopping gives the lowest. Press New points and compare again: dropout does not help on every set.</li></ul>
+<li>Part B: press Run. The opening data set has its lowest mean loss at degree 5, and the one-standard-error rule takes degree 3. Press Reshuffle a few times and watch the winner change. Set k to leave-one-out: now it cannot.</li>
+<li>Part B, bias and variance: press Run and compare degree 1 with degree 10. Then raise n from 24 to 80 and run again. The variance of degree 10 falls to less than a quarter; the bias of degree 1 hardly moves.</li>
+<li>Part C: train B with early stopping only, then with dropout 0.4 only, then with weight decay 0.1 only. On these points each one ends with a lower test loss than A, and early stopping gives the lowest. Press New points, train and compare again: dropout does not help on every set.</li></ul>
 <h2>What is simplified</h2>
 <p>All data except your own table are made up. Changing the prevalence keeps the scores of each class as they are; in practice the classes themselves can change too. The lowest-cost threshold is found on the same cases that measure it. The copied rows are exact copies; in practice a leak is often less visible, such as two photos of the same person. The standard error of cross-validation treats the folds as independent, which they are not. Bias and variance can be split only because the true curve is known. The network uses every training point in every step.</p>
 <h2>References</h2>

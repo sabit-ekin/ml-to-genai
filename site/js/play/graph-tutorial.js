@@ -322,7 +322,7 @@
         good: 'keeping what is special about a node; very large graphs', bad: 'counting neighbors: like the plain mean, it hides how many there are',
         own: '<b>Not in this lab:</b> a <b>graph attention network (GAT)</b> computes the weight of every neighbor from the features of both ends, so the weights are learned. A <b>graph isomorphism network (GIN)</b> adds the neighbors up without dividing, so it can count them.',
         set: scn('rule', 'sage'), run: 'Normal',
-        watch: () => 'Another graph, where the three rules differ even more: a hub that holds 0, with five neighbors that hold 1. The hub keeps half of its 0 and takes half of the mean 1, so it ends at 0.500. Click the versions GCN and Mean above the picture: 1.443 and 0.833.',
+        watch: () => 'Another graph, where the three rules differ even more: a hub that holds 0, with five neighbors that hold 1. The hub keeps half of its 0 and takes half of the mean 1, so it holds 0.500 after layer 1. When the run has ended, click the versions GCN and Mean above the picture: 1.443 and 0.833.',
         ask: ['A node has 99 neighbors. How much does its own value count under each rule?', () => 'With the mean and with GCN, its own weight is 1/100 = 0.01. With GraphSAGE as in this lab it stays 0.5.'] },
 
       { id: 'loops', scn: ['loops'], short: 'Self-loops', title: 'Self-loops: count yourself too', color: 'orange', aspect: '4/3', choose: 'the box <b>Self-loops (A + I)</b>, under Aggregation',
@@ -331,8 +331,8 @@
         sym: '\\(\\mathcal N(i)\\) is the set of neighbors of node \\(i\\), and \\(d_i\\) their number. With the self-loop there are \\(d_i+1\\) messages. As a table: \\(A\\) has a 1 for every edge, and \\(A+I\\) also a 1 for every node itself.',
         pick: () => 'Leave self-loops on. Turn them off only to see what they do.',
         good: 'every rule that treats the node as one of its neighbors; it also stops the swapping', bad: 'nothing here, but in GraphSAGE the node already has a place of its own, so the loop is not needed',
-        set: scn('loops', 'no'), run: 'Normal',
-        watch: () => 'The thick line in the first picture is the hub. It jumps between 0 and 1 and never settles. Click the version With: the jumps get smaller, and hub and leaves end close to 0.625.',
+        set: scn('loops', 'no'), run: 'Fast',
+        watch: () => 'Watch the hub during the run. When it ends, the pictures on top fill: the thick line in the first one is the hub. It jumps between 0 and 1 and never settles. Click the version With: the jumps get smaller, and hub and leaves end close to 0.625.',
         ask: ['Does every graph swap forever without self-loops?', () => 'No. It takes a graph whose nodes split into two sides, with edges only between the sides. The star is one, a row of nodes too. One triangle is enough to break it: then the values settle even without self-loops, as long as the graph is connected.'] },
 
       { id: 'reach', scn: ['reach'], short: 'How far news travels', title: 'One layer, one edge', color: 'teal', aspect: '4/3', choose: 'the number of <b>layers</b>',
@@ -341,8 +341,8 @@
         sym: '\\(\\hat A\\) is the table of GCN weights from lesson 3, and \\(\\hat A^{L}\\) the table applied \\(L\\) times. Its entry in row \\(i\\), column \\(j\\) says how much of the start value of node \\(j\\) arrives at node \\(i\\).',
         pick: () => 'Ask how far away the useful information is, in edges. Take that many layers, and no more without a reason: lesson 9 shows the price.',
         good: 'graphs where the answer is one to three edges away', bad: 'long chains and narrow bridges: the news arrives, but very weak',
-        set: scn('reach', 'n4'), run: 'Normal',
-        watch: () => 'Node 4 has the gold ring. Its thick line stays at exactly 0 for two layers and leaves it in layer 3, at the gold mark. Click Target node 2 and Target node 3: one and two layers.',
+        set: scn('reach', 'n4'), run: 'Fast',
+        watch: () => 'Node 4 has the gold ring. When the run ends, the pictures on top fill. The thick line of node 4 stays at exactly 0 for two layers and leaves it in layer 3, at the gold mark. Click Target node 2 and Target node 3: one and two layers.',
         ask: ['Node 4 also gets news of the −1 at node 8. When?', () => 'In layer 4, because node 8 is four edges away. Node 4 is closer to node 1, so its value stays positive in all six layers of this run.'] },
 
       { id: 'train', scn: ['labels'], short: 'Training', title: 'Training on a few labels', color: 'orange', choose: `the graph, the <b>feature signal</b> and the <b>labeled nodes per class</b>. Fixed in this lab: 2 layers, ${A.HID} hidden units, learning rate ${A.LR}, ${A.EPOCHS} epochs`,
@@ -352,7 +352,7 @@
         pick: () => { const k = runB(); return `In your own network, compare settings on labeled nodes that you keep out of training, and use the test once. More epochs need not help: here the test accuracy is ${pct(k.A.hist[50].acc)} at epoch 50 and ${pct(k.A.acc)} at epoch 200. That is a look, not a way to choose.`; },
         good: 'few labels, when linked nodes tend to share a class', bad: 'edges that say nothing about the class',
         set: scn('labels', 'l4'), run: 'Slow',
-        watch: () => `Two charts: the test accuracy and the loss of both networks. A ends at ${pct(runB().A.acc)} and loss ${f(runB().A.loss, 3)}. Node 8 is at the right, a little below the middle, ringed in step 5 of the lesson. Click it to compare its features with the mixed ones. The versions above the pictures show what happens with 1 and with 10 labels per class, over 20 graphs.`,
+        watch: () => `Two charts: the test accuracy and the loss of both networks. A ends at ${pct(runB().A.acc)} and loss ${f(runB().A.loss, 3)}. Node 8 is at the right, a little below the middle, ringed in step 5 of the lesson. Click it to compare its features with the mixed ones. When the training has ended, the versions above the pictures show what happens with 1 and with 10 labels per class, over 20 graphs.`,
         ask: ['The MLP reaches almost the same loss. Why is it so much worse on the test?', () => { const k = runB(); return `Its loss ends at ${f(k.B.loss, 3)}, the GCN’s at ${f(k.A.loss, 3)}: both learn the 8 labeled nodes almost perfectly. But the features are noisy, and the MLP learned that noise by heart. It gets ${k.B.right} of ${k.B.n} test nodes right, the GCN ${k.A.right}. Mixing with neighbors averages much of the noise away.`; }] },
 
       { id: 'votes', scn: ['degree', 'signal'], short: 'Neighbors as votes', title: 'Why mixing helps: neighbors are votes', color: 'green', aspect: '4/3', choose: 'the <b>feature signal</b> and the number of <b>edges per node</b>',
@@ -362,7 +362,7 @@
         pick: () => 'Train the network without edges first. If it is already good, as with a signal of 2 (96% in the lab), the edges have little to add. If the features are weak, neighbors of the same class are worth a lot.',
         good: 'weak features, many neighbors of the same class', bad: 'neighbors of other classes: their votes pull the mean to the wrong side',
         set: scn('degree', 'd8'), run: 'Normal',
-        watch: () => `Every dot in the pictures on top is one graph. With 8 edges per node A has ${pct(STEPS_().acc(8))} on average, with 2 edges ${pct(STEPS_().acc(2))}. B never sees an edge, so it stays at ${pct(STEPS_().mlp)}. Then open the scenario Features or edges.`,
+        watch: () => `When the training has ended, the pictures on top fill: every dot is one graph. With 8 edges per node A has ${pct(STEPS_().acc(8))} on average, with 2 edges ${pct(STEPS_().acc(2))}. B never sees an edge, so it stays at ${pct(STEPS_().mlp)}. Then open the scenario Features or edges.`,
         ask: ['With no signal at all, the scenario still gives A 68%. Where does that come from?', () => 'From the edges alone. The features are pure noise, but mixing makes linked nodes look alike. Most edges stay inside a class, so each class gets its own blurred noise, and the eight labels tell which is which. The network without edges can only guess.'] },
 
       { id: 'depth', scn: ['deep', 'skip'], short: 'Too many layers', title: 'Too many layers: over-smoothing', color: 'rose', choose: 'the number of layers, and the share <b>α</b> that is added back',

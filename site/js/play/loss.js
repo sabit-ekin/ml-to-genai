@@ -2,7 +2,8 @@
      curve  one prediction: loss and slope of up to four losses; Play lets each loss move its own prediction by gradient descent
      line   the best line or constant of each loss, the cost of every point, the loss over the two numbers of the line, and how
             far each line follows one point; Play moves the marked point from the bottom to the top
-     bound  the best boundary of each loss between two classes; Play learns it from zero
+     bound  the best boundary of each loss between two classes: it opens with all weights at 0, and Play learns it; after a full
+            run it follows every change at once
    The math and the scenarios are in loss-algo.js (tested in node). The link holds only what differs from the chosen scenario version
    (sn, sv), or from A.SCN_DEF in free play. In a scenario all its versions are drawn together, and the chosen one is in focus. */
 (function () {
@@ -66,6 +67,7 @@
     const full = () => Object.assign({}, st, { fr: st.fr.join(','), fc: st.fc.join(',') });
     // where the tab stands: XR, XC the points; steps of the two animations; which point is marked
     let XR = [], XC = [], mark = 0, pick = -1, ck = 0, sweep = null, bk = null, tool = 'move', insp = null, scBar = null;
+    let seen = !!api.finished;   // the boundaries (bk: the step, null: the best ones) have been learned once: from then on the best ones are shown
     const memo = new Map(), once = (k, f) => { if (!memo.has(k)) { if (memo.size > 400) memo.clear(); memo.set(k, f()); } return memo.get(k); };
 
     /* ---------- layout ---------- */
@@ -76,7 +78,7 @@
     const cD = cv('line', 'The points and the best line of each loss', { cls: 'lo-big', drag: true }), cP = cv('line', 'The average loss for every slope and height of the line', { cls: 'lo-big', drag: true }), cB = cv('line', 'The cost of every point'), cI = cv('line', 'How far each line follows the marked point');
     const cX = cv('bound', 'Two classes and the best boundary of each loss', { cls: 'lo-big', drag: true }), cM = cv('bound', 'Every point on the curve of the loss', { cls: 'lo-big' }), cK = cv('bound', 'The cost of every point, sorted', { cls: 'lo-wide' });
     const tiles = Object.fromEntries(TABS.map(t => [t[0], el(box[t[0]], 'div', 'lo-tiles')]));
-    const modeBar = PG.modes(body, TABS, st.mx, v => { run.stop(); st.mx = v; match(full()); layout(); make(); insp.pin(null); insp.hover(null); changed(); });
+    const modeBar = PG.modes(body, TABS, st.mx, v => { run.stop(); st.mx = v; seen = !!api.finished; match(full()); layout(); make(); insp.pin(null); insp.hover(null); changed(); });
 
     /* ---------- the panel on the left ---------- */
     const gR = PG.ui.group(L.rail, 'Run', { run: true });
@@ -103,11 +105,11 @@
     PG.ui.note(gL, 'Drag any point. Drag in the map on the right to place your own line ◆ and try to beat the marked minimum.');
     // bound
     const gX = PG.ui.group(G.bound, 'Points');
-    const sDc = PG.ui.select(gX, { label: 'Data', value: st.dc, options: Object.entries(A.DC).map(([k, d]) => [k, d.name]), onChange: v => { st.dc = v; st.pc = ''; pick = -1; hard(); } });
+    const sDc = PG.ui.select(gX, { label: 'Data', value: st.dc, options: Object.entries(A.DC).map(([k, d]) => [k, d.name]), onChange: v => { st.dc = v; st.pc = ''; pick = -1; seen = !!api.finished; hard(); } });
     const tB = PG.ui.seg(gX, { label: 'A click in the picture', value: 'move', options: [['move', 'Marks'], ['0', 'Adds A'], ['1', 'Adds B'], ['cut', 'Removes']], onChange: v => { tool = v; } });
     const sCw = PG.ui.slider(gX, { label: 'Weight of class B', min: 0, max: CWS.length - 1, step: 1, value: st.cw, map: k => CWS[k], unmap: v => CWS.indexOf(v), fmt: v => '× ' + v, onInput: v => { st.cw = v; hard(); } });
     PG.ui.buttons(gX, [{ label: 'Reset the points', onClick: () => { st.pc = ''; pick = -1; hard(); } }]);
-    PG.ui.note(gX, 'The best boundary is shown at once. Play learns it from zero, step by step. Reset shows the best one again.');
+    PG.ui.note(gX, 'Play learns the boundaries from zero, step by step. After that, drag a point: the best boundaries follow at once.');
     // the losses and their settings, for the kind of answer that is on
     const gF = PG.ui.group(L.rail, 'Losses to compare (up to 4)'), fReg = el(gF, 'div', 'lo-fs'), fCls = el(gF, 'div', 'lo-fs');
     const mkF = (host, T, get, set) => Object.keys(T).map(k => [k, PG.ui.check(host, { label: `<i class="lo-sw" style="--c:var(--p-${COLOR[k]})"></i>${T[k].name}`, value: get().includes(k), onChange: on => { const f = get(); if (on) set(f.concat(k).slice(-4)); else if (f.length > 1) set(f.filter(q => q !== k)); st.fo = on ? k : ''; syncF(); hard(); } })]);
@@ -147,7 +149,7 @@
     });
     function applyScen(key, vi) {
       const s = A.scenario(key); if (!s) return; run.stop(); const same = st.scn === key, keep = same ? Object.fromEntries(KEEP.map(k => [k, st[k]])) : null;
-      Object.assign(st, parse({}, A.scenarioSet(s, vi)), keep, { scn: key, sv: vi }); if (!same) { mark = A.DR[st.dr].mark; pick = -1; }
+      Object.assign(st, parse({}, A.scenarioSet(s, vi)), keep, { scn: key, sv: vi }); if (!same) { mark = A.DR[st.dr].mark; pick = -1; seen = !!api.finished; }
       const go = same && st.mx === 'bound' ? bk : null; layout(); syncAll(); make(same); if (go != null) bk = go; insp.pin(null); changed();
     }
     function match(o) {
@@ -161,7 +163,7 @@
         const o = A.scenarioSet(s, i), q = A.focusOf(o);
         if (s.set.mx === 'line') { const f = fitR(q, XR); return s.key === 'outlier' ? `slope ${F(f.w, 2)}` : s.key === 'middle' ? `value ${F(f.h, 2)}` : `${below(f, XR)} of ${XR.length} below`; }
         if (s.set.mx === 'bound') {
-          const t = fitC(q, XC).t; if (s.key === 'room') return `${A.pulls(q.k, q.p, XC, t)} of ${XC.length} pull`; const j = A.judge(t, XC); if (s.key === 'rare') return `finds ${j.tp} of ${j.pos}`;
+          if (!seen) return 'not trained yet'; const t = fitC(q, XC).t; if (s.key === 'room') return `${A.pulls(q.k, q.p, XC, t)} of ${XC.length} pull`; const j = A.judge(t, XC); if (s.key === 'rare') return `finds ${j.tp} of ${j.pos}`;
           const good = XC.filter((_, n) => n !== 16); return `turned ${F(A.angle(t, fitC(q, good).t), 0)}°`;
         }
         const x = descend(q)[s.E || 0]; return s.key === 'corner' ? `off by ${F(Math.abs(x) < 0.005 ? 0 : Math.abs(x), 2)}` : s.key === 'stuck' ? `B: ${pct(A.sig(x))}` : s.key === 'never' ? `score ${F(x, 2)}` : `costs ${sz(CLS[q.k].f(st.z, st.y, q.p))}`;
@@ -181,7 +183,7 @@
     const total = v => v.reduce((a, b) => a + b, 0), share = (v, i) => { const s = total(v); return s > 1e-12 ? v[i] / s : 0; };
 
     function make(keepRun) {
-      XR = A.parsePts(st.pr, false) || A.DR[st.dr].make(); XC = A.parsePts(st.pc, true) || A.DC[st.dc].make(); if (!keepRun) ck = 0; mark = Math.min(mark, XR.length - 1); if (pick >= XC.length) pick = -1; sweep = null; bk = null;
+      XR = A.parsePts(st.pr, false) || A.DR[st.dr].make(); XC = A.parsePts(st.pc, true) || A.DC[st.dc].make(); if (!keepRun) ck = 0; mark = Math.min(mark, XR.length - 1); if (pick >= XC.length) pick = -1; sweep = null; bk = seen ? null : 0;
     }
     mark = A.DR[st.dr].mark;
     function save() {
@@ -197,9 +199,9 @@
       const play = run.playing();
       if (st.mx === 'curve') { if (ck >= NM()) ck = 0; ck++; return ck < NM(); }
       if (st.mx === 'line') { if (sweep == null) sweep = 0; else sweep = +Math.min(10, sweep + (play ? 0.1 : 0.5)).toFixed(2); if (sweep >= 10) { if (play) sweep = null; return false; } return true; }
-      if (bk == null) bk = 0; else bk = Math.min(A.STEPS, bk + (play ? 3 : 1)); if (bk >= A.STEPS) { bk = null; return false; } return true;
+      if (bk == null) bk = 0; else bk = Math.min(A.STEPS, bk + (play ? 3 : 1)); if (bk >= A.STEPS) { bk = null; seen = true; return false; } return true;
     }
-    function reset() { ck = 0; sweep = null; bk = null; }
+    function reset() { ck = 0; sweep = null; bk = 0; seen = false; }
 
     /* ---------- drawing ---------- */
     const begin = c => { const f = c.fit(), C = PG.col(); f.ctx.fillStyle = C.surface; f.ctx.fillRect(0, 0, f.w, f.h); return [f, f.ctx, C]; };
@@ -319,6 +321,7 @@
         });
         XC.forEach((q, i) => { const wrong = !flat && (A.scoreOf(t, q) > 0) !== !!q[2]; mk(ctx, C, X(q[0]), Y(q[1]), i === pick ? 7.5 : 6, q[2], wrong || i === pick ? 2.6 : 1.5, wrong || i === pick ? C.ink : C.surface); });
         ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.strokeRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
+        if (flat) PG.waitTag(ctx, ['Not trained yet: press Play', 'Press Play'], (b.x0 + b.x1) / 2, b.y1 - 20, C);
         // each name sits on its own line, near the lower edge or the side where it leaves the picture
         const L_ = I.map(q => { const m = T[q.i], y = -3.6 + 0.62 * q.i; if (Math.abs(m[0]) < 1e-9) return null; const x = -(m[2] + m[1] * y) / m[0]; return x > -4 && x < 4 ? { q, x: X(x), y: Y(y) } : null; }).filter(Boolean); L_.forEach(l => { const right = l.x > (b.x0 + b.x1) / 2; PG.text(ctx, l.q.name, l.x + (right ? -8 : 8), l.y, { C, size: 12, bold: true, halo: true, color: C[l.q.c], align: right ? 'right' : 'left' }); });
         title(ctx, C, flat ? 'All weights are 0: no boundary yet' : f.w < 420 ? 'The best boundaries' : bk == null ? 'The best boundary of each loss' : `The boundaries after ${bk} steps`); let x = f.w - 12; [[1, 'B'], [0, 'A']].forEach(([c, s]) => { PG.text(ctx, s, x, 15.5, { C, size: 12, bold: true, align: 'right' }); mk(ctx, C, x - 17, 15, 5, c); x -= 36; });
@@ -332,9 +335,9 @@
       const s = total(cost), cB_ = total(cost.filter((_, i) => XC[i][2]));
       { const [f, ctx, C] = begin(cK), n = XC.length, b = { x0: 40, x1: f.w - 12, y0: 34, y1: f.h - 26 }, idx = cost.map((_, i) => i).sort((i, j) => cost[j] - cost[i]), hi = Math.max(...cost) * 1.12 || 1, w = (b.x1 - b.x0) / n, Y = v => b.y1 - (b.y1 - b.y0) * v / hi; vK = { b, w, idx };
         axes(ctx, C, b, { X: u => u, Y, xt: [], yt: ticks(0, hi, 3), yf: v => (v !== 0 && Math.abs(v) < 0.001 ? v.toExponential(0).replace('-', '−') : minus(v)) }); idx.forEach((i, k) => { ctx.fillStyle = CC(C, XC[i][2]); ctx.globalAlpha = i === pick ? 1 : 0.82; ctx.beginPath(); ctx.roundRect(b.x0 + k * w + w * 0.12, Y(cost[i]), w * 0.76, Math.max(1.5, b.y1 - Y(cost[i])), [3, 3, 0, 0]); ctx.fill(); ctx.globalAlpha = 1; if (i === pick) { ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.stroke(); } });
-        title(ctx, C, f.w < 420 ? `Cost of each point: ${fo.name}` : `Cost of each point, the most expensive first: ${fo.name}`); if (s === 0) ['No point costs anything.', `The ${A.pulls(fo.k, fo.p, XC, t)} points on the margin hold the boundary.`].forEach((m, i) => PG.text(ctx, m, (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2 - 10 + 20 * i, { C, size: f.w < 420 ? 11.5 : 13, bold: true, align: 'center', color: C.ink2, halo: true })); const top = idx.slice(0, 3).reduce((a, i) => a + cost[i], 0); if (s > 1e-3) PG.text(ctx, `the first three: ${pct(top / s)} of all cost`, b.x1, b.y0 + 14, { C, size: 12, bold: true, align: 'right', color: C.ink2, halo: true }); PG.text(ctx, `${n} points`, b.x1, b.y1 + 13, { C, size: 11.5, bold: true, align: 'right', color: C.ink2 }); }
+        title(ctx, C, f.w < 420 ? `Cost of each point: ${fo.name}` : `Cost of each point, the most expensive first: ${fo.name}`); if (s === 0) ['No point costs anything.', `The ${A.pulls(fo.k, fo.p, XC, t)} points on the margin hold the boundary.`].forEach((m, i) => PG.text(ctx, m, (b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2 - 10 + 20 * i, { C, size: f.w < 420 ? 11.5 : 13, bold: true, align: 'center', color: C.ink2, halo: true })); const top = idx.slice(0, 3).reduce((a, i) => a + cost[i], 0); if (s > 1e-3 && !flat) PG.text(ctx, `the first three: ${pct(top / s)} of all cost`, b.x1, b.y0 + 14, { C, size: 12, bold: true, align: 'right', color: C.ink2, halo: true }); PG.text(ctx, `${n} points`, b.x1, b.y1 + 13, { C, size: 11.5, bold: true, align: 'right', color: C.ink2 }); }
       mets.bound.set(bk == null ? 'best' : String(bk), s > 1e-9 ? pct(cB_ / s) : '0%');
-      tile('bound', I, q => { const j = A.judge(T[q.i], XC); return [['right', `${j.ok} of ${j.n}`], ['B found', `${j.tp} of ${j.pos}`], ['false alarms', String(j.fp)]]; });
+      tile('bound', I, q => { if (flat) return [['right', '–'], ['B found', '–'], ['false alarms', '–']]; const j = A.judge(T[q.i], XC); return [['right', `${j.ok} of ${j.n}`], ['B found', `${j.tp} of ${j.pos}`], ['false alarms', String(j.fp)]]; });
     }
     function draw(fromRun) { ({ curve: drawCurve, line: drawLine, bound: drawBound }[st.mx])(); results(); if (insp && (!fromRun || insp.active)) insp.refresh(); }
 
@@ -414,7 +417,7 @@
             : { kicker: 'One prediction', color: foc(), title: 'What does an error cost?', body: '<p>A <b>loss function</b> turns an error into one number: the cost. Training makes this number small. Its <b>slope</b> tells the model which way to go, and how strongly.</p>', tex: ['r=\\hat y-y,\\qquad r\\leftarrow r-\\eta\\cdot\\text{slope}'], rows: I.map(o => [`${esc(o.name)}: loss, slope`, `${sz(REG[o.k].f(st.r, o.p))}, ${sz(REG[o.k].g(st.r, o.p))}`]), foot: 'Drag in the charts, or press Play. Click a tile for its formula with numbers. The green line is the truth: error 0.' };
         }
         if (st.mx === 'line') { const X = now(), f = fitR(q, X); return { kicker: st.md === 'line' ? 'Fit a line' : 'Fit one number', color: foc(), title: `The lowest average ${REG[q.k].long}`, body: `<p>Each colored line is the best one for its loss. No other ${st.md === 'line' ? 'line' : 'number'} has a lower average loss on these points. The thin bars are the errors of the loss in focus.</p>`, tex: st.md === 'line' ? [`\\hat y=${TN(f.h, 2)}${f.w < 0 ? '-' : '+'}${TN(Math.abs(f.w), 2)}\\,(x-5)`] : [`\\hat y=${TN(f.h, 2)}`], rows: I.map(o => { const g = fitR(o, X); return [`${esc(o.name)}: ${st.md === 'line' ? 'slope, height at x = 5' : 'value'}`, st.md === 'line' ? `${F(g.w, 2)}, ${F(g.h, 2)}` : F(g.h, 2)]; }), foot: `Drag the red point. Click a point, a bar or the map for the numbers. Other models for numbers: ${link('regression', 'Regression lab')}.` }; }
-        const t = theta(q), j = A.judge(t, XC); return { kicker: 'Draw a boundary', color: foc(), title: `${bk == null ? 'The best' : 'The current'} boundary for ${CLS[q.k].long}`, body: '<p>The boundary is where the score is 0. Each loss adds up what all points cost and moves the boundary until the total is as low as possible.</p>', tex: ['z=w_1x_1+w_2x_2+b'], rows: [['w₁, w₂, b', t.map(v => F(v, 2)).join(', ')], ['points on the right side', `${j.ok} of ${j.n}`], ['points that pull', `${A.pulls(q.k, q.p, XC, t)} of ${j.n}`]].concat(q.cw > 1 ? [['weight of class B', '× ' + q.cw]] : []), foot: `Drag a point, or click one for its numbers. Curved boundaries and other methods: ${link('classify', 'Classifier studio')}. Weighing misses against false alarms: ${link('evaluate', 'Evaluation and overfitting lab')}.` };
+        const t = theta(q), j = A.judge(t, XC); return { kicker: 'Draw a boundary', color: foc(), title: `${bk == null ? 'The best' : 'The current'} boundary for ${CLS[q.k].long}`, body: '<p>The boundary is where the score is 0. Each loss adds up what all points cost and moves the boundary until the total is as low as possible.</p>', tex: ['z=w_1x_1+w_2x_2+b'], rows: [['w₁, w₂, b', t.map(v => F(v, 2)).join(', ')], ['points on the right side', bk === 0 ? '–' : `${j.ok} of ${j.n}`], ['points that pull',`${A.pulls(q.k, q.p, XC, t)} of ${j.n}`]].concat(q.cw > 1 ? [['weight of class B', '× ' + q.cw]] : []), foot: `Drag a point, or click one for its numbers. Curved boundaries and other methods: ${link('classify', 'Classifier studio')}. Weighing misses against false alarms: ${link('evaluate', 'Evaluation and overfitting lab')}.` };
       },
       explain: s => (s.kind === 'fn' ? explainFn() : st.mx === 'line' ? (s.kind === 'pt' ? explainPt(s.id) : s.kind === 'me' ? explainMe() : s.kind === 'follow' ? explainFollow() : null) : st.mx === 'bound' && s.kind === 'cp' ? explainCp(s.id) : null)
     });
@@ -427,15 +430,15 @@
 <ul><li><b>Scenarios.</b> The bar above the lab sets everything up for one idea. All versions of a scenario are drawn together, and the version you click is in focus. “Free play” leaves the scenario.</li>
 <li><b>One prediction.</b> Choose whether the model predicts a number or a class, and tick up to four losses. Drag in the charts to move the prediction. The left chart shows the cost, the right one the slope. Play lets every loss move its own prediction by gradient descent.</li>
 <li><b>Fit a line.</b> Drag any point: the best line of every loss follows at once. The bars show what each point costs. In the map on the right every place is one line. Drag in it to try your own line ◆. Play moves the red point from the bottom to the top.</li>
-<li><b>Draw a boundary.</b> Drag points of class A and class B. The upper right chart puts every point on the curve of the loss, and the bars show who pays most. “Weight of class B” makes missed B points more expensive. Play learns the boundaries from zero.</li>
+<li><b>Draw a boundary.</b> Play learns the boundaries from zero. After that, drag points of class A and class B: the best boundaries follow at once. The upper right chart puts every point on the curve of the loss, and the bars show who pays most. “Weight of class B” makes missed B points more expensive.</li>
 <li><b>Tiles and Inspector.</b> Click a tile to put a loss in focus. Click a point, a bar or a chart, and the Inspector shows the formula with the real numbers.</li></ul>
 <h2>Things to try</h2>
 <ul><li>In “One outlier”, drag the red point up and down. At what height do the three lines agree?</li>
 <li>In “One prediction”, choose Huber and make δ larger, step by step. Which loss does it become? And for a very small δ?</li>
 <li>In “Near the target”, choose a smaller step size η. Does the absolute error reach the goal now?</li>
 <li>In “Mean or median”, place your own number ◆ at 3.5. Which of the two losses likes it better, compared with its own best value?</li>
-<li>In “A safety margin”, drag a far point around on its own side. Which of the two boundaries does not move at all?</li>
-<li>In “A rare class”, raise the weight of class B from 1 to 20. How many false alarms does each found B cost?</li></ul>
+<li>In “A safety margin”, press Play, then drag a far point around on its own side. Which of the two boundaries does not move at all?</li>
+<li>In “A rare class”, press Play, then raise the weight of class B from 1 to 20. How many false alarms does each found B cost?</li></ul>
 <h2>What is simplified</h2>
 <p>The loss of one example is shown without the factor ½ that some books put in front of the squared error. Huber has the factor ½ in its middle part, as in the notes. At a corner or a jump the slope is set to 0, and for the hinge loss at margin 1 as well.</p>
 <p>The boundary has a small penalty on the weights, λ/2 (w₁² + w₂²) with λ = ${A.LAM}. Without it, classes that can be separated would push the weights to infinity. The squared error on p and the focal loss may have several low places: the lab starts from three places and keeps the lowest.</p>

@@ -2649,7 +2649,7 @@
       el.innerHTML = `<div class="tu-demo"><button type="button" class="btn primary">← Back to my lab</button><span><b>Example from the tutorial.</b> Your own lab is kept as you left it.</span></div><div class="pg-body" role="region" aria-label="Example from the tutorial"></div>`;
       mnt.append(el); el.querySelector('.tu-demo button').onclick = back;
       const m = (demo = playMount = { el, inst: null, state: null });
-      try { m.inst = PG.mount(slug, el.querySelector('.pg-body'), Object.assign(apiFor(Object.fromEntries(Object.entries(settings).map(([k, v]) => [k, String(v)])), m), { about() {} })) || {}; }
+      try { m.inst = PG.mount(slug, el.querySelector('.pg-body'), Object.assign(apiFor(Object.fromEntries(Object.entries(settings).map(([k, v]) => [k, String(v)])), m), { finished: !(o && o.speed), about() {} })) || {}; }   // finished: an example without a run explains a finished picture, so the lab opens trained
       catch (e) { console.error(e); back(); return; } finally { mnt.style.minHeight = ''; }
       if (!o || !o.speed) return;
       ['pointerdown', 'keydown'].forEach(k => el.addEventListener(k, () => clearTimeout(t), { once: true, capture: true }));   // the reader took over

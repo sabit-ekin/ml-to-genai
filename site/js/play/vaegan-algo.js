@@ -83,7 +83,7 @@
     };
   }
 
-  const VAE = { hidden: [48, 24], lr: 7e-3, batch: 20, open: 40, cap: 200 };   // open: epochs trained when the lab opens
+  const VAE = { hidden: [48, 24], lr: 7e-3, batch: 20, open: 40, cap: 200 };   // open: the epoch where Train stops first
   // o.code = how many numbers the code has (2: a map). o.noise = false: a plain autoencoder. It decodes the mean itself, so it has
   // no clouds, no KL (reported as 0) and no beta. It still draws the noise, so the images come in the same order as in the VAE.
   function vae(o) {

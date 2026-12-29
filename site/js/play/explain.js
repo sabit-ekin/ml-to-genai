@@ -7,8 +7,9 @@
    The made-up table: y = 3 x1 + 2 x1 x2 + noise; x3 plays no part; switches add a near-copy of x1 and a leaky column.
    Modes (link param mx): Classic; Inside Shapley (a coalition diagram with Replay); Shuffle replay (permutation
    importance step by step); LIME up close; Guess first.
-   Scenarios (PG.scenarios, link sn and sv): the cases of A.SCENARIOS, opened trained and shuffled. A chart below the plots
-     compares the versions (A.measure).
+   Scenarios (PG.scenarios, link sn and sv): the cases of A.SCENARIOS. In Classic each one waits for Run, like every other setting;
+     after a full run its versions and settings show the finished result at once. A chart below the plots compares the versions
+     (A.measure).
    Your data (catalog uses 'data', kind 'target'): a number to predict and up to five number columns.
    The math is in explain-algo.js (PGA.explain), on top of section 4.15's c4xplib (js/widgets-ch04f.js). */
 (function () {
@@ -54,7 +55,8 @@
       + '@media (max-width:760px){.pg-stage.xp-c,.pg-stage.xp-m2{grid-template-columns:minmax(0,1fr);grid-template-rows:auto}.pg-stage.xp-m,.pg-stage.xp-l{grid-template-rows:auto}'
       + '.pg-stage>.pg-cv.xp-cv{min-height:0;height:70vw}.pg-stage>.pg-cv.xp-big{min-height:0;height:86vw}}'
       + '.pg-stage>.pg-cv.xp-vers{grid-column:1/-1}.pg-stage.xp-c.xp-withcmp{grid-template-rows:minmax(0,1fr) minmax(0,1fr) 9.8em}@media (min-width:761px){.pg-lab.pg-grow.xp-scn{--pg-h:max(43em,min(calc(100vh - 6em),55em))}}'
-      + '@media (max-width:760px){.pg-stage.xp-c.xp-withcmp{grid-template-rows:auto}.pg-stage>.pg-cv.xp-vers{min-height:0;height:12.5em}}';
+      + '@media (max-width:760px){.pg-stage.xp-c.xp-withcmp{grid-template-rows:auto}.pg-stage>.pg-cv.xp-vers{min-height:0;height:12.5em}.xp-scn .pg-insp{min-height:591px!important}}'   // the kit sets its own, by the text shown
+      + '.pg-note.xp-n3{min-height:4.35em}.xp-run .pg-runinfo{flex-basis:100%;min-height:2.9em}@media (max-width:760px){.xp-run .pg-runinfo{min-height:1.4em}}';   // room for the longest text of every model
     document.head.appendChild(s);
   }
 
@@ -76,6 +78,8 @@
     let D = null, m = null, nrep = NREP0, P = null, PT = null, BG = null, E = {}, EXT = null, extMsg = '', dead = false, playT = 0, replayT = 0, loading = '';
     let scBar = null, VER = null, verKey = '', vers = null;   // scenarios: the bar, the numbers of every version, and the chart that compares them
     const curS = () => (st.scn ? A.scenario(st.scn) : null), withCmp = () => !!st.scn && st.mx === 'classic';
+    let seen = !!api.finished;   // this scenario has had a full run in Classic: from then on it shows the finished model
+    const waits = () => st.mx === 'classic' && !seen;
 
     /* ---------- layout and rail ---------- */
     const L = PG.layout(body);
@@ -88,17 +92,18 @@
       playLabel: 'Run', stepLabel: 'Step', speeds: SPEEDS, speed: 1,
       step: () => {
         if (st.mx === 'guess' && st.guess == null) { guessNudge(); return false; }
-        if (st.scn && st.mx !== 'guess' && m.done() && nrep >= NREP) { m = A.model(st.mdl, D, { k: st.k }); nrep = NREP0; derive(); }   // a scenario opens finished: Run shows it from the start
+        if (st.scn && st.mx !== 'guess' && m.done() && nrep >= NREP) { m = A.model(st.mdl, D, { k: st.k }); nrep = NREP0; derive(); }   // a finished scenario: Run shows it from the start again
         if (!m.done()) { m.train(m.chunk); derive(); return true; }
         if (nrep < NREP) { nrep++; derivePI(); return nrep < NREP; }
         return false;
       },
-      reset: () => { newModel(true); },
+      reset: () => { seen = false; newModel(true); },
       toEnd: () => { if (st.mx === 'guess' && st.guess == null) { guessNudge(); return; } m.train(1e9); nrep = NREP; derive(); },
-      draw: () => { drawAll(); paintRun(); insp.refresh(); if (st.mx === 'guess') reveal(); else if (diag) paintDiag(); },
+      draw: () => { if (st.scn && waits() && m.done() && nrep >= NREP) { seen = true; paintScen(); } drawAll(); paintRun(); insp.refresh(); if (st.mx === 'guess') reveal(); else if (diag) paintDiag(); },
       done: () => { paintRun(); reveal(); },
       visible: () => !!L.stage.offsetParent
     });
+    run.el.classList.add('xp-run');
     const met = PG.ui.metrics(gRun, ['Test R²', 'Test MSE', 'Shuffles']);
     const runNote = PG.ui.note(gRun, '');
 
@@ -129,7 +134,7 @@
     const sW = PG.ui.slider(gB, { label: 'Kernel width', min: 0, max: 60, value: 1.5, map: i => +(0.1 * Math.pow(60, i / 60)).toPrecision(2), unmap: v => Math.round(60 * Math.log(v / 0.1) / Math.log(60)), fmt: v => v.toFixed(2), onInput: v => { st.w = v; deriveLIME(); save(); drawAll(); insp.refresh(); } });
     const sNs = PG.ui.slider(gB, { label: 'Samples', min: 50, max: 600, step: 50, value: st.ns, onInput: v => { st.ns = v; deriveLIME(); save(); drawAll(); insp.refresh(); } });
     PG.ui.buttons(gB, [{ label: 'New samples', title: 'Draw a new set of LIME samples', onClick: () => { st.lseed++; deriveLIME(); drawAll(); insp.refresh(); } }, { label: 'Default width', title: '0.75 √d, the lime package\'s default', onClick: () => { st.w = null; st.wUser = false; setW(); deriveLIME(); save(); drawAll(); insp.refresh(); } }]);
-    const bNote = PG.ui.note(gB, '');
+    const bNote = PG.ui.note(gB, '', 'xp-n3');
 
     /* ---------- stage ---------- */
     let cv = {}, diag = null, offs = [];
@@ -210,7 +215,7 @@
     const fNow = () => ({ d: 'made', ds: st.ds, cp: +st.copy, lk: +st.leak, m: st.mdl, k: st.k, row: st.row, f: st.f, w: st.wUser ? st.w : 0, ns: st.ns, pr: st.pr, tg: +st.tg });
     function newModel(fresh) {
       stopAll();
-      const ready = !fresh && !!st.scn && st.mx !== 'guess' && isMade();   // a scenario shows the finished model
+      const ready = !fresh && !!st.scn && st.mx !== 'guess' && isMade() && !waits();   // a scenario shows the finished model, in Classic after its first run
       m = ready ? A.world(fNow()).m : A.model(st.mdl, D, { k: st.k });
       nrep = ready ? NREP : NREP0; st.guess = null; st.rev = -1;
       derive(); syncRail(); save(); drawAll(); paintRun(); insp.refresh(); if (diag) paintDiag();
@@ -260,7 +265,7 @@
       if (!m) return;
       met.set(m.it ? F(E.r2, 3) : '–', F(E.mse, 3), `${nrep} of ${NREP}`);
       const what = m.kind === 'boost' ? `${m.it} of ${m.steps} trees` : m.kind === 'linear' ? `${m.it} of ${m.steps} gradient steps` : (m.it ? 'rows stored' : 'not stored yet');
-      run.info(!m.done() ? `Training: ${what}.` : nrep < NREP ? `Trained. Shuffles: ${nrep} of ${NREP}.` : `Done: trained, ${NREP} shuffles per column.`);
+      run.info(!m.done() ? `Training: ${what}.` : nrep < NREP ? `Trained. Shuffles: ${nrep} of ${NREP}.` : `Done: ${NREP} shuffles each.`);
       runNote.innerHTML = 'Run trains the model, then shuffles each held-out column again and again. Test R² is the coefficient of determination on the held-out rows (1 is perfect, 0 is no better than the mean); MSE is the mean squared error.';
       bNote.innerHTML = E.li && !E.li.ok ? `<b>Too few samples count</b> (about ${F(E.li.ess, 1)}): a line through ${d()} features needs at least ${d() + 1}. Widen the kernel or draw more samples.` : E.li ? `${F(E.li.ess, 0)} of ${st.ns} samples count (effective number); weighted R² of the line ${F(E.li.r2, 2)}.` : '';
     }
@@ -302,6 +307,7 @@
         PG.text(ctx, F(pi.mean[j], 2), x1 + 6, yc, { C, size: 11.5, bold: true });
         c.hits.push({ x0: 0, x1: w, y0: y, y1: y + rowH, sel: { kind: 'imp', id: 'i' + j, j } });
       }
+      if (!m.it && st.mx !== 'guess') PG.waitTag(ctx, ['Not trained yet: press Run', 'Press Run'], (x0 + x1) / 2, top + n * rowH / 2, C);
       PG.text(ctx, ['— min to max of the shuffles · • one shuffle', '— min to max · • one shuffle', '— range · • one shuffle'], x0, h - 9, { C, size: 11, color: C.ink2 });
       c.el.setAttribute('aria-label', 'Permutation importance: ' + D.names.map((nm, j) => `${nm} ${F(pi.mean[j], 2)}`).join(', ') + `, from ${nrep} shuffles each. Arrow keys move between features; Enter explains one.`);
     }
@@ -755,23 +761,23 @@
     function buildScen() {
       scBar = PG.scenarios(body, {
         list: A.SCENARIOS, state: () => ({ key: st.scn, v: st.sv }), pick: applyScen, leave: () => { endScen(); save(); },
-        free: ['Every setting is yours. Or pick a scenario: it opens a trained model with one idea and three versions to compare.', 'Changing a setting later never breaks anything: click a version again to get it back.'],
+        free: ['Every setting is yours. Or pick a scenario: it sets up one idea with three versions to compare. Then press Run.', 'Changing a setting later never breaks anything: click a version again to get it back.'],
         changed: 'You changed a setting. Compare with the versions above, or click one to go back to it.'
       });
     }
     const pm = v => (v >= 0 ? '+' : '−') + F(Math.abs(v), 2);
     const RES = { copy: r => 'x₁: ' + F(r.imp[0], 1), train: r => 'x₃: ' + F(r.imp[2], 2), hide: r => 'importance ' + F(Math.abs(r.impF) < 0.005 ? 0 : r.impF, 2), row: r => 'x₂: ' + pm(r.phi[1]), draws: r => 'x₁: ± ' + F(r.sd[0], 2), width: r => 'x₂ slope ' + F(r.mean[1], 2), leak: r => 'R² ' + F(r.r2, 2) };
-    function paintScen() { if (!scBar) return; scBar.paint(); if (curS() && VER) scBar.results(i => RES[st.scn](VER[i])); }
+    function paintScen() { if (!scBar) return; scBar.paint(); if (curS() && VER) scBar.results(i => (waits() ? 'not run yet' : RES[st.scn](VER[i]))); }
     const railEls = () => [gRun, gModel, gData, gGlob, gA, gB];
     function endScen() { if (!st.scn) return; st.scn = null; st.sv = -1; VER = null; railEls().concat([L.insp]).forEach(e => { e.style.minHeight = ''; }); buildStage(); drawAll(); if (diag) paintDiag(); paintScen(); }
-    // the settings of a version → the lab's state and its controls, with the trained model
+    // the settings of a version → the lab's state and its controls, with the trained model (before the first run: a new one)
     function take(f) {
       Object.assign(st, { copy: !!f.cp, leak: !!f.lk, mdl: f.m, k: f.k, row: f.row, f: f.f, w: f.w || null, wUser: !!f.w, ns: f.ns, pr: f.pr, tg: !!f.tg });
       chkCopy.set(st.copy, true); chkLeak.set(st.leak, true); chkTg.set(st.tg, true); segM.set(st.mdl, true); sK.set(st.k, true); segPr.set(st.pr, true); sNs.set(st.ns, true);
       const W = A.world(f); D = W.D; BG = W.BG; m = W.m; P = A.permIdx(D.Xte.length, NREP, 11); PT = A.permIdx(D.Xtr.length, NREP, 11);
       selF.input.innerHTML = D.names.map((n, j) => `<option value="${j}">${esc(n)}</option>`).join(''); selF.set(String(st.f), true);
       sRow.input.max = String(D.Xte.length); sRow.set(st.row + 1, true); setW();
-      nrep = NREP; if (st.mx === 'guess') { m = A.model(st.mdl, D, { k: st.k }); nrep = NREP0; }
+      nrep = NREP; if (st.mx === 'guess' || waits()) { m = A.model(st.mdl, D, { k: st.k }); nrep = NREP0; }
       derive(); syncRail(); paintRun();
     }
     const fullOf = (s, i) => Object.assign(A.full(A.scenarioSet(s, i, st.ds)), { ds: st.ds });
@@ -780,7 +786,7 @@
       const stay = st.scn === key && !start;   // another version of the same scenario keeps the table
       stopAll(); st.guess = null; st.rev = -1; insp.pin(null);
       Object.assign(st, { scn: key, sv: vi, d: 'made' }); EXT = null; if (selData) selData.set('made', true);
-      if (!stay) { VER = null; if (!start) st.ds = 0; st.fs = { row: 1, width: 1, hide: 1, train: 2 }[key] || 0; }
+      if (!stay) { VER = null; seen = !!api.finished; if (!start) st.ds = 0; st.fs = { row: 1, width: 1, hide: 1, train: 2 }[key] || 0; }
       const f = start ? Object.assign(A.full(Q), { ds: st.ds }) : fullOf(s, vi);   // a link may have changed a setting since
       runVersions(); buildStage();
       if (!stay) reserve();
@@ -806,8 +812,9 @@
     function reserve() {
       const els = railEls(); els.concat([L.insp]).forEach(e => { e.style.minHeight = ''; });
       if (!st.scn || !L.stage.offsetParent) return;
-      const s = curS(), back = fNow(), top = els.map(() => 0);
+      const s = curS(), back = fNow(), top = els.map(() => 0), was = seen; seen = true;   // measured with the finished models, which say more
       s.variants.forEach((v, i) => { take(fullOf(s, i)); els.forEach((e, j) => { top[j] = Math.max(top[j], Math.ceil(e.getBoundingClientRect().height)); }); });
+      seen = was;
       take(Object.assign(A.full({}), back, { w: back.w || 0 }));
       els.forEach((e, j) => { if (top[j]) e.style.minHeight = top[j] + 'px'; });
       if (matchMedia('(max-width: 760px)').matches) L.insp.style.minHeight = '36em';
@@ -828,6 +835,11 @@
       const { ctx, w, h } = vers.fit(), C = PG.col(), all = COLS[st.scn], cols = w < 460 ? all.slice(0, 3) : all, dots = cols[0][3] === 'dots', top = 25, bot = dots ? 17 : 5, rh = (h - top - bot) / VER.length, y = j => top + rh * (j + 0.5), l = 34, gap = 14, cw = (w - l - 8) / cols.length;
       ctx.clearRect(0, 0, w, h);
       VER.forEach((r, j) => { if (j === st.sv) { ctx.fillStyle = PG.rgba(C[PG.SCN_COL[j]], 0.12); ctx.fillRect(3, y(j) - rh / 2 + 1, w - 6, rh - 2); } vBadge(ctx, j, 17, y(j), C); });
+      if (waits()) {
+        VER.forEach((r, j) => PG.text(ctx, curS().variants[j].name, l, y(j) + 0.5, { C, size: 12, bold: j === st.sv }));
+        PG.text(ctx, 'The versions compared', 8, 12, { C, size: 11.5, bold: true }); PG.waitTag(ctx, ['Not run yet: press Run to compare them here', 'Press Run'], w * 0.62, h / 2 + 6, C);
+        vers.el.setAttribute('aria-label', 'The versions are compared here after a run.'); return;
+      }
       const big = kind => Math.max(1e-9, ...cols.filter(c => c[3] === kind).flatMap(c => VER.map(r => Math.abs(c[0](r) || 0))));
       cols.forEach(([get, name, dg, kind, ax], q) => {
         const x = l + q * cw;
@@ -879,14 +891,14 @@
     const offT = PG.onTheme(() => drawAll());
 
     api.about(`<h2>How to use this lab</h2>
-<ul><li><b>Scenarios.</b> Each one opens a trained model with one idea and three versions. The chart under the plots compares the versions. New table draws other rows by the same rule and keeps the scenario.</li>
+<ul><li><b>Scenarios.</b> Each one sets up one idea with three versions. Press Run once: from then on every version shows its finished result at once, and the chart under the plots compares them. New table draws other rows by the same rule and keeps the scenario.</li>
 <li><b>Run.</b> Run trains the model (one tree, a few gradient steps, or storing the rows per step), then shuffles each column again and again until there are 20 shuffles. Step does one of these at a time.</li>
 <li><b>Global.</b> The importance bars show how much the error rises when one column is shuffled; the dots are single shuffles. Choose whether the held-out rows or the training rows are shuffled. With the near-copy in the table, you can also shuffle x₁ and its copy together. The partial dependence plot (PDP) averages the thin individual conditional expectation (ICE) curves, one per held-out row.</li>
 <li><b>Local.</b> Pick a row (or click its ICE curve). A: its exact Shapley values, the base and the prediction as a waterfall; click a bar for the coalition table. B: LIME (Local Interpretable Model-agnostic Explanations) fits a weighted line around the row; set the kernel width and compare with A.</li>
 <li><b>Modes.</b> Inside Shapley builds one value from its coalitions; Shuffle replay walks through one shuffle; LIME up close shows the samples and the line; Guess first asks before the model trains.</li>
 ${HAS_DATA ? '<li><b>Your data.</b> “Your data…” opens a table (a comma-separated values, CSV, file, dropped on the plots or pasted): choose the number to predict; the lab keeps up to five other number columns. The table is read in your browser and never uploaded.</li>' : ''}</ul>
 <h2>Things to try</h2>
-<ul><li>Pick a scenario above the lab and click its versions. The chart below the plots compares them. Then press New table: which differences stay, and which were luck?</li>
+<ul><li>Pick a scenario above the lab, press Run, then click its versions. The chart below the plots compares them. Then press New table: which differences stay, and which were luck?</li>
 <li>Boosted trees on the made-up table: x₂ matters (importance well above x₃) yet its partial dependence is almost flat. Look at the ICE curves: they fan both ways.</li>
 <li>Switch to the linear model: it cannot use x₁x₂, so x₂'s importance drops to about zero. Importance describes the model, not the world.</li>
 <li>Add the near-copy of x₁. What happens to x₁'s importance? Where does its Shapley value go? Then shuffle both together.</li>

@@ -1,7 +1,7 @@
 /* The tutorial of the VAE and GAN lab: the content only (tutorial.js lays it out). Every picture and number is computed here
    with vaegan-algo.js, on the lab's own data, seeds and settings, so tutorial and lab agree. The lab has no saved weights: its
    networks train in the page. So does this file, once, in short slices (ready), and with as little training as the pictures need:
-     β = 1       40 epochs, start 1: what the lab shows when it opens. Lessons 1 to 4 follow held-out digit 83 (index 82), an 8
+     β = 1       40 epochs, start 1: where the lab's Train stops first. Lessons 1 to 4 follow held-out digit 83 (index 82), an 8
      β = 0, 4     5 epochs each from the same start, compared with β = 1 after 5 epochs (lesson 6)
      holes       β = 0 and an autoencoder, 12 epochs each, compared with β = 1 after 12 epochs (lesson 5)
      size        16 code numbers, β = 1 and 0.1, 12 epochs each (lesson 7)
@@ -12,7 +12,7 @@
   'use strict';
   const A = window.PGA.vaegan, M = window.PGM, K = PG.tut, { f, par, rd, same, N, W } = K, once = K.memo();
   const ME = 82, P = 185, Q = 89, PX = 26;                // the lab's selected digit; a 4 and a 0 to walk between; PX: the followed pixel, row 4, column 3
-  const NT = A.Xte.length, EP = A.VAE.open, E5 = 5, E12 = 12, EF = 30;   // epochs: when the lab opens; for the comparison of β; for holes and sizes; for few digits
+  const NT = A.Xte.length, EP = A.VAE.open, E5 = 5, E12 = 12, EF = 30;   // epochs: where Train stops first; for the comparison of β; for holes and sizes; for few digits
   const SEED = 8, STEP = 700, SA = 175, KS = STEP / A.EVERY;   // the two GANs; SA: the followed sample
   const int = n => n.toLocaleString('en-US'), pct = v => Math.round(100 * v) + '%', an = y => (y === 8 ? 'an 8' : 'a ' + y);
   const vec = (v, d) => `(${f(v[0], d)}, ${f(v[1], d)})`, mean = L => L.reduce((s, v) => s + v, 0) / L.length;
@@ -339,7 +339,7 @@
         idea: 'Lessons 1 to 8 are about the map (Part A of the lab), lessons 9 to 13 about the judge (Part B). It starts with one idea: a whole picture can be squeezed into <b>two numbers</b> and drawn again from them. A <b>network</b> does this: a long calculation in layers, whose many adjustable numbers, the <b>weights</b>, are tuned on examples (<b>training</b>).',
         sym: '\\(x_j\\) is pixel number \\(j\\), counted row by row. \\(\\mu\\) (mu) is the place where the lab draws a digit on the map. \\(z\\) is any place on the map, and \\(\\hat x\\) (“x hat”) the picture that the decoder draws for it. The map is called the <b>latent space</b>; latent means hidden.',
         how: ['<b>Scenarios:</b> ready-made comparisons at the top. Pick one, then <b>Compare all</b> trains every version and shows the results side by side.',
-          '<b>Settings:</b> under Part, choose A or B. In Run, <b>Train</b> goes on training, <b>1 epoch</b> does one round, and <b>Reset</b> starts again from random weights.',
+          '<b>Settings:</b> under Part, choose A or B. In Run, <b>Train</b> starts the training or goes on with it, <b>1 epoch</b> does one round, and <b>Reset</b> starts again from random weights.',
           '<b>Picture:</b> drag the cross over the map, and the decoder draws that place at the top right. Below it: the selected digit and its rebuilt copy.',
           '<b>Inspector:</b> click a digit, a place or a point of a plot. It shows the formula with the current numbers.',
           '<b>Tabs on top:</b> Inside the math draws one calculation as boxes. Guess first asks you before it trains.'],
@@ -352,7 +352,7 @@
         idea: 'Nobody has to label the data, because the picture itself is the right answer. Follow our 8 and its <b>outlined pixel</b> through the calculation that training uses. Our 8 is held out, so only the training digits change the weights.',
         sym: 'log is the natural logarithm, and \\(\\sum\\) adds up all 64 pixels. \\(\\frac{\\partial\\,\\text{loss}}{\\partial w}\\) is the slope: how the loss changes when \\(w\\) grows a little. The <b>sigmoid</b> turns any number into one between 0 and 1. The penalty of a pixel is called <b>cross-entropy</b>, and its unit is the <b>nat</b>. \\(w\\) is one weight of the network, \\(\\eta\\) (eta) the size of the step. The lab uses Adam, a version that adapts the step for every weight. Its loss has a second part, which is the topic of lesson 3.',
         facts: () => [['You choose', 'the size of the code (lesson 7) and of the layers. The layers are fixed in this lab.'], ['How to read it', `the tile <b>Rebuild error</b> is the mean of the ${NT} held-out digits. Lower is better.`], ['Good at', 'compressing data, and cleaning noisy data if you train it for that. A large rebuild error also points to an unusual input.', 'g'], ['Struggles with', 'making new data: nothing tells you which places on the map hold a good picture (lesson 5)', 'b']],
-        set: { gr: 0 }, run: 'Slow', watch: `Training starts from random weights. The tile Rebuild error falls, and the codes on the map spread out and sort themselves by digit. Press Pause at epoch ${EP} to compare with this lesson; if you wait, it goes on to ${A.VAE.cap}.`,
+        set: { gr: 0 }, run: 'Slow', watch: `Training starts from random weights. The tile Rebuild error falls, and the codes on the map spread out and sort themselves by digit. Training stops at epoch ${EP}, the network of this lesson. Press Train again and it goes on to ${A.VAE.cap}.`,
         ask: ['Can the rebuild error reach 0?', () => `No. A gray pixel costs something even when it is copied exactly. For our 8 a perfect copy would cost ${f(A.crossEntropy(me().x, me().x), 1)}, and the mean over the held-out digits would be ${f(A.REC_FLOOR, 1)}. So compare errors with that floor, not with 0.`] },
 
       { id: 'vae', short: 'VAE', title: 'The variational autoencoder: clouds instead of points', color: 'gold',

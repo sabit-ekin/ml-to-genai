@@ -299,6 +299,15 @@
     if (o.halo) { ctx.lineWidth = 3.5; ctx.strokeStyle = PG.rgba(C.surface, 0.9); ctx.strokeText(s, x, y); }
     ctx.fillStyle = o.color || C.ink; ctx.fillText(s, x, y);
   };
+  // PG.waitTag(ctx, ['Not trained yet: press Train', 'Press Train'], x, y, C): says on a picture that its run has not started. x, y: the
+  // middle of the label; the first text that fits is used, on its own ground, so points behind it do not disturb
+  PG.waitTag = (ctx, s, x, y, C) => {
+    C = C || PG.col(); ctx.font = `600 ${12.5}px ${C.font}`;
+    const W = ctx.canvas.width / (ctx.getTransform().a || 1), all = [].concat(s), t = all.find(q => ctx.measureText(q).width + 30 <= W) || all[all.length - 1], w = ctx.measureText(t).width + 22, h = 25;
+    ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x - w / 2, y - h / 2, w, h, 6); else ctx.rect(x - w / 2, y - h / 2, w, h);
+    ctx.fillStyle = C.surface; ctx.fill(); ctx.strokeStyle = C.ink2; ctx.lineWidth = 1; ctx.stroke();
+    PG.text(ctx, t, x, y + 0.5, { C, size: 12.5, align: 'center', color: C.ink });
+  };
   // PG.wide(ctx, 'text', size, bold, C, mono): how many pixels a label takes, to keep two labels apart
   PG.wide = (ctx, s, size, bold, C, mono) => { ctx.font = `${bold ? 700 : 600} ${Math.max(10.5, size)}px ${mono ? C.mono : C.font}`; return ctx.measureText(s).width; };
   // PG.abBadge(ctx, 'A', x, y, color, label): the round A/B badge the rail's method sections also carry, then a label

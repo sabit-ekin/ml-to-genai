@@ -185,7 +185,7 @@
 
     // game mode
     const gTree = PG.ui.group(L.rail, 'Game tree');
-    const selTree = PG.ui.select(gTree, { label: 'Tree', value: st.tree, options: Object.entries(TREES).map(([k, v]) => [k, v[2]]), onChange: v => { st.tree = v; st.leaves = null; newTree(); } });
+    const selTree = PG.ui.select(gTree, { label: 'Tree', value: st.tree, options: Object.entries(TREES).map(([k, v]) => [k, v[2]]), onChange: v => { st.tree = v; st.leaves = null; newTree(true); } });
     PG.ui.buttons(gTree, [{ label: 'Random leaves', onClick: () => { st.tseed++; st.leaves = randomLeaves(); newTree(true); } }, { label: 'Textbook values', title: 'Russell & Norvig 3 × 2 tree', onClick: () => { st.tree = 'rn'; selTree.set('rn', true); st.leaves = RN.slice(); newTree(true); } }]);
     const segGm = PG.ui.seg(gTree, { label: 'Search', value: st.gm, options: [['mm', 'Minimax'], ['ab', 'Alpha-beta pruning']], onChange: v => { st.gm = v; newTree(true); } });
     const segOrd = PG.ui.seg(gTree, { label: 'Move ordering', value: st.ord, options: [['given', 'As drawn'], ['best', 'Best first', 'Search the best child first (ideal ordering, using the true values)'], ['worst', 'Worst first']], onChange: v => { st.ord = v; newTree(true); } });
@@ -278,16 +278,17 @@
 
     /* ---------- game tree state ---------- */
     function randomLeaves() { return A.randomLeaves(st.tree, st.tseed); }
+    // toStart: nothing searched yet; keepStep: another leaf value at the same step, and a finished search stays finished
     function newTree(toStart, keepStep) {
-      const [b, d] = TREES[st.tree];
+      const [b, d] = TREES[st.tree], end = keepStep && AB && kEv >= AB.events.length, at = () => (end ? AB.events.length : Math.min(kEv, AB.events.length));
       if (!st.leaves || st.leaves.length !== Math.pow(b, d)) st.leaves = st.tree === 'rn' ? RN.slice() : randomLeaves();
       endCompare(); matchVer(); if (built !== stageKind()) buildStage();
       const R = curR();
-      if (R) { T0 = R.T; AB = R.AB; kEv = keepStep ? Math.min(kEv, AB.events.length) : R.k; }   // the version as it stands in the strip
+      if (R) { T0 = R.T; AB = R.AB; kEv = keepStep ? at() : R.k; }   // the version as it stands in the strip
       else {
         T0 = A.tree(b, d, st.leaves);
         AB = A.alphabeta(T0, { prune: st.gm === 'ab', order: st.ord });
-        if (keepStep) kEv = Math.min(kEv, AB.events.length); else kEv = toStart ? 0 : AB.events.length;
+        if (keepStep) kEv = at(); else kEv = toStart ? 0 : AB.events.length;
       }
       if (!keepStep) { const s = insp.pinned; if (s && s.kind === 'node' && !T0.nodes[s.id]) insp.pin(null); }
       save(); frame(true);
@@ -525,6 +526,7 @@
       PG.text(ctx, kEv === 0 ? 'Press Next event or Play to start at the root.' : `Event ${kEv} of ${AB.events.length}: ${describe(e, true)}`, 10, 14, { C, size: 12, bold: true, color: C.ink });
       if (stub) PG.text(ctx, `Branch ${nodeName(Lt.focus)} shown · tap a dashed circle to open another`, 10, 29, { C, size: 10.5, color: C.ink2 });
       if (st.gm === 'ab') PG.text(ctx, f.w < 560 ? 'α: MAX’s guarantee · β: MIN’s · cut once α ≥ β' : 'α: what MAX can already guarantee · β: what MIN can guarantee · cut once α ≥ β', 10, f.h - 12, { C, size: 10.5, color: C.ink2 });
+      if (!kEv) PG.waitTag(ctx, ['Not searched yet: press Play', 'Press Play'], f.w / 2, f.h * 0.27, C);
     }
     function describe(e, plain) {
       if (!e) return '';
@@ -615,8 +617,9 @@
       if (st.mode === 'game') {
         metLabels(['Leaves evaluated', 'Leaves skipped', 'Root value']);
         const { st: ns } = A.replay(T0, AB.events, kEv), ev = T0.leaves.filter(id => ns[id].done).length, pr = T0.leaves.filter(id => ns[id].pruned).length;
-        met.set(`${ev} / ${T0.leaves.length}`, String(pr), ns[0].done ? String(ns[0].v) : '–');
-        metNote.textContent = `Minimax value of the root: ${A.minimaxValue(T0, 0)}. ${st.gm === 'ab' ? `Alpha-beta evaluates ${AB.visitedLeaves.length} of ${T0.leaves.length} leaves with this ordering` + (st.ord === 'best' ? ' (the best case, b^⌈d/2⌉ + b^⌊d/2⌋ − 1).' : '.') : 'Minimax evaluates every leaf.'}`;
+        met.set(kEv ? `${ev} / ${T0.leaves.length}` : '–', kEv ? String(pr) : '–', ns[0].done ? String(ns[0].v) : '–');
+        metNote.style.minHeight = '7.1em';   // room for the longest sentence, so the picture does not jump
+        metNote.textContent = !kEv ? 'Not searched yet: press Play.' : `Minimax value of the root: ${A.minimaxValue(T0, 0)}. ${st.gm === 'ab' ? `Alpha-beta evaluates ${AB.visitedLeaves.length} of ${T0.leaves.length} leaves with this ordering` + (st.ord === 'best' ? ' (the best case, b^⌈d/2⌉ + b^⌊d/2⌋ − 1).' : '.') : 'Minimax evaluates every leaf.'}`;
         if (runner) runner.info(`${kEv}/${AB.events.length}`);
         return;
       }
@@ -627,7 +630,7 @@
       let note = isFinite(opt) ? `The cheapest path costs ${F(opt, 2)} (uniform-cost search). ` : 'There is no path from the start to the goal. ';
       if (runs.length > 1) note += runs.map(q => `${SHORT[q.key]}: ${q.S.expanded} expanded${q.S.found ? ', cost ' + F(q.S.cost, 1) : ''}`).join(' · ');
       else note += `Frontier: ${S.live ? S.live().length : 0} cells. ${S.algo === 'bfs' || S.algo === 'bibfs' ? 'This search ignores terrain costs: it finds the fewest moves.' : S.algo === 'dfs' ? 'Depth-first search gives no guarantee about the path.' : ''}`;
-      metNote.textContent = note;
+      metNote.style.minHeight = ''; metNote.textContent = note;
       if (runner) runner.info(runs.every(q => q.S.done) ? 'done' : '');
     }
 
@@ -1187,8 +1190,8 @@
       const rows = [['role', role + (nd.depth ? ` (depth ${nd.depth})` : ' (root)')], [leaf ? 'leaf value' : 'value now', s.visited || leaf ? inf(leaf ? nd.value : s.v) : '–']];
       if (st.gm === 'ab' && !leaf && s.visited) rows.push(['α (MAX\'s guarantee)', inf(s.alpha)], ['β (MIN\'s guarantee)', inf(s.beta)]);
       if (st.gm === 'ab' && leaf && s.visited) rows.push(['α, β when visited', `${inf(s.alpha)}, ${inf(s.beta)}`]);
-      rows.push(['true minimax value', String(truth)]);
-      const tex = leaf ? null : st.gm === 'ab' ? (nd.max ? `v\\leftarrow\\max(v,\\,\\text{child}),\\quad \\alpha\\leftarrow\\max(\\alpha,v),\\quad \\text{cut if } v\\ge\\beta${s.visited ? `\\quad(v=${tinf(s.v)},\\ \\alpha=${tinf(s.alpha)},\\ \\beta=${tinf(s.beta)})` : ''}` : `v\\leftarrow\\min(v,\\,\\text{child}),\\quad \\beta\\leftarrow\\min(\\beta,v),\\quad \\text{cut if } v\\le\\alpha${s.visited ? `\\quad(v=${tinf(s.v)},\\ \\alpha=${tinf(s.alpha)},\\ \\beta=${tinf(s.beta)})` : ''}`) : (nd.max ? `V(n)=\\max_{c}V(c)=${truth}` : `V(n)=\\min_{c}V(c)=${truth}`);
+      rows.push(['true minimax value', kEv ? String(truth) : '–']);
+      const tex = leaf ? null : st.gm === 'ab' ? (nd.max ? `v\\leftarrow\\max(v,\\,\\text{child}),\\quad \\alpha\\leftarrow\\max(\\alpha,v),\\quad \\text{cut if } v\\ge\\beta${s.visited ? `\\quad(v=${tinf(s.v)},\\ \\alpha=${tinf(s.alpha)},\\ \\beta=${tinf(s.beta)})` : ''}` : `v\\leftarrow\\min(v,\\,\\text{child}),\\quad \\beta\\leftarrow\\min(\\beta,v),\\quad \\text{cut if } v\\le\\alpha${s.visited ? `\\quad(v=${tinf(s.v)},\\ \\alpha=${tinf(s.alpha)},\\ \\beta=${tinf(s.beta)})` : ''}`) : `V(n)=\\${nd.max ? 'max' : 'min'}_{c}V(c)${kEv ? '=' + truth : ''}`;
       return { kicker: `${role} ${nm}`, title, color: s.pruned ? C.slate : leaf ? C.slate : nd.max ? C.blue : C.orange, body, tex, steps: hist.length ? hist : null, rows, foot: leaf ? 'Pin a leaf and change its value with the slider in the rail.' : '' };
     }
     const insp = PG.inspector(L.insp, {
@@ -1196,7 +1199,7 @@
         if (st.mode === 'path' && mixOn()) return g && runs.length ? modeIdle() : { title: 'Loading' };
         if (st.mode === 'path' || !T0) return g ? pathIdle() : { title: 'Loading' };
         const ab = st.gm === 'ab';
-        return { kicker: ab ? 'Alpha-beta pruning' : 'Minimax', title: ab ? 'Same answer, fewer leaves' : 'Assume both players play perfectly', body: ab ? '<p>Alpha-beta search returns exactly the minimax value but skips branches that cannot change the decision. α is the value MAX can already guarantee somewhere on the path from the root, β the value MIN can guarantee. When a node\'s value crosses that window (α ≥ β), its remaining children are pruned (greyed, red cut mark). Good move ordering prunes more: with the best child first it evaluates b^⌈d/2⌉ + b^⌊d/2⌋ − 1 leaves instead of b^d (b moves per position, d levels).</p>' : '<p>Minimax searches the whole tree. MAX (triangles pointing up) picks the child with the largest value, MIN (pointing down) the smallest, from the leaves up to the root. It evaluates every leaf.</p>', tex: ab ? ['\\text{MAX: } v=\\max(v,\\text{child}),\\ \\alpha=\\max(\\alpha,v),\\ \\text{stop if } v\\ge\\beta', '\\text{MIN: } v=\\min(v,\\text{child}),\\ \\beta=\\min(\\beta,v),\\ \\text{stop if } v\\le\\alpha'] : 'V(n)=\\begin{cases}\\text{value}(n)&n\\text{ a leaf}\\\\ \\max_c V(c)& n\\text{ MAX}\\\\ \\min_c V(c)& n\\text{ MIN}\\end{cases}', rows: [['leaves', String(T0.leaves.length)], ['evaluated by this search', String(AB.visitedLeaves.length)], ['root value', String(AB.value)]], foot: 'Step with Next event (or the left and right arrow keys on the tree). Click any node to see its value, α and β at this step, and why a branch was pruned.' };
+        return { kicker: ab ? 'Alpha-beta pruning' : 'Minimax', title: ab ? 'Same answer, fewer leaves' : 'Assume both players play perfectly', body: ab ? '<p>Alpha-beta search returns exactly the minimax value but skips branches that cannot change the decision. α is the value MAX can already guarantee somewhere on the path from the root, β the value MIN can guarantee. When a node\'s value crosses that window (α ≥ β), its remaining children are pruned (greyed, red cut mark). Good move ordering prunes more: with the best child first it evaluates b^⌈d/2⌉ + b^⌊d/2⌋ − 1 leaves instead of b^d (b moves per position, d levels).</p>' : '<p>Minimax searches the whole tree. MAX (triangles pointing up) picks the child with the largest value, MIN (pointing down) the smallest, from the leaves up to the root. It evaluates every leaf.</p>', tex: ab ? ['\\text{MAX: } v=\\max(v,\\text{child}),\\ \\alpha=\\max(\\alpha,v),\\ \\text{stop if } v\\ge\\beta', '\\text{MIN: } v=\\min(v,\\text{child}),\\ \\beta=\\min(\\beta,v),\\ \\text{stop if } v\\le\\alpha'] : 'V(n)=\\begin{cases}\\text{value}(n)&n\\text{ a leaf}\\\\ \\max_c V(c)& n\\text{ MAX}\\\\ \\min_c V(c)& n\\text{ MIN}\\end{cases}', rows: [['leaves', String(T0.leaves.length)], ['evaluated by this search', kEv ? String(AB.visitedLeaves.length) : '–'], ['root value', kEv ? String(AB.value) : '–']], foot: 'Step with Next event (or the left and right arrow keys on the tree). Click any node to see its value, α and β at this step, and why a branch was pruned.' };
       },
       explain: sel => {
         const C = PG.col();
@@ -1232,7 +1235,7 @@
     if (P.g) { const gg = A.decodeGrid(P.g); if (gg) { g = gg; g.diag = st.diag; edited = true; } }
     modeShow(); makeRunner(); buildStage();
     if (st.scn && st.mode === 'path') holdAlg();
-    if (st.mode === 'path') { if (!g) newGrid(); else { algUI(); resetRuns(); } } else { algUI(); newTree(false); }
+    if (st.mode === 'path') { if (!g) newGrid(); else { algUI(); resetRuns(); } } else { algUI(); newTree(!api.finished); }
     if (st.mode === 'game') syncLeaf();
     let lastW = innerWidth;
     const offR = PG.onResize(L.stage, () => { if (innerWidth !== lastW) { lastW = innerWidth; holdAlg(); } draw(); drawStrip(); }), offT = PG.onTheme(() => { draw(); drawStrip(); });
