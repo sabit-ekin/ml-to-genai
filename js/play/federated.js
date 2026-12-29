@@ -9,7 +9,7 @@
      at once: four in Part A, three in Part B, three server rules in Part C); Guess first.
    Scenarios (link parameters sn, sv): a bar with nine ready-made cases. In Classic, a scenario shows all its versions together
      (cast()): one map, one curve and one bar per version, in the version's color. Runs A and B are the pair of Free play.
-   Every part opens on a finished run. The math is federated-algo.js. */
+   Every part opens at round 0 and waits for Train. The math is federated-algo.js. */
 (function () {
   'use strict';
   const A = window.PGA.federated, esc = PG.esc, F = PG.fmt, T = PG.tex.n;
@@ -67,6 +67,11 @@
     };
     { const s0 = A.scenario(Q.sn); if (s0 && s0.part === st.part) { st.scn = s0.key; st.sv = s0.variants.findIndex(v => v.key === Q.sv); st.sh = 'A'; st.bs = 'A'; } }
     let dead = false, playT = 0, replayT = 0, scBar = null, cmpT = 0;
+    // Classic opens before the run (instructor, Dec 2026): round 0, no results until Train or Step. New clients, another method, part or
+    // scenario and Reset go back to that. seen: a run has reached its last round, and from then on a setting shows its finished run at once
+    let seen = !!api.finished;
+    const fresh = () => st.mx === 'classic' && !seen, nowR = () => ({ A: rA, B: rB, C: rC }[st.part]), wait = () => fresh() && !nowR();
+    const startOver = () => { seen = !!api.finished; if (!seen) st.seen = {}; };
     const ctl = {}, SETS = {};                                          // controls and how to write a setting, by link parameter
     const curS = () => (st.scn ? A.scenario(st.scn) : null), solo = () => !!st.scn && st.mx === 'classic';
     let D = null, ref = null, run = null, rA = RA;                      // Part A: clients, references (pooled, alone), the two runs, round shown
@@ -83,14 +88,14 @@
     const guard = f => () => { if (st.mx === 'guess' && st.guess == null) { guessNudge(); return false; } return f(); };
     const vis = () => !!L.stage.offsetParent, sl = (g, label, list, val, on, fmt) => PG.ui.slider(g, { label, min: 0, max: list.length - 1, value: val, map: i => list[i], unmap: v => list.indexOf(v), fmt: fmt || String, onChange: on });
     const runner = (g, max, get, set, refresh, speeds) => PG.runner(g, { playLabel: 'Train', speeds, speed: 1,
-      step: guard(() => { if (get() >= max) set(0); set(get() + 1); return get() < max; }), reset: () => set(0), toEnd: guard(() => set(max)),
-      draw: () => { refresh(); if (st.mx === 'guess' && get() >= max) reveal(); }, visible: vis });
+      step: guard(() => { if (get() >= max) set(0); set(get() + 1); return get() < max; }), reset: () => { seen = false; st.seen = {}; set(0); }, toEnd: guard(() => set(max)),
+      draw: () => { if (st.mx === 'classic' && get() >= max) seen = true; refresh(); if (st.mx === 'guess' && get() >= max) reveal(); }, visible: vis });
     const ALG = { avg: 'FedAvg', prox: 'FedProx', scaf: 'SCAFFOLD', mom: 'FedAvgM' };
     // the settings of one run; μ is shown only for FedProx (its place is kept, so that nothing jumps)
     const runGrp = (ab, color, o, algs, steps, mus, on, clients) => {
       const L4 = (clients ? 'aa ea ma ua' : 'ba sa - va').split(' ').map(q => (ab === 'A' ? q : q === 'sa' ? 'sb' : q[0] === 'b' ? 'bb' : q[0] + 'b'));
       const g = PG.ui.group(L.rail, 'Run ' + ab, { ab, color });
-      ctl[L4[0]] = PG.ui.select(g, { label: 'Method', value: o.alg, options: algs.map(k => [k, ALG[k] + ' · ' + FULL[k]]), onChange: v => { o.alg = v; sync(); on(); } });
+      ctl[L4[0]] = PG.ui.select(g, { label: 'Method', value: o.alg, options: algs.map(k => [k, ALG[k] + ' · ' + FULL[k]]), onChange: v => { o.alg = v; sync(); on(true); } });
       ctl[L4[1]] = sl(g, 'Local steps per round', steps, o.steps, v => { o.steps = v; on(); });
       if (clients) ctl[L4[2]] = PG.ui.slider(g, { label: 'Clients in each round', min: 1, max: 8, value: o.m, fmt: v => v + ' of 8', onChange: v => { o.m = v; on(); } });
       const mu = sl(g, 'FedProx pull μ', mus, o.mu, v => { o.mu = v; on(); }), sync = () => { mu.el.style.visibility = o.alg === 'prox' ? '' : 'hidden'; }; sync(); ctl[L4[3]] = mu;
@@ -103,12 +108,12 @@
     const runA = runner(gRunA, RA, () => rA, v => { rA = v; }, () => refreshA(), [['Slow', 0.03], ['Normal', 0.15], ['Fast', 0.6]]);
     const metA = PG.ui.metrics(gRunA, ['Accuracy A', 'Accuracy B', 'Pooled data', 'Each alone']), metA1 = PG.ui.metrics(gRunA, ['Accuracy', 'kB sent', 'Pooled data', 'Each alone']);
     const gSplit = PG.ui.group(L.rail, 'Who has which data');
-    ctl.t = PG.ui.select(gSplit, { label: 'Points', value: st.task, options: Object.entries(A.TASKS), onChange: v => { st.task = v; changedA(); } });
-    ctl.al = sl(gSplit, 'Class mix α (small: uneven)', A.ALPHAS, st.al, v => { st.al = v; changedA(); });
-    ctl.sz = PG.ui.seg(gSplit, { label: 'Points per client', value: st.sz, options: [['equal', 'equal'], ['uneven', 'uneven', '160 down to 10']], onChange: v => { st.sz = v; changedA(); } });
-    PG.ui.buttons(gSplit, [{ label: 'New clients', title: 'Draw other class mixes, other points and another starting network', onClick: () => { st.sd = st.sd % 999 + 1; changedA(); } }]);
+    ctl.t = PG.ui.select(gSplit, { label: 'Points', value: st.task, options: Object.entries(A.TASKS), onChange: v => { st.task = v; changedA(true); } });
+    ctl.al = sl(gSplit, 'Class mix α (small: uneven)', A.ALPHAS, st.al, v => { st.al = v; changedA(true); });
+    ctl.sz = PG.ui.seg(gSplit, { label: 'Points per client', value: st.sz, options: [['equal', 'equal'], ['uneven', 'uneven', '160 down to 10']], onChange: v => { st.sz = v; changedA(true); } });
+    PG.ui.buttons(gSplit, [{ label: 'New clients', title: 'Draw other class mixes, other points and another starting network', onClick: () => { st.sd = st.sd % 999 + 1; changedA(true); } }]);
     const noteS = PG.ui.note(gSplit, '', 'fd-n2');
-    const [gAA, noteAA] = runGrp('A', 'blue', st.a.A, ['avg', 'prox', 'scaf', 'mom'], STEPS_A, MUS_A, () => changedA(), true), [gAB, noteAB] = runGrp('B', 'purple', st.a.B, ['avg', 'prox', 'scaf', 'mom'], STEPS_A, MUS_A, () => changedA(), true);
+    const [gAA, noteAA] = runGrp('A', 'blue', st.a.A, ['avg', 'prox', 'scaf', 'mom'], STEPS_A, MUS_A, neu => changedA(neu), true), [gAB, noteAB] = runGrp('B', 'purple', st.a.B, ['avg', 'prox', 'scaf', 'mom'], STEPS_A, MUS_A, neu => changedA(neu), true);
     const gShA = PG.ui.group(L.rail, 'Show the clients of');
     ctl.sh = PG.ui.seg(gShA, { label: '', value: st.sh, options: [['A', 'Run A'], ['B', 'Run B']], onChange: v => { st.sh = v; save(); refreshA(); } });
 
@@ -117,10 +122,10 @@
     const runB = runner(gRunB, RB, () => rB, v => { rB = v; }, () => refreshB(), [['Slow', 0.02], ['Normal', 0.1], ['Fast', 0.4]]);
     const metB = PG.ui.metrics(gRunB, ['Loss above best A', 'Loss above best B']), metB1 = PG.ui.metrics(gRunB, ['Loss above best', 'Client drift']);
     const gH = PG.ui.group(L.rail, 'Clients');
-    ctl.h = PG.ui.slider(gH, { label: 'How different h', min: 0, max: 1, step: 0.1, value: st.h, fmt: v => v.toFixed(1), onChange: v => { st.h = v; changedB(); } });
+    ctl.h = PG.ui.slider(gH, { label: 'How different h', min: 0, max: 1, step: 0.1, value: st.h, fmt: v => v.toFixed(1), onChange: v => { st.h = v; changedB(true); } });
     ctl.lr = PG.ui.seg(gH, { label: 'Learning rate η', value: String(st.lr), options: [['0.1', '0.1'], ['0.3', '0.3']], onChange: v => { st.lr = +v; changedB(); } });
     PG.ui.note(gH, 'At h = 0 all clients measure the same line at the same places.', 'fd-n2');
-    const [gBA, noteBA] = runGrp('A', 'blue', st.b.A, ['avg', 'prox', 'scaf'], A.STEPS, MUS_B, () => changedB()), [gBB, noteBB] = runGrp('B', 'purple', st.b.B, ['avg', 'prox', 'scaf'], A.STEPS, MUS_B, () => changedB());
+    const [gBA, noteBA] = runGrp('A', 'blue', st.b.A, ['avg', 'prox', 'scaf'], A.STEPS, MUS_B, neu => changedB(neu)), [gBB, noteBB] = runGrp('B', 'purple', st.b.B, ['avg', 'prox', 'scaf'], A.STEPS, MUS_B, neu => changedB(neu));
     const gShB = PG.ui.group(L.rail, 'Show the local paths of');
     ctl.bs = PG.ui.seg(gShB, { label: '', value: st.bs, options: [['A', 'Run A'], ['B', 'Run B']], onChange: v => { st.bs = v; save(); refreshB(); } });
 
@@ -132,13 +137,13 @@
     const gBad = PG.ui.group(L.rail, 'The six clients');
     ctl.bad = PG.ui.slider(gBad, { label: 'Clients that cheat', min: 0, max: 3, value: st.bad, onChange: v => { st.bad = v; changedC(); } });
     ctl.kd = PG.ui.seg(gBad, { label: 'They send', value: st.kd, options: Object.entries(A.ATTACKS), onChange: v => { st.kd = v; changedC(); } });
-    ctl.hc = sl(gBad, 'How different honest clients are', A.HS, st.hc, v => { st.hc = v; changedC(); }, v => v.toFixed(1));
-    PG.ui.buttons(gBad, [{ label: 'New clients', title: 'Draw other clients and other masks', onClick: () => { st.sc = st.sc % 999 + 1; changedC(); } }]);
+    ctl.hc = sl(gBad, 'How different honest clients are', A.HS, st.hc, v => { st.hc = v; changedC(true); }, v => v.toFixed(1));
+    PG.ui.buttons(gBad, [{ label: 'New clients', title: 'Draw other clients and other masks', onClick: () => { st.sc = st.sc % 999 + 1; changedC(true); } }]);
     const gCA = PG.ui.group(L.rail, 'Secure sum', { ab: 'A', color: 'blue' });
     ctl.dr = PG.ui.seg(gCA, { label: 'Client 1', value: st.dr, options: [['no', 'answers'], ['lost', 'goes silent', 'It drops out after the masks were agreed'], ['rec', 'silent, repaired', 'The others help to remove its masks']], onChange: v => { st.dr = v; changedC(); } });
     const noteCA = PG.ui.note(gCA, '', 'fd-n3');
     const gCB = PG.ui.group(L.rail, 'Robust average, no masks', { ab: 'B', color: 'purple' });
-    ctl.ru = PG.ui.seg(gCB, { label: 'Rule', value: st.ru, options: [['median', 'Median'], ['trim', 'Trimmed mean'], ['mean', 'Mean']], onChange: v => { st.ru = v; syncCut(); changedC(); } });
+    ctl.ru = PG.ui.seg(gCB, { label: 'Rule', value: st.ru, options: [['median', 'Median'], ['trim', 'Trimmed mean'], ['mean', 'Mean']], onChange: v => { st.ru = v; syncCut(); changedC(true); } });
     const cutS = PG.ui.slider(gCB, { label: 'Cut on each side', min: 1, max: 2, value: st.cut, onChange: v => { st.cut = v; changedC(); } }), syncCut = () => { cutS.el.style.visibility = st.ru === 'trim' ? '' : 'hidden'; }; syncCut(); ctl.cut = cutS;
     [['t', 'task'], ['al', 'al'], ['sz', 'sz'], ['sh', 'sh'], ['h', 'h'], ['lr', 'lr'], ['bs', 'bs'], ['bad', 'bad'], ['kd', 'kd'], ['hc', 'hc'], ['dr', 'dr'], ['ru', 'ru'], ['cut', 'cut']].forEach(([q, k]) => { SETS[q] = v => { st[k] = v; ctl[q].set(k === 'lr' ? String(v) : v, true); if (k === 'ru') syncCut(); }; });
     const noteCB = PG.ui.note(gCB, '', 'fd-n4');
@@ -196,12 +201,12 @@
     }
     function paintScen() { const s = curS(); if (s && st.sv >= 0 && finished() && st.mx !== 'guess') st.seen[vid(s, st.sv)] = 1; if (scBar) { scBar.paint(); if (s) scBar.results(i => resText(s, i)); } }
     function applyScen(key, i) {
-      const s = A.scenario(key); if (!s) return; stopAll(); const o = A.scenarioSet(s, i), same = st.scn === key && st.part === s.part && cv.length;
+      const s = A.scenario(key); if (!s) return; stopAll(); if (st.scn !== key) startOver(); const o = A.scenarioSet(s, i), same = st.scn === key && st.part === s.part && cv.length;
       Object.keys(o).forEach(q => { if (SETS[q]) SETS[q](o[q]); }); st.scn = key; st.sv = i; st.part = s.part;
       ({ A: buildA, B: buildB, C: buildC }[s.part])();
-      if (same && st.mx === 'classic') { st.rev = -1; setR(true); insp.pin(null); save(); refresh(); paintDiag(); } else enter();
+      if (same && st.mx === 'classic') { st.rev = -1; setR(!fresh()); insp.pin(null); save(); refresh(); paintDiag(); } else enter();
     }
-    function leaveScen() { stopCmp(); st.scn = null; st.sv = -1; enter(); }
+    function leaveScen() { stopCmp(); startOver(); st.scn = null; st.sv = -1; enter(); }
     // the settings as link parameters, with nothing left out
     const settings = () => ({ p: st.part, t: st.task, al: st.al, sz: st.sz, aa: st.a.A.alg, ea: st.a.A.steps, ma: st.a.A.m, ua: st.a.A.mu, h: st.h, lr: st.lr, ba: st.b.A.alg, sa: st.b.A.steps, va: st.b.A.mu, bad: st.bad, kd: st.kd, hc: st.hc, dr: st.dr, ru: st.ru, cut: st.cut });
     function matchScen() {
@@ -212,38 +217,40 @@
     function stopCmp() { clearTimeout(cmpT); cmpT = 0; if (scBar) scBar.busy(''); }
     // one version after the other, so that the page stays usable
     function compareAll() {
-      const s = curS(); if (!s || cmpT) return; if (st.mx === 'guess') setMix('classic'); if (st.sv < 0) applyScen(s.key, 0); [runA, runB, runC].forEach(r => r.stop()); setR(true); let i = 0;
+      const s = curS(); if (!s || cmpT) return; if (st.mx === 'guess') setMix('classic'); if (st.sv < 0) applyScen(s.key, 0); [runA, runB, runC].forEach(r => r.stop()); seen = true; setR(true); let i = 0;
       const go = () => { if (dead || curS() !== s) { stopCmp(); return; } while (i < s.variants.length && st.seen[vid(s, i)]) i++; if (i >= s.variants.length) { stopCmp(); refresh(); paintScen(); return; } scBar.busy(`Training ${i + 1} of ${s.variants.length}`); cmpT = setTimeout(() => { runOf(s, i); st.seen[vid(s, i)] = 1; refresh(); paintScen(); go(); }, 60); };
       refresh(); go();
     }
 
     /* ---------- refresh ---------- */
-    function changedA() { runA.stop(); stopReps(); buildA(); guessReset(); save(); refreshA(); }
-    function changedB() { runB.stop(); buildB(); guessReset(); save(); refreshB(); }
-    function changedC() { runC.stop(); buildC(); guessReset(); save(); refreshC(); }
-    const paintAll = p => { if (st.part !== p) return; if (st.scn && finished()) paintScen(); drawAll(); insp.refresh(); if (st.mx === 'pipe' || sdOn()) paintDiag(); };
+    // neu: other clients or another method
+    const back = neu => { if (neu) startOver(); if (fresh()) setR(false); };
+    function changedA(neu) { runA.stop(); stopReps(); back(neu); buildA(); guessReset(); save(); refreshA(); }
+    function changedB(neu) { runB.stop(); back(neu); buildB(); guessReset(); save(); refreshB(); }
+    function changedC(neu) { runC.stop(); back(neu); buildC(); guessReset(); save(); refreshC(); }
+    const paintAll = p => { if (st.part !== p) return; if (st.scn && (finished() || !nowR())) paintScen(); drawAll(); insp.refresh(); if (st.mx === 'pipe' || sdOn()) paintDiag(); };
+    const veil = n => { n.style.visibility = fresh() ? 'hidden' : ''; };   // a note about the end of the run: written, but not shown before it, so the rail keeps its height
     function refreshA() {
       if (st.part !== 'A' || !run) return;
       const h = { A: run.A.hist[rA], B: run.B.hist[rA] }, al = ref.alone.hist[RA];
-      metA.set(F(h.A.acc, 3), F(h.B.acc, 3), F(ref.pool.acc, 3), F(al.acc, 3));
-      metA1.set(F(h.A.acc, 3), int(h.A.kb), F(ref.pool.acc, 3), F(al.acc, 3));
+      if (wait()) [metA, metA1].forEach(m => m.set('–', '–', '–', '–')); else { metA.set(F(h.A.acc, 3), F(h.B.acc, 3), F(ref.pool.acc, 3), F(al.acc, 3)); metA1.set(F(h.A.acc, 3), int(h.A.kb), F(ref.pool.acc, 3), F(al.acc, 3)); }
       runA.info(rA ? `Round ${rA} of ${RA}` : 'Round 0: untrained.');
       const top = D.clients.map(c => Math.max(...c.count) / c.n); noteS.textContent = `On average, ${pct(top.reduce((a, b) => a + b, 0) / 8)} of a client’s points are of its most common class.`;
-      [['A', noteAA], ['B', noteAB]].forEach(([s, n]) => { const f = A.firstRound(run[s], 0.9), q = run[s].hist[RA]; n.textContent = `${f == null ? `Never right on 90%` : `First right on 90%: round ${f}, ${int(run[s].hist[f].kb)} kB sent`}. All ${RA} rounds: ${int(q.kb)} kB.`; });
+      [['A', noteAA], ['B', noteAB]].forEach(([s, n]) => { const f = A.firstRound(run[s], 0.9), q = run[s].hist[RA]; n.textContent = `${f == null ? `Never right on 90%` : `First right on 90%: round ${f}, ${int(run[s].hist[f].kb)} kB sent`}. All ${RA} rounds: ${int(q.kb)} kB.`; veil(n); });
       paintAll('A');
     }
     function refreshB() {
       if (st.part !== 'B' || !bun) return;
-      metB.set(...['A', 'B'].map(k => small(gapB(k, rB)).replace('under ', '< ')));
-      metB1.set(small(gapB('A', rB)).replace('under ', '< '), rB ? F(bun.A.hist[rB].drift, 2) : '–');
+      metB.set(...['A', 'B'].map(k => (wait() ? '–' : small(gapB(k, rB)).replace('under ', '< '))));
+      metB1.set(wait() ? '–' : small(gapB('A', rB)).replace('under ', '< '), rB ? F(bun.A.hist[rB].drift, 2) : '–');
       runB.info(rB ? `Round ${rB} of ${RB}` : 'Round 0: the starting line.');
-      [['A', noteBA], ['B', noteBB]].forEach(([s, n]) => { const r = bun[s]; n.textContent = r.fixGap < 1e-9 ? 'With more rounds it reaches the best shared line.' : `With more rounds it settles ${small(r.fixGap)} above the best loss.`; });
+      [['A', noteBA], ['B', noteBB]].forEach(([s, n]) => { const r = bun[s]; n.textContent = r.fixGap < 1e-9 ? 'With more rounds it reaches the best shared line.' : `With more rounds it settles ${small(r.fixGap)} above the best loss.`; veil(n); });
       paintAll('B');
     }
     function refreshC() {
       if (st.part !== 'C' || !cun) return;
       const a = cun.A.hist[rC], b = cun.B.hist[rC];
-      metC.set(ran(a) ? 'ran away' : F(a.d, 3), ran(b) ? 'ran away' : F(b.d, 3));
+      if (wait()) metC.set('–', '–'); else metC.set(ran(a) ? 'ran away' : F(a.d, 3), ran(b) ? 'ran away' : F(b.d, 3));
       runC.info(rC ? `Round ${rC} of ${RC}` : 'Round 0: the starting line.');
       noteCA.textContent = st.dr === 'lost' ? 'The masks shared with client 1 stay in the sum. The server throws every round away.' : `The server sees ${st.dr === 'rec' ? 'five' : 'six'} random-looking numbers and one correct sum. It can only take the mean.`;
       noteCB.textContent = `The server sees every update in the clear, so it can take the ${ruleName()}${st.ru === 'median' ? ' of each weight' : st.ru === 'trim' ? `, leaving out the ${st.cut === 1 ? 'largest and the smallest' : 'two largest and two smallest'}` : ', as in A'}. Privacy is gone.`;
@@ -259,9 +266,9 @@
     function syncPart() { segPart.set(st.part, true); Object.keys(groups).forEach(p => groups[p].forEach(g => (g.hidden = p !== st.part || (sdOn() ? NOT_SD : ONLY_SD).includes(g) || (solo() && [gAB, gShA, gBB, gShB].includes(g))))); [metA, metB, metC].forEach(m => (m.el.hidden = sdOn() || (solo() && m !== metC))); [metA1, metB1].forEach(m => (m.el.hidden = !solo())); partNote.textContent = NOTES[st.part]; }
     function stopReplay() { clearInterval(replayT); replayT = 0; }
     function stopAll() { stopCmp(); runA.stop(); runB.stop(); runC.stop(); clearTimeout(playT); stopReplay(); stopReps(); }
-    function setPart(v) { if (v === st.part) return; stopAll(); st.part = v; matchScen(); enter(); }   // a scenario of another part ends before anything is drawn
+    function setPart(v) { if (v === st.part) return; stopAll(); startOver(); st.part = v; matchScen(); enter(); }   // a scenario of another part ends before anything is drawn
     function setMix(v) { stopAll(); st.mx = v; modeBar.set(v); grow.stick(v === 'classic'); enter(); }
-    function enter() { st.rev = -1; st.guess = null; ensure(); setR(st.mx !== 'guess'); syncPart(); buildStage(); insp.pin(null); save(); refresh(); paintDiag(); }
+    function enter() { st.rev = -1; st.guess = null; ensure(); if (fresh()) st.seen = {}; setR(st.mx !== 'guess' && !fresh()); syncPart(); buildStage(); insp.pin(null); save(); refresh(); paintDiag(); }
 
     /* ---------- stage ---------- */
     let cv = [], diag = null, offs = [];
@@ -309,6 +316,8 @@
     const start = j => { const c = cv[j], f = c.fit(); f.ctx.clearRect(0, 0, f.w, f.h); return { c, ctx: f.ctx, w: f.w, h: f.h, C: PG.col() }; };
     const title = (ctx, C, s, max) => PG.text(ctx, s, 9, 14, { C, size: 12, bold: true, max });
     const COL = (C, ab) => (ab === 'A' ? C.blue : C.purple);
+    const tag = (g, y) => { if (wait()) PG.waitTag(g.ctx, ['Not trained yet: press Train', 'Press Train'], g.w / 2, y, g.C); };
+    const later = g => PG.waitTag(g.ctx, ['Shown when the first run has ended', 'After the first run'], (g.b.l + g.b.r) / 2, (g.b.t + g.b.b) / 2, g.C);   // a chart about the end of the run
     const BOX = { x0: -2.75, x1: 2.75, y0: -2.75, y1: 2.75 };
     // the class a network gives to every place, as a small picture; kept with the weights, so each is computed once per size and theme
     function regions(w, n, C) {
@@ -337,13 +346,13 @@
       ['A', 'B'].forEach((ab, i) => {
         const cx = w * (i ? 0.75 : 0.25) + (i ? -2 : 2), x = cx - s / 2, H = run[ab].hist[rA], v = inBox(x, y, s);
         const two = s < 138 && dy > 16;   // narrow maps (tablets): name and accuracy on two lines
-        PG.abBadge(ctx, ab, x, 34 + dy - (two ? 17 : 0), COL(C, ab), NAME[st.a[ab].alg], { C, r: 7.5, size: 11.5 }); PG.text(ctx, F(H.acc, 3), two ? x : x + s, 34 + dy, { C, size: 12, mono: true, align: two ? 'left' : 'right' });
+        PG.abBadge(ctx, ab, x, 34 + dy - (two ? 17 : 0), COL(C, ab), NAME[st.a[ab].alg], { C, r: 7.5, size: 11.5 }); PG.text(ctx, wait() ? '–' : F(H.acc, 3), two ? x : x + s, 34 + dy, { C, size: 12, mono: true, align: two ? 'left' : 'right' });
         ctx.save(); rbox(ctx, x, y, s, s, 9); ctx.clip(); ctx.imageSmoothingEnabled = true; ctx.drawImage(regions(H.w, 90, C), x, y, s, s);
         D.test.X.forEach((p, n) => { if (n % 4) return; const ok = A.netClass(H.w, p) === D.test.y[n]; PG.marker(ctx, v.X(p[0]), v.Y(p[1]), 2.7, D.test.y[n], C[CLS[D.test.y[n]]], ok ? C.surface : C.ink, ok ? 0.7 : 1.5); });
         if (sel && sel.kind === 'pt') { ctx.beginPath(); ctx.arc(v.X(sel.x), v.Y(sel.y), 7, 0, 7); ctx.strokeStyle = C.ink; ctx.lineWidth = 2.2; ctx.stroke(); }
         ctx.restore(); ctx.strokeStyle = COL(C, ab); ctx.lineWidth = 2; rbox(ctx, x, y, s, s, 9); ctx.stroke(); maps.push([x, y, s, ab]);
       });
-      PG.text(ctx, 'New points; strong outline: wrong', w / 2, Math.min(h - 8, y + s + 11), { C, size: 11, align: 'center', color: C.ink2 });
+      PG.text(ctx, 'New points; strong outline: wrong', w / 2, Math.min(h - 8, y + s + 11), { C, size: 11, align: 'center', color: C.ink2 }); tag({ ctx, w, C }, y + s / 2);
       c.map = { maps };
       c.el.setAttribute('aria-label', `The regions of the three classes in the shared models at round ${rA}. Run A is right on ${pct(run.A.hist[rA].acc, 1)} of new points, run B on ${pct(run.B.hist[rA].acc, 1)}. Click a place for the probabilities. Arrow keys move the place.`);
     }
@@ -365,10 +374,10 @@
       const kb = st.x === 'kb', x1 = kb ? Math.max(run.A.hist[RA].kb, run.B.hist[RA].kb) : RA;
       const g = chart(j, { x0: 0, x1, y0: 0.2, y1: 1, yt: [0.2, 0.4, 0.6, 0.8, 1].map(v => [v, v.toFixed(1)]), xt: [0, x1 / 2, x1], xname: kb ? 'kB sent' : 'rounds', title: g0(j) > 260 ? 'Accuracy on new points' : 'Accuracy', kind: kb ? 'kb' : 'rd' }), { c, ctx, C, X, Y, b } = g;
       legend(g, g.w > 260 ? 34 : 39, [['A', C.blue, NAME[st.a.A.alg]], ['B', C.purple, NAME[st.a.B.alg]]].concat(g.w > 290 ? [[null, C.gold, 'pooled', [2, 4]]] : [], g.w > 350 ? [[null, C.slate, 'alone', [6, 3]]] : []));
-      line(ctx, [[b.l, Y(ref.pool.acc)], [b.r, Y(ref.pool.acc)]], C.gold, 3, [2, 5]); line(ctx, [[b.l, Y(ref.alone.hist[RA].acc)], [b.r, Y(ref.alone.hist[RA].acc)]], C.slate, 1.8, [6, 3]);
-      [['B', D11, 1], ['A', [], 0]].forEach(([s, dash, sh]) => { const p = run[s].hist.slice(0, rA + 1).map((q, i) => [X(kb ? q.kb : i), Y(q.acc)]); line(ctx, p, COL(C, s), 2.3, dash); const e = p[p.length - 1]; mark(ctx, e[0], e[1], 4.6, sh, COL(C, s), C.surface, 1.4); });
+      if (!wait()) { line(ctx, [[b.l, Y(ref.pool.acc)], [b.r, Y(ref.pool.acc)]], C.gold, 3, [2, 5]); line(ctx, [[b.l, Y(ref.alone.hist[RA].acc)], [b.r, Y(ref.alone.hist[RA].acc)]], C.slate, 1.8, [6, 3]); }
+      tag(g, (b.t + b.b) / 2); [['B', D11, 1], ['A', [], 0]].forEach(([s, dash, sh]) => { const p = run[s].hist.slice(0, rA + 1).map((q, i) => [X(kb ? q.kb : i), Y(q.acc)]); line(ctx, p, COL(C, s), 2.3, dash); const e = p[p.length - 1]; mark(ctx, e[0], e[1], 4.6, sh, COL(C, s), C.surface, 1.4); });
       cursor(g, 'rd', s => s.r); cursor(g, 'kb', s => s.kb);
-      c.el.setAttribute('aria-label', `Accuracy on new points against ${kb ? 'the traffic in kilobytes' : 'the rounds'}. After round ${rA}: run A ${F(run.A.hist[rA].acc, 3)}, run B ${F(run.B.hist[rA].acc, 3)}; pooled data ${F(ref.pool.acc, 3)}; each client alone ${F(ref.alone.hist[RA].acc, 3)} on average. Arrow keys move along the axis.`);
+      c.el.setAttribute('aria-label', `Accuracy on new points against ${kb ? 'the traffic in kilobytes' : 'the rounds'}. ${wait() ? 'Not trained yet' : `After round ${rA}: run A ${F(run.A.hist[rA].acc, 3)}, run B ${F(run.B.hist[rA].acc, 3)}; pooled data ${F(ref.pool.acc, 3)}; each client alone ${F(ref.alone.hist[RA].acc, 3)} on average`}. Arrow keys move along the axis.`);
     }
     function drawClass(j) {
       const { c, ctx, w, h, C } = start(j), pa = perClass(run.A.hist[rA]), pb = perClass(run.B.hist[rA]), b = { l: 36, r: w - 10, t: 50, b: h - 26 }, gw = (b.r - b.l) / 3, bw = Math.min(46, gw * 0.34), Y = v => b.b - (b.b - b.t) * v, sel = insp.active(), rects = [];
@@ -376,11 +385,11 @@
       [0, 0.5, 1].forEach(v => { line(ctx, [[b.l, Y(v)], [b.r, Y(v)]], PG.rgba(C.line, 0.8), 1); PG.text(ctx, pct(v), b.l - 4, Y(v), { C, size: 11, align: 'right', color: C.ink2 }); });
       CLS.forEach((k, i) => {
         const m = b.l + gw * (i + 0.5), on = sel && sel.kind === 'cls' && sel.c === i; if (on) { ctx.fillStyle = PG.rgba(C.ink, 0.07); ctx.fillRect(m - gw / 2 + 2, b.t - 4, gw - 4, b.b - b.t + 26); }
-        [[pa[i], C.blue, m - bw - 2], [pb[i], C.purple, m + 2]].forEach(([v, col, x], n) => { ctx.fillStyle = PG.rgba(col, n ? 0.55 : 0.85); rbox(ctx, x, Y(v), bw, b.b - Y(v), 4); ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.stroke(); PG.text(ctx, bw < 36 ? pct(v).replace('%', '') : pct(v), x + bw / 2, v > 0.9 ? Y(v) + 11 : Y(v) - 8, { C, size: 11, bold: true, align: 'center', color: v > 0.9 ? C.surface : C.ink, halo: v <= 0.9 }); });
+        if (!wait()) [[pa[i], C.blue, m - bw - 2], [pb[i], C.purple, m + 2]].forEach(([v, col, x], n) => { ctx.fillStyle = PG.rgba(col, n ? 0.55 : 0.85); rbox(ctx, x, Y(v), bw, b.b - Y(v), 4); ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.stroke(); PG.text(ctx, bw < 36 ? pct(v).replace('%', '') : pct(v), x + bw / 2, v > 0.9 ? Y(v) + 11 : Y(v) - 8, { C, size: 11, bold: true, align: 'center', color: v > 0.9 ? C.surface : C.ink, halo: v <= 0.9 }); });
         PG.marker(ctx, m - 24, b.b + 13, 4, i, C[k]); PG.text(ctx, `class ${i + 1}`, m - 15, b.b + 13, { C, size: 11 }); rects.push([m - gw / 2, b.t - 6, gw, b.b - b.t + 32, { kind: 'cls', id: 'cls' + i, c: i }]);
       });
-      c.map = { rects };
-      c.el.setAttribute('aria-label', `Share of new points classified correctly for each class at round ${rA}. ` + [0, 1, 2].map(i => `Class ${i + 1}: run A ${pct(pa[i])}, run B ${pct(pb[i])}`).join('. ') + '. Arrow keys choose a class.');
+      c.map = { rects }; tag({ ctx, w, C }, (b.t + b.b) / 2);
+      c.el.setAttribute('aria-label', wait() ? 'Share of new points classified correctly for each class: not trained yet.' : `Share of new points classified correctly for each class at round ${rA}. ` + [0, 1, 2].map(i => `Class ${i + 1}: run A ${pct(pa[i])}, run B ${pct(pb[i])}`).join('. ') + '. Arrow keys choose a class.');
     }
 
     /* ---------- Part B pictures ---------- */
@@ -401,7 +410,7 @@
       title(ctx, C, 'Every line is one point here');
       let lx = 9; ['A', 'B'].forEach(s => { PG.abBadge(ctx, s, lx, 32, COL(C, s), '', { C, r: 7.5 }); lx += 19; }); PG.text(ctx, 'path', lx, 32, { C, size: 11, color: C.ink2 }); lx += 40; star(ctx, lx, 32, 6.5, C.gold, C.ink); PG.text(ctx, 'best', lx + 10, 32, { C, size: 11, color: C.ink2 }); lx += 46; mark(ctx, lx, 32, 4.5, 0, C.surface, C.orange, 2); PG.text(ctx, w > 300 ? 'best for one client' : 'one client', lx + 9, 32, { C, size: 11, color: C.ink2 });
       PG.text(ctx, w > 330 ? `slope →   numbered: where run ${st.bs}’s clients end` : 'slope →', 9, h - 9, { C, size: 11, color: C.ink2 }); PG.text(ctx, 'intercept ↑', w - 8, h - 9, { C, size: 11, align: 'right', color: C.ink2 });
-      c.map = { hit };
+      c.map = { hit }; tag({ ctx, w, C }, h - 38);
       const wA = bun.A.hist[at].w, wB = bun.B.hist[at].w; c.el.setAttribute('aria-label', `Plane of slope and intercept at round ${at}. Run A at ${wA.map(q => F(q, 2)).join(', ')}, run B at ${wB.map(q => F(q, 2)).join(', ')}, the best shared line at ${P.opt.map(q => F(q, 2)).join(', ')}. The colored paths are the local steps of run ${st.bs}. Arrow keys step through the rounds.`);
     }
     function drawLines(j) {
@@ -426,6 +435,7 @@
       const top = Math.max(0.01, ...bun.A.curve.map(q => q[1]), ...bun.B.curve.map(q => q[1])) * 1.08, p10 = Math.pow(10, Math.floor(Math.log10(top))), stp = [0.2, 0.5, 1, 2, 5].map(m => m * p10).find(s => top / s <= 5), yt = []; for (let v = 0; v <= top; v += stp) yt.push([v, v ? F(v, stp < 0.01 ? 3 : 2) : '0']);
       const g = chart(j, { x0: 1, x1: 50, y0: 0, y1: top, yt, xt: [1, 10, 20, 50], xname: 'local steps', title: 'Where it settles after many rounds', kind: 'sl' }), { c, ctx, C, X, Y } = g;
       legend(g, 34, [['A', C.blue, ALG[st.b.A.alg] + (st.b.A.alg === 'prox' ? ` μ ${st.b.A.mu}` : '')], ['B', C.purple, ALG[st.b.B.alg] + (st.b.B.alg === 'prox' ? ` μ ${st.b.B.mu}` : '')]]);
+      if (fresh()) { later(g); c.map = null; c.el.setAttribute('aria-label', 'Where each run settles after very many rounds: shown when the first run has ended.'); return; }
       [['B', D11, 1], ['A', [], 0]].forEach(([s, dash, sh]) => { line(ctx, bun[s].curve.map(([e, v]) => [X(e), Y(v)]), COL(C, s), 2.3, dash); mark(ctx, X(st.b[s].steps), Y(bun[s].fixGap), 5.4, sh, COL(C, s), C.ink, 1.6); });
       cursor(g, 'sl', s => s.e);
       c.el.setAttribute('aria-label', `Loss above the best shared line after very many rounds, for 1 to 50 local steps. Run A with ${st.b.A.steps} steps: ${small(bun.A.fixGap)}. Run B with ${st.b.B.steps} steps: ${small(bun.B.fixGap)}. Arrow keys change the number of steps.`);
@@ -437,7 +447,7 @@
       const { c, ctx, w, h, C } = start(j), H = cun.A.hist[rC], sel = insp.active(), top = 44, rh = (h - top - 6) / 8, x1 = w * 0.44, x2 = w - 10, rects = [], q = H.sec;
       title(ctx, C, w > 310 ? 'Run A: what the server receives (slope only)' : 'Run A: the server receives');
       PG.text(ctx, w > 350 ? 'real update, in thousandths' : 'real, thousandths', x1, 32, { C, size: 11, align: 'right', color: C.ink2 }); PG.text(ctx, w > 310 ? 'what is sent' : 'sent', x2, 32, { C, size: 11, align: 'right', color: C.ink2 });
-      if (!q) { PG.text(ctx, 'No round yet. Press Train or Step.', w / 2, h / 2, { C, size: 12, align: 'center', color: C.ink2 }); c.map = { rects }; c.el.setAttribute('aria-label', 'No round yet.'); return; }
+      if (!q) { PG.waitTag(ctx, ['No round yet: press Train', 'Press Train'], w / 2, h / 2, C); c.map = { rects }; c.el.setAttribute('aria-label', 'No round yet.'); return; }
       const val = v => { const s = Math.round(A.decode(v) * 1000); return (s < 0 ? '−' : '') + int(Math.abs(s)); };
       for (let k = 0; k < 6; k++) {
         const y = top + rh * (k + 0.5), out = isOut(k); if (sel && sel.kind === 'c6' ? sel.i === k : st.cu === k) { ctx.fillStyle = PG.rgba(C.ink, 0.07); ctx.fillRect(3, y - rh / 2 + 1, w - 6, rh - 2); }
@@ -499,11 +509,11 @@
         const q = L.find(v => v.i === (i < s0.variants.length ? i : 4)), x = (i % cols) * cw + (cw - s) / 2, y = 26 + Math.floor(i / cols) * ch + 18, v = inBox(x, y, s), name = q ? q.name : s0.variants[i].name;
         mark(ctx, x + 6, y - 9, 4.6, q ? q.sh : i, q ? C[q.col] : C.surface, q ? null : C.line); PG.text(ctx, name, x + 15, y - 9, { C, size: 11.5, bold: !!q, color: q ? C.ink : C.ink2 });
         if (!q) { ctx.save(); ctx.setLineDash([4, 4]); ctx.strokeStyle = C.line; ctx.lineWidth = 1.4; rbox(ctx, x, y, s, s, 9); ctx.stroke(); ctx.restore(); PG.text(ctx, 'not run yet', x + s / 2, y + s / 2, { C, size: 11.5, align: 'center', color: C.ink2 }); continue; }
-        const H = at(q), T0 = q.live ? D.test : drawn(dataKey(q.q)).D.test; const at1 = pct(H.acc, s > 120 ? 1 : 0); PG.text(ctx, at1, Math.max(x + s, Math.min(((i % cols) + 1) * cw - 4, x + 24 + PG.wide(ctx, name, 11.5, true, C) + PG.wide(ctx, at1, 11.5, true, C, true))), y - 9, { C, size: 11.5, mono: true, align: 'right' });
+        const H = at(q), T0 = q.live ? D.test : drawn(dataKey(q.q)).D.test; const at1 = wait() ? '–' : pct(H.acc, s > 120 ? 1 : 0); PG.text(ctx, at1, Math.max(x + s, Math.min(((i % cols) + 1) * cw - 4, x + 24 + PG.wide(ctx, name, 11.5, true, C) + PG.wide(ctx, at1, 11.5, true, C, true))), y - 9, { C, size: 11.5, mono: true, align: 'right' });
         ctx.save(); rbox(ctx, x, y, s, s, 9); ctx.clip(); ctx.imageSmoothingEnabled = true; ctx.drawImage(regions(H.w, 90, C), x, y, s, s);
         T0.X.forEach((p, k) => { if (k % 5) return; const ok = A.netClass(H.w, p) === T0.y[k]; PG.marker(ctx, v.X(p[0]), v.Y(p[1]), 2.3, T0.y[k], C[CLS[T0.y[k]]], ok ? C.surface : C.ink, ok ? 0.6 : 1.4); });
         if (sel && sel.kind === 'pt') { ctx.beginPath(); ctx.arc(v.X(sel.x), v.Y(sel.y), 6, 0, 7); ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.stroke(); }
-        ctx.restore(); ctx.strokeStyle = C[q.col]; ctx.lineWidth = q.live ? 3 : 1.6; rbox(ctx, x, y, s, s, 9); ctx.stroke(); maps.push([x, y, s, q.i]);
+        ctx.restore(); ctx.strokeStyle = C[q.col]; ctx.lineWidth = q.live ? 3 : 1.6; rbox(ctx, x, y, s, s, 9); ctx.stroke(); maps.push([x, y, s, q.i]); if (wait()) PG.waitTag(ctx, s > 210 ? 'Not trained yet: press Train' : 'Press Train', x + s / 2, y + s / 2, C);
       }
       PG.text(ctx, ['New points; strong outline: wrong. Thick frame: the version you chose.', 'Strong outline: wrong. Thick frame: the version you chose.', 'Strong outline: wrong'], w / 2, h - 8, { C, size: 11, align: 'center', color: C.ink2 }); c.map = { maps };
       c.el.setAttribute('aria-label', 'The regions of the three classes in the shared model of every version. ' + L.map(q => `${q.name}: right on ${pct(at(q).acc, 1)} of new points after round ${q.at}`).join('. ') + '. Click a place for the probabilities. Arrow keys move the place.');
@@ -511,10 +521,10 @@
     function scCurve(j) {
       const L = cast(), kb = st.x === 'kb', x1 = kb ? Math.max(...L.map(q => q.R.hist[RA].kb)) : RA;
       const g = chart(j, { x0: 0, x1, y0: 0.2, y1: 1, yt: [0.2, 0.4, 0.6, 0.8, 1].map(v => [v, v.toFixed(1)]), xt: [0, x1 / 2, x1], xname: kb ? 'kB sent' : 'rounds', title: g0(j) > 300 ? 'Accuracy on new points' : 'Accuracy', kind: kb ? 'kb' : 'rd' }), { c, ctx, C, X, Y, b } = g;
-      castLegend(g, 34, short(g, L, g.w)); line(ctx, [[b.l, Y(ref.pool.acc)], [b.r, Y(ref.pool.acc)]], C.gold, 3, [2, 5]);
+      castLegend(g, 34, short(g, L, g.w)); if (!wait()) line(ctx, [[b.l, Y(ref.pool.acc)], [b.r, Y(ref.pool.acc)]], C.gold, 3, [2, 5]); tag(g, (b.t + b.b) / 2);
       castLines(g, L, q => q.R.hist.slice(0, q.at + 1).map((r, i) => [X(kb ? r.kb : i), Y(r.acc)])); line(ctx, [[b.r - 116, b.b - 12], [b.r - 98, b.b - 12]], C.gold, 3, [2, 5]); PG.text(ctx, 'all data pooled', b.r - 92, b.b - 12, { C, size: 11, color: C.ink2, halo: true });
       cursor(g, 'rd', s => s.r); cursor(g, 'kb', s => s.kb);
-      c.el.setAttribute('aria-label', `Accuracy on new points against ${kb ? 'the traffic in kilobytes' : 'the rounds'}. ${L.map(q => `${q.name}: ${F(at(q).acc, 3)} after round ${q.at}`).join('. ')}. Pooled data ${F(ref.pool.acc, 3)}. Arrow keys move along the axis.`);
+      c.el.setAttribute('aria-label', `Accuracy on new points against ${kb ? 'the traffic in kilobytes' : 'the rounds'}. ${L.map(q => `${q.name}: ${F(at(q).acc, 3)} after round ${q.at}`).join('. ')}.${wait() ? '' : ` Pooled data ${F(ref.pool.acc, 3)}.`} Arrow keys move along the axis.`);
     }
     const g0 = j => cv[j].el.clientWidth;
     function scClass(j) {
@@ -523,10 +533,10 @@
       [0, 0.5, 1].forEach(v => { line(ctx, [[b.l, Y(v)], [b.r, Y(v)]], PG.rgba(C.line, 0.8), 1); PG.text(ctx, pct(v), b.l - 4, Y(v), { C, size: 11, align: 'right', color: C.ink2 }); });
       CLS.forEach((k, i) => {
         const m = b.l + gw * (i + 0.5), x0 = m - bw * n / 2; if (sel && sel.kind === 'cls' && sel.c === i) { ctx.fillStyle = PG.rgba(C.ink, 0.07); rbox(ctx, m - gw / 2 + 2, b.t - 4, gw - 4, b.b - b.t + 26, 6); ctx.fill(); }
-        L.forEach(q => { const p = q.i === 4 ? n - 1 : q.i, v = perClass(at(q))[i], col = C[q.col], x = x0 + p * bw + 1.5, y = Y(v), W = bw - 3; if (b.b - y > 1) { ctx.fillStyle = PG.rgba(col, q.live ? 0.85 : 0.5); rbox(ctx, x, y, W, b.b - y, 3); ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 1.3; ctx.stroke(); } if (W >= 21) { const inn = v > 0.88; PG.text(ctx, String(Math.round(100 * v)), x + W / 2, inn ? y + 10 : y - 8, { C, size: 11, bold: true, align: 'center', color: inn && q.live ? C.surface : C.ink, halo: !inn }); } });
+        if (!wait()) L.forEach(q => { const p = q.i === 4 ? n - 1 : q.i, v = perClass(at(q))[i], col = C[q.col], x = x0 + p * bw + 1.5, y = Y(v), W = bw - 3; if (b.b - y > 1) { ctx.fillStyle = PG.rgba(col, q.live ? 0.85 : 0.5); rbox(ctx, x, y, W, b.b - y, 3); ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 1.3; ctx.stroke(); } if (W >= 21) { const inn = v > 0.88; PG.text(ctx, String(Math.round(100 * v)), x + W / 2, inn ? y + 10 : y - 8, { C, size: 11, bold: true, align: 'center', color: inn && q.live ? C.surface : C.ink, halo: !inn }); } });
         PG.marker(ctx, m - 24, b.b + 13, 4, i, C[k]); PG.text(ctx, `class ${i + 1}`, m - 15, b.b + 13, { C, size: 11 }); rects.push([m - gw / 2, b.t - 6, gw, b.b - b.t + 32, { kind: 'cls', id: 'cls' + i, c: i }]);
       });
-      c.map = { rects };
+      c.map = { rects }; tag({ ctx, w, C }, (b.t + b.b) / 2);
       c.el.setAttribute('aria-label', 'Share of new points classified correctly, in percent, for classes 1, 2 and 3. ' + L.map(q => `${q.name}: ${perClass(at(q)).map(v => pct(v)).join(', ')}`).join('. ') + '. Arrow keys choose a class.');
     }
     function plane(ctx, C, w, h, all) {                                // rings of equal shared loss, fitted to the points in `all`
@@ -542,7 +552,7 @@
       L.slice().sort((a, b) => !!a.live - !!b.live).forEach(q => { const col = C[q.col], N = q.live ? ra : q.at, p = q.R.hist.slice(0, N + 1); line(ctx, p.map(r => [v.X(r.w[0]), v.Y(r.w[1])]), col, q.live ? 3 : 1.8, q.dash); if (q.live) p.forEach((r, k) => { mark(ctx, v.X(r.w[0]), v.Y(r.w[1]), 2.4, 0, col); put(r.w, { kind: 'rb', id: 'rb' + k, r: k }); }); });
       star(ctx, v.X(P.opt[0]), v.Y(P.opt[1]), 9, C.gold, C.ink); put(P.opt, { kind: 'opt', id: 'opt' });
       L.slice().sort((a, b) => !!a.live - !!b.live).forEach(q => { const e = q.R.hist[q.live ? ra : q.at].w; mark(ctx, v.X(e[0]), v.Y(e[1]), q.live ? 6.2 : 5, q.sh, C[q.col], C.ink, 1.5); });
-      title(ctx, C, 'Every line is one point here'); castLegend({ ctx, C, w }, 32, short({ ctx, C }, L, w)); PG.text(ctx, w > 330 ? 'slope →   star: best shared line   dashed: client walks' : 'slope →   star: best', 9, h - 9, { C, size: 11, color: C.ink2 }); if (w > 420) PG.text(ctx, 'intercept ↑', w - 8, h - 9, { C, size: 11, align: 'right', color: C.ink2 });
+      title(ctx, C, 'Every line is one point here'); castLegend({ ctx, C, w }, 32, short({ ctx, C }, L, w)); PG.text(ctx, w > 330 ? 'slope →   star: best shared line   dashed: client walks' : 'slope →   star: best', 9, h - 9, { C, size: 11, color: C.ink2 }); if (w > 420) PG.text(ctx, 'intercept ↑', w - 8, h - 9, { C, size: 11, align: 'right', color: C.ink2 }); tag({ ctx, w, C }, h - 38);
       c.map = { hit }; c.el.setAttribute('aria-label', 'Plane of slope and intercept with the path of every version. ' + L.map(q => `${q.name} is at ${q.R.hist[q.live ? ra : q.at].w.map(r => F(r, 2)).join(', ')}`).join('. ') + `. The best shared line is at ${P.opt.map(q => F(q, 2)).join(', ')}. Dashed: the local steps of the four clients in the version you chose. Arrow keys step through the rounds.`);
     }
     function scLines(j) {
@@ -561,7 +571,8 @@
     function scSettle(j) {
       const L = cast(), top = Math.max(0.01, ...L.map(q => Math.max(...q.R.curve.map(r => r[1])))) * 1.08, yt = [0, 0.05, 0.1, 0.15, 0.2, 0.25].filter(v => v <= top).map(v => [v, v ? v.toFixed(2) : '0']);
       const g = chart(j, { x0: 1, x1: 50, y0: 0, y1: top, yt, xt: [1, 10, 20, 50], xname: 'local steps', title: 'Where it settles after many rounds', kind: 'sl' }), { c, ctx, C, X, Y } = g, one = curS().key === 'drift';
-      castLegend(g, 34, short(g, L, g.w)); L.slice().sort((a, b) => !!a.live - !!b.live).forEach(q => { line(ctx, q.R.curve.map(([e, v]) => [X(e), Y(v)]), one ? C.slate : C[q.col], one ? 2 : q.live ? 3 : 2, one ? [] : q.dash); }); L.forEach(q => { const e = q.live ? st.b.A.steps : q.q.sa; mark(ctx, X(e), Y(q.R.fixGap), q.live ? 7 : 5.4, q.sh, C[q.col], C.ink, 1.6); });
+      castLegend(g, 34, short(g, L, g.w)); if (fresh()) { later(g); c.map = null; c.el.setAttribute('aria-label', 'Where each version settles after very many rounds: shown when the first run has ended.'); return; }
+      L.slice().sort((a, b) => !!a.live - !!b.live).forEach(q => { line(ctx, q.R.curve.map(([e, v]) => [X(e), Y(v)]), one ? C.slate : C[q.col], one ? 2 : q.live ? 3 : 2, one ? [] : q.dash); }); L.forEach(q => { const e = q.live ? st.b.A.steps : q.q.sa; mark(ctx, X(e), Y(q.R.fixGap), q.live ? 7 : 5.4, q.sh, C[q.col], C.ink, 1.6); });
       cursor(g, 'sl', s => s.e); c.el.setAttribute('aria-label', 'Loss above the best shared line after very many rounds, for 1 to 50 local steps. ' + L.map(q => `${q.name}: ${small(q.R.fixGap)}`).join('. ') + '. Arrow keys change the number of steps.');
     }
     function scDist(j) {
@@ -571,9 +582,9 @@
     }
     // the Inspector for these pictures: one row per version instead of A / B
     function scIdle() {
-      const s = curS(), L = cast(), v = st.sv >= 0 ? s.variants[st.sv] : null, row = q => (s.part === 'A' ? F(at(q).acc, 3) : s.part === 'B' ? small(Math.max(0, at(q).gap)) : ran(at(q)) ? 'ran away' : F(at(q).d, 3)), o = st[s.part === 'A' ? 'a' : 'b'].A;
-      return { kicker: `Scenario · ${s.name}`, title: v ? v.name : 'Your own settings', color: C0(v ? PG.SCN_COL[st.sv] : 'rose'), body: `${v ? v.see : 'You changed a setting. Compare your run with the versions.'} ${{ A: 'The rows give the share of new points that each version gets right.', B: 'The rows give the loss above that of the best shared line.', C: 'The rows give the distance to the best line for the honest clients.' }[s.part]}`,
-        tex: s.part === 'C' ? (s.ab === 'A' ? '\\sum_u \\Bigl(x_u + \\sum_{v \\ne u} m_{uv}\\Bigr) = \\sum_u x_u' : null) : STEP[o.alg], rows: s.variants.map((v, i) => { const q = L.find(r => r.i === i); return [v.name, q ? row(q) : 'not run yet']; }).concat(L.filter(q => q.i === 4).map(q => [q.name, row(q)]), s.part === 'A' ? [['all data in one place', F(ref.pool.acc, 3)], ['each client alone', F(ref.alone.hist[RA].acc, 3) + ' on average']] : []), foot: L.length < s.variants.length ? 'Compare all adds the versions that are missing.' : 'Click a place, a client or a round in the pictures.' };
+      const s = curS(), L = cast(), v = st.sv >= 0 ? s.variants[st.sv] : null, row = q => (wait() ? 'not run yet' : s.part === 'A' ? F(at(q).acc, 3) : s.part === 'B' ? small(Math.max(0, at(q).gap)) : ran(at(q)) ? 'ran away' : F(at(q).d, 3)), o = st[s.part === 'A' ? 'a' : 'b'].A;
+      return { kicker: `Scenario · ${s.name}`, title: v ? v.name : 'Your own settings', color: C0(v ? PG.SCN_COL[st.sv] : 'rose'), body: `${fresh() ? 'Not trained yet: guess how it will end, then press Train.' : v ? v.see : 'You changed a setting. Compare your run with the versions.'} ${{ A: 'The rows give the share of new points that each version gets right.', B: 'The rows give the loss above that of the best shared line.', C: 'The rows give the distance to the best line for the honest clients.' }[s.part]}`,
+        tex: s.part === 'C' ? (s.ab === 'A' ? '\\sum_u \\Bigl(x_u + \\sum_{v \\ne u} m_{uv}\\Bigr) = \\sum_u x_u' : null) : STEP[o.alg], rows: s.variants.map((v, i) => { const q = L.find(r => r.i === i); return [v.name, q ? row(q) : 'not run yet']; }).concat(L.filter(q => q.i === 4).map(q => [q.name, row(q)]), s.part === 'A' ? [['all data in one place', wait() ? '–' : F(ref.pool.acc, 3)], ['each client alone', wait() ? '–' : F(ref.alone.hist[RA].acc, 3) + ' on average']] : []), foot: L.length < s.variants.length ? 'Compare all adds the versions that are missing.' : 'Click a place, a client or a round in the pictures.' };
     }
     function scExplain(s) {
       const L = cast(), row = f => L.map(q => [q.name, f(q)]), upto = (q, r) => q.R.hist[Math.min(r, q.at)];
@@ -611,7 +622,7 @@
         else if (j === 2) rounds('rd', rA); else { const i = a && a.kind === 'cls' ? cyc(a.c, 3) : 0; go({ kind: 'cls', id: 'cls' + i, c: i }); }
       } else if (st.part === 'B') {
         if (j === 1) { const i = a && a.kind === 'c4' ? cyc(a.i, 4) : 0; go({ kind: 'c4', id: 'c4' + i, i }); }
-        else if (j === 3) { const x = a && a.kind === 'sl' ? lim(a.e + dd, 1, 50) : st.b.A.steps; go({ kind: 'sl', id: 'sl' + x, e: x }); } else rounds('rb', rB);
+        else if (j === 3) { if (fresh()) return; const x = a && a.kind === 'sl' ? lim(a.e + dd, 1, 50) : st.b.A.steps; go({ kind: 'sl', id: 'sl' + x, e: x }); } else rounds('rb', rB);
       } else if (j < 2) { const i = a && a.kind === 'c6' ? cyc(a.i, 6) : st.cu; go({ kind: 'c6', id: 'c6' + i, i }); }
       else if (j === 2) { const i = a && a.kind === 'up' ? cyc(a.i, 6) : st.dr === 'no' ? 0 : 1, k = isOut(i) ? cyc(i, 6) : i; go({ kind: 'up', id: 'up' + k, i: k }); } else rounds('rc', rC);
       drawAll();
@@ -626,13 +637,13 @@
       if (solo()) return sdReady ? scIdle() : null;
       if (st.part === 'A') return { kicker: 'Part A · train together', title: 'One model, and nobody shares data', color: C0('blue'),
         body: 'In every <b>round</b> the server sends the shared weights out. Each <b>client</b> takes a few gradient steps on its own points and sends its weights back; the server averages them. That is <b>federated averaging (FedAvg)</b>. When clients hold different classes, their local models pull apart. <b>FedProx</b> adds a pull back to the shared model, <b>SCAFFOLD</b> (stochastic controlled averaging) corrects every local step, and <b>FedAvgM</b> gives the server momentum.',
-        tex: 'w_{\\text{new}} = \\sum_{k \\in S} \\frac{n_k}{\\sum_{j \\in S} n_j}\\; w_k', rows: [['weights and biases', A.P], ['sent per client and round', `${T(A.P * 4 * 2 / 1000, 3)} kB (SCAFFOLD: ${T(A.P * 4 * 4 / 1000, 3)})`], ['each client alone', F(ref.alone.hist[RA].acc, 3) + ' on average']], foot: 'S: the clients that take part in this round. Hover or click a client, a place on the map, a class or a round. Esc clears a pinned card.' };
+        tex: 'w_{\\text{new}} = \\sum_{k \\in S} \\frac{n_k}{\\sum_{j \\in S} n_j}\\; w_k', rows: [['weights and biases', A.P], ['sent per client and round', `${T(A.P * 4 * 2 / 1000, 3)} kB (SCAFFOLD: ${T(A.P * 4 * 4 / 1000, 3)})`], ['each client alone', wait() ? 'not trained yet' : F(ref.alone.hist[RA].acc, 3) + ' on average']], foot: 'S: the clients that take part in this round. Hover or click a client, a place on the map, a class or a round. Esc clears a pinned card.' };
       if (st.part === 'B') return { kicker: 'Part B · client drift', title: 'Many local steps, wrong place', color: C0('teal'),
         body: 'Each client fits a line to its own points. A line is two numbers, so it is one point in the plane, and the rings join lines with the same shared loss. In a round every client walks from the shared point towards <b>its own</b> best line. The average of the four ends is the new shared point. With one local step this is plain gradient descent. With many, it can settle in the wrong place: <b>client drift</b>.',
-        tex: ['A', 'B'].map(s => `\\text{${s}: } ${STEP[st.b[s].alg]}`), rows: [['A settles above the best loss by', small(bun.A.fixGap)], ['B settles above the best loss by', small(bun.B.fixGap)]], foot: 'Hover or click a client, a round, or a number of local steps.' };
+        tex: ['A', 'B'].map(s => `\\text{${s}: } ${STEP[st.b[s].alg]}`), rows: ['A', 'B'].map(s => [`${s} settles above the best loss by`, fresh() ? '–' : small(bun[s].fixGap)]), foot: 'Hover or click a client, a round, or a number of local steps.' };
       return { kicker: 'Part C · hide or check', title: 'Privacy and safety pull apart', color: C0('purple'),
         body: 'An update can give data away, so run A hides each one: every pair of clients shares a random number that one adds and the other subtracts. The server sees only noise, yet the sum is right (<b>secure aggregation</b>). Run B wants to catch cheaters, so it looks at every update and takes the median or a trimmed mean. That needs the very numbers run A hides.',
-        tex: '\\sum_u \\Bigl(x_u + \\sum_{v \\ne u} m_{uv}\\Bigr) = \\sum_u x_u, \\qquad m_{uv} = -m_{vu}', rows: [['distance A / B', `${F(cun.A.hist[rC].d, 3)} / ${F(cun.B.hist[rC].d, 3)}`], ['cheating clients', st.bad ? `${st.bad} of 6` : 'none']], foot: 'Hover or click a client, a mask, an update, or a round.' };
+        tex: '\\sum_u \\Bigl(x_u + \\sum_{v \\ne u} m_{uv}\\Bigr) = \\sum_u x_u, \\qquad m_{uv} = -m_{vu}', rows: [['distance A / B', wait() ? 'not run yet' : `${F(cun.A.hist[rC].d, 3)} / ${F(cun.B.hist[rC].d, 3)}`], ['cheating clients', st.bad ? `${st.bad} of 6` : 'none']], foot: 'Hover or click a client, a mask, an update, or a round.' };
     }
     function explain(s) { if (sdOn()) return sdExplain(s) || idle(); if (s.kind === 'box') return boxCard(s.id); if (solo()) { const q = scExplain(s); if (q) return q; } return ({ A: explainA, B: explainB, C: explainC }[st.part])(s) || idle(); }
     function explainA(s) {
@@ -648,7 +659,7 @@
       if (s.kind === 'pt') { const pr = ab => A.netProbs(run[ab].hist[rA].w, [s.x, s.y]), a = pr('A'), b = pr('B'), top = p => p.indexOf(Math.max(...p)) + 1; return { kicker: 'One place on the map', title: `At (${F(s.x, 2)}, ${F(s.y, 2)})`, color: C0(CLS[top(b) - 1]), body: `Run A says class ${top(a)}, run B says class ${top(b)}. The network turns the two coordinates into three scores, and softmax turns the scores into probabilities.`, tex: 'p = \\operatorname{softmax}\\bigl(V \\tanh(Wx + b) + d\\bigr)', rows: [0, 1, 2].map(c => [`class ${c + 1}: A / B`, `${pct(a[c], 1)} / ${pct(b[c], 1)}`]) }; }
       if (s.kind === 'cls') { const a = perClass(run.A.hist[rA]), b = perClass(run.B.hist[rA]), has = D.clients.filter(q => q.count[s.c] > 0).length, tot = D.clients.reduce((t, q) => t + q.count[s.c], 0); return { kicker: 'One class', title: `Class ${s.c + 1}: A ${pct(a[s.c], 1)}, B ${pct(b[s.c], 1)}`, color: C0(CLS[s.c]), body: `${has} of the 8 clients have points of this class, ${tot} of ${D.n} in all. A client without a class learns to stop predicting it. If such clients dominate a round, the shared model forgets the class too.`, rows: [['test points of this class', 200], ['right in A / B', `${Math.round(200 * a[s.c])} / ${Math.round(200 * b[s.c])}`]] }; }
       if (s.kind === 'rd') { const r = Math.min(s.r, rA), a = run.A.hist[r], b = run.B.hist[r], row = (n, f) => [n, `${f(a)} / ${f(b)}`], who = q => (q.S.length === 8 ? 'all' : q.S.map(k => k + 1).join(', ')); return { kicker: 'Both runs', title: r ? `After round ${r}` : 'Before the first round', color: C0('blue'), body: r ? 'A round is one trip of the weights to the clients and back.' : 'Both runs start from the same random network.', rows: [row('A / B: accuracy', q => F(q.acc, 3)), row('loss on all clients’ points', q => F(q.loss, 3))].concat(r ? [row('clients that took part', who), row('drift', q => F(q.drift, 2)), row('sent so far, kB', q => int(q.kb))] : []), foot: 'Drift: the average distance between the local models and the new shared model.' }; }
-      if (s.kind === 'kb') { const at = ab => { const H = run[ab].hist, per = H[1].kb, r = Math.min(RA, Math.floor(s.kb / per + 1e-6)); return [r, H[r], per]; }, a = at('A'), b = at('B'); return { kicker: 'The same traffic', title: `${int(s.kb)} kB sent`, color: C0('gold'), body: 'Phones upload slowly, so traffic often matters more than rounds. SCAFFOLD sends a second list of numbers, the corrections, in both directions.', tex: `\\text{kB per round} = \\text{lists}\\cdot m \\cdot ${A.P} \\cdot 4 / 1000`, rows: [['A / B: round reached', `${a[0]} / ${b[0]}`], ['accuracy there', `${F(a[1].acc, 3)} / ${F(b[1].acc, 3)}`], ['kB per round', `${F(a[2], 1)} / ${F(b[2], 1)}`]], foot: 'm: clients per round. Lists: 2 (weights down and up), 4 for SCAFFOLD. Each number takes 4 bytes.' }; }
+      if (s.kind === 'kb') { const at = ab => { const H = run[ab].hist, per = H[1].kb, r = Math.min(fresh() ? rA : RA, Math.floor(s.kb / per + 1e-6)); return [r, H[r], per]; }, a = at('A'), b = at('B'); return { kicker: 'The same traffic', title: `${int(s.kb)} kB sent`, color: C0('gold'), body: 'Phones upload slowly, so traffic often matters more than rounds. SCAFFOLD sends a second list of numbers, the corrections, in both directions.', tex: `\\text{kB per round} = \\text{lists}\\cdot m \\cdot ${A.P} \\cdot 4 / 1000`, rows: [['A / B: round reached', `${a[0]} / ${b[0]}`], ['accuracy there', `${F(a[1].acc, 3)} / ${F(b[1].acc, 3)}`], ['kB per round', `${F(a[2], 1)} / ${F(b[2], 1)}`]], foot: 'm: clients per round. Lists: 2 (weights down and up), 4 for SCAFFOLD. Each number takes 4 bytes.' }; }
       return null;
     }
     // what pushes the local step of client i at the shared point of round r in run s
@@ -921,16 +932,17 @@
     const offR = PG.onResize(L.stage, () => drawAll()), offT = PG.onTheme(() => drawAll());
 
     api.about(`<h2>How to use this lab</h2>
-<ul><li><b>Scenarios.</b> The bar at the top holds nine ready-made questions, each with three or four versions. Click a version to load its settings. All versions you have opened stay in the same pictures, each in its own color, and <i>Compare all</i> adds the rest. <i>Tutorial</i> opens the lesson about it. In Free play every setting is yours, and two runs, A and B, are compared.</li>
+<ul><li><b>Train.</b> Every part opens before the first round. Guess which run will end better, then press <i>Train</i>, or <i>Step</i> for one round. Other clients or another method start again at round 0. After a run has ended, a slider shows its new end at once.</li>
+<li><b>Scenarios.</b> The bar at the top holds nine ready-made questions, each with three or four versions. Click a version to load its settings, and press <i>Train</i>. All versions you have opened stay in the same pictures, each in its own color, and <i>Compare all</i> adds the rest. <i>Tutorial</i> opens the lesson about it. In Free play every setting is yours, and two runs, A and B, are compared.</li>
 <li><b>Part A, train together.</b> Eight clients hold points of three classes and train one small network. Choose how different the clients are (α), then a method, the local steps and the clients per round for runs A and B, and press <i>Train</i>. The maps show the shared models and each client’s local model.</li>
 <li><b>Part B, client drift.</b> Four clients fit one line. A line has two weights, so you can watch every local step in the plane, and read off where each method settles.</li>
 <li><b>Part C, hide or check.</b> Six clients send updates. Run A hides them with masks that cancel in the sum. Run B reads them all and takes a median or a trimmed mean, which keeps cheaters out.</li>
 <li><b>Showdown</b> (tab above the lab). Every method at once, on the same clients and from the same start: four methods in Part A, three in Part B, three server rules in Part C.</li></ul>
 <h2>Things to try</h2>
 <ul><li>Scenario “Which method helps?”: press <i>Compare all</i>, then <i>Traffic</i>. Is SCAFFOLD still ahead for the same number of kilobytes? Then press <i>New clients</i> and compare again.</li>
-<li>Scenario “Stop the drift”: choose <i>FedProx, μ = 3</i>, press <i>Reset</i> and then <i>Step</i> a few times. Count the rounds until it is as close as FedAvg.</li>
+<li>Scenario “Stop the drift”: train <i>FedAvg</i>, choose <i>FedProx, μ = 3</i> and press <i>Step</i> a few times: it starts again at round 1. Count the rounds until it is as close as FedAvg.</li>
 <li>Showdown, Part A: repeat with 10 draws of clients. SCAFFOLD averages 0.975 and is the best method on 9 of the 10; FedAvg averages 0.872. One draw is not enough to rank methods.</li>
-<li>Part A, as it opens: FedAvg ends at 0.905 and SCAFFOLD at 0.975, close to the 0.982 of pooled data. Clients that train alone get less than half of the new points right.</li>
+<li>Part A, with the settings it opens with: press <i>Train</i>. FedAvg ends at 0.905 and SCAFFOLD at 0.975, close to the 0.982 of pooled data. Clients that train alone get less than half of the new points right.</li>
 <li>Part A: set α to 100, so that all clients have the same mix. FedAvg now reaches 0.980.</li>
 <li>Part A: give run A 1 local step instead of 20. After 60 rounds it is only at 0.570: more local work saves rounds.</li>
 <li>Part A: press <i>Traffic</i>. SCAFFOLD sends twice as much in every round. Is it still ahead?</li>

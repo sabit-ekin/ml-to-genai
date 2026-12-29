@@ -7,7 +7,7 @@
    Part C, DP-SGD: logistic regression trained plain (A) and privately (B) on the same batches; per-example gradients, the
      ε of a Rényi accountant after each step, and a loss-threshold membership test on both models.
    Modes (link parameter mx): Classic; Inside the math (block diagram with Replay); Guess first.
-   Parts B and C open on a finished run, Part A after 100 releases (or fewer, when a run is set to stop earlier: k).
+   Every part opens before its run: no release, round 0, step 0. In Part A a run counts as seen after 100 releases (or fewer, when it stops earlier: k).
    Scenarios (sn, sv) are ready-made settings for Parts A and C, kept in privacy-algo.js. */
 (function () {
   'use strict';
@@ -72,6 +72,13 @@
     };
     { const s0 = A.scenario(Q.sn); if (s0 && s0.part === st.part) { st.scn = s0.key; st.sv = s0.variants.findIndex(v => v.key === Q.sv); } }
     let scBar = null, dead = false, playT = 0, replayT = 0;
+    // Classic opens before the run (instructor, Dec 2026): no results until Release, Train or Step. New data, another part or scenario
+    // and Reset go back to that. seen: a run has reached its end, and from then on a setting shows its finished run at once
+    let seen = !!api.finished;
+    const fresh = () => st.mx === 'classic' && !seen, wait = () => fresh() && !({ A: k, B: rd, C: t }[st.part]);
+    const startOver = () => { seen = !!api.finished; if (!seen) st.shown = {}; };
+    const ended = () => { if (fresh() && (st.part === 'A' ? k >= openA() : finished())) { seen = true; paintScen(); } };
+    const wipe = () => { seen = false; st.shown = {}; toStart(); paintScen(); };   // Reset
     let U = null, Z = null, RA = null, k = KOPEN;                       // Part A: uniforms, normal quantiles, releases, releases shown
     let S = null, FA = null, FB = null, rd = ROUNDS, planeC = null;     // Part B: setup, the two runs, round shown, cached loss grid
     let D = null, P = null, K = null, t = TC, evC = {}, luck = 0, luckN = 0;   // Part C: data, runs, accountant, step shown, cached results
@@ -90,32 +97,32 @@
     const gRunA = PG.ui.group(L.rail, 'Run · release again and again', { run: true });
     const capA = () => (st.mx === 'guess' ? 100 : st.kn), openA = () => Math.min(KOPEN, capA());
     const runA = PG.runner(gRunA, { playLabel: 'Release', speeds: [['Slow', 0.1], ['Normal', 1], ['Fast', 6]], speed: 1,
-      step: guard(() => { if (k >= capA()) k = 0; k++; return k < capA(); }), reset: () => { k = 0; }, toEnd: guard(() => { k = k < openA() ? openA() : capA(); }),
-      draw: () => { refreshA(); if (st.mx === 'guess' && k >= 100) reveal(); }, visible: vis });
+      step: guard(() => { if (k >= capA()) k = 0; k++; return k < capA(); }), reset: wipe, toEnd: guard(() => { k = k < openA() ? openA() : capA(); }),
+      draw: () => { ended(); refreshA(); if (st.mx === 'guess' && k >= 100) reveal(); }, visible: vis });
     const metA = PG.ui.metrics(gRunA, ['Releases k', 'Budget k·ε', 'Noise left A', 'Noise left B']);
     const gEps = PG.ui.group(L.rail, 'Privacy budget per release');
     const ctl = {};   // the controls a scenario sets, by link key
     ctl.e = sl(gEps, 'Epsilon ε', EPS, st.eps, v => { st.eps = v; changedA(); }, null, true);
     ctl.d = PG.ui.slider(gEps, { label: 'Delta δ (Gaussian only)', min: 2, max: 8, value: st.dA, fmt: dTxt, onInput: v => { st.dA = v; changedA(); } });
-    ctl.k = sl(gEps, 'Stop after releases', KS, st.kn, v => { st.kn = v; k = openA(); changedA(); }, int);
+    ctl.k = sl(gEps, 'Stop after releases', KS, st.kn, v => { st.kn = v; k = fresh() ? 0 : openA(); changedA(); }, int);
     const noteE = PG.ui.note(gEps, '', 'pv-n2');
     const gA = PG.ui.group(L.rail, 'Laplace noise', { ab: 'A', color: 'blue' }), noteA = PG.ui.note(gA, '', 'pv-n2');
     const gB = PG.ui.group(L.rail, 'Gaussian noise', { ab: 'B', color: 'purple' }), noteB = PG.ui.note(gB, '', 'pv-n2');
     const gWho = PG.ui.group(L.rail, 'The one person');
     const selWho = PG.ui.select(gWho, { label: 'Person in question', value: String(st.who), options: A.PEOPLE.map((p, i) => [String(i), `${p[0]} (${p[1] ? 'yes' : 'no'})`]), onChange: v => { st.who = +v; changedA(); } });
     const segReal = PG.ui.seg(gWho, { label: 'The real table', value: st.real ? 'in' : 'out', options: [['in', 'has them'], ['out', 'does not']], onChange: v => { st.real = v === 'in'; changedA(); } });
-    PG.ui.buttons(gWho, [{ label: 'New random numbers', title: 'Draw other noise; A and B always share the same random numbers', onClick: () => { st.sa = st.sa % 999 + 1; seedA(); changedA(); } }]);
+    PG.ui.buttons(gWho, [{ label: 'New random numbers', title: 'Draw other noise; A and B always share the same random numbers', onClick: () => { st.sa = st.sa % 999 + 1; seedA(); changedA(true); } }]);
     PG.ui.note(gWho, 'The attacker only sees releases from the real table.');
 
     /* Part B */
     const gRunB = PG.ui.group(L.rail, 'Run · train in rounds', { run: true });
     const runB = PG.runner(gRunB, { playLabel: 'Train', speeds: [['Slow', 0.03], ['Normal', 0.12], ['Fast', 0.5]], speed: 1,
-      step: guard(() => { if (rd >= ROUNDS) rd = 0; rd++; return rd < ROUNDS; }), reset: () => { rd = 0; }, toEnd: guard(() => { rd = ROUNDS; }),
-      draw: () => { refreshB(); if (st.mx === 'guess' && rd >= ROUNDS) reveal(); }, visible: vis });
+      step: guard(() => { if (rd >= ROUNDS) rd = 0; rd++; return rd < ROUNDS; }), reset: wipe, toEnd: guard(() => { rd = ROUNDS; }),
+      draw: () => { ended(); refreshB(); if (st.mx === 'guess' && rd >= ROUNDS) reveal(); }, visible: vis });
     const metB = PG.ui.metrics(gRunB, ['Accuracy A', 'Accuracy B', 'Pooled training']);
     const noteLeak = PG.ui.note(gRunB, 'This alone gives <b>no differential privacy</b>; updates can leak records.', 'pv-warn');
     const gH = PG.ui.group(L.rail, 'Clients');
-    PG.ui.slider(gH, { label: 'How different (non-IID) h', min: 0, max: 1, step: 0.1, value: st.h, fmt: v => v.toFixed(1), onChange: v => { st.h = v; changedB(); } });
+    PG.ui.slider(gH, { label: 'How different (non-IID) h', min: 0, max: 1, step: 0.1, value: st.h, fmt: v => v.toFixed(1), onChange: v => { st.h = v; changedB(true); } });
     PG.ui.note(gH, 'IID: independent, identically distributed. At h = 1 each has about 95% one class.', 'pv-n2');
     const fedGrp = (ab, color, ek, wk) => {
       const g = PG.ui.group(L.rail, 'Run ' + ab, { ab, color });
@@ -130,8 +137,8 @@
     /* Part C */
     const gRunC = PG.ui.group(L.rail, 'Run · train both models', { run: true });
     const runC = PG.runner(gRunC, { playLabel: 'Train', speeds: [['Slow', 0.06], ['Normal', 0.5], ['Fast', 2]], speed: 1,
-      step: guard(() => { if (t >= TC) t = 0; t++; return t < TC; }), reset: () => { t = 0; }, toEnd: guard(() => { t = TC; }),
-      draw: () => { refreshC(); if (st.mx === 'guess' && t >= TC) reveal(); }, visible: vis });
+      step: guard(() => { if (t >= TC) t = 0; t++; return t < TC; }), reset: wipe, toEnd: guard(() => { t = TC; }),
+      draw: () => { ended(); refreshC(); if (st.mx === 'guess' && t >= TC) reveal(); }, visible: vis });
     const metC = PG.ui.metrics(gRunC, ['ε spent (B)', 'Attack edge A', 'Attack edge B', 'By luck']);
     const gCA = PG.ui.group(L.rail, 'Plain training', { ab: 'A', color: 'blue' }), noteCA = PG.ui.note(gCA, '', 'pv-n2');
     const gCB = PG.ui.group(L.rail, 'Private training', { ab: 'B', color: 'purple' });
@@ -139,10 +146,10 @@
     ctl.C = sl(gCB, 'Clipping length C', CS, st.C, v => { st.C = v; changedC(); });
     const noteCB = PG.ui.note(gCB, '', 'pv-n2');
     const gCS = PG.ui.group(L.rail, 'Data and accounting');
-    ctl.n = sl(gCS, 'Made-up people in training n', NS, st.n, v => { st.n = v; dataC(); changedC(); });
+    ctl.n = sl(gCS, 'Made-up people in training n', NS, st.n, v => { st.n = v; dataC(); changedC(true); });
     ctl.q = sl(gCS, 'Sampling rate q', QS, st.q, v => { st.q = v; changedC(); });
     ctl.dc = PG.ui.slider(gCS, { label: 'Delta δ', min: 3, max: 8, value: st.dC, fmt: dTxt, onChange: v => { st.dC = v; changedC(); } });
-    PG.ui.buttons(gCS, [{ label: 'New people', title: 'Draw other made-up people and train both models again', onClick: () => { st.sc = st.sc % 999 + 1; dataC(); changedC(); } }]);
+    PG.ui.buttons(gCS, [{ label: 'New people', title: 'Draw other made-up people and train both models again', onClick: () => { st.sc = st.sc % 999 + 1; dataC(); changedC(true); } }]);
     PG.ui.note(gCS, 'ε is an upper bound for one run. Tuning on private data costs budget too.', 'pv-n2');
 
     const groups = { A: [gRunA, gEps, gA, gB, gWho], B: [gRunB, gH, gBA, gBB, gSh], C: [gRunC, gCA, gCB, gCS] };
@@ -171,9 +178,11 @@
     const epsC = i => K.at(i);
 
     /* ---------- refresh ---------- */
-    function changedA() { runA.stop(); buildA(); guessReset(); selWho.set(String(st.who), true); segReal.set(st.real ? 'in' : 'out', true); save(); refreshA(); }
-    function changedB() { runB.stop(); buildB(); guessReset(); save(); refreshB(); }
-    function changedC() { runC.stop(); buildC(); guessReset(); save(); refreshC(); }
+    // neu: new data. Before the end of the first run, a setting starts the training over too; releases are single answers and stay
+    const back = neu => { if (neu) startOver(); if (fresh() && (neu || st.part !== 'A')) toStart(); };
+    function changedA(neu) { runA.stop(); back(neu); buildA(); guessReset(); selWho.set(String(st.who), true); segReal.set(st.real ? 'in' : 'out', true); save(); refreshA(); }
+    function changedB(neu) { runB.stop(); back(neu); buildB(); guessReset(); save(); refreshB(); }
+    function changedC(neu) { runC.stop(); back(neu); buildC(); guessReset(); save(); refreshC(); }
     const paintAll = p => { if (st.part !== p) return false; drawAll(); insp.refresh(); if (st.mx === 'pipe') paintDiag(); return true; };
     function refreshA() {
       if (st.part !== 'A' || !RA) return;
@@ -188,7 +197,7 @@
     function refreshB() {
       if (st.part !== 'B' || !FA) return;
       const a = FA.hist[rd], b = FB.hist[rd];
-      metB.set(F(a.acc, 3), F(b.acc, 3), F(S.cenAcc, 3));
+      if (wait()) metB.set('–', '–', '–'); else metB.set(F(a.acc, 3), F(b.acc, 3), F(S.cenAcc, 3));
       runB.info(rd ? `Round ${rd} of ${ROUNDS}` : 'Round 0: all weights are 0.');
       const line = (q, e) => (rd ? `Loss above pooled training ${gapT(q)}, client drift ${F(q.drift, 2)}.` : `${e} step${e === 1 ? '' : 's'} on each client, then one average.`);
       noteBA.textContent = line(a, st.ea); noteBB.textContent = line(b, st.eb);
@@ -197,10 +206,10 @@
     function refreshC() {
       if (st.part !== 'C' || !P) return;
       const e = evalC(t), ep = epsC(t);
-      metC.set(eTxt(ep.eps), F(e.A.R.adv, 2), F(e.B.R.adv, 2), F(luck, 2));
+      if (wait()) metC.set('–', '–', '–', '–'); else metC.set(eTxt(ep.eps), F(e.A.R.adv, 2), F(e.B.R.adv, 2), F(luck, 2));
       runC.info(t ? `Step ${t} of ${TC}` : 'Step 0: both models start at 0.');
       const right = q => `Right on ${pct(q.E.mem.acc)} of its training people, ${pct(q.E.non.acc)} of new ones.`;
-      noteCA.textContent = right(e.A); noteCB.textContent = right(e.B) + (st.sg ? '' : ' No noise: ε = ∞.');
+      noteCA.textContent = right(e.A); noteCB.textContent = right(e.B) + (st.sg ? '' : ' No noise: ε = ∞.'); noteCA.style.visibility = noteCB.style.visibility = wait() ? 'hidden' : '';   // written, not shown: the rail keeps its height
       paintAll('C');
     }
     const refresh = () => ({ A: refreshA, B: refreshB, C: refreshC }[st.part])();
@@ -214,10 +223,10 @@
     function syncPart() { segPart.set(st.part, true); Object.keys(groups).forEach(p => groups[p].forEach(g => (g.hidden = p !== st.part))); partNote.textContent = NOTES[st.part]; }
     function stopReplay() { clearInterval(replayT); replayT = 0; }
     function stopAll() { runA.stop(); runB.stop(); runC.stop(); clearTimeout(playT); stopReplay(); }
-    function setPart(v) { if (v === st.part) return; stopAll(); st.part = v; enter(); }
+    function setPart(v) { if (v === st.part) return; stopAll(); startOver(); st.part = v; enter(); }
     function setMix(v) { stopAll(); st.mx = v; modeBar.set(v); grow.stick(v === 'classic'); enter(); }
     function enter() {
-      st.rev = -1; st.guess = null; ensure(); if (st.mx === 'guess') toStart(); else toOpen();
+      st.rev = -1; st.guess = null; ensure(); if (fresh()) st.shown = {}; if (st.mx === 'guess' || fresh()) toStart(); else toOpen();
       syncPart(); buildStage(); insp.pin(null); save(); refresh(); paintDiag();
     }
 
@@ -238,7 +247,7 @@
     }
     const meter = (v, max, tick, color, txt, cls) => `<span class="pv-me ${cls || ''}" style="--k:${C0(color)}"><i><s style="width:${Math.min(100, 100 * v / max)}%"></s><u style="left:${Math.min(99, 100 * tick / max)}%"></u></i><b>${txt}</b></span>`;
     function boardRow(s, v, i) {
-      const on = st.shown[s.key + i], wt = '<span class="wt">Click to see this version.</span>'; let h = wt + (s.part === 'A' ? '<span></span>' : '<span></span><span></span>');
+      const on = st.shown[s.key + i], wt = `<span class="wt">${i === st.sv ? `Not run yet: press ${s.part === 'A' ? 'Release' : 'Train'}.` : 'Click to see this version.'}</span>`; let h = wt + (s.part === 'A' ? '<span></span>' : '<span></span><span></span>');
       if (on) {
         const r = resOf(s, i);
         if (r.part === 'A') h = `${bells(r)}<span class="re"><b>noise ±${F(r.mech === 'gauss' ? r.sd : r.left, 2)}${r.k > 1 && r.mech === 'lap' ? ' in the average' : ''}</b><small>${r.mech === 'gauss' ? `Laplace: ±${F(Math.SQRT2 / r.eps, 2)}` : `attacker ${sure(r.sure)} sure${r.limit > 0.999 ? '' : `, limit ${sure(r.limit)}`}`}</small></span>`;
@@ -257,22 +266,22 @@
       const h = `<div class="pv-hd">${hd}</div>` + s.variants.map((v, i) => boardRow(s, v, i)).join(''); if (board.dataset.h !== h) { board.innerHTML = h; board.dataset.h = h; }
     }
     board.addEventListener('click', e => { const b = e.target.closest('[data-sv]'); if (b) applyScen(st.scn, +b.dataset.sv); });
-    function paintScen() { const s = curS(); if (s && st.sv >= 0 && st.mx !== 'guess') st.shown[s.key + st.sv] = 1; if (scBar) { scBar.paint(); if (s) scBar.results(i => resText(s, i)); } paintBoard(); }
+    function paintScen() { const s = curS(); if (s && st.sv >= 0 && st.mx !== 'guess' && !fresh()) st.shown[s.key + st.sv] = 1; if (scBar) { scBar.paint(); if (s) scBar.results(i => resText(s, i)); } paintBoard(); }
     function applyScen(key, i) {
       const s = A.scenario(key); if (!s) return; const o = A.scenarioSet(s, i);
-      stopAll(); Object.keys(SK).forEach(q => { if (o[q] != null) { st[SK[q]] = o[q]; if (ctl[q]) ctl[q].set(o[q], true); } }); if (s.part === 'A') st.real = true;
+      stopAll(); if (st.scn !== key) startOver(); Object.keys(SK).forEach(q => { if (o[q] != null) { st[SK[q]] = o[q]; if (ctl[q]) ctl[q].set(o[q], true); } }); if (s.part === 'A') st.real = true;
       st.scn = key; st.sv = i; const same = st.part === s.part && cv.length; st.part = s.part;
       if (s.part === 'A') { if (!U) seedA(); buildA(); selWho.set(String(st.who), true); segReal.set('in', true); } else { if (!D || D.n !== st.n) dataC(); buildC(); }
-      if (same && st.mx !== 'guess') { toOpen(); st.rev = -1; if (segMv) segMv.set(st.mv, true); insp.pin(null); save(); refresh(); paintDiag(); } else enter();
+      if (same && st.mx !== 'guess') { if (fresh()) toStart(); else toOpen(); st.rev = -1; if (segMv) segMv.set(st.mv, true); insp.pin(null); save(); refresh(); paintDiag(); } else enter();
     }
-    function leaveScen() { st.scn = null; st.sv = -1; save(); drawAll(); }
+    function leaveScen() { stopAll(); st.scn = null; st.sv = -1; startOver(); if (fresh()) toStart(); save(); refresh(); }
     // which version do the settings match? Another part ends the scenario
     function matchScen() {
       const s = curS(); if (!s) return;
       const m = PG.matchScenario(s, params(), { set: A.scenarioSet, keys: A.scenarioKeys(s), data: ['p'], cur: st.sv });
       if (m == null) { st.scn = null; st.sv = -1; } else st.sv = m;
     }
-    function compareAll() { const s = curS(); if (!s) return; if (st.mx === 'guess') setMix('classic'); s.variants.forEach((_, i) => { st.shown[s.key + i] = 1; }); if (st.sv < 0) applyScen(st.scn, 0); else paintScen(); }
+    function compareAll() { const s = curS(); if (!s) return; if (st.mx === 'guess') setMix('classic'); const first = fresh(); seen = true; s.variants.forEach((_, i) => { st.shown[s.key + i] = 1; }); if (st.sv < 0 || first) applyScen(st.scn, Math.max(0, st.sv)); else paintScen(); }
 
     /* ---------- stage ---------- */
     let segMv = null;
@@ -316,6 +325,7 @@
     const star = (ctx, x, y, r, fill, stroke) => { ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.45 : r; ctx[i ? 'lineTo' : 'moveTo'](x + q * Math.cos(a), y + q * Math.sin(a)); } ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); ctx.strokeStyle = stroke; ctx.lineWidth = 1.2; ctx.stroke(); };
     const start = j => { const c = cv[j], f = c.fit(); f.ctx.clearRect(0, 0, f.w, f.h); return { c, ctx: f.ctx, w: f.w, h: f.h, C: PG.col() }; };
     const D11 = [7, 4];
+    const tag = (g, x, y) => { if (wait()) PG.waitTag(g.ctx, st.part === 'A' ? ['Nothing released yet: press Release', 'Press Release'] : ['Not trained yet: press Train', 'Press Train'], x, y, g.C); };
 
     /* ---------- Part A pictures ---------- */
     function drawTable() {
@@ -357,7 +367,7 @@
       const N = Math.max(80, Math.round((b.r - b.l) / 2)), cur = cnt0 => { const p = []; for (let i = 0; i <= N; i++) { const x = RA.x0 + (RA.x1 - RA.x0) * i / N; p.push([X(x), Y(A.density(o.mech, o.s, x, cnt0))]); } if (o.mech === 'lap') { p.push([X(cnt0), Y(peak)]); p.sort((m, n) => m[0] - n[0]); } return p; };
       line(ctx, cur(cc.without), C.orange, 2, [6, 3]); line(ctx, cur(cc.with), C.teal, 2);
       ctx.restore(); axes(ctx, C, b);
-      if (!k) PG.text(ctx, 'curves: what to expect', b.r, b.t + 4, { C, size: 11, align: 'right', color: C.ink2 });
+      if (!k) PG.text(ctx, 'curves: what to expect', b.r, b.t + 4, { C, size: 11, align: 'right', color: C.ink2 }); tag({ ctx, C }, (b.l + b.r) / 2, b.b - 18);
       // the ratio strip: log(density with / density without), with the bound ±ε
       const lim = 1.75 * st.eps, V = v => (q.t + q.b) / 2 - (q.b - q.t) / 2 * Math.max(-1, Math.min(1, v / lim)), e = Math.exp(st.eps), es = e < 1000 ? F(e, e < 10 ? 2 : 0) : 'e^ε';
       ctx.fillStyle = PG.rgba(C.good, 0.1); ctx.fillRect(b.l, V(st.eps), b.r - b.l, V(-st.eps) - V(st.eps));
@@ -434,7 +444,7 @@
       let lx = 9; [['A', C.blue], ['B', C.purple]].forEach(([s, col]) => { PG.abBadge(ctx, s, lx, 32, col, '', { C, r: 7.5 }); lx += 19; }); PG.text(ctx, 'path', lx, 32, { C, size: 11, color: C.ink2 }); lx += 36; star(ctx, lx, 32, 6.5, C.gold, C.ink); PG.text(ctx, 'pooled', lx + 10, 32, { C, size: 11, color: C.ink2 }); lx += 60;
       PG.text(ctx, w > 290 ? `1–4 clients of run ${st.sh}` : `1–4: ${st.sh}`, lx, 32, { C, size: 11, color: C.ink2 });
       PG.text(ctx, w > 300 ? 'weight w₁ →   lines: equal pooled loss, bias fixed' : 'weight w₁ →', 9, h - 9, { C, size: 11, color: C.ink2 }); PG.text(ctx, 'w₂ ↑', w - 8, h - 9, { C, size: 11, align: 'right', color: C.ink2 });
-      c.map = { hit };
+      c.map = { hit }; tag({ ctx, C }, w / 2, h - 38);
       c.el.setAttribute('aria-label', `Weight plane at round ${rd}: run A at ${FA.hist[rd].w.slice(0, 2).map(q => F(q, 2)).join(', ')}, run B at ${FB.hist[rd].w.slice(0, 2).map(q => F(q, 2)).join(', ')}, pooled training at ${S.cen.slice(0, 2).map(q => F(q, 2)).join(', ')}. Arrow keys step through the rounds shown.`);
     }
     function drawMap() {
@@ -445,7 +455,7 @@
       ctx.save(); ctx.beginPath(); ctx.rect(4, 42, w - 8, h - 46); ctx.clip();
       const bound = (wv, col, lw, dash) => { const P2 = []; for (const x of [-9, 9]) if (Math.abs(wv[1]) > 1e-9) P2.push([x, -(wv[0] * x + wv[2]) / wv[1]]); if (P2.length === 2) line(ctx, P2.map(([x, y]) => [v0.X(x) + 6, v0.Y(y) + 42]), col, lw, dash); };
       const Hs = FR(st.sh).hist[rd]; if (Hs.ws) Hs.ws.forEach((q, i) => bound(q, PG.rgba(C[CLC[i]], 0.75), 1.3, []));
-      bound(S.cen, C.gold, 4, [2, 5]); if (rd) { bound(FA.hist[rd].w, C.blue, 2.6, []); bound(FB.hist[rd].w, C.purple, 2.6, D11); }
+      if (!wait()) bound(S.cen, C.gold, 4, [2, 5]); if (rd) { bound(FA.hist[rd].w, C.blue, 2.6, []); bound(FB.hist[rd].w, C.purple, 2.6, D11); }
       ctx.restore();
       if (sel && sel.kind === 'rec') { const q = hit[sel.g]; if (q) mark(ctx, q[0], q[1], 6.5, sel.i, C[CLC[sel.i]], C.ink, 2.2); }
       c.map = { hit, near: 9 };
@@ -478,7 +488,8 @@
       const hi = gap ? Math.max(0.01, Math.min(0.12, Math.max(...all))) * 1.08 : 0.9, lo = gap ? 0 : Math.min(0.7, ...all.map(v => v - 0.02)), sp = niceStep((hi - lo) / 4), ticks = []; for (let v = Math.ceil(lo / sp - 1e-9) * sp; v <= hi + 1e-9; v += sp) ticks.push(v);
       const g = xySeries(3, { xmax: ROUNDS, y0: lo, y1: hi, ticks, fmt: v => F(Math.abs(v) < 1e-12 ? 0 : v, sp < 0.01 ? 3 : 2), xname: 'rounds', title: gap ? 'Loss above pooled' : 'Test accuracy', kind: 'rd' }), { ctx, C, X, Y, b } = g;
       PG.abBadge(ctx, 'A', 9, 33, C.blue, `${st.ea} step${st.ea > 1 ? 's' : ''}`, { C, r: 7.5, size: 11 }); PG.abBadge(ctx, 'B', 86, 33, C.purple, `${st.eb} step${st.eb > 1 ? 's' : ''}`, { C, r: 7.5, size: 11 }); if (!gap && g.w > 260) { line(ctx, [[176, 33], [196, 33]], C.gold, 3, [2, 4]); PG.text(ctx, 'pooled', 201, 33, { C, size: 11, color: C.ink2 }); }
-      if (!gap) line(ctx, [[b.l, Y(S.cenAcc)], [b.r, Y(S.cenAcc)]], C.gold, 3, [2, 5]);
+      if (!gap && !wait()) line(ctx, [[b.l, Y(S.cenAcc)], [b.r, Y(S.cenAcc)]], C.gold, 3, [2, 5]);
+      tag(g, (b.l + b.r) / 2, (b.t + b.b) / 2);
       const from = gap ? 1 : 1; [[FB, C.purple, D11, 1], [FA, C.blue, [], 0]].forEach(([R, col, dash, sh]) => { const p = R.hist.slice(from, rd + 1).map((q, i) => [X(i + from), Y(val(q))]); if (!p.length) return; line(ctx, p, col, 2.4, dash); mark(ctx, p[p.length - 1][0], p[p.length - 1][1], 4.6, sh, col, C.surface, 1.4); });
       const s = insp.active(); if (s && s.kind === 'rd') line(ctx, [[X(s.r), b.t], [X(s.r), b.b]], C.ink, 1.2, [3, 3]);
       g.c.el.setAttribute('aria-label', `${gap ? 'Training loss above pooled training' : 'Test accuracy'} over ${ROUNDS} rounds. At round ${rd}: A ${F(val(FA.hist[rd]), 3)}, B ${F(val(FB.hist[rd]), 3)}. Arrow keys move along the rounds.`);
@@ -488,7 +499,7 @@
     let gradC = null;
     const gradsNow = () => { const i = Math.max(0, t - 1); if (!gradC || gradC.P !== P || gradC.i !== i) gradC = { P, i, G: A.gradsAt(D, P.B, i), z: P.B.noise[i] }; return gradC; };
     function drawGrads() {
-      const { c, ctx, w, h, C } = start(0), q = gradsNow(), sel = insp.active(), bw = Math.min(98, w * 0.3), pw = w - bw - 6, hit = [];
+      const { c, ctx, w, h, C } = start(0), q = wait() ? { i: 0, G: [], z: { sum: 0, len: 0 } } : gradsNow(), sel = insp.active(), bw = Math.min(98, w * 0.3), pw = w - bw - 6, hit = [];
       const R = Math.max(1.32, 1.1 * st.C), s = Math.min(pw / (2 * R * 0.94), (h - 58) / (2 * R * 0.92)), ox = pw * 0.44, oy = 48 + (h - 56) / 2, X = x => ox + x * s, Y = y => oy - y * s;
       PG.text(ctx, w > 300 ? `Step ${q.i + 1} of run B: one arrow per person` : `Run B, step ${q.i + 1}`, 9, 14, { C, size: 12, bold: true });
       let lx = 9; [[C.teal, 'kept', []], [C.orange, 'cut to C', []]].forEach(([col, n]) => { line(ctx, [[lx, 32], [lx + 16, 32]], col, 2.4); PG.text(ctx, n, lx + 20, 32, { C, size: 11, color: C.ink2 }); lx += 32 + tw(ctx, C, n, 11); }); if (w > 300) { line(ctx, [[lx, 32], [lx + 16, 32]], C.slate, 1.4, [2, 3]); PG.text(ctx, 'before', lx + 20, 32, { C, size: 11, color: C.ink2 }); }
@@ -497,22 +508,22 @@
       q.G.forEach(g => { if (g.k < 1) line(ctx, [[X(g.p[0] * g.k), Y(g.p[1] * g.k)], [X(g.p[0]), Y(g.p[1])]], PG.rgba(C.slate, 0.75), 1.2, [2, 3]); });
       const nA = Math.max(0.25, Math.min(1, 26 / Math.max(1, q.G.length)));
       q.G.forEach((g, i) => { const on = sel && sel.kind === 'gr' && sel.i === g.i, col = g.k < 1 ? C.orange : C.teal; PG.arrow(ctx, X(0), Y(0), X(g.p[0] * g.k), Y(g.p[1] * g.k), { color: on ? C.ink : PG.rgba(col, nA), lw: on ? 3 : 1.7, head: 6 }); hit.push([X(g.p[0] * g.k), Y(g.p[1] * g.k), { kind: 'gr', id: 'gr' + g.i, i: g.i }]); });
-      if (!q.G.length) PG.text(ctx, 'empty batch: only noise', X(0), Y(0) - 12, { C, size: 11, align: 'center', halo: true });
+      if (wait()) tag({ ctx, C }, pw / 2, Y(0)); else if (!q.G.length) PG.text(ctx, 'empty batch: only noise', X(0), Y(0) - 12, { C, size: 11, align: 'center', halo: true });
       ctx.restore(); PG.text(ctx, `circle: C = ${st.C}`, 9, h - 11, { C, size: 11, color: C.ink2, halo: true });
       // bars: length of the clipped sum against the length of the noise vector
       const bx = w - bw, mxv = Math.max(q.z.sum, q.z.len, 1e-9), by = h - 34, bt = 66; line(ctx, [[bx - 4, 44], [bx - 4, h - 6]], C.line, 1); PG.text(ctx, 'lengths', bx + 8, 48, { C, size: 11, color: C.ink2 });
-      [['sum', q.z.sum, C.teal, false], ['noise', q.z.len, C.rose, true]].forEach(([n, v, col, ht], i) => { const x = bx + 8 + i * (bw / 2 - 2), ww = bw / 2 - 16, hh = (by - bt) * v / mxv; ctx.fillStyle = PG.rgba(col, ht ? 0.15 : 0.55); ctx.fillRect(x, by - hh, ww, hh); if (ht) hatch(ctx, x, by - hh, ww, hh, col); ctx.strokeStyle = col; ctx.lineWidth = 1.3; ctx.strokeRect(x, by - hh, ww, hh); PG.text(ctx, F(v, 1), x + ww / 2, by - hh - 8, { C, size: 11.5, bold: true, align: 'center' }); PG.text(ctx, n, x + ww / 2, by + 11, { C, size: 11, align: 'center', color: C.ink2 }); });
-      c.map = { hit, near: 12, bars: bx - 4 };
-      c.el.setAttribute('aria-label', `Gradients of step ${q.i + 1} of the private run: ${q.G.length} people in the batch, ${q.G.filter(g => g.k < 1).length} cut to length ${st.C}. The clipped sum has length ${F(q.z.sum, 1)}, the noise ${F(q.z.len, 1)}. Arrow keys go through the people.`);
+      if (!wait()) [['sum', q.z.sum, C.teal, false], ['noise', q.z.len, C.rose, true]].forEach(([n, v, col, ht], i) => { const x = bx + 8 + i * (bw / 2 - 2), ww = bw / 2 - 16, hh = (by - bt) * v / mxv; ctx.fillStyle = PG.rgba(col, ht ? 0.15 : 0.55); ctx.fillRect(x, by - hh, ww, hh); if (ht) hatch(ctx, x, by - hh, ww, hh, col); ctx.strokeStyle = col; ctx.lineWidth = 1.3; ctx.strokeRect(x, by - hh, ww, hh); PG.text(ctx, F(v, 1), x + ww / 2, by - hh - 8, { C, size: 11.5, bold: true, align: 'center' }); PG.text(ctx, n, x + ww / 2, by + 11, { C, size: 11, align: 'center', color: C.ink2 }); });
+      c.map = { hit, near: 12, bars: wait() ? 0 : bx - 4 };
+      c.el.setAttribute('aria-label', wait() ? 'Gradients of the private run: not trained yet.' : `Gradients of step ${q.i + 1} of the private run: ${q.G.length} people in the batch, ${q.G.filter(g => g.k < 1).length} cut to length ${st.C}. The clipped sum has length ${F(q.z.sum, 1)}, the noise ${F(q.z.len, 1)}. Arrow keys go through the people.`);
     }
     function drawAttack() { if (st.mv === 'loss') drawLosses(); else drawROC(); }
     function drawROC() {
       const { c, ctx, w, h, C } = start(1), e = evalC(t), b = { l: 38, r: w - 12, t: 50, b: h - 26 }, X = v => b.l + (b.r - b.l) * v, Y = v => b.b - (b.b - b.t) * v, sel = insp.active();
       PG.text(ctx, w > 330 ? 'Who was in the training data?' : 'Who was in?', 9, 14, { C, size: 12, bold: true });
-      PG.abBadge(ctx, 'A', 9, 35, C.blue, `edge ${F(e.A.R.adv, 2)}`, { C, r: 7.5, size: 11.5 }); PG.abBadge(ctx, 'B', 104, 35, C.purple, `edge ${F(e.B.R.adv, 2)}`, { C, r: 7.5, size: 11.5 }); if (w > 290) PG.text(ctx, `luck ${F(luck, 2)}`, 204, 35, { C, size: 11.5, color: C.ink2 });
+      PG.abBadge(ctx, 'A', 9, 35, C.blue, `edge ${wait() ? '–' : F(e.A.R.adv, 2)}`, { C, r: 7.5, size: 11.5 }); PG.abBadge(ctx, 'B', 104, 35, C.purple, `edge ${wait() ? '–' : F(e.B.R.adv, 2)}`, { C, r: 7.5, size: 11.5 }); if (w > 290) PG.text(ctx, `luck ${wait() ? '–' : F(luck, 2)}`, 204, 35, { C, size: 11.5, color: C.ink2 });
       [0, 0.5, 1].forEach(v => { line(ctx, [[X(v), b.t], [X(v), b.b]], PG.rgba(C.line, 0.7), 1); line(ctx, [[b.l, Y(v)], [b.r, Y(v)]], PG.rgba(C.line, 0.7), 1); PG.text(ctx, pct(v), b.l - 5, Y(v), { C, size: 11, align: 'right', color: C.ink2 }); PG.text(ctx, pct(v), Math.min(X(v), b.r - 12), b.b + 11, { C, size: 11, align: 'center', color: C.ink2 }); });
-      line(ctx, [[X(0), Y(0)], [X(1), Y(1)]], C.ink2, 1.2, [4, 4]);
-      [['B', C.purple, D11, 1], ['A', C.blue, [], 0]].forEach(([s, col, dash, sh]) => { const R = e[s].R, p = []; R.pts.forEach((q, i) => { if (i) p.push([X(q.fpr), Y(R.pts[i - 1].tpr)]); p.push([X(q.fpr), Y(q.tpr)]); }); if (R.pts.length === 2) p.splice(0, 9, [X(0), Y(0)], [X(1), Y(1)]); line(ctx, p, col, 2.2, dash); if (R.adv > 0) { line(ctx, [[X(R.best.fpr), Y(R.best.fpr)], [X(R.best.fpr), Y(R.best.tpr)]], col, 4); mark(ctx, X(R.best.fpr), Y(R.best.tpr), 5, sh, col, C.ink, 1.4); } });
+      line(ctx, [[X(0), Y(0)], [X(1), Y(1)]], C.ink2, 1.2, [4, 4]); tag({ ctx, C }, X(0.5), Y(0.5));
+      if (!wait()) [['B', C.purple, D11, 1], ['A', C.blue, [], 0]].forEach(([s, col, dash, sh]) => { const R = e[s].R, p = []; R.pts.forEach((q, i) => { if (i) p.push([X(q.fpr), Y(R.pts[i - 1].tpr)]); p.push([X(q.fpr), Y(q.tpr)]); }); if (R.pts.length === 2) p.splice(0, 9, [X(0), Y(0)], [X(1), Y(1)]); line(ctx, p, col, 2.2, dash); if (R.adv > 0) { line(ctx, [[X(R.best.fpr), Y(R.best.fpr)], [X(R.best.fpr), Y(R.best.tpr)]], col, 4); mark(ctx, X(R.best.fpr), Y(R.best.tpr), 5, sh, col, C.ink, 1.4); } });
       if (sel && sel.kind === 'roc') { const q = rocPt(sel); if (q) mark(ctx, X(q.fpr), Y(q.tpr), 6, 3, C.gold, C.ink, 1.8); }
       PG.text(ctx, 'members found', b.l + 6, b.t + 8, { C, size: 11, color: C.ink2, halo: true }); PG.text(ctx, 'new people wrongly accused', X(0.97), b.b - 9, { C, size: 11, align: 'right', color: C.ink2, halo: true });
       c.map = { roc: true, b, X, Y };
@@ -524,8 +535,8 @@
     function drawLosses() {
       const { c, ctx, w, h, C } = start(1), sel = insp.active(), rects = [];
       PG.text(ctx, 'Loss of each person', 9, 14, { C, size: 12, bold: true }); PG.marker(ctx, 14, 33, 4.5, 0, C.teal); PG.text(ctx, 'members', 23, 33, { C, size: 11, color: C.ink2 }); PG.marker(ctx, 90, 33, 4, 1, C.surface, C.orange, 1.8); PG.text(ctx, 'new people', 99, 33, { C, size: 11, color: C.ink2 });
-      const hh = (h - 48 - 22) / 2;
-      ['A', 'B'].forEach((s, r) => {
+      const hh = (h - 48 - 22) / 2; tag({ ctx, C }, w / 2, h / 2);
+      if (!wait()) ['A', 'B'].forEach((s, r) => {
         const H = lossBins(s), b = { l: 34, r: w - 10, t: 48 + r * hh + 6, b: 48 + (r + 1) * hh - 4 }, m = Math.max(...H.mem, ...H.non) * 1.2, bw = (b.r - b.l) / LB, Y = v => b.b - (b.b - b.t) * v / m, tau = evalC(t)[s].R.best.tau;
         PG.abBadge(ctx, s, 8, b.t + 10, s === 'A' ? C.blue : C.purple, '', { C, r: 8 });
         H.mem.forEach((v, i) => { const x = b.l + i * bw, on = sel && sel.kind === 'lb' && sel.s === s && sel.n === i; if (on) { ctx.fillStyle = PG.rgba(C.ink, 0.1); ctx.fillRect(x, b.t, bw, b.b - b.t); } ctx.fillStyle = PG.rgba(C.teal, 0.4); ctx.fillRect(x, Y(v), bw - 0.6, b.b - Y(v)); ctx.strokeStyle = C.teal; ctx.lineWidth = 1; if (v) ctx.strokeRect(x, Y(v), bw - 0.6, b.b - Y(v)); hatch(ctx, x, Y(H.non[i]), bw - 0.6, b.b - Y(H.non[i]), PG.rgba(C.orange, 0.65)); if (H.non[i]) line(ctx, [[x, Y(H.non[i])], [x + bw, Y(H.non[i])]], C.orange, 1.8); rects.push([x, b.t, bw, b.b - b.t, { kind: 'lb', id: 'lb' + s + i, s, n: i }]); });
@@ -539,7 +550,7 @@
       const g = xySeries(2, { xmax: TC, y0: 0.4, y1: 1.02, ticks: [0.4, 0.6, 0.8, 1], fmt: v => pct(v), xname: 'steps', title: 'Share classified correctly', kind: 'st' }), { ctx, C, X, Y, b, w } = g, s = evalSteps();
       PG.text(ctx, w > 300 ? 'thick: new people · thin: training people' : 'thick: new people', 9, 33, { C, size: 11, color: C.ink2 }); line(ctx, [[b.l, Y(0.5)], [b.r, Y(0.5)]], C.ink2, 1, [2, 4]); PG.text(ctx, 'coin flip', b.r - 2, Y(0.5) + 8, { C, size: 11, align: 'right', color: C.ink2 });
       [['B', C.purple, D11, 1], ['A', C.blue, [], 0]].forEach(([k2, col, dash, sh]) => { ['mem', 'non'].forEach(m => { const p = s.map(i => [X(i), Y(evalC(i)[k2].E[m].acc)]); line(ctx, p, col, m === 'non' ? 3 : 1.6, dash); const q = p[p.length - 1]; mark(ctx, q[0], q[1], m === 'non' ? 5 : 3.2, sh, m === 'non' ? col : C.surface, m === 'non' ? C.surface : col, 1.4); }); });
-      cursorT(ctx, C, b, X); const e = evalC(t);
+      tag(g, (b.l + b.r) / 2, (b.t + b.b) / 2); cursorT(ctx, C, b, X); const e = evalC(t);
       g.c.el.setAttribute('aria-label', `Accuracy over the training steps. At step ${t}: plain ${pct(e.A.E.mem.acc)} on training people and ${pct(e.A.E.non.acc)} on new people; private ${pct(e.B.E.mem.acc)} and ${pct(e.B.E.non.acc)}. Arrow keys move along the steps.`);
     }
     const cursorT = (ctx, C, b, X) => { const s = insp.active(); if (s && s.kind === 'st') line(ctx, [[X(s.t), b.t], [X(s.t), b.b]], C.ink, 1.2, [3, 3]); };
@@ -547,7 +558,7 @@
       const end = epsC(TC).eps, fin = isFinite(end), hi = fin ? end * 1.1 : 1, sp = niceStep(hi / 4), ticks = []; if (fin) for (let v = 0; v <= hi; v += sp) ticks.push(v);
       const g = xySeries(3, { xmax: TC, y0: 0, y1: hi, ticks, fmt: v => F(v, sp < 1 ? 1 : 0), xname: 'steps', title: 'Budget spent: ε after each step', kind: 'st' }), { ctx, C, X, Y, b } = g;
       PG.abBadge(ctx, 'B', 9, 33, C.purple, fin ? `ε ≤ ${eTxt(epsC(t).eps)}, δ = ${dTxt(st.dC)}` : 'ε = ∞', { C, r: 7.5, size: 11.5 }); if (g.w > 270) PG.abBadge(ctx, 'A', fin ? 156 : 90, 33, C.blue, 'ε = ∞', { C, r: 7.5, size: 11.5 });
-      if (fin) { const p = [], f = []; for (let i = 1; i <= TC; i++) { const q = [X(i), Y(epsC(i).eps)]; f.push(q); if (i <= t) p.push(q); } line(ctx, f, PG.rgba(C.purple, 0.35), 1.4, [2, 4]); if (p.length) { line(ctx, p, C.purple, 2.8, D11); mark(ctx, p[p.length - 1][0], p[p.length - 1][1], 5, 1, C.purple, C.surface, 1.4); } }
+      if (fin) { const p = [], f = []; for (let i = 1; i <= TC; i++) { const q = [X(i), Y(epsC(i).eps)]; f.push(q); if (i <= t) p.push(q); } if (!fresh()) line(ctx, f, PG.rgba(C.purple, 0.35), 1.4, [2, 4]); tag(g, (b.l + b.r) / 2, (b.t + b.b) / 2); if (p.length) { line(ctx, p, C.purple, 2.8, D11); mark(ctx, p[p.length - 1][0], p[p.length - 1][1], 5, 1, C.purple, C.surface, 1.4); } }
       else PG.text(ctx, 'No noise, no finite ε.', (b.l + b.r) / 2, (b.t + b.b) / 2, { C, size: 13, align: 'center', color: C.ink2 });
       cursorT(ctx, C, b, X); g.c.el.setAttribute('aria-label', `Upper bound on epsilon after each step of the private run: ${eTxt(epsC(t).eps)} at step ${t}, ${eTxt(end)} at step ${TC}, for delta ${dTxt(st.dC)}. The plain run has no finite epsilon. Arrow keys move along the steps.`);
     }
@@ -577,7 +588,7 @@
         else if (j === 2) { const i = a && a.kind === 'cl' ? cyc(a.i, 4) : 0; insp.pin({ kind: 'cl', id: 'cl' + i, i }); }
         else { const r = a && a.kind === 'rd' ? lim(a.r + dd, 0, rd) : rd; insp.pin({ kind: 'rd', id: 'rd' + r, r }); }
       } else {
-        if (j === 0) { const G = gradsNow().G; if (!G.length) { insp.pin({ kind: 'bars', id: 'bars' }); } else { const at = a && a.kind === 'gr' ? G.findIndex(g => g.i === a.i) : -1, i = at < 0 ? 0 : cyc(at, G.length); insp.pin({ kind: 'gr', id: 'gr' + G[i].i, i: G[i].i }); } }
+        if (wait()) return; if (j === 0) { const G = gradsNow().G; if (!G.length) { insp.pin({ kind: 'bars', id: 'bars' }); } else { const at = a && a.kind === 'gr' ? G.findIndex(g => g.i === a.i) : -1, i = at < 0 ? 0 : cyc(at, G.length); insp.pin({ kind: 'gr', id: 'gr' + G[i].i, i: G[i].i }); } }
         else if (j === 1 && st.mv === 'loss') { const n = a && a.kind === 'lb' ? cyc(a.n + (a.s === 'B' ? LB : 0), 2 * LB) : 0, s = n >= LB ? 'B' : 'A'; insp.pin({ kind: 'lb', id: 'lb' + s + n % LB, s, n: n % LB }); }
         else if (j === 1) { const R = evalC(t).A.R, n = a && a.kind === 'roc' ? lim(a.n + dd * Math.max(1, Math.round(evalC(t)[a.s].R.pts.length / 60)), 0, evalC(t)[a.s].R.pts.length - 1) : R.pts.indexOf(R.best), s = a && a.kind === 'roc' ? a.s : 'A'; insp.pin({ kind: 'roc', id: s + n, s, n }); }
         else { const v = a && a.kind === 'st' ? lim(a.t + dd, 0, t) : t; insp.pin({ kind: 'st', id: 'st' + v, t: v }); }
@@ -596,12 +607,12 @@
       if (st.part === 'B') return { kicker: 'Part B · federated averaging', title: 'Send the model to the data', color: C0('blue'),
         body: 'In each round every client starts from the global model, takes some gradient steps on its own records, and sends back its weights. The server averages them: <b>federated averaging (FedAvg)</b>. The records stay where they are. When clients differ, many local steps pull their models apart: <b>client drift</b>. This alone is <b>not</b> differential privacy.',
         tex: 'w_{\\text{new}} = \\sum_{k=1}^{4} \\lambda_k\\, w_k, \\qquad \\lambda_k = \\frac{n_k}{n}\\ \\text{ or }\\ \\tfrac14',
-        rows: [['loss above pooled A / B', `${gapT(FA.hist[rd])} / ${gapT(FB.hist[rd])}`], ['client drift A / B', `${F(FA.hist[rd].drift, 2)} / ${F(FB.hist[rd].drift, 2)}`]], foot: 'Hover or click a client, a round, or a record on the map. Same data and code as section 7.8.' };
+        rows: wait() ? [['loss above pooled A / B', 'not trained yet'], ['client drift A / B', 'not trained yet']] : [['loss above pooled A / B', `${gapT(FA.hist[rd])} / ${gapT(FB.hist[rd])}`], ['client drift A / B', `${F(FA.hist[rd].drift, 2)} / ${F(FB.hist[rd].drift, 2)}`]], foot: 'Hover or click a client, a round, or a record on the map. Same data and code as section 7.8.' };
       const e = evalC(t), ep = epsC(t);
       return { kicker: 'Part C · private training', title: 'A model can give away who trained it', color: C0('purple'),
         body: `Run A overfits: its loss is lower on the people it trained on. An attacker who sees a low loss says “member”. Run B clips every person’s gradient to length C and adds Gaussian noise before each step (<b>DP-SGD</b>). The attack’s <b>edge</b> is the share of members found minus the share of new people wrongly accused, at the best threshold.`,
         tex: `w \\leftarrow w - \\frac{\\eta}{qn}\\Bigl(\\sum_{i \\in \\text{batch}} \\bar g_i + \\mathcal N(0, \\sigma^2 C^2 I)\\Bigr)`,
-        rows: [['edge A / B', `${F(e.A.R.adv, 3)} / ${F(e.B.R.adv, 3)}`], ['edge by luck alone', `about ${F(luck, 2)}`], ['correct on new people A / B', `${pct(e.A.E.non.acc)} / ${pct(e.B.E.non.acc)}`], ['ε of B so far', `${eTxt(ep.eps)} (δ = ${dTxt(st.dC)})`]], foot: 'Hover or click an arrow, the attack curve, or a step. Esc clears a pinned card.' };
+        rows: wait() ? ['edge A / B', 'edge by luck alone', 'correct on new people A / B', 'ε of B so far'].map(s => [s, 'not trained yet']) : [['edge A / B', `${F(e.A.R.adv, 3)} / ${F(e.B.R.adv, 3)}`], ['edge by luck alone', `about ${F(luck, 2)}`], ['correct on new people A / B', `${pct(e.A.E.non.acc)} / ${pct(e.B.E.non.acc)}`], ['ε of B so far', `${eTxt(ep.eps)} (δ = ${dTxt(st.dC)})`]], foot: 'Hover or click an arrow, the attack curve, or a step. Esc clears a pinned card.' };
     }
     function explain(sel) {
       if (sel.kind === 'box') return boxCard(sel.id);
@@ -793,13 +804,14 @@
     void noteLeak;
 
     api.about(`<h2>How to use this lab</h2>
-<ul><li><b>Scenarios.</b> The bar at the top holds eight ready-made questions, each with three or four versions. Click a version to load its settings, or <i>Compare all</i> to see every result on one board. <i>Tutorial</i> opens the lesson about it. Free play gives you all settings.</li>
+<ul><li><b>Run.</b> Every part opens before its run. Guess what will happen, then press <i>Release</i> or <i>Train</i>, or <i>Step</i> to go one step at a time. New people or new random numbers start again from nothing. After a run, a slider shows its new result at once.</li>
+<li><b>Scenarios.</b> The bar at the top holds eight ready-made questions, each with three or four versions. Click a version to load its settings and run it, or <i>Compare all</i> to see every result on one board. <i>Tutorial</i> opens the lesson about it. Free play gives you all settings.</li>
 <li><b>Part A, noise and the budget.</b> Choose ε and press <i>Release</i>. Each release adds fresh noise to the same count, once for the table with one person and once for the table without. Click any output to see how much more likely it is under one table. Below, an attacker averages the releases while the budget adds up.</li>
 <li><b>Part B, federated averaging (FedAvg).</b> Set how different the clients are and how many local steps runs A and B take, then press <i>Train</i>. Click a record on the map to see what its gradient gives away. For more clients, other methods, traffic and secure sums, open the <a href="#play-federated">Federated learning lab</a>.</li>
 <li><b>Part C, private training.</b> Run A trains plainly, run B with differentially private stochastic gradient descent (DP-SGD): clip each person’s gradient, add noise. Read the accuracy, the budget ε, and how well an attacker can tell who was in the training data.</li></ul>
 <h2>Things to try</h2>
-<ul><li>Scenario “Ask again and again”: press <i>New random numbers</i> a few times. After 10 answers the attacker is sometimes wrong, after 100 almost never.</li>
-<li>Scenario “Where to clip?”: choose <i>C = 0.2</i>, then set σ to 4. ε falls to 3.0, and the model gets worse.</li>
+<ul><li>Scenario “Ask again and again”: press <i>Release</i>, then <i>New random numbers</i> and <i>Release</i> again, a few times. After 10 answers the attacker is sometimes wrong, after 100 almost never.</li>
+<li>Scenario “Where to clip?”: choose <i>C = 0.2</i>, press <i>Train</i>, then set σ to 4. ε falls to 3.0, and the model gets worse.</li>
 <li>Part A: halve ε. Both kinds of noise get larger, and Laplace noise exactly doubles.</li>
 <li>Part A: click far to the right in both plots. The Laplace ratio stops at e<sup>ε</sup>; the Gaussian ratio keeps growing.</li>
 <li>Part A: choose Ben, who answered no. Both curves coincide, yet the noise stays the same: it covers the worst case.</li>

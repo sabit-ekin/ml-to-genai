@@ -320,7 +320,7 @@
         idea: 'A photo has thousands of pixels, a machine hundreds of sensors. Nobody can look at so many numbers. A flat map can be looked at, but it cannot keep everything. So ask of every map: <b>what did it keep, and what did it lose?</b>',
         sym: () => `<b>Dimension</b> means the number of measurements per item. The map is also called an <b>embedding</b>. In the formulas, 64 numbers (\\(\\mathbb R^{64}\\)) become 2 (\\(\\mathbb R^2\\)), and \\(k=10\\) is how many neighbors we check. Near means a small straight-line distance. The lab shows two scores for a map. <b>Neighbors kept</b> is the average share of step 4. <b>Trustworthiness</b> asks the reverse question: are the neighbors on the map true ones? It is 1 when there is no false neighbor (lesson ${no('choose')}).`,
         facts: [['PCA', 'tries to keep the spread: the widest view of the data'], ['MDS', '(multidimensional scaling) tries to keep the distances between points'], ['Isomap', 'tries to keep the distances along a curved sheet'], ['t-SNE', 'tries to keep the near neighbors']],
-        how: ['<b>Settings:</b> choose the data and a method. t-SNE has a <b>Run</b> row with Reset, Play and Step. The other three are done at once.', '<b>Pictures:</b> left the data (drag to turn it), right the map, below it all four maps and a strip with charts. Click any point.', '<b>Inspector:</b> says which neighbors the point kept, lost and gained, with the numbers of the method.', '<b>Tabs on top:</b> Detective explains one point, Storyteller replays a method, Showdown compares two, and Guess first tests you.'],
+        how: ['<b>Settings:</b> choose the data and a method. Then press <b>Play</b>: t-SNE moves its points step by step, the other three are done at once.', '<b>Pictures:</b> left the data (drag to turn it), right the map, below it all four maps and a strip with charts. Click any point.', '<b>Inspector:</b> says which neighbors the point kept, lost and gained, with the numbers of the method.', '<b>Tabs on top:</b> Detective explains one point, Storyteller replays a method, Showdown compares two, and Guess first tests you.'],
         set: preset('digits', 'pca'),
         watch: 'Four maps of the same images. Click a digit in the large map: green lines go to kept neighbors, red to lost ones, dashed gold to new ones. Then click the small t-SNE map.',
         ask: ['Can a flat map ever keep all distances?', () => 'Only if the data is really flat. In space, four points can all be equally far from each other: the corners of a pyramid with triangles on all sides. On paper only three can. So every method has to choose what to keep.'] },
@@ -402,7 +402,7 @@
           ['Start from PCA', 'gives the same map every time, and often a sensible order of the groups. scikit-learn does this by default.', 'g'],
           ['Watch out', 'Choosing the prettiest map of ten is not a result. Show more than one.', 'b']],
         set: open('perp', 'low'), run: 'Normal',
-        watch: 'The scenario “Perplexity” is open. The small maps show all three versions. Then open the scenario “Another start” and look for a group with the same neighbor on every map.',
+        watch: 'The scenario “Perplexity” is open and runs with perplexity 2. At the end the small maps show all three versions. Then open the scenario “Another start”, press Play and look for a group with the same neighbor on every map.',
         ask: ['Can the mismatch C tell you the best perplexity?', () => `Not directly. A larger perplexity spreads the probabilities more evenly, which are easier to copy, so C gets smaller by itself: here it is ${N(f(SC('perp', 'low').ts.kl))}, ${N(f(SC('perp', 'mid').ts.kl))} and ${N(f(SC('perp', 'high').ts.kl))} for 2, 30 and 45. But the map that keeps the most neighbors is the one in the middle. Compare C only between runs with the same perplexity.`] },
 
       { id: 'unsaid', scn: ['cloud', 'sizes', 'gaps'], short: 'What it does not say', title: 'What a t‑SNE map does not say', color: 'slate',
@@ -414,7 +414,7 @@
           ['Check with PCA', `Its widths and gaps are real, seen from one side. Here PCA draws the wide group ${N(f(facts('sizes', 'pca').wide[1] / facts('sizes', 'pca').wide[0], 1))} times as wide, and in the data it is ${N(f(inData('sizes', 'pca').wide[1] / inData('sizes', 'pca').wide[0], 1))} times.`],
           ['Check with the data', 'Go back to the measurements: do they really differ between the groups?', 'g']],
         set: open('sizes', 'tsne'), run: 'Normal',
-        watch: 'The scenario “Size means little” is open. Compare the large map with the small PCA map below it. Then open “Gaps mean little” and “No groups at all”.',
+        watch: 'The scenario “Size means little” is open. When the run ends, compare the large map with the small PCA map below it. Then open “Gaps mean little” and “No groups at all”, and press Play there.',
         ask: ['Why does t-SNE make both groups equally wide?', () => 'Each point gets its own bell, so wide that it covers the same number of neighbors. In the narrow group the bells are narrow, in the wide one they are wide. After that, every point has the same kind of neighborhood, and the map can only show that.'] },
 
       { id: 'bend', scn: ['roll', 'flat'], short: 'Flat or curved?', title: 'Is the data flat or curved?', color: 'purple',

@@ -6,6 +6,7 @@
      all K of them under cosine, dot product and distance, and the rank of the answer for every K (Run sweeps K).
    Part C, Evaluate: 13 questions with marked answers, retriever A against B; Run goes question by question.
    Modes (link parameter mx): Classic; Inside the math (block diagram with Replay); Guess first.
+   Classic opens before the run: nothing cut, searched or asked until Walk, Sweep or Evaluate.
    Your text: a pasted document and question stay in the page (never in the link, never stored).
    Channels: teal = retrieved; green + underline + the word "answer" = answer sentence; gold + bold = question word;
    hatched = did not fit the budget; A = blue circle, B = purple square. */
@@ -99,6 +100,10 @@
     st.ov = A.clampOv(st.sz, st.ov);
     let dead = false, playT = 0, replayT = 0, raf = 0, OWN = null, ownQ = '', ownMsg = '', cur = null, run = -1;      // run: -1 finished, else the step of the part's pipeline
     const guessing = () => st.mx === 'guess', hidden = () => guessing() && !st.scored;
+    // Classic waits for its first run (instructor, Dec 2026). ran: a run has reached its end, so changed settings show their result at once;
+    // another question, retriever, text, part or scenario and Reset wait again. off: waiting, not one step made
+    let ran = !!api.finished, off = false;
+    const wait = () => st.mx === 'classic' && !ran, rest = () => { off = wait(); run = off ? 0 : -1; }, anew = () => { ran = !!api.finished; rest(); };
     // the settings in force: the student's, or the guessing card's
     let scBar = null, roomK = ''; const scRes = new Map();                      // the scenario bar, the settings its cards were measured for, the results of the versions
     let force = null;                                                         // while the room for a scenario is measured: the settings of another version
@@ -123,7 +128,7 @@
       const c = cfg(), C = corpus(), ix = index(c);
       if (st.p === 'A') { const q = question(c); cur = { c, C, ix, q, r: A.run(C, ix, q, opt(c)), qset: new Set(L0.tokens(q.q)) }; return; }
       if (st.p === 'B') {
-        const q = question(c), full = Math.max(1, Math.min(KMAX, A.lsa(ix).rank)), K = run >= 0 ? Math.min(full, run + 1) : A.dims(ix, c.l), S = {};
+        const q = question(c), full = Math.max(1, Math.min(KMAX, A.lsa(ix).rank)), K = run >= 0 && !off ? Math.min(full, run + 1) : A.dims(ix, c.l), S = {};
         Object.keys(SIMS).forEach(sim => (S[sim] = A.search(ix, q.q, { method: 'lsa', K, sim })));
         const key = [own() ? 'o' + ver : 'h', c.sp, c.sz, c.ov, q.q, q.at.length].join('|');
         if (memo.key !== key) { memo = { key }; Object.keys(SIMS).forEach(sim => (memo[sim] = A.rankByDim(ix, q.q, q.at, sim, KMAX))); }
@@ -154,21 +159,21 @@
     const segPart = PG.ui.seg(gPart, { label: '', value: st.p, options: [['A', 'A · One question', 'From the text to the prompt'], ['B', 'B · Embedding map', 'Chunks as points, three similarities'], ['C', 'C · Evaluate', '13 questions, two retrievers']], onChange: v => setPart(v) });
     const partNote = PG.ui.note(gPart, '', 'ra-n2');
     const guard = f => () => { if (guessing() && st.guess == null) { guessNudge(); return false; } return f(); }, vis = () => !!L.stage.offsetParent;
-    const endRun = () => { run = -1; }, len = () => (st.p === 'A' ? total() : st.p === 'B' ? (guessing() ? A.dims(cur.ix, cur.c.l) : cur.full) : NQ);
+    const endRun = () => { run = -1; off = false; if (st.mx === 'classic') { ran = true; paintScen(); } }, len = () => (st.p === 'A' ? total() : st.p === 'B' ? (guessing() ? A.dims(cur.ix, cur.c.l) : cur.full) : NQ);
     const mkRun = (g, label, speeds) => PG.runner(g, { playLabel: label, speeds, speed: 1, visible: vis,
-      step: guard(() => { run = run < 0 ? (st.p === 'B' ? 0 : 1) : run + 1; if (run >= len()) { endRun(); return false; } return true; }),
-      reset: () => { if (guessing() && st.guess == null) return; run = 0; }, toEnd: guard(endRun), draw: () => { refresh(); if (guessing() && st.guess != null && run < 0) reveal(); } });
+      step: guard(() => { run = run < 0 || off ? (st.p === 'B' ? 0 : 1) : run + 1; off = false; if (run >= len()) { endRun(); return false; } return true; }),
+      reset: () => { if (guessing() && st.guess == null) return; run = 0; if (!guessing()) { ran = false; off = true; paintScen(); } }, toEnd: guard(endRun), draw: () => { refresh(); if (guessing() && st.guess != null && run < 0) reveal(); } });
     const gRunA = PG.ui.group(L.rail, 'Run · walk the pipeline', { run: true }), runA = mkRun(gRunA, 'Walk', [['Slow', 0.012], ['Normal', 0.03], ['Fast', 0.12]]), metA = PG.ui.metrics(gRunA, ['Chunks', 'Words stored', 'Prompt tokens']);
     const gRunB = PG.ui.group(L.rail, 'Run · add dimensions', { run: true }), runB = mkRun(gRunB, 'Sweep', [['Slow', 0.02], ['Normal', 0.05], ['Fast', 0.2]]), metB = PG.ui.metrics(gRunB, ['Dimensions', 'Rank of answer', 'Score']);
     const gRunC = PG.ui.group(L.rail, 'Run · question by question', { run: true }), runC = mkRun(gRunC, 'Evaluate', [['Slow', 0.02], ['Normal', 0.05], ['Fast', 0.2]]);
     const abT = PG.el(gRunC, 'div', 'pg-abt');
     const runners = { A: runA, B: runB, C: runC };
-    const change = (key, f) => v => { stopRun(); st[key] = f ? f(v) : v; st.pg = null; save(); later(); };
+    const change = (key, f) => v => { stopRun(); st[key] = f ? f(v) : v; st.pg = null; save(); later(); }, method = key => v => { stopRun(); anew(); change(key)(v); };
 
     const gQ = PG.ui.group(L.rail, 'Question');
-    const selQ = PG.ui.select(gQ, { label: 'Ask the handbook', value: st.qa, options: A.QS.map(q => [q.id, q.q]).concat([['own', 'Your own question…']]), onChange: v => { stopRun(); st[st.p === 'A' ? 'qa' : 'qb'] = v; st.pg = null; insp.pin(null); syncQ(); save(); refresh(); if (v === 'own') inQ.focus(); } });
+    const selQ = PG.ui.select(gQ, { label: 'Ask the handbook', value: st.qa, options: A.QS.map(q => [q.id, q.q]).concat([['own', 'Your own question…']]), onChange: v => { stopRun(); anew(); st[st.p === 'A' ? 'qa' : 'qb'] = v; st.pg = null; insp.pin(null); syncQ(); save(); refresh(); if (v === 'own') inQ.focus(); } });
     const boxQ = PG.el(gQ, 'div', ''), idQ = PG.id('rgq'); boxQ.innerHTML = `<label class="ra-lb" for="${idQ}">Your question</label><input class="ra-in" type="text" id="${idQ}" maxlength="200" placeholder="Type a question" autocomplete="off">`;
-    const inQ = boxQ.querySelector('input'); inQ.addEventListener('input', () => { stopRun(); ownQ = inQ.value.slice(0, 200); st.pg = null; save(); later(); });
+    const inQ = boxQ.querySelector('input'); inQ.addEventListener('input', () => { stopRun(); anew(); ownQ = inQ.value.slice(0, 200); st.pg = null; save(); later(); });
     const noteQ = PG.ui.note(gQ, '', 'ra-n2');
 
     const gCh = PG.ui.group(L.rail, 'Chunks');
@@ -178,10 +183,10 @@
     const noteCh = PG.ui.note(gCh, '', 'ra-n3');
 
     const mOpts = METH.map(m => [m, A.METHODS[m]]);
-    const gA = PG.ui.group(L.rail, 'Retriever A', { ab: 'A', color: 'blue' }), selA = PG.ui.select(gA, { label: 'Method', value: st.ra, options: mOpts, onChange: change('ra') });
-    const gB = PG.ui.group(L.rail, 'Retriever B', { ab: 'B', color: 'purple' }), selB = PG.ui.select(gB, { label: 'Method', value: st.rb, options: mOpts, onChange: change('rb') });
+    const gA = PG.ui.group(L.rail, 'Retriever A', { ab: 'A', color: 'blue' }), selA = PG.ui.select(gA, { label: 'Method', value: st.ra, options: mOpts, onChange: method('ra') });
+    const gB = PG.ui.group(L.rail, 'Retriever B', { ab: 'B', color: 'purple' }), selB = PG.ui.select(gB, { label: 'Method', value: st.rb, options: mOpts, onChange: method('rb') });
     const gRet = PG.ui.group(L.rail, 'Search and prompt');
-    const selR = PG.ui.select(gRet, { label: 'Retriever', value: st.r, options: mOpts, onChange: change('r') });
+    const selR = PG.ui.select(gRet, { label: 'Retriever', value: st.r, options: mOpts, onChange: method('r') });
     const segSim = PG.ui.seg(gRet, { label: 'Similarity', value: st.sim, options: Object.keys(SIMS).map(k => [k, SIMS[k]]), onChange: change('sim') });
     const slK = PG.ui.slider(gRet, { label: 'Chunks kept, k', min: 1, max: 8, value: st.k, onInput: change('k') });
     const slB = PG.ui.slider(gRet, { label: 'Prompt budget (tokens)', min: 60, max: 400, step: 10, value: st.b, onInput: change('b') });
@@ -202,7 +207,7 @@
       ownMsg = (X.cutOff ? `Only the first ${A.MAXW} words are used. ` : '') + (inA.value.trim() && !at ? 'The answer sentence was not found in the text, so nothing is marked. ' : '');
       ver++; OWN = { C, at: at ? [at] : [], words: X.words }; fresh(); if (!ownQ.trim()) inQ.focus({ preventScroll: true });
     }
-    function fresh() { stopRun(); st.pg = null; insp.pin(null); syncAll(); save(); refresh(); }
+    function fresh() { stopRun(); anew(); st.pg = null; insp.pin(null); syncAll(); save(); refresh(); }
     function paintOwn() { noteOwn.innerHTML = (ownMsg ? `<span class="ra-msg">${esc(ownMsg)}</span>` : '') + (OWN ? `Using your text: ${pl(OWN.words, 'word')} in ${pl(OWN.C.pages.length, 'part')}.` : 'It stays in this page: not uploaded, not in the link, gone after a reload.'); btOwn.btns[1].disabled = !OWN; }
     function syncQ() {
       const o = own() || st[st.p === 'A' ? 'qa' : 'qb'] === 'own'; selQ.set(own() ? 'own' : st[st.p === 'A' ? 'qa' : 'qb'], true); selQ.el.hidden = own(); boxQ.hidden = !o;
@@ -225,17 +230,17 @@
     }
     function paintRail() {
       const c = cur.c, ix = cur.ix, stored = ix.chunks.reduce((s, x) => s + x.b - x.a, 0);
-      if (st.p === 'A') { const ph = phase(); metA.set(ix.N, stored, `${cur.r.pr.used} / ${c.b}`); runA.info(ph.txt); }
+      if (st.p === 'A') { const ph = phase(), cut = ph.cut >= cur.C.pages.length; metA.set(cut ? ix.N : '–', cut ? stored : '–', ph.all ? `${cur.r.pr.used} / ${c.b}` : '–'); runA.info(ph.txt); }
       if (st.p === 'B') {
-        const d = cur.dim[c.sim], r = d.r[cur.K - 1], top = cur.list[0]; metB.set(`${cur.K} of ${A.lsa(ix).rank}`, d.level === 'none' || !r ? '–' : `${r}${cur.tie > 1 ? ' (tie)' : d.level === 'part' ? ' (piece)' : ''}`, top ? F(top.s, 3) : '–');
-        runB.info(guessing() && st.guess == null ? '' : run >= 0 ? `K = ${cur.K}: ${r ? cur.tie > 1 ? `the answer ties with ${cur.tie - 1} others.` : `the answer ranks ${r} of ${ix.N}.` : 'searching.'}` : guessing() ? '' : 'Sweep adds one latent dimension at a time and ranks again.');
+        const d = cur.dim[c.sim], r = d.r[cur.K - 1], top = cur.list[0]; if (off) metB.set('–', '–', '–'); else metB.set(`${cur.K} of ${A.lsa(ix).rank}`, d.level === 'none' || !r ? '–' : `${r}${cur.tie > 1 ? ' (tie)' : d.level === 'part' ? ' (piece)' : ''}`, top ? F(top.s, 3) : '–');
+        runB.info(guessing() && st.guess == null ? '' : off ? 'Not searched yet. Sweep adds one latent dimension at a time.' : run >= 0 ? `K = ${cur.K}: ${r ? cur.tie > 1 ? `the answer ties with ${cur.tie - 1} others.` : `the answer ranks ${r} of ${ix.N}.` : 'searching.'}` : guessing() ? '' : 'Sweep adds one latent dimension at a time and ranks again.');
       }
       if (st.p === 'C') {
         const m = (k, d) => `<tr><th scope="row">${k}</th><td>${pct(cur.ma[d])}</td><td>${pct(cur.mb[d])}</td></tr>`;
         const html = `<table><tr><th></th><th scope="col" style="text-align:right"><span class="pg-abb" style="--abc:${C0('blue')}">A</span></th><th scope="col" style="text-align:right"><span class="pg-abb" style="--abc:${C0('purple')}">B</span></th></tr>${m('Recall@' + c.k, 'recall')}${m('In the prompt', 'inPrompt')}</table>`; if (abT._h !== html) { abT._h = html; abT.innerHTML = html; }
         runC.info(guessing() && st.guess == null ? '' : run >= 0 ? `${cur.n} of ${NQ} questions asked.` : guessing() ? '' : 'Every question goes to both retrievers.');
       }
-      noteCh.textContent = `${pl(ix.N, 'chunk')} from ${pl(cur.C.pages.length, own() ? 'part' : 'page')}, ${stored} words stored for ${cur.C.n}. ${st.ov === Math.floor(st.sz / 2) && st.ov ? 'The overlap stops at half the size.' : ''}`;
+      noteCh.textContent = st.p === 'A' && off ? 'Walk cuts the text into chunks of this size.' : `${pl(ix.N, 'chunk')} from ${pl(cur.C.pages.length, own() ? 'part' : 'page')}, ${stored} words stored for ${cur.C.n}. ${st.ov === Math.floor(st.sz / 2) && st.ov ? 'The overlap stops at half the size.' : ''}`;
       if (st.p !== 'C') { const kn = A.known(ix, cur.q.q); noteQ.textContent = !cur.q.q ? 'Type a question. Common words such as “the” and “can” are ignored.' : !kn.all.length ? 'Only common words here, so nothing can match.' : !kn.known.length ? 'None of these words is in the text, so nothing can match.' : `Search words: ${kn.known.join(', ')}.` + (kn.unknown.length ? ` Not in the text: ${kn.unknown.join(', ')}.` : ''); }
       noteRet.textContent = st.p === 'B' ? 'LSA learned these vectors from this text alone. K up to the number of independent chunks.' : { bm25: 'BM25 counts question words; rare words weigh more.', tfidf: 'Term frequency times inverse document frequency (TF-IDF): vectors compared by angle.', lsa: 'LSA groups words that occur together in this text.', hybrid: 'Adds 1 / (60 + rank) over the BM25 and the LSA list.' }[st.p === 'A' ? st.r : 'x'] || 'Both retrievers see the same chunks, k and budget.';
       slL.show();
@@ -283,9 +288,9 @@
       const d = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (d == null && e.key !== 'Enter') return; e.preventDefault();
       const a = insp.pinned, cyc = (n, at) => Math.max(0, Math.min(n - 1, at < 0 ? (d < 0 ? n - 1 : 0) : at + (d || 0))), pin = s => { insp.pin(s); mark(); };
       if (hidden() && st.p !== 'A') return;
-      if (key === 'strip') { if (!cur.ix.N) return; const i = cyc(cur.ix.N, a && a.kind === 'ch' ? a.id : -1); st.pg = cur.ix.chunks[i].p; pin({ kind: 'ch', id: i }); paintPage(); }
+      if (key === 'strip') { if (!cur.ix.N || off) return; const i = cyc(cur.ix.N, a && a.kind === 'ch' ? a.id : -1); st.pg = cur.ix.chunks[i].p; pin({ kind: 'ch', id: i }); paintPage(); }
       else if (key === 'map') { const l = cur.list; if (!l.length) return; pin({ kind: 'ch', id: l[cyc(l.length, a && a.kind === 'ch' ? l.findIndex(o => o.i === a.id) : -1)].i }); }
-      else if (key === 'dim') { if (guessing()) return; stopRun(); st.l = Math.max(1, Math.min(cur.full, cur.K + (d || 0))); slL.set(st.l, true); save(); compute(); insp.pin({ kind: 'k', id: st.l }); refresh(); }
+      else if (key === 'dim') { if (guessing() || off) return; stopRun(); st.l = Math.max(1, Math.min(cur.full, cur.K + (d || 0))); slL.set(st.l, true); save(); compute(); insp.pin({ kind: 'k', id: st.l }); refresh(); }
       else if (key === 'bars') { const ks = MET.map(m => m[0]); pin({ kind: 'm', id: ks[cyc(4, a && a.kind === 'm' ? ks.indexOf(a.id) : -1)] }); }
       else if (key === 'curve') pin({ kind: 'kk', id: cyc(TOPN, a && a.kind === 'kk' ? a.id - 1 : -1) + 1 });
     }
@@ -337,8 +342,10 @@
       return o.map(x => [x[0], x[1], x[2], sg(x[1])]);
     }
     const CHIP = { split: '1 · Split', search: '2 · Search', top: '3 · Top k', budget: '4 · Budget', reader: '5 · Reader' };
+    // the checks that the run has passed
+    const passed = ph => ({ split: ph.vec, search: ph.top || ph.scored >= cur.C.pages.length, top: ph.top, budget: ph.fill >= cur.r.pr.items.length && ph.top, reader: ph.ans });
     function paintQ() {
-      const ph = phase(), seen = { split: ph.vec, search: ph.top || ph.scored >= cur.C.pages.length, top: ph.top, budget: ph.fill >= cur.r.pr.items.length && ph.top, reader: ph.ans }, b = cur.r.ans.best;
+      const ph = phase(), seen = passed(ph), b = cur.r.ans.best;
       const ch = chips().map(([id, s, txt, sg]) => `<button type="button" class="ra-chip ${seen[id] ? s : ''}" data-sel="chip:${id}"><span>${CHIP[id]}</span>${seen[id] ? `<b>${sg && sg.length === 1 ? sg + ' ' : ''}</b>${esc(txt)}` : '…'}</button>`).join('');
       const rd = !ph.ans ? '<span>Reader: waiting for the prompt.</span>' : !cur.r.pr.n ? '<b>Reader:</b> not found in the sources. The prompt holds no source.' : cur.r.ans.found ? `<b>Reader quotes [${b.n}]:</b> “<span class="${NOTEX}">${esc(b.text)}</span>”` : `<b>Reader:</b> not found in the sources.${cur.r.tr.some(t => t.in) ? ' The answer is there, but it shares too few words with the question.' : ''}`;
       setH(el.q, `<p class="ra-qt ${NOTEX}">${cur.q.q ? esc(cur.q.q) : 'Type a question on the left.'}<small>${A.KIND[cur.q.kind]}</small></p><div class="ra-chips">${ch}</div><div class="ra-read ${ph.ans && cur.r.ans.found ? 'q' : ''}" role="button" tabindex="0" data-sel="chip:reader">${rd}</div>`);
@@ -390,7 +397,7 @@
       // the question's segment is drawn before the budget line only when everything fits, so put it right after the instructions
       const m2 = meter.replace(/(<i class="s"[^>]*pp:inst.*?<\/i>)([\s\S]*?)(<i class="s"[^>]*pp:ques.*?<\/i>)/, '$1$3$2');
       const part = (id, cls, html, v) => `<div class="ra-part ra-tx ${cls}${v || ''} ${NOTEX}" role="button" tabindex="0" data-sel="pp:${id}">${html}</div>`;
-      setH(el.pr, `<div class="ra-hd"><span>The prompt</span><button type="button" class="ra-mini" data-do="copy" title="Copy the exact prompt, for your own chatbot">Copy</button><small>≈ ${full || ph.fill ? (ph.fill ? pr.items[ph.fill - 1].after : pr.base) : pr.base} of ${c.b} tokens</small></div>${m2}`
+      setH(el.pr, `<div class="ra-hd"><span>The prompt</span><button type="button" class="ra-mini" data-do="copy" title="Copy the exact prompt, for your own chatbot"${full ? '' : ' disabled'}>Copy</button><small>≈ ${full || ph.fill ? (ph.fill ? pr.items[ph.fill - 1].after : pr.base) : pr.base} of ${c.b} tokens</small></div>${m2}`
         + part('inst', 's', esc(A.INSTRUCTION)) + pr.items.map((x, j) => (x.in ? part(x.n, '', `<b>[${x.n}] ${esc(cur.C.pages[cur.ix.chunks[x.i].p].t)}:</b> ${words(cur.ix.chunks[x.i].p, cur.ix.chunks[x.i].a, cur.ix.chunks[x.i].b)}`, vis1(j)) : '')).join('') + part('ques', 'q', '<b>Question:</b> ' + esc(cur.q.q))
         + out.map((x, j) => `<div class="ra-out${vis1(pr.items.indexOf(x))}" role="button" tabindex="0" data-sel="pp:${x.n}">${j ? `Rank ${x.n} is not tried: the filling has stopped.` : `Rank ${x.n} does not fit: it needs ${x.tok} tokens, ${Math.max(0, c.b - x.after)} are left.`}${evTag(x.i) ? ' ' + evTag(x.i) : ''}</div>`).join('')
         + (pr.base > c.b ? '<p class="pg-note ra-msg">The instructions and the question alone are over the budget.</p>' : ''));
@@ -401,12 +408,12 @@
     /* ---------- Parts B and C: tables ---------- */
     function paintTab() {
       if (!el.tab) return; setH(el.qb, `<p class="ra-qt ${NOTEX}" style="margin:0">${cur.q.q ? esc(cur.q.q) : 'Type a question on the left.'}<small>${A.KIND[cur.q.kind]}</small></p>`);
-      const { list, c, ix, rank, dim } = cur, hide = hidden() && run < 0 && st.guess == null, sh = i => ix.chunks[i], rows = list.slice(0, TOPN), ansRow = list.findIndex(o => evid(o.i) === dim[c.sim].level && dim[c.sim].level !== 'none');
+      const { list, c, ix, rank, dim } = cur, hide = off || (hidden() && run < 0 && st.guess == null), sh = i => ix.chunks[i], rows = list.slice(0, TOPN), ansRow = list.findIndex(o => evid(o.i) === dim[c.sim].level && dim[c.sim].level !== 'none');
       const row = (o, j, x) => (o && !hide ? `<tr data-sel="ch:${o.i}" tabindex="0" class="${j < c.k ? 'topk' : ''}"><td class="n">${j + 1}</td><td title="${esc(pageName(sh(o.i).p))}"><div class="ra-2l">${evTag(o.i).replace('piece of answer', 'piece')}${esc(cur.C.pages[sh(o.i).p].t)}</div></td>${['cos', 'dot', 'dist', 'map'].map(k => `<td class="n">${rank[k].get(o.i) || '–'}</td>`).join('')}</tr>` : `<tr class="wait"><td class="n">0</td><td>${x || ''}</td><td></td><td></td><td></td><td></td></tr>`);
       let o = ''; for (let j = 0; j < TOPN; j++) o += row(rows[j], j);
       o += ansRow >= TOPN ? row(list[ansRow], ansRow) : row(null);
       const th = (k, t) => `<th scope="col" class="n${c.sim === k ? ' now' : ''}">${t}</th>`;
-      setH(el.tab, `<div class="ra-hd"><span>Ranking in ${cur.K === 1 ? 'one dimension' : `all ${cur.K} dimensions`}</span><small>by ${SIMS[c.sim].toLowerCase()}</small></div>${hide ? '<p class="pg-note" style="position:absolute;margin-top:2.6em">Shown after your guess.</p>' : !list.length ? '<p class="pg-note" style="position:absolute;margin-top:2.6em">No word of the question is in the text: a zero vector has no direction, so nothing is ranked.</p>' : ''}
+      setH(el.tab, `<div class="ra-hd"><span>Ranking in ${cur.K === 1 ? 'one dimension' : `all ${cur.K} dimensions`}</span><small>by ${SIMS[c.sim].toLowerCase()}</small></div>${hide ? `<p class="pg-note" style="position:absolute;margin-top:2.6em">${off ? 'Not searched yet: press Sweep.' : 'Shown after your guess.'}</p>` : !list.length ? '<p class="pg-note" style="position:absolute;margin-top:2.6em">No word of the question is in the text: a zero vector has no direction, so nothing is ranked.</p>' : ''}
         <table class="ra-tab ra-rank"><colgroup><col style="width:1.9em"><col><col style="width:2.7em"><col style="width:2.7em"><col style="width:2.8em"><col style="width:3.1em"></colgroup><thead><tr><th scope="col" class="n">#</th><th scope="col">Chunk from</th>${th('cos', 'cos')}${th('dot', 'dot')}${th('dist', 'dist')}<th scope="col" class="n">map</th></tr></thead><tbody>${o}</tbody></table><p class="pg-note" style="margin-top:.4em">The last four columns are ranks: by cosine, dot product and distance in ${cur.K === 1 ? '1 dimension' : cur.K + ' dimensions'}, and by ${SIMS[c.sim].toLowerCase()} on the 2-D map. ${c.sim === 'dist' ? 'For distance, smaller is closer.' : ''}</p>`);
     }
     const STATE = { in: ['✓ in prompt', 'ok'], cut: ['cut in two', 'no'], missed: ['not returned', 'no'], low: ['below top k', 'no'], budget: ['no room', 'no'] };
@@ -449,12 +456,13 @@
       spans().forEach(s => { const x0 = X(s.p, s.a), x1 = X(s.p, s.b); ctx.fillStyle = C.green; ctx.fillRect(x0, b + 1, x1 - x0, 4); line(ctx, [[x0, t], [x0, b]], C.green, 1.4, [3, 2]); line(ctx, [[x1, t], [x1, b]], C.green, 1.4, [3, 2]); const lx = Math.max(l + 20, Math.min(w - 28, (x0 + x1) / 2)); PG.text(ctx, 'answer', lx, t - 7, { C, size: 11, bold: true, align: 'center', color: C.green, halo: true }); });
       nums.forEach(([s, x, y]) => PG.text(ctx, s, x, y, { C, size: 12, bold: true, align: 'center', halo: true }));
       if (sel && sel.kind === 'ch' && boxes[sel.id]) { const q = boxes[sel.id]; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.4; ctx.strokeRect(q.x0, t, q.x1 - q.x0, b - t); }
-      c.map = { boxes, t, b };
-      c.el.setAttribute('aria-label', `${NAME.strip}. ${pl(ix.N, 'chunk')}, ${r.list.length} with a score. Left and right arrow keys step through the chunks.`);
+      if (off) PG.waitTag(ctx, ['Not cut and not searched yet: press Walk', 'Press Walk'], w / 2, (t + b) / 2, C);
+      c.map = { boxes: boxes.filter(q => ix.chunks[q.i].p < ph.cut), t, b };
+      c.el.setAttribute('aria-label', `${NAME.strip}. ${off ? 'Not cut yet: press Walk.' : `${pl(ix.N, 'chunk')}, ${r.list.length} with a score. Left and right arrow keys step through the chunks.`}`);
     }
     function dotAt(ctx, x, y, r, sh, fill, stroke, lw) { if (sh < 3) PG.marker(ctx, x, y, r, sh, fill, stroke, lw); else { ctx.beginPath(); ctx.moveTo(x, y - r * 1.2); ctx.lineTo(x + r * 1.2, y); ctx.lineTo(x, y + r * 1.2); ctx.lineTo(x - r * 1.2, y); ctx.closePath(); if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 1.4; ctx.stroke(); } } }
     function drawMap() {
-      const { c, ctx, w, h, C } = start('map', [0, 0, 0, 0]), { ix, P, f, list, c: g } = cur, sel = insp.active(), z = i => [P[i][0] || 0, P[i][1] || 0], q = [f[0] || 0, f[1] || 0], has = list.length > 0, hide = hidden() && st.guess == null, pts = ix.chunks.map((x, i) => z(i)).concat([[0, 0]], has ? [q] : []);
+      const { c, ctx, w, h, C } = start('map', [0, 0, 0, 0]), { ix, P, f, list, c: g } = cur, sel = insp.active(), z = i => [P[i][0] || 0, P[i][1] || 0], q = [f[0] || 0, f[1] || 0], has = list.length > 0, hide = off || (hidden() && st.guess == null), pts = ix.chunks.map((x, i) => z(i)).concat([[0, 0]], has ? [q] : []);
       // the topic legend, laid out first: a narrow map needs a third row
       const leg = []; let lx = 10, row = 0; if (!own()) A.TOPICS.forEach(t => { const tw = wid(ctx, C, t, 11) + 26; if (lx + tw > w - 4 && lx > 10) { lx = 10; row++; } leg.push([t, lx, row]); lx += tw; });
       const rows = Math.max(2, row + 1), room = own() ? w - 20 : row + 1 < rows ? w - 20 : w - lx - 8;
@@ -476,6 +484,7 @@
       topk.forEach(o => { const m = marks[o.i]; put('#' + Rk.get(o.i), m.x, m.y, { size: 11.5 }); });
       leg.forEach(([t, x, r], i) => { const ly = h - 13 - 16 * (rows - 1 - r); dotAt(ctx, x + 5, ly, 4.5, i, C[TCOL[i]]); PG.text(ctx, t, x + 14, ly, { C, size: 11, color: C.ink2 }); });
       small(ctx, C, fitT(ctx, C, [hide ? '' : 'lines go to the top k of the full ranking', hide ? '' : 'lines: top k', ''], room, 11), w - 8, h - (own() ? 10 : 12), 'right');
+      if (off) PG.waitTag(ctx, ['Not searched yet: press Sweep', 'Press Sweep'], w / 2, top + 12, C);
       c.map = { marks, q: has ? { x: X(q), y: Y(q) } : null };
       c.el.setAttribute('aria-label', `${NAME.map}. ${topk.length ? 'Closest in the full ranking: ' + topk.slice(0, 3).map(o => pageName(ix.chunks[o.i].p)).join('; ') + '.' : ''} Arrow keys step through the ranking.`);
     }
@@ -484,6 +493,8 @@
       const { c, ctx, w, h, C, b } = start('dim', [38, 14, 28, 32]), { dim, full, ix, K, c: g } = cur, hide = hidden() && st.guess == null, lv = dim.cos.level; c.map = null;
       title(ctx, C, w > 420 ? (lv === 'part' ? 'Rank of the best chunk with a piece of the answer' : 'Rank of the answer chunk') : 'Answer rank', 10, 13);
       const msg = hide ? 'Shown after your guess.' : lv === 'none' ? (cur.q.kind === 'none' ? 'The handbook has no answer to this question, so there is no rank to follow.' : 'No answer sentence is marked, so there is no rank to follow.') : !cur.list.length ? 'The question has no known word.' : '';
+      if (msg || off) c.el.setAttribute('aria-label', `${NAME.dim}. ${msg || 'Not searched yet: press Sweep.'}`);
+      if (off && !msg) { PG.waitTag(ctx, ['Press Sweep: each dimension adds a point', 'Press Sweep'], w / 2, h / 2, C); return; }
       if (msg) { PG.text(ctx, fitT(ctx, C, [msg, 'Nothing to follow here.'], w - 30, 12), w / 2, h / 2, { C, size: 12, align: 'center', color: C.ink2 }); return; }
       const N = ix.N, X = k => b.l + (b.r - b.l) * (full > 1 ? (k - 1) / (full - 1) : 0.5), Y = r => b.t + (b.b - b.t) * Math.log(r) / Math.log(Math.max(2, N)), upto = run >= 0 ? K : full;
       [1, 2, 3, 5, 10, 20, 50, 100].filter(v => v <= N).forEach(v => { line(ctx, [[b.l, Y(v)], [b.r, Y(v)]], PG.rgba(C.line, 0.7), 1); small(ctx, C, String(v), b.l - 6, Y(v), 'right'); });
@@ -517,6 +528,7 @@
       [0, 0.25, 0.5, 0.75, 1].forEach(v => { line(ctx, [[b.l, Y(v)], [b.r, Y(v)]], PG.rgba(C.line, 0.7), 1); small(ctx, C, 100 * v + '%', b.l - 6, Y(v), 'right'); }); for (let k = 1; k <= TOPN; k++) small(ctx, C, String(k), X(k), b.b + 11);
       line(ctx, [[34, 31], [58, 31]], C.ink2, 2.2); PG.text(ctx, 'recall@k', 63, 31, { C, size: 11, color: C.ink2 }); line(ctx, [[130, 31], [154, 31]], C.ink2, 2.2, [4, 4]); PG.text(ctx, 'in the prompt', 159, 31, { C, size: 11, color: C.ink2 });
       small(ctx, C, 'chunks kept, k →', b.r, h - 8, 'right');
+      if (off) { PG.waitTag(ctx, ['No question asked yet: press Evaluate', 'Press Evaluate'], (b.l + b.r) / 2, (b.t + b.b) / 2, C); return; }
       if (hide || !cur.ma.n) { PG.text(ctx, hide ? 'Shown after your guess.' : 'No question asked yet.', (b.l + b.r) / 2, (b.t + b.b) / 2, { C, size: 12, align: 'center', color: C.ink2 }); return; }
       line(ctx, [[X(cur.c.k), b.t - 5], [X(cur.c.k), b.b]], C.ink, 1.4);
       if (sel && sel.kind === 'kk') { ctx.fillStyle = PG.rgba(C.ink, 0.08); ctx.fillRect(X(sel.id) - 9, b.t, 18, b.b - b.t); }
@@ -543,12 +555,12 @@
       mark(); insp.refresh(); paintDiag();
     }
     function later() { if (!raf) raf = requestAnimationFrame(refresh); }
-    function stopRun() { runA.stop(); runB.stop(); runC.stop(); if (!guessing()) run = -1; }
+    function stopRun() { runA.stop(); runB.stop(); runC.stop(); if (!guessing()) rest(); }
     function stopReplay() { clearInterval(replayT); replayT = 0; }
-    function stopAll() { stopRun(); clearTimeout(playT); stopReplay(); run = -1; }
-    function open() { st.rev = -1; st.guess = null; st.gObj = null; st.scored = false; st.pg = null; run = -1; syncAll(); buildStage(); refresh(); }
+    function stopAll() { stopRun(); clearTimeout(playT); stopReplay(); rest(); }
+    function open() { st.rev = -1; st.guess = null; st.gObj = null; st.scored = false; st.pg = null; rest(); syncAll(); buildStage(); refresh(); }
     function leaveQ() { if (st.scored) st.gq[st.p]++; st.scored = false; }
-    function setPart(v) { if (v === st.p) return; leaveQ(); stopAll(); insp.pin(null); st.p = v; matchScen(); open(); save(); }
+    function setPart(v) { if (v === st.p) return; leaveQ(); stopAll(); insp.pin(null); st.p = v; anew(); matchScen(); open(); save(); }
     function setMix(v) { leaveQ(); stopAll(); insp.pin(null); st.mx = v; modeBar.set(v); open(); save(); }
 
     /* ---------- Inspector ---------- */
@@ -559,7 +571,7 @@
       if (!cur) return null;
       if (scBar && curS() && st.mx === 'classic' && A.scenarioSet(curS(), 0).p === st.p) return scenCard();
       if (hidden()) return card('Guess first', 'Make a guess', 'teal', 'Pick an answer on the card. The lab then runs with its own settings and explains what happened.');
-      if (st.p === 'A') return card('Part A · one question', 'Follow the answer to the prompt', 'teal', `Retrieval-augmented generation (RAG) looks text up first and lets a language model answer from it. The model sees only the prompt, so the green answer sentence must survive four steps: the split, the search, the top k and the token budget. The five buttons under the question show where it stands.<p style="margin-top:.55em">${MTXT[cur.c.r]}</p>`, METEX[cur.c.r], [['Chunks', cur.ix.N], ['Known words', cur.ix.vocab.length], ['Tokens used', `${cur.r.pr.used} of ${cur.c.b}`]], 'Token: a piece of a word. The lab estimates 4 tokens for every 3 words. Click any chunk, prompt part or button.');
+      if (st.p === 'A') return card('Part A · one question', 'Follow the answer to the prompt', 'teal', `Retrieval-augmented generation (RAG) looks text up first and lets a language model answer from it. The model sees only the prompt, so the green answer sentence must survive four steps: the split, the search, the top k and the token budget. The five buttons under the question show where it stands.<p style="margin-top:.55em">${MTXT[cur.c.r]}</p>`, METEX[cur.c.r], [['Chunks', off ? '–' : cur.ix.N], ['Known words', off ? '–' : cur.ix.vocab.length], ['Tokens used', phase().all ? `${cur.r.pr.used} of ${cur.c.b}` : '–']], 'Token: a piece of a word. The lab estimates 4 tokens for every 3 words. Click any chunk, prompt part or button.');
       if (st.p === 'B') return card('Part B · embedding map', 'Text as points', 'teal', `An embedding turns a text into a list of numbers. Here each chunk gets ${cur.K} of them from latent semantic analysis (LSA). The map shows only the first two, so it is a 2-D shadow: chunks that look close may be far apart in the other dimensions. The ranking uses all ${cur.K}.`, ['X\\approx U_K\\Sigma_KV_K^{\\top}', '\\mathbf{\\hat x}=\\mathbf xV_K,\\qquad \\mathbf{\\hat q}=\\mathbf qV_K'], [['TF-IDF matrix X', `${cur.ix.N} × ${cur.ix.vocab.length}`], [`Share of Σσ² that K = ${cur.K} keeps`, pct(energy(cur.K), 0)], ['Share that the map keeps', pct(energy(2), 0)]], 'TF-IDF: term frequency times inverse document frequency. A real system uses a neural embedding model trained on a huge amount of text. LSA knows only this one.');
       return card('Part C · evaluate', 'Test on marked answers', 'teal', `For 12 questions the sentences that answer them were marked in advance; the 13th has no answer in the handbook. A chunk counts only if it holds a whole answer sentence, and a second copy of the same sentence counts nothing. So overlap cannot raise a score by repeating evidence.`, [`\\mathrm{recall@}k=\\frac{\\text{answer sentences in the top }k}{\\text{all answer sentences}}`, '\\mathrm{RR}=\\frac1{\\text{rank of the first hit}}', '\\mathrm{DCG@}k=\\sum_{i=1}^{k}\\frac{2^{r_i}-1}{\\log_2(i+1)}'], [['Retriever A', SHORT[cur.c.ra]], ['Retriever B', SHORT[cur.c.rb]]], 'DCG: discounted cumulative gain; nDCG divides it by the best possible one. Unanswerable questions give 0/0 and stay out of the means.');
     }
@@ -580,6 +592,7 @@
       const ix = cur.ix, c = ix.chunks[i], ev = evid(i), loc = `Words ${c.a + 1} to ${c.b} of ${pageName(c.p)}`, evT = { whole: 'the whole answer sentence', part: 'only a piece of the answer sentence', none: 'no part of the answer' }[ev];
       if (st.p === 'B') {
         const K = cur.K, p = cur.P[i].slice(0, K), q = cur.f.slice(0, K), sim = cur.c.sim, d = p.reduce((s, v, k) => s + v * q[k], 0), np = Math.hypot(...p), nq = Math.hypot(...q), e2 = p.reduce((s, v, k) => s + (v - q[k]) ** 2, 0), rk = cur.rank;
+        if (off) return card('Chunk ' + (i + 1), loc, 'teal', quote(c) + 'It is not compared with the question yet.');
         if (!cur.list.length) return card('Chunk ' + (i + 1), loc, 'teal', quote(c) + 'The question has no known word, so there is nothing to compare.');
         return card(`Chunk ${i + 1} · rank ${rk[sim].get(i) || '–'} by ${SIMS[sim].toLowerCase()}`, esc(cur.C.pages[c.p].t), 'teal', quote(c) + `Compared with the question in ${K === 1 ? '1 dimension' : K + ' dimensions'}:`, [`\\mathbf{\\hat q}\\cdot\\mathbf{\\hat x}=${T(d, 4)}`, `\\lVert\\mathbf{\\hat q}\\rVert=${T(nq, 4)},\\quad \\lVert\\mathbf{\\hat x}\\rVert=${T(np, 4)}`, sim === 'dot' ? `\\text{score}=${T(d, 3)}` : sim === 'dist' ? `\\lVert\\mathbf{\\hat q}-\\mathbf{\\hat x}\\rVert=\\sqrt{${T(nq, 4)}^2+${T(np, 4)}^2-2\\cdot ${T(d, 4)}}=${T(Math.sqrt(e2), 3)}` : `\\cos\\theta=\\frac{${T(d, 4)}}{${T(nq, 4)}\\cdot ${T(np, 4)}}=${T(np > 1e-9 && nq > 1e-9 ? d / np / nq : 0, 3)}`], [['Rank by cosine / dot / distance', ['cos', 'dot', 'dist'].map(k => rk[k].get(i) || '–').join(' / ')], ['Rank on the map', rk.map.get(i) || '–'], ['Map position', `(${F(p[0], 2)}, ${F(cur.P[i][1] || 0, 2)})`]].concat(spans().length ? [['Holds', evT]] : []), 'The three measures can disagree because the latent vectors have different lengths. The dot product rewards long ones; the distance punishes a difference in length.');
       }
@@ -621,7 +634,7 @@
       if (!cur) return null; if (s.kind === 'box') return boxCard(s.id);
       if (hidden()) return idle();
       if (s.kind === 'ch') return cur.ix.chunks[s.id] && st.p !== 'C' ? chunkCard(s.id) : idle();
-      if (s.kind === 'chip' && st.p === 'A') return chipCard(s.id);
+      if (s.kind === 'chip' && st.p === 'A') return passed(phase())[s.id] ? chipCard(s.id) : card('Check · ' + CHIP[s.id], 'Not there yet', 'slate', 'Press Walk or Step to bring the text this far.');
       if (s.kind === 'pp' && st.p === 'A') return partCard(String(s.id));
       if (s.kind === 'query' && st.p === 'B') { const kn = A.known(cur.ix, cur.q.q); return card('The question as a point', esc(cur.q.q), 'gold', `Its known words get TF-IDF weights, with the vocabulary and the weights learned from the chunks. Then the same matrix V that made the chunk coordinates folds it into the space.${kn.unknown.length ? ` Not in the text, so dropped: ${kn.unknown.map(esc).join(', ')}.` : ''}`, `\\mathbf{\\hat q}=\\mathbf qV_K,\\quad \\lVert\\mathbf{\\hat q}\\rVert=${T(Math.hypot(...cur.f.slice(0, cur.K)), 3)}`, [['Known words', kn.known.map(esc).join(', ') || '–'], ['Map position', `(${F(cur.f[0] || 0, 2)}, ${F(cur.f[1] || 0, 2)})`]], 'Dividing only the question by the singular values would put it in another coordinate system than the chunks.'); }
       if (s.kind === 'k' && st.p === 'B') { const k = Math.min(s.id, cur.full), d = cur.dim; return card('Latent dimensions', `K = ${k}`, 'teal', d.cos.level === 'none' ? 'No answer sentence is marked, so there is no rank to follow.' : `With few dimensions different topics fall on top of each other. With all ${A.lsa(cur.ix).rank} of them LSA is plain TF-IDF again: only shared words count.`, `\\frac{\\sum_{j\\le ${k}}\\sigma_j^2}{\\sum_j\\sigma_j^2}=${T(energy(k), 3)},\\quad \\sigma_{${k}}=${T(A.lsa(cur.ix).S[k - 1] || 0, 3)}`, d.cos.level === 'none' ? [] : [['Rank by cosine', d.cos.r[k - 1] || '–'], ['Rank by dot product', d.dot.r[k - 1] || '–'], ['Rank by distance', d.dist.r[k - 1] || '–']], 'σ are the singular values. Equal scores keep the order of the text, so a rank inside a tie means little. Click the plot or use the arrow keys to set K.'); }
@@ -750,6 +763,7 @@
     const scSet = (s, i) => { const o = A.scenarioSet(s, i), n = setNow(); if (n.p === o.p) Object.keys(n).forEach(k => { if (k !== 'p' && k !== 'q' && !s.keys.includes(k)) o[k] = n[k]; }); return o; };
     function scResult(s, i) { const o = scSet(s, i), key = JSON.stringify(o); if (!scRes.has(key)) { if (scRes.size > 40) scRes.clear(); const x = A.scenarioResult(o); x.c = x.o; if (x.r) x.qset = new Set(L0.tokens(x.q.q)); scRes.set(key, x); } return scRes.get(key); }
     function scSmall(s, i) {
+      if (wait()) return 'not run yet';
       const x = scResult(s, i), t = x.r && x.r.tr[0];
       return s.res === 'means' ? `${pct(x.ma.inPrompt)} in prompt` : s.res === 'pair' ? `A ${pct(x.ma.recall)}, B ${pct(x.mb.recall)}` : s.res === 'dims' ? (x.tie > 1 ? `tie of ${x.tie}` : `rank ${x.rank}`) : s.res === 'keep' ? `${x.r.tr.filter(y => y.in).length} of ${x.r.tr.length}, ${x.r.pr.used} tok` : s.res === 'score' ? (x.r.list.length ? 'best score ' + F(x.r.list[0].s, 2) : 'no match')
         : { cut: '✕ cut in two', missed: '✕ no match', low: `✕ rank ${t.rank} of ${x.r.list.length}`, budget: '✕ no room', in: `✓ rank ${t.rank} of ${x.r.list.length}` }[t.state];
@@ -762,20 +776,21 @@
       ['sp', 'sz', 'ov', 'r', 'k', 'b', 'l', 'sim', 'ra', 'rb'].forEach(k => { if (!same || s.keys.includes(k)) st[k] = x[k]; });
       if (o.p === 'A') st.qa = o.q; if (o.p === 'B') st.qb = o.q; if (OWN) { OWN = null; ownMsg = ''; }
       Object.assign(st, { p: o.p, scn: key, sv: vi, pg: null });
-      if (part) { run = -1; st.rev = -1; syncAll(); save(); refresh(); } else { open(); save(); insp.refresh(); }
+      if (!same) anew();
+      if (part) { rest(); st.rev = -1; syncAll(); save(); refresh(); } else { open(); save(); insp.refresh(); }
     }
     // the cards are as tall as in the tallest version, so changing the version moves nothing
     function scenRoom() {
       const s = curS(), on = s && !guessing() && A.scenarioSet(s, 0).p === st.p, E = { A: ['q', 'pg', 'list', 'pr'], B: ['qb', 'tab'], C: ['ev'] }[st.p].map(k => el[k]).filter(Boolean);
       if (!on) { if (roomK) { roomK = ''; E.forEach(e => { e.style.minHeight = ''; e._k = ''; e._room = 0; }); } return; }
       const w = L.stage.clientWidth, key = [w, s.key].concat(s.variants.map((_, i) => JSON.stringify(scSet(s, i)))).join('|'); if (!w || key === roomK) return; roomK = key;
-      const H = E.map(() => 0), run0 = run; run = -1; E.forEach(e => { e.style.minHeight = ''; e.style.alignSelf = 'start'; e._room = 0; });
+      const H = E.map(() => 0), run0 = run, off0 = off; run = -1; off = false; E.forEach(e => { e.style.minHeight = ''; e.style.alignSelf = 'start'; e._room = 0; });
       s.variants.forEach((_, i) => {
         force = scSet(s, i); compute();
         if (st.p === 'A') { paintQ(); el.pg._k = ''; pageRoom(); paintList(); paintPrompt(); } else if (st.p === 'B') paintTab(); else paintEv();
         E.forEach((e, j) => { H[j] = Math.max(H[j], e === el.pg ? parseFloat(e.style.minHeight) : Math.ceil(e.getBoundingClientRect().height)); });
       });
-      force = null; run = run0; compute(); E.forEach((e, j) => { e.style.alignSelf = ''; e.style.minHeight = H[j] + 'px'; e._room = H[j]; e._k = ''; });
+      force = null; run = run0; off = off0; compute(); E.forEach((e, j) => { e.style.alignSelf = ''; e.style.minHeight = H[j] + 'px'; e._room = H[j]; e._k = ''; });
     }
     // the versions side by side, in the Inspector while nothing is selected
     function scenCard() {
@@ -789,30 +804,30 @@
         return `<div class="ra-cts">${T5}</div><div class="ra-cm" role="img" aria-label="${pr.used} tokens in the prompt, ${pr.n} chunks">${seg(pr.base, 's')}${pr.items.filter(y => y.in).map(y => seg(y.tok, at(y.i) ? 'a' : '')).join('')}<u style="left:${(100 * x.o.b / big).toFixed(2)}%"></u></div><div class="ra-cq ${NOTEX}">${pr.used} tokens. ${x.r.ans.found ? `Reader: “${esc(b.text)}”` : 'Reader: not found.'}</div>`;
       };
       const foot = RS[0].ma ? 'Solid: the share of the answers that reach the prompt. Striped: found among the best k, but there is no room in the prompt.' : RS[0].list ? 'The bar is the cosine of the answer chunk with the question.' : 'The bar is the prompt: gray for the rules and the question, green for a chunk with an answer, teal for the others. The black line is the budget.';
-      return { kicker: 'Scenario · the versions side by side', color: C0(s.color), title: esc(s.name), foot, body: s.variants.map((v, i) => `<div class="ra-cmp${i === st.sv ? ' on' : ''}" style="--c:var(--p-${PG.SCN_COL[i]})"><b>${esc(v.name)}</b>${inner(RS[i])}</div>`).join('') };
+      return { kicker: 'Scenario · the versions side by side', color: C0(s.color), title: esc(s.name), foot, body: s.variants.map((v, i) => `<div class="ra-cmp${i === st.sv ? ' on' : ''}" style="--c:var(--p-${PG.SCN_COL[i]})"><b>${esc(v.name)}${wait() ? ' · not run yet' : ''}</b>${wait() ? `<div style="visibility:hidden">${inner(RS[i])}</div>` : inner(RS[i])}</div>`).join('') };   // before the run: hidden, so that the card keeps its height
     }
     scBar = PG.scenarios(L.stage.parentNode, {
       list: A.SCENARIOS, state: () => ({ key: st.scn, v: st.sv }), pick: applyScen, leave: () => { st.scn = null; st.sv = -1; save(); refresh(); },
       compare: () => '',   // every version is computed at once: there is nothing to wait for
-      free: ['Every setting is yours, and you can bring your own document. Or pick a scenario: it sets up a question and the settings for one idea, with three versions to compare.', 'Changing a setting later never breaks anything: click the scenario again to get it back.'],
+      free: ['Every setting is yours, and you can bring your own document. Or pick a scenario: it sets up a question and the settings for one idea, with three versions to compare. Then press Walk, Sweep or Evaluate.', 'Changing a setting later never breaks anything: click the scenario again to get it back.'],
       changed: 'You changed a setting. Compare with the versions above, or click one to go back to it.'
     });
     open(); save(); insp.refresh();
     const offR = PG.onResize(L.stage, () => { if (roomK && L.stage.offsetParent) { refresh(); return; } if (st.p === 'A' && el.pg && el.pg.offsetParent) paintPage(); drawAll(); }), offT = PG.onTheme(() => { drawAll(); insp.refresh(); });
 
     api.about(`<h2>How to use this lab</h2>
-<ul><li><b>Scenarios.</b> The bar at the top has nine ready-made comparisons. Pick one, then click its versions one after the other. The results stand under their names and side by side in the Inspector. Each scenario has a lesson in the tutorial below.</li>
-<li><b>Part A, one question.</b> The five buttons under the question follow the answer sentence: split, search, top k, budget, reader. Change the chunk size and the overlap, then k and the budget, and watch which button changes. <i>Walk</i> goes through the pipeline step by step. <i>Copy</i> takes the exact prompt to your own chatbot.</li>
-<li><b>Part B, embedding map.</b> Chunks and question are points. Choose cosine, dot product or distance, and the number of latent dimensions. The map shows two dimensions; the table ranks in all of them. <i>Sweep</i> adds dimensions one by one.</li>
+<ul><li><b>Scenarios.</b> The bar at the top has nine ready-made comparisons. Pick one and press the Run button (Walk, Sweep or Evaluate), then click its versions one after the other. The results stand under their names and side by side in the Inspector. Each scenario has a lesson in the tutorial below.</li>
+<li><b>Part A, one question.</b> <i>Walk</i> goes through the pipeline step by step. The five buttons under the question follow the answer sentence: split, search, top k, budget, reader. When Walk is done, change the chunk size and the overlap, then k and the budget, and watch which button changes. <i>Copy</i> takes the exact prompt to your own chatbot.</li>
+<li><b>Part B, embedding map.</b> Chunks and question are points. Choose cosine, dot product or distance, and the number of latent dimensions. The map shows two dimensions; the table ranks in all of them. <i>Sweep</i> starts the search and adds dimensions one by one.</li>
 <li><b>Part C, evaluate.</b> Two retrievers answer the same 13 questions with the same chunks. <i>Evaluate</i> asks them one after the other.</li>
 <li><b>Your text (Parts A and B).</b> Paste a document and type a question. Both stay in this page. The search reads only the letters a to z and digits, so English text works best.</li></ul>
 <h2>Things to try</h2>
-<ul><li>Part A opens with a cut right after “PVC”. The reader quotes only “and vinyl are banned …”. Raise the overlap to 2 words: the sentence is whole again, at rank 3. Two words are luck; 11 would work wherever the cut falls.</li>
+<ul><li>Part A: press <i>Walk</i>. A cut falls right after “PVC”, so the reader quotes only “and vinyl are banned …”. Raise the overlap to 2 words: the sentence is whole again, at rank 3. Two words are luck; 11 would work wherever the cut falls.</li>
 <li>Part A: overlap 0, chunk size 44. The sentence is whole and the search ranks it third, but the budget of 220 tokens is full after two chunks. Raise the budget to 240 and it is in.</li>
-<li>Part A: ask why the model does not stay attached. BM25 does not return the answer chunk, because no word is shared. Change the retriever to LSA: it ranks first.</li>
+<li>Part A: ask why the model does not stay attached. BM25 does not return the answer chunk, because no word is shared. Change the retriever to LSA and press <i>Walk</i> again: it ranks first.</li>
 <li>Part A: ask about the dog. Every retriever fills the prompt with something. The reader says “not found in the sources”.</li>
 <li>Part B: press <i>Sweep</i>. With one dimension every chunk has the same cosine, 1, so the ranking is one big tie. With 9 to 11 dimensions the answer is first. With all 28 its cosine is 0.</li>
-<li>Part C: change <i>Where to cut</i> to sentence ends. Recall@4 of BM25 rises from 0.50 to 0.92 with the same retriever.</li></ul>
+<li>Part C: press <i>Evaluate</i>, then change <i>Where to cut</i> to sentence ends. Recall@4 of BM25 rises from 0.50 to 0.92 with the same retriever.</li></ul>
 <h2>What is simplified</h2>
 <p>The handbook is made up. No neural embedding model and no language model runs here. LSA learns its vectors from this one text; a real system uses an embedding model trained on a huge amount of text, which would match many more paraphrases and might do worse on a code such as E-217. The reader is a word matcher that copies one sentence. It misses answers that a language model would see, and it cannot combine sources.</p>
 <p>Token counts are a rule of thumb: 4 tokens for every 3 words, rounded up for each part. A real tokenizer gives other numbers. The prompt is filled in rank order and stops at the first chunk that does not fit; other systems shorten or skip chunks. In Part C a chunk counts only if it holds the whole answer sentence, so half an answer counts as nothing. Thirteen questions are enough to see failures, and far too few to choose between two close retrievers.</p>

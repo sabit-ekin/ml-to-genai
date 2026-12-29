@@ -7,7 +7,8 @@
      update of one unit and the sum inside one gate.
    Part C, Forecast a wave: one-step and free-running forecasts against repeating the last value; error by horizon.
    Modes (link parameter mx): Classic; Inside the math (block diagram with Replay); Guess first.
-   Your data (Part C): one number column in time order. Parts A and C open by training for a moment (warm). */
+   Your data (Part C): one number column in time order. Classic opens before the training and waits for Train; a changed setting
+   waits again. Inside the math, the trained cells of Part B and the examples of the tutorial train by themselves (warm). */
 (function () {
   'use strict';
   const A = window.PGA.sequence, esc = PG.esc, F = PG.fmt, T = PG.tex.n, DV = A.DEF.van, DE = A.DEF.exp, DW = A.DEF.wave;
@@ -62,6 +63,12 @@
     const cfgA = () => (G() ? Object.assign({}, DV, QA[st.gq.A % QA.length]) : st);
     const capA = () => (G() ? A.STEPS.van : MAXA), openA = () => (st.su === 'exp' && !G() ? A.STEPS.exp : A.STEPS.van);
     const capC = () => (G() ? A.STEPS.wave : MAXC);
+    // the first Train stops at the usual number of steps, the next one goes on to the cap
+    const goalA = () => (Math.max(RA.it, RB.it) < openA() ? openA() : capA()), goalC = () => (Math.max(WA.it, WB.it) < A.STEPS.wave ? A.STEPS.wave : capC());
+    // auto: this view shows trained networks and trains them by itself. own: the reader trained this run, so Classic keeps it; a run
+    // that another view trained (lent) starts over in Classic. blank: nothing trained yet, so the pictures wait for Train
+    const auto = () => api.finished || st.mx === 'pipe' || (st.part === 'B' && st.w !== 'hand'), mine = R => { if (!G()) R.own = true; }, lent = R => !!R && R.it > 0 && !R.own && !auto();
+    const blank = R => !G() && !warming && !!R && !R.it, WAIT = ['Not trained yet: press Train', 'Press Train'];
     const own = () => !G() && ['own', 'sload', 'swalk'].includes(st.d) && !!EXT;
     const cellC = w => (G() ? (w === 'A' ? 'rnn' : 'lstm') : w === 'A' ? st.wa : st.wb);
     const colOf = (C, w) => (w === 'A' ? C.blue : C.purple), dashOf = w => (w === 'A' ? [] : [7, 4]), palOf = w => (w === 'A' ? 'blue' : 'purple');
@@ -80,11 +87,11 @@
     const gSu = PG.ui.group(L.rail, 'Setup', { lead: true });
     const segSu = PG.ui.seg(gSu, { label: '', value: st.su, options: [['van', 'Vanishing', 'RNN against LSTM at a delay of 30 steps'], ['exp', 'Exploding', 'One RNN with large recurrent weights, without and with gradient clipping']], onChange: v => setSetup(v) });
     const gRunA = PG.ui.group(L.rail, 'Run · train both networks', { run: true });
-    const runA = PG.runner(gRunA, { playLabel: 'Train', speeds: [['Slow', 0.2], ['Normal', 1], ['Fast', 4]], speed: 1, step: guard(() => { stopWarm(); if (doneA()) resetA(); for (let i = G() ? 3 : 1; i > 0 && !doneA(); i--) stepA(); return !doneA(); }), reset: () => { stopWarm(); if (G()) st.guess = null; resetA(); paintGuess(); }, toEnd: guard(() => { stopWarm(); if (doneA()) resetA(); while (!doneA()) stepA(); }), draw: () => { refresh(); if (G() && doneA()) reveal(); }, visible: vis });
+    const runA = PG.runner(gRunA, { playLabel: 'Train', speeds: [['Slow', 0.2], ['Normal', 1], ['Fast', 4]], speed: 1, step: guard(() => { stopWarm(); if (doneA()) resetA(); const g = goalA(); mine(RA); for (let i = G() ? 3 : 1; i > 0 && !doneA(g); i--) stepA(); return !doneA(g); }), reset: () => { stopWarm(); if (G()) st.guess = null; resetA(); paintGuess(); }, toEnd: guard(() => { stopWarm(); if (doneA()) resetA(); const g = goalA(); mine(RA); while (!doneA(g)) stepA(); }), draw: () => { refresh(); if (G() && doneA()) reveal(); }, visible: vis });
     const tabA = PG.el(gRunA, 'div', 'pg-abt');
     const gT = PG.ui.group(L.rail, 'Delay');
     const sT = PG.ui.slider(gT, { label: 'Sequence length T', min: 4, max: 60, step: 2, value: st.T, onChange: v => { st.T = v; rebuildA(); } });
-    PG.ui.note(gT, 'x₁ = ±1 is the answer. The other T − 1 inputs are noise. Each change trains again.', 'sq-n2');
+    PG.ui.note(gT, 'x₁ = ±1 is the answer. The other T − 1 inputs are noise. After a change, train again.', 'sq-n2');
     const gA = PG.ui.group(L.rail, 'Network A', { ab: 'A', color: 'blue' }), gB = PG.ui.group(L.rail, 'Network B', { ab: 'B', color: 'purple' });
     const cellSeg = (g, key, on) => PG.ui.seg(g, { label: 'Cell', value: st[key], options: CELLS, onChange: v => { st[key] = v; on(); } });
     const segCA = cellSeg(gA, 'ca', () => rebuildA()), segCB = cellSeg(gB, 'cb', () => rebuildA());
@@ -111,7 +118,7 @@
     const runB = PG.runner(gRunB, { playLabel: 'Run', speeds: [['Slow', 0.015], ['Normal', 0.05], ['Fast', 0.2]], speed: 1, step: guard(() => stepB()), reset: () => { if (G()) { gk = 0; st.guess = null; paintGuess(); } else setT(1); }, toEnd: guard(() => { if (G()) gk = qB().k; else setT(TB); }), draw: () => { refresh(); if (G() && gk >= qB().k) reveal(); }, visible: vis });
     const sTt = PG.ui.slider(gRunB, { label: 'Step t', min: 1, max: 12, value: 1, onInput: v => { runB.stop(); setT(v); refresh(); } });
     const gW = PG.ui.group(L.rail, 'The cell');
-    const segW = PG.ui.seg(gW, { label: 'Weights', value: st.w, options: [['hand', 'Set by hand', 'One unit, two inputs: a value and a write flag'], ['A', 'Trained A', 'Network A of Part A'], ['B', 'Trained B', 'Network B of Part A']], onChange: v => { runB.stop(); st.w = v; st.t = v === 'hand' ? 2 : 1; st.j = 0; insp.pin(null); buildB(); save(); } });
+    const segW = PG.ui.seg(gW, { label: 'Weights', value: st.w, options: [['hand', 'Set by hand', 'One unit, two inputs: a value and a write flag'], ['A', 'Trained A', 'Network A of Part A'], ['B', 'Trained B', 'Network B of Part A']], onChange: v => { runB.stop(); st.w = v; st.t = v === 'hand' ? 2 : 1; st.j = 0; insp.pin(null); warm(); buildB(); save(); } });
     const segHc = PG.ui.seg(gW, { label: 'Cell', value: st.hc, options: CELLS, onChange: v => { st.hc = v; insp.pin(null); buildB(); save(); } });
     const sJ = PG.ui.slider(gW, { label: 'Unit', min: 0, max: 7, value: 0, fmt: v => String(v + 1), onInput: v => { st.j = v; save(); refresh(); } });
     const noteW = PG.ui.note(gW, '', 'sq-n3');
@@ -122,7 +129,7 @@
 
     /* Part C */
     const gRunC = PG.ui.group(L.rail, 'Run · train both networks', { run: true });
-    const runC = PG.runner(gRunC, { playLabel: 'Train', speeds: [['Slow', 0.2], ['Normal', 1], ['Fast', 4]], speed: 1, step: guard(() => { stopWarm(); if (doneC()) resetC(); for (let i = G() ? 3 : 1; i > 0 && !doneC(); i--) stepC(); return !doneC(); }), reset: () => { stopWarm(); if (G()) st.guess = null; resetC(); paintGuess(); }, toEnd: guard(() => { stopWarm(); if (doneC()) resetC(); while (!doneC()) stepC(); }), draw: () => { refresh(); if (G() && doneC()) reveal(); }, visible: vis });
+    const runC = PG.runner(gRunC, { playLabel: 'Train', speeds: [['Slow', 0.2], ['Normal', 1], ['Fast', 4]], speed: 1, step: guard(() => { stopWarm(); if (doneC()) resetC(); const g = goalC(); mine(WA); for (let i = G() ? 3 : 1; i > 0 && !doneC(g); i--) stepC(); return !doneC(g); }), reset: () => { stopWarm(); if (G()) st.guess = null; resetC(); paintGuess(); }, toEnd: guard(() => { stopWarm(); if (doneC()) resetC(); const g = goalC(); mine(WA); while (!doneC(g)) stepC(); }), draw: () => { refresh(); if (G() && doneC()) reveal(); }, visible: vis });
     const tabC = PG.el(gRunC, 'div', 'pg-abt');
     const gV = PG.ui.group(L.rail, 'Forecast');
     const segV = PG.ui.seg(gV, { label: '', value: st.vw, options: [['free', 'Free running', 'Each forecast is fed back as the next input'], ['one', 'One step ahead', 'Every forecast sees all true values before it']], onChange: v => { st.vw = v; sO.el.hidden = v !== 'free'; save(); refresh(); } });
@@ -188,7 +195,7 @@
       else if (key === 'upd') insp.pin({ kind: 'up', id: 'up' });
       else if (key === 'sum') pinTo({ kind: 'v', id: `${st.b}${st.t}_${st.j}`, b: st.b, t: st.t, j: st.j });
       else if (key === 'ser') { const t = a && a.kind === 'tp' ? cl(a.t + (d || 0), x0C(), P.n - 1) : P.nt + st.o; insp.pin({ kind: 'tp', id: 't' + t, t }); }
-      else if (key === 'hor') { if (G() && !guessDone()) return; const h = a && a.kind === 'hz' ? cl(a.h + (d || 0), 1, P.H) : 1; insp.pin({ kind: 'hz', id: 'h' + h, h }); }
+      else if (key === 'hor') { if (blank(WA) || (G() && !guessDone())) return; const h = a && a.kind === 'hz' ? cl(a.h + (d || 0), 1, P.H) : 1; insp.pin({ kind: 'hz', id: 'h' + h, h }); }
       drawAll();
     }
 
@@ -259,7 +266,7 @@
             if (inA) r.accs = { A: [], B: [] }; else r.P = Pn;
             if (live(i)) { if (inA) { RA = r.A; RB = r.B; accs = r.accs; VC = null; } else { WA = r.A; WB = r.B; r.P = P; r.A.o.P = r.B.o.P = P; FC = HZ = null; } }
           }
-          TD = inA ? A.firstBatch(o.T, A.TEST.B, o.s, A.TEST.seed) : null; if (inA && !r.accs.A.length) judgeRun(r, TD); runs[i] = r;
+          TD = inA ? A.firstBatch(o.T, A.TEST.B, o.s, A.TEST.seed) : null; if (inA && !r.accs.A.length) judgeRun(r, TD); mine(r.A); runs[i] = r;
         }
         const t0 = performance.now();
         while (!(fin(r.A) && fin(r.B)) && performance.now() - t0 < 24) { if (!fin(r.A)) A.trainStep(r.A); if (!fin(r.B)) A.trainStep(r.B); if (TD && (Math.max(r.A.it, r.B.it) % 10 === 0 || (fin(r.A) && fin(r.B)))) judgeRun(r, TD); }
@@ -274,7 +281,7 @@
       scBar = PG.scenarios(body, {
         list: HAS_DATA ? A.SCENARIOS : A.SCENARIOS.map(s => (s.key === 'ahead' ? Object.assign({}, s, { variants: s.variants.slice(0, 3) }) : s)), state: () => ({ key: st.scn, v: st.sv }), pick: (k, i) => applyScen(k, i), leave: leaveScen,
         compare: s => (s.E ? `Train both networks of every version for ${s.E} steps and show the results side by side` : ''), onCompare: compareAll,
-        free: ['Every setting is yours. Or pick a scenario: it sets both networks for one idea, with a few versions to compare side by side.', 'Each version trains by itself when you click it, and its result stays in the bar.'],
+        free: ['Every setting is yours. Or pick a scenario: it sets both networks for one idea, with a few versions to compare side by side.', 'Click a version, then press Train. Its result stays in the bar.'],
         changed: 'You changed a setting. Compare with the versions above, or click one to go back to it.'
       });
       scBar.el.classList.add('sq-scnbar');
@@ -283,7 +290,7 @@
     /* ---------- Part A: state ---------- */
     const runCfg = w => { const c = cfgA(), f = c['fb' + w]; return A.firstCfg(f == null ? c : Object.assign({}, c, { fb: f }), w); };
     function resetA() { matchScen(); RA = A.trainer(runCfg('A')); RB = A.trainer(runCfg('B')); const c = cfgA(); TS = A.firstBatch(c.T, A.TEST.B, c.s, A.TEST.seed); PR = A.firstBatch(c.T, A.PROBE.B, c.s, A.PROBE.seed); accs = { A: [], B: [] }; judge(); remember({ A: RA, B: RB, accs }); VC = null; nA = JSON.stringify([runCfg('A'), runCfg('B')]); }
-    const doneA = () => !!RA && (RA.dead || RA.it >= capA()) && (RB.dead || RB.it >= capA());
+    const doneA = (g = capA()) => !!RA && (RA.dead || RA.it >= g) && (RB.dead || RB.it >= g);
     const judgeRun = (r, D) => ['A', 'B'].forEach(w => { const e = A.firstLoss(r[w].net, D); r.accs[w].push([r[w].it, e.acc, e.loss]); });
     const judge = () => judgeRun({ A: RA, B: RB, accs }, TS);
     function stepA() { if (RA.it < capA()) A.trainStep(RA); if (RB.it < capA()) A.trainStep(RB); VC = null; if (Math.max(RA.it, RB.it) % 10 === 0 || doneA()) judge(); }
@@ -305,10 +312,10 @@
       });
       return VC;
     }
-    /* ---------- the opening run, in small pieces so the page stays quick ---------- */
+    /* ---------- a run without Train, for the views that show trained networks: in small pieces so the page stays quick ---------- */
     function stopWarm() { clearTimeout(warmT); warming = false; }
     function warm() {
-      stopWarm(); if (G()) return;
+      stopWarm(); if (G() || !auto()) return;
       const onA = st.part !== 'C', R = () => (onA ? RA : WA), R2 = () => (onA ? RB : WB), goal = () => (onA ? openA() : A.STEPS.wave), fin = () => (R().dead || R().it >= goal()) && (R2().dead || R2().it >= goal());
       if (fin()) return; warming = true;
       const go = () => { if (dead) return; const t0 = performance.now(), ms = document.hidden ? 400 : 24; while (!fin() && performance.now() - t0 < ms) (onA ? stepA : stepC)(); const end = fin(); if (end) { warming = false; if (st.part === 'B') buildB(); } if (end || (st.part !== 'B' && !PG.reduced())) refresh(); if (!end) warmT = setTimeout(go, 0); };
@@ -342,7 +349,7 @@
     }
     const mkC = w => A.trainer(A.waveCfg({ wa: cellC('A'), wb: cellC('B') }, w, P));
     function resetC() { matchScen(); WA = mkC('A'); WB = mkC('B'); remember({ A: WA, B: WB, P }); FC = HZ = null; nC = JSON.stringify([kindC(), G()]); }
-    const doneC = () => !!WA && (WA.dead || WA.it >= capC()) && (WB.dead || WB.it >= capC());
+    const doneC = (g = capC()) => !!WA && (WA.dead || WA.it >= g) && (WB.dead || WB.it >= g);
     function stepC() { if (WA.it < capC()) A.trainStep(WA); if (WB.it < capC()) A.trainStep(WB); FC = null; }
     function vizC() {   // forecasts now; the error by horizon is slower, so while training it follows every tenth step
       if (!FC) { FC = {}; [['A', WA], ['B', WB]].forEach(([w, R]) => { const o = A.oneStep(R.net, P); FC[w] = { one: o.pred, S: o.S, free: A.freeRun(R.net, o.S, P.nt + st.o, P.n - P.nt - st.o), e: A.oneStepError(P, o.pred) }; }); }
@@ -365,9 +372,9 @@
     }
     function paintRail() {
       if (st.part === 'A') {
-        const v = vizA(), c = cfgA(), keep = w => { const g = v[w].grads, q = g.c || g.h; return sci(q[0] / q[q.length - 1]); };
-        abTable(tabA, ['Right', 'Loss', 'Kept*'], [['A', nm(RA.o.cell), pct(v.A.acc), F(accs.A[accs.A.length - 1][2], 2), keep('A')], ['B', nm(RB.o.cell), pct(v.B.acc), F(accs.B[accs.B.length - 1][2], 2), keep('B')]]);
-        runA.info((RA.dead || RB.dead ? 'The numbers overflowed: that run stopped. ' : '') + `Step ${Math.max(RA.it, RB.it)}. ` + (G() ? '' : warming ? 'Training…' : '*Gradient at step 1 ÷ step T.'));
+        const v = vizA(), c = cfgA(), no = blank(RA), keep = w => { const g = v[w].grads, q = g.c || g.h; return sci(q[0] / q[q.length - 1]); };
+        abTable(tabA, ['Right', 'Loss', 'Kept*'], [['A', RA], ['B', RB]].map(([w, R]) => [w, nm(R.o.cell)].concat(no ? ['–', '–', '–'] : [pct(v[w].acc), F(accs[w][accs[w].length - 1][2], 2), keep(w)])));
+        runA.info((RA.dead || RB.dead ? 'The numbers overflowed: that run stopped. ' : '') + (no ? 'Not trained yet. ' : `Step ${Math.max(RA.it, RB.it)}. `) + (G() ? '' : warming ? 'Training…' : '*Gradient at step 1 ÷ step T.'));
         noteSeed.textContent = `Seed ${st.seed}. The outcome depends on seed, size and learning rate.`;
         noteFb.innerHTML = c.fb > 0 ? `Start bias of the LSTM forget gate and the GRU update gate: σ(${F(c.fb, 1)}) = ${F(A.sig(c.fb), 2)} kept per step.` : 'Start bias 0: the LSTM forget gate and the GRU update gate keep σ(0) = 0.5 per step.';
         PG.ui.retitle(gA, 'Network A · ' + nm(RA.o.cell)); PG.ui.retitle(gB, 'Network B · ' + nm(RB.o.cell));
@@ -377,9 +384,9 @@
         noteW.innerHTML = st.w === 'hand' ? { lstm: 'The gates read the write flag: at a flag they erase and write, else they keep about 99% per step.', gru: 'One update gate: at a flag it takes the new value, else it keeps about 99% per step.', rnn: 'No gates. Every input pushes the state, flag or not.' }[NB.cell]
           : `${nm(NB.cell)} after ${NB.it} training steps, reading one held-out sequence. It says ${SB.y[TB - 1] > 0 ? '+1' : '−1'}; x₁ is ${F(XB[0], 1)}.`;
       } else {
-        const v = vizC(), d = dC();
-        abTable(tabC, ['1 step', `${Math.min(P.H, 10)} steps`], [['A', nm(WA.o.cell), F(v.A.e.model, d), F(HZ.A.model[Math.min(P.H, 10) - 1], d)], ['B', nm(WB.o.cell), F(v.B.e.model, d), F(HZ.B.model[Math.min(P.H, 10) - 1], d)], ['', 'Last value', F(v.A.e.naive, d), F(HZ.A.naive[Math.min(P.H, 10) - 1], d)]]);
-        runC.info(`Step ${WA.it}. ` + (G() ? '' : warming ? 'Training…' : 'Table: mean absolute error on the test part.'));
+        const v = vizC(), d = dC(), no = blank(WA), e = q => (no ? '–' : F(q, d));
+        abTable(tabC, ['1 step', `${Math.min(P.H, 10)} steps`], [['A', nm(WA.o.cell), e(v.A.e.model), e(HZ.A.model[Math.min(P.H, 10) - 1])], ['B', nm(WB.o.cell), e(v.B.e.model), e(HZ.B.model[Math.min(P.H, 10) - 1])], ['', 'Last value', F(v.A.e.naive, d), F(HZ.A.naive[Math.min(P.H, 10) - 1], d)]]);
+        runC.info((no ? 'Not trained yet. ' : `Step ${WA.it}. `) + (G() ? '' : warming ? 'Training…' : 'Table: mean absolute error on the test part.'));
         noteV.textContent = st.vw === 'free' ? 'From the line on, each network reads its own forecasts instead of the true values.' : 'Every forecast sees all true values before it, and none after.';
         PG.ui.retitle(gCA, 'Network A · ' + nm(WA.o.cell)); PG.ui.retitle(gCB, 'Network B · ' + nm(WB.o.cell));
       }
@@ -419,7 +426,7 @@
       const cw = (b.r - b.l) / n, xT = 30, xB = 60, hT = 66, hB = Math.round(hT + Math.max(60, Math.min(N.nh * 19, (H - 70) * 0.42))), ch = (hB - hT) / N.nh, gT = hB + 38, gB = H - 32, X = t => b.l + (t - 0.5) * cw;
       const lab = nm(R.o.cell) + (R.o.opt === 'sgd' || st.ka !== st.kb ? (R.o.C ? ', clipped' : ', not clipped') : '');
       PG.abBadge(ctx, w, 8, 14, col, lab, { C, size: 12.5 });
-      const sg = V.p > 0.5 ? '+1' : '−1', ok = V.p > 0.5 === !!v.y ? '✓ right' : '✗ wrong'; PG.text(ctx, [`says ${sg} ${ok}`, `${sg} ${ok}`, ok], b.r, 14, { max: b.r - 42 - PG.wide(ctx, lab, 12.5, true, C), C, size: 12, bold: true, align: 'right', color: V.p > 0.5 === !!v.y ? C.good : C.warn });
+      const no = blank(RA), sg = V.p > 0.5 ? '+1' : '−1', ok = V.p > 0.5 === !!v.y ? '✓ right' : '✗ wrong'; if (!no) PG.text(ctx, [`says ${sg} ${ok}`, `${sg} ${ok}`, ok], b.r, 14, { max: b.r - 42 - PG.wide(ctx, lab, 12.5, true, C), C, size: 12, bold: true, align: 'right', color: V.p > 0.5 === !!v.y ? C.good : C.warn });
       // the inputs: x_1 stands out, the distractors are gray
       const xm = (xT + xB) / 2, sx = 14 / Math.max(1, cfgA().s); line(ctx, [[b.l, xm], [b.r, xm]], C.line, 1); tick(ctx, C, 'x', b.l - 8, xm, 'right');
       for (let t = 1; t <= n; t++) { const q = v.x[t - 1], hh = q * sx; ctx.fillStyle = t === 1 ? C.gold : PG.rgba(C.slate, 0.55); ctx.fillRect(X(t) - cw * 0.36, Math.min(xm, xm - hh), cw * 0.72, Math.max(1, Math.abs(hh))); }
@@ -447,8 +454,9 @@
         const t = Math.min(n, sel.t); ctx.fillStyle = PG.rgba(C.ink, 0.07); ctx.fillRect(b.l + (t - 1) * cw, xT, cw, gB - xT);
         if (sel.w === w) { ctx.strokeStyle = C.ink; ctx.lineWidth = 2; if (sel.kind === 'h' && sel.j < N.nh) ctx.strokeRect(b.l + (t - 1) * cw, hT + sel.j * ch, cw, ch); else if (sel.kind === 'g') PG.marker(ctx, X(t), Y(gradSeries(w)[0].v[t - 1]), 5, w === 'A' ? 0 : 1, col, C.ink, 2); }
       }
+      if (no) PG.waitTag(ctx, WAIT, (b.l + b.r) / 2, (hT + hB) / 2, C);
       c.map = { b, cw, hT, hB, ch, gT, xT, xB, n };
-      const g = gradSeries(w)[0].v; c.el.setAttribute('aria-label', `Network ${w}, ${nm(R.o.cell)}, unrolled over ${n} steps after ${R.it} training steps. It answers ${pct(V.acc)} of 200 new sequences correctly. Mean gradient norm at step 1: ${sci(g[0])}, at step ${n}: ${sci(g[n - 1])}. Arrow keys move through steps and units; the row below the units is the gradient.`);
+      const g = gradSeries(w)[0].v; c.el.setAttribute('aria-label', `Network ${w}, ${nm(R.o.cell)}, unrolled over ${n} steps ${no ? 'with its start weights. Not trained yet: press Train.' : `after ${R.it} training steps. It answers ${pct(V.acc)} of 200 new sequences correctly.`} Mean gradient norm at step 1: ${sci(g[0])}, at step ${n}: ${sci(g[n - 1])}. Arrow keys move through steps and units; the row below the units is the gradient.`);
     }
     // the vertical axis of a training curve: grid, numbers, and the function value → pixel. Shares start at 40%, a loss at 0;
     // gradient norms and the forecast loss use a logarithmic axis, with the ticks 1, 2, 5 when the range is short
@@ -509,9 +517,9 @@
           const start0 = part === 'A' ? 0 : 1, X = q => b.l + (b.r - b.l) * (q - start0) / ((part === 'A' ? E : 30) - start0);
           let Y;
           if (part === 'A') { Y = yScale(ctx, C, b, cu, cu === 'gn', all, false); if (!col) yScale(ctx, C, Object.assign({}, b, { l: L0 - 2, r: L0 - 2 }), cu, cu === 'gn', all, true); }
-          else { const hi = Math.max(...all, 0.01) * 1.05; Y = q => b.b - (b.b - b.t) * q / hi; nice(0, hi, Math.max(2, Math.min(4, Math.floor((b.b - b.t) / 30)))).forEach(([q, t]) => { line(ctx, [[b.l, Y(q)], [b.r, Y(q)]], PG.rgba(C.line, 0.8), 1); if (!col) tick(ctx, C, t, L0 - 8, Y(q), 'right'); }); }
+          else { const hi = all.length ? Math.max(...all, 0.01) * 1.05 : 1; Y = q => b.b - (b.b - b.t) * q / hi; nice(0, hi, Math.max(2, Math.min(4, Math.floor((b.b - b.t) / 30)))).forEach(([q, t]) => { line(ctx, [[b.l, Y(q)], [b.r, Y(q)]], PG.rgba(C.line, 0.8), 1); if (!col) tick(ctx, C, t, L0 - 8, Y(q), 'right'); }); }
           (part === 'A' ? [0, E / 2, E] : [1, 10, 20, 30]).forEach((q, k, l) => tick(ctx, C, String(q), X(q), b.b + 11, k === l.length - 1 ? 'right' : k ? 'center' : 'left'));
-          if (part === 'A' && r) {
+          if (part === 'A' && done(i)) {
             ctx.save(); ctx.beginPath(); ctx.rect(b.l - 2, b.t - 6, b.r - b.l + 8, b.b - b.t + 10); ctx.clip();
             const ref = cu === 'acc' ? 0.5 : loss ? Math.LN2 : null; if (ref) line(ctx, [[b.l, Y(ref)], [b.r, Y(ref)]], C.ink2, 1.2, [2, 4]);
             const X2 = q => X(Math.min(E, q)), en = ['A', 'B'].map(k => { const P = (cu === 'acc' ? r.accs[k].map(q => [q[0], q[1]]) : (cu === 'gn' ? r[k].gn : r[k].loss).map((q, j) => [j + 1, q])).filter(q => q[0] <= E); return trace(ctx, C, P, k, X2, Y, cu, false, cu === 'gn' ? 1.2 : 2.2); });
@@ -520,7 +528,7 @@
             const q = HZs[i], ln = (v, col, lw, d) => line(ctx, v.map((z, k) => [X(k + 1), Y(z / un(i))]), col, lw, d); if (r.P.noise > 0) ln(q.A.naive.map(() => r.P.noise), C.green, 1.6, [8, 3, 2, 3]);
             ln(q.A.naive, C.gold, 2.2, [2, 3]); ln(q.A.model, C.blue, 2.4, []); ln(q.B.model, C.purple, 2.4, [7, 4]); const at = s.rel ? 9 : 0; two(['A', 'B'].map(k => nm(runs[i][k].o.cell)), ['A', 'B'].map(k => F(q[k].model[at] / un(i), 2)));
           }
-          if (!r || (part === 'C' && !HZs[i])) PG.text(ctx, 'not trained', (b.l + b.r) / 2, (b.t + b.b) / 2, { C, size: 12, align: 'center', color: C.ink2, halo: true });
+          if (!done(i)) PG.text(ctx, 'not trained', (b.l + b.r) / 2, (b.t + b.b) / 2, { C, size: 12, align: 'center', color: C.ink2, halo: true });
         }
         return { x, y, w: pw, h: ph };
       });
@@ -529,7 +537,7 @@
     function drawCurve() {
       const inA = st.part === 'A', { c, ctx, w, h, C, b } = start('curve', [46, 52, 36, 30]), R = inA ? { A: RA, B: RB } : { A: WA, B: WB }, cu = inA ? st.cu : 'loss', sel = insp.active();
       const it = Math.max(R.A.it, R.B.it), n = Math.max(inA ? openA() : A.STEPS.wave, it), X = i => b.l + (b.r - b.l) * i / n, log = cu === 'gn' || !inA;
-      const S = w0 => (cu === 'acc' ? accs[w0].map(q => [q[0], q[1]]) : (cu === 'gn' ? R[w0].gn : R[w0].loss).map((q, i) => [i + 1, q]));
+      const no = blank(R.A), S = w0 => (no ? [] : cu === 'acc' ? accs[w0].map(q => [q[0], q[1]]) : (cu === 'gn' ? R[w0].gn : R[w0].loss).map((q, i) => [i + 1, q]));
       const Y = yScale(ctx, C, b, cu, log, S('A').concat(S('B')).map(q => q[1]), true);
       line(ctx, [[b.l, b.t], [b.l, b.b], [b.r, b.b]], C.line, 1);
       const sp = [50, 100, 200, 250, 500].find(k => n / k <= Math.max(3, w / 90)) || 500; for (let i = 0; i <= n; i += sp) tick(ctx, C, String(i), X(i), b.b + 11, i ? 'center' : 'left'); tick(ctx, C, 'training step', b.r, b.b + 23, 'right');
@@ -545,8 +553,8 @@
         const at = k => { const q = S(k), e = cu === 'acc' ? q.filter(z => z[0] <= sel.i).pop() : q[sel.i - 1]; return e && isFinite(e[1]) ? { k, v: e[1], y: Y(e[1]) } : null; };
         apart(['A', 'B'].map(at), 16, b.t + 24, b.b - 8).forEach(e => { PG.marker(ctx, x, e.y, 4.5, e.k === 'A' ? 0 : 1, colOf(C, e.k), C.surface, 1.2); PG.text(ctx, `${e.k}: ${vTxt(cu, e.v)}`, x + (left ? -9 : 9), e.ty, { C, size: 12, bold: true, align: left ? 'right' : 'left', color: colOf(C, e.k), halo: true }); });
       }
-      c.map = { b, n, it };
-      c.el.setAttribute('aria-label', inA ? `Training curves over ${it} steps: ${tt}. Now A ${pct(vizA().A.acc)} right, B ${pct(vizA().B.acc)} right. Arrow keys move through the steps.` : `Training loss over ${it} steps, on a logarithmic scale. Arrow keys move through the steps.`);
+      c.map = { b, n, it }; if (no) PG.waitTag(ctx, WAIT, (b.l + b.r) / 2, (b.t + b.b) / 2 - 8, C);
+      c.el.setAttribute('aria-label', no ? 'Training curves. Not trained yet: press Train.' : inA ? `Training curves over ${it} steps: ${tt}. Now A ${pct(vizA().A.acc)} right, B ${pct(vizA().B.acc)} right. Arrow keys move through the steps.` : `Training loss over ${it} steps, on a logarithmic scale. Arrow keys move through the steps.`);
     }
 
     /* ---------- Part B: drawing ---------- */
@@ -611,7 +619,7 @@ rw.some(g => ISGATE[g]) ? sq(C.gold, 'gate, 0 to 1') : [], rw.some(g => !ISGATE[
 
     /* ---------- Part C: drawing ---------- */
     function drawSer() {
-      const hide = G() && !guessDone(), { c, ctx, w, h, C, b } = start('ser', [48, 14, 38, 30]), v = vizC(), x0 = x0C(), o = P.nt + st.o, free = st.vw === 'free' || G(), sel = insp.active();
+      const no = blank(WA), hide = no || (G() && !guessDone()), { c, ctx, w, h, C, b } = start('ser', [48, 14, 38, 30]), v = vizC(), x0 = x0C(), o = P.nt + st.o, free = st.vw === 'free' || G(), sel = insp.active();
       const get = k => (free ? (t => (t >= o ? v[k].free[t - o] : NaN)) : t => (t >= P.nt ? v[k].one[t] : NaN)), last = t => (free ? (t >= o ? P.z[o - 1] : NaN) : t >= P.nt ? P.z[t - 1] : NaN);
       let lo = Infinity, hi = -Infinity; for (let t = x0; t < P.n; t++) { lo = Math.min(lo, P.z[t]); hi = Math.max(hi, P.z[t]); } const pad = 0.12 * (hi - lo || 1); lo -= pad; hi += pad;
       const X = t => b.l + (b.r - b.l) * (t + 1 - x0 - 0.5) / (P.n - x0), Y = z => b.t + (b.b - b.t) * (hi - Math.max(lo, Math.min(hi, z))) / (hi - lo);
@@ -628,13 +636,14 @@ rw.some(g => ISGATE[g]) ? sq(C.gold, 'gate, 0 to 1') : [], rw.some(g => !ISGATE[
       let lx = 8; ['A', 'B'].forEach(k => { const s = nm(k === 'A' ? WA.o.cell : WB.o.cell); PG.abBadge(ctx, k, lx, 15, colOf(C, k), s, { C, size: 12 }); lx += 36 + measure(ctx, C, s, 12); });
       line(ctx, [[lx, 15], [lx + 20, 15]], C.gold, 2, [2, 3]); PG.text(ctx, 'last value', lx + 25, 15, { C, size: 11.5, color: C.ink2 }); lx += 38 + measure(ctx, C, 'last value', 11.5); PG.marker(ctx, lx, 15, 2.6, 0, C.ink); PG.text(ctx, 'true series', lx + 8, 15, { C, size: 11.5, color: C.ink2 });
       if (w > 560) PG.text(ctx, free ? 'free running from the dashed line' : 'one step ahead', b.r, 15, { C, size: 12, bold: true, align: 'right' });
+      if (no) PG.waitTag(ctx, WAIT, (b.l + b.r) / 2, b.b - 16, C);
       c.map = { b, X, x0, k: (b.r - b.l) / (P.n - x0) };
-      c.el.setAttribute('aria-label', `The series from position ${x0 + 1} to ${P.n}; the test part starts at ${P.nt + 1}. ${hide ? 'The forecasts appear after your guess.' : `Mean absolute one-step error on the test part: A ${F(v.A.e.model, dC())}, B ${F(v.B.e.model, dC())}, last value ${F(v.A.e.naive, dC())}.`} Arrow keys move along the series.`);
+      c.el.setAttribute('aria-label', `The series from position ${x0 + 1} to ${P.n}; the test part starts at ${P.nt + 1}. ${no ? 'Not trained yet: press Train to see the forecasts.' : hide ? 'The forecasts appear after your guess.' : `Mean absolute one-step error on the test part: A ${F(v.A.e.model, dC())}, B ${F(v.B.e.model, dC())}, last value ${F(v.A.e.naive, dC())}.`} Arrow keys move along the series.`);
     }
     function drawHor() {
-      const hide = G() && !guessDone(), { c, ctx, w, C, b } = start('hor', [48, 14, 36, 30]); vizC();
+      const no = blank(WA), hide = no || (G() && !guessDone()), { c, ctx, w, C, b } = start('hor', [48, 14, 36, 30]); vizC();
       title(ctx, C, 'free-running error by horizon', 10, 15);
-      if (hide) { PG.text(ctx, 'Appears after your guess.', (b.l + b.r) / 2, (b.t + b.b) / 2, { C, size: 13, align: 'center', color: C.ink2 }); c.map = null; c.el.setAttribute('aria-label', 'Error by horizon; appears after your guess.'); return; }
+      if (hide) { PG.text(ctx, no ? 'Press Train: the errors appear here' : 'Appears after your guess.', (b.l + b.r) / 2, (b.t + b.b) / 2, { C, size: 13, align: 'center', color: C.ink2 }); c.map = null; c.el.setAttribute('aria-label', `Error by horizon; appears after ${no ? 'the training' : 'your guess'}.`); return; }
       const S = [['A', HZ.A.model], ['B', HZ.B.model]], nv = HZ.A.naive, hi = Math.max(...nv, ...HZ.A.model, ...HZ.B.model) * 1.08 || 1, X = k => b.l + (b.r - b.l) * (P.H > 1 ? (k - 1) / (P.H - 1) : 0.5), Y = v => b.b - (b.b - b.t) * v / hi, sel = insp.active();
       nice(0, hi, 4).forEach(([u, s]) => { line(ctx, [[b.l, Y(u)], [b.r, Y(u)]], PG.rgba(C.line, 0.8), 1); tick(ctx, C, s, b.l - 6, Y(u), 'right'); });
       tTicks(P.H, b.r - b.l).forEach(k => tick(ctx, C, String(k), X(k), b.b + 11)); tick(ctx, C, 'steps ahead', b.r, b.b + 23, 'right');
@@ -656,7 +665,7 @@ rw.some(g => ISGATE[g]) ? sq(C.gold, 'gate, 0 to 1') : [], rw.some(g => !ISGATE[
       const c = cv[key], m = c && c.map; if (!m && key !== 'upd' && key !== 'sum') return null;
       if (key === 'uA' || key === 'uB') {
         const w = key[1], t = Math.floor((p.x - m.b.l) / m.cw) + 1;
-        if (p.y < 26 && p.x > m.b.r - 130) return { kind: 'out', id: w, w };
+        if (p.y < 26 && p.x > m.b.r - 130) return blank(RA) ? null : { kind: 'out', id: w, w };
         if (t < 1 || t > m.n) return null;
         if (p.y < m.xB + 3) return { kind: 'x', id: 'x' + t, t }; if (p.y >= m.hT && p.y < m.hB) { const j = Math.floor((p.y - m.hT) / m.ch); return { kind: 'h', id: `${w}${t}_${j}`, w, t, j }; }
         return p.y > m.hB + 20 ? { kind: 'g', id: w + t, w, t } : null;
@@ -700,14 +709,14 @@ rw.some(g => ISGATE[g]) ? sq(C.gold, 'gate, 0 to 1') : [], rw.some(g => !ISGATE[
       if (!ready()) return { kicker: 'Sequence models', title: 'Loading…', body: '' };
       if (G()) return { kicker: 'Guess first', title: 'Answer, then watch it run', color: C0('gold'), body: 'Pick an answer. The lab then runs the experiment and shows the result. Nothing in the pictures gives it away before you guess.', foot: 'A wrong guess is useful: read the verdict and try the next question.' };
       if (st.part === 'A') {
-        const v = vizA(), a = v.A.grads, b = v.B.grads, r = g => { const q = g.c || g.h; return sci(q[0] / q[q.length - 1]); };
+        const v = vizA(), a = v.A.grads, b = v.B.grads, no = blank(RA), pct = q => (no ? '–' : `${Math.round(100 * q)}%`), r = g => { const q = g.c || g.h; return no ? '–' : sci(q[0] / q[q.length - 1]); };
         return st.su === 'van' ? { kicker: 'Part A · Remember', title: 'Learning needs a signal that reaches step 1', color: C0('purple'), body: `A <b>recurrent neural network (RNN)</b> reads one input at a time and carries a hidden state. Here only x₁ matters, so training must link the error at step ${RA.o.T} to step 1. The lower curves show how much of that learning signal arrives at every step. In a plain RNN it is multiplied by the same weights at each step back and can fade. A <b>long short-term memory (LSTM)</b> keeps a cell state guarded by gates; a <b>gated recurrent unit (GRU)</b> is a lighter version.`,
           tex: 'h_t = \\tanh(W_h h_{t-1} + W_x x_t + b)', rows: [['A · signal kept back to step 1', r(a)], ['B · signal kept back to step 1', r(b)], ['A · right answers', pct(v.A.acc)], ['B · right answers', pct(v.B.acc)]], foot: 'Click a square, a point of the gradient curve, an input or a training step.' }
-          : { kicker: 'Part A · Exploding', title: 'One huge step can undo the training', color: C0('orange'), body: 'Both networks start from the same large recurrent weights and see the same batches. The gradient can grow on its way back, so single batches give a norm of hundreds or thousands. Plain gradient descent then takes a step just as large. Network B first scales such a gradient down to norm C and keeps its direction.', tex: '\\mathbf{g} \\leftarrow \\mathbf{g}\\cdot\\min\\!\\left(1,\\frac{C}{\\|\\mathbf{g}\\|}\\right)', rows: [['A · largest norm so far', sci(Math.max(0, ...RA.gn))], ['B · largest norm so far', sci(Math.max(0, ...RB.gn))], ['A · right answers', pct(v.A.acc)], ['B · right answers', pct(v.B.acc)]], foot: 'Clipping limits a step. It does not bring back a signal that has faded.' };
+          : { kicker: 'Part A · Exploding', title: 'One huge step can undo the training', color: C0('orange'), body: 'Both networks start from the same large recurrent weights and see the same batches. The gradient can grow on its way back, so single batches give a norm of hundreds or thousands. Plain gradient descent then takes a step just as large. Network B first scales such a gradient down to norm C and keeps its direction.', tex: '\\mathbf{g} \\leftarrow \\mathbf{g}\\cdot\\min\\!\\left(1,\\frac{C}{\\|\\mathbf{g}\\|}\\right)', rows: [['A · largest norm so far', no ? '–' : sci(Math.max(0, ...RA.gn))], ['B · largest norm so far', no ? '–' : sci(Math.max(0, ...RB.gn))], ['A · right answers', pct(v.A.acc)], ['B · right answers', pct(v.B.acc)]], foot: 'Clipping limits a step. It does not bring back a signal that has faded.' };
       }
       if (st.part === 'B') return { kicker: 'Part B · Inside a cell', title: { lstm: 'Keep, write, show', gru: 'One gate blends old and new', rnn: 'One sum, one squash' }[NB.cell], color: C0('teal'), body: { lstm: 'Three gates between 0 and 1 run a <b>long short-term memory (LSTM)</b>. The forget gate f decides what stays in the cell state, the input gate i what is written, the output gate o what is shown.', gru: 'A <b>gated recurrent unit (GRU)</b> has no separate cell state. Its update gate z keeps z of the old state and takes 1 − z of the candidate.', rnn: 'A plain <b>recurrent neural network (RNN)</b> has no gates. The old state and the input are added and squashed at every step.' }[NB.cell],
         tex: { lstm: ['c_t = f_t\\odot c_{t-1} + i_t\\odot g_t', 'h_t = o_t\\odot\\tanh(c_t)'], gru: ['n_t = \\tanh(W_n[r_t\\odot h_{t-1}, x_t]+b_n)', 'h_t = z_t\\odot h_{t-1} + (1-z_t)\\odot n_t'], rnn: 'h_t = \\tanh(W_h h_{t-1} + W_x x_t + b)' }[NB.cell], rows: MAPROWS[NB.cell].map(b => [GATE[b] + ` at step ${st.t}`, F(valB(b, st.t, st.j), 3)]), foot: 'Click any value for its full arithmetic. Run steps through the sequence; the sliders change an input.' };
-      const v = vizC(), d = dC(); return { kicker: 'Part C · Forecast', title: 'Compare with the simplest forecast first', color: C0('gold'), body: 'The networks read the series and predict the next value. <b>One step ahead</b>, every forecast sees the true past. <b>Free running</b>, a network reads its own forecasts, so an early error can grow. The baseline repeats the last value it saw. Values are scaled with the mean and standard deviation of the training part only.', tex: `z_t = \\frac{y_t - m}{s},\\quad m = ${T(P.sc.m, 3)},\\; s = ${T(P.sc.sd, 3)}`, rows: [['A · one-step mean absolute error', F(v.A.e.model, d)], ['B · one-step mean absolute error', F(v.B.e.model, d)], ['last value', F(v.A.e.naive, d)]].concat(floorC() > 0 ? [['noise alone (perfect forecast)', F(floorC(), d)]] : []), foot: 'Click the series, the error curves or a training step.' };
+      const v = vizC(), d = dC(), e = q => (blank(WA) ? '–' : F(q, d)); return { kicker: 'Part C · Forecast', title: 'Compare with the simplest forecast first', color: C0('gold'), body: 'The networks read the series and predict the next value. <b>One step ahead</b>, every forecast sees the true past. <b>Free running</b>, a network reads its own forecasts, so an early error can grow. The baseline repeats the last value it saw. Values are scaled with the mean and standard deviation of the training part only.', tex: `z_t = \\frac{y_t - m}{s},\\quad m = ${T(P.sc.m, 3)},\\; s = ${T(P.sc.sd, 3)}`, rows: [['A · one-step mean absolute error', e(v.A.e.model)], ['B · one-step mean absolute error', e(v.B.e.model)], ['last value', F(v.A.e.naive, d)]].concat(floorC() > 0 ? [['noise alone (perfect forecast)', F(floorC(), d)]] : []), foot: 'Click the series, the error curves or a training step.' };
     }
     function explain(s) {
       if (!ready()) return idle(); if (s.kind === 'box') return boxCard(s.id);
@@ -717,7 +726,7 @@ rw.some(g => ISGATE[g]) ? sq(C.gold, 'gate, 0 to 1') : [], rw.some(g => !ISGATE[
         if (s.kind === 'h') { const R = s.w === 'A' ? RA : RB, V = v[s.w], who = `Network ${s.w} · ${nm(R.net.cell)}`, k = s.t * c.nh + s.j, o = stateCard(R.net, V.S, s.t, s.j, who, 'h'); o.rows = (o.rows || []).concat([['effect of x₁: h(+1) − h(−1)', F(V.flip[k], 3)]]); return o; }
         if (s.kind === 'g') return gradCard(s.w, s.t);
         if (s.kind === 'x') return s.t === 1 ? { kicker: 'Input · step 1', title: `x₁ = ${v.x[0] > 0 ? '+1' : '−1'}: this is the answer`, color: C0('gold'), body: `The network must give this sign back after step ${n}. Nothing later repeats it.`, rows: [['A · effect on the last state', F(Math.hypot(...v.A.flip.slice(n * c.nh)), 3)], ['B · effect on the last state', F(Math.hypot(...v.B.flip.slice(n * c.nh)), 3)]], foot: 'Effect: the length of h(+1) − h(−1) at the last step, with all other inputs equal.' } : { kicker: `Input · step ${s.t}`, title: `x = ${F(v.x[s.t - 1], 3)}: a distractor`, color: C0('slate'), body: `A random number between −${F(c.s, 1)} and ${F(c.s, 1)}. It says nothing about the answer, but the network has to learn that.` };
-        if (s.kind === 'out') { const V = v[s.w], R = s.w === 'A' ? RA : RB; return { kicker: `Network ${s.w} · the answer`, title: `Probability of +1: ${F(V.p, 3)}`, color: C0(palOf(s.w)), body: `The output layer reads only the last hidden state. The network says +1 when this probability is above 0.5. The true answer is ${v.y ? '+1' : '−1'}.`, tex: `\\hat p = \\sigma(\\mathbf{v}^\\top\\mathbf{h}_T + b) = \\sigma(${T(V.z, 3)}) = ${T(V.p, 3)}`, rows: [['loss of this sequence', F(V.loss, 3)], ['right on 200 new sequences', pct(V.acc)], ['training steps', R.it]] }; }
+        if (s.kind === 'out' && !blank(RA)) { const V = v[s.w], R = s.w === 'A' ? RA : RB; return { kicker: `Network ${s.w} · the answer`, title: `Probability of +1: ${F(V.p, 3)}`, color: C0(palOf(s.w)), body: `The output layer reads only the last hidden state. The network says +1 when this probability is above 0.5. The true answer is ${v.y ? '+1' : '−1'}.`, tex: `\\hat p = \\sigma(\\mathbf{v}^\\top\\mathbf{h}_T + b) = \\sigma(${T(V.z, 3)}) = ${T(V.p, 3)}`, rows: [['loss of this sequence', F(V.loss, 3)], ['right on 200 new sequences', pct(V.acc)], ['training steps', R.it]] }; }
       }
       if (s.kind === 'it') {
         const inA = st.part === 'A', R1 = inA ? RA : WA, R2 = inA ? RB : WB, i = s.i, rows = [], tex = [];
@@ -732,7 +741,7 @@ rw.some(g => ISGATE[g]) ? sq(C.gold, 'gate, 0 to 1') : [], rw.some(g => !ISGATE[
         if (s.kind === 'v') { if (s.t > TB || s.j >= NB.nh || !MAPROWS[NB.cell].includes(s.b)) return idle(); return s.b === 'c' || (s.b === 'h' && NB.cell !== 'rnn') ? stateCard(NB, SB, s.t, s.j, nm(NB.cell), s.b) : sumCard(NB, SB, s.t, s.b, s.j, nm(NB.cell)); }
       }
       if (st.part === 'C') {
-        const v = vizC(), d = dC(), hide = G() && !guessDone();
+        const v = vizC(), d = dC(), hide = blank(WA) || (G() && !guessDone());
         if (s.kind === 'tp') {
           const t = s.t, y = unit(P.z[t]), o = P.nt + st.o, rows = [['true value', F(y, d)]]; if (t >= P.n) return idle();
           if (WV) rows.push(['wave without noise', F(WV.clean[t], d)]);
@@ -885,7 +894,7 @@ rw.some(g => ISGATE[g]) ? sq(C.gold, 'gate, 0 to 1') : [], rw.some(g => !ISGATE[
         current: EXT && !file ? Object.assign({ remembered: !EXT.meta.sample && !!PG.data.recall('sequence') }, EXT.meta) : null,
         onUse: (b, meta) => { if (!meta.sample) { if (meta.remembered) { if (!PG.data.remember('sequence', meta)) extMsg = 'This browser would not store the table; it stays until you leave the page.'; } else PG.data.forget('sequence'); } const s = SAMPLES.find(x => x.id === meta.sample); if (s) meta.cite = s.cite; useTable(meta, b); } });
     }
-    function exportC() { const v = vizC(), o = P.nt + st.o, r = z => (z == null || !isFinite(z) ? '' : +unit(z).toPrecision(8)); PG.data.download('sequence-forecasts.csv', PGA.data.toCSV(['position', 'value', 'part', 'A_one_step', 'B_one_step', 'A_free', 'B_free'], Array.from(P.z, (z, t) => [t + 1, r(z), t < P.nt ? 'train' : 'test', r(v.A.one[t]), r(v.B.one[t]), t >= o ? r(v.A.free[t - o]) : '', t >= o ? r(v.B.free[t - o]) : '']))); }
+    function exportC() { const v = blank(WA) ? { A: { one: [], free: [] }, B: { one: [], free: [] } } : vizC(), o = P.nt + st.o, r = z => (z == null || !isFinite(z) ? '' : +unit(z).toPrecision(8)); PG.data.download('sequence-forecasts.csv', PGA.data.toCSV(['position', 'value', 'part', 'A_one_step', 'B_one_step', 'A_free', 'B_free'], Array.from(P.z, (z, t) => [t + 1, r(z), t < P.nt ? 'train' : 'test', r(v.A.one[t]), r(v.B.one[t]), t >= o ? r(v.A.free[t - o]) : '', t >= o ? r(v.B.free[t - o]) : '']))); }
     const offDrop = HAS_DATA ? PG.data.dropTarget(L.stage, f => { if (st.part !== 'C') setPart('C'); openData(f); }) : () => {};
 
     /* ---------- part, mode, link ---------- */
@@ -893,10 +902,11 @@ rw.some(g => ISGATE[g]) ? sq(C.gold, 'gate, 0 to 1') : [], rw.some(g => !ISGATE[
     function open() {
       cv = {}; diag = null;   // the old canvases belong to another part: draw nothing until the new stage stands
       matchScen(); st.rev = -1; st.guess = null; st.gObj = null; st.scored = false; gk = 0; syncGroups();
-      const stale = !RA || nA !== JSON.stringify([runCfg('A'), runCfg('B')]);
+      Object.keys(runs).forEach(i => { if (lent(runs[i].A)) delete runs[i]; });
+      const stale = !RA || lent(RA) || nA !== JSON.stringify([runCfg('A'), runCfg('B')]);
       if (st.part !== 'C') { if (stale || (G() && st.part === 'A')) resetA(); if (st.part === 'B' && !G()) buildB(); }
       buildStage();
-      if (st.part === 'C') { if (!WA || G() || nC !== JSON.stringify([kindC(), G()])) buildC(); else warm(); } else if (st.part === 'B' && !G()) { buildB(); warm(); } else warm();
+      if (st.part === 'C') { if (!WA || G() || lent(WA) || nC !== JSON.stringify([kindC(), G()])) buildC(); else warm(); } else if (st.part === 'B' && !G()) { buildB(); warm(); } else warm();
       refresh(); if (G()) paintGuess();
     }
     function setPart(v) { if (v === st.part) return; if (st.scored) st.gq[st.part]++; stopAll(); insp.pin(null); st.part = v; segPart.set(v, true); open(); save(); }
@@ -918,14 +928,15 @@ rw.some(g => ISGATE[g]) ? sq(C.gold, 'gate, 0 to 1') : [], rw.some(g => !ISGATE[
     const offR = PG.onResize(L.stage, () => drawAll()), offT = PG.onTheme(() => drawAll());
 
     api.about(`<h2>How to use this lab</h2>
-<ul><li><b>Scenarios.</b> Pick one of the nine in the bar on top. Each shows one idea in two to four versions. A version you click trains by itself. “Compare all” trains every version, and the row of small pictures at the top of the lab shows the results side by side: click one to open that version. “Free play” gives you every setting back.</li>
+<ul><li><b>Train.</b> Parts A and C open before the training: the networks have their start weights. Press Train and watch the curves. The first run stops after ${A.STEPS.van} steps (${A.STEPS.exp} for “Exploding”); Train again goes on, up to ${MAXA} steps. A changed setting starts over and waits for Train.</li>
+<li><b>Scenarios.</b> Pick one of the nine in the bar on top. Each shows one idea in two to four versions. Click a version and press Train. “Compare all” trains every version, and the row of small pictures at the top of the lab shows the results side by side: click one to open that version. “Free play” gives you every setting back.</li>
 <li><b>Part A, Remember.</b> The first input is the answer; the rest is noise. Two networks train on the same batches. The squares show the hidden state at every step. The curve below them shows how much of the learning signal, the gradient, reaches that step. Backpropagation through time computes it: it starts at the last step and works back to the first. Move the sequence length T and compare.</li>
 <li><b>Setup.</b> <i>Vanishing</i> compares a plain recurrent neural network (RNN) with a long short-term memory (LSTM). <i>Exploding</i> starts the same RNN with large recurrent weights and trains it by plain gradient descent, without and with clipping.</li>
 <li><b>Part B, Inside a cell.</b> Step a cell set by hand, or one you trained in Part A, through a sequence. Click any value for its arithmetic, or change an input and watch what follows.</li>
 <li><b>Part C, Forecast.</b> Train on the first 70% of a series and forecast the rest, one step ahead or free running. Always compare with repeating the last value.${HAS_DATA ? ' Bring your own series as a comma-separated values (CSV) table; it stays in your browser.' : ''}</li></ul>
 <h2>Things to try</h2>
 <ul><li>Open the scenario “Fading memory”, guess the longest T at which the plain RNN still learns, then press “Compare all”. Press “New seed” and compare again: a single run can be lucky.</li>
-<li>Part A as it opens: T = 30. With 20 different seeds, the LSTM got at least 95% right after 300 steps in 18 of them and the RNN in none.</li>
+<li>Press Train in Part A with the settings it opens with: T = 30. With 20 different seeds, the LSTM got at least 95% right after 300 steps in 18 of them and the RNN in none.</li>
 <li>Set T to 8, then 12. The RNN now learns too: 10 of 10 seeds at T = 8 and 9 of 10 at T = 12.</li>
 <li>Set the recurrent weights to × 3 at T = 30. The plain RNN learns in 10 of 10 seeds: its signal no longer fades. An RNN can remember; from an ordinary start it is hard to train to.</li>
 <li>Set T to 60. After 300 steps the LSTM fails too (0 of 10 seeds). Raise the keep-gate bias to 2 and train to 600 steps: 7 of 10.</li>

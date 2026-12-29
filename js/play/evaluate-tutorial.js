@@ -6,7 +6,7 @@
   const A = window.PGA.evaluate, C9 = A.C9, K = PG.tut, { f, par, rd, same, N, W } = K, once = K.memo();
   const SA = 5, T0 = 0.5, CFN = 10, CFP = 1, PI = 0.1, RARE = 0.02;      // Part A: the lab's defaults, and the rare fault of lesson 3
   const NB = 24, SG = 0.3, SD = 8, KF = 5, FS = 1, D3 = 3, D10 = 10;     // Part B: the lab's defaults
-  const XJ = 12, SETS = 60;                                              // Part B, bias and variance: the place x = 0.25; the lab opens with 60 sets
+  const XJ = 12, SETS = 60;                                              // Part B, bias and variance: the place x = 0.25; the buttons open the lab with 60 sets
   const PAT = 150, RATE = 0.4, WD = 0.1;                                 // Part C: patience, dropout rate, weight decay
   const KIND = { plain: ['plain', 'blue', {}], drop: ['dropout', 'orange', { rate: RATE }], wd: ['weight decay', 'teal', { wd: WD }], es: ['early stop', 'purple', { early: true, patience: PAT }] };
   const int = v => Math.round(v).toLocaleString('en-US'), pct = (v, d) => (100 * v).toFixed(d == null ? 1 : d) + '%', sum = L => L.reduce((s, v) => s + v, 0);

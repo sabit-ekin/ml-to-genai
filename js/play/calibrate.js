@@ -7,8 +7,9 @@
      and the score (same width |y − ŷ| or scaled width |y − ŷ| / σ̂(x)); Run repeats random splits and builds the
      coverage histogram.
    Modes (link param mx): Classic; Inside the math (a block diagram with Replay); Guess first.
-   Scenarios (PG.scenarios, link sn and sv): the cases of A.SCENARIOS, opened with the maps fitted or 200 splits drawn. A chart
-     below the plots compares the versions (A.measure), and the plots mark the other versions with numbered badges.
+   Scenarios (PG.scenarios, link sn and sv): the cases of A.SCENARIOS. In Classic each one waits for Fit or Repeat; after a full fit
+     or 200 splits its versions show the finished result at once, a chart below the plots compares them (A.measure), and the plots
+     mark the other versions with numbered badges.
    Your data (catalog uses 'data'): Part A a 0/1 label and a probability or score; Part B x and y, or y and a prediction. */
 (function () {
   'use strict';
@@ -27,7 +28,7 @@
 
   if (!document.getElementById('cb-style')) {
     const s = document.createElement('style'); s.id = 'cb-style';
-    s.textContent = '.pg-stage.cb-stage{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1.45fr) minmax(0,1fr)}'
+    s.textContent = '.cb-run .pg-runinfo{flex-basis:100%;min-height:4.3em}.pg-note.cb-mnote{min-height:4.4em}@media (max-width:760px){.cb-run .pg-runinfo{min-height:2.8em}.pg-note.cb-mnote{min-height:2.9em}}.pg-stage.cb-stage{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1.45fr) minmax(0,1fr)}'
       + '.pg-stage.cb-mix{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:20em 12.5em auto;align-content:start}'
       + '.pg-stage .cb-wide,.pg-stage.cb-mix>.pg-dpanel{grid-column:1/-1}'
       + '.cb-bar{display:flex;gap:.4em;align-items:center;flex-wrap:wrap;margin:.1em 0 .5em;font-size:.92em;color:var(--ink-2)}'
@@ -62,6 +63,8 @@
     };
 
     const curS = () => (st.scn ? A.scenario(st.scn) : null), withCmp = () => !!st.scn && st.mx === 'classic';
+    let seen = !!api.finished;   // this scenario has been run once in Classic: from then on it shows the finished versions
+    const waits = () => withCmp() && !seen, ranNow = () => { if (waits()) { seen = true; paintScen(); } };
     let scBar = null, VER = null, verKey = '';   // scenarios: the bar, and the numbers of every version
 
     /* ---------- state ---------- */
@@ -86,12 +89,13 @@
       playLabel: 'Fit', stepLabel: 'Step', speeds: [['Slow', 0.25], ['Normal', 1], ['Fast', 4]], speed: 1,
       step: () => {
         if (st.mx === 'guess' && st.guess == null) { guessNudge(); return false; }
-        if (allDone()) { if (!st.scn || st.mx === 'guess') return false; resetFits(true); }   // a scenario opens fitted: Fit shows the steps
+        if (allDone()) { if (!st.scn || st.mx === 'guess') return false; resetFits(true); }   // a fitted scenario: Fit shows the steps again
         stepA(); return !allDone();
       },
-      reset: () => { resetFits(); refreshA(); },
+      reset: () => { seen = false; resetFits(); paintScen(); refreshA(); },
       toEnd: () => { if (st.mx === 'guess' && st.guess == null) { guessNudge(); return; } while (!allDone()) stepA(); },
-      draw: () => { refreshA(); if (allDone()) reveal(); },
+      // at the end a version whose T was set by hand gets that T back
+      draw: () => { if (allDone()) { const T0 = curS() && st.sv >= 0 && fullOf(curS(), st.sv).T; if (T0 && !st.Tm) fitNow(T0); ranNow(); } refreshA(); if (allDone()) reveal(); },
       done: () => reveal(),
       visible: () => !!L.stage.offsetParent
     });
@@ -103,7 +107,7 @@
     const noteMA = PG.ui.note(gA, '');
     const gB = PG.ui.group(L.rail, 'Map B', { ab: 'B', color: 'purple' });
     const selMB = PG.ui.select(gB, { label: 'Method', value: st.mb, options: METH, onChange: v => { st.mb = v; changedA(); } });
-    const noteMB = PG.ui.note(gB, '');
+    const noteMB = PG.ui.note(gB, ''); [noteMA, noteMB].forEach(e => e.classList.add('cb-mnote'));   // room for the longest line while the maps are fitted
 
     const gT = PG.ui.group(L.rail, 'Temperature T');
     const sT = PG.ui.slider(gT, { label: 'T (divides the logit)', min: -100, max: 100, value: st.T, map: v => Math.pow(10, v / 100), unmap: T0 => Math.round(100 * Math.log10(T0)), fmt: v => v.toFixed(2),
@@ -137,12 +141,13 @@
         for (let i = 0; i < k && covA.length < cap; i++) { split++; runSplit(); }
         return covA.length < cap;
       },
-      reset: () => { runB.stop(); split = 0; covA = []; covB = []; runSplit(); if (st.mx === 'guess') st.guess = null; save(); refreshB(); paintGuess(); },
+      reset: () => { runB.stop(); seen = false; oneSplit(); if (st.mx === 'guess') st.guess = null; save(); refreshB(); paintGuess(); },
       toEnd: () => { if (st.mx === 'guess' && st.guess == null) { guessNudge(); return; } const cap = st.mx === 'guess' ? GUESS_SPLITS : SPLITS; while (covA.length < cap) { split++; runSplit(); } },
-      draw: () => { refreshB(); if (st.mx === 'guess' && covA.length >= GUESS_SPLITS) reveal(); },
+      draw: () => { if (covA.length >= A.SPL) ranNow(); refreshB(); if (st.mx === 'guess' && covA.length >= GUESS_SPLITS) reveal(); },
       done: () => reveal(),
       visible: () => !!L.stage.offsetParent
     });
+    runA.el.classList.add('cb-run'); runB.el.classList.add('cb-run');   // the run line keeps its room
     const metB = PG.ui.metrics(gRunB, ['Splits', 'Mean A', 'Mean B']);
     const runNoteB = PG.ui.note(gRunB, '');
 
@@ -261,8 +266,8 @@
       const E = evalA();
       metA.set(F(E.R.m.ece, 3), F(E.A.m.ece, 3), F(E.B.m.ece, 3));
       const done = allDone();
-      runA.info(done ? 'All three maps fitted.' : (fits.T.it || fits.P.it || fits.I.next) ? `Step: T ${F(1 / fits.T.beta, 2)} · Platt a ${F(fits.P.a, 2)} · isotonic ${fits.I.next}/${fits.I.xs.length}` : 'Not fitted. Fit runs Newton steps for T and Platt, and pool-adjacent-violators steps for isotonic.');
-      runNoteA.innerHTML = `Expected calibration error (ECE) on the ${TA.y.length.toLocaleString('en-US')} test examples; the maps are fitted on ${VA.y.length.toLocaleString('en-US')} validation examples.`;
+      runA.info(done ? 'All three maps fitted.' : (fits.T.it || fits.P.it || fits.I.next) ? `Step: T ${F(1 / fits.T.beta, 2)} · Platt a ${F(fits.P.a, 2)} · isotonic ${fits.I.next}/${fits.I.xs.length}` : 'Not fitted yet.');
+      runNoteA.innerHTML = `Expected calibration error (ECE) on the ${TA.y.length.toLocaleString('en-US')} test examples; the maps are fitted on ${VA.y.length.toLocaleString('en-US')} validation examples. Fit runs Newton steps for T and Platt, and pool-adjacent-violators steps for isotonic.`;
       noteMA.textContent = methodText(st.ma); noteMB.textContent = methodText(st.mb);
       PG.ui.retitle(gA, 'Map A · ' + SHORT[st.ma]); PG.ui.retitle(gB, 'Map B · ' + SHORT[st.mb]);
       noteT.innerHTML = fits.T.done ? `Fitted: T = ${F(1 / fits.T.beta, 3)} after ${fits.T.it} Newton step${fits.T.it === 1 ? '' : 's'}${fits.T.hit ? ` (stopped at the ${fits.T.hit === 'max' ? 'largest' : 'smallest'} T allowed)` : ''}. ${1 / fits.T.beta > 1 ? 'T > 1 softens: the model was overconfident.' : 'T < 1 sharpens: the model was underconfident.'}` : 'Slide T by hand, or fit it: the T with the lowest log loss on the validation set.';
@@ -303,9 +308,10 @@
       RB = { model: m, split: sp, A: A.runB(m, sp, st.al, 'abs'), B: scaledOK() ? A.runB(m, sp, st.al, 'scaled') : null };
       covA.push(RB.A.cov); if (RB.B) covB.push(RB.B.cov);
     }
-    // a scenario opens with the splits behind the numbers of its versions; the picture shows the first one
+    const oneSplit = () => { split = 0; covA = []; covB = []; runSplit(); };   // before a run: only the first split
+    // a scenario that has been run shows the splits behind the numbers of its versions; the picture shows the first one
     function manySplits() { for (let s = A.SPL - 1; s >= 0; s--) runSplit(s); covA.reverse(); covB.reverse(); split = A.SPL - 1; }
-    function resetSplits() { runB.stop(); split = 0; covA = []; covB = []; if (st.scn && st.mx === 'classic') manySplits(); else runSplit(); if (st.mx === 'guess') st.guess = null; save(); refreshB(); paintGuess(); }
+    function resetSplits() { runB.stop(); split = 0; covA = []; covB = []; if (withCmp() && seen) manySplits(); else runSplit(); if (st.mx === 'guess') st.guess = null; save(); refreshB(); paintGuess(); }
     function refreshB() { if (st.part !== 'B') return; paintRailB(); drawAll(); insp.refresh(); paintDiag(); }
     const mean = a => (a.length ? a.reduce((s, v) => s + v, 0) / a.length : NaN);
     const pct = v => (isFinite(v) ? (100 * v).toFixed(1) + '%' : '–');
@@ -349,15 +355,15 @@
       if (v === st.part) return;
       stopAll(); insp.pin(null); st.part = v; st.rev = -1; st.guess = null;   // unpin first: it redraws the stage, which is still the old part's
       syncPart(); buildStage(); save();
-      if (st.mx === 'guess') { if (v === 'A') resetFits(); else { split = 0; covA = []; covB = []; runSplit(); } }
+      if (st.mx !== 'pipe') { if (v === 'A') resetFits(); else oneSplit(); }   // the other Part waits for its own run
       if (v === 'A') refreshA(); else { syncB(); refreshB(); }
       paintDiag();
     }
     function setMix(v) {
       stopAll(); st.mx = v; st.rev = -1; st.guess = null; modeBar.set(v); grow.stick(v === 'classic');
       insp.pin(null); buildStage(); save();
-      if (v === 'guess') { if (st.part === 'A') resetFits(); else { split = 0; covA = []; covB = []; runSplit(); } }
-      else if (withCmp()) { if (st.part === 'A') { if (!allDone()) fitNow(); } else if (covA.length < A.SPL) { covA = []; covB = []; manySplits(); } }   // a scenario shows the finished versions
+      if (v === 'guess' || waits()) { if (st.part === 'A') resetFits(); else oneSplit(); }
+      else if (st.scn) { if (st.part === 'A') { if (!allDone()) fitNow(); } else if (withCmp() && covA.length < A.SPL) { covA = []; covB = []; manySplits(); } }   // a scenario shows the finished versions
       if (st.part === 'A') refreshA(); else refreshB();
       paintDiag();
     }
@@ -434,9 +440,9 @@
       dashLine(ctx, [[X(0), Y(0)], [X(1), Y(1)]], C.slate, 1.3, [2, 3]);
       if (madeUp() && st.tru) { const pts = []; for (let i = 1; i < 100; i++) { const p = i / 100; pts.push([X(p), Y(A.truth(kindA(), p))]); } dashLine(ctx, pts, C.green, 1.8, [9, 3, 2, 3]); }
       const curve = (m, color, dash) => { const g = A.mapper(m, fits), pts = []; for (let i = 1; i < 400; i++) { const p = i / 400; pts.push([X(p), Y(g(A.logit(p)))]); } dashLine(ctx, pts, color, 2.4, dash); };
-      if (withCmp()) others((v, i, f, col) => { if (!v.map || f.M !== 10 || curS().key === 'bins') return; dashLine(ctx, v.map.map((q, j) => [X(A.GRID[j]), Y(q)]), PG.rgba(col, 0.75), 1.6); });
+      if (withCmp() && seen) others((v, i, f, col) => { if (!v.map || f.M !== 10 || curS().key === 'bins') return; dashLine(ctx, v.map.map((q, j) => [X(A.GRID[j]), Y(q)]), PG.rgba(col, 0.75), 1.6); });
       curve(st.mb, C.purple, [7, 4]); curve(st.ma, C.blue, []);
-      if (withCmp() && curS().key !== 'bins') VER.forEach((v, i) => { if (v.map) vBadge(ctx, i, X(0.9 - 0.13 * i), Y(v.map[Math.round(100 * (0.9 - 0.13 * i)) - 1]), C); });
+      if (withCmp() && seen && curS().key !== 'bins') VER.forEach((v, i) => { if (v.map) vBadge(ctx, i, X(0.9 - 0.13 * i), Y(v.map[Math.round(100 * (0.9 - 0.13 * i)) - 1]), C); });
       const sel = insp.active();
       if (sel && sel.kind === 'mapAt') {
         const p = sel.p; ctx.save(); ctx.setLineDash([3, 3]); ctx.strokeStyle = C.ink2; ctx.beginPath(); ctx.moveTo(X(p), b.t); ctx.lineTo(X(p), b.b); ctx.stroke(); ctx.restore();
@@ -446,6 +452,7 @@
       if (madeUp() && st.tru && w > 300) { ctx.font = `700 11.5px ${C.font}`; const lx = b.l + 16 + ctx.measureText('calibration maps').width; dashLine(ctx, [[lx, 15], [lx + 18, 15]], C.green, 1.8, [9, 3, 2, 3]); PG.text(ctx, 'ideal', lx + 22, 15, { C, size: 11, color: C.ink2 }); }
       PG.text(ctx, 'raw probability p →', b.r, b.b + 23, { C, size: 11, align: 'right', color: C.ink2 });
       PG.text(ctx, 'calibrated p̂', b.l + 4, b.t + 14, { C, size: 11, color: C.ink2, halo: true });
+      if (st.mx === 'classic' && !fits.T.it && !fits.P.it && !fits.I.next && !st.Tm) PG.waitTag(ctx, ['Not fitted yet: press Fit', 'Press Fit'], (b.l + b.r) / 2, b.b - 24, C);
       c.map = { X, Y, b };
       c.el.setAttribute('aria-label', `Calibration maps from raw probability to calibrated probability: A ${SHORT[st.ma]} solid blue, B ${SHORT[st.mb]} dashed purple, fitted on ${VA.y.length} validation examples. Arrow keys move a marker; Enter explains it.`);
     }
@@ -518,10 +525,10 @@
       };
       if (showA()) band(() => a.q, PG.rgba(C.blue, 0.13), C.blue, []);
       if (showB() && bb) band(x => bb.q * m.sig(x), PG.rgba(C.purple, 0.13), C.purple, [7, 4]);
-      if (withCmp()) others((v, i, f, col) => { if (!isFinite(v.q)) return; const half = x => v.q * (v.mode === 'scaled' ? m.sig(x) : 1); [1, -1].forEach(s => dashLine(ctx, xs.map(x => [X(x), Y(m.mu(x) + s * half(x))]), PG.rgba(col, 0.9), 1.4, [2, 3])); });
+      if (withCmp() && seen) others((v, i, f, col) => { if (!isFinite(v.q)) return; const half = x => v.q * (v.mode === 'scaled' ? m.sig(x) : 1); [1, -1].forEach(s => dashLine(ctx, xs.map(x => [X(x), Y(m.mu(x) + s * half(x))]), PG.rgba(col, 0.9), 1.4, [2, 3])); });
       dashLine(ctx, xs.map(x => [X(x), Y(m.mu(x))]), C.ink, 2.2);
       ctx.restore();
-      if (withCmp()) VER.forEach((v, i) => { if (isFinite(v.q)) vBadge(ctx, i, X(0.35 + 0.42 * i), Y(m.mu(0.35 + 0.42 * i) + v.q * (v.mode === 'scaled' ? m.sig(0.35 + 0.42 * i) : 1)), C); });
+      if (withCmp() && seen) VER.forEach((v, i) => { if (isFinite(v.q)) vBadge(ctx, i, X(0.35 + 0.42 * i), Y(m.mu(0.35 + 0.42 * i) + v.q * (v.mode === 'scaled' ? m.sig(0.35 + 0.42 * i) : 1)), C); });
       if (st.dr && !ownB()) { dashLine(ctx, [[X(A.X_NEW), b.t], [X(A.X_NEW), b.b]], C.gold, 1.6, [6, 3]); PG.text(ctx, w < 420 ? 'new points →' : 'all new points are on this side →', X(A.X_NEW) + 6, b.b - 9, { C, size: 11.5, bold: true, halo: true }); }
       const sel = insp.active();
       if (sel && sel.kind === 'x') { ctx.save(); ctx.setLineDash([3, 3]); ctx.strokeStyle = C.ink2; ctx.beginPath(); ctx.moveTo(X(sel.x), b.t); ctx.lineTo(X(sel.x), b.b); ctx.stroke(); ctx.restore(); }
@@ -599,6 +606,7 @@
       const s0 = ser[0];
       PG.text(ctx, `coverage of ${covA.length} split${covA.length === 1 ? '' : 's'}` + (w > 420 ? ' · ▼ mean · dashed 1 − α' : ' · ▼ mean'), b.l + 2, 13, { C, size: 11, bold: true, color: C.ink2 });
       if (s0 && covA.length > 1 && w > 330) PG.text(ctx, `${k0Label(s0)} below ${Math.round(100 * lvl)}%: ${pct(A.shareBelow(s0[1], lvl))}`, A.shareBelow(s0[1], lvl) < 0.5 && mean(s0[1]) > lvl - 0.05 ? b.l + 6 : b.r, b.t + 12, { C, size: 11, align: A.shareBelow(s0[1], lvl) < 0.5 && mean(s0[1]) > lvl - 0.05 ? 'left' : 'right', color: C.ink2, halo: true });
+      if (st.mx === 'classic' && covA.length === 1) PG.waitTag(ctx, ['Only one split so far: press Repeat', 'Press Repeat'], (b.l + b.r) / 2, (b.t + b.b) / 2, C);
       c.map = { b };
       c.el.setAttribute('aria-label', `Histogram of the coverage of ${covA.length} random splits; mean ${ser.map(s => s[0] + ' ' + pct(mean(s[1]))).join(', ')}; the aim 1 − α = ${lvl.toFixed(2)} dashed. Enter explains it.`);
     }
@@ -984,27 +992,27 @@
     function buildScen() {
       scBar = PG.scenarios(body, {
         list: A.SCENARIOS, state: () => ({ key: st.scn, v: st.sv }), pick: applyScen, leave: () => { endScen(); save(); },
-        free: ['Every setting is yours, in both Parts. Or pick a scenario: it opens the right Part with one idea and two or three versions to compare.', 'Changing a setting later never breaks anything: click a version again to get it back.'],
+        free: ['Every setting is yours, in both Parts. Or pick a scenario: it opens the right Part with one idea and two or three versions to compare. Then press Fit or Repeat.', 'Changing a setting later never breaks anything: click a version again to get it back.'],
         changed: 'You changed a setting. Compare with the versions above, or click one to go back to it.'
       });
     }
     const p0 = v => Math.round(100 * v) + '%';
     const RES = { sure: m => 'ECE ' + F(m.ece, 3), few: m => 'log loss ' + F(m.ll, 2), lazy: m => 'log loss ' + F(m.ll, 2), npts: m => (isFinite(m.width) ? `${p0(m.lo)} to ${p0(m.hi)}` : 'infinite band'), width: m => `L ${p0(m.covL)}, R ${p0(m.covR)}`, drift: m => 'holds ' + p0(m.cov) };
-    function paintScen() { if (!scBar) return; scBar.paint(); if (curS() && VER) scBar.results(i => (RES[st.scn] || RES.sure)(VER[i])); }
+    function paintScen() { if (!scBar) return; scBar.paint(); if (curS() && VER) scBar.results(i => (waits() ? 'not run yet' : (RES[st.scn] || RES.sure)(VER[i]))); }
     const railEls = () => [gRunA, gA, gB, gT, gDA, gRel, gRunB, gConf, gBA, gBB, gDB];
     function endScen() { if (!st.scn) return; st.scn = null; st.sv = -1; VER = null; railEls().concat([L.insp]).forEach(e => { e.style.minHeight = ''; }); buildStage(); drawAll(); paintDiag(); paintScen(); }
-    // the settings of a version → the lab's state, its controls, and the data with the maps fitted (Part A) or 200 splits (Part B)
+    // the settings of a version → the lab's state, its controls, and the data; after the first run with the maps fitted (Part A) or 200 splits (Part B)
     function take(f) {
       if (f.p === 'A') {
         Object.assign(st, { dA: f.d, ds: f.ds, nv: f.nv, M: f.M, bn: f.bn, ma: f.ma });
         selMA.set(st.ma, true); selMB.set(st.mb, true); sNv.set(st.nv, true); sM.set(st.M, true);
         const D = A.drawA(st.dA, st.nv, st.ds); VA = D.V; TA = D.T; nllCache = null; syncA();
-        if (st.mx === 'guess') resetFits(); else fitNow(f.T);
+        if (st.mx === 'guess' || waits()) { resetFits(); if (f.T && st.mx !== 'guess') { fits.T = A.tempInit(f.T); st.T = st.Tm = f.T; sT.set(f.T, true); } } else fitNow(f.T);
         paintRailA();
       } else {
         Object.assign(st, { dB: f.dB, al: f.al, nc: f.nc, sc: f.sc, dr: f.dr });
         sAl.set(st.al, true); syncB(); split = 0; covA = []; covB = [];
-        if (st.mx === 'classic') manySplits(); else runSplit();
+        if (withCmp() && seen) manySplits(); else runSplit();
         paintRailB();
       }
     }
@@ -1016,7 +1024,7 @@
       const f = start ? A.full(Q) : A.full(A.scenarioSet(s, vi));   // a link may have changed a setting since
       Object.assign(st, { scn: key, sv: vi });
       if (stay || start) f.ds = st.ds; else { st.ds = f.ds; st.raw = !!f.raw; st.mb = f.mb; }
-      if (!stay) { VER = null; st.part = f.p; xSel = null; syncPart(); }
+      if (!stay) { VER = null; seen = !!api.finished; st.part = f.p; xSel = null; syncPart(); }
       runVersions(); buildStage(); take(f);
       if (!stay) reserve();
       save(); if (st.part === 'A') refreshA(); else refreshB();
@@ -1041,7 +1049,8 @@
       if (!st.scn || !L.stage.offsetParent) return;
       const s = curS(), top = els.map(() => 0), keep = { sv: st.sv, T: st.Tm, set: st.sv >= 0 };
       if (!keep.set) return;
-      s.variants.forEach((v, i) => { take(fullOf(s, i)); els.forEach((e, j) => { top[j] = Math.max(top[j], Math.ceil(e.getBoundingClientRect().height)); }); });
+      const was = seen, tall = () => s.variants.forEach((v, i) => { take(fullOf(s, i)); els.forEach((e, j) => { top[j] = Math.max(top[j], Math.ceil(e.getBoundingClientRect().height)); }); });
+      seen = false; tall(); seen = true; tall(); seen = was;   // both before and after a run
       take(fullOf(s, keep.sv));
       if (s.set.p === 'B') { const m = Math.max(top[8], top[9]); if (s.key === 'width') top[8] = top[9] = m; }   // one of the two notes shows
       els.forEach((e, j) => { if (top[j]) e.style.minHeight = top[j] + 'px'; });
@@ -1060,6 +1069,12 @@
       const { ctx, w, h } = cmp.fit(), C = PG.col(), cols = COLS[st.scn] || COLS.A, top = 25, strip = cols[0][0] === 'covs', rh = (h - top - (strip ? 17 : 5)) / VER.length, y = j => top + rh * (j + 0.5), l = 34, gap = 14;
       ctx.clearRect(0, 0, w, h);
       VER.forEach((m, j) => { if (j === st.sv) { ctx.fillStyle = PG.rgba(C[PG.SCN_COL[j]], 0.12); ctx.fillRect(3, y(j) - rh / 2 + 1, w - 6, rh - 2); } vBadge(ctx, j, 17, y(j), C); });
+      if (waits()) {
+        const b = st.part === 'A' ? 'Fit' : 'Repeat';
+        VER.forEach((m, j) => PG.text(ctx, curS().variants[j].name, l, y(j) + 0.5, { C, size: 12, bold: j === st.sv }));
+        PG.text(ctx, 'The versions compared', 8, 12, { C, size: 11.5, bold: true }); PG.waitTag(ctx, [`Not run yet: press ${b} to compare them here`, `Press ${b}`], w * 0.62, h / 2 + 6, C);
+        cmp.el.setAttribute('aria-label', 'The versions are compared here after a run.'); return;
+      }
       const wide = strip ? 0.68 : 0, at = q => (strip ? (q ? l + (w - l - 8) * wide : l) : l + q * (w - l - 8) / cols.length), cwOf = q => (strip ? (w - l - 8) * (q ? 1 - wide : wide) : (w - l - 8) / cols.length);
       cols.forEach(([k, name, f, mode], q) => {
         const x = at(q), cw = cwOf(q);
@@ -1127,8 +1142,8 @@
 <li><b>Inspect.</b> Hover or click anything: a bin, a place on the maps, the log-loss curve, a test point, the staircase, the histogram. The Inspector shows the formula with the current numbers.</li>
 ${HAS_DATA ? '<li><b>Your data.</b> Part A: a comma-separated values (CSV) table with a 0/1 label and a predicted probability (or a raw score such as a margin); half fits the maps, half tests them. Part B: a measured y and an input x (the lab trains a small polynomial on 40% of the rows) or a model’s prediction ŷ. The table is read in your browser and never uploaded.</li>' : ''}</ul>
 <h2>Things to try</h2>
-<ul><li>Pick a scenario above the lab and click its versions. The chart below the plots compares them, and the badges 1, 2, 3 mark them in the plots. Then change one setting yourself.</li>
-<li>In any scenario of Part A, press New examples a few times. Which differences stay, and which were luck?</li>
+<ul><li>Pick a scenario above the lab, press Fit (Part A) or Repeat (Part B), then click its versions. The chart below the plots compares them, and the badges 1, 2, 3 mark them in the plots. Then change one setting yourself.</li>
+<li>In any scenario of Part A, press Fit once, then New examples a few times. Which differences stay, and which were luck?</li>
 <li>Overconfident network: fit, and read T. Then switch to the underconfident model and guess T before you fit.</li>
 <li>Overconfident and biased: temperature cannot fix it, Platt can. Not a sigmoid shape: Platt helps, isotonic follows it best.</li>
 <li>Underconfident model, isotonic with 50 validation examples: a jumpy staircase, and a log loss worse than raw. Then 2,000.</li>

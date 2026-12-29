@@ -1,6 +1,6 @@
 /* The tutorial of the Privacy-preserving learning lab: the content only (tutorial.js lays it out). Every picture and number is
    computed here with privacy-algo.js on the same people, seeds and settings the "Show it in the lab" buttons open.
-   Part A opens after 100 releases, Part B after 40 rounds and Part C after 150 steps, so the lessons follow release 100 and step 150. */
+   Those buttons open Part A after 100 releases, Part B after 40 rounds and Part C after 150 steps, so the lessons follow release 100 and step 150. */
 (function () {
   'use strict';
   const A = window.PGA.privacy, L7 = A.L, K = PG.tut, { f, same, N, W, rd } = K, once = K.memo();
@@ -238,7 +238,7 @@
       { id: 'start', short: 'Start here', title: 'What a published number can give away', color: 'slate', aspect: '4/3',
         def: '<b>Privacy-preserving learning</b> means computing something useful from data about people while limiting what the result gives away about any single one of them.',
         idea: 'Leaving out the names is not enough. Here are two harmless looking totals, and one secret that falls out of them.',
-        how: ['<b>Parts:</b> A hides one person in a count. B trains on four clients’ data without moving it. C trains a model with noise, then attacks it.', '<b>Run:</b> <b>Release</b> (Part A) or <b>Train</b> (B and C), <b>Step</b> and <b>Reset</b>. The lab opens with a finished run.', '<b>Picture and Inspector:</b> click a person, a curve or a dot. The Inspector explains it with the current numbers.', '<b>Tabs on top:</b> Classic shows the plots, Inside the math shows the calculation as boxes, and Guess first tests you.'],
+        how: ['<b>Parts:</b> A hides one person in a count. B trains on four clients’ data without moving it. C trains a model with noise, then attacks it.', '<b>Run:</b> <b>Release</b> (Part A) or <b>Train</b> (B and C), <b>Step</b> and <b>Reset</b>. The lab opens before its run.', '<b>Picture and Inspector:</b> click a person, a curve or a dot. The Inspector explains it with the current numbers.', '<b>Tabs on top:</b> Classic shows the plots, Inside the math shows the calculation as boxes, and Guess first tests you.'],
         sym: '\\(c\\) is the number of “yes” with Ana in the table, and \\(c\'\\) the number without Ana. Two tables that differ by one whole person are called <b>neighbors</b>. In the lab, “The real table” chooses which of the two is really used. The noise in step 4 belongs to ε = 0.5, a setting that the next lesson explains.',
         facts: [['What failed', 'not a missing name, but the <b>difference</b> between two correct answers', 'b'], ['What helps', 'random noise that is about as large as one person’s effect, or larger', 'g'], ['The price', 'every published number is a little wrong'], ['The questions', 'How much noise is enough? What happens when many answers are given? What about a whole trained model?']],
         set: E1, watch: () => { const o = rel('lap', E1.e, 5, E1.sa); return `Look at the plot “Laplace”. The black mark is the last release, ${f(o.xs[99])}. Now scroll down in the settings to “The real table” and press “does not”: the mark moves to about ${f(o.out[99])}, as in step 4.`; },

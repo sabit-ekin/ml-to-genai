@@ -187,7 +187,7 @@
   A.chanceAdv = function (P, N, reps, seed) { const r = M.rng(seed), out = []; for (let k = 0; k < reps; k++) { const a = [], b = []; for (let i = 0; i < P; i++) a.push(r()); for (let i = 0; i < N; i++) b.push(r()); out.push(A.roc(a, b).adv); } return M.mean(out); };
 
   /* ---------------- scenarios: ready-made settings with a few versions; the keys are the lab's link parameters ---------------- */
-  A.KOPEN = 100;                                                     // Part A opens after 100 releases, or fewer when a run is shorter (k)
+  A.KOPEN = 100;                                                     // a finished Part A shows 100 releases, or fewer when a run is shorter (k)
   const DEF = A.DEF = { A: { p: 'A', e: 1, d: 5, who: 0, in: 1, k: 1000 }, C: { p: 'C', n: 100, q: 0.2, sg: 2, C: 0.5, dc: 4, mv: 'roc' } };
   A.SCENARIOS = [
     { key: 'eps', name: 'How much noise?', color: 'blue', part: 'A', notes: '7.8', mech: 'lap', free: ['k'], watch: 'One answer is published. A small ε means a lot of noise, and little to learn about Ana. Look at how far the two curves overlap.', base: { k: 1 }, variants: [
@@ -233,7 +233,7 @@
   A.scenarioSet = (s, i) => Object.assign({}, DEF[s.part], s.base, s.variants[i].set);
   // the settings that tell the versions apart from other settings; the random numbers and the view (mv) are free
   A.scenarioKeys = s => Object.keys(DEF[s.part]).filter(k => k !== 'mv' && !(s.free || []).includes(k));
-  // what the lab shows for version i when it opens; o = { sa, sc }: the random numbers of Part A and of Part C
+  // what the lab shows for version i after its run; o = { sa, sc }: the random numbers of Part A and of Part C
   A.scenarioResult = function (s, i, o) {
     const q = A.scenarioSet(s, i), seeds = Object.assign({ sa: 4, sc: 1 }, o);
     if (s.part === 'A') {

@@ -112,7 +112,7 @@
         + '.cu-dot{color:var(--c);font:700 1em var(--ui);white-space:nowrap}.cu-bar{display:inline-block;height:.6em;background:var(--c);border-radius:2px;vertical-align:middle;margin-right:.3em}'
         + '.cu-two{border-top:2px solid var(--line);margin-top:.8em;padding-top:.5em}.cu-hi td,.cu-hi th{font-weight:700;color:var(--ink)}'
         // the rail keeps its height while a method steps: the status line and the note reserve their lines
-        + '.cu-lab .pg-runinfo{flex-basis:100%;min-height:4.3em}.cu-lab .pg-runinfo.cu-two-info{min-height:5em}.cu-metnote{min-height:2.9em}'
+        + '.cu-lab .pg-runinfo{flex-basis:100%;min-height:4.3em}.cu-lab .pg-runinfo.cu-two-info{min-height:6.6em}.cu-metnote{min-height:2.9em}'
         + '.cu-src{font-size:.86em;line-height:1.4;padding:.5em .6em;border:1px solid var(--line);border-radius:8px;background:var(--sunk);display:flex;flex-direction:column;gap:.3em}.cu-src[hidden]{display:none}.cu-src .pg-note{font-size:.95em}.cu-cite{font-size:.9em;color:var(--ink-2)}'
         // modes: one plane and the panel (beside it on a wide stage, under it otherwise); Showdown: two planes over the panel
         + '.pg-stage.cu-mix{grid-template-columns:minmax(0,1fr);grid-template-rows:22em auto;align-content:start}'
@@ -212,7 +212,7 @@
         },
         toEnd(r) { if (r.phase === 'place' && !r.means.length) return; for (let t = 0; t < 1200 && METH.gmm.step(r); t++); },
         labels: r => (r.R ? r.R.map(g => M.argmax(g)) : null),
-        refresh(r) { if (!X.length) { r.R = null; return; } if (r.G) { r.hist = []; r.mSince = false; METH.gmm.E(r); } },
+        refresh(r) { if (!X.length) { r.R = null; return; } if (r.G && !(fresh() && !r.R)) { r.hist = []; r.mSince = false; METH.gmm.E(r); } },
         status: r => r.phase === 'place' ? `${r.means.length} of ${kEff()} means placed: click the plane` : r.phase === 'done' ? `Converged after ${r.iter} EM iterations${nsNote(r)}` : `Iteration ${r.iter} · next: ${r.phase === 'E' ? 'E-step (responsibilities)' : 'M-step (parameters)'}`
       },
       dbscan: {
@@ -234,7 +234,7 @@
         step(r) { if (r.cut <= 1) return false; r.cut--; return r.cut > kEff(); },
         toEnd(r) { r.cut = Math.min(X.length, kEff()); },
         labels(r) { if (!X.length) return []; if (!r.cutCache || r.cutCache.cut !== r.cut) { const t = A.cutTree(r.L, r.cut, r.lay.order); r.cutCache = { cut: r.cut, labels: t.top.map(id => r.col[id]) }; } return r.cutCache.labels; },
-        refresh(r) { METH.agglo.compute(r); r.cut = Math.min(X.length, kEff()); },
+        refresh(r) { METH.agglo.compute(r); r.cut = fresh() ? X.length : Math.min(X.length, kEff()); },
         status: r => `${r.cut} cluster${r.cut === 1 ? '' : 's'} · ${X.length - r.cut} of ${Math.max(0, X.length - 1)} merges done (${LINK[st.p.link]} linkage)`
       },
       meanshift: {
@@ -243,7 +243,7 @@
         toEnd(r) { r.t = r.res.iters; },
         done: r => r.t >= r.res.iters,
         labels: r => (METH.meanshift.done(r) ? r.res.labels : null),
-        refresh(r) { METH.meanshift.reset(r); r.t = r.res.iters; },
+        refresh(r) { METH.meanshift.reset(r); if (!fresh()) r.t = r.res.iters; },
         status: r => METH.meanshift.done(r) ? `${r.res.modes.length} mode${r.res.modes.length === 1 ? '' : 's'} after ${r.res.iters} iterations${r.res.converged ? '' : ' (stopped at the iteration cap)'}` : `Iteration ${r.t} of ${r.res.iters} · largest move ${F(r.t ? r.res.shift[r.t - 1] : NaN, 4)}`
       },
       spectral: {
@@ -255,7 +255,7 @@
         step: r => KM.step(r.km, r.emb.Y, kEff()),
         toEnd(r) { KM.toEnd(r.km, r.emb.Y, kEff()); },
         labels: r => r.km.labels,
-        refresh(r) { METH.spectral.reset(r); METH.spectral.toEnd(r); },
+        refresh(r) { METH.spectral.reset(r); if (!fresh()) METH.spectral.toEnd(r); },
         status: r => `Embedding of ${r.emb.k} eigenvectors · k-means there: ${r.km.phase === 'done' ? `converged after ${r.km.iter} iterations` : `iteration ${r.km.iter}, next: ${r.km.phase === 'assign' ? 'assign' : 'move centers'}`}`
       }
     };
@@ -271,10 +271,14 @@
       if (r.key === 'agglo') return r.cut <= Math.min(X.length, kEff());
       return r.km.phase === 'done';
     }
-    // a fresh or changed run: finished at once, except in Storyteller (which starts at the beginning); Guess first
-    // also finishes runs that wait for clicked centers (it seeds them with k-means++)
+    // Classic opens before the run: no clusters until Play or Step (instructor, Dec 2026). New data, another method and Reset
+    // go back to that. seen: a run on these points has reached its end, and from then on a changed setting shows its result at once
+    let seen = !!api.finished;
+    const fresh = () => st.mx === 'classic' && !seen;
+    // a fresh or changed run: finished at once, except before the first run and in Storyteller (which starts at the beginning);
+    // Guess first also finishes runs that wait for clicked centers (it seeds them with k-means++)
     function finish(r) {
-      if (st.mx === 'story') return;
+      if (st.mx === 'story' || fresh()) return;
       METH[r.key].toEnd(r);
       if (st.mx === 'guess') for (let t = 0; t < 3000 && !doneOf(r); t++) METH[r.key].step(r);
     }
@@ -295,7 +299,7 @@
       else { const D = A.makeData(st.data, { n: st.n, noise: st.noise, seed: st.seed }); X = D.X; Yt = D.y ? D.y : X.map(() => null); SRC = X.map(() => -1); if (preset && D.k > 1) setK(D.k); }
       if (!isExt(st.data)) EXT = null;
       prevData = st.data; paintSrc(); extMsg = '';   // a message shows once, with the data it is about
-      insp.pin(null); ver++; elbowCache = null; kdeCache = null; st.q = -1; gq = null; st.touched = false;
+      insp.pin(null); ver++; elbowCache = null; kdeCache = null; st.q = -1; gq = null; st.touched = false; seen = !!api.finished;
       ['A', 'B'].forEach(s => { if (s === 'A' || st.view === 'two' || R[s]) newRun(s); });
       after();
     }
@@ -427,6 +431,7 @@
     }
     const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
     function resultText(s, q) {
+      if (fresh()) return 'not run yet';
       if (!q) return '…';
       if (s.show === 'J') return `inertia ${F(q.inertia, 1)}`;
       if (s.show === 'ari') return `truth match ${F(Math.abs(q.ari) < 0.005 ? 0 : q.ari, 2)}`;
@@ -438,6 +443,7 @@
     /* ---------- after every change: labels, metrics, picture, Inspector ---------- */
     function after(live) {
       if (!story.busy) storyClear();   // any change made outside the Storyteller's buttons starts its history again
+      if (fresh() && X.length && slots().every(s => R[s] && doneOf(R[s]))) seen = true;
       if (st.mx === 'guess' && R.A && !live) { const s = gStamp(); if (!gq || gq.stamp !== s) prepGuess(s); }
       slots().forEach(s => {
         const r = R[s]; if (!r) return;
@@ -484,7 +490,11 @@
     const held = { key: '', h: 0 }, high = e => e.getBoundingClientRect().height;
     function holdHeight() {
       const s = curS(), text = metNote.textContent; metNote.style.minHeight = '';
-      if (!s || !gA.offsetHeight) { held.key = ''; return; }
+      if (!s || !gA.offsetHeight) {
+        held.key = '';
+        if (st.view === 'two') { metNote.textContent = text.replace(/–/g, '0.000'); const h = high(metNote); metNote.textContent = text; metNote.style.minHeight = h + 'px'; }   // room for the scores to come
+        return;
+      }
       const key = [s.key, st.mx, st.view, st.p.init, gA.offsetWidth].join('|');
       if (held.key !== key) {
         const was = st.A; held.h = 0;
@@ -502,7 +512,7 @@
       // two methods: each section gets the colored A/B badge and edge its plane carries
       const two = st.view === 'two';
       PG.ui.abHead(g, two ? slot : null, two ? 'Method ' + slot : 'Method', AB[slot]);
-      PG.ui.select(g, { label: 'Method', value: key, options: ORDER.map(k => [k, NAME[k]]), onChange: v => { st[slot] = v; if (slot === 'A') st.rs = 0; insp.pin(null); newRun(slot); methodControls(slot); after(); } });
+      PG.ui.select(g, { label: 'Method', value: key, options: ORDER.map(k => [k, NAME[k]]), onChange: v => { st[slot] = v; if (slot === 'A') st.rs = 0; insp.pin(null); runner.stop(); seen = !!api.finished; if (fresh()) slots().forEach(newRun); else newRun(slot); methodControls(slot); after(); } });
       const kLabel = key === 'agglo' ? 'Clusters k (where the tree is cut)' : key === 'gmm' ? 'Components K' : 'Clusters k';
       if (USES[key].includes('k')) c.k = PG.ui.slider(g, { label: kLabel, min: 1, max: KMAX, value: st.p.k, onInput: v => setP('k', v, slot) });
       const starts = what => PG.ui.seg(g, { label: 'Number of starts', value: st.p.ns, options: [[1, 'One'], [NSTART, 'Best of 10', `Run the method from ten different starts and keep the one with ${what}`]], onChange: v => setP('ns', +v, slot) });
@@ -521,15 +531,15 @@
       if (key === 'dbscan') {
         c.eps = PG.ui.slider(g, { label: 'Radius ε', min: 0.02, max: 0.4, step: 0.005, value: st.p.eps, fmt: v => v.toFixed(3), onInput: v => setP('eps', v, slot) });
         PG.ui.slider(g, { label: 'minPts (the point itself counts)', min: 1, max: 20, value: st.p.mp, onInput: v => setP('mp', v, slot) });
-        runNote(g, slot === 'A' && st.view === 'one' && st.mx === 'classic' ? 'Drag the ε line in the k-distance plot below the plane. Press Reset, then Step, to watch the clusters grow point by point.' : 'Press Reset, then Step, to watch the clusters grow point by point.');
+        runNote(g, slot === 'A' && st.view === 'one' && st.mx === 'classic' ? 'Drag the ε line in the k-distance plot below the plane. Press Step to watch the clusters grow point by point.' : 'Press Step to watch the clusters grow point by point.');
       }
       if (key === 'agglo') {
         PG.ui.seg(g, { label: 'Linkage', value: st.p.link, options: Object.entries(LINK), onChange: v => setP('link', v, slot) });
-        runNote(g, slot === 'A' && st.view === 'one' && st.mx === 'classic' ? 'Drag the dashed cut line in the dendrogram, or press Reset and Step to merge one pair at a time.' : 'Press Reset and Step to merge one pair at a time.');
+        runNote(g, slot === 'A' && st.view === 'one' && st.mx === 'classic' ? 'Drag the dashed cut line in the dendrogram, or press Step to merge one pair at a time.' : 'Press Step to merge one pair at a time.');
       }
       if (key === 'meanshift') {
         PG.ui.slider(g, { label: 'Bandwidth h (Gaussian kernel)', min: 0.04, max: 0.6, step: 0.01, value: st.p.bw, fmt: v => v.toFixed(2), onChange: v => setP('bw', v, slot) });
-        runNote(g, 'Press Reset, then Play, to watch every point climb the density to its mode.');
+        runNote(g, 'Press Play to watch every point climb the density to its mode.');
       }
       if (key === 'spectral') {
         logS(g, { label: 'Affinity width γ in e^(−γ d²)', lo: 1, hi: 400, value: st.p.g, fmt: v => (v >= 10 ? v.toFixed(0) : v.toPrecision(2)), onChange: v => setP('g', v, slot) });
@@ -553,7 +563,7 @@
     function apply(r, key) {
       const mth = METH[r.key];
       if (st.mx === 'story') { if (r.key === 'agglo') { if (key === 'link') mth.compute(r); r.cut = X.length; } else mth.reset(r); return; }   // a story starts over
-      if (r.key === 'agglo') { if (key === 'link') mth.compute(r); r.cut = Math.min(X.length, kEff()); return; }
+      if (r.key === 'agglo') { if (key === 'link') mth.compute(r); r.cut = fresh() ? X.length : Math.min(X.length, kEff()); return; }
       if (r.key === 'dbscan') { mth.refresh(r); return; }
       mth.reset(r); finish(r);
     }
@@ -577,7 +587,7 @@
     /* ---------- runner ---------- */
     const runner = PG.runner(gRun, {
       step: () => { let more = false; slots().forEach(s => { const r = R[s]; if (r && METH[r.key].step(r)) more = true; }); return more; },
-      reset: () => { st.touched = false; slots().forEach(s => { const r = R[s]; if (r) METH[r.key].reset(r); }); },
+      reset: () => { st.touched = false; seen = false; slots().forEach(s => { const r = R[s]; if (r) METH[r.key].reset(r); }); },
       toEnd: () => { slots().forEach(s => { const r = R[s]; if (r) METH[r.key].toEnd(r); }); },
       draw: () => after(),
       speeds: [['Slow', 0.06], ['Medium', 0.3], ['Fast', 4]], speed: 1,
@@ -668,7 +678,7 @@
         if (r.key === 'kmeans' || r.key === 'gmm') it.push({ s: 'cen', fill: c0, stroke: C.ink, lw: 2, t: r.key === 'gmm' ? 'mean of a Gaussian' : 'cluster center' });
         if (r.key === 'meanshift') it.push({ s: 'ring', r: 6, fill: C.surface, stroke: c0, lw: 3, t: 'density peak and its points' });
       }
-      if (r && st.view === 'two' && !editing && cmp) it.push({ s: 'ring', stroke: C.ink, lw: 1.6, t: 'the methods disagree' });
+      if (r && st.view === 'two' && !editing) it.push({ s: 'ring', stroke: C.ink, lw: 1.6, t: 'the methods disagree' });
       if (st.show.truth && hasTruth()) it.push({ s: 2, fill: PG.rgba(C.ink2, 0.6), t: 'shape: the true group' });
       PG.key(o.c).set(it);
     }
@@ -798,7 +808,10 @@
       else if (st.mode === 'paint') hint = 'Paint: click or drag to add points.';
       else if (st.mode === 'erase') hint = 'Erase: drag over points to remove them.';
       if (hint) PG.text(ctx, hint, v.w / 2, v.h - 12, { C, align: 'center', size: 12, halo: true, color: C.ink2 });
+      else if (fresh() && atStart(r)) PG.waitTag(ctx, ['No clusters yet: press Play', 'Press Play'], v.w / 2, v.Y(-1) - 24, C);
     }
+    // before the first step of a run
+    const atStart = r => (r.key === 'kmeans' ? !r.C.length : r.key === 'gmm' ? !r.R : r.key === 'dbscan' ? !r.shown : r.key === 'agglo' ? r.cut >= X.length : r.key === 'meanshift' ? !r.t : !labs[r.slot] || labs[r.slot].every(c => c < 0));
     // Guess first, before the answer: grey points and only what the question needs (no clusters, regions or scores)
     function drawHidden(ctx, v, C, r) {
       ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.strokeRect(v.X(-1), v.Y(1), v.X(1) - v.X(-1), v.Y(-1) - v.Y(1));
@@ -863,7 +876,7 @@
       q.X.forEach((p, i) => {
         const [px, py] = at(p), c = q.labels[i];
         if (c < 0) { ctx.beginPath(); ctx.moveTo(px - r, py - r); ctx.lineTo(px + r, py + r); ctx.moveTo(px + r, py - r); ctx.lineTo(px - r, py + r); ctx.strokeStyle = C.ink2; ctx.lineWidth = 1.2; ctx.stroke(); return; }
-        ctx.beginPath(); ctx.arc(px, py, r, 0, 7); ctx.fillStyle = cc(c, C); ctx.fill(); if (c > 7) { ctx.strokeStyle = C.ink; ctx.lineWidth = 0.9; ctx.stroke(); }
+        ctx.beginPath(); ctx.arc(px, py, r, 0, 7); ctx.fillStyle = c == null ? C.ink2 : cc(c, C); ctx.fill(); if (c > 7) { ctx.strokeStyle = C.ink; ctx.lineWidth = 0.9; ctx.stroke(); }
       });
       if (q.G) q.G.mu.forEach((m, c) => { PG.ellipse(ctx, { X: a => at([a, 0])[0], Y: b => at([0, b])[1] }, m, q.G.S[c], 2); ctx.strokeStyle = cc(c, C); ctx.lineWidth = 1.8; ctx.stroke(); });
       if (q.C) q.C.forEach((m, c) => { const [px, py] = at(m); ctx.beginPath(); ctx.arc(px, py, Math.max(3.6, s / 28), 0, 7); ctx.fillStyle = cc(c, C); ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = 1.8; ctx.stroke(); });
@@ -884,7 +897,7 @@
       if (!best) return;
       const { z, b, nc, cw, ch, nl } = best, cells = [];
       s.variants.forEach((v, i) => {
-        const x = gap + (i % nc) * (cw + gap), y = top + Math.floor(i / nc) * (ch + gap), q = minis.runs[i], on = i === st.sv, col = C[PG.SCN_COL[i]];
+        const x = gap + (i % nc) * (cw + gap), y = top + Math.floor(i / nc) * (ch + gap), q = fresh() ? { X, labels: [] } : minis.runs[i], on = i === st.sv, col = C[PG.SCN_COL[i]];
         cells.push({ x, y, w: cw, h: ch, i });
         roundBox(ctx, x, y, cw, ch, 8); ctx.fillStyle = on ? PG.rgba(col, 0.16) : C.surface; ctx.fill(); ctx.strokeStyle = on ? col : C.line; ctx.lineWidth = on ? 2.2 : 1; ctx.stroke();
         const side1 = Math.max(20, z - 8), px = b ? x + 4 : x + (cw - side1) / 2, py = b ? y + (ch - side1) / 2 : y + 4;
@@ -970,7 +983,7 @@
       frame(ctx, w, h, C, title, sub);
       if (!hs || !hs.length) { PG.text(ctx, r.key === 'kmeans' ? 'Press Step: the curve starts at the first assignment.' : 'Press Step: the curve starts at the first E-step.', w / 2, h / 2, { C, align: 'center', color: C.ink2 }); return; }
       // in a scenario, the curves of the other versions with the same method stay in the chart, each in its version's color
-      const s = curS(), others = s ? s.variants.map((q, i) => ({ q, i, run: minis.runs[i] })).filter(o => o.i !== st.sv && o.run && o.run.hist && o.run.hist.length && A.scenarioSet(s, o.i).m === r.key) : [];
+      const s = curS(), others = s && !fresh() ? s.variants.map((q, i) => ({ q, i, run: minis.runs[i] })).filter(o => o.i !== st.sv && o.run && o.run.hist && o.run.hist.length && A.scenarioSet(s, o.i).m === r.key) : [];
       const all = others.reduce((a, o) => a.concat(o.run.hist), hs.slice()), len = Math.max(hs.length, ...others.map(o => o.run.hist.length)), own = s && st.sv >= 0 ? C[PG.SCN_COL[st.sv]] : null;
       let lo = Math.min(...all), hi = Math.max(...all); if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
       const pad = (hi - lo) * 0.08; lo -= pad; hi += pad; if (kinds) lo = Math.max(0, lo);
@@ -1385,6 +1398,7 @@
       const r = R.A;
       if (r && v === 'story') METH[r.key].reset(r);   // the story starts at the beginning
       else if (r && v !== 'classic') finish(r);
+      else if (fresh()) slots().forEach(newRun);   // back in Classic before a run of its own
       buildStage(); syncRail(); after();
     }
     const focusPt = () => (st.mx === 'guess' ? (gq && X[gq.i] ? gq.i : -1) : X[st.q] ? st.q : -1);
@@ -1993,8 +2007,8 @@
     newData(false);
     const offR = PG.onResize(L.stage, () => { kdeCache = null; sideBySide(); holdHeight(); drawAll(); }), offT = PG.onTheme(() => { kdeCache = null; drawAll(); renderMix(); });
     api.about(`<h2>How to use this lab</h2>
-<ul><li><b>Start with a scenario.</b> The bar above the lab holds eleven ready-made cases, from an unlucky start to a bad radius. Each has two to four versions. The small pictures beside the points show the result of every version, with its score: click one to open it. “Tutorial” opens the lesson that explains the idea, and “Free play” gives the lab back to you.</li>
-<li><b>Pick a method.</b> Each one opens with its finished result. Press <b>Reset</b>, then <b>Step</b> or <b>Play</b>, to watch it happen: k-means and EM move in half-steps (you can also press "Assign points" / "Move centers" or "E-step" / "M-step" yourself), DBSCAN grows clusters one point at a time, agglomerative clustering merges one pair at a time, mean shift moves every point uphill, and spectral clustering runs k-means inside its eigenvector embedding.</li>
+<ul><li><b>Start with a scenario.</b> The bar above the lab holds eleven ready-made cases, from an unlucky start to a bad radius. Each has two to four versions. Press <b>Play</b>: once the first run is done, the small pictures beside the points show the result of every version, with its score. Click one to open it. “Tutorial” opens the lesson that explains the idea, and “Free play” gives the lab back to you.</li>
+<li><b>Pick a method.</b> Each one opens with the points only. Guess the clusters, then press <b>Play</b> or <b>Step</b> to watch them form: k-means and EM move in half-steps (you can also press "Assign points" / "Move centers" or "E-step" / "M-step" yourself), DBSCAN grows clusters one point at a time, agglomerative clustering merges one pair at a time, mean shift moves every point uphill, and spectral clustering runs k-means inside its eigenvector embedding.</li>
 <li><b>See how well each point fits.</b> In Free play, the chart beside the plane is the silhouette plot: one bar per point, sorted inside its cluster. Long bars to the right fit well, bars to the left of 0 are closer to another cluster. Click a bar to find its point.</li>
 <li><b>Use the linked view</b> under the plane: the dendrogram (drag the cut line, hover a merge to ring its points), the k-distance plot (drag the ε line), the eigenvector embedding, the inertia or log-likelihood curve, or the elbow and silhouette chart for k-means (click a k).</li>
 <li><b>Inspect.</b> Hover or click any point, center or merge. The Inspector shows the rule and the numbers: distances to every center, responsibilities π N(x | μ, Σ) and their normalization, the ε-neighbor count, the linkage distance of the merge, the mean-shift step, or the eigenvector coordinates. Esc clears the pin.</li>

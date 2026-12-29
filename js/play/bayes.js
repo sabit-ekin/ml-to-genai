@@ -26,6 +26,10 @@
     const st = { mode: ['update', 'gp', 'mcmc'].includes(P.mode) ? P.mode : 'update', seed: num(P.seed, 1),
       scn: A.scenario(P.sn) ? P.sn : null, sv: -1, mx: MX.some(x => x[0] === P.mx) ? P.mx : 'classic', guess: null, score: { update: [0, 0], gp: [0, 0], mcmc: [0, 0] } };
     const curS = () => A.scenario(st.scn), versOn = () => !!st.scn && st.mx === 'classic', NSCN = 3000;   // proposals of a chain in a scenario
+    // a sampling scenario waits for its first run; after it (seen) every version and setting shows its finished chain at once. The
+    // scenarios of the other two topics are exact formulas and need no run
+    let seen = !!api.finished;
+    const waitMC = () => versOn() && curS().mode === 'mcmc' && !seen;
     if (st.scn) { st.sv = curS().variants.findIndex(v => v.key === P.sv); if (curS().mode !== st.mode) { st.scn = null; st.sv = -1; } }
     const L = PG.layout(body); body.classList.add('by-lab');
     const grow = PG.grow(body, { stick: st.mx === 'classic' && !st.scn });   // no scrolling inside; in an explain mode the stage grows with its panel
@@ -82,6 +86,7 @@
     function matched() {
       const o = Object.assign({ mode: st.mode, seed: st.seed }, cur.params()), s = curS();
       if (s) {
+        if (s.mode === 'mcmc' && !seen && o.mode === 'mcmc') o.n = NSCN;   // a chain that waits or still runs is its version all the same
         const used = q => { const u = {}; A.usesOf(q).concat('own', 'hand').forEach(k => (u[k] = q[k])); return u; };
         const v = PG.matchScenario(s, used(o), { set: (s, i) => used(A.scenarioSet(s, i)), data: ['mode', 'own'].concat(s.mode === 'gp' ? 'gd' : s.mode === 'mcmc' ? 'tg' : 'um'), keys: [...new Set(A.usesOf(o).concat(...s.variants.map((_, i) => A.usesOf(A.scenarioSet(s, i))), 'own', 'hand'))], cur: st.sv });
         if (v == null) leaveScen(); else st.sv = v;
@@ -95,19 +100,22 @@
     function leaveScen() { st.scn = null; st.sv = -1; scBar.paint(); layScen(); if (cur && cur.hold) cur.hold(); if (cur) cur.draw(); }
     function applyScen(key, vi) {
       const s = A.scenario(key); if (!s) return; const o = A.scenarioSet(s, vi);
+      if (st.scn !== key) seen = !!api.finished;
       st.scn = key; st.sv = vi; st.seed = o.seed; delete keep[o.mode]; forced = o;
       if (st.mode === o.mode) curMode = null;   // same topic: nothing to keep from before
-      st.mode = o.mode; segMode.set(o.mode, true); scBar.paint(); mount(); save(true); scBar.results(i => A.scnResult(s, A.version(key, i)));
+      st.mode = o.mode; segMode.set(o.mode, true); scBar.paint(); mount(); save(true); paintRes();
     }
+    function paintRes() { const s = curS(); if (s) scBar.results(i => (waitMC() ? 'not run yet' : A.scnResult(s, A.version(s.key, i)))); }
     // the strip under the main picture: one small picture per version, drawn when something about it changes
     function layScen() {
       const on = versOn(), s = curS();
       grow.stick(st.mx === 'classic' && !st.scn); L.stage.classList.toggle('by-scn', on);
+      paintRes();
       if (strip && (!on || strip.key !== st.scn || !strip.el.isConnected)) { strip.el.remove(); strip = null; }
       if (!on || strip) { if (strip) drawStrip(); return; }
       const el = PG.el(L.stage, 'div', 'by-strip'); el.style.setProperty('--nv', s.variants.length);
       strip = { el, key: st.scn, cv: s.variants.map((v, i) => { const c = PG.canvas(el, { label: `Version ${v.name} (click to choose it)` }); c.wrap.style.setProperty('--vc', `var(--p-${PG.SCN_COL[i]})`); PG.pointer(c.el, { click: () => applyScen(st.scn, i) }); c.el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); applyScen(st.scn, i); } }); return c; }) };
-      scBar.results(i => A.scnResult(s, A.version(s.key, i))); paintStrip(); drawStrip();
+      paintStrip(); drawStrip();
     }
     function paintStrip() { if (strip) strip.cv.forEach((c, i) => c.wrap.classList.toggle('on', i === st.sv)); }
     function drawStrip() {
@@ -143,10 +151,12 @@
       if (lutK !== C.surface + C.purple) { lutK = C.surface + C.purple; lutV = Array.from({ length: 65 }, (_, i) => PG.rgb(PG.seq(i / 64 * 0.85, C))); }
       const top = peakOf(s.set.tg || 'gauss'); ctx.save(); ctx.beginPath(); ctx.rect(0, 0, w, hp); ctx.clip();
       PG.field(ctx, v, (x, y) => lutV[Math.min(64, Math.round(64 * Math.sqrt(Math.exp(T0.logp([x, y]) - top))))], { res: 4 });
-      ctx.fillStyle = PG.rgba(C.ink, 0.45); R.c.samples.forEach(q => { ctx.beginPath(); ctx.arc(v.X(q[0]), v.Y(q[1]), 1.2, 0, 7); ctx.fill(); });
+      const S = waitMC() ? [] : R.c.samples, n = S.length;   // before the first run: only the target
+      ctx.fillStyle = PG.rgba(C.ink, 0.45); S.forEach(q => { ctx.beginPath(); ctx.arc(v.X(q[0]), v.Y(q[1]), 1.2, 0, 7); ctx.fill(); });
       if (s.show === 'right') { ctx.strokeStyle = C.ink; ctx.lineWidth = 1.4; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(v.X(0), 0); ctx.lineTo(v.X(0), hp); ctx.stroke(); ctx.setLineDash([]); }
       ctx.restore(); ctx.fillStyle = C.surface; ctx.fillRect(0, hp, w, ht); ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, hp); ctx.lineTo(w, hp); ctx.stroke();
-      const S = R.c.samples, n = S.length; ctx.beginPath(); S.forEach((q, i) => ctx.lineTo(18 + (w - 22) * i / (n - 1), hp + 4 + (ht - 8) * (b[1] - M.clamp(q[0], b[0], b[1])) / (b[1] - b[0]))); ctx.strokeStyle = C.blue; ctx.lineWidth = 1; ctx.stroke();
+      if (!n) PG.text(ctx, 'not run yet', w / 2, hp + ht / 2, { C, size: 11.5, align: 'center', color: C.ink2 });
+      ctx.beginPath(); S.forEach((q, i) => ctx.lineTo(18 + (w - 22) * i / (n - 1), hp + 4 + (ht - 8) * (b[1] - M.clamp(q[0], b[0], b[1])) / (b[1] - b[0]))); ctx.strokeStyle = C.blue; ctx.lineWidth = 1; ctx.stroke();
       PG.text(ctx, 'x₁', 3, hp + ht / 2, { C, size: 11, bold: true, color: C.blue });
     }
 
@@ -984,8 +994,9 @@
       const segS = PG.ui.seg(g1, { label: 'Sampler', value: s.sampler, options: [['mh', 'Metropolis–Hastings'], ['gibbs', 'Gibbs'], ['hmc', 'Hamiltonian'], ['mala', 'Langevin']], onChange: v => { s.sampler = v; if (v === 'gibbs' && s.target !== 'gauss') { s.target = 'gauss'; selT.set('gauss', true); field = null; s.start = null; gnote.textContent = 'Gibbs sampling switched the target to the correlated Gaussian: it needs the conditional distributions.'; } else gnote.textContent = ''; samplerControls(); newChain(); } });
       const gnote = PG.ui.note(g1, '');
       const gS = PG.el(g1, 'div', 'by-rail');
-      const runner = PG.runner(PG.ui.group(railBox, 'Run', { run: true }), { speeds: [['Slow', 0.06], ['Medium', 0.4], ['Fast', 8], ['Fastest', 80]], speed: 0,
-        step: () => { ch.step(); return ch.samples.length < 150000; }, reset: () => newChain(0), draw: () => after(), done: () => insp.refresh(), toEnd: () => { for (let i = 0; i < 3000; i++) ch.step(); }, visible: () => main.visible() });
+      const runner = PG.runner(PG.ui.group(railBox, 'Run', { run: true }), { speeds: [['Slow', 0.06], ['Medium', 0.4], ['Fast', 8], ['Fastest', 80]], speed: st.scn ? 2 : 0,
+        step: () => { ch.step(); return ch.samples.length < 150000 && !(st.scn && ch.prop === NSCN); }, reset: () => { seen = false; newChain(0); paintRes(); drawStrip(); },   // a scenario stops at NSCN; Play again goes on
+        draw: () => after(), done: () => insp.refresh(), toEnd: () => { for (let i = 0; i < 3000; i++) ch.step(); }, visible: () => main.visible() });
       const gScrub = PG.ui.group(railBox, 'Scrub through the proposals');
       const scrub = PG.ui.slider(gScrub, { label: 'Proposal', min: 0, max: 1, value: 0, fmt: v => (ch && ch.recs.length ? '#' + (ch.recs[0].t + v + 1) : '–'), onInput: v => { if (!ch || !ch.recs.length) return; runner.stop(); s.follow = false; chkF.set(false, true); s.scrub = ch.recs[0].t + v; insp.pin(mxOn() ? null : { kind: 'rec', id: s.scrub }); draw(); renderMx(); insp.refresh(); } });
       const chkF = PG.ui.check(gScrub, { label: 'Follow the latest proposal', value: true, onChange: v => { s.follow = v; if (v) { s.scrub = -1; insp.pin(null); } after(); } });
@@ -994,14 +1005,14 @@
       const met = PG.ui.metrics(railBox, ['Acceptance', 'ESS (lower)', 'Samples']);
       function samplerControls() {
         gS.innerHTML = '';
-        const sl = (key, o) => PG.ui.slider(gS, Object.assign({ value: s[key], onInput: v => { s[key] = v; if (ch && st.scn) { newChain(ch.prop || NSCN); return; } if (ch) { ch.o.sigma = s.sigma; ch.o.eps = s.eps; ch.o.L = s.L; ch.o.epsM = s.epsM; } if (X4.pend && !X4.done) { X4.pend = null; st.guess = null; X4.res = null; } save(); draw(); renderMx(); insp.refresh(); } }, o));
+        const sl = (key, o) => PG.ui.slider(gS, Object.assign({ value: s[key], onInput: v => { s[key] = v; if (ch && st.scn) { newChain(waitMC() ? 0 : ch.prop || NSCN); return; } if (ch) { ch.o.sigma = s.sigma; ch.o.eps = s.eps; ch.o.L = s.L; ch.o.epsM = s.epsM; } if (X4.pend && !X4.done) { X4.pend = null; st.guess = null; X4.res = null; } save(); draw(); renderMx(); insp.refresh(); } }, o));
         if (s.sampler === 'mh') sl('sigma', Object.assign({ label: 'Proposal sd σ', fmt: v => v.toPrecision(3) }, logS(0.03, 12)));
         if (s.sampler === 'hmc') { sl('eps', Object.assign({ label: 'Step size ε', fmt: v => v.toPrecision(3) }, logS(0.01, 1.5))); sl('L', { label: 'Leapfrog steps L', min: 1, max: 60 }); }
         if (s.sampler === 'mala') sl('epsM', Object.assign({ label: 'Step size ε', fmt: v => v.toPrecision(3) }, logS(0.02, 2.5)));
         if (s.sampler === 'gibbs') PG.ui.note(gS, 'No tuning: each move draws one coordinate from its exact conditional distribution, so every move is accepted.');
       }
       function holdMC() {   // the same for the samplers of a scenario
-        gHint.textContent = st.scn ? `Click the plane to start a chain at that point. In a scenario, a new setting starts the chain again with ${NSCN.toLocaleString('en-US')} proposals.` : 'Click the plane to restart the chain from that point. A new step size keeps the samples drawn so far: press Reset to judge it alone.';
+        gHint.textContent = st.scn ? `Click the plane to start a chain at that point. Play draws ${NSCN.toLocaleString('en-US')} proposals. After that, a new setting shows its own chain of the same length at once.` : 'Click the plane to restart the chain from that point. A new step size keeps the samples drawn so far: press Reset to judge it alone.';
         gS.style.minHeight = ''; if (!versOn() || !gS.offsetHeight) return; const k0 = s.sampler;
         gS.style.minHeight = Math.ceil(Math.max(...new Set([k0].concat(curS().variants.map((_, i) => A.scenarioSet(curS(), i).sm)).map(k => { s.sampler = k; samplerControls(); return gS.getBoundingClientRect().height; })))) + 'px'; s.sampler = k0; samplerControls();
       }
@@ -1009,9 +1020,9 @@
       L.stage.className = 'pg-stage by-rows';
       const main = PG.canvas(L.stage, { label: 'The target density with the chain, its proposals and the marginal histograms', cls: 'by-main' });
       const tr = PG.canvas(L.stage, { label: 'Trace plots of x₁ and x₂', cls: 'by-small' });
-      // in a scenario a chain is ready at once, with NSCN proposals; Reset empties it, so that Play shows it from the start
+      // a scenario that has been run shows a chain of NSCN proposals at once; before that, and after Reset, it is empty and Play draws it
       function newChain(n) {
-        n = n == null ? (st.scn ? NSCN : 0) : n; runner.stop();
+        n = n == null ? (st.scn && !waitMC() ? NSCN : 0) : n; runner.stop();
         const T0 = A.TARGETS[s.target];
         ch = A.makeChain({ target: s.target, sampler: s.sampler, sigma: s.sigma, eps: s.eps, L: s.L, epsM: s.epsM, seed: st.seed, start: s.start || T0.start, maxRec: 5000 });
         hist = { done: 0, x: new Float64Array(NB), y: new Float64Array(NB) };
@@ -1025,6 +1036,7 @@
       function recAt(t) { if (!ch || !ch.recs.length) return null; const i = t - ch.recs[0].t; return ch.recs[i] || null; }
       function after() {
         if (!ch) return;
+        if (waitMC() && ch.prop >= NSCN) { seen = true; paintRes(); drawStrip(); }
         const n = ch.recs.length; scrub.input.max = String(Math.max(1, n - 1));
         if (s.follow) scrub.set(Math.max(0, n - 1), true); else if (s.scrub >= 0) scrub.set(M.clamp(s.scrub - (n ? ch.recs[0].t : 0), 0, Math.max(0, n - 1)), true);
         // histograms grow incrementally
@@ -1106,6 +1118,7 @@
           ctx.beginPath(); marg[1].d.forEach((d, j) => { const py = v.Y(y0 + (j + 0.5) * by), px = rb + rw * d / mxy; j ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }); ctx.strokeStyle = C.purple; ctx.lineWidth = 2; ctx.stroke();
           PG.text(ctx, [`${A.SAMPLERS[s.sampler]} on "${ch.T.name}"`, A.SAMPLERS[s.sampler]], f.px0 + 8, f.py0 + 13, { C, size: 12, bold: true, halo: true });
           PG.text(ctx, pendOn() && X4.pend && !X4.done ? w < 420 ? 'plain arrow: not decided yet' : 'plain arrow: not decided yet · bars: samples · line: truth' : w < 420 ? 'bars: samples · line: truth' : 'arrow: accepted · ×: rejected · bars: samples · line: truth', f.px0 + 8, f.py0 + 29, { C, size: 11, halo: true, color: C.ink2 });
+          if (!mxOn() && !ch.prop) PG.waitTag(ctx, ['No samples yet: press Play', 'Press Play'], f.px0 + f.pw / 2, f.py0 + f.ph / 2, C);
           for (let t = Math.ceil(x0); t <= x1; t += 2) PG.text(ctx, String(t).replace('-', '−'), v.X(t), v.Y(y0) - 8, { C, size: 11, align: 'center', halo: true, color: C.ink2 });
           for (let t = Math.ceil(y0) + 1; t < y1 - 1; t += 2) PG.text(ctx, String(t).replace('-', '−'), v.X(x1) - 5, v.Y(t), { C, size: 11, align: 'right', halo: true, color: C.ink2 });
         }
@@ -1129,7 +1142,7 @@
         leave: () => insp.hover(null)
       });
       listen(tr, { click: p => { const g = tr.geo; if (!g || !ch.recs.length) return; const t = Math.round(g.from + (p.x - 34) / (g.w - 44) * Math.max(1, g.N - 1 - g.from)); const rec = ch.recs.slice().reverse().find(r => r.n <= t) || ch.recs[0]; runner.stop(); s.follow = false; chkF.set(false, true); s.scrub = rec.t; insp.pin({ kind: 'rec', id: rec.t }); after(); } });
-      newChain(n0);
+      newChain(waitMC() ? 0 : n0);
       // back from another topic: the same chain and its samples
       if (RS && RS.ch && RS.params.tg === s.target && RS.params.sm === s.sampler) { ch = RS.ch; hist = RS.hist; s.start = RS.start; after(); }
       const SDESC = {
@@ -1249,6 +1262,7 @@
         box(id) { if (mHid()) return; stopStory(); if (st.mx === 'story') { const k = SEQ.indexOf(id); if (k >= 0) { X4.rev = Math.max(X4.rev, k); if (X4.rev === SEQ.length - 1) commitPend(); } } insp.toggle({ kind: 'box', id }); draw(); renderMx(); },
         onMx() {
           const p = pendOn(); runner.el.parentNode.hidden = p; gScrub.hidden = p; if (p) runner.stop();
+          if (st.scn && !seen) { if (waitMC() ? ch.prop : ch.prop < NSCN) newChain(); }   // the explain modes show a scenario's full chain
           X4.pend = null; X4.done = false; X4.rev = 0; X4.res = null;
           if (p) { s.follow = true; s.scrub = -1; chkF.set(true, true); ensurePend(); }
           if (st.mx === 'detective' && ch && !ch.recs.length) { ch.step(); after(); }
@@ -1258,9 +1272,10 @@
         idle() {
           const C = PG.col(), d = SDESC[s.sampler], last = ch && ch.recs.length ? ch.recs[ch.recs.length - 1] : null;
           const rows = [['proposals · accepted', ch ? `${ch.prop} · ${ch.acc}` : '–'], ['effective sample size x₁ · x₂', essC.n > 0 ? `${F(essC.v[0], 0)} · ${F(essC.v[1], 0)} of ${essC.m}` : 'needs more samples']];
-          if (last && !runner.playing()) rows.push(['latest: ' + (last.acc ? 'accepted' : 'rejected'), last.kind === 'gibbs' ? 'A = 1' : `A = ${F(Math.min(1, Math.exp(last.logA)), 3)}`]);
+          // the row and the small chart keep their room before and while the chain runs, so a phone page does not jump
+          rows.push(last && !runner.playing() ? ['latest: ' + (last.acc ? 'accepted' : 'rejected'), last.kind === 'gibbs' ? 'A = 1' : `A = ${F(Math.min(1, Math.exp(last.logA)), 3)}`] : ['latest proposal', last ? '…' : '–']);
           return { kicker: A.SAMPLERS[s.sampler], title: 'How it moves', color: C.teal, body: `<p>Markov chain Monte Carlo (MCMC) draws samples from a density π(x) known only up to a constant, by a random walk whose long-run distribution is π. ${d.body}</p><p>The effective sample size (ESS) counts how many independent draws the correlated chain is worth (from its autocorrelation). Scrub to any proposal, or click the trace, to see why it was accepted.</p>`, tex: d.tex, rows,
-            mini: ch && ch.samples.length > 30 ? (ctx, w, h) => { const S = ch.samples.slice(-4000), ac = [0, 1].map(dd => A.autocorr(S.map(q => q[dd]), 60)); ctx.strokeStyle = C.line; ctx.beginPath(); ctx.moveTo(10, h / 2 + 10); ctx.lineTo(w - 10, h / 2 + 10); ctx.stroke(); ac.forEach((a, k) => { ctx.beginPath(); a.forEach((r, t) => { const px = 10 + (w - 20) * t / 60, py = h / 2 + 10 - (h / 2 - 18) * r; t ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }); ctx.strokeStyle = k ? C.teal : C.blue; ctx.lineWidth = 2; ctx.stroke(); }); PG.text(ctx, 'autocorrelation of x₁ (blue) and x₂ (teal), lags 0–60', 8, 9, { C, size: 10, color: C.ink2 }); } : null };
+            mini: ch ? (ctx, w, h) => { if (ch.samples.length <= 30) { PG.text(ctx, 'autocorrelation: needs more samples', 8, 9, { C, size: 10, color: C.ink2 }); return; } const S = ch.samples.slice(-4000), ac = [0, 1].map(dd => A.autocorr(S.map(q => q[dd]), 60)); ctx.strokeStyle = C.line; ctx.beginPath(); ctx.moveTo(10, h / 2 + 10); ctx.lineTo(w - 10, h / 2 + 10); ctx.stroke(); ac.forEach((a, k) => { ctx.beginPath(); a.forEach((r, t) => { const px = 10 + (w - 20) * t / 60, py = h / 2 + 10 - (h / 2 - 18) * r; t ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }); ctx.strokeStyle = k ? C.teal : C.blue; ctx.lineWidth = 2; ctx.stroke(); }); PG.text(ctx, 'autocorrelation of x₁ (blue) and x₂ (teal), lags 0–60', 8, 9, { C, size: 10, color: C.ink2 }); } : null };
         },
         explain(sel) {
           const C = PG.col();
@@ -1276,7 +1291,7 @@
     const offR = PG.onResize(L.stage, redraw), offT = PG.onTheme(redraw);
     api.about(`<h2>How to use this lab</h2>
 <p>Three topics (chosen in the rail) share one Inspector: hover anything for the numbers behind it, click to pin, Esc to clear.</p>
-<ul><li><b>Start with a scenario.</b> The bar above the lab holds ten ready-made cases, from a prior that is too sure to a chain that never finds the second hill. Each has three versions. The small pictures show all of them with their results: click one to open it in the large view. <b>Free play</b> leaves everything as it is.</li>
+<ul><li><b>Start with a scenario.</b> The bar above the lab holds ten ready-made cases, from a prior that is too sure to a chain that never finds the second hill. Each has three versions. The small pictures compare them: click one to open it in the large view. A scenario about sampling waits for you: press Play once, and all three versions show their chains and results. <b>Free play</b> leaves everything as it is.</li>
 <li><b>Updating.</b> A coin with a Beta prior, or an unknown mean with a Normal prior and known noise. Add observations one at a time (or play a stream drawn from a true value you choose) and watch prior × likelihood become the posterior. The lower plot traces the posterior mean and its credible interval as data arrive; click a step to see the update it made.</li>
 <li><b>Your data.</b> In Updating, type or paste your own observations under "Your data": a run of coin flips (H and T, or 1 and 0) or a list of numbers. They replace the data, in order, and are read in your browser only; nothing is uploaded or saved in the link.</li>
 <li><b>Explain modes.</b> The tabs above the lab pick a mode for any topic; "Classic" is the lab as described here. <i>Detective</i> draws Bayes' rule as a block diagram with this update's numbers (prior × likelihood ÷ evidence = posterior, at a point you click), the counts or precisions that add up to the posterior, and the evidence as a sum of one log term per observation; for a Gaussian process, the posterior at a place x* (the kernel matrix, the weights of each observation, the mean as a weighted sum of the y values, and the variance as prior minus explained); for MCMC, one proposal from start to accept or reject, with the log acceptance ratio as a sum of terms. <i>Storyteller</i> replays the computation: one observation at a time (yesterday's posterior is today's prior), or one stage of a proposal at a time. <i>Guess first</i> asks before it shows: where the posterior mean lands after a batch of new data, what the GP mean is at x*, or whether a proposal is accepted given its uniform draw u. Click any box or column for its math in the Inspector.</li>
@@ -1285,7 +1300,7 @@
 <h2>Things to try</h2>
 <ul><li>Scenario "Weak or strong prior", version "Very sure": press Play stream. After how many flips does the shaded range reach the true chance? Then set both sliders of the prior to 5 and press Reset and Play stream.</li>
 <li>Scenario "Choose the kernel": place one more point near x = 0.7 with "+ Add". Which kernel changes the most?</li>
-<li>Scenario "Two hills", version "Small steps": click the plane on the right hill. What does the new chain say about the left one?</li>
+<li>Scenario "Two hills", version "Small steps": press Play and wait for the end, then click the plane on the right hill. What does the new chain say about the left one?</li>
 <li>Coin, prior Beta(20, 20), true chance 0.9, Play stream: how many flips until the posterior mean passes 0.8? Repeat with Beta(1, 1). What does a strong prior cost, and what does it buy with little data?</li>
 <li>Mean, prior sd τ₀ = 0.2 centered at −2, true mean 2: watch the weight on the prior mean (Inspector) fall as n grows. Why does the posterior predictive (orange) never get narrower than σ?</li>
 <li>Gaussian process, "Two clusters with a gap", radial basis function (RBF) kernel: drag ℓ from 0.05 to 2. Where does the band widen, and what happens to the sampled functions in the gap? Then press "Fit by marginal likelihood".</li>

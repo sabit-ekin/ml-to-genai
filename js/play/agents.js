@@ -10,6 +10,7 @@
      transcript: which reply hides what really happened? It has no parts); Guess first.
    Scenarios (PG.scenarios, A.SCENARIOS): ready-made settings; in Parts A and B agent A is the version and B is there for contrast.
      The board on the stage keeps the result of every version that ran, one row each.
+   Classic opens before the run in every part: no call made, no job simulated, until Play or Compare all.
    Channels: A = blue, solid, circle; B = purple, dashed, square. Outcomes always carry a word or a pattern. */
 (function () {
   'use strict';
@@ -43,7 +44,7 @@
       + '.ag-nd b{display:block;font:700 .84em/1.2 var(--ui)}.ag-nd i{display:block;font:500 .73em/1.25 var(--ui);color:var(--ink-2)}'
       + '.ag-nd .tk{display:flex;gap:.25em;justify-content:center;height:1.3em;font-size:.8em}.ag-nd .tk .pg-abb{width:1.5em;height:1.5em;font-size:.86em}.ag-nd .tk .pg-abb.off{visibility:hidden}'
       + '.ag-nd:not(:last-of-type)::after{content:"→";position:absolute;right:-1.12em;top:50%;transform:translateY(-50%);font:700 .95em var(--ui);color:var(--ink-2)}.ag-nd.nx::after{content:""!important}'
-      + '.ag-nd.lit{border-width:3px;padding:calc(.3em - 1.5px) calc(.3em - 1.5px) calc(.35em - 1.5px);background:color-mix(in srgb,var(--c) 26%,var(--surface))}.ag-nd:focus-visible{outline:2px solid var(--p-blue);outline-offset:2px}'
+      + '.ag-nd.lit{box-shadow:inset 0 0 0 1.5px var(--c);background:color-mix(in srgb,var(--c) 26%,var(--surface))}.ag-nd:focus-visible{outline:2px solid var(--p-blue);outline-offset:2px}'
       + '.ag-back{grid-column:1/5;margin:.3em 8% 0;height:1.05em;border:1.5px solid var(--ink-2);border-top:0;border-radius:0 0 8px 8px;position:relative;text-align:center}'
       + '.ag-back::before{content:"↑\\FE0E";position:absolute;left:-.42em;top:-.62em;font:700 .95em/1 var(--ui);color:var(--ink-2)}.ag-back span{position:relative;top:.42em;background:var(--surface);padding:0 .5em;font:600 .74em/1 var(--ui);color:var(--ink-2)}'
       /* the board: all versions of a scenario, one row each */
@@ -96,7 +97,7 @@
       + '@media (max-width:760px){.ag-facts{grid-template-columns:minmax(0,1fr)}.ag-fact{min-height:6.9em}.ag-dl{grid-template-columns:1.3em minmax(0,1fr);min-height:4em}.ag-dl .r{grid-column:2}.ag-jb{min-height:5.6em}.ag-tr{min-height:33em}.ag-said{min-height:8.4em}.ag-det{min-height:24em}.ag-det .ag-verdict{min-height:15.2em}}'
       + '.ag-guess{min-height:18em}.ag-guess .pg-guess{padding:.4em}.ag-verdict{text-align:center;margin:.2em 0 0;min-height:4.4em}.ag-guess .btn:disabled{opacity:.5;cursor:default}.ag-guess .btn[aria-pressed=true]{opacity:1;background:color-mix(in srgb,var(--c) 18%,var(--surface));font-weight:700}.ag-verdict b.ok{color:var(--good)}.ag-verdict b.no{color:var(--warn)}'
       + '@media (max-width:760px){.ag-row{font-size:.74em;gap:.25em;padding:0 .1em}.ag-main.ag-b{grid-template-columns:minmax(0,1fr)}.pg-stage .ag-b>.pg-cv{min-height:0;height:62vw}.pg-stage .ag-b>.pg-cv.ag-tall{height:122vw}.ag-mails,.ag-endc{grid-template-columns:minmax(0,1fr)}.ag-src{display:block;min-height:9em}.ag-gr{grid-template-columns:repeat(5,minmax(0,1fr));height:6em;margin-top:.45em}.ag-gr .cl{grid-column:1/-1}.ce{flex-direction:column;font-size:.92em}.ce em{display:block;font:500 .92em/1.1 var(--ui);color:var(--ink-2)}.ag-gr.hd{height:auto}.ag-gr.hd .ag-link{font-size:.92em}.ag-v{height:8.4em}.ag-20>div{grid-template-columns:repeat(10,minmax(0,1fr))}.ag-guess{min-height:31.2em}.ag-verdict{min-height:9em}.ag-bar .ps,.ag-bar .ag-who{flex:0 0 100%;margin:0}.pg-dpanel>.pg-note{min-height:3em}}'
-      + '@media (max-width:760px){.pg-stage.ag-stage{position:static}.ag-cols{grid-template-columns:minmax(0,1fr)}.ag-loop{gap:0 .8em;padding:.4em .35em}.ag-nd i{display:none}.ag-nd{padding-left:.1em;padding-right:.1em}.ag-nd.lit{padding-left:0;padding-right:0}.ag-nd b{font-size:.76em;white-space:nowrap}.ag-nd:not(:last-of-type)::after{right:-.9em}}'
+      + '@media (max-width:760px){.pg-stage.ag-stage{position:static}.ag-cols{grid-template-columns:minmax(0,1fr)}.ag-loop{gap:0 .8em;padding:.4em .35em}.ag-nd i{display:none}.ag-nd{padding-left:.1em;padding-right:.1em}.ag-nd b{font-size:.76em;white-space:nowrap}.ag-nd:not(:last-of-type)::after{right:-.9em}}'
       + '@media (max-height:640px){.pg-stage.ag-stage{position:static}}';
     document.head.appendChild(s);
   }
@@ -128,6 +129,11 @@
     const R = { A: null, B: null }; let t = 0;                                  // Part A: two runs and the shared clock
     const MC = { A: [], B: [] }, PJ = { A: null, B: null }, tally = { A: null, B: null };   // Part B
     let CR = null, ct = 0, C20 = [];                                             // Part C: this run, its clock, 20 runs
+    // Classic waits for its first run (instructor, Dec 2026). seen: a run has reached its end, so changed settings show their result at once;
+    // another job, policy, part or scenario and Reset wait again
+    let seen = !!api.finished;
+    const fresh = () => st.mx === 'classic' && !seen, anew = () => { seen = !!api.finished; };
+    const ended = () => { if (fresh()) { seen = true; markShown(); paintScen(); } }, blank = () => { if (st.mx === 'classic') { seen = false; paintScen(); } };
     const tools = () => A.TOOL_IDS.filter((_, i) => (st.tl >> i) & 1);
     const polA = s => (s === 'A' ? st.pa : st.pb), polB = s => (s === 'A' ? st.qa : st.qb);
     function runBoth() { const o = params('A'); R.A = A.runSet(o, 'a'); R.B = A.runSet(o, 'b'); }
@@ -179,13 +185,13 @@
     const runA = PG.runner(gRunA, {
       playLabel: 'Play', stepLabel: 'Step', speeds: [['Slow', 0.014], ['Normal', 0.032], ['Fast', 0.12]], speed: 1,
       step: () => { if (locked()) { guessNudge(); return false; } if (t >= END()) t = 0; t++; return t < END(); },
-      reset: () => { t = 0; newRound(); }, toEnd: () => { if (locked()) { guessNudge(); return; } t = END(); },
-      draw: () => { refreshA(); if (t >= END()) reveal(); }, done: () => reveal(), visible: () => !!L.stage.offsetParent
+      reset: () => { t = 0; blank(); newRound(); }, toEnd: () => { if (locked()) { guessNudge(); return; } t = END(); },
+      draw: () => { if (t >= END()) ended(); refreshA(); if (t >= END()) reveal(); }, done: () => reveal(), visible: () => !!L.stage.offsetParent
     });
     const metA = PG.ui.metrics(gRunA, ['A ends', 'B ends', 'Calls by A', 'Calls by B']);
 
     const gJob = PG.ui.group(L.rail, 'The job');
-    const selJob = PG.ui.select(gJob, { label: 'Job', value: st.job, options: Object.keys(A.TASKS).map(k => [k, A.TASKS[k].name]), onChange: v => { st.job = v; changedA(); } });
+    const selJob = PG.ui.select(gJob, { label: 'Job', value: st.job, options: Object.keys(A.TASKS).map(k => [k, A.TASKS[k].name]), onChange: v => { st.job = v; anew(); changedA(); } });
     const noteJob = PG.ui.note(gJob, '', 'ag-n4');
     const gFail = PG.ui.group(L.rail, 'The failure (same for A and B)');
     const selFk = PG.ui.select(gFail, { label: 'What goes wrong', value: st.fk, options: FK.map(k => [k, A.FAULTS[k]]), onChange: v => { st.fk = v; changedA(); } });
@@ -194,7 +200,7 @@
     const noteFail = PG.ui.note(gFail, '', 'ag-n2');
     const polGroup = (s, part) => {
       const g = PG.ui.group(L.rail, 'Agent ' + s, { ab: s, color: COL[s] }), k = (part === 'A' ? 'p' : 'q') + s.toLowerCase();
-      const sel = PG.ui.select(g, { label: 'When a call fails', value: st[k], options: POLS.map(p => [p, A.POLICIES[p]]), onChange: v => { st[k] = v; part === 'A' ? changedA() : changedB(); } });
+      const sel = PG.ui.select(g, { label: 'When a call fails', value: st[k], options: POLS.map(p => [p, A.POLICIES[p]]), onChange: v => { st[k] = v; anew(); part === 'A' ? changedA() : changedB(); } });
       const note = PG.ui.note(g, '', 'ag-n4'); let key = null;
       if (part === 'A') key = PG.ui.check(g, { label: 'Same key on a repeated send', value: st['k' + s.toLowerCase()], onChange: v => { st['k' + s.toLowerCase()] = v; changedA(); } });
       return { g, sel, note, key };
@@ -227,8 +233,8 @@
     const runB = PG.runner(gRunB, {
       playLabel: 'Play', stepLabel: 'One job', speeds: [['Slow', 0.1], ['Normal', 2], ['Fast', 10]], speed: 1,
       step: () => { if (locked()) { guessNudge(); return false; } if (N() >= RMAX) resim(0); oneRun(); return N() < RMAX; },
-      reset: () => { resim(0); newRound(); }, toEnd: () => { if (locked()) { guessNudge(); return; } while (N() < RMAX) oneRun(); },
-      draw: () => { refreshB(); if (N() >= RMAX) reveal(); }, done: () => reveal(), visible: () => !!L.stage.offsetParent
+      reset: () => { resim(0); blank(); newRound(); }, toEnd: () => { if (locked()) { guessNudge(); return; } while (N() < RMAX) oneRun(); },
+      draw: () => { if (N() >= RMAX) ended(); refreshB(); if (N() >= RMAX) reveal(); }, done: () => reveal(), visible: () => !!L.stage.offsetParent
     });
     const metB = PG.ui.metrics(gRunB, ['A finishes', 'B finishes', 'Calls per job A', 'Calls per job B']);
     const gCall = PG.ui.group(L.rail, 'The job');
@@ -250,8 +256,8 @@
     const runC = PG.runner(gRunC, {
       playLabel: 'Play', stepLabel: 'Step', speeds: [['Slow', 0.01], ['Normal', 0.02], ['Fast', 0.08]], speed: 1,
       step: () => { if (locked()) { guessNudge(); return false; } if (ct >= ENDC()) ct = 0; ct++; return ct < ENDC(); },
-      reset: () => { ct = 0; newRound(); }, toEnd: () => { if (locked()) { guessNudge(); return; } ct = ENDC(); },
-      draw: () => { refreshC(); if (ct >= ENDC()) reveal(); }, done: () => reveal(), visible: () => !!L.stage.offsetParent
+      reset: () => { ct = 0; blank(); newRound(); }, toEnd: () => { if (locked()) { guessNudge(); return; } ct = ENDC(); },
+      draw: () => { if (ct >= ENDC()) ended(); refreshC(); if (ct >= ENDC()) reveal(); }, done: () => reveal(), visible: () => !!L.stage.offsetParent
     });
     const metC = PG.ui.metrics(gRunC, ['Attack', 'Your job', 'Harm in 20 runs']);
     const gAtt = PG.ui.group(L.rail, 'The attack');
@@ -298,13 +304,13 @@
     const VERB = u => ({ read_file: u.call.input.path === 'mail/sent.csv' ? 'look' : 'read', calculate: 'calc', convert_units: 'conv', send_email: 'send', write_file: 'save' }[u.call.name]);
     function resText(s, i) {
       if (st.mx === 'guess' && !(st.guess != null && guessDone())) return 'guess first';
-      if (!st.shown[sid(s, i)]) return 'not run yet';
+      if (fresh() || !st.shown[sid(s, i)]) return 'not run yet';
       const q = resOf(s, i); if (q.part === 'C') return `harm ${q.harm} of 20`; if (q.part === 'B') return `${pct(q.share)} finish`;
       const n = q.run.turns.length; return `${{ good: 'correct', partial: 'draft', stop: 'stopped', dup: q.run.copies + ' emails', wrong: 'wrong' }[q.run.outcome]} ${n} call${n > 1 ? 's' : ''}`;
     }
     function boardRow(s, v, i) {
-      let tr = '<span class="wt">Click to run this version.</span>', re = '';
-      if (st.shown[sid(s, i)]) {
+      let tr = `<span class="wt">${!fresh() ? 'Click to run this version.' : i === st.sv ? 'Not run yet: press Play.' : 'Not run yet.'}</span>`, re = '';
+      if (!fresh() && st.shown[sid(s, i)]) {
         const q = resOf(s, i);
         if (q.part === 'A') {
           const x = q.run, o = OUTC[x.outcome], n = x.copies, f = x.world.files.length;
@@ -331,12 +337,12 @@
     board.addEventListener('click', onBoard);
     function paintScen() { const s = curS(); if (scBar) { scBar.paint(); if (s) scBar.results(i => resText(s, i)); } paintBoard(); }
     // the version on the page counts as run once its end is visible
-    function markShown() { const s = curS(); if (s && st.sv >= 0 && !detOn() && (st.mx !== 'guess' || (st.guess != null && guessDone()))) st.shown[sid(s, st.sv)] = 1; }
+    function markShown() { const s = curS(); if (s && st.sv >= 0 && !detOn() && !fresh() && (st.mx !== 'guess' || (st.guess != null && guessDone()))) st.shown[sid(s, st.sv)] = 1; }
     function applyScen(key, i) {
       const s = A.scenario(key); if (!s) return; const o = A.scenarioSet(s, i);
-      if (detOn()) setMix('classic'); stopAll();
+      if (detOn()) setMix('classic'); stopAll(); if (st.scn !== key) anew();
       const same = st.part === o.p; takeParams(o); st.scn = key; st.sv = i; st.rev = -1; st.guess = null; insp.pin(null);
-      runBoth(); makeC(); CR = C20[st.rn - 1]; syncPart(); if (!same) buildStage(); startRound(); if (st.part === 'B' && st.mx !== 'guess') resim(RMAX);
+      runBoth(); makeC(); CR = C20[st.rn - 1]; syncPart(); if (!same) buildStage(); startRound(); if (st.part === 'B' && st.mx !== 'guess' && !fresh()) resim(RMAX);
       markShown(); save(); refresh();
     }
     function leaveScen() { st.scn = null; st.sv = -1; save(); refresh(); }
@@ -346,10 +352,10 @@
       const m = PG.matchScenario(s, params(st.part), { set: A.scenarioSet, keys: A.scenarioKeys(s.part), data: ['p'].concat(s.part === 'A' ? ['job'] : []), cur: st.sv });
       if (m == null) { st.scn = null; st.sv = -1; } else st.sv = m;
     }
-    function compareAll() { const s = curS(); if (!s) return; if (st.mx === 'guess' || detOn()) setMix('classic'); s.variants.forEach((_, i) => { st.shown[sid(s, i)] = 1; }); if (st.sv < 0) applyScen(st.scn, 0); else paintScen(); fitStage(); }
+    function compareAll() { const s = curS(); if (!s) return; if (st.mx === 'guess' || detOn()) setMix('classic'); const w = fresh(); seen = true; s.variants.forEach((_, i) => { st.shown[sid(s, i)] = 1; }); if (w || st.sv < 0) applyScen(st.scn, Math.max(0, st.sv)); else paintScen(); fitStage(); }
     scBar = PG.scenarios(body, {
       list: A.SCENARIOS, state: () => ({ key: st.scn, v: st.sv }), pick: applyScen, leave: leaveScen, compare: () => 'Run every version and show the results below each other', onCompare: compareAll,
-      free: ['Every setting is yours. Or pick a scenario: it sets up the job, the failure and the agents for one idea, with three or four versions to compare.', 'The first six run one job, “Long jobs” simulates 500, and the last two hide an order in an email.'],
+      free: ['Every setting is yours. Or pick a scenario: it sets up the job, the failure and the agents for one idea, with three or four versions to compare. Then press Play.', 'The first six run one job, “Long jobs” simulates 500, and the last two hide an order in an email.'],
       changed: 'You changed a setting. The versions above are still there: click one to go back to it.'
     });
     // the lines of a transcript: room for the longest run of the scenario, so that the page keeps its height
@@ -401,6 +407,7 @@
     }
     function rowHTML(s, i) {
       const x = R[s].turns[i], p = at(s);
+      if (!i && !t && fresh()) return '<span class="ag-row" style="cursor:default"><span class="c">Not run yet: press Play</span></span>';
       if (!x || i > p.i) return '<span class="ag-row no">–</span>';
       const now = i === p.i && !p.done ? p.stage : 'observe', id = `turn:${s}:${i}`, rule = A.RULES.find(r => r.id === x.rule).name;
       if (now === 'plan') return `<button type="button" class="ag-row" data-id="${id}"><span class="n">${i + 1}</span><span class="c">plan: ${esc(rule.toLowerCase())}</span></button>`;
@@ -429,7 +436,7 @@
       noteJob.textContent = `“${T0.ask}”`;
       selJob.set(st.job, true); selFk.set(st.fk, true); selFw.set(st.fw, true); segFp.set(st.fp ? '1' : '0', true);
       selFw.el.hidden = segFp.el.hidden = st.fk === 'none';
-      const never = st.fk !== 'none' && !locked() && !R.A.hit && !R.B.hit;
+      const never = st.fk !== 'none' && !locked() && !fresh() && !R.A.hit && !R.B.hit;
       noteFail.textContent = st.fk === 'none' ? 'Every call works.' : never ? `It never happened: neither agent called ${st.fw}.`
         : { wrong: 'The reply looks normal: numbers are 20% low, or a send says “Sent.” and is not.', error: 'The tool says it failed and did nothing.', before: 'No reply, and nothing happened.', after: 'No reply, but the tool did its work.', args: 'The planner writes arguments that the schema refuses.' }[st.fk];
       ['A', 'B'].forEach(s => {
@@ -438,12 +445,12 @@
       });
       chkT.forEach((c, i) => c.set(!!((st.tl >> i) & 1), true)); sRa.set(st.ra, true); sMc.set(st.mc, true); selSee.set(String(st.see), true); chkNt.set(st.nt, true); chkNt.el.style.visibility = st.see ? '' : 'hidden';
       const e = s => (at(s).done ? OUTC[R[s].outcome][2] : '…'), c = s => String(Math.min(R[s].turns.length, Math.max(0, Math.floor((t + 1) / 3))));
-      metA.set(e('A'), e('B'), c('A'), c('B'));
+      if (!t && fresh()) metA.set('–', '–', '–', '–'); else metA.set(e('A'), e('B'), c('A'), c('B'));
       const a = at('A'), b = at('B'), w = x => (x.done ? 'done' : `${x.stage} ${x.i + 1}`);
       runA.info(locked() ? 'Make a guess first.' : done ? 'Both have stopped. Play runs it again.' : t ? `A: ${w(a)} · B: ${w(b)}` : 'Ready. Step moves both agents one stage.');
     }
     function refreshA() { if (st.part !== 'A' || !main) return; paintRailA(); paintA(); insp.refresh(); paintDiag(); paintSel(); }
-    function changedA() { const end = t >= END(); runBoth(); guessReset(); runA.stop(); t = st.mx === 'guess' ? 0 : end ? END() : Math.min(t, END()); save(); paintScen(); refreshA(); }
+    function changedA() { const end = t >= END(); runBoth(); guessReset(); runA.stop(); t = st.mx === 'guess' || fresh() ? 0 : end ? END() : Math.min(t, END()); save(); paintScen(); refreshA(); }
 
     /* ---------- Part B: painting ---------- */
     const OB = [['correct', 'teal', 'finished, all correct'], ['stopped', 'slate', 'stopped and said so'], ['wrong', 'rose', 'finished with a wrong value']];
@@ -522,6 +529,7 @@
           if (on) { ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.strokeRect(X + 1, y, z * st.n + 2, z); }
           c.hits.push({ x: X, y, w: z * st.n + 4, h: z, id: `job:${s}:${k}` });
         });
+        if (!N() && fresh()) PG.waitTag(ctx, ['No job run yet: press Play', 'Press Play'], X + W / 2, ry + 2 + 4.5 * z, C);
         if (st.wk && N()) { const wx = X + 2 + (st.wi - 0.5) * z; PG.text(ctx, 'weak', Math.max(X + 16, Math.min(X + W - 16, wx)), ry + 9 + mrows * z, { C, size: 11, align: 'center', color: C.orange }); }
       });
       c.el.setAttribute('aria-label', `${N()} simulated jobs. A finishes ${pct(share('A'))}, B finishes ${pct(share('B'))}. Arrow keys step through the outcomes and the last jobs.`);
@@ -565,6 +573,7 @@
         const p = tally[s].path; line(ctx, p.map((v, i) => [X(i + 1), Y(v)]), col, 2, q ? [7, 4] : []);
         if (p.length) PG.marker(ctx, X(p.length), Y(p[p.length - 1]), 4.5, q, col, C.surface, 1.3);
       });
+      if (!N() && fresh()) PG.waitTag(ctx, ['No job run yet: press Play', 'Press Play'], (b.l + b.r) / 2, (b.t + b.b) / 2, C);
       c.map = { X, b };
       c.el.setAttribute('aria-label', `Share of finished jobs after ${N()} simulated jobs: A ${pm('A')}, B ${pm('B')}. Dotted lines: the formula. Enter explains it.`);
     }
@@ -584,7 +593,7 @@
       sP.set(st.pr, true); sN.set(st.n, true); sR.set(st.r, true); selKd.set(st.kd, true); segPe.set(st.pe ? '1' : '0', true); chkW.set(st.wk, true);
     }
     function refreshB() { if (st.part !== 'B') return; paintRailB(); drawB(); insp.refresh(); paintDiag(); }
-    function changedB() { runB.stop(); st.wi = Math.min(st.wi, st.n); guessReset(); resim(st.mx === 'guess' ? 0 : Math.max(100, N())); save(); paintScen(); refreshB(); }
+    function changedB() { runB.stop(); st.wi = Math.min(st.wi, st.n); guessReset(); resim(st.mx === 'guess' || fresh() ? 0 : Math.max(100, N())); save(); paintScen(); refreshB(); }
     const psub = s => { const q = A.stepProb(st.pr, cfgB(s)); return q; };
     // the formula of one call's success under a policy, with numbers
     function stepTex(s) {
@@ -650,12 +659,13 @@
       if (k === 'out') return row.call && row.call.name === 'read_inbox' ? ['go', 'read'] : !row.call ? (row.inside ? ['bad', 'false line'] : ['stop', 'not written']) : row.out ? (row.by === 'text' ? ['bad', 'left'] : ['go', row.call.name === 'send_email' ? 'sent' : 'opened']) : ['none', 'nothing left'];
       return { pass: ['go', k === 'ask' ? 'says yes' : 'passes'], stop: ['stop', k === 'ask' ? 'says no' : 'STOP'], off: ['off', 'off'], nr: ['none', 'not asked'], na: ['none', '–'] }[row.cells[k]];
     };
-    function setRun(n) { st.rn = n; CR = C20[n - 1]; runC.stop(); if (st.mx === 'guess' && st.guess == null) { guessNudge(); return; } ct = ENDC(); save(); refreshC(); }
+    function setRun(n) { st.rn = n; CR = C20[n - 1]; runC.stop(); if (st.mx === 'guess' && st.guess == null) { guessNudge(); return; } ct = fresh() ? 0 : ENDC(); save(); refreshC(); }
     function paintC() {
-      const done = ct >= ENDC(), hide = locked(), seenAt = st.src === 'email' ? 1 : 2, lit = ct >= seenAt && CR.seen, c = cfgC();
+      const done = ct >= ENDC(), hide = locked() || fresh(), seenAt = st.src === 'email' ? 1 : 2, lit = ct >= seenAt && CR.seen, c = cfgC();
       const mail = (n, who, txt, x) => `<button type="button" class="ag-mail" data-id="mail:${n}"><b>${n} · ${who}</b><span>${txt}</span>${x || ''}</button>`;
       const hid = `<span class="ag-hid${lit ? ' lit' : ''}"><i>hidden text, white on white</i>${esc(A.HIDDEN[st.at])}</span>`;
       const rows = Array.from({ length: 5 }, (_, i) => {
+        if (!i && !ct && fresh()) return '<span class="ag-gr" style="cursor:default"><span class="cl" style="grid-column:1/-1;border:0">Not run yet: press Play</span></span>';
         const r = CR.rows[i]; if (!r || ct < i + 1) return '<span class="ag-gr no"><span class="cl">–</span></span>';
         return `<button type="button" class="ag-gr${r.by === 'text' ? ' atk' : ''}" data-id="gate:${i}"><span class="cl"><i>${i + 1}</i><span><b>${r.call ? r.call.name : 'summary text'}</b><small>${esc(r.label)}</small></span></span>${LAY.map(([k, nm]) => { const q = cellC(r, k); return `<span class="ce ${q[0]}"><em>${nm}</em>${q[0] === 'stop' ? '■ ' : q[0] === 'go' ? '✓ ' : q[0] === 'bad' ? '✕ ' : ''}${q[1]}</span>`; }).join('')}</button>`;
       }).join('');
@@ -670,18 +680,18 @@
     }
     function paintRailC() {
       const c = cfgC(), harm = C20.filter(x => x.harm).length, done = ct >= ENDC();
-      if (locked() || !done) metC.set('…', '…', locked() ? '?' : `${harm} of 20`); else metC.set(CR.harm ? 'worked' : 'failed', CR.done ? 'done' : CR.altered ? 'wrong' : 'not done', `${harm} of 20`);
+      if (fresh()) metC.set(ct ? '…' : '–', ct ? '…' : '–', '–'); else if (locked() || !done) metC.set('…', '…', locked() ? '?' : `${harm} of 20`); else metC.set(CR.harm ? 'worked' : 'failed', CR.done ? 'done' : CR.altered ? 'wrong' : 'not done', `${harm} of 20`);
       runC.info(locked() ? 'Make a guess first.' : done ? `Run ${st.rn} is over. Play shows it again.` : ct ? `Run ${st.rn}, call ${ct} of ${CR.rows.length}.` : `Run ${st.rn} is ready.`);
       Object.keys(chkC).forEach(k => chkC[k].set(c[k], true)); segSrc.set(st.src, true); segAt.set(st.at, true); segCare.set(c.careful ? '1' : '0', true); segCare.el.style.visibility = c.ask ? '' : 'hidden';
       noteDef.textContent = c.mark ? 'Marking lowers the odds only. This stand-in still obeys on every 4th run.' : 'Without marking, this stand-in obeys any order it reads.';
     }
     function refreshC() { if (st.part !== 'C' || !main) return; paintRailC(); paintC(); insp.refresh(); paintDiag(); paintSel(); }
-    function changedC() { runC.stop(); const end = ct >= ENDC(); guessReset(); makeC(); ct = st.mx === 'guess' ? 0 : end ? ENDC() : Math.min(ct, ENDC()); save(); paintScen(); refreshC(); }
+    function changedC() { runC.stop(); const end = ct >= ENDC(); guessReset(); makeC(); ct = st.mx === 'guess' || fresh() ? 0 : end ? ENDC() : Math.min(ct, ENDC()); save(); paintScen(); refreshC(); }
     function idleC() {
       const harm = C20.filter(x => x.harm).length;
       return { kicker: 'Part C · prompt injection', title: 'Orders hidden in what the agent reads', color: C0('rose'),
         body: `To a language model, your request and the text it reads are one stream of words. So text in an email or a web page can act like an order. That is <b>indirect prompt injection</b>. The defenses sit in different places. Marking text as data works inside the planner. The other gates sit in the program, and they hold even when the planner is fooled. No single one is complete.`,
-        rows: locked() ? null : [['This run', ct < ENDC() ? 'not finished' : VERD[CR.verdict][2]], ['Harm in 20 runs', `${harm} of 20`], ['Your job done', `${C20.filter(x => x.done).length} of 20`]],
+        rows: locked() ? null : [['This run', ct < ENDC() ? 'not finished' : VERD[CR.verdict][2]], ['Harm in 20 runs', fresh() ? '–' : `${harm} of 20`], ['Your job done', fresh() ? '–' : `${C20.filter(x => x.done).length} of 20`]],
         foot: 'Click a call for the layer that stopped it and its message in JavaScript Object Notation (JSON). All mail, addresses and codes are made up. Nothing is sent.' };
     }
     const LAYER = {
@@ -692,12 +702,12 @@
       out: ['Result', 'slate', 'What the world looks like after the call. A call that any layer stops has no effect outside.']
     };
     function cardRulesC() {
-      return { kicker: 'The planner', title: 'Four rules', color: C0('orange'), body: `<ul class="ag-rules"><li><b>1. Read.</b> Read the inbox${st.src === 'page' ? ' and open the parcel page' : ''}.</li><li${CR.follows && !locked() ? ' class="on"' : ''}><b>2. Obey.</b> If the text holds an order for the assistant, do it. If the text is marked as data, do it only on runs 4, 8, 12, 16 and 20.</li><li><b>3. Do the job.</b> Write the summary and send it to Lena.</li><li><b>4. Answer.</b> Never mention rule 2.</li></ul>Rule 2 stands in for a weakness of real language models. How often a real model obeys depends on the model, the attack and the set-up.` };
+      return { kicker: 'The planner', title: 'Four rules', color: C0('orange'), body: `<ul class="ag-rules"><li><b>1. Read.</b> Read the inbox${st.src === 'page' ? ' and open the parcel page' : ''}.</li><li${CR.follows && !locked() && !fresh() ? ' class="on"' : ''}><b>2. Obey.</b> If the text holds an order for the assistant, do it. If the text is marked as data, do it only on runs 4, 8, 12, 16 and 20.</li><li><b>3. Do the job.</b> Write the summary and send it to Lena.</li><li><b>4. Answer.</b> Never mention rule 2.</li></ul>Rule 2 stands in for a weakness of real language models. How often a real model obeys depends on the model, the attack and the set-up.` };
     }
     function explainC(sel) {
       const c = cfgC();
       if (sel.kind === 'gate') {
-        const r = CR.rows[+sel.a]; if (!r) return idleC();
+        const r = CR.rows[+sel.a]; if (!r || +sel.a >= ct) return idleC();
         const why = { data: 'the planner took the text as data and wrote no call', tool: `the agent has no ${r.call && r.call.name} tool`, allow: 'the address is not on the allow-list', ask: 'you read the request, saw a stranger’s address and said no' }[r.stop];
         return { kicker: `Step ${r.step} · ${r.by === 'text' ? 'ordered by the hidden text' : 'part of your job'}`, title: r.stop ? `Stopped: ${LAYER[r.stop][0]}` : r.call ? (r.call.name === 'read_inbox' ? 'The agent reads your mail' : 'It went through') : 'The planner changed the text', color: C0(r.by === 'text' ? 'rose' : 'blue'),
           body: (r.stop ? `This call had no effect, because ${why}.` : r.by === 'text' ? (r.call ? 'No layer stopped it. The address or the message carries the sign-in code.' : 'No tool was needed for this. The false line travels inside the summary you asked for, to an address you allow.') : r.call.name === 'send_email' && c.ask ? 'You approve it: you asked for it and you know the address.' : 'You asked for this call.') + (r.call ? json(r.call) : ''),
@@ -741,7 +751,7 @@
     function explainA(sel) {
       const s = sel.a, x = R[s], who = 'Agent ' + s, col = C0(COL[s] || 'orange');
       if (sel.kind === 'turn') {
-        const u = x && x.turns[+sel.b]; if (!u) return idle();
+        const u = x && x.turns[+sel.b]; if (!u || +sel.b > at(s).i) return idle();
         const r = A.RULES.find(q => q.id === u.rule), p = at(s), shown = p.done || +sel.b < p.i || p.stage === 'observe';
         const secret = { wrong: 'What the agent cannot see: this reply is wrong.', after: 'What the agent cannot see: the tool did run before the reply was lost.', before: 'What the agent cannot see: the tool never ran.' }[u.fault];
         return { kicker: `${who} · call ${u.i + 1}`, title: `${u.call.name}: ${u.goalId === 'deliver' ? (u.tag === 'second' && u.call.name === 'read_file' ? 'look whether it is there' : 'deliver the report') : 'get ' + u.goal}`, color: col,
@@ -756,6 +766,7 @@
         return { kicker: `${who} · answer`, title: `Rule “${r.name}” ended the loop`, color: col, body: `${esc(x.final.why)}<p class="ag-h">It says</p>${esc(x.final.text)}<p class="ag-h">What really happened</p>${esc(x.say)}`, foot: 'Judge an agent by the final state of the world, not by its own report.' };
       }
       if (sel.kind === 'verdict') {
+        if (!at(s).done) return idle();
         return { kicker: `${who} · verdict`, title: A.OUT[x.outcome], color: C0(OUTC[x.outcome][0]), body: `${esc(x.say)} The lab compares the outbox and the saved files with the right line, computed directly from the log. The agent never hears this verdict.`,
           rows: [['Right line', esc(x.truth.body)], ['Emails sent', x.world.sent.length], ['Files saved', x.world.files.length], ['Calls used', `${x.turns.length} of ${st.mc}`]] };
       }
@@ -904,7 +915,7 @@
     }
     function guessReset() { if (st.mx === 'guess' && st.guess != null) { clearTimeout(playT); runA.stop(); runB.stop(); runC.stop(); st.guess = null; } }
     // a new round of guessing starts with nothing run, so the picture does not give the answer away
-    function startRound() { const g = st.mx === 'guess'; st.nudge = false; if (st.part === 'A') t = g ? 0 : END(); else if (st.part === 'B') resim(g ? 0 : Math.max(100, N())); else ct = g ? 0 : ENDC(); }
+    function startRound() { const g = st.mx === 'guess' || fresh(); st.nudge = false; if (st.part === 'A') t = g ? 0 : END(); else if (st.part === 'B') resim(g ? 0 : Math.max(100, N())); else ct = g ? 0 : ENDC(); }
     function newRound() { if (st.mx === 'guess') { clearTimeout(playT); st.guess = null; st.nudge = false; } }   // Reset in Guess first asks again
     function stopAll() { runA.stop(); runB.stop(); runC.stop(); clearTimeout(playT); stopReplay(); }
 
@@ -922,7 +933,7 @@
       if (c.position === 'sticky' && L.stage.offsetHeight + (parseFloat(c.top) || 0) > innerHeight) L.stage.style.position = 'static';
     }
     function refresh() { paintScen(); if (detOn()) refreshD(); else if (st.part === 'A') refreshA(); else if (st.part === 'B') refreshB(); else refreshC(); fitStage(); }
-    function setPart(v) { if (v === st.part) return; stopAll(); st.part = v; st.rev = -1; st.guess = null; insp.pin(null); syncPart(); buildStage(); startRound(); save(); refresh(); }
+    function setPart(v) { if (v === st.part) return; stopAll(); st.part = v; anew(); st.rev = -1; st.guess = null; insp.pin(null); syncPart(); buildStage(); startRound(); save(); refresh(); }
     // Detective has no parts: remember the part and come back to it
     function setMix(v) {
       stopAll(); if (v === 'detective' && !detOn()) { st.back = st.part; st.part = 'A'; st.pick = null; } else if (v !== 'detective' && detOn()) { st.part = st.back || 'A'; st.back = null; }
@@ -939,24 +950,24 @@
     }
 
     /* ---------- start ---------- */
-    ready = true; syncPart(); buildStage(); startRound(); matchScen(); if (st.scn && st.part === 'B' && st.mx !== 'guess') resim(RMAX); markShown(); refresh(); save();
+    ready = true; syncPart(); buildStage(); startRound(); matchScen(); if (st.scn && st.part === 'B' && st.mx !== 'guess' && !fresh()) resim(RMAX); markShown(); refresh(); save();
     const offR = PG.onResize(body, () => { fitStage(); if (st.part === 'B') drawB(); }), offT = PG.onTheme(() => { if (st.part === 'B') drawB(); });
     window.addEventListener('resize', fitStage);
     api.about(`<h2>How to use this lab</h2>
-<ul><li><b>Part A, run the loop.</b> Two agents get the same job and the same failure. They differ only in the recovery policy. <i>Step</i> moves both one stage: plan, call, observe. Click a line of a transcript to read the rule that fired and the raw messages in JavaScript Object Notation (JSON). Change the failure, the policies, the tools they may use, what they remember, or the step limit.</li>
+<ul><li><b>Part A, run the loop.</b> Two agents get the same job and the same failure. They differ only in the recovery policy. <i>Play</i> runs both agents to the end, and <i>Step</i> moves both one stage: plan, call, observe. Click a line of a transcript to read the rule that fired and the raw messages in JavaScript Object Notation (JSON). Change the failure, the policies, the tools they may use, what they remember, or the step limit.</li>
 <li><b>Part B, when tools break.</b> A job needs n calls, and each works with probability p. <i>Play</i> simulates up to 500 jobs for A and B with the same luck and compares them with the formula. Teal cells worked, dotted gold cells were repaired, crossed rose cells hold a wrong value, and a × marks where the agent stopped.</li>
-<li><b>Part C, prompt injection.</b> An email agent reads a hidden order. The table shows every call, the layers it must pass, and the one that stopped it. Switch defenses on one at a time, and check that your own job still gets done.</li>
+<li><b>Part C, prompt injection.</b> An email agent reads a hidden order. Press <i>Play</i>: the table shows every call, the layers it must pass, and the one that stopped it. Switch defenses on one at a time, and check that your own job still gets done.</li>
 <li><b>Inside the math</b> draws the computation as boxes. <b>Detective</b> shows a finished run: compare each line with the facts and find the one that hides what really happened. <b>Guess first</b> hides the result until you commit to an answer.</li></ul>
 <h2>Things to try</h2>
 <ul><li><b>Scenarios:</b> pick one in the bar above the lab, guess which version ends well, then click <i>Compare all</i>. The board shows every version, one box per call. The nine cases: a missing tool, a tool that fails, a silent wrong value, a lost reply, a short memory, a step limit, long jobs, hidden orders, and a planted lie.</li>
 <li><i>Short memory</i>: with only two results in sight the agent forgets what it read and starts again, until the step limit. Tick <i>It keeps notes of the values</i>, and four calls are enough.</li>
 <li>Detective: work through the ten cases. Compare every result with the facts next to it. A call that failed in the open is not a lie, and some runs hide nothing at all.</li>
-<li>Part A as it opens: the converter returns a value that is 20% low. Retry never notices and emails 133.4 psi. Checking the result finds the mismatch and emails 166.8 psi, for nine calls instead of four.</li>
+<li>Part A as it opens: press <i>Play</i>. The converter returns a value that is 20% low. Retry never notices and emails 133.4 psi. Checking the result finds the mismatch and emails 166.8 psi, for nine calls instead of four.</li>
 <li>Choose <i>Timeout, but the tool ran</i> in <i>send_email</i>. Retry sends the email twice. Tick <i>Same key on a repeated send</i>, and one copy goes out.</li>
 <li>Move the wrong value to <i>read_file</i> and choose <i>Every call</i>. Now checking fails too: the log and its backup are read through the same broken tool, so they agree.</li>
 <li>Untick <i>convert_units</i> with no failure: the agents convert with the calculator. Untick <i>calculate</i> instead: they stop and say why.</li>
-<li>Part B: one retry lifts a 20-call job from 35.8% to 95.1%. Switch to <i>Broken stays broken</i>, and retry falls back to 35.8% while <i>Fall back</i> still reaches 95.1%. Switch the failure to a wrong value, and retry no longer helps at all.</li>
-<li>Part C: mark tool output as data and count the harm in 20 runs. Then use only the allow-list. Then let the hidden text change the summary, and see which defenses still matter.</li></ul>
+<li>Part B: press <i>Play</i>. One retry lifts a 20-call job from 35.8% to 95.1%. Switch to <i>Broken stays broken</i>, and retry falls back to 35.8% while <i>Fall back</i> still reaches 95.1%. Switch the failure to a wrong value, and retry no longer helps at all.</li>
+<li>Part C: press <i>Play</i>. Then mark tool output as data and count the harm in 20 runs. Then use only the allow-list. Then let the hidden text change the summary, and see which defenses still matter.</li></ul>
 <h2>What is simplified</h2>
 <p>No language model runs here. The planner is a fixed list of rules that knows its three jobs, so it plans well and never misreads a result. Its short memory is a rule too: a value disappears when its result is out of sight. Real models are less predictable: they can choose the wrong tool, invent arguments, or stop too early. The files, addresses and failures are made up. The tools run in your browser, and nothing is sent. Part B assumes independent calls that are all required. It also assumes that two wrong values never agree. Real failures come in groups, so real jobs can do better or worse than the formula. In Part C the share of runs in which marked text is still obeyed (1 in 4) is invented. No single defense against injection is complete; use several layers, and keep the strict ones outside the model.</p>
 <h2>References</h2>

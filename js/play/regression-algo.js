@@ -418,7 +418,7 @@
     h.method === 'enet' ? ['rho'] : [], h.method === 'huber' ? ['epsilon', 'alpha'] : [], h.method === 'knn' ? ['k', 'weights'] : [], h.method === 'tree' ? ['maxDepth', 'minLeaf'] : []);
   const SCENARIOS = [
     { key: 'degree', name: 'Which degree?', color: 'teal', notes: '4.12', set: { d: 'sine', n: 15, noise: 0.2, seed: 2, panel: 'cx' },
-      watch: 'Fifteen points around a sine wave, and three polynomials. The chart below shows the error for every degree: look where training and fresh test part.',
+      watch: 'Fifteen points around a sine wave, and three polynomials. Once trained, the chart below shows the error for every degree: look where training and fresh test part.',
       variants: [{ key: 'one', name: 'Too simple: 1', set: { a_degree: 1 }, see: 'A straight line cannot bend. The error is large on the training points and on new points.' },
         { key: 'good', name: 'Good: 3', set: { a_degree: 3 }, see: 'Enough freedom for one hill and one valley, and no more. Close to the true curve (dashed).' },
         { key: 'wild', name: 'Too flexible: 12', set: { a_degree: 12 }, see: 'The smallest training error of the three, and yet a much larger error on new points than degree 3.' }] },
@@ -442,7 +442,7 @@
         { key: 'tree', name: 'Fits: a tree', set: { a_method: 'tree', a_maxDepth: 1 }, see: 'One cut and two flat pieces: exactly the shape of the truth.' },
         { key: 'knn', name: 'Softens: k-NN', set: { a_method: 'knn', a_k: 5 }, see: 'k-nearest neighbors (k-NN) averages 5 points. Near the jump it mixes both sides and makes a ramp.' }] },
     { key: 'split', name: 'Bias and variance', color: 'gold', notes: '4.12', by: 'bv', set: { d: 'sine', n: 30, noise: 0.2, seed: 2, panel: 'bv', a_method: 'knn' },
-      watch: 'The lab repeats the experiment with 50 new samples (thin lines). Is the average off, or do the lines scatter? The bars add it up.',
+      watch: 'After Train, the lab repeats the experiment with 50 new samples (thin lines). Is the average off, or do the lines scatter? The bars add it up.',
       variants: [{ key: 'one', name: 'Variance: k = 1', set: { a_k: 1 }, see: 'The average is close to the true curve, but every sample gives another answer.' },
         { key: 'mid', name: 'Balance: k = 5', set: { a_k: 5 }, see: 'A little bias, much less variance: the smallest total of the three.' },
         { key: 'many', name: 'Bias: k = 15', set: { a_k: 15 }, see: 'The lines lie close together, and together they miss the hill and the valley.' }] },

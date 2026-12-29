@@ -1,5 +1,5 @@
 /* Regression lab (#play-regression): seven regression methods on 1-D points you can drag, add and erase.
-   One model, two overlaid, or two side by side; a lower panel shows residuals, coefficient paths (drag λ),
+   It opens untrained: the points and the true curve, until Train. One model, two overlaid, or two side by side; a lower panel shows residuals, coefficient paths (drag λ),
    a bias–variance experiment, or error against complexity. The Inspector explains any point, any place on the
    x axis, any coefficient and any complexity setting from the fitted objects in regression-algo.js.
    Modes (the tab bar above the lab; link parameter mx): Classic is the lab above. Detective draws the method as a
@@ -155,7 +155,7 @@
     const ctl = { A: {}, B: {} };
 
     /* ---------- layout and controls ---------- */
-    const L = PG.layout(body);
+    const L = PG.layout(body); body.classList.add('rg-lab');
     const grow = PG.grow(body, { stick: st.mx === 'classic' });   // no scrolling inside; in a mode the lab grows with the panel
     if (!document.getElementById('rg-style')) {
       const s = document.createElement('style'); s.id = 'rg-style';
@@ -168,19 +168,25 @@
         + '.rg-bar2{display:flex;gap:.4em;align-items:center;flex-wrap:wrap;margin:.1em 0 .4em;font-size:.9em;color:var(--ink-2)}.rg-bar2 .btn[aria-pressed=true]{border-color:var(--ink-blue);background:color-mix(in srgb,var(--ink-blue) 12%,var(--surface))}'
         + '.rg-verdict{min-height:4.4em}.rg-sep{border-top:1px solid var(--line);margin:.7em 0 .4em}.rg-mixs .pg-guess p{margin:.3em 0}'
         + '.rg-src{font-size:.86em;line-height:1.4;padding:.5em .6em;border:1px solid var(--line);border-radius:8px;background:var(--sunk);display:flex;flex-direction:column;gap:.3em}.rg-src[hidden]{display:none}.rg-src .pg-note{font-size:.95em}.rg-cite{font-size:.9em;color:var(--ink-2)}'
-        + '@media (max-width:760px){.pg-stage.rg-stage{grid-template-rows:auto}.pg-stage.rg-scn{grid-template-columns:minmax(0,1fr)}.pg-stage .pg-cv.rg-cmp{min-height:46vw}.pg-stage.rg-side{grid-template-columns:1fr}.pg-stage .pg-cv.rg-panel{min-height:62vw}.pg-stage.rg-mixs{grid-template-rows:84vw auto}.pg-stage.rg-mixs .pg-cv{min-height:0}}';
+        + '@media (max-width:760px){.rg-lab .pg-dock .pg-run{min-height:82px}.pg-stage.rg-stage{grid-template-rows:auto}.pg-stage.rg-scn{grid-template-columns:minmax(0,1fr)}.pg-stage .pg-cv.rg-cmp{min-height:46vw}.pg-stage.rg-side{grid-template-columns:1fr}.pg-stage .pg-cv.rg-panel{min-height:62vw}.pg-stage.rg-mixs{grid-template-rows:84vw auto}.pg-stage.rg-mixs .pg-cv{min-height:0}}';
       document.head.appendChild(s);
     }
     const modeBar = PG.modes(body, MIXES, st.mx, v => setMix(v));
     buildScen();
-    // training step by step (Classic; model A): A as it is after k steps of its own training, with the fully trained
-    // curve dashed. Any other change (data, a setting, the method) ends it and the full fit returns.
-    // train: { k, total, unit, first, reached, eta, chunk, full } or null
+    // training step by step (Classic): the model as it is after k steps of its own training. The lab opens untrained: the points and
+    // the true curve, until Train (instructor, Dec 2026). New data, another method and Reset go back to that. seen: a training has
+    // reached its end on this data, and from then on a slider or a dragged point refits at once. The modes always show a fitted model.
+    // train: { k, total, unit, chunk, S, one, short } or null; S: per model its own steps (null: one pass); short: per model the curve
+    // gradient descent ended on, when that is not yet the exact fit
     const gTrain = PG.ui.group(L.rail, 'Run · train step by step', { run: true });
-    let train = null, byRunner = false;
+    let train = null, byRunner = false, seen = !!api.finished;
+    const WAIT = { err: 'Not trained yet: press Train', wait: true };
+    const waiting = () => !seen && !train && !mixOn();
+    const early = () => !seen && !mixOn();   // before the first training has ended: nothing that gives its result away
+    const startOver = () => { train = null; trainRun.stop(); seen = !!api.finished; };
     const TRAIN_NOTE = {
-      ols: 'Training starts with every coefficient at 0: a flat line at the mean of y. Each gradient step moves the coefficients downhill on the mean squared error. The dashed curve is the exact least-squares answer.',
-      ridge: 'Training starts with every coefficient at 0. Each gradient step moves downhill on the mean squared error plus the ridge penalty. The dashed curve is the exact ridge answer.',
+      ols: 'Training starts with every coefficient at 0: a flat line at the mean of y. Each gradient step moves the coefficients downhill on the mean squared error, toward the exact least-squares answer.',
+      ridge: 'Training starts with every coefficient at 0. Each gradient step moves downhill on the mean squared error plus the ridge penalty, toward the exact ridge answer.',
       lasso: 'Coordinate descent: each sweep updates the coefficients one at a time, and sets one to exactly 0 when its pull on the data is smaller than λ.',
       enet: 'Coordinate descent: each sweep updates the coefficients one at a time, shrinking them with both penalties; small ones become exactly 0.',
       huber: 'Training starts from least squares. Each round gives the points far from the line less weight (they fade), then refits with those weights.',
@@ -188,37 +194,47 @@
       knn: 'Nothing to train: k-nearest neighbors only stores the points. All the work happens when it predicts.'
     };
     const SPEEDS = [['Slow', 0.01], ['Normal', 0.03], ['Fast', 0.1]];   // steps per frame; the runner reads them each frame
+    const slotsNow = () => (st.view === 'one' ? ['A'] : ['A', 'B']);
     const startTrain = () => {
-      const full = fitOne(st.hp.A), s = full && !full.err ? A.trainSteps(full) : null;
-      train = s && s.total > 0 ? Object.assign(s, { k: s.first, chunk: Math.max(1, Math.ceil(s.total / 120)), full }) : null;
-      // every model takes about 4 s at Normal (1.3 s Fast, 12 s Slow), whether it has 4 steps or 300
-      if (train) { const per = Math.max(1, Math.ceil(train.total / train.chunk) - train.first) / 240; SPEEDS[0][1] = per / 3; SPEEDS[1][1] = per; SPEEDS[2][1] = per * 3; }
+      const full = slotsNow().map(s => fitOne(st.hp[s]));
+      if (full.some(m => m.err)) { train = null; return; }
+      const S = full.map(m => A.trainSteps(m)), has = S.map(s => !!s && s.total > 0), one = S.length === 1;
+      if (!has.includes(true)) train = { k: 0, total: 1, unit: 'Pass', chunk: 1 };
+      else { const total = one ? S[0].total : Math.min(120, Math.max(...S.map(s => (s ? s.total : 1)))); train = { k: -1, total, unit: one ? S[0].unit : 'Step', chunk: Math.ceil(total / 120) }; }   // two models side by side: each does its own steps in the same time
+      Object.assign(train, { S, one, short: S.map((s, i) => (s && s.eta && !s.reached ? fitOne(Object.assign({}, full[i].hp, { upTo: s.total })) : null)) });
+      // every model takes about 4 s at Normal (1.3 s Fast, 12 s Slow), whether it has 4 steps or 300; a single pass is done at once
+      const n = Math.ceil(train.total / train.chunk) - train.k, per = n < 2 ? 3 : n / 240; SPEEDS[0][1] = per / 3; SPEEDS[1][1] = per; SPEEDS[2][1] = per * 3;
+      hold();
     };
-    const upTo = () => Math.min(train.total, train.k * train.chunk);
+    const upTo = () => Math.min(train.total, train.k * train.chunk), done = () => !train || upTo() >= train.total;
+    // how many of its own steps the model of slot i has done (undefined: fitted completely, also after the last step)
+    const doneOf = i => { const s = train && train.S[i]; return !s || !s.total || done() ? undefined : train.one ? upTo() : Math.min(s.total, Math.round(s.total * upTo() / train.total)); };
     const trainFit = () => { byRunner = true; refit(); byRunner = false; };
     const trainRun = PG.runner(gTrain, {
       playLabel: 'Train', stepLabel: 'Step', speeds: SPEEDS, speed: 1,
       step: () => {
-        if (!train || upTo() >= train.total) { startTrain(); if (!train) return false; train.k--; }
-        train.k++; trainFit();
-        return upTo() < train.total;
+        if (done()) { startTrain(); if (!train) return false; }
+        train.k++; if (done()) seen = true;
+        trainFit();
+        return !done();
       },
-      reset: () => { startTrain(); if (train) trainFit(); },
-      toEnd: () => { train = null; refit(); },
+      reset: () => { train = null; seen = false; refit(); },
+      toEnd: () => { train = null; seen = true; refit(); },
       visible: () => !!L.stage.offsetParent
     });
     const trainNote = PG.ui.note(gTrain, '');
     function trainUI() {
-      const m = train ? train.full : fit.A, s = m && !m.err ? A.trainSteps(m) : null, head = gTrain.querySelector('.pg-gh');
-      gTrain.hidden = mixOn() || !m || !!m.err;
-      if (head) head.textContent = st.view === 'one' ? 'Run · train step by step' : 'Run · train model A step by step';
-      trainRun.el.hidden = !s || !s.total; trainNote.textContent = TRAIN_NOTE[st.hp.A.method] || '';
-      if (!s || !s.total) { if (s && !s.total) trainNote.textContent = 'Nothing to train step by step with these settings: the fit takes a single step.'; return; }
-      const unit = s.unit.toLowerCase(), lr = s.eta ? ` Learning rate η = 0.5/L = ${s.eta.toPrecision(2)}.` : '';
-      if (!train) { trainRun.info(s.reached ? `Fully trained: ${s.total} ${unit}${s.total === 1 ? '' : 's'}. Press Train to watch it learn.` : `Shown: the exact fit. Gradient descent gets ${s.total} steps; press Train to see how far it gets.`); trainNote.textContent += lr; return; }
-      const k = upTo(), mse = fit.A && !fit.A.err ? A.mse(fit.A, X, Y) : NaN;
-      trainRun.info((k === 0 ? 'Before training' : `${train.unit} ${k} of ${train.total}`) + ` · training MSE ${isFinite(mse) ? mse.toFixed(4) : '–'}` + (k >= train.total ? (train.reached ? ' · fully trained' : ' · stopped') : ''));
-      trainNote.textContent += lr + (k >= train.total && !train.reached ? ` After ${train.total} steps gradient descent is still short of the exact answer (dashed): these features are badly conditioned, so some directions shrink very slowly. Try a lower degree or radial basis features.` : '');
+      const two = st.view !== 'one', S = train ? train.S : slotsNow().map(s => A.trainSteps(fit[s] && !fit[s].err ? fit[s] : fitOne(st.hp[s]))), s = S[0], k = train ? upTo() : 0, slow = S.some(q => q && q.eta && !q.reached);
+      gTrain.hidden = mixOn() || !fit.A || (!!fit.A.err && !fit.A.wait);
+      trainNote.textContent = two ? 'Trains both models side by side on the same points. A method without steps, such as k-nearest neighbors, is ready at once.'
+        : s && !s.total ? 'Nothing to train step by step with these settings: the fit takes a single step.' : (TRAIN_NOTE[st.hp.A.method] || '') + (s && s.eta ? ` Learning rate η = 0.5/L = ${s.eta.toPrecision(2)}.` : '');
+      if (slow) {   // written from the start, shown at the end, so the rail does not move
+        const x = PG.el(trainNote, 'span'); x.style.visibility = train && done() ? '' : 'hidden';
+        x.textContent = ' After 300 steps gradient descent is still short of the exact answer: these features are badly conditioned, so some directions shrink very slowly. Dashed: where the steps ended. Solid: the exact fit. Try a lower degree or radial basis features.';
+      }
+      // short enough for one line
+      trainRun.info(waiting() ? 'Not trained yet.' : !done() ? (k === 0 ? 'Before the first step' : `${train.unit} ${k} of ${train.total}`)
+        : two ? 'Both are trained.' : slow ? 'Shown: the exact fit.' : s && s.total ? `Trained: ${s.total} ${s.unit.toLowerCase()}${s.total === 1 ? '' : 's'}` : 'Fitted in one pass.');
     }
     const gData = PG.ui.group(L.rail, 'Data');
     let prevData = st.preset;
@@ -267,7 +283,7 @@
       const g = slot === 'A' ? gA : gB, h = st.hp[slot];
       g.innerHTML = ''; ctl[slot] = {};
       PG.ui.abHead(g, st.view === 'one' ? null : slot, slot === 'A' ? (st.view === 'one' ? 'Model' : 'Model A (blue)') : st.mx === 'showdown' ? 'Model B (the rival, orange)' : 'Model B (orange)', slot === 'A' ? 'blue' : 'orange');
-      PG.ui.select(g, { label: 'Method', value: h.method, options: ORDER.map(k => [k, A.METHODS[k].name]), onChange: v => { h.method = v; modelControls(slot); refit(); } });
+      PG.ui.select(g, { label: 'Method', value: h.method, options: ORDER.map(k => [k, A.METHODS[k].name]), onChange: v => { h.method = v; startOver(); modelControls(slot); refit(); } });
       const keys = relevant(h);
       if (keys.includes('basis')) PG.ui.seg(g, { label: 'Features φ(x)', value: h.basis, options: [['poly', 'Polynomial'], ['rbf', 'Radial basis']], onChange: v => { h.basis = v; modelControls(slot); refit(); } });
       const sl = (key, o) => { ctl[slot][key] = PG.ui.slider(g, Object.assign({ value: h[key], onInput: v => { h[key] = v; refitSoon(); } }, o)); };
@@ -313,9 +329,10 @@
 
     /* ---------- data and fitting ---------- */
     const hasTruth = () => st.preset !== 'draw' && !isExt(st.preset);
-    // keep: the versions of a scenario that are fitted already (only the number of points changed)
-    function newData(keep) {
+    // keep: the versions of a scenario that are fitted already (only the number of points changed); stay: another version of the same scenario, no new start
+    function newData(keep, stay) {
       const ext = isExt(st.preset);
+      if (!stay) startOver();
       sN.el.hidden = sNoise.el.hidden = bNew.el.hidden = ext; sHi.el.hidden = ext || st.preset === 'draw' || st.preset === 'leverage';
       BOX = ext ? BOXE : BOX0;
       if (ext && (!EXT || (EXT.meta.sample || 'own') !== st.preset)) {
@@ -400,9 +417,10 @@
     let soon = 0;
     function refitSoon() { cancelAnimationFrame(soon); soon = requestAnimationFrame(() => refit(true)); }
     function refit(quick) {
-      if (!byRunner && train) { train = null; trainRun.stop(); }   // any other change ends training step by step
-      fit.A = train ? fitOne(Object.assign({}, st.hp.A, { upTo: upTo() })) : fitOne(st.hp.A, null, null, quick || dragging);
-      fit.B = st.view === 'one' ? null : fitOne(st.hp.B, null, null, quick || dragging);
+      if (!byRunner && train) { train = null; trainRun.stop(); }   // any other change ends training step by step: back to the start, or once trained to the full fit
+      const at = (s, i) => { const n = doneOf(i), m = fitOne(n == null ? st.hp[s] : Object.assign({}, st.hp[s], { upTo: n }), null, null, quick || dragging); return waiting() && !m.err ? WAIT : m; };
+      fit.A = at('A', 0);
+      fit.B = st.view === 'one' ? null : at('B', 1);
       if (mixOn()) {
         stopStory(); st.rev = -1;
         if (st.mx === 'guess') resetGuess();   // the answer changed, so the old guess no longer counts
@@ -412,12 +430,21 @@
         if (s && s.kind === 'box') { const m = fit[s.slot]; if (!m || m.err || !(s.id[0] === 'e' && s.id[1] === '-') && !card(m, s.id, s.slot)) insp.pin(null); }
       }
       if (st.scn && !VER && !dragging) runVersions();
-      save(); metrics(!dragging && !byRunner); if (st.scn) paintScen(); if (!mixOn()) schedulePanel(); draw(); renderMix(); insp.refresh(); trainUI();
+      save(); metrics(!dragging && (!byRunner || done())); if (st.scn) paintScen(); if (!mixOn()) schedulePanel(); draw(); renderMix(); insp.refresh(); trainUI();
     }
     let testSet = null;
     const getTest = () => { if (!testSet || testSet.key !== truthPreset() + st.noise) testSet = Object.assign(A.makeData(truthPreset(), { n: 300, noise: st.noise, seed: 99991, clean: true }), { key: truthPreset() + st.noise }); return testSet; };
+    const hold = () => { metAB.style.minHeight = metAB.offsetHeight + 'px'; if (!st.scn) metNote.style.minHeight = metNote.offsetHeight + 'px'; };   // the scores and the note keep the room of the finished fit
     function metrics(full, ms) {   // ms: a time to write instead of the measured one (reserve)
-      const m = fit.A;
+      const m = fit.A, veil = on => { metAB.style.visibility = metNote.style.visibility = on ? 'hidden' : ''; };
+      if (m && m.wait) {   // not trained yet: the note and the table are written but not shown, so the lab keeps its height when training fills them
+        const f = [fit.A, fit.B];
+        fit.A = fitOne(st.hp.A); if (f[1]) fit.B = fitOne(st.hp.B);
+        metAB.style.minHeight = ''; if (!st.scn) metNote.style.minHeight = '';   // in a scenario, reserve() sets the note
+        metrics(!dragging, '1000'); hold();
+        [fit.A, fit.B] = f; met.set('–', '–', hasTruth() ? '–' : 'none'); veil(true); return;
+      }
+      veil(false);
       if (!m || m.err) { met.set('–', '–', '–'); metAB.hidden = true; metNote.textContent = m ? m.err : ''; return; }
       const ext = isExt(st.preset), truth = hasTruth(), ts = truth ? getTest() : null;
       // an imported table: the fit runs on rescaled numbers, the scores are given back in the y column's own units
@@ -436,7 +463,7 @@
         metAB.innerHTML = `<table><caption>Both models, scored on the same points</caption><tr><th></th><th>Train</th><th>5-fold CV</th><th>Test</th></tr>${row('A', 'blue', sA, m)}${row('B', 'orange', sB, fit.B)}</table>`;
       }
       let note = `${st.view === 'one' ? '' : 'Model A: '}${A.METHODS[m.method].name}, fitted in ${ms || (m.ms < 1 ? '<1' : m.ms.toFixed(0))} ms. Effective degrees of freedom ${F(m.df, 1)}. `;
-      if (m.converged === false) note += 'The solver stopped at its iteration cap before full convergence; the fit shown is close but not exact. ';
+      if (m.converged === false && (ms || done())) note += 'The solver stopped at its iteration cap before full convergence; the fit shown is close but not exact. ';
       if (m.minNorm) note += 'More features than points: the least-squares answer is not unique, so the minimum-norm one is shown. ';
       if (m.method === 'lasso' || m.method === 'enet') note += `${m.nonzero} of ${m.p} coefficients are nonzero. `;
       if (m.method === 'huber') note += `Fitted scale σ = ${F(m.sigma, 3)}; ${m.weights.filter(w => w < 1).length} points are down-weighted. `;
@@ -456,7 +483,7 @@
         changed: 'You changed a setting. Your curve is the black one now; click a version above to go back to it.'
       });
     }
-    function paintScen() { if (!scBar) return; scBar.paint(); if (curS() && VER) scBar.results(i => (VER[i].m.err ? 'no fit' : `test ${mseText(VER[i].test)}`)); }
+    function paintScen() { if (!scBar) return; scBar.paint(); if (curS() && VER) scBar.results(i => (early() ? 'not trained yet' : VER[i].m.err ? 'no fit' : `test ${mseText(VER[i].test)}`)); }
     function endScen() {
       if (!st.scn) return;
       st.scn = null; st.sv = -1; VER = null; [gTrain, gA, metNote, L.insp].forEach(e => { e.style.minHeight = ''; });
@@ -477,7 +504,7 @@
       insp.pin(null);
       if (!stay || !!cmp !== withCmp()) buildStage();
       syncRail();
-      if (same) refit(); else { const keep = stay && VER; st.n = o.n; sN.set(o.n, true); newData(keep); }
+      if (same) refit(); else { const keep = stay && VER; st.n = o.n; sN.set(o.n, true); newData(keep, stay); }
       if (!stay) reserve();
       clearTimeout(saveT); saveNow();
     }
@@ -526,6 +553,7 @@
       if (!cmp || !cmp.visible() || !VER) return;
       const { ctx, w, h } = cmp.fit(), R = VER, n = R.length, top = 34, bot = h - 30, rh = (bot - top) / n, l = 34, r = w - 16, yOf = i => top + rh * (i + 0.5);
       ctx.fillStyle = C.surface; ctx.fillRect(0, 0, w, h);
+      if (early()) { PG.text(ctx, w < 300 ? 'Press Train first' : 'Press Train: this chart then compares the versions', w / 2, h / 2, { C, size: 12, align: 'center', color: C.ink2 }); return; }
       R.forEach((q, i) => { if (i === st.sv) { ctx.fillStyle = PG.rgba(C[PG.SCN_COL[i]], 0.12); ctx.fillRect(4, yOf(i) - rh / 2 + 2, w - 8, rh - 4); } badge(ctx, i, 18, yOf(i), C); });
       if (curS().by === 'bv') {
         const parts = [['noise', 'noise', 'slate'], ['bias2', 'bias²', 'gold'], ['var', 'variance', 'purple']], mx = Math.max(...R.map(q => q.bv.noise + q.bv.bias2 + q.bv.var)), X_ = u => l + u / mx * (r - l - 40), bh = Math.min(26, rh * 0.5);
@@ -551,7 +579,7 @@
     function schedulePanel() { clearTimeout(pTimer); pTimer = setTimeout(() => { if (mixOn()) return; computePanel(); draw(); insp.refresh(); }, dragging ? 260 : st.panel === 'bv' || st.panel === 'cx' ? 220 : 30); }
     const keyOf = (h, extra) => JSON.stringify(relevant(h).map(k => h[k])) + '|' + extra;
     function computePanel() {
-      if (mixOn()) return;
+      if (mixOn() || early()) return;
       const h = st.hp.A;
       if (st.panel === 'coef' && PEN[h.method] && X.length >= 2) {
         const hk = Object.assign({}, h, { lambda: 0 }), key = keyOf(hk, dataVer + ':' + X.length + ':' + (dragging ? 'd' : ''));
@@ -659,7 +687,7 @@
         ctx.closePath(); ctx.fillStyle = PG.rgba(C.green, 0.1); ctx.fill();
       }
       // bias–variance fan: one thin curve per resampled training set
-      if (!mix && st.panel === 'bv' && cache.bv) for (const s of slots) {
+      if (!mix && st.panel === 'bv' && cache.bv && seen) for (const s of slots) {
         const b = s === 'A' ? cache.bv.A : cache.bv.B; if (!b) continue;
         const col = slotCol(s, C);
         ctx.lineWidth = 1; ctx.strokeStyle = PG.rgba(col, Math.max(0.05, 3 / b.R));
@@ -680,8 +708,9 @@
         curve(ctx, v, () => m.b0, PG.rgba(C.ink2, 0.6), 1, [2, 3]);
       }
       if (st.show.resid && !hf) { const m = m0; if (m && !m.err) { ctx.lineWidth = 1.3; ctx.strokeStyle = PG.rgba(C.rose, 0.75); X.forEach((x, i) => { ctx.beginPath(); ctx.moveTo(v.X(x), v.Y(Y[i])); ctx.lineTo(v.X(x), v.Y(m.fitted[i])); ctx.stroke(); }); } }
-      if (cmp && VER) VER.forEach((q, i) => { if (i !== st.sv && !q.m.err) curve(ctx, v, q.m.predict, PG.rgba(C[PG.SCN_COL[i]], 0.75), 1.8); });
-      if (train && !hf && !mix && slots.includes('A')) curve(ctx, v, train.full.predict, PG.rgba(slotCol('A', C), 0.5), 2, [7, 5]);   // where training is heading
+      if (cmp && VER && seen) VER.forEach((q, i) => { if (i !== st.sv && !q.m.err) curve(ctx, v, q.m.predict, PG.rgba(C[PG.SCN_COL[i]], 0.75), 1.8); });
+      const ends = train && done() && !mix ? slots.filter(s => train.short[s === 'A' ? 0 : 1]) : [];
+      ends.forEach(s => curve(ctx, v, train.short[s === 'A' ? 0 : 1].predict, PG.rgba(slotCol(s, C), 0.6), 2, [7, 5]));   // where gradient descent ended
       if (!hf) for (const s of slots) { const m = fit[s]; if (m && !m.err) curve(ctx, v, m.predict, ss ? PG.rgba(slotCol(s, C), 0.3) : slotCol(s, C), s === o.slot ? 2.8 : 2.4); }
       if (ss) drawStory(ctx, v, C, m0, ss);
       // points: size by leverage, halo by Cook's distance (least squares), fill by Huber weight
@@ -703,19 +732,20 @@
         if (nb) m0.neighbors(q).forEach(t => { ctx.beginPath(); ctx.moveTo(v.X(q), v.Y(m0.predict(q))); ctx.lineTo(v.X(X[t.i]), v.Y(Y[t.i])); ctx.strokeStyle = PG.rgba(C.purple, 0.6); ctx.lineWidth = 1.2; ctx.stroke(); });
       }
       if (mix) drawMarks(ctx, v, C, m0);
-      if (cmp && VER) curveBadges(ctx, v, C);
+      if (cmp && VER && seen) curveBadges(ctx, v, C);
       // legend
       let ly = 14;
       if (cmp && VER) { VER.forEach((q, i) => { badge(ctx, i, 17, ly, C); PG.text(ctx, short(A.hpOf(q.o)) + (curS().variants[i].set.n ? `, ${q.o.n} points` : ''), 32, ly, { C, bold: i === st.sv, size: 12, halo: true, color: C.ink }); ly += 20; }); if (st.sv < 0) { PG.text(ctx, 'your settings: ' + short(st.hp.A), 10, ly, { C, bold: true, size: 12, halo: true }); ly += 18; } }
       else if (!hf) for (const s of slots) { PG.text(ctx, (st.view === 'one' ? '' : s + ' · ') + short(st.hp[s]), 10, ly, { C, bold: true, size: 12.5, halo: true, color: slotCol(s, C) }); ly += 17; }
       if (st.show.truth && hasTruth()) { PG.text(ctx, '- - true curve f(x)', 10, ly, { C, size: 11, halo: true, color: cmp ? C.ink : C.green }); ly += 15; }
-      if (train && !hf && !mix && slots.includes('A')) PG.text(ctx, '- - ' + (st.view === 'one' ? '' : 'A ') + 'fully trained', 10, ly, { C, size: 11, halo: true, color: slotCol('A', C) });
-      if (cmp && !mix && st.panel === 'bv' && cache.bv) { PG.text(ctx, `- - average of the ${st.R} thin curves`, 10, ly, { C, size: 11, halo: true, color: slotCol('A', C) }); }
+      ends.forEach(s => { PG.text(ctx, '- - ' + (st.view === 'one' ? '' : s + ' ') + 'after 300 gradient steps', 10, ly, { C, size: 11, halo: true, color: slotCol(s, C) }); ly += 15; });
+      if (cmp && !mix && st.panel === 'bv' && cache.bv && seen) { PG.text(ctx, `- - average of the ${st.R} thin curves`, 10, ly, { C, size: 11, halo: true, color: slotCol('A', C) }); }
       const noteY = cmp && w < 560 ? h - (!sHi.el.hidden && st.hi < 1 ? 46 : 30) : 14;   // on phones the legend of a scenario needs the top
       const notes = cook ? ['point size = leverage · red ring: Cook\'s D > 4/n', 'size = leverage · red ring: Cook\'s D > 4/n', 'red ring: Cook\'s D > 4/n'] : ['point size = leverage'];
       if (lev) PG.text(ctx, notes, w - 8, noteY, { max: w - 16 - (noteY === 14 && !cmp && !hf ? 14 + PG.wide(ctx, (st.view === 'one' ? '' : slots[0] + ' · ') + short(st.hp[slots[0]]), 12.5, true, C) : 0), C, size: 10.5, halo: true, align: 'right', color: C.ink2 });
       if (hw) PG.text(ctx, 'faded points = down-weighted by Huber', w - 8, noteY, { C, size: 10.5, halo: true, align: 'right', color: C.ink2 });
-      if (m0 && m0.err) PG.text(ctx, m0.err, w / 2, h / 2, { C, align: 'center', size: 13, halo: true, color: C.ink2 });
+      if (m0 && m0.wait) PG.waitTag(ctx, [m0.err, 'Press Train'], w / 2, h - 48, C);
+      else if (m0 && m0.err) PG.text(ctx, m0.err, w / 2, h / 2, { C, align: 'center', size: 13, halo: true, color: C.ink2 });
       o.v = v;
     }
     // the modes' marks: ◆ on the x axis, the guess, and the most influential point once revealed
@@ -746,8 +776,10 @@
       ctx.fillStyle = C.surface; ctx.fillRect(0, 0, w, h);
       panel.pv = null;
       const msg = t => PG.text(ctx, t, w / 2, h / 2, { C, align: 'center', size: 12.5, color: C.ink2 });
-      const mA = fit.A;
+      const mA = fit.A, now = early();   // now: only what the model shows while it trains
+      if (mA && mA.wait) return msg({ resid: 'Press Train: the residuals appear here', coef: 'Press Train: the coefficients appear here', bv: 'Press Train: bias and variance appear here', cx: 'Press Train: the errors appear here' }[st.panel]);
       if (!mA || mA.err) return msg('Add points to fit a model.');
+      if (now && (st.panel === 'bv' || st.panel === 'cx')) return msg('Appears when training is done');
       if (st.panel === 'resid') {
         const slots = st.view === 'one' ? ['A'] : ['A', 'B'], ms = slots.map(s => fit[s]).filter(m => m && !m.err);
         let mx = 0.3; ms.forEach(m => m.resid.forEach(r => (mx = Math.max(mx, Math.abs(r)))));
@@ -761,7 +793,7 @@
         return;
       }
       if (st.panel === 'coef') {
-        if (PEN[mA.method]) {
+        if (PEN[mA.method] && !now) {
           const pth = cache.path; if (!pth || !pth.B[0] || pth.B[0].length !== mA.p) return msg('Computing the path…');
           let lo = 0, hi = 0; pth.B.forEach(b => b.forEach(c => { lo = Math.min(lo, c); hi = Math.max(hi, c); }));
           const pad = 0.08 * (hi - lo || 1), l0 = Math.log10(A.LAM_RANGE[0]), l1 = Math.log10(A.LAM_RANGE[1]);
@@ -784,7 +816,7 @@
           ctx.strokeStyle = C.ink2; ctx.beginPath(); ctx.moveTo(10, y0); ctx.lineTo(w - 10, y0); ctx.stroke();
           mA.beta.forEach((b, j) => { const hh = (h / 2 - 26) * b / mx; ctx.fillStyle = PG.rgba(C.P[(j + 2) % 8], j === sj ? 1 : 0.8); ctx.fillRect(15 + j * bw + bw * 0.15, Math.min(y0, y0 - hh), bw * 0.7, Math.abs(hh)); if (bw > 24 || j % 2 === 0) PG.text(ctx, mA.names[j], 15 + j * bw + bw / 2, b >= 0 ? y0 + 10 : y0 - 10, { C, size: 10, align: 'center', color: C.ink2 }); });
           const cf = `tandardized coefficients of ${A.METHODS[mA.method].name.toLowerCase()}`;
-          PG.text(ctx, [`S${cf} (click a bar). Pick ridge, lasso or elastic net to see a path.`, `S${cf} (click a bar)`, `S${cf}`], 10, 13, { C, size: 11, halo: true, color: C.ink2 });
+          PG.text(ctx, [PEN[mA.method] ? `S${cf} during training` : `S${cf} (click a bar). Pick ridge, lasso or elastic net to see a path.`, `S${cf} (click a bar)`, `S${cf}`], 10, 13, { C, size: 11, halo: true, color: C.ink2 });
           return;
         }
         return msg(mA.kind === 'knn' ? 'k-NN has no coefficients: it keeps the data and averages neighbors.' : 'A tree has no coefficients: it splits the x axis and predicts a mean per piece.');
@@ -1077,20 +1109,21 @@
     function objective(h, m) {
       const feat = h.basis === 'rbf' ? `\\phi_k(x)=e^{-(x-c_k)^2/(2s^2)},\\ s=${T.n(h.width, 2)}` : `\\phi_j(x)=x^j,\\ j=1,\\dots,${h.degree}`;
       const featP = `<p>Features: ${h.basis === 'rbf' ? `${h.centers} radial basis functions (RBFs), bumps centered evenly on [−1, 1]` : `the powers of x up to degree ${h.degree}`}, each standardized to \\(z_j\\) (mean 0, variance 1 over the training points).</p>`;
+      const room = t => (fit.A && fit.A.wait ? `<span style="visibility:hidden">${t}</span>` : '');   // before training: room for what the fit will say
       const C = {
         ols: { body: '<p>Least squares picks the curve with the smallest sum of squared residuals. Every point pulls on it, and a point far out on the x axis (high leverage) pulls hardest. Point size shows leverage; a red ring marks a large Cook\'s distance, the change in the fit when that point is left out.</p>' + featP,
           tex: ['\\min_{b,\\beta}\\ \\lVert y-b-Z\\beta\\rVert^2', feat] },
         ridge: { body: `<p>Ridge adds a penalty on the size of the coefficients. It shrinks them all toward zero smoothly; none becomes exactly zero. Here λ = ${T.n(h.lambda, 4)} (this lab's scaling: scikit-learn's Ridge alpha equals n·λ).</p>` + featP,
           tex: ['\\min_{b,\\beta}\\ \\tfrac{1}{2n}\\lVert y-b-Z\\beta\\rVert^2+\\tfrac{\\lambda}{2}\\lVert\\beta\\rVert_2^2', '\\hat\\beta=(Z^\\top Z+n\\lambda I)^{-1}Z^\\top(y-\\bar y)'] },
-        lasso: { body: `<p>The lasso penalizes the sum of absolute values. Its corners set some coefficients exactly to zero, so it also selects features${m && m.method === h.method ? ` (${m.nonzero} of ${m.p} are nonzero now)` : ''}. It is fitted by coordinate descent: each coefficient in turn is soft-thresholded.</p>` + featP,
+        lasso: { body: `<p>The lasso penalizes the sum of absolute values. Its corners set some coefficients exactly to zero, so it also selects features${m && m.method === h.method ? ` (${m.nonzero} of ${m.p} are nonzero now)` : ''}. It is fitted by coordinate descent: each coefficient in turn is soft-thresholded.${room(' (10 of 10 are nonzero now)')}</p>` + featP,
           tex: ['\\min_{b,\\beta}\\ \\tfrac{1}{2n}\\lVert y-b-Z\\beta\\rVert^2+\\lambda\\lVert\\beta\\rVert_1', '\\beta_j\\leftarrow \\frac{S\\big(\\tfrac1n z_j^\\top r_{(j)},\\ \\lambda\\big)}{\\tfrac1n z_j^\\top z_j},\\quad S(u,t)=\\mathrm{sign}(u)\\max(|u|-t,0)'] },
         enet: { body: `<p>The elastic net mixes both penalties: the L1 share ρ = ${T.n(h.rho, 2)} sets coefficients to zero, the L2 share keeps groups of correlated features together. scikit-learn's ElasticNet(alpha = λ, l1_ratio = ρ) solves the same problem.</p>` + featP,
           tex: ['\\min_{b,\\beta}\\ \\tfrac{1}{2n}\\lVert y-b-Z\\beta\\rVert^2+\\lambda\\Big(\\rho\\lVert\\beta\\rVert_1+\\tfrac{1-\\rho}{2}\\lVert\\beta\\rVert_2^2\\Big)'] },
-        huber: { body: `<p>Huber regression squares small residuals and counts large ones only linearly, so outliers pull less. The scale σ is fitted jointly, so "large" means larger than εσ. It is solved by iteratively reweighted least squares: each point gets the weight min(1, εσ/|r|), then σ is updated, until nothing changes${m && m.method === 'huber' ? ` (${m.iters} rounds, σ = ${F(m.sigma, 3)})` : ''}.</p>` + featP,
+        huber: { body: `<p>Huber regression squares small residuals and counts large ones only linearly, so outliers pull less. The scale σ is fitted jointly, so "large" means larger than εσ. It is solved by iteratively reweighted least squares: each point gets the weight min(1, εσ/|r|), then σ is updated, until nothing changes${m && m.method === 'huber' ? ` (${m.iters} rounds, σ = ${F(m.sigma, 3)})` : ''}.${room(' (10 rounds, σ = 0.100)')}</p>` + featP,
           tex: ['\\min_{b,\\beta,\\sigma}\\ n\\sigma+\\sum_i \\sigma H_\\varepsilon\\!\\Big(\\frac{r_i}{\\sigma}\\Big)+\\alpha\\lVert\\beta\\rVert^2', 'H_\\varepsilon(u)=\\begin{cases}u^2 & |u|\\le\\varepsilon\\\\ 2\\varepsilon|u|-\\varepsilon^2 & |u|>\\varepsilon\\end{cases}'] },
         knn: { body: `<p>k-nearest-neighbor (k-NN) regression keeps all the points. To predict at x it averages the y values of the k = ${h.k} closest training points${h.weights === 'distance' ? ', each weighted by 1 / distance' : ''}. Small k follows the noise (low bias, high variance); large k flattens the curve.</p>`,
           tex: h.weights === 'distance' ? '\\hat y(x)=\\frac{\\sum_{i\\in N_k(x)} y_i/d_i}{\\sum_{i\\in N_k(x)}1/d_i}' : '\\hat y(x)=\\frac1k\\sum_{i\\in N_k(x)}y_i' },
-        tree: { body: `<p>A regression tree cuts the x axis into pieces and predicts the mean y of each piece. Each cut is the threshold that lowers the sum of squared errors (SSE) the most (the classification and regression trees algorithm, CART). Depth ${h.maxDepth} allows up to ${2 ** h.maxDepth} pieces${m && m.kind === 'tree' ? `; this tree has ${m.leaves.length}` : ''}.</p>`,
+        tree: { body: `<p>A regression tree cuts the x axis into pieces and predicts the mean y of each piece. Each cut is the threshold that lowers the sum of squared errors (SSE) the most (the classification and regression trees algorithm, CART). Depth ${h.maxDepth} allows up to ${2 ** h.maxDepth} pieces${m && m.kind === 'tree' ? `; this tree has ${m.leaves.length}` : ''}.${room('; this tree has 8')}</p>`,
           tex: ['\\text{cut } t^*=\\arg\\min_t\\ \\mathrm{SSE}(x\\le t)+\\mathrm{SSE}(x>t)', '\\hat y(x)=\\bar y_{\\text{leaf}(x)}'] }
       }[h.method];
       return C;
@@ -1291,7 +1324,7 @@
         if (mixOn()) return mixIdle();
         const h = st.hp.A, m = fit.A, c = objective(h, m && !m.err ? m : null);
         const panelNote = { resid: 'The lower panel shows each residual as a stem; click one to inspect that point.', coef: PEN[h.method] ? 'The lower panel traces every coefficient as λ changes; drag the black marker to set λ, click a line to inspect a coefficient.' : 'The lower panel shows the coefficients; choose ridge, lasso or elastic net to see how they change with λ.', bv: 'The lower panel splits the expected test error into noise, bias² and variance at every x; click it to read the numbers.', cx: 'The lower panel shows training, cross-validation and test error as the model grows more flexible; click a setting to use it.' }[st.panel];
-        return Object.assign({ kicker: A.METHODS[h.method].name + (st.view === 'one' ? '' : ' (model A)'), title: 'What it minimizes', color: C0().blue, foot: 'Click a point or any place on the plot to see the numbers behind it; drag points to move them. ' + panelNote + (m && m.err ? ' ' + m.err : '') + extAbout() }, c);
+        return Object.assign({ kicker: A.METHODS[h.method].name + (st.view === 'one' ? '' : ' (model A)'), title: 'What it minimizes', color: C0().blue, foot: 'Click a point or any place on the plot to see the numbers behind it; drag points to move them. ' + panelNote + (m && m.err && !m.wait ? ' ' + m.err : '') + extAbout() }, c);
       },
       explain: sel => {
         if (mixOn()) {
@@ -1305,6 +1338,7 @@
           return c;
         }
         const C = PG.col(), models = (st.view === 'one' ? ['A'] : ['A', 'B']).map(s => [s, fit[s]]).filter(([, m]) => m && !m.err);
+        if (fit.A && fit.A.wait) return { title: 'No model yet', body: '<p>Press Train. Then this panel shows the numbers behind the prediction here.</p>' };
         if (sel.kind === 'coef') {
           const m = fit.A; if (!m || m.err || m.kind !== 'linear' || !m.names[sel.id]) return { title: 'No coefficient', body: '<p>Pick a linear model.</p>' };
           const j = sel.id, pth = PEN[m.method] && cache.path && cache.path.B[0] && cache.path.B[0].length === m.p ? cache.path : null;
@@ -1315,7 +1349,7 @@
             mini: pth ? (ctx, w, h) => { const vals = pth.B.map(b => b[j]), lo = Math.min(0, ...vals), hi = Math.max(0, ...vals), pad = 0.1 * (hi - lo || 1), l0 = Math.log10(A.LAM_RANGE[0]), l1 = Math.log10(A.LAM_RANGE[1]), v = PG.view({ x0: l0, x1: l1, y0: lo - pad, y1: hi + pad }, w, h, { pad: 8 }); ctx.strokeStyle = C.line; ctx.beginPath(); ctx.moveTo(0, v.Y(0)); ctx.lineTo(w, v.Y(0)); ctx.stroke(); ctx.beginPath(); pth.lams.forEach((lm, t) => (t ? ctx.lineTo(v.X(Math.log10(lm)), v.Y(vals[t])) : ctx.moveTo(v.X(Math.log10(lm)), v.Y(vals[t])))); ctx.strokeStyle = C.P[(j + 2) % 8]; ctx.lineWidth = 2.4; ctx.stroke(); const lx = v.X(Math.log10(m.lambda)); ctx.strokeStyle = C.ink; ctx.beginPath(); ctx.moveTo(lx, 0); ctx.lineTo(lx, h); ctx.stroke(); PG.text(ctx, `β${j + 1} against log₁₀ λ`, 8, 10, { C, size: 10, color: C.ink2 }); } : null };
         }
         if (sel.kind === 'cx') {
-          const cx = cache.cx, r = cx && cx.rows.find(t => t.v === sel.id); if (!r) return null;
+          const cx = early() ? null : cache.cx, r = cx && cx.rows.find(t => t.v === sel.id); if (!r) return null;
           const best = cx.rows.reduce((a, t) => (t.cv < a.cv ? t : a), cx.rows[0]);
           return { kicker: `${short(st.hp.A)} · ${cx.spec.label} = ${r.v}`, title: !hasTruth() ? `CV MSE ${F(r.cv, 4)}` : `Test MSE ${F(r.test, 4)}`, color: C.purple,
             body: `<p>Errors are mean squared errors (MSE). Training error always falls as the model gets more flexible; the error on new points falls, then rises once the model starts fitting the noise. Five-fold cross-validation (CV) estimates that test error from the data you have: each fifth is predicted by a model fitted to the other four.</p><p>The lowest CV error is at ${cx.spec.label} = ${best.v} (CV MSE ${F(best.cv, 4)}).</p>`,
@@ -1332,7 +1366,7 @@
         }
         if (sel.kind === 'q') {
           const x = sel.x;
-          if (st.panel === 'bv' && cache.bv) { const b = explainBV(x, C); return { kicker: `Bias and variance at x = ${F(x, 2)}`, title: 'Where the expected error comes from', color: C.purple, body: b.body, tex: b.tex, rows: b.rows, mini: b.mini }; }
+          if (st.panel === 'bv' && cache.bv && seen) { const b = explainBV(x, C); return { kicker: `Bias and variance at x = ${F(x, 2)}`, title: 'Where the expected error comes from', color: C.purple, body: b.body, tex: b.tex, rows: b.rows, mini: b.mini }; }
           const parts = models.map(([s, m]) => explainQuery(x, s, m, C));
           const foot = EXT ? tableNote(x, models[0][1].predict(x), null, 'predicted ' + esc(EXT.built.axes[1].name) + ' ≈') : '';
           if (parts.length === 1) return Object.assign({ kicker: `The place x = ${F(x, 2)}`, title: 'How the prediction is built', color: C.blue, foot }, parts[0]);
@@ -1352,12 +1386,13 @@
     let w0 = L.stage.clientWidth;
     const offR = PG.onResize(L.stage, () => { sideBySide(); if (L.stage.clientWidth !== w0) { w0 = L.stage.clientWidth; reserve(); } draw(); }), offT = PG.onTheme(() => { draw(); renderMix(); });
     api.about(`<h2>How to use this lab</h2>
-<ul><li><b>Read the numbers.</b> The three tiles give the mean squared error (MSE) on the training points, its five-fold cross-validation (CV) estimate, and the MSE on fresh points from the true curve.</li>
+<ul><li><b>Train.</b> The lab opens with the points and the true curve only. Guess where the fitted curve will go, then press Train and watch it form, or press Step to go one step at a time. New data or another method starts untrained again. Once a model is trained, a slider or a dragged point updates it at once.</li>
+<li><b>Read the numbers.</b> The three tiles give the mean squared error (MSE) on the training points, its five-fold cross-validation (CV) estimate, and the MSE on fresh points from the true curve.</li>
 <li><b>Inspect.</b> Hover a point or any place on the plot; click to pin it (Esc clears). For a point you get its residual, its leverage and Cook's distance (least squares), its Huber weight, and a picture of the fit with and without it. For a place you get the prediction written out as intercept plus one term per feature.</li>
 <li><b>Edit the data.</b> Drag points (watch the line swing when you drag a point at the edge), or switch to "+ Add" and "Erase". "Draw your own" starts empty.</li>
 <li><b>Compare.</b> "Two, overlaid" draws model A in blue and B in orange on the same points; "Side by side" gives each its own plot.</li>
 <li><b>Lower panel.</b> Residuals; coefficients (with ridge, lasso or elastic net: every coefficient against λ, and you can drag λ); bias–variance (fits on many fresh training sets, the fan, and the error split into bias², variance and noise at each x); error against complexity (training, five-fold cross-validation and fresh test error).</li>
-<li><b>Scenarios.</b> The bar above the lab opens ready-made cases with two or three versions, such as a degree that is too high. The plot draws the curves of all versions with numbered badges, and the chart at the lower right compares their training error (hollow) with their error on fresh points (solid). The number under each version is that fresh Test MSE. “New sample” draws other points and keeps the scenario.</li>
+<li><b>Scenarios.</b> The bar above the lab opens ready-made cases with two or three versions, such as a degree that is too high. Press Train: then the plot draws the curves of all versions with numbered badges, and the chart at the lower right compares their training error (hollow) with their error on fresh points (solid). The number under each version is that fresh Test MSE. “New sample” draws other points and keeps the scenario.</li>
 <li><b>Modes.</b> The tabs above the lab pick a mode; "Classic" is the lab described above. The other modes reason about one place ◆ on the x axis (click or drag on the plot to move it). <i>Detective</i> draws the method as a block diagram (features and weights, the nearest neighbors, or the questions of the tree) and shows the prediction adding up from its parts. <i>Step by step</i> replays the diagram one box at a time while the plot builds the prediction. <i>Showdown</i> puts a rival (Model B) on the same points, shades the gap between the two curves and compares their errors. <i>Guess first</i> hides the answer until you guess ŷ at ◆, or the point whose removal moves the fit the most. Click any box or bar for its math in the Inspector.</li>
 ${HAS_DATA ? '<li><b>Your data.</b> “Your data…” opens a table: choose a comma-separated values (CSV) file, drop it on the plot, paste it, or start from a real dataset (iris petals, wine chemistry, breast cancer cells). Pick the number to predict and the column for the horizontal axis (or the first principal component of the other columns). The table is read in your browser and never uploaded; “Download CSV” saves the points as they are now.</li>' : ''}</ul>
 <h2>Things to try</h2>
@@ -1374,7 +1409,7 @@ ${HAS_DATA ? '<li><b>Your data.</b> “Your data…” opens a table: choose a c
 <li>Guess first, "The most influential point", on "A high-leverage point": then switch the method to Huber and guess again.</li></ul>
 <p>All seven methods are written from scratch for this page and checked against scikit-learn (LinearRegression, Ridge, Lasso, ElasticNet, HuberRegressor, KNeighborsRegressor, DecisionTreeRegressor) and NumPy (leverage, Cook's distance, the bias–variance split, the parts of each prediction and the influence of each point).</p>
 <h2>What is simplified</h2>
-<p>Every model has one input, x. Its features are powers of x or bumps along x, so ridge and lasso weigh versions of one column here, not the many columns of a real table. Least squares and ridge are solved exactly; gradient descent runs only when you press Train. A table is cut to 200 random rows.</p>
+<p>Every model has one input, x. Its features are powers of x or bumps along x, so ridge and lasso weigh versions of one column here, not the many columns of a real table. Train shows gradient descent for least squares and ridge, but the finished curve is the exact solution. For high degrees 300 steps are not enough to get there; a dashed curve then shows where they ended. A table is cut to 200 random rows.</p>
 <p>"Points only up to x =" stops the training points early, while the fresh test points still cover the whole range. That makes the danger of predicting beyond the data visible; a real test set taken from the same source would not show it.</p>
 <p>The fresh test points and the bias–variance panel leave out the outliers and the high-leverage point, while cross-validation keeps them. So the tiles can disagree. On the opening data, cross-validation puts least squares slightly ahead of Huber (0.138 against 0.140), and the fresh points put Huber ahead (0.055 against 0.073). The five folds are cut once, in one fixed way, so a small gap in the CV tile proves little.</p>
 <h2>References</h2>
