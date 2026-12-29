@@ -6,7 +6,7 @@
 (function () {
   const { styles, fonts, copy, plain, embed, XHTML, SVG } = window.SlidePdf.parts, root = document.documentElement;
   const EDGE = 24;   // px kept free around each piece for what sticks out of it (shadows, labels)
-  const OVER = '.appbar, .lecbar, .side-nav, .sn-tab, .spill, .sarrow, .otab, .odrawer, .sprog, .selbar, .toast, .tip, .skip, .fb-btn, .snip, .snip-card, .sel-layer, .laser-layer, .spk, .search, .overview, .timer, .otp, .otp-m, .crm, .menu, script, style, template';
+  const OVER = '.appbar, .lecbar, .side-nav, .sn-tab, .spill, .sarrow, .otab, .odrawer, .sprog, .selbar, .toast, .tip, .skip, .fb-btn, .snip, .snip-card, .sel-layer, .laser-layer, .ruler, .spk, .search, .overview, .timer, .otp, .otp-m, .crm, .menu, script, style, template';
 
   // The pieces of the page under the box, back to front: { e, r, shell } (shell = only the frame of e, its contents come as pieces of their own).
   function pieces(box) {

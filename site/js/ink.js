@@ -27,11 +27,12 @@
     onFull: () => {},    // the browser's storage has no room for more ink
     onStep: () => {},    // (unit): undo or redo changed marks only in this unit, not on the slide on show
     onFlip: () => {},    // a double-tap with a stylus switched to the eraser or back
+    rule: null,          // { edge(x, y, width), say(length) }: the ruler, while it lies on the page (js/ruler.js)
     share: null,         // (message): another window shows the same slides (presenter view); told of every change on a slide, see "two windows"
     zoom: 1,             // how much smaller the slide is here than in that window, so a line is as thick there as on a slide of its own
     onSelect: () => {}   // (info, point): marks were picked, moved or let go; point = where an empty spot was tapped
   };
-  const KINDS = ['line', 'arrow', 'curve', 'triangle', 'right', 'rect', 'square', 'ellipse', 'circle', 'diamond'];   // of the shapes tool; InkShapes.make draws them
+  const KINDS = ['line', 'arrow', 'curve', 'triangle', 'right', 'rect', 'square', 'ellipse', 'circle', 'diamond', 'star'];   // of the shapes tool; InkShapes.make draws them
   const STYLE_KEY = 'lecture-ink-style-v1';
   try {
     const v = JSON.parse(localStorage.getItem(STYLE_KEY) || '{}') || {};
@@ -206,6 +207,7 @@
   function dropActive() {   // discard the stroke under way without saving it
     const L = active && active.L, c = active && active.cur, later = active && active.redo;
     active = null; ring(null);
+    if (c && c.rule && state.rule) state.rule.say();
     if (c && c.erasing && c.undo) { step(state.undo); state.redo = later; state.onChange(); }   // what the hand rubbed out comes back
     if (c && c.joined) strokes(L.unit).splice(c.joined.i, 0, c.joined.s);
     if (c && c.edit) Object.assign(c.s, c.before);
@@ -1233,10 +1235,19 @@
       active.cur = { tool: shape ? 'pen' : state.tool, color, w: width * state.zoom / L.w, pts: [] };   // a dragged-out shape is kept as a pen's clean shape
       if (dash) active.cur.dash = dash;
       drawn = 0; sm = null; lastRaw = null; downT = e.timeStamp;
+      if (state.rule && (!shape || /^(line|arrow)$/.test(state.style.shape.kind))) {   // at an edge of the ruler: a straight line along it
+        const k = canvas.getBoundingClientRect().width / (L.l + L.w + L.r), g = state.rule.edge(e.clientX, e.clientY, active.cur.w * L.w * k);
+        if (g) active.cur.rule = { g, k, a: along(g, e), h: shape && state.style.shape.kind === 'arrow' };
+      }
       if (shape) { active.cur.made = { kind: state.style.shape.kind, from: [x, y] }; return; }
       addPoint(e);
-      rest([x, y], true);
+      if (!active.cur.rule) rest([x, y], true);
       if (!frame) frame = requestAnimationFrame(paintLive);
+    }
+    // The point of the ruler's edge g beside an event, in unit widths.
+    function along(g, e) {
+      const t = (e.clientX - g.p[0]) * g.d[0] + (e.clientY - g.p[1]) * g.d[1];
+      return pt({ clientX: g.p[0] + t * g.d[0], clientY: g.p[1] + t * g.d[1] });
     }
     canvas.addEventListener('pointerdown', L.down);
     // iPad Safari reads quick touches as taps, double-taps or a text selection and then never sends
@@ -1272,6 +1283,15 @@
         return;
       }
       active.far = Math.max(active.far, Math.hypot(now[0] - active.at[0], now[1] - active.at[1]) * L.w);
+      if (cur.rule) {
+        const { g, k, a, h } = cur.rule, b = along(g, e), far = Math.hypot(b[0] - a[0], b[1] - a[1]) * L.w;
+        if (!cur.sh && far < 3) return;
+        lastRaw = now;
+        setShape(cur, h ? { k: 'arrow', a, b, h: (9 + 3 * cur.w * L.w) / L.w } : { k: 'line', a, b });
+        state.rule && state.rule.say(far * k);
+        if (!frame) frame = requestAnimationFrame(paintLive);
+        return;
+      }
       if (cur.made) {   // the shapes tool
         if (!cur.sh && active.far < 6) return;
         lastRaw = now;
@@ -1304,9 +1324,10 @@
       const W = L.w, px = s => s.map(p => [p[0] * W, p[1] * W]), list = strokes(unit), last = list[list.length - 1], prev = last && last.hid ? null : last;
       // an arrow drawn in two strokes: the line before this one, clean or freehand
       let before = null;
-      if (prev && prev.tool === cur.tool && cur.tool !== 'hl' && !shaded(prev)) before = prev.sh ? (prev.sh.a && !prev.sh.h ? SH.scale(prev.sh, W) : null) : SH.stem(px(prev.pts));
-      const sh = SH.recognize(px(cur.pts.concat([lastRaw])), { lineOnly: cur.tool === 'hl', before });
+      if (prev && prev.tool === cur.tool && !shaded(prev)) before = prev.sh ? (prev.sh.a && !prev.sh.h ? SH.scale(prev.sh, W) : null) : SH.stem(px(prev.pts));
+      const sh = SH.recognize(px(cur.pts.concat([lastRaw])), { before });   // the highlighter too (instructor, Dec 2026)
       if (!sh) return;
+      if (sh.h) sh.h = Math.max(sh.h, 1.8 * cur.w * W);   // the head of an arrow shows beside a line as wide as a highlighter's
       cur.raw = cur.pts;
       if (sh.joined) { cur.joined = { s: prev, i: list.length - 1 }; list.pop(); delete sh.joined; }
       setShape(cur, SH.scale(sh, 1 / W));
@@ -1417,6 +1438,14 @@
         if (cur.on) { record({ type: 'edit', key: keyOf(unit), stroke: cur.s, before: cur.before }); save(); state.onChange(); }
         redraw(L);
         return;
+      }
+      if (cur.rule) {
+        delete cur.rule;
+        if (cur.sh) {   // no handles yet: the next line may start where this one ends. A tap on it brings them
+          delete cur.made; strokes(unit).push(cur); record({ type: 'add', key: keyOf(unit), stroke: cur }); save(); state.onChange(); redraw(L);
+          if (state.rule) state.rule.say();
+          return;
+        }
       }
       if (cur.made) {   // dragged out with the shapes tool; a tap draws nothing
         delete cur.made;
@@ -1660,6 +1689,7 @@
     // Put the handles away (Escape); false when no shape has them.
     deselect() { if (group) { setGroup(null); return true; } if (!sel) return false; const L = sel.L; select(L, null); redraw(L); return true; },
     get tool() { return state.tool; },
+    get drawing() { return !!active; },
     // null until a stylus has been used (a finger always draws until then); after that whether a finger draws too
     get finger() { return penSeen ? finger : null; },
     setFinger(on) { finger = !!on; try { localStorage.setItem(FINGER_KEY, on ? '1' : '0'); } catch (e) { /* storage unavailable */ } },

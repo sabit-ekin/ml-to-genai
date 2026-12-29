@@ -84,8 +84,25 @@ const cases = {
   'letter W': [() => [[0, 0], [25, 90], [50, 20], [75, 90], [100, 0]], null],
   'letter N': [() => [[0, 100], [0, 0], [70, 100], [70, 0]], null],
   'wave': [() => Array.from({ length: 40 }, (_, i) => [i * 5, 25 * Math.sin(i / 3)]), null],
-  'figure eight': [() => Array.from({ length: 50 }, (_, i) => [40 * Math.sin(i / 49 * 4 * Math.PI), 70 * Math.sin(i / 49 * 2 * Math.PI)]), null]
+  'figure eight': [() => Array.from({ length: 50 }, (_, i) => [40 * Math.sin(i / 49 * 4 * Math.PI), 70 * Math.sin(i / 49 * 2 * Math.PI)]), null],
+  // stars: five crossing lines, or the outline, from a tip or a notch, also turned, fat or wide
+  'star, five lines': [() => star5(0), 'poly10'],
+  'star, five lines, from the lower left': [() => star5(3), 'poly10'],
+  'star, five lines, the other way': [() => star5(3).reverse(), 'poly10'],
+  'star, five lines, not quite closed': [() => { const v = star5(3), a = v[4], b = v[5]; v[5] = [a[0] + (b[0] - a[0]) * 0.88, a[1] + (b[1] - a[1]) * 0.88]; return v; }, 'poly10'],
+  'star, five lines, overshoot': [() => { const v = star5(3), a = v[4], b = v[5]; v[5] = [a[0] + (b[0] - a[0]) * 1.1, a[1] + (b[1] - a[1]) * 1.1]; return v; }, 'poly10'],
+  'star, outline': [() => star10(0, 0.4), 'poly10'],
+  'star, outline from a notch': [() => star10(3, 0.42), 'poly10'],
+  'star, fat outline': [() => star10(0, 0.52), 'poly10'],
+  'star, wide': [() => star10(0, 0.42).map(([x, y]) => [x * 1.3, y]), 'poly10'],
+  'star, turned': [() => star5(0).map(([x, y]) => [x * 0.9 - y * 0.436, x * 0.436 + y * 0.9]), 'poly10'],
+  // close to a star, but not one
+  'four-pointed star': [() => Array.from({ length: 9 }, (_, i) => { const r = i % 2 ? 20 : 55, t = i * Math.PI / 4; return [r * Math.sin(t), -r * Math.cos(t)]; }), null],
+  'flower with five petals': [() => Array.from({ length: 120 }, (_, i) => { const t = i / 119 * 2 * Math.PI, r = 14 + 42 * Math.abs(Math.cos(2.5 * t)) ** 0.6; return [r * Math.sin(t), -r * Math.cos(t)]; }), null],
+  'zigzag': [() => Array.from({ length: 11 }, (_, i) => [i * 16, i % 2 ? 0 : 50]), null]
 };
+function star5(k) { return Array.from({ length: 6 }, (_, i) => { const t = (k + 2 * i) * 2 * Math.PI / 5; return [55 * Math.sin(t), -55 * Math.cos(t)]; }); }
+function star10(k, dip) { return Array.from({ length: 11 }, (_, i) => { const j = i + k, r = j % 2 ? 55 * dip : 55, t = j * Math.PI / 5; return [r * Math.sin(t), -r * Math.cos(t)]; }); }
 let bad = 0;
 const check = (ok, what) => { if (!ok) { bad++; console.log('  FAIL ' + what); } };
 const kind = s => (!s ? null : s.k === 'poly' ? 'poly' + s.p.length : s.k === 'arc' && s.h ? 'arc>' : s.k);
@@ -118,7 +135,20 @@ for (let i = 0; i < N; i++) {
 console.log(`${(two / N * 100).toFixed(0).padStart(4)}%  arrow in two strokes\n${(away / N * 100).toFixed(0).padStart(4)}%  a "v" away from the line is left alone`);
 check(two / N >= 0.95, 'two strokes'); check(away / N >= 0.95, 'v away');
 check(S.recognize(hand([[0, 0], [5, 3], [2, 5], [0, 0]], 1, { wob: 0 })) === null, 'a tiny mark is left alone');
-check(kind(S.recognize(hand(cases.square[0](), 1), { lineOnly: true })) === null, 'highlighter: only lines');
+check(kind(S.recognize(hand(cases.square[0](), 1), { lineOnly: true })) === null, 'lineOnly: only lines');
+let six = 0;   // six points are not five
+for (let i = 0; i < N; i++) if (kind(S.recognize(hand(Array.from({ length: 13 }, (_, j) => { const r = j % 2 ? 32 : 55, t = j * Math.PI / 6; return [r * Math.sin(t), -r * Math.cos(t)]; }), 1))) === 'poly10') six++;
+check(six / N <= 0.03, `${six} of ${N} six-pointed stars became five-pointed`);
+// The fit of a star: upright, even, in the right place; a turned one keeps its turn; five crossing lines and an outline give the same star.
+for (let i = 0; i < 50; i++) for (const v of [star5(i % 5), star10(0, 0.4)]) {
+  const s = S.recognize(hand(v, 1)); if (!s || !s.p || s.p.length !== 10) continue;
+  const f = S.frame(s), e = s.p.map((q, j) => Math.hypot(q[0] - 300 - 55 * (j % 2 ? 0.382 : 1) * Math.sin(j * Math.PI / 5), q[1] - 300 + 55 * (j % 2 ? 0.382 : 1) * Math.cos(j * Math.PI / 5)));
+  check(!s.t && Math.abs(f.r[1] / f.r[0] - 0.9511) < 1e-3 && Math.max(...e) < 12, 'star fit ' + Math.max(...e).toFixed(1));
+}
+for (let i = 0, d = 25 * Math.PI / 180; i < 30; i++) {
+  const s = S.recognize(hand(star5(0), 1, { turn: 25 })); if (!s || !s.p || s.p.length !== 10) continue;
+  check(Math.abs((s.t || 0) - d) < 0.12 && Math.hypot(s.p[0][0] - 300 - 55 * Math.sin(d), s.p[0][1] - 300 + 55 * Math.cos(d)) < 9, 'turned star ' + s.t);
+}
 // Resizing: the opposite corner stays, the dragged corner follows, a square stays square on the diagonal.
 const R = { k: 'rect', c: [100, 100], r: [50, 30], t: 0 }, near = (a, b) => Math.abs(a - b) < 1e-9;
 let q = S.drag(R, 2, [250, 200], 8);
@@ -164,7 +194,7 @@ console.log(`${(both / N * 100).toFixed(0).padStart(4)}%  curved arrow in two st
 check(S.scale(S.shift(R, 5, 6), 2).c[1] === 212, 'shift and scale');
 // Shapes dragged out with the shapes tool: they fill the box of the drag in all four directions, and can be resized afterward.
 const boxOf = s => { const p = S.path(s), X = p.map(v => v[0]), Y = p.map(v => v[1]); return [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)]; };
-for (const kind of ['rect', 'ellipse', 'triangle', 'right', 'diamond', 'square', 'circle']) for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+for (const kind of ['rect', 'ellipse', 'triangle', 'right', 'diamond', 'star', 'square', 'circle']) for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
   const even = kind === 'square' || kind === 'circle', w = 120, h = even ? 120 : 70, s = S.make(kind, [200, 200], [200 + sx * 120, 200 + sy * 70], { least: 8 });
   const want = [sx < 0 ? 200 - w : 200, sy < 0 ? 200 - h : 200], b = boxOf(s);
   check(near(b[0], want[0]) && near(b[1], want[1]) && near(b[2], want[0] + w) && near(b[3], want[1] + h), `${kind} dragged ${sx},${sy}`);

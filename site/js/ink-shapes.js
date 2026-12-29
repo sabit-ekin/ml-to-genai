@@ -1,5 +1,5 @@
 /* Shapes for the pen (js/ink.js): recognize a hand-drawn line, arc, straight or curved arrow, square, rectangle, triangle, four-sided figure,
-   circle or ellipse, and resize or move the clean version. Pure geometry: no page, no drawing.
+   circle, ellipse or star, and resize or move the clean version. Pure geometry: no page, no drawing.
    Tested by `node tools/test_ink_shapes.js`.
    A shape is one of
      { k: 'line',  a, b }            two end points
@@ -7,7 +7,7 @@
      { k: 'arc',   a, b, s, h? }     part of a circle from a to b; s = its height over the chord a-b, divided by the chord
                                      (the sign is the side); with h a curved arrow
      { k: 'rect' | 'ellipse', c, r: [half width, half height], t: angle }
-     { k: 'poly',  p: [points], t? } 3 or 4 corners; t = how far it was turned since it was drawn
+     { k: 'poly',  p: [points], t? } 3 or 4 corners, or the 10 of a five-pointed star; t = how far it was turned since it was drawn
    in any unit of length: scale() changes the unit. */
 (function (root) {
   'use strict';
@@ -222,11 +222,59 @@
     }
     return c;
   }
-  function asClosed(p, size) {
-    // where the end meets the start: drop what overshoots
-    const n = p.length, k = Math.round(n * 0.2);
+  // Where the end of a stroke meets its start, looking at this share of it at both ends: what is outside i0..j0 overshoots.
+  function meet(p, share, size) {
+    const n = p.length, k = Math.round(n * share);
     let i0 = 0, j0 = n - 1, gap = Infinity;
     for (let i = 0; i < k; i++) for (let j = n - k; j < n; j++) { const d = dist(p[i], p[j]) + 0.002 * size * (i + n - 1 - j); if (d < gap) { gap = d; i0 = i; j0 = j; } }
+    return { i0, j0, gap };
+  }
+  // A five-pointed star with its middle at c, w and h = half its width and height; upright, tip up, unless turned by t.
+  const DIP = 0.382, TALL = (1 + cos(PI / 5)) / (2 * sin(2 * PI / 5));   // how deep the notches go; the height of an even star over its width
+  function starAt(c, w, h, t) {
+    const X = sin(2 * PI / 5), top = -1, low = cos(PI / 5), mid = (top + low) / 2, half = (low - top) / 2;
+    return Array.from({ length: 10 }, (_, i) => {
+      const r = i % 2 ? DIP : 1, a = i * PI / 5, v = rot([w * r * sin(a) / X, h * (-r * cos(a) - mid) / half], t || 0);
+      return [c[0] + v[0], c[1] + v[1]];
+    });
+  }
+  // A star in one stroke: its outline, or five lines from tip to tip that cross each other. Both become the same clean outline.
+  function asStar(p, size) {
+    p = resample(p, 120);
+    const { i0, j0, gap } = meet(p, 0.06, size);   // less than an arm, or a star with six arms would lose one
+    if (gap > 0.24 * size) return null;
+    p = resample(p.slice(i0, j0 + 1), 100);
+    const m = [mean(p.map(q => q[0])), mean(p.map(q => q[1]))], r = p.map(q => dist(q, m)), n = r.length;
+    // once around, from the point nearest to the middle: five times far out and back in again
+    const from = r.indexOf(min(...r)), tips = [], dips = [];
+    let out = true, best = from, low = from;
+    for (let k = 1; k <= n; k++) {
+      const i = (from + k) % n;
+      if (out) { if (r[i] > r[best]) best = i; else if (r[i] < 0.72 * r[best] && r[best] > 0.18 * size) { tips.push(best); out = false; low = i; } }
+      if (!out) { if (r[i] < r[low]) low = i; if (r[i] > r[low] / 0.72 || k === n) { dips.push(low); out = true; best = i; } }
+    }
+    if (tips.length !== 5 || dips.length !== 5) return null;
+    // the tips lie evenly around the middle, and the stroke visits them in the order of an outline or of crossing lines
+    const T = tips.map(i => p[i]), c = [mean(T.map(q => q[0])), mean(T.map(q => q[1]))], R = T.map(q => dist(q, c)), a = T.map(q => atan2(q[1] - c[1], q[0] - c[0]));
+    if (min(...R) < 0.6 * max(...R)) return null;
+    const step = a.map((x, i) => { const d = a[(i + 1) % 5] - x; return atan2(sin(d), cos(d)); }), way = Math.sign(step[0]);
+    const near = (d, tol) => step.every(x => abs(x * way - deg(d)) < deg(tol)), lines = near(144, 34);
+    if (!lines && !near(72, 25)) return null;
+    // straight from corner to corner: a flower or a cloud is not
+    const v = lines ? T : T.flatMap((q, i) => [q, p[dips[i]]]);
+    if (polyErr(p, v) > 0.032 * size) return null;
+    // how far it is turned: the mean of what each tip says, upright when that is close
+    const says = a.map(x => 5 * (x + PI / 2)), t = atan2(mean(says.map(sin)), mean(says.map(cos))) / 5, [x0, y0, x1, y1] = bounds(T);
+    if (abs(t) < deg(10)) {
+      let w = (x1 - x0) / 2, h = (y1 - y0) / 2;
+      if (abs(Math.log(h / w / TALL)) < 0.2) { w = (w + h / TALL) / 2; h = w * TALL; }   // an even star, unless it is clearly wide or tall
+      return { k: 'poly', p: starAt([(x0 + x1) / 2, (y0 + y1) / 2], w, h) };
+    }
+    const e = mean(R), w = e * sin(2 * PI / 5), o = rot([0, e * (cos(PI / 5) - 1) / 2], t);   // the middle of its box is not the middle of its tips
+    return { k: 'poly', p: starAt([c[0] + o[0], c[1] + o[1]], w, w * TALL, t), t };
+  }
+  function asClosed(p, size) {
+    const n = p.length, { i0, j0, gap } = meet(p, 0.2, size);
     if (gap > 0.17 * pathLen(p)) return null;
     const rest = p.slice(0, i0).concat(p.slice(j0 + 1));
     p = resample(p.slice(i0, j0 + 1), 48);
@@ -259,7 +307,7 @@
     const p = resample(pts, 72), line = asLine(p);
     if (line || o.lineOnly) return line;
     const back = pts.slice().reverse();
-    return asClosed(p, size) || asArrow(p) || asArrow(p.slice().reverse()) || asArc(pts) || asCurvedArrow(pts) || asCurvedArrow(back);
+    return asStar(pts, size) || asClosed(p, size) || asArrow(p) || asArrow(p.slice().reverse()) || asArc(pts) || asCurvedArrow(pts) || asCurvedArrow(back);
   }
 
   /* ---------- a shape as points, and its handles ---------- */
@@ -377,11 +425,13 @@
       return s;
     }
     let w = max(least, abs(dx)), v = max(least, abs(dy));
-    if (even || kind === 'square' || kind === 'circle') w = v = max(w, v);
+    if (kind === 'star') { if (even || abs(v / w / TALL - 1) < 0.07) { w = max(w, v / TALL); v = w * TALL; } }   // Shift: all five arms alike
+    else if (even || kind === 'square' || kind === 'circle') w = v = max(w, v);
     else if ((kind === 'rect' || kind === 'ellipse') && abs(w / v - 1) < 0.07) w = v = (w + v) / 2;
     const x = a[0] + (dx < 0 ? -w : w), y0 = dy < 0 ? a[1] - v : a[1], y1 = y0 + v, X = (a[0] + x) / 2, Y = (y0 + y1) / 2;
     if (kind === 'triangle') return { k: 'poly', p: [[X, y0], [x, y1], [a[0], y1]] };
     if (kind === 'right') return { k: 'poly', p: [[a[0], y0], [x, y1], [a[0], y1]] };   // the right angle on the side where the drag began
+    if (kind === 'star') return { k: 'poly', p: starAt([X, Y], w / 2, v / 2) };
     if (kind === 'diamond') return { k: 'poly', p: [[X, y0], [x, Y], [X, y1], [a[0], Y]] };
     return { k: kind === 'ellipse' || kind === 'circle' ? 'ellipse' : 'rect', c: [X, Y], r: [w / 2, v / 2], t: 0 };
   }
