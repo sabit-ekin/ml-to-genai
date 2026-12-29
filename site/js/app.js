@@ -211,7 +211,7 @@
   const redrawIn = scope => instances.forEach((inst, el) => { if (scope.contains(el)) { try { inst.redraw(); } catch (e) { /* ignore */ } } });
 
   /* ===== router ===== */
-  const VIEWS = ['home', 'lecture', 'playgrounds', 'play', 'lab', 'glossary', 'references', 'resources', 'review', 'icons', 'design', 'license', 'teach', 'guide', 'vote', 'feedback'];
+  const VIEWS = ['home', 'lecture', 'playgrounds', 'play', 'lab', 'glossary', 'references', 'resources', 'review', 'icons', 'design', 'license', 'teach', 'shortcuts', 'guide', 'vote', 'feedback'];
   async function route() {
     // "#/lecture-…" is the same address as "#lecture-…": giscus keeps the part after # in a discussion's link only when it starts with "/"
     const h = (location.hash || '#home').replace(/^#\//, '#');
@@ -266,7 +266,7 @@
     if (PAGE_FB[v]) Feedback.attachPage(v === 'home' ? document.querySelector('#v-home .home-brand > div') : document.querySelector('#v-' + v + ' .page'), { id: 'page:' + v, title: PAGE_FB[v] });
     if (v !== 'lecture') { window.scrollTo(0, 0); tell(); }
   }
-  const PAGE_FB = { home: 'Home page', playgrounds: 'Playgrounds', lab: 'Interactives', glossary: 'Glossary', references: 'References', resources: 'Resources', icons: 'Icons', design: 'Make it yours', license: 'License and credits', teach: 'Teaching with this site', guide: 'Authoring guide' };
+  const PAGE_FB = { home: 'Home page', playgrounds: 'Playgrounds', lab: 'Interactives', glossary: 'Glossary', references: 'References', resources: 'Resources', icons: 'Icons', design: 'Make it yours', license: 'License and credits', teach: 'Teaching with this site', shortcuts: 'Keyboard shortcuts', guide: 'Authoring guide' };
   const feedbackChapters = () => CHAPTERS.filter(c => c.n).map(c => ({ n: c.n, title: c.title, file: c.readySecs.length > 0 }));
   window.addEventListener('hashchange', route);
   const navCh = document.querySelector('[data-nav="lecture"]');
@@ -3193,7 +3193,7 @@
   document.addEventListener('pointerdown', e => { if (!pstyle.hidden && !pill.contains(e.target)) openStyle(null); if (!pmenu.hidden && !pill.contains(e.target)) { pmenu.hidden = true; syncPill(); } }, true);
 
   /* ===== keyboard: a key added or changed here also goes into the list (#keyList in index.html) ===== */
-  // The list of shortcuts, from any page (? or the ••• menu): the one on the page "Teaching with this site", shown in a box
+  // The list of shortcuts, from any page (? or the ••• menu): the one on its own page (#shortcuts, under Library), shown in a box
   let keyBox = null;
   function keyList() {
     if (!keyBox) {
