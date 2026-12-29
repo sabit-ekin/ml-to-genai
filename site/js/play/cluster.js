@@ -220,7 +220,7 @@
         compute(r) { r.res = A.dbscan(X, st.p.eps, st.p.mp); r.kd = A.kDistance(X, st.p.mp); r.rank = X.map((_, i) => i).sort((a, b) => r.kd[b] - r.kd[a]); r.rankOf = new Array(X.length); r.rank.forEach((i, q) => (r.rankOf[i] = q)); },
         step(r) { if (r.shown >= r.res.trace.length) return false; r.shown++; return r.shown < r.res.trace.length; },
         toEnd(r) { r.shown = r.res.trace.length; },
-        done: r => r.shown >= r.res.trace.length,
+        done: r => r.shown >= r.res.trace.length && !(fresh() && !r.shown),   // no core point at all: still not run before Play
         labels(r) { if (METH.dbscan.done(r)) return r.res.labels; const l = new Array(X.length).fill(-1); for (let t = 0; t < r.shown; t++) l[r.res.trace[t].i] = r.res.trace[t].c; return l; },
         refresh(r) { const was = !r.res || METH.dbscan.done(r); METH.dbscan.compute(r); r.shown = was ? r.res.trace.length : Math.min(r.shown, r.res.trace.length); },
         status: r => METH.dbscan.done(r) ? `${r.res.clusters} cluster${r.res.clusters === 1 ? '' : 's'}, ${r.res.role.filter(v => v === 'noise').length} noise points` : r.shown === 0 ? 'Nothing visited yet · next: the first core point' : `Visited ${r.shown} of ${r.res.trace.length} clustered points · cluster ${r.res.trace[r.shown - 1].c + 1} growing`
@@ -586,9 +586,9 @@
 
     /* ---------- runner ---------- */
     const runner = PG.runner(gRun, {
-      step: () => { let more = false; slots().forEach(s => { const r = R[s]; if (r && METH[r.key].step(r)) more = true; }); return more; },
+      step: () => { let more = false; slots().forEach(s => { const r = R[s]; if (r && METH[r.key].step(r)) more = true; }); if (!more && X.length) seen = true; return more; },
       reset: () => { st.touched = false; seen = false; slots().forEach(s => { const r = R[s]; if (r) METH[r.key].reset(r); }); },
-      toEnd: () => { slots().forEach(s => { const r = R[s]; if (r) METH[r.key].toEnd(r); }); },
+      toEnd: () => { slots().forEach(s => { const r = R[s]; if (r) METH[r.key].toEnd(r); }); if (X.length && slots().every(s => R[s] && (R[s].key === 'dbscan' || doneOf(R[s])))) seen = true; },
       draw: () => after(),
       speeds: [['Slow', 0.06], ['Medium', 0.3], ['Fast', 4]], speed: 1,
       visible: () => !!(cvs[0] && cvs[0].c.visible())
