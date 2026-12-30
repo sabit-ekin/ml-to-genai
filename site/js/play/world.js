@@ -239,7 +239,7 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
       back(l, j) { const R = G.r[l], C = G.pos[l][j]; return { t: [C[0] - R * 0.6, C[1], C[2]], d: R * 0.62, yaw: PI, pit: 0.0, fov: wide(78) }; },
       out(l, j) { const R = G.r[l], C = G.pos[l][j]; return { t: [C[0] + R * 2.2, C[1], C[2]], d: R * 6, yaw: 0.25, pit: 0.13, fov: wide(60) }; }
     };
-    const pace = () => (cinema && !still ? 1.35 : 1);   // the cinema's camera and cuts run faster than a visitor's own flights
+    const pace = () => (cinema && !still ? 1.5 : 1);   // the cinema's camera and cuts run faster than a visitor's own flights
     const near2 = (a, b) => { while (b - a > PI) b -= 2 * PI; while (b - a < -PI) b += 2 * PI; return b; };
     function fly(to, secs, cb) {
       if (trip) endTrip(); if (still) { Object.assign(cam, to, { t: to.t.slice() }); cut = 1; flight = null; if (cb) setTimeout(cb, 0); return; }
@@ -518,7 +518,8 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
       if (!v) { if (cinema) { cinema = null; wo.classList.remove('noui', 'cine'); modes.querySelector('[data-m="explore"]').setAttribute('aria-pressed', st.mode === 'explore'); bCine.setAttribute('aria-pressed', false); if (trip) go('neuron', V.l, V.j); } return; }
       if (!trained()) { T.run(STEPS); surv = null; acc = A.evaluate(N, 'test').acc; meters(); think('now'); }
       if (tour || st.mode !== 'explore') setMode('explore', true); wo.classList.add('noui', 'cine'); modes.querySelector('[data-m="explore"]').setAttribute('aria-pressed', false); bCine.setAttribute('aria-pressed', true); let t = 0, k = -1, pose = null; const rnd = n => Math.floor(Math.random() * n);
-      const shots = [() => { nextPic(1 + rnd(150)); go('world'); return 9; }, () => { const l = 1 + rnd(N.L - 1), i = topOf(l - 1, 5)[rnd(5) % N.sizes[l - 1]], j = A.goes(N, FW, l - 1, i)[0].j; ride(l, i, j); return 13; }, () => { fly(POSE.back(V.l, V.j), 3); return 6; }, () => { const p = A.goes(N, FW, V.l, V.j)[0]; if (p) ride(V.l + 1, V.j, p.j); return 13; }, () => { go('neuron', V.l, V.j, { pose: POSE.out(V.l, V.j), T: 4 }); return 7; }, () => { go('layer', N.L); fire(); return 8; }];
+      // each shot returns its length; together 45, which at pace() 1.5 is one round in 30 seconds
+      const shots = [() => { nextPic(1 + rnd(150)); go('world'); return 7; },() => { const l = 1 + rnd(N.L - 1), i = topOf(l - 1, 5)[rnd(5) % N.sizes[l - 1]], j = A.goes(N, FW, l - 1, i)[0].j; ride(l, i, j); return 10.5; }, () => { fly(POSE.back(V.l, V.j), 3); return 4.5; }, () => { const p = A.goes(N, FW, V.l, V.j)[0]; if (p) ride(V.l + 1, V.j, p.j); return 10.5; }, () => { go('neuron', V.l, V.j, { pose: POSE.out(V.l, V.j), T: 3.6 }); return 5.5; }, () => { go('layer', N.L); fire(); return 7; }];
       cinema = dt => { t -= dt; if (t <= 0 && !trip) { k = (k + 1) % shots.length; t = shots[k](); } if (!flight && !trip) cam.yaw += dt * (V.lev === 'inside' ? 0.05 : 0.035); };
     }
 
