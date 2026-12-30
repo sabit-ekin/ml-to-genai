@@ -524,7 +524,7 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
     /* ================= controls ================= */
     const top = el(wo, 'div', 'wo-top'), sp = el(top, 'div', 'wo-tools wo-p only-s'); sp.innerHTML = `<button type="button" data-x="deck" title="Controls" aria-label="Controls">${ico('deck')}</button><button type="button" data-x="card" title="Explain" aria-label="Explain">${ico('info')}</button>`;
     sp.addEventListener('click', e => { const b = e.target.closest('[data-x]'); if (!b) return; const c = 'show' + b.dataset.x, o = c === 'showdeck' ? 'showcard' : 'showdeck'; wo.classList.remove(o); wo.classList.toggle(c); meters(); paintPic(); });
-    const modes = el(top, 'nav', 'wo-modes wo-p'); modes.setAttribute('aria-label', 'Ways to travel'); modes.innerHTML = [['explore', 'Explore'], ['signal', 'Follow the signal'], ['learn', 'How it learns'], ['hunt', 'Missions']].map(([k, t]) => `<button type="button" data-m="${k}">${t}</button>`).join('') + '<button type="button" data-m="cinema" aria-pressed="false">Cinema</button>';
+    const modes = el(top, 'nav', 'wo-modes wo-p'); modes.setAttribute('aria-label', 'Ways to travel'); modes.innerHTML = '<button type="button" data-m="cinema" aria-pressed="false">Cinema</button>' + [['explore', 'Explore'], ['signal', 'Follow the signal'], ['learn', 'How it learns'], ['hunt', 'Missions']].map(([k, t]) => `<button type="button" data-m="${k}">${t}</button>`).join('');
     const bCine = modes.querySelector('[data-m="cinema"]'); modes.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; b.scrollIntoView({ block: 'nearest', inline: 'center' }); b.dataset.m === 'cinema' ? setCinema(!cinema) : (setCinema(false), setMode(b.dataset.m)); });
     const tools = el(top, 'div', 'wo-tools wo-p'); tools.innerHTML = `<button type="button" data-t="snd" aria-pressed="false"></button><button type="button" data-t="sky"></button><button type="button" data-t="ui" class="not-s"></button><button type="button" data-t="full"></button>`;
     const tb = k => tools.querySelector(`[data-t="${k}"]`), name = (k, i, t) => { const b = tb(k); b.innerHTML = ico(i); b.title = t; b.setAttribute('aria-label', t); };
@@ -646,11 +646,11 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
   const link = (u, t) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
   const ABOUT = `<h2>How to use this lab</h2>
 <p>This is one real neural network, drawn as a place. It reads handwritten digits of 8 × 8 pixels. You train it here, in your browser, and then travel through it.</p>
-<ul><li><b>Move.</b> Drag to look around. Scroll or pinch to come closer. Click a neuron to fly to it, and click it again to go inside. Esc, or “Step back”, takes you out again. On a keyboard: arrows turn, W A S D and Q E fly, + and − zoom, Enter goes in, [ and ] go to the neighbor.</li>
+<ul><li><b>Cinema.</b> The camera travels by itself. Good for the big screen before a class.</li>
+<li><b>Explore.</b> Drag to look around. Scroll or pinch to come closer. Click a neuron to fly to it, and click it again to go inside. Esc, or “Step back”, takes you out again. On a keyboard: arrows turn, W A S D and Q E fly, + and − zoom, Enter goes in, [ and ] go to the neighbor.</li>
 <li><b>Follow the signal.</b> A guided ride from one pixel to the answer. At the first weight you stop and can change it.</li>
 <li><b>How it learns.</b> The way back: from the mistake to the slope of every weight.</li>
 <li><b>Missions.</b> Five things to find in the network, solved by clicking.</li>
-<li><b>Cinema.</b> The camera travels by itself. Good for the big screen before a class.</li>
 <li><b>Controls on the left.</b> Train the network, choose another picture, draw your own digit, add noise, show signals or weights, and build a network of another size.</li>
 <li><b>The card on the right.</b> The numbers and the formula of the place where you are. Click a line in its lists to ride along that connection.</li></ul>
 <p>Blue whole lines push up, orange broken lines push down. In “How it learns”, green lines should grow and rose ones should shrink. For a bright classroom, switch to daylight with the sun button.</p>
