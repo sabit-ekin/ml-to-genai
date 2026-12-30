@@ -95,3 +95,11 @@ def test_training_claims(js):
 def test_tutorial_claims(js):
     r = js("const N = A.trainer({ hidden: [72, 48, 28], lr: 0.002, seed: 1 }).run(500).N, base = A.evaluate(N, 'test').acc, one = [], h = new Set(); for (let l = 1; l < 4; l++) for (let j = 0; j < N.sizes[l]; j++) { one.push(A.evaluate(N, 'test', new Set([A.key(l, j)])).acc); if (j % 2 === 0) h.add(A.key(l, j)); } out = { base, one, half: A.evaluate(N, 'test', h).acc, wrong: A.ranking(N).filter(q => q.guess !== q.y).length };")
     one = np.array(r["one"]); assert (one >= r["base"]).sum() > 50 and one.min() < r["base"] - 0.04 and r["half"] < 0.6 and r["wrong"] > 0, (r["base"], one.min(), r["half"])
+
+
+def test_one_small_step(js):
+    """"one small step" in the journey and in lesson 8: every weight moves 0.001 x its slope, downhill, on the hardest picture"""
+    r = js(DUMP + "const N = A.trainer({ hidden: [72, 48, 28], lr: 0.002, seed: 1 }).run(500).N, q = A.ranking(N).find(r => r.guess !== r.y), x = A.images('test').X[q.i], F = A.forward(N, x), B = A.backward(N, F, q.y), P = A.copy(N); for (let l = 1; l <= N.L; l++) { const n = N.sizes[l - 1]; B.d[l].forEach((d, j) => { P.b[l][j] -= 0.001 * d; for (let i = 0; i < n; i++) P.W[l][j * n + i] -= 0.001 * d * F.a[l - 1][i]; }); } out = { N: dump(N), x: [...x], y: q.y, before: F.p[q.y], after: A.forward(P, x).p[q.y] };")
+    W, b = load(r["N"]); X, y = np.array([r["x"]]), np.array([r["y"]]); _, gW, gb, _, _, a = run(W, b, X, "relu", y)
+    _, a2 = run([w - 0.001 * g for w, g in zip(W, gW)], [c - 0.001 * g for c, g in zip(b, gb)], X, "relu")
+    close(r["before"], a[-1][0, r["y"]], 1e-9, "before"); close(r["after"], a2[-1][0, r["y"]], 1e-9, "after"); assert r["before"] < 0.5 < r["after"], (r["before"], r["after"])
