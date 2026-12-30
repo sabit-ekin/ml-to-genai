@@ -239,11 +239,12 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
       back(l, j) { const R = G.r[l], C = G.pos[l][j]; return { t: [C[0] - R * 0.6, C[1], C[2]], d: R * 0.62, yaw: PI, pit: 0.0, fov: wide(78) }; },
       out(l, j) { const R = G.r[l], C = G.pos[l][j]; return { t: [C[0] + R * 2.2, C[1], C[2]], d: R * 6, yaw: 0.25, pit: 0.13, fov: wide(60) }; }
     };
+    const pace = () => (cinema && !still ? 1.35 : 1);   // the cinema's camera and cuts run faster than a visitor's own flights
     const near2 = (a, b) => { while (b - a > PI) b -= 2 * PI; while (b - a < -PI) b += 2 * PI; return b; };
     function fly(to, secs, cb) {
       if (trip) endTrip(); if (still) { Object.assign(cam, to, { t: to.t.slice() }); cut = 1; flight = null; if (cb) setTimeout(cb, 0); return; }
       const from = { t: cam.t.slice(), d: cam.d, yaw: cam.yaw, pit: cam.pit, fov: cam.fov }, dist = Math.hypot(from.t[0] - to.t[0], from.t[1] - to.t[1], from.t[2] - to.t[2]);
-      flight = { from, to: Object.assign({}, to, { yaw: near2(from.yaw, to.yaw) }), T: secs || clamp(1.5 + dist / 60 + Math.abs(Math.log(to.d / from.d)) * 0.22, 1.5, 3.6), t: 0, cb, lift: Math.min(dist * 0.35, 16) }; snd.whoosh(flight.T);
+      flight = { from, to: Object.assign({}, to, { yaw: near2(from.yaw, to.yaw) }), T: secs || clamp(1.5 + dist / 60 + Math.abs(Math.log(to.d / from.d)) * 0.22, 1.5, 3.6), t: 0, cb, lift: Math.min(dist * 0.35, 16) }; snd.whoosh(flight.T / pace());
     }
     let cut = 0;
     function stepCam(dt) {
@@ -261,7 +262,7 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
     function ride(l, i, j, o) {
       o = o || {}; const e = G.ends(l, i, j); V.lev = 'ride'; V.l = l; V.j = j; V.i = i; dirty = true; hov = null;
       const tr = { e, l, i, j, u: 0, o, wait: false, on: 0, half: false }; idle = 0;
-      const start = () => { trip = tr; wo.classList.add('riding'); snd.whoosh(4); say(); };
+      const start = () => { trip = tr; wo.classList.add('riding'); snd.whoosh(4 / pace()); say(); };
       const p0 = S3.bez(e, 0), p1 = S3.bez(e, 0.03), y0 = Math.atan2(-(p1[2] - p0[2]), p1[0] - p0[0]);
       setTimeout(() => refreshCard(), 0); say();
       if (still) { trip = tr; tr.u = o.stop ? 0.485 : 0.999; if (o.stop) tr.wait = true; tr.on = 1; setInner(l, j); say(); return; }
@@ -400,7 +401,7 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
       tick(dt);
     }
     function tick(dt) {
-      now += dt; stepKeys(dt); stepCam(dt); if (cinema) cinema(dt); if (mover) mover(dt);
+      now += dt; stepKeys(dt); const cd = dt * pace(); stepCam(cd); if (cinema) cinema(cd); if (mover) mover(dt);
       const w = values(now), I = innerTick(dt, now), W = wo.clientWidth, H = wo.clientHeight; if (W < 10 || H < 10) return;
       const dpr = Math.min(2, devicePixelRatio || 1) * q, cap = Math.min(1, Math.sqrt(2.8e6 / (W * H * dpr * dpr))), k = dpr * cap; E.size(Math.max(2, Math.round(W * k)), Math.max(2, Math.round(H * k)));
       const eye = eyeOf(cam); if (!still && !trip) { const s = V.lev === 'inside' ? 0.012 * (inner ? inner.S.R : 1) : Math.min(0.12, cam.d * 0.003); eye[1] += Math.sin(now * 0.7) * s; eye[2] += Math.cos(now * 0.53) * s; }
