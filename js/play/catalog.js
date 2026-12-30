@@ -88,6 +88,21 @@
       }));
       return B('purple', o);
     },
+    // layers standing in space, a signal running through them, and one neuron opened up
+    world: () => {
+      const L = [[52, 34, 9, 'teal'], [84, 28, 7.5, 'blue'], [112, 22, 6, 'purple']], P = L.map(([cx, ry, rx], l) => Array.from({ length: 8 - l }, (_, k) => { const a = k * 6.283 / (8 - l) + l * 0.5, q = 0.55 + 0.4 * R(k + 9 * l); return [cx + rx * q * Math.cos(a), 46 + ry * q * Math.sin(a)]; }));
+      const T = []; let o = '', k = 0; for (let c = 0; c < 4; c++) for (let r = 0; r < 6; r++) T.push([8 + c * 5.4, 14 + r * 10.6 + c * 1.7, c, r]);
+      const bow = (a, b) => `M${f1(a[0])} ${f1(a[1])}C${f1((a[0] + b[0]) / 2)} ${f1(a[1])} ${f1((a[0] + b[0]) / 2)} ${f1(b[1])} ${f1(b[0])} ${f1(b[1])}`, line = (a, b, w) => `<path d="${bow(a, b)}" fill="none" stroke="${v(w > 0.32 ? 'blue' : 'orange')}" stroke-opacity="${(0.18 + 0.4 * R(++k)).toFixed(2)}" stroke-width=".8"/>`;
+      T.forEach((t, i) => { if (i % 2) o += line([t[0] + 5, t[1] + 4], P[0][i % 8], R(i)); });
+      for (let l = 0; l < 2; l++) P[l].forEach((a, i) => P[l + 1].forEach((b, j) => { if ((i + j) % 2) o += line(a, b, R(i * 7 + j + l)); }));
+      P[2].forEach((a, i) => (o += line(a, [146, 18 + (i % 5) * 14], R(i + 40))));
+      L.forEach(([cx, ry, rx, c]) => (o += `<ellipse cx="${cx}" cy="46" rx="${rx + 3}" ry="${ry + 4}" fill="none" stroke="${v(c)}" stroke-width="1.2" stroke-opacity=".8"/>`));
+      T.forEach(([x, y, c, r]) => (o += `<path d="M${f1(x)} ${f1(y)}l4.6 1.5v9l-4.600-1.500z" fill="${v('slate')}" fill-opacity="${(c === 1 || c === 2) && r > 0 && r < 5 ? 1 : 0.22}"/>`));
+      o += draw(`${bow([18, 44], P[0][2])}${bow(P[0][2], P[1][4]).replace('M', 'L')}${bow(P[1][4], P[2][1]).replace('M', 'L')}${bow(P[2][1], [146, 46]).replace('M', 'L')}`, 'gold', 5);
+      P.forEach((p, l) => p.forEach(([x, y], i) => (o += dot(x, y, 4.2 - l * 0.5, L[l][3], i + l * 4))));
+      [0, 1, 2, 3, 4].forEach(i => (o += dot(146, 18 + i * 14, i === 2 ? 5.5 : 3.4, 'gold', 20 + i)));
+      return B('blue', o);
+    },
     // questions on the left, the blocks of a network on the right, and the code below them
     designer: () => {
       let o = '', k = 0; const ans = [['blue', 26], ['teal', 20], ['purple', 23]];
@@ -532,7 +547,7 @@
 
   // the categories of the gallery and the order of the labs in them: [key, name, one line, slugs]. A new lab goes in exactly one.
   window.PG_TOPICS = [
-    ['neural', 'Neural network basics', 'Design a network, choose its parts and train it.', ['neural', 'designer', 'activation', 'loss', 'optimize']],
+    ['neural', 'Neural network basics', 'Design a network, choose its parts and train it.', ['world', 'neural', 'designer', 'activation', 'loss', 'optimize']],
     ['arch', 'Deep learning architectures', 'Networks built for images, sequences, graphs and physics.', ['cnn', 'sequence', 'graph', 'pinn']],
     ['ml', 'Machine learning', 'Fit curves, separate classes, find groups and reason with probability.', ['regression', 'classify', 'cluster', 'dimred', 'bayes']],
     ['language', 'Language models and agents', 'From tokens and attention to a small GPT that looks things up and uses tools.', ['language', 'attention', 'gpt', 'rag', 'agents']],
@@ -548,6 +563,12 @@
       methods: ['multilayer perceptron', 'activations', 'initialization', 'layer normalization', 'backpropagation', 'L2 and dropout', 'SGD, momentum, RMSProp and Adam', 'learning-rate schedules', 'vanishing and exploding gradients', 'gradient clipping'],
       notes: ['6.2', '6.3', '7.1', '7.2', '7.3', '7.4', '7.5', '7.6', '7.7', '8.1'],
       thumb: TH.neural() },
+    { slug: 'world', ready: true, title: 'World of neurons', scripts: ['js/play/vaegan-digits.js', 'js/play/world-gl.js', 'js/play/world-scene.js'],
+      tagline: 'Fly through a real neural network in 3D and step inside its neurons.',
+      blurb: 'A neural network as a world you can travel in. It reads handwritten digits, with 158 neurons and 9,688 connections, and you train it yourself. Fly between the layers, ride a signal through a connection and see the weight change it, step inside a neuron and watch it add up everything that arrives, then follow the answer out. A guided ride explains one signal from pixel to answer, a second one shows how the mistake travels back, and five missions let you hunt for neurons.',
+      methods: ['neuron', 'weights and bias', 'weighted sum', 'activation function', 'hidden layers', 'forward pass', 'softmax', 'backpropagation', 'handwritten digits', 'three-dimensional view'],
+      notes: ['6.1', '6.2', '6.3', '6.4', '7.1'],
+      thumb: TH.world() },
     { slug: 'designer', ready: true, title: 'Neural network designer', scripts: ['js/play/vaegan-digits.js'], algos: ['designernet'],
       tagline: 'Describe your problem and get a network, with a reason for every choice.',
       blurb: 'Answer a few questions about your data, your goal and your limits. The lab proposes a complete design: layers, activation, output, loss, optimizer, data split, metric and a simple model to beat, each with its reason. Change the design in a diagram that counts shapes, weights, memory and multiply-adds at once and repairs mistakes. Train small designs in your browser next to simple models, and take the PyTorch code with you. Eight ready-made problems, from house prices to a tiny chip, compare two to four designs each.',
@@ -750,6 +771,6 @@
   ];
   // labs with a tutorial under them (js/play/<slug>-tutorial.js, laid out by tutorial.js): listed here once it is finished and
   // passes tools/check_tutorials.py
-  const TUTORIALS = ['cluster', 'classify', 'optimize', 'neural', 'designer', 'activation', 'loss', 'dimred', 'rl', 'search', 'generative', 'cnn', 'language', 'attention', 'gpt', 'regression', 'bayes', 'pinn', 'explain', 'calibrate', 'evaluate', 'privacy', 'rag', 'sequence', 'agents', 'fairness', 'graph', 'vaegan', 'federated'];
+  const TUTORIALS = ['world', 'cluster', 'classify', 'optimize', 'neural', 'designer', 'activation', 'loss', 'dimred', 'rl', 'search', 'generative', 'cnn', 'language', 'attention', 'gpt', 'regression', 'bayes', 'pinn', 'explain', 'calibrate', 'evaluate', 'privacy', 'rag', 'sequence', 'agents', 'fairness', 'graph', 'vaegan', 'federated'];
   window.PG_CATALOG.forEach(c => (c.tutorial = TUTORIALS.includes(c.slug)));
 })();

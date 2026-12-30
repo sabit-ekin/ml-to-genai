@@ -103,7 +103,7 @@ window.COURSE_PLAN = {
       ] },
     { n: 6, w: [7, 7], title: 'Neural network fundamentals',
       topics: 'Perceptrons and MLPs · forward propagation · activation and loss functions',
-      labs: { neural: 'Neural network lab', designer: 'Neural network designer', activation: 'Activation function lab', loss: 'Loss function lab' },
+      labs: { world: 'World of neurons', neural: 'Neural network lab', designer: 'Neural network designer', activation:'Activation function lab', loss: 'Loss function lab' },
       desc: 'From a single artificial neuron to multi-layer networks: what each piece computes and why it is there.',
       scripts: ['js/widgets-ch06.js', 'js/widgets-ch06b.js', 'js/widgets-ch06c.js'],
       sections: [

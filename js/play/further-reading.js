@@ -23,6 +23,12 @@
       ['paper', 'Adam: a method for stochastic optimization', 'D. P. Kingma, J. Ba, ICLR 2015', ax('1412.6980'), 'The original paper: short, with the algorithm on its second page.'],
       ['book', 'Convex Optimization', 'S. Boyd, L. Vandenberghe, Cambridge University Press, 2004. Chapter 9', 'https://web.stanford.edu/~boyd/cvxbook/', 'Gradient descent and Newton’s method with proofs of how fast they converge. Free online.']
     ],
+    world: [
+      ['web', 'But what is a neural network?', 'G. Sanderson, 3Blue1Brown', 'https://www.3blue1brown.com/lessons/neural-networks', 'The same idea as this world, a network that reads digits, told as an animated story.'],
+      ['web', 'Neural Networks and Deep Learning', 'M. Nielsen, 2015. Chapters 1 and 2', 'http://neuralnetworksanddeeplearning.com/chap1.html', 'Builds a digit reader from nothing, with the code and a calm explanation of backpropagation.'],
+      ['web', 'Zoom in: an introduction to circuits', 'C. Olah et al., Distill, 2020', 'https://distill.pub/2020/circuits/zoom-in/', 'Researchers look inside a large vision network, neuron by neuron and connection by connection.'],
+      ['book', 'Deep Learning', `${GBC}. Chapter 6`, DL, 'Layers, activations and backpropagation in one careful chapter. Free online.']
+    ],
     neural: [
       ['web', 'Neural networks', 'G. Sanderson, 3Blue1Brown', 'https://www.3blue1brown.com/topics/neural-networks', 'Animated lessons on what a network computes, gradient descent and backpropagation.'],
       ['web', 'Calculus on computational graphs: backpropagation', 'C. Olah, 2015', 'https://colah.github.io/posts/2015-08-Backprop/', 'The chain rule drawn as a graph. It shows why going backward is so much cheaper than going forward.'],
