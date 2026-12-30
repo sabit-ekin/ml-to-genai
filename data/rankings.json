@@ -1,80 +1,80 @@
 {
- "saved": "2026-12-24",
+ "saved": "2026-12-30",
  "boards": {
   "arena-text_style_control": {
-   "published": "2026-12-18",
+   "published": "2026-12-28",
    "rows": [
     {
      "rank": 1,
      "model": "GPT-6.3 Astra (Max)",
      "org": "openai",
-     "score": 1549.6,
-     "lo": 1538.6,
-     "hi": 1560.7,
-     "votes": 4143
+     "score": 1550.8,
+     "lo": 1541.0,
+     "hi": 1560.6,
+     "votes": 5463
     },
     {
      "rank": 2,
      "model": "Gemini 4 Carbon (High)",
      "org": "google",
-     "score": 1527.0,
-     "lo": 1520.4,
-     "hi": 1533.6,
-     "votes": 12069
+     "score": 1530.8,
+     "lo": 1524.6,
+     "hi": 1537.0,
+     "votes": 15338
     },
     {
      "rank": 3,
      "model": "Gemini 4 Argon (High)",
      "org": "google",
-     "score": 1522.7,
-     "lo": 1518.1,
-     "hi": 1527.2,
-     "votes": 44564
+     "score": 1523.3,
+     "lo": 1518.7,
+     "hi": 1527.8,
+     "votes": 44206
     },
     {
      "rank": 4,
      "model": "Gemini 4 Neon (xHigh)",
      "org": "google",
-     "score": 1513.5,
-     "lo": 1507.2,
-     "hi": 1519.9,
-     "votes": 13829
+     "score": 1518.5,
+     "lo": 1512.4,
+     "hi": 1524.6,
+     "votes": 17384
     },
     {
      "rank": 5,
      "model": "Muse Wonder (Max)",
      "org": "meta",
-     "score": 1513.2,
-     "lo": 1508.0,
-     "hi": 1518.4,
-     "votes": 24740
+     "score": 1513.5,
+     "lo": 1508.4,
+     "hi": 1518.6,
+     "votes": 28292
     },
     {
      "rank": 6,
-     "model": "Claude Fable 5.2 (Max)",
+     "model": "Claude Fable 5 (High)",
      "org": "anthropic",
-     "score": 1506.6,
-     "lo": 1499.5,
-     "hi": 1513.6,
-     "votes": 10305
+     "score": 1503.8,
+     "lo": 1499.6,
+     "hi": 1508.0,
+     "votes": 44883
     },
     {
      "rank": 7,
-     "model": "Claude Fable 5 (High)",
+     "model": "Claude Fable 5.2 (Max)",
      "org": "anthropic",
-     "score": 1503.9,
-     "lo": 1499.7,
-     "hi": 1508.1,
-     "votes": 45001
+     "score": 1503.8,
+     "lo": 1496.9,
+     "hi": 1510.7,
+     "votes": 11701
     },
     {
      "rank": 8,
      "model": "Claude Opus 5.5 (High)",
      "org": "anthropic",
-     "score": 1503.7,
-     "lo": 1498.5,
-     "hi": 1509.0,
-     "votes": 24236
+     "score": 1503.1,
+     "lo": 1497.9,
+     "hi": 1508.2,
+     "votes": 25712
     },
     {
      "rank": 9,
@@ -82,8 +82,8 @@
      "org": "anthropic",
      "score": 1502.9,
      "lo": 1499.6,
-     "hi": 1506.2,
-     "votes": 83742
+     "hi": 1506.1,
+     "votes": 83575
     },
     {
      "rank": 10,
@@ -92,102 +92,102 @@
      "score": 1501.3,
      "lo": 1497.5,
      "hi": 1505.0,
-     "votes": 63760
+     "votes": 63665
     }
    ]
   },
   "arena-webdev": {
-   "published": "2026-12-23",
+   "published": "2026-12-29",
    "rows": [
     {
      "rank": 1,
      "model": "GPT-6.3 Astra (Max)",
      "org": "openai",
-     "score": 1938.4,
-     "lo": 1920.2,
-     "hi": 1956.6,
-     "votes": 2226
+     "score": 1932.9,
+     "lo": 1915.0,
+     "hi": 1950.8,
+     "votes": 2279
     },
     {
      "rank": 2,
-     "model": "Claude Opus 5.6 (High)",
+     "model": "Claude Opus 5.6 (Max)",
      "org": "anthropic",
-     "score": 1852.9,
-     "lo": 1832.2,
-     "hi": 1873.6,
-     "votes": 1374
+     "score": 1913.8,
+     "lo": 1893.5,
+     "hi": 1934.1,
+     "votes": 1844
     },
     {
      "rank": 3,
-     "model": "Claude Opus 5.5 (Max)",
+     "model": "Claude Opus 5.6 (High)",
      "org": "anthropic",
-     "score": 1819.5,
-     "lo": 1810.1,
-     "hi": 1828.9,
-     "votes": 6724
+     "score": 1862.2,
+     "lo": 1845.1,
+     "hi": 1879.3,
+     "votes": 2170
     },
     {
      "rank": 4,
-     "model": "Claude Fable 5.2 (xHigh)",
+     "model": "Claude Opus 5.5 (Max)",
      "org": "anthropic",
-     "score": 1815.1,
-     "lo": 1803.3,
-     "hi": 1826.9,
-     "votes": 3696
+     "score": 1820.8,
+     "lo": 1811.6,
+     "hi": 1830.0,
+     "votes": 7148
     },
     {
      "rank": 5,
-     "model": "Kimi K3.2 Flash (Max)",
-     "org": "moonshot",
-     "score": 1779.8,
-     "lo": 1761.1,
-     "hi": 1798.5,
-     "votes": 1421
+     "model": "Claude Fable 5.2 (xHigh)",
+     "org": "anthropic",
+     "score": 1815.7,
+     "lo": 1804.4,
+     "hi": 1827.0,
+     "votes": 4090
     },
     {
      "rank": 6,
      "model": "GPT-6.2 Astra (Max)",
      "org": "openai",
-     "score": 1779.4,
-     "lo": 1768.9,
-     "hi": 1789.9,
-     "votes": 4516
+     "score": 1778.4,
+     "lo": 1768.0,
+     "hi": 1788.8,
+     "votes": 4575
     },
     {
      "rank": 7,
-     "model": "Claude Sonnet 5.5 (xHigh)",
-     "org": "anthropic",
-     "score": 1770.9,
-     "lo": 1762.8,
-     "hi": 1779.1,
-     "votes": 8872
+     "model": "Kimi K3.2 Flash (Max)",
+     "org": "moonshot",
+     "score": 1771.5,
+     "lo": 1758.9,
+     "hi": 1784.1,
+     "votes": 3545
     },
     {
      "rank": 8,
-     "model": "GPT-6 Astra (Max)",
-     "org": "openai",
-     "score": 1765.9,
-     "lo": 1758.5,
-     "hi": 1773.4,
-     "votes": 11357
+     "model": "Claude Sonnet 5.5 (xHigh)",
+     "org": "anthropic",
+     "score": 1769.4,
+     "lo": 1761.4,
+     "hi": 1777.3,
+     "votes": 9305
     },
     {
      "rank": 9,
-     "model": "Gemini 4 Neon (xHigh)",
-     "org": "google",
-     "score": 1761.7,
-     "lo": 1752.2,
-     "hi": 1771.2,
-     "votes": 5166
+     "model": "GPT-6 Astra (Max)",
+     "org": "openai",
+     "score": 1765.8,
+     "lo": 1758.4,
+     "hi": 1773.3,
+     "votes": 11328
     },
     {
      "rank": 10,
-     "model": "Gemini 4 Carbon (High)",
+     "model": "Gemini 4 Neon (xHigh)",
      "org": "google",
-     "score": 1758.4,
-     "lo": 1748.8,
-     "hi": 1768.0,
-     "votes": 5538
+     "score": 1759.9,
+     "lo": 1750.7,
+     "hi": 1769.0,
+     "votes": 5624
     }
    ]
   },
