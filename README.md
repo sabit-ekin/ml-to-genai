@@ -32,7 +32,7 @@ Open course notes, developed for **ENTC 689 and ESET 489 at Texas A&M University
 | Read from the beginning | [Chapter 1 · Foundations of AI, ML, generative AI and tools](https://sabit-ekin.github.io/ml-to-genai/#lecture-1) |
 | See every chapter and section | [Chapters](https://sabit-ekin.github.io/ml-to-genai/#lecture-1) (the side menu lists all of them) |
 | Brush up on the math first | [Chapter 2 · Math refreshers: linear algebra, calculus and probability](https://sabit-ekin.github.io/ml-to-genai/#lecture-2) (self-study) |
-| Try methods hands-on | [Playgrounds](https://sabit-ekin.github.io/ml-to-genai/#playgrounds): 29 full-page labs |
+| Try methods hands-on | [Playgrounds](https://sabit-ekin.github.io/ml-to-genai/#playgrounds): 30 full-page labs |
 | Find a simulation or animation | [Interactives](https://sabit-ekin.github.io/ml-to-genai/#lab), by chapter |
 | See how all the ideas connect | [AI Atlas](https://sabit-ekin.github.io/ml-to-genai/atlas.html): a map of 300+ concepts with learning paths |
 | Look up a term | [Glossary](https://sabit-ekin.github.io/ml-to-genai/#glossary) |
@@ -41,7 +41,7 @@ Open course notes, developed for **ENTC 689 and ESET 489 at Texas A&M University
 
 ## What's inside
 
-| 100+ sections | 2,200+ slides | 150+ simulations | 29 playgrounds | 210+ Python cells | 900+ practice questions | 300+ concepts in the Atlas |
+| 100+ sections | 2,200+ slides | 150+ simulations | 30 playgrounds | 210+ Python cells | 900+ practice questions | 300+ concepts in the Atlas |
 |:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 
 ### See it in action
@@ -101,7 +101,7 @@ Full-page labs where you choose the data and the methods and compare them side b
 
 | Category | Labs |
 |---|---|
-| **Neural network basics** | [Neural network lab](https://sabit-ekin.github.io/ml-to-genai/#play-neural) · [Neural network designer](https://sabit-ekin.github.io/ml-to-genai/#play-designer) · [Activation function lab](https://sabit-ekin.github.io/ml-to-genai/#play-activation) · [Loss function lab](https://sabit-ekin.github.io/ml-to-genai/#play-loss) · [Optimizer arena](https://sabit-ekin.github.io/ml-to-genai/#play-optimize) |
+| **Neural network basics** | [World of neurons](https://sabit-ekin.github.io/ml-to-genai/#play-world) · [Neural network lab](https://sabit-ekin.github.io/ml-to-genai/#play-neural) · [Neural network designer](https://sabit-ekin.github.io/ml-to-genai/#play-designer) · [Activation function lab](https://sabit-ekin.github.io/ml-to-genai/#play-activation) · [Loss function lab](https://sabit-ekin.github.io/ml-to-genai/#play-loss) · [Optimizer arena](https://sabit-ekin.github.io/ml-to-genai/#play-optimize) |
 | **Deep learning architectures** | [Convolution lab](https://sabit-ekin.github.io/ml-to-genai/#play-cnn) · [Sequence models lab](https://sabit-ekin.github.io/ml-to-genai/#play-sequence) · [Graph neural network lab](https://sabit-ekin.github.io/ml-to-genai/#play-graph) · [Physics-informed networks](https://sabit-ekin.github.io/ml-to-genai/#play-pinn) |
 | **Machine learning** | [Regression lab](https://sabit-ekin.github.io/ml-to-genai/#play-regression) · [Classifier studio](https://sabit-ekin.github.io/ml-to-genai/#play-classify) · [Clustering lab](https://sabit-ekin.github.io/ml-to-genai/#play-cluster) · [Dimensionality reduction lab](https://sabit-ekin.github.io/ml-to-genai/#play-dimred) · [Bayesian inference and sampling lab](https://sabit-ekin.github.io/ml-to-genai/#play-bayes) |
 | **Language models and agents** | [Tokens and decoding lab](https://sabit-ekin.github.io/ml-to-genai/#play-language) · [Attention lab](https://sabit-ekin.github.io/ml-to-genai/#play-attention) · [Inside a GPT](https://sabit-ekin.github.io/ml-to-genai/#play-gpt) · [Retrieval and RAG lab](https://sabit-ekin.github.io/ml-to-genai/#play-rag) · [Agents and tool calling lab](https://sabit-ekin.github.io/ml-to-genai/#play-agents) |
