@@ -35,7 +35,7 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
 .wo-tools{display:flex;gap:2px;padding:4px}.wo-tools button{width:36px;height:36px;display:grid;place-items:center;border:0;border-radius:10px;background:none;color:var(--ink);cursor:pointer}.wo-tools button:hover{background:color-mix(in srgb,var(--ink) 12%,transparent)}.wo-tools button[aria-pressed="true"]{color:var(--p-gold)}.wo-tools svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
 .wo-deck,.wo-card{position:absolute;z-index:3;top:70px;max-height:calc(100% - 84px);overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}.wo-deck{left:12px;width:252px;max-height:calc(100% - 190px);padding:12px 14px 14px;display:flex;flex-direction:column;gap:12px}.wo-card{right:12px;width:324px}
 .wo-deck,.wo-card{transition:transform .6s cubic-bezier(.3,.8,.3,1),opacity .4s,visibility .4s}@media (min-width:761px){.wo[data-lev="ride"] .wo-deck,.wo[data-lev="inside"]:not(.showdeck) .wo-deck{transform:translateX(-112%);opacity:0;visibility:hidden}.wo[data-lev="ride"] .wo-card,.wo[data-lev="world"]:not(.showcard) .wo-card{transform:translateX(112%);opacity:0;visibility:hidden}}
-.wo.cine .wo-cap .b{display:none}.wo.cine .wo-top{opacity:.35;transition:opacity .3s}.wo.cine .wo-top:hover,.wo.cine .wo-top:focus-within{opacity:1}.wo.noui .wo-deck,.wo.noui .wo-card,.wo.noui .wo-map{display:none}.wo-card.pg-insp{background:var(--glass)}.wo-card .pg-ih{display:none}.wo-card .pg-ib{padding:14px 16px 16px;overflow:visible}.wo-card .pg-ieq{background:color-mix(in srgb,var(--sunk) 70%,transparent)}.wo-card .pg-imini{background:none;height:8.6em}
+.wo.cine .wo-top{opacity:.65;transition:opacity .3s}.wo.cine .wo-top:hover,.wo.cine .wo-top:focus-within{opacity:1}.wo.noui .wo-deck,.wo.noui .wo-card,.wo.noui .wo-map{display:none}.wo-card.pg-insp{background:var(--glass)}.wo-card .pg-ih{display:none}.wo-card .pg-ib{padding:14px 16px 16px;overflow:visible}.wo-card .pg-ieq{background:color-mix(in srgb,var(--sunk) 70%,transparent)}.wo-card .pg-imini{background:none;height:8.6em}
 .wo-deck h3{margin:0 0 .5em;font:600 12px/1.2 var(--head);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2)}.wo-deck section+section,.wo-deck details{border-top:1px solid color-mix(in srgb,var(--ink) 13%,transparent);padding-top:11px}.wo-deck summary{cursor:pointer;font:600 12px/1.6 var(--head);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2)}.wo-deck .pg-run{gap:6px}.wo-deck .pg-mt{background:color-mix(in srgb,var(--sunk) 75%,transparent)}.wo-deck .pg-mt b{color:var(--ink)}.wo-deck .ctl{margin-top:8px}
 .wo-curve{display:block;width:100%;height:46px;margin-top:8px}.wo-pic{display:grid;grid-template-columns:104px 1fr;gap:10px;align-items:start}.wo-pad{width:104px;height:104px;border-radius:10px;border:1px solid var(--line);background:#05070e;touch-action:none;cursor:crosshair;display:block}.wo-pic .say{font:600 13px/1.35 var(--ui)}.wo-pic .say b{font:700 34px/1 var(--ui);color:var(--p-gold);display:block}.wo-row{display:flex;gap:5px;margin-top:8px;flex-wrap:wrap}.wo .btn{font-size:12.5px;padding:.55em .8em;background:color-mix(in srgb,var(--surface) 80%,transparent);color:var(--ink);border-color:var(--line)}.wo .btn.primary{background:var(--iv-fill);border-color:var(--iv-fill);color:var(--on-maroon)}.wo .btn:hover:not(:disabled){border-color:var(--ink-2)}
 .wo-cap{position:absolute;z-index:4;left:50%;bottom:16px;transform:translateX(-50%);width:min(640px,calc(100% - 24px));padding:13px 18px 13px;text-align:left}.wo-cap .k{display:flex;gap:.5em;align-items:center;font:600 12px/1.3 var(--head);letter-spacing:.12em;text-transform:uppercase;color:var(--p-gold)}.wo-cap .k button{font:inherit;letter-spacing:inherit;text-transform:inherit;color:var(--ink-2);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}.wo-cap h2{margin:.15em 0 .2em;font:700 18px/1.3 var(--ui);color:var(--ink)}.wo-cap p{margin:0;font:400 14.5px/1.5 var(--ui);color:var(--ink)}.wo-cap p b{color:var(--p-gold)}.wo-cap .b{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px;align-items:center}.wo-dots{display:flex;gap:5px;margin:0 auto}.wo-dots i{width:7px;height:7px;border-radius:50%;background:color-mix(in srgb,var(--ink) 25%,transparent);cursor:pointer}.wo-dots i.on{background:var(--p-gold)}.wo-cap .b label{display:flex;align-items:center;gap:.7em;flex:0 1 340px;font-weight:600}.wo-cap .b output{font:600 13.5px var(--ui)}.wo-cap input[type=range]{flex:1;min-width:0;accent-color:var(--p-gold)}
@@ -93,11 +93,15 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
 
     /* ================= the network and what it says ================= */
     let T = null, N = null, G = null, x = null, y = null, FW = null, BW = null, own = null, goal = STEPS, acc = null, surv = null, backup = null;
+    // the cinema shows a trained network. Before the visitor has trained theirs, it borrows a trained copy (film) and keeps theirs aside (mine)
+    let film = null, mine = null, turn = false;
+    const filmNet = () => film || (film = A.trainer({ hidden: SIZES[st.size][1], act: st.act, lr: st.lr, seed: st.seed }));
+    function useNet(t) { T = t; N = T.N; surv = backup = null; st.off.clear(); acc = A.evaluate(N, 'test').acc; inner = null; E.inner(null); tubeOut = null; ranks = null; think('now'); paintPic(); meters(); }
     const nm = (l, j) => (l === 0 ? `pixel, row ${(j >> 3) + 1}, column ${(j & 7) + 1}` : l === N.L ? `answer ${j}` : `neuron ${l}.${j + 1}`), Nm = (l, j) => { const s = nm(l, j); return s[0].toUpperCase() + s.slice(1); };
     const lname = l => (l === 0 ? 'The picture' : l === N.L ? 'The answers' : `Hidden layer ${l}`), survey = () => surv || (surv = A.survey(N));
     const trained = () => T.step > 0;
     function newNet() {
-      T = A.trainer({ hidden: SIZES[st.size][1], act: st.act, lr: st.lr, seed: st.seed }); N = T.N; goal = STEPS; surv = backup = null; st.off.clear();
+      T = A.trainer({ hidden: SIZES[st.size][1], act: st.act, lr: st.lr, seed: st.seed }); N = T.N; goal = STEPS; surv = backup = film = mine = null; turn = false; st.off.clear();
       const pre = +P.tr || 0; if (pre && !newNet.done) { T.run(Math.min(2000, pre)); } newNet.done = true;
       acc = A.evaluate(N, 'test').acc;
       G = S3.layout(N.sizes); E.build(S3.build(G, st.sky)); shown = null; inner = null; E.inner(null);
@@ -314,8 +318,8 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
     };
     cv.addEventListener('pointerdown', e => {
       coarse = e.pointerType === 'touch'; if (e.button > 0) return; pts.set(e.pointerId, xy(e)); try { cv.setPointerCapture(e.pointerId); } catch (x) { /* gone already */ }
-      if (cinema) setCinema(false); wo.classList.add('wo-live');
-      if (pts.size === 1) press = { p: xy(e), moved: 0, t: performance.now() }; else { press = null; const [a, b] = [...pts.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); }
+      const swap = cinema && mine; if (cinema) setCinema(false); wo.classList.add('wo-live');
+      if (swap) press = null; else if (pts.size === 1) press = { p: xy(e), moved: 0, t: performance.now() }; else { press = null; const [a, b] = [...pts.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); }
     });
     cv.addEventListener('pointermove', e => {
       const p = xy(e), o = pts.get(e.pointerId);
@@ -329,7 +333,7 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
       if (e.type === 'pointerup' && q.moved <= 6) { const h = pick(p[0], p[1]); if (h) hit(h); }
     };
     cv.addEventListener('pointerup', lift); cv.addEventListener('pointercancel', lift); cv.addEventListener('pointerleave', () => { if (!pts.size) { hov = null; cv.classList.remove('hit'); } });
-    cv.addEventListener('wheel', e => { if (!wo.classList.contains('wo-full') && !wo.classList.contains('wo-live')) return; e.preventDefault(); zoom(Math.exp(clamp(e.deltaY * (e.deltaMode ? 16 : 1), -90, 90) * 0.0022), xy(e)); }, { passive: false });
+    cv.addEventListener('wheel', e => { if (!wo.classList.contains('wo-full') && !wo.classList.contains('wo-live')) return; e.preventDefault(); if (cinema) { if (now - cinema.t0 > 1) setCinema(false); return; } zoom(Math.exp(clamp(e.deltaY * (e.deltaMode ? 16 : 1), -90, 90) * 0.0022), xy(e)); }, { passive: false });
     wo.addEventListener('pointerleave', () => { if (!wo.classList.contains('wo-full')) wo.classList.remove('wo-live'); });
     function hit(h) {
       if (st.mode === 'hunt' && hunt.answer(h)) return;
@@ -340,7 +344,9 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
     const keys = new Set();
     cv.addEventListener('keydown', e => {
       if (e.metaKey || e.ctrlKey || e.altKey) return; const k = e.key; let used = true;
-      if (/^Arrow/.test(k) || /^[wasdqe]$/i.test(k)) { keys.add(k.length === 1 ? k.toLowerCase() : k); if (cinema) setCinema(false); idle = 0; }
+      const move = /^Arrow/.test(k) || /^[wasdqe]$/i.test(k);
+      if (cinema && (move || ['Enter', 'Escape', '+', '=', '-', '[', ']'].includes(k))) setCinema(false);   // the first key only ends the cinema
+      else if (move) { keys.add(k.length === 1 ? k.toLowerCase() : k); idle = 0; }
       else if (k === 'Enter') goIn(); else if (k === 'Escape') { if (V.lev !== 'world') stepOut(); else if (wo.classList.contains('wo-full')) setFull(false); }
       else if (k === '+' || k === '=') zoom(0.85); else if (k === '-') zoom(1.18); else if (k === '[') beside(-1); else if (k === ']') beside(1); else used = false;
       if (used) { e.preventDefault(); e.stopPropagation(); }
@@ -419,11 +425,12 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
     capEl = el(wo, 'section', 'wo-cap wo-p'); capEl.setAttribute('aria-live', 'polite'); new ResizeObserver(() => wo.style.setProperty('--cap', capEl.offsetHeight + 'px')).observe(capEl);
     let capHTML = '', acts = [], tour = null, tstep = 0, cinema = null, mover = null;
     function caption(c) {
+      if (cinema) { c.b = [{ t: 'Explore on your own', on: true }]; c.slider = null; }
       if (TOUCH) c.p = c.p.replace(/\bClick\b/g, 'Tap').replace(/\bclick\b/g, 'tap');
       acts = c.b || []; const h = `<div class="k">${c.k || ''}</div><h2>${c.t}</h2><p>${c.p}</p>${c.slider ? `<div class="b"><label>weight <input type="range" min="-1" max="1" step="0.01" value="${c.slider.v}" aria-label="Weight"></label><output>${c.slider.o}</output></div>` : ''}<div class="b">${acts.map((a, i) => (a === '|' ? `<span class="wo-dots" aria-label="Stop ${tstep + 1} of ${tour.length}">${tour.map((_, q) => `<i data-q="${q}" class="${q === tstep ? 'on' : ''}"></i>`).join('')}</span>` : `<button type="button" class="btn${a.on ? ' primary' : ''}" data-i="${i}"${a.no ? ' disabled' : ''}>${a.t}</button>`)).join('')}</div>`;
       if (h !== capHTML) { capHTML = h; const f = capEl.contains(document.activeElement) ? document.activeElement.dataset.i : null; capEl.innerHTML = h; if (f != null) { const b = capEl.querySelector(`[data-i="${f}"]:not(:disabled)`) || capEl.querySelector('.btn.primary'); if (b) b.focus({ preventScroll: true }); } if (c.slider) capEl.querySelector('input').addEventListener('input', e => c.slider.f(+e.target.value, capEl.querySelector('output'))); }
     }
-    capEl.addEventListener('click', e => { const b = e.target.closest('[data-i]'), d = e.target.closest('[data-q]'), c = e.target.closest('[data-go]'); if (cinema && (b || d)) setCinema(false); if (b) acts[+b.dataset.i].f(); else if (d) tourTo(+d.dataset.q); else if (c) { const g = c.dataset.go; g === 'world' ? go('world') : g === 'layer' ? go('layer', V.l) : go('neuron', V.l, V.j); } });
+    capEl.addEventListener('click', e => { const b = e.target.closest('[data-i]'), d = e.target.closest('[data-q]'), c = e.target.closest('[data-go]'); if (cinema) { if (b || d || c) setCinema(false); return; } if (b) acts[+b.dataset.i].f(); else if (d) tourTo(+d.dataset.q); else if (c) { const g = c.dataset.go; g === 'world' ? go('world') : g === 'layer' ? go('layer', V.l) : go('neuron', V.l, V.j); } });
     const crumbs = () => { const o = ['<button type="button" data-go="world">Outside</button>']; if (V.lev !== 'world') o.push(V.lev === 'layer' ? lname(V.l) : `<button type="button" data-go="layer">${lname(V.l)}</button>`); if (V.lev === 'inside') o.push(`<button type="button" data-go="neuron">${Nm(V.l, V.j)}</button>`, 'inside'); else if (V.lev === 'neuron') o.push(Nm(V.l, V.j)); return V.lev === 'world' ? 'You are outside' : o.join(' › '); };
     const pct = v => (v < 1 && v > 0.9995 ? '>99.9%' : F(100 * v, v > 0.995 || v < 0.005 ? 1 : 0) + '%');
     const right = () => (y == null ? '' : FW.guess === y ? 'That is right.' : `It is really a <b>${y}</b>.`);
@@ -435,7 +442,7 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
         const l = V.l, a = FW.a[l - 1][V.i], w = N.W[l][V.j * N.sizes[l - 1] + V.i];
         caption({ k: 'Inside a connection', t: `${Nm(l - 1, V.i)} to ${nm(l, V.j)}`, p: `The signal <b>${F(a)}</b> passes the ring in the middle. The ring multiplies it by the weight <b>${F(w)}</b>, so <b>${sg(w * a)}</b> arrives.`, slider: trip && trip.wait ? weightSlider(l, V.i, V.j) : null, b: trip && trip.wait ? [{ t: 'Go on', on: true, f: () => { trip.wait = false; say(); } }] : [{ t: 'Stop at the weight', f: () => { if (trip) { trip.o.stop = true; if (trip.u > 0.485) { trip.u = 0.485; } } } }] }); return;
       }
-      if (V.lev === 'world') { caption(trained() ? { k: crumbs(), t: `It reads: ${FW.guess}, ${pct(FW.p[FW.guess])} sure`, p: `${right()} ${TOUCH ? 'Tap any neuron to fly to it, drag to look around, pinch to come closer.' : 'Click any neuron to fly to it, drag to look around, scroll to come closer.'}`, b: [{ t: 'Fly to the busiest neuron', on: true, f: goIn }, { t: 'Next picture', f: () => nextPic(1) }, { t: 'Follow the signal', f: () => setMode('signal') }] } : { k: 'Not trained yet', t: 'These connections are random, so its guess is a guess', p: `It says <b>${FW.guess}</b>. ${y != null && FW.guess === y ? 'That is right, but only by luck: it gets about one digit in ten.' : right()} Press Train and watch ${A.nWeights(N).toLocaleString('en-US')} connections find their strength.`, b: [{ t: '▶&#xFE0E; Train it', on: true, f: () => run.play() }, { t: 'Fly to a neuron first', f: goIn }] }); return; }
+      if (V.lev === 'world') { caption(trained() ? { k: crumbs(), t: `It reads: ${FW.guess}, ${pct(FW.p[FW.guess])} sure`, p: `${right()} ${cinema ? 'Lean back: the camera travels through a trained network.' : TOUCH ? 'Tap any neuron to fly to it, drag to look around, pinch to come closer.' : 'Click any neuron to fly to it, drag to look around, scroll to come closer.'}`, b: [{ t: 'Fly to the busiest neuron', on: true, f: goIn }, { t: 'Next picture', f: () => nextPic(1) }, { t: 'Follow the signal', f: () => setMode('signal') }] } : turn ? { k: 'Your turn', t: 'The cinema showed a trained network. Yours is still new', p: `Its connections are random, so its guess is a guess: it says <b>${FW.guess}</b>. ${y != null && FW.guess === y ? 'That is right, but only by luck.' : right()} Press Train and watch ${A.nWeights(N).toLocaleString('en-US')} connections find their strength.`, b: [{ t: '▶&#xFE0E; Train it', on: true, f: () => run.play() }, { t: 'Use the trained one', f: () => { useNet(film); film = null; fire(); say(); refreshCard(); save(); } }] } : { k: 'Not trained yet', t: 'These connections are random, so its guess is a guess', p: `It says <b>${FW.guess}</b>. ${y != null && FW.guess === y ? 'That is right, but only by luck: it gets about one digit in ten.' : right()} Press Train and watch ${A.nWeights(N).toLocaleString('en-US')} connections find their strength.`, b: [{ t: '▶&#xFE0E; Train it', on: true, f: () => run.play() }, { t: 'Fly to a neuron first', f: goIn }] }); return; }
       if (V.lev === 'layer') { const l = V.l, n = N.sizes[l], act = l ? Array.from(FW.a[l]).filter(a => Math.abs(a) > 1e-6).length : 0; caption({ k: crumbs(), t: l === 0 ? '64 pixels, 64 numbers' : l === N.L ? 'Ten neurons, one for each digit' : `${n} neurons, all looking at the same thing`, p: l === 0 ? 'A bright pixel sends a number near 1, a dark one sends 0. This is all the network ever sees.' : l === N.L ? `Every answer turns its score into a probability. The longest bar wins: <b>${FW.guess}</b>.` : `Each one weighs the ${N.sizes[l - 1]} signals of the layer before it in its own way. For this picture <b>${act}</b> of them send a signal${act < n ? ` and <b>${n - act}</b> stay silent` : ''}.`, b: [{ t: l ? 'Fly to the strongest' : 'Fly to a pixel', on: true, f: goIn }, { t: '← Layer', f: () => go('layer', l - 1), no: l === 0 }, { t: 'Layer →', f: () => go('layer', l + 1), no: l === N.L }, { t: 'Go outside', f: () => go('world') }] }); return; }
       const l = V.l, j = V.j, top = l < N.L ? A.goes(N, FW, l, j)[0] : null, from = l > 0 ? A.parts(N, FW, l, j)[0] : null;
       if (V.lev === 'neuron') {
@@ -515,12 +522,15 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
 
     /* ================= cinema: the world shows itself ================= */
     function setCinema(v) {
-      if (!v) { if (cinema) { cinema = null; wo.classList.remove('noui', 'cine'); modes.querySelector('[data-m="explore"]').setAttribute('aria-pressed', st.mode === 'explore'); bCine.setAttribute('aria-pressed', false); if (trip) go('neuron', V.l, V.j); } return; }
-      if (!trained()) { T.run(STEPS); surv = null; acc = A.evaluate(N, 'test').acc; meters(); think('now'); }
+      if (!v) {
+        if (!cinema) return; cinema = null; wo.classList.remove('noui', 'cine'); modes.querySelector('[data-m="explore"]').setAttribute('aria-pressed', st.mode === 'explore'); bCine.setAttribute('aria-pressed', false);
+        if (mine) { const t = mine; mine = null; turn = true; useNet(t); go('world'); } else if (trip) go('neuron', V.l, V.j); else { say(); refreshCard(); save(); } meters(); return;
+      }
+      if (cinema) return; if (!trained()) { const f = filmNet(); if (f.step < STEPS) f.run(STEPS - f.step); mine = T; useNet(f); }
       if (tour || st.mode !== 'explore') setMode('explore', true); wo.classList.add('noui', 'cine'); modes.querySelector('[data-m="explore"]').setAttribute('aria-pressed', false); bCine.setAttribute('aria-pressed', true); let t = 0, k = -1, pose = null; const rnd = n => Math.floor(Math.random() * n);
       // each shot returns its length; together 45, which at pace() 1.5 is one round in 30 seconds
       const shots = [() => { nextPic(1 + rnd(150)); go('world'); return 7; },() => { const l = 1 + rnd(N.L - 1), i = topOf(l - 1, 5)[rnd(5) % N.sizes[l - 1]], j = A.goes(N, FW, l - 1, i)[0].j; ride(l, i, j); return 10.5; }, () => { fly(POSE.back(V.l, V.j), 3); return 4.5; }, () => { const p = A.goes(N, FW, V.l, V.j)[0]; if (p) ride(V.l + 1, V.j, p.j); return 10.5; }, () => { go('neuron', V.l, V.j, { pose: POSE.out(V.l, V.j), T: 3.6 }); return 5.5; }, () => { go('layer', N.L); fire(); return 7; }];
-      cinema = dt => { t -= dt; if (t <= 0 && !trip) { k = (k + 1) % shots.length; t = shots[k](); } if (!flight && !trip) cam.yaw += dt * (V.lev === 'inside' ? 0.05 : 0.035); };
+      cinema = dt => { t -= dt; if (t <= 0 && !trip) { k = (k + 1) % shots.length; t = shots[k](); } if (!flight && !trip) cam.yaw += dt * (V.lev === 'inside' ? 0.05 : V.lev === 'world' ? -0.05 : 0.035); }; cinema.t0 = now;
     }
 
     /* ================= controls ================= */
@@ -621,19 +631,20 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
       if (a && a.dataset.a === 'undo') { st.off.clear(); if (backup) undo(); else { acc = A.evaluate(N, 'test').acc; think('wave'); paintPic(); meters(); } }
     });
 
-    function save() { if (!N) return; api.save({ mx: st.mode === 'explore' ? null : st.mode, sky: st.sky === 'day' ? 'day' : null, d: st.d || null, nz: st.nz || null, h: st.size === DEFAULTS.size ? null : st.size, act: st.act === DEFAULTS.act ? null : st.act, lr: st.lr === DEFAULTS.lr ? null : st.lr, ws: st.seed === 1 ? null : st.seed, sh: st.show === 12 ? null : st.show, ln: st.lines === 'w' ? 'w' : null, lb: st.labels ? null : 0, tr: T.step ? Math.min(T.step, 2000) : null, go: st.mode !== 'explore' || V.lev === 'world' || V.lev === 'ride' ? null : V.lev === 'layer' ? `layer.${V.l}` : `${V.lev}.${V.l}.${V.j + 1}` }); }
+    function save() { if (!N) return; api.save({ mx: st.mode === 'explore' ? null : st.mode, sky: st.sky === 'day' ? 'day' : null, d: st.d || null, nz: st.nz || null, h: st.size === DEFAULTS.size ? null : st.size, act: st.act === DEFAULTS.act ? null : st.act, lr: st.lr === DEFAULTS.lr ? null : st.lr, ws: st.seed === 1 ? null : st.seed, sh: st.show === 12 ? null : st.show, ln: st.lines === 'w' ? 'w' : null, lb: st.labels ? null : 0, tr: (mine || T).step ? Math.min((mine || T).step, 2000) : null, go: cinema || st.mode !== 'explore' || V.lev === 'world' || V.lev === 'ride' ? null : V.lev === 'layer' ? `layer.${V.l}` : `${V.lev}.${V.l}.${V.j + 1}` }); }
 
     /* ================= the opening ================= */
     const intro = el(wo, 'div', 'wo-intro', '<h2>World of neurons</h2><p>A real neural network, big enough to get lost in. Fly between its neurons, ride a signal through a connection, step inside and watch a decision being made.</p><button type="button" class="btn primary">Enter the world</button><button type="button" class="wo-link">Stay in the page</button>');
     const hideUI = v => [top, deck, cardEl, capEl, map].forEach(n => (n.style.visibility = v ? 'hidden' : ''));
-    function enter(full) { introOff = true; intro.classList.add('off'); hideUI(false); if (full) setFull(true); try { cv.focus({ preventScroll: true }); } catch (e) { /* old browser */ } if (st.mode !== 'explore') setMode(st.mode); else { V.lev = 'world'; fly(POSE.world(), 5.2); fire(); say(); refreshCard(); } meters(); }
-    intro.querySelector('.primary').onclick = () => enter(true); intro.querySelector('.wo-link').onclick = () => enter(false);
+    // show: start with the cinema (the instructor's wish), unless the visitor asked for reduced motion
+    function enter(full, show) { introOff = true; intro.classList.add('off'); hideUI(false); if (full) setFull(true); try { cv.focus({ preventScroll: true }); } catch (e) { /* old browser */ } if (st.mode !== 'explore') setMode(st.mode); else if (show && !still) { V.lev = 'world'; setCinema(true); } else { V.lev = 'world'; fly(POSE.world(), 5.2); fire(); say(); refreshCard(); } meters(); }
+    intro.querySelector('.primary').onclick = () => enter(true, true); intro.querySelector('.wo-link').onclick = () => enter(false, true);
     const ro = new ResizeObserver(() => { meters(); if (V.lev === 'world' && !flight && introOff) Object.assign(cam, { d: POSE.world().d }); }); ro.observe(wo);
     const io = new IntersectionObserver(es => { seen = es[es.length - 1].isIntersecting; last = 0; }); io.observe(wo);
-    const onKey = e => { if (e.key === 'Escape' && wo.classList.contains('wo-full') && !e.defaultPrevented) { if (V.lev !== 'world') stepOut(); else setFull(false); } }; document.addEventListener('keydown', onKey);
+    const onKey = e => { if (e.key === 'Escape' && wo.classList.contains('wo-full') && !e.defaultPrevented) { if (cinema) setCinema(false); else if (V.lev !== 'world') stepOut(); else setFull(false); } }; document.addEventListener('keydown', onKey);
 
     newNet(); picture(); paintTools(); paintMap(); think('now'); paintPic(); modes.querySelector(`[data-m="${st.mode}"]`).setAttribute('aria-pressed', true);
-    hideUI(true); { const w = POSE.world(); Object.assign(cam, w, { t: [0, 0, 0], d: w.d * 0.42, yaw: 0.62, pit: 0.10 }); mover = dt => { if (introOff) { mover = null; return; } if (!still) { cam.yaw += dt * 0.045; } }; }
+    hideUI(true); { const w = POSE.world(); Object.assign(cam, w, { t: [0, 0, 0], d: w.d * 0.42, yaw: 0.62, pit: 0.10 }); mover = dt => { if (introOff) { mover = null; return; } if (still) return; cam.yaw += dt * 0.045; if (!trained()) { const f = filmNet(), t0 = performance.now(); while (f.step < STEPS && performance.now() - t0 < 5) f.next(); } }; }   // the film's network trains behind the title, a few milliseconds per picture
     // a link with a place (go=inside.1.47) or a journey (mx=signal) opens right there
     if (P.go || st.mode !== 'explore' || api.finished != null) {   // api.finished: an example of the tutorial
       const g = String(P.go || '').split('.'), l = +g[1], j = +g[2] - 1, place = ['layer', 'neuron', 'inside'].includes(g[0]) && l >= 0 && l <= N.L && (g[0] === 'layer' || (j >= 0 && j < N.sizes[l]));
@@ -648,7 +659,7 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
   const link = (u, t) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
   const ABOUT = `<h2>How to use this lab</h2>
 <p>This is one real neural network, drawn as a place. It reads handwritten digits of 8 × 8 pixels. You train it here, in your browser, and then travel through it.</p>
-<ul><li><b>Cinema.</b> The camera travels by itself. Good for the big screen before a class.</li>
+<ul><li><b>Cinema.</b> The world starts with it: the camera travels by itself through a trained network, one round in 30 seconds. A click ends it. Then it is your turn, with a network that has learned nothing yet.</li>
 <li><b>Explore.</b> Drag to look around. Scroll or pinch to come closer. Click a neuron to fly to it, and click it again to go inside. Esc, or “Step back”, takes you out again. On a keyboard: arrows turn, W A S D and Q E fly, + and − zoom, Enter goes in, [ and ] go to the neighbor.</li>
 <li><b>Follow the signal.</b> A guided ride from one pixel to the answer. At the first weight you stop and can change it.</li>
 <li><b>How it learns.</b> The way back: from the mistake to the slope of every weight.</li>
