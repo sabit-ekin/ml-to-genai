@@ -671,6 +671,8 @@
       headUnit.classList.add('section-head');
       if (!headUnit.querySelector('.kick')) headUnit.insertAdjacentHTML('afterbegin', `<div class="kick">Chapter ${c.n} · ${esc(c.title)}</div>`);
       if (s.min) headUnit.querySelector(':scope > h2').insertAdjacentHTML('afterend', `<p class="read-line notes-only"><span class="stag${s.tag === 'Core' ? ' core' : ''}">${s.tag}</span> About ${s.min} minutes to read<span class="practonly pyonly">, without the practice and the Python</span></p>`);
+      // who teaches it, at the top of the section's opening slide (instructor, Dec 31, 2026); beside the corner logos and out of the flow, so pen marks saved on the slide keep their place
+      if (COURSE.byline && !headUnit.querySelector(':scope > .by-line')) headUnit.insertAdjacentHTML('beforeend', `<p class="by-line">${esc([COURSE.instructor, ...COURSE.byline].join(' · '))}</p>`);
       // the first section of a chapter opens its slides with a chapter-opener slide (slides only, like whiteboard pages)
       if (c.sections[0] === s && !chap.querySelector('.unit.chopen')) chap.prepend(chapterOpener(c));
       if (meta.references && meta.references.length) {

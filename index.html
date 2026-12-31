@@ -878,6 +878,7 @@ html.slides .otp-m { display: none !important; }
 .card.inst .inst-h b { display: block; font: 700 16px var(--ui); }
 .card.inst .inst-h a.nm { color: var(--ink); text-decoration: none; } .card.inst .inst-h a.nm:hover { color: var(--maroon-ink); text-decoration: underline; }
 .card.inst .inst-h span { display: block; font-size: 13px; color: var(--ink-2); }
+.card.inst .inst-h span.inst-role { margin-top: 4px; }
 .card.inst .inst-h span.inst-dev { margin-top: 4px; color: var(--maroon-ink); font-weight: 600; }
 .sched td.tt .cn { display: inline-block; min-width: 1.6em; font: 700 12px var(--mono); color: color-mix(in srgb, var(--pc, var(--maroon-ink)) var(--txk), #000); }
 .sched tr.part th { background: color-mix(in srgb, var(--pc), #000 var(--band-dk)); color: var(--surface); text-align: left; font: 600 12.5px var(--head); letter-spacing: .12em; text-transform: uppercase; padding: 7px 14px; border-bottom: 0; }
@@ -1776,6 +1777,10 @@ html.print-solutions .pz-pa { display: block; }
 /* Core, Optional or Self-study, and the reading time (plan: core, minutes) under the section title in the notes */
 .unit.section-head > p.read-line { margin: 0 0 1em; font: 500 .95em/1.6 var(--ui); color: var(--ink-2); }
 .stag { display: inline-block; margin-right: .7em; padding: 0 .7em; border: 1px solid var(--line); border-radius: 999px; font-weight: 600; } .stag.core { border-color: currentColor; color: var(--maroon-ink); }
+/* the instructor's line on a section's opening slide (plan: course.byline), level with the corner logos; not in the notes */
+.unit.section-head > p.by-line { display: none; }
+html.slides .unit.section-head > p.by-line, html.printing.print-slides .unit.section-head:not(.chopen) > p.by-line { display: block; position: absolute; grid-column: auto; grid-row: auto; top: calc(var(--sw) * .0115); left: calc(var(--sw) * .0447); right: calc(var(--sw) * .1); margin: 0; font: 600 calc(var(--sw) * .0112)/1.3 var(--ui); color: var(--ink-2); }
+html.printing.print-slides .unit.section-head > p.by-line { --sw: 960px; }   /* a printed slide is 960px wide */
 .unit.section-head > p.lab-line { margin: 1em 0 0; font: 500 .95em/1.6 var(--ui); color: var(--ink-2); } .lab-line b { margin-right: .5em; color: var(--ink); }
 dfn:focus-visible, .eq:focus-visible { outline: 2px solid var(--maroon-ink); outline-offset: 2px; border-radius: 3px; }
 .tip { white-space: pre-line; }
@@ -2365,12 +2370,13 @@ html:not(.slides) .lecbar .seg { display: none; }
     </div>
     <aside class="rail">
       <div class="card inst"><h2>Created and taught by</h2>
-        <div class="inst-h"><img src="img/tamu-box.png" alt="Texas A&amp;M" width="164" height="150"><div><a href="https://sabit-ekin.github.io/" class="nm"><b>Sabit Ekin</b></a><span>Associate Professor</span><span>Engineering Technology and Industrial Distribution</span><span>College of Engineering · Texas A&amp;M University</span><span class="inst-dev">Developed for ENTC 689 &amp; ESET 489</span></div></div>
+        <div class="inst-h"><img src="img/tamu-box.png" alt="Texas A&amp;M" width="164" height="150"><div><a href="https://sabit-ekin.github.io/" class="nm"><b>Sabit Ekin</b></a><span>Associate Professor</span><span>Engineering Technology and Industrial Distribution</span><span>College of Engineering · Texas A&amp;M University</span><span class="inst-role">Research Coordination Fellow</span><span>Texas A&amp;M Institute of Data Science (TAMIDS)</span><span class="inst-dev">Developed for ENTC 689 &amp; ESET 489</span></div></div>
         <ul class="links">
           <li><a href="https://sabit-ekin.github.io/">Instructor's website</a></li>
           <li><a href="https://github.com/sabit-ekin/ml-to-genai">Course on GitHub</a></li>
           <li><a href="https://engineering.tamu.edu/etid/index.html">Engineering Technology and Industrial Distribution</a></li>
           <li><a href="https://engineering.tamu.edu/">College of Engineering</a></li>
+          <li><a href="https://tamids.tamu.edu/">Texas A&amp;M Institute of Data Science</a></li>
           <li><a href="https://www.tamu.edu/">Texas A&amp;M University</a></li>
           <li><a href="https://library.tamu.edu/">University Libraries</a></li>
         </ul>
@@ -2751,7 +2757,7 @@ ready: [ ..., '4.11' ]</pre>
   <div class="vote" id="voteBox"><p>Connecting to the poll…</p></div>
 </main>
 
-<footer class="sitefoot gut"><div><span>From Classical Machine Learning to Modern (Generative) AI</span><span><a href="https://sabit-ekin.github.io/">Sabit Ekin</a> · <a href="https://engineering.tamu.edu/etid/index.html">Engineering Technology and Industrial Distribution</a> · <a href="https://www.tamu.edu/">Texas A&amp;M University</a></span><span class="lic">© Sabit Ekin. Text and figures under <a href="https://creativecommons.org/licenses/by/4.0/" rel="license">CC BY 4.0</a>, code under the MIT License, except where noted. Free to use with credit: <a class="fcite" href="#license">How to cite</a> <a href="#license">Credits and how AI was used</a></span></div></footer>
+<footer class="sitefoot gut"><div><span>From Classical Machine Learning to Modern (Generative) AI</span><span><a href="https://sabit-ekin.github.io/">Sabit Ekin</a> · <a href="https://engineering.tamu.edu/etid/index.html">Engineering Technology and Industrial Distribution</a> · <a href="https://tamids.tamu.edu/">Texas A&amp;M Institute of Data Science</a> · <a href="https://www.tamu.edu/">Texas A&amp;M University</a></span><span class="lic">© Sabit Ekin. Text and figures under <a href="https://creativecommons.org/licenses/by/4.0/" rel="license">CC BY 4.0</a>, code under the MIT License, except where noted. Free to use with credit: <a class="fcite" href="#license">How to cite</a> <a href="#license">Credits and how AI was used</a></span></div></footer>
 <div class="spk" id="spk" hidden></div>
 <div class="overview" id="over" hidden><div class="ovh"><b>All slides</b><input id="ovSearch" type="search" placeholder="Filter: slide number or words" aria-label="Filter slides"><button class="btn" id="ovClose">Close (Esc)</button></div><div class="og" id="og"></div></div>
 <button class="sarrow prev" id="aPrev" aria-label="Previous slide" title="Previous (←)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 L8 12 L15 19" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
