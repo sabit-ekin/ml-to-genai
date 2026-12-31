@@ -171,7 +171,7 @@
         const top1 = Math.max(dist.probsT[list[0]], dist.final[list[0]], 1e-9);
         list.forEach((id, r) => {
           const yy = yt + (r + 0.5) * lh, kept = dist.kept[id], pf = dist.final[id], pT = dist.probsT[id], w = p => Math.max(1.5, bw * p / top1), hh = Math.min(15, lh - 8);
-          const txt = kept ? o.pct(pf) : dist.greedy ? 'not top' : 'cut';
+          const txt = kept ? o.pct(pf) : dist.ban && dist.ban.has(id) ? 'used' : dist.greedy ? 'not top' : 'cut';
           s += part('logit:' + id, { kind: 'logit', id: 'logit:' + id, tok: id }, `${name(id)}, ${txt}`, box(lx, yy - lh / 2 + 1, right - lx + 2, lh - 2, 'gf-hit', 5) + T(xw, yy + 4, esc(cut(name(id), Math.floor((wl - 2) / 6.7))), 'gf-t' + (kept ? '' : ' no') + (id === act ? ' act' : ''), 'end')
             + (kept ? box(bx, yy - hh / 2, w(pf), hh, 'gf-pb', 3) : '') + (!kept || Math.abs(w(pf) - w(pT)) > 1.5 ? box(bx, yy - hh / 2, w(pT), hh, 'gf-pd' + (kept ? '' : ' no'), 3) : '')
             + T(kept && w(Math.max(pf, pT)) > bw * 0.62 && id === act ? right : bx + w(Math.max(pf, pT)) + 5, yy + 4, txt + (id === act ? (big ? ' ◂ actual' : ' ◂') : ''), 'gf-pt' + (kept ? '' : ' no') + (id === act ? ' act' : ''), kept && w(Math.max(pf, pT)) > bw * 0.62 && id === act ? 'end' : ''));

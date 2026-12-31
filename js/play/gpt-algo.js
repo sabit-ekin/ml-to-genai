@@ -196,18 +196,35 @@
   }
   const logitsAt = (f, i) => Array.from(row(f.logits, i, f.V));
 
+  /* ---------- "Avoid repeats": which tokens may not come next ---------- */
+  // Only where a new word or mark starts, so no word is broken: (1) a longer word that this sentence already has
+  // (a word that starts with a one-letter piece is stopped at its second piece: " s" + "ig" of "sigmoid"),
+  // (2) a token that would end a run of three tokens which came before. ids: the text so far. Returns a Set of ids.
+  const SHORT = /^ (the|and|for|not|are|has|can|its|you|one|all|two|but|was|how)$/;
+  function repeats(tk, ids) {
+    const S = tk.strs, out = new Set(), n = ids.length;
+    let s = n; while (s > 0 && !/[.?!]/.test(S[ids[s - 1]])) s--;
+    for (let i = s; i < n; i++) if (/^ [A-Za-z]{3,}/.test(S[ids[i]]) && !SHORT.test(S[ids[i]])) out.add(ids[i]);
+    const one = i => /^ [A-Za-z]$/.test(S[ids[i]]);
+    if (n > s && one(n - 1)) for (let i = s; i < n - 1; i++) if (ids[i] === ids[n - 1] && /^[a-z]/.test(S[ids[i + 1]])) out.add(ids[i + 1]);
+    for (let i = 2; i < n; i++) if (ids[i - 2] === ids[n - 2] && ids[i - 1] === ids[n - 1] && /^( |[^A-Za-z0-9 ])/.test(S[ids[i]])) out.add(ids[i]);
+    return out;
+  }
+
   /* ---------- next-token distribution: temperature, then top-k, then top-p ---------- */
   // order: ids by descending scaled logit, ties to the lower id. topK 0 = off, topP 1 = off, temperature 0 = greedy.
+  // ban: a Set of ids that may not be drawn (repeats); they keep their place in the order and are left out before the two cuts.
   function distribution(logits, o) {
     o = o || {};
     const V = logits.length, T = o.temperature == null ? 1 : o.temperature, K = o.topK || 0, Pp = o.topP == null ? 1 : o.topP;
     const order = Array.from({ length: V }, (_, i) => i).sort((a, b) => (logits[b] - logits[a]) || (a - b));
     const base = softmaxRow(logits);                           // T = 1, nothing cut
-    const greedy = T <= 0;
+    const greedy = T <= 0, ban = o.ban && o.ban.size ? o.ban : null, free = id => !ban || !ban.has(id);
+    const pick = order.find(free), top = pick == null ? order[0] : pick;   // what greedy takes
     const scaled = greedy ? Array.from(logits) : Array.from(logits, z => z / T);
-    const probsT = greedy ? Array.from(logits, (_, i) => (i === order[0] ? 1 : 0)) : softmaxRow(scaled);
+    const probsT = greedy ? Array.from(logits, (_, i) => (i === top ? 1 : 0)) : softmaxRow(scaled);
     const keepK = new Array(V).fill(true), keepP = new Array(V).fill(true);
-    if (K > 0 && K < V) order.forEach((id, r) => { if (r >= K) keepK[id] = false; });
+    let rank = 0; order.forEach(id => { if (!free(id) || (K > 0 && rank++ >= K)) keepK[id] = false; });
     // top-p on the distribution left after top-k (renormalized): keep the smallest prefix whose mass reaches p
     let zk = 0; order.forEach(id => { if (keepK[id]) zk += probsT[id]; });
     let cum = 0, crossed = false, pCut = -1;
@@ -218,26 +235,26 @@
       if (Pp < 1 && cum >= Pp - 1e-12) { crossed = true; pCut = r; }
     });
     if (Pp >= 1) order.forEach(id => { keepP[id] = keepK[id]; });
-    const kept = Array.from({ length: V }, (_, i) => (greedy ? i === order[0] : keepK[i] && keepP[i]));
+    const kept = Array.from({ length: V }, (_, i) => (greedy ? i === top : keepK[i] && keepP[i]));
     let z = 0; for (let i = 0; i < V; i++) if (kept[i]) z += probsT[i];
     const final = probsT.map((p, i) => (kept[i] ? p / z : 0));
     const nKept = kept.reduce((s, k) => s + (k ? 1 : 0), 0);
-    return { temperature: T, topK: K, topP: Pp, greedy, order, base, scaled, probsT, keepK, keepP, kept, final, massKept: z, nKept, pCut };
+    return { temperature: T, topK: K, topP: Pp, greedy, top, ban, order, base, scaled, probsT, keepK, keepP, kept, final, massKept: z, nKept, pCut };
   }
   // draw one token: inverse CDF over ids in rank order with u from the generator; greedy returns the top id
   function sample(dist, r) {
-    if (dist.greedy) return dist.order[0];
+    if (dist.greedy) return dist.top;
     const u = r();
-    let c = 0, last = dist.order[0];
+    let c = 0, last = dist.top;
     for (const id of dist.order) { if (!dist.kept[id]) continue; c += dist.final[id]; last = id; if (u < c) return id; }
     return last;
   }
-  // generate n tokens from a prompt (ids); deterministic for a given seed
+  // generate n tokens from a prompt (ids); deterministic for a given seed. o.avoid: leave out repeats
   function generate(m, ids, n, o, seed) {
     const r = M.rng(seed || 1), out = ids.slice();
     for (let s = 0; s < n; s++) {
       const w = windowIds(out, m.cfg.T), f = forward(m, w);
-      out.push(sample(distribution(logitsAt(f, f.n - 1), o), r));
+      out.push(sample(distribution(logitsAt(f, f.n - 1), o.avoid ? Object.assign({}, o, { ban: repeats(m.tokenizer, out) }) : o), r));
     }
     return out;
   }
@@ -387,36 +404,38 @@
      l, h = block and head, ch = what stands under each token ('p' = its chance). keys = the settings that make a version.
      res = the small number under each version (scenarioResult). N = tokens written before the versions can be compared.
      Every claim is checked on this model's weights in tools/play_tests/test_gpt.py. */
-  const SCN_DEF = { pr: 'Gradient descent moves the weights', t: 0.8, k: 40, tp: 0.95, l: 1, h: 1, v: 'heat', ch: '', seed: 1 };
+  const SCN_DEF = { pr: 'Gradient descent moves the weights', t: 0.8, k: 40, tp: 0.95, l: 1, h: 1, v: 'heat', ch: '', seed: 1, nr: '0' };
+  // Free play starts calmer than the scenarios: with a low temperature and no repeats this tiny model writes its most readable text
+  const FREE = Object.assign({}, SCN_DEF, { t: 0.3, nr: '1' });
   const STUDY = 'The loss on the training set goes down, but the loss on the test set goes up.';
   const SCENARIOS = [
     { key: 'pieces', name: 'Words into tokens', color: 'blue', notes: '11.1', res: 'pieces', keys: ['pr'], set: {},
-      watch: 'The model reads tokens, not words. The chips above the pictures show the cuts. The number under a version counts the tokens of the last word.',
+      watch: 'The model reads tokens, not words. The chips above the picture show the cuts. The number under a version counts the tokens of the last word.',
       variants: [{ key: 'word', name: 'Frequent word', set: { pr: 'We study the network' }, see: 'The training text is full of this word, so it earned a token of its own.' },
         { key: 'rare', name: 'Rare word', set: { pr: 'We study the butterfly' }, see: 'No token for the whole word: it is glued together from pieces that other words use too.' },
         { key: 'caps', name: 'In capitals', set: { pr: 'We study the NETWORK' }, see: 'The same word for you. For the model it is a chain of single letters with nothing in common with the small one.' },
         { key: 'digits', name: 'A number', set: { pr: 'We study the year 2048' }, see: 'One token per digit. The model never sees “two thousand forty-eight”, only 2, 0, 4, 8.' }] },
     { key: 'context', name: 'Earlier words count', color: 'purple', notes: '11.2', res: 'top', keys: ['pr'], set: { t: 1, k: 0, tp: 1 },
-      watch: 'All three prompts end with the same token, “and”. Only the words before it differ. Look at the bars: what comes next?',
+      watch: 'All three prompts end with the same token, “and”. Only the words before it differ. Look at the list of next tokens: what is likely?',
       variants: [{ key: 'weak', name: 'No clear hint', set: { pr: 'We compare weights and' }, see: 'Almost anything may follow. No token gets even 10%.' },
         { key: 'one', name: 'One telling word', set: { pr: 'We measure precision and' }, see: 'One earlier word is enough: about 8 of 10 chances go to a single token, the start of the usual partner word.' },
         { key: 'list', name: 'Half a list', set: { pr: 'We compare queries, keys and' }, see: 'The two words before “and” belong to a well-known list of three. The model is almost certain.' }] },
     { key: 'heads', name: 'Heads differ', color: 'teal', notes: '11.3', res: 'prev', keys: ['pr', 'l', 'h'], set: { pr: STUDY },
-      watch: 'The same text, two of the 16 heads. In the map, each row is one token that looks back. The number is the share that goes to the token just before.',
+      watch: 'The same text, two of the 16 heads. In the grid, each row is one token that looks back. The number is the share that goes to the token just before.',
       variants: [{ key: 'prev', name: 'Previous token', set: { l: 1, h: 1 }, see: 'A bright line just below the diagonal: this head mostly reads the token before. That helps to join pieces of words.' },
         { key: 'wide', name: 'Looks far back', set: { l: 4, h: 3 }, see: 'No such line: this head spreads its attention over many earlier tokens.' }] },
-    { key: 'temp', name: 'Temperature', color: 'orange', notes: '11.9', res: 'topt', keys: ['pr', 't', 'k', 'tp'], set: { pr: 'The learning rate is too', k: 0, tp: 1 },
-      watch: 'The model gives the same scores each time. Only the temperature T differs. Watch how the bars change, and press Sample one a few times.',
+    { key: 'temp', name: 'Temperature', color: 'orange', notes: '11.9', res: 'topt', keys: ['pr', 't', 'k', 'tp', 'nr'], set: { pr: 'The learning rate is too', k: 0, tp: 1 },
+      watch: 'The model gives the same scores each time. Only the temperature T differs. Watch how the list of next tokens changes, and press Sample one a few times.',
       variants: [{ key: 'cold', name: 'Cold: T = 0.3', set: { t: 0.3 }, see: 'The favorite takes almost everything. Safe, but nearly always the same choice.' },
         { key: 'one', name: 'As learned: T = 1', set: { t: 1 }, see: 'The probabilities as the model learned them: two favorites, and many small chances behind them.' },
         { key: 'hot', name: 'Hot: T = 2', set: { t: 2 }, see: 'The bars become almost equal. Together, hundreds of unlikely tokens now win most of the draws.' }] },
-    { key: 'cuts', name: 'Top-k or top-p', color: 'gold', notes: '11.9', res: 'kept', keys: ['pr', 't', 'k', 'tp'], set: { t: 1 },
+    { key: 'cuts', name: 'Top-k or top-p', color: 'gold', notes: '11.9', res: 'kept', keys: ['pr', 't', 'k', 'tp', 'nr'], set: { t: 1 },
       watch: 'Two ways to cut unlikely tokens, on a prompt where many tokens fit and on one where a single token fits. How many tokens stay?',
       variants: [{ key: 'openk', name: 'Many fit, k = 5', set: { pr: 'We draw a', k: 5, tp: 1 }, see: 'Always five. Here that is too strict: many good words are cut.' },
         { key: 'openp', name: 'Many fit, p = 0.9', set: { pr: 'We draw a', k: 0, tp: 0.9 }, see: 'Top-p keeps tokens until they hold 90% together. When the model is unsure, that takes more than a hundred.' },
         { key: 'surek', name: 'One fits, k = 5', set: { pr: 'We compare queries, keys and', k: 5, tp: 1 }, see: 'Always five, also when four of them make no sense here.' },
         { key: 'surep', name: 'One fits, p = 0.9', set: { pr: 'We compare queries, keys and', k: 0, tp: 0.9 }, see: 'One token already holds more than 90%, so only this one stays. Top-p adapts to the model.' }] },
-    { key: 'loop', name: 'Loops and nonsense', color: 'rose', notes: '11.9', res: 'loop', N: 32, keys: ['pr', 't', 'k', 'tp'], set: { pr: 'The loss is', seed: 5 },
+    { key: 'loop', name: 'Loops and nonsense', color: 'rose', notes: '11.9', res: 'loop', N: 32, keys: ['pr', 't', 'k', 'tp', 'nr'], set: { pr: 'The loss is', seed: 5 },
       watch: 'Press Generate, or Compare all to write 32 tokens with each version. The Inspector shows the texts side by side.',
       variants: [{ key: 'greedy', name: 'Greedy: T = 0', set: { t: 0 }, see: 'Always the likeliest token. The text soon says the same thing again and again.' },
         { key: 'hot', name: 'T = 2, no cuts', set: { t: 2, k: 0, tp: 1 }, see: 'No loops, but no sense either: many of its words do not exist.' },
@@ -441,6 +460,6 @@
     return { id: top[0][0], p: top[0][1], kept: D.nKept, top, rest: 1 - top.reduce((q, t) => q + t[1], 0) };
   }
 
-  return { chances, repeatMarks, repeated, SCN_DEF, SCENARIOS, scenario, scenarioSet, scenarioResult, LN_EPS, Tokenizer, load, forward, linear, layerNorm, gelu, softmaxRow, windowIds, logitsAt, distribution, sample, generate, explainCell, explainLN, explainMLP, explainResidual, explainHeads, headStats, entropy, norm, b64,
+  return { chances, repeatMarks, repeated, repeats, SCN_DEF, FREE, SCENARIOS, scenario, scenarioSet, scenarioResult, LN_EPS, Tokenizer, load, forward, linear, layerNorm, gelu, softmaxRow, windowIds, logitsAt, distribution, sample, generate, explainCell, explainLN, explainMLP, explainResidual, explainHeads, headStats, entropy, norm, b64,
     topTokens, rivalOf, explainBlock, streams, lens, attribution };
 });
