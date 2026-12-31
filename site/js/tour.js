@@ -61,7 +61,7 @@
 
   let STEPS = ALL;
   let ui = null, at = -1, from = null, going = '', els = [], settle = 0, raf = 0, lastFocus = null, moved = false;
-  const Tour = (window.Tour = { on: false, start, end });
+  const Tour = (window.Tour = { on: false, start, end, isNew, offerNew: () => { if (isNew) offer(); } });
 
   function css() {
     if ($('#tourCss')) return;
@@ -105,7 +105,7 @@ html.touring .tour-offer, html.slides .tour-offer, html.printing .tour-offer { d
   /* ===== the offer ===== */
   let card = null;
   function offer() {
-    if (Tour.on || card || get(KEY) || document.hidden) return;
+    if (Tour.on || card || get(KEY) || document.hidden || (window.Welcome && Welcome.on)) return;   // after the welcome (js/welcome.js), which calls this again
     const h = location.hash;
     if (h && !/^#\/?(home$|lecture-[\d-]+(\/|$))/.test(h)) return;   // the home page and the notes only: slides may be on a projector
     css();

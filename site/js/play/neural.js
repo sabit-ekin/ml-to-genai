@@ -653,7 +653,8 @@
           else { t1 = shown ? `a ${fx(an.a[l][j], 2)}` : 'a ?'; t2 = shown ? `z ${fx(an.z[l][j], 2)}` : 'z ?'; }
           if (dOn) { t2 = `δ ${fx(deltas[l][j], 3)}`; col = 'rose'; }
           if (S && !shown) dim.add(id);
-          h += Dg.node(id, x, yy, bw, bh, col, t1, t2, l === curCol ? 'cur' : '');
+          const box = Dg.node(id, x, yy, bw, bh, col, t1, t2, l === curCol ? 'cur' : '');
+          h += l === 0 ? box.replace('rx="6"', `rx="${bh / 2}"`) : box;   // round ends: an input is not a neuron (instructor, Dec 2026)
         }
       }
       // the last box: the prediction (Detective, Guess first) or the loss against the true answer (Storyteller)
@@ -858,13 +859,14 @@
       ctx.imageSmoothingEnabled = true;
       g.slots.forEach(q => {   // a feature that is off: an empty slot, and a click on it switches the feature on
         if (q.on) return;
-        const c = g.cols[0]; roundRect(ctx, c.x, q.y, c.s, c.s, c.s * 0.2);
+        const c = g.cols[0]; roundRect(ctx, c.x, q.y, c.s, c.s, c.s / 2);
         ctx.strokeStyle = C.line; ctx.lineWidth = 1.2; ctx.setLineDash([3, 3]); ctx.stroke(); ctx.setLineDash([]);
         g.btns.push({ x: c.x, y: q.y, w: c.s, h: c.s, act: { type: 'feat', k: q.k } });
       });
       g.cols.forEach(col => col.ys.forEach((y, j) => {
-        const x = col.x, s = col.s, px = s * (at.x[0] + 1) / 2, py = s * (1 - at.x[1]) / 2;
-        const rad = s * 0.2;   // round corners on every node (instructor, Dec 2026)
+        const x = col.x, s = col.s, rad = col.l === 0 ? s / 2 : s * 0.2;   // inputs are circles, neurons squares with round corners: an input is not a neuron (instructor, Dec 2026)
+        let px = s * (at.x[0] + 1) / 2, py = s * (1 - at.x[1]) / 2;
+        if (col.l === 0) { const d = Math.hypot(px - s / 2, py - s / 2), most = s / 2 - 4.5; if (d > most) { px = s / 2 + (px - s / 2) * most / d; py = s / 2 + (py - s / 2) * most / d; } }   // a point in a corner of the plane: its ring stays inside the circle
         const part = who && col.l < Lx ? who.share[col.l] : null;   // a neuron with little say here fades
         ctx.save(); roundRect(ctx, x, y, s, s, rad); ctx.clip(); if (part) ctx.globalAlpha = 0.22 + 0.78 * part[j] / Math.max(1e-12, ...part); ctx.drawImage(neuronImg(col.l, j, K), x, y, s, s); ctx.restore();
         const isSel = sel && sel.kind === 'neuron' && sel.l === col.l && sel.j === j;

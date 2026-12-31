@@ -41,6 +41,7 @@ site/                      the website (deployed as-is)
   js/widgets-chNN[a|b].js  each chapter's own simulations (loaded only when that chapter opens)
   js/code.js               Python editor/runner, exercises, read-only listings
   js/resources-data.js     the Resources page (#resources): links by topic, rendered by app.js; checked by tools/check_links.py
+  js/welcome.js            the World of neurons greets a first-time visitor of the home page, once per browser (instructor, Dec 31, 2026); the home page button and #welcome open it again; its exit goes to the home page
   js/design.js             the reader's own colors and paper, loaded in the head of index.html and atlas.html (there `design.js?v=N`: bump it by hand); js/design-page.js draws the Design page; test: `node tools/check_design.js`
   js/ink.js                the pen; js/ink-shapes.js recognizes and resizes shapes (hold still at the end of a stroke); test: `node tools/test_ink_shapes.js`; js/ruler.js is the ruler (Shift+R)
                            every key is listed once, in `#keyList` in index.html (its own page #shortcuts, under Library); the ? box copies that list. A new key goes there too
