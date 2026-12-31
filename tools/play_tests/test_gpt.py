@@ -536,3 +536,24 @@ def test_scenario_surprise(js):
     assert words("known") == words("mixed"), "the same words"
     assert np.mean([p >= 0.02 for p in r["known"]["r"]["p"][1:]]) > 0.5, "most tokens are no surprise"
     assert np.mean([p < 0.02 for p in r["mixed"]["r"]["p"][1:]]) > 0.5, "the mixed text turns red"
+
+
+def test_what_the_tower_in_world_of_neurons_shows(js):
+    """World of neurons, mode Transformer (world-words.js): the sums at every plus, the normalizing, the shares and the last row."""
+    r = js("const m = A.load(require(" + json.dumps(WFILE) + """)); out = ['A large language model predicts the next', 'The learning rate is too'].map(t => { const f = A.forward(m, m.tokenizer.encode(t)), a = x => Array.from(x);
+      return { n: f.n, ids: a(f.ids), E: a(f.E), P: a(f.P), x0: a(f.x0), logits: a(A.logitsAt(f, f.n - 1)), top: A.topTokens(A.logitsAt(f, f.n - 1), 8), lens: A.lens(m, f, f.n - 1, { top: 1 }).filter(s => s.part === 'mlp').map(s => s.top[0]),
+        L: f.layers.map(b => ({ xin: a(b.xin), att: a(b.attOut), mid: a(b.xMid), mlp: a(b.mlpOut), out: a(b.xout), XH: a(b.ln1.XH), Q: a(b.Q), K: a(b.K), A: b.att.map(a) })) }; });""")
+    for f in r:
+        n = f["n"]; close(np.add(f["E"], f["P"]), f["x0"], 1e-5, "embedding + position")
+        before = f["x0"]
+        for b in f["L"]:
+            close(b["xin"], before, 1e-5, "a block starts with what the last one left"); before = b["out"]
+            close(np.add(b["xin"], b["att"]), b["mid"], 1e-4, "shortcut after attention"); close(np.add(b["mid"], b["mlp"]), b["out"], 1e-4, "shortcut after feed-forward")
+            xh = np.reshape(b["XH"], (n, -1)); assert np.abs(xh.mean(1)).max() < 1e-4 and np.abs(xh.std(1) - 1).max() < 0.01, "average 0, spread 1"
+            Q, K = (np.reshape(b[k], (n, 4, 32)) for k in "QK")
+            for h in range(4):
+                S = Q[:, h] @ K[:, h].T / np.sqrt(32); S[np.triu_indices(n, 1)] = -np.inf; P = np.exp(S - S.max(1, keepdims=True)); P /= P.sum(1, keepdims=True)
+                close(np.reshape(b["A"][h], (n, n)), P, 1e-4, "shares = softmax of q.k / sqrt(32), later pieces hidden")
+        z = np.array(f["logits"]); p = np.exp(z - z.max()); p /= p.sum(); o = np.argsort(-p)[:8]
+        assert [t["id"] for t in f["top"]] == o.tolist(); close([t["p"] for t in f["top"]], p[o], 1e-5, "probabilities")
+        assert len(f["lens"]) == 4 and f["lens"][-1]["id"] == o[0] and abs(f["lens"][-1]["p"] - p[o[0]]) < 1e-5, "after block 4 it says what the output layer says"
