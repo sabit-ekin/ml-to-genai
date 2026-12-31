@@ -1359,6 +1359,17 @@
   // All slides: live thumbnails (each slide cloned and scaled down), filterable by number or words
   const slideKey = (u, k) => ((u.dataset.no || '') + ' ' + (u.dataset.title || '') + ' #' + (k + 1)).toLowerCase();
   const matches = (key, q) => q.toLowerCase().split(/\s+/).filter(Boolean).every(w => key.includes(w) || ('#' + w) === key.split(' ').pop());
+  // The card under the mouse grows (.ot:hover in index.html): how much, and from which point, so that it stays below the
+  // title bar and inside the window. Offsets, not getBoundingClientRect: they ignore a card that is still shrinking.
+  function growFrom(b, o) {
+    const w = b.offsetWidth, h = b.offsetHeight, x = b.offsetLeft - o.scrollLeft, y = b.offsetTop - o.scrollTop, gap = 8;
+    const top = o.querySelector('.ovh').getBoundingClientRect().bottom, W = o.clientWidth, H = o.clientHeight;
+    const z = Math.max(1, Math.min(1.7, (W - 2 * gap) / w, (H - top - 2 * gap) / h));
+    // the share of the extra size that goes to the left (or up): half, unless an edge is too near
+    const share = (start, size, lo, hi) => { const more = size * (z - 1); if (more < 1) return 50; return 100 * Math.max(0, Math.min(1, Math.min(Math.max(0.5, (start + size + more - hi) / more), (start - lo) / more))); };
+    b.style.setProperty('--oz', z.toFixed(3));
+    b.style.transformOrigin = share(x, w, gap, W - gap) + '% ' + share(y, h, top + gap, H - gap) + '%';
+  }
   function overview(force) {
     const o = $('over');
     const open = force != null ? force : o.hidden;
@@ -1380,6 +1391,7 @@
       inner.appendChild(c); fr.appendChild(inner); b.appendChild(fr);
       b.insertAdjacentHTML('beforeend', `<span class="ot-l"><b>${k + 1}</b>${esc((u.dataset.no ? u.dataset.no + ' ' : '') + (u.dataset.title || ''))}</span>`);
       b.onclick = () => { o.hidden = true; show(k, 'all'); };
+      b.addEventListener('pointerenter', () => growFrom(b, o));
       og.appendChild(b);
     });
     requestAnimationFrame(() => {
