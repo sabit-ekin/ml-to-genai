@@ -3131,9 +3131,9 @@
     const pill = $('sPill'), room = innerHeight - (parseFloat(root.style.getPropertyValue('--topbars')) || 120);
     const want = PRES ? 'b' : pill.dataset.dock || 'b', at = 'lr'.includes(want) && (slides ? innerHeight < 674 : room < 562) ? 'b' : want, wide = innerWidth - (view === 'lecture' && navDocked() ? 310 : 0);   // no room for a column
     DOCKS.forEach(x => pill.classList.toggle('dock-' + x, x === at));
-    pill.classList.toggle('fold', !slides && ('lr'.includes(at) ? room < (pageUnit ? 584 : 784) : wide < (pageUnit ? 641 : 944)));   // on the other pages it has fewer buttons
+    pill.classList.toggle('fold', !slides && ('lr'.includes(at) ? room < (pageUnit ? 616 : 816) : wide < (pageUnit ? 641 : 978)));   // on the other pages it has fewer buttons
     const row = !slides && !pageUnit;   // the row loses "copy a part", which is in the ••• menu too, then light or dark, which is in the maroon bar too
-    pill.classList.toggle('snug', row && wide < 1014); pill.classList.toggle('tiny', row && wide < 980);
+    pill.classList.toggle('snug', row && wide < 1048); pill.classList.toggle('tiny', row && wide < 1014);
     pill.classList.toggle('tools', !!Ink.tool);
   }
   function setDock(d) {
@@ -3177,7 +3177,7 @@
       if (Ink.tool === 'shape' && !pstyle.hidden && pstyle.dataset.for === 'shape') { openStyle(null); Ink.setTool(null); } else openStyle('shape');
     }, text: () => {   // the same with the text's font, size, color and frame
       if (Ink.tool === 'text' && !pstyle.hidden && pstyle.dataset.for === 'text') { openStyle(null); Ink.setTool(null); } else openStyle('text');
-    }, sel: () => toggleTool('select'), snip: () => snip(), undo: () => Ink.undo(), redo: () => Ink.redo(), clr: clearInk, full: () => $('sFull').click(), theme: () => toggleTheme(), slidesview: () => $('mSlides').click(), notesview: () => { location.hash = $('mNotes').getAttribute('href'); },
+    }, sel: () => toggleTool('select'), snip: () => snip(), undo: () => Ink.undo(), redo: () => Ink.redo(), clr: clearInk, hide: () => { setTools(false, true); $('toolTab').focus({ preventScroll: true }); }, full: () => $('sFull').click(), theme: () => toggleTheme(), slidesview: () => $('mSlides').click(), notesview: () => { location.hash = $('mNotes').getAttribute('href'); },
     more: () => { pmenu.hidden = !pmenu.hidden; pill.querySelector('[data-p="more"]').setAttribute('aria-expanded', String(!pmenu.hidden)); },
     // the slide's own question thread (the same one as its "Ask or comment" button in the notes); an added blank page uses the slide before it
     bar: () => { const b = document.querySelector('.lecbar'); const on = !b.classList.contains('peek'); b.classList.toggle('peek', on); b.classList.toggle('pin', on); if (!on) closeMenus(); },

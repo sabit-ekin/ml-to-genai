@@ -14,9 +14,9 @@ html:not([data-view="lecture"]) .spill :is([data-p="prev"], .pn, [data-p="next"]
 html:not([data-view="lecture"]):has(.spill.dock-b:not([hidden])) .sitefoot > div { padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px)); }
 html:has(.tu-bar) :is(.spill.dock-b:not(.dragging), .tooltab) { bottom: calc(var(--tubar, 60px) + 22px + env(safe-area-inset-bottom, 0px)); }
 html:has(.pg-insp.pg-peek) :is(.spill.dock-b:not(.tools, .pinned), .tooltab) { visibility: hidden; }
-.tooltab { display: grid; place-items: center; position: fixed; right: calc(14px + env(safe-area-inset-right, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); z-index: 26; width: 38px; height: 38px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--maroon-ink); box-shadow: 0 6px 18px -8px rgba(0,0,0,.5); opacity: .8; cursor: pointer; }
+.tooltab { display: grid; place-items: center; position: fixed; right: calc(14px + env(safe-area-inset-right, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); z-index: 26; width: 52px; height: 52px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--maroon-ink); box-shadow: 0 6px 18px -8px rgba(0,0,0,.5); opacity: .9; cursor: pointer; }
 .tooltab:hover, .tooltab:focus-visible { opacity: 1; }
-.tooltab svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.tooltab svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 @media print {
 .tooltab { display: none !important; }
 }
@@ -130,6 +130,9 @@ html:not(.slides) .spill.fold.tools:is(.dock-l, .dock-r) .psep { display: none; 
 @media (max-width: 640px) {
 .spill [data-p="snip"], html:not([data-ink-tool="shape"]) .spill [data-p="shape"], html:not([data-ink-tool="text"]) .spill [data-p="text"], html:is([data-ink-tool="shape"], [data-ink-tool="text"]) .spill [data-p="laser"] { display: none; }
 }
+.spill.dock-t [data-p="hide"] svg { transform: rotate(180deg); }
+.spill.dock-l [data-p="hide"] svg { transform: rotate(90deg); }
+.spill.dock-r [data-p="hide"] svg { transform: rotate(-90deg); }
 @media (max-width: 640px) {
 .spill [data-p="wbdel"] { display: none; }
 }
