@@ -557,3 +557,29 @@ def test_what_the_tower_in_world_of_neurons_shows(js):
         z = np.array(f["logits"]); p = np.exp(z - z.max()); p /= p.sum(); o = np.argsort(-p)[:8]
         assert [t["id"] for t in f["top"]] == o.tolist(); close([t["p"] for t in f["top"]], p[o], 1e-5, "probabilities")
         assert len(f["lens"]) == 4 and f["lens"][-1]["id"] == o[0] and abs(f["lens"][-1]["p"] - p[o[0]]) < 1e-5, "after block 4 it says what the output layer says"
+
+
+def test_the_picture_shows_the_numbers_of_the_forward_pass(js):
+    """gpt-flow.js draws the whole model: the percent row of the grid, the "earlier" column and the list must be NumPy's numbers."""
+    r = js("""global.window = global.window || {}; const src = require('fs').readFileSync(process.cwd() + '/site/js/play/gpt-flow.js', 'utf8'); (0, eval)(src);
+const m = A.load(require(process.cwd() + '/site/js/play/gpt-weights.js')), tk = m.tokenizer, F = window.GPTFlow, texts = ['Gradient descent moves the weights', 'The learning rate decides how far one step of gradient descent moves the weights of the network'];
+const get = (s, re) => [...s.matchAll(re)].map(t => t[1]); out = [];
+for (const t of texts) for (const W of [1384, 800, 325]) for (const [l, h, back] of [[0, 0, 0], [3, 2, 1], [1, 1, 5]]) {
+  const f = A.forward(m, tk.encode(t)), i = f.n - 1 - back, dist = A.distribution(A.logitsAt(f, i), { temperature: 0.8, topK: 5, topP: 0.95 });
+  const q = F.draw({ f, W, i, l, h, V: m.cfg.V, name: id => tk.strs[id].replace(/ /g, '·'), dist, pct: p => (100 * p).toFixed(3) + '%', actual: -1, cell: null, loop: '', loopS: '', on: () => false, dim: () => false });
+  out.push({ ids: Array.from(f.ids), l, h, i, rows: q.geo.rows, n: get(q.svg, /class="gf-n(?: in)?"[^>]*>(\\d+)</g).map(Number), op: get(q.svg, /class="gf-cell" style="fill-opacity:([\\d.]+)/g).map(Number), list: get(q.svg, /class="gf-pt[^"]*">([^<]+)</g), bad: /NaN|undefined|Infinity/.test(q.svg) });
+}""")
+    assert len(r) == 18
+    for o in r:
+        assert not o["bad"], "the picture holds NaN or undefined"
+        P = np_forward(o["ids"]); a = P["att"][o["l"]][o["h"]]; rows, i = o["rows"], o["i"]
+        assert i in rows, "the selected token is always shown"
+        first = next(k for k in rows if k >= 0)
+        def share(k, j): return a[k][j] if j >= 0 else a[k][:first].sum()
+        want = [share(i, j) for j in rows if j <= i]
+        assert abs(sum(want) - 1) < 1e-9, "the row adds up to all of the attention"
+        if o["n"]: assert o["n"] == [int(np.floor(100 * w + 0.5)) for w in want], f"percent row {o['n']}"
+        cells = [share(k, j) for k in rows if k >= 0 for j in rows if j <= k]
+        close(o["op"], [0.05 + 0.95 * c ** 0.6 for c in cells], 0.0051, "the color of every cell")
+        d = np_dist(P["logits"][i], 0.8, 5, 0.95); kept = np.sort(d[d > 0])[::-1]
+        assert len(o["list"]) == 11 and [t for t in o["list"] if t != "cut"] == [f"{100 * v:.3f}%" for v in kept], "the list of next tokens"
