@@ -27,7 +27,8 @@ uniform vec3 uPos,uNeg,uUp,uDown;
 vec3 hue(float s,float back){return back>.5?(s>0.?uUp:uDown):(s>0.?uPos:uNeg);}
 `, BEZ = `
 in vec3 aA,aB; in vec4 aT; in vec4 aV;   // aT: bow, half width, seed, gap; aV: weight, signal, visible, gradient
-vec3 bez(float t){float u=1.-t;vec3 k=vec3(aT.x,0,0);return u*u*u*aA+3.*u*u*t*(aA+k)+3.*u*t*t*(aB-k)+t*t*t*aB;}
+uniform vec3 uAx;   // the way in which links leave and arrive: x, or y for a scene that grows upward
+vec3 bez(float t){float u=1.-t;vec3 k=uAx*aT.x;return u*u*u*aA+3.*u*u*t*(aA+k)+3.*u*t*t*(aB-k)+t*t*t*aB;}
 `;
 
   /* ---------- links: ribbons that face the camera, with the signal running through them ---------- */
@@ -44,10 +45,10 @@ void main(){
 }`;
   const LINK_F = V + SIGN + `
 in vec4 vD; in float vS,vL,vA,vT,vF; flat in vec2 vG; out vec4 o;
-uniform float uDay,uTime,uSig,uBack,uGain,uDash,uSpeed,uLam,uWave[6]; uniform vec3 uC1,uC2,uC3;
+uniform float uDay,uTime,uSig,uBack,uGain,uDash,uSpeed,uLam,uWave[6]; uniform vec3 uC1,uC2,uC3,uC4;
 void main(){
  float s=vS*3.,core=exp(-s*s*(uDash>0.?1.6:3.2)),halo=exp(-s*s*.42)*.22; bool back=uBack>.5;
- float v=back?vD.w:mix(vD.x,vD.y,uSig),k=abs(v),sg=back?vD.w:vD.x; int g=int(vG.y+.5); vec3 c=g<10?hue(sg,uBack):g==10?uC1:g==11?uC2:uC3;
+ float v=back?vD.w:mix(vD.x,vD.y,uSig),k=abs(v),sg=back?vD.w:vD.x; int g=int(vG.y+.5); vec3 c=g<10?hue(sg,uBack):g==10?uC1:g==11?uC2:g==12?uC3:uC4;
  float dash=sg<0.?smoothstep(.16,.26,abs(fract(vL*uDash)-.5)):1.;   // negative: broken lines, a second cue next to the color
  float run=back?1.-fract((vL+uTime*uSpeed)/uLam+vG.x):fract((vL-uTime*uSpeed)/uLam+vG.x);   // 1 at the head of a pulse, falling off behind it
  float pulse=exp(-(1.-run)*7.)*(back?1.:uSig);
@@ -68,8 +69,8 @@ void main(){
  gl_Position=a<.01?vec4(2,2,2,1):uVP*vec4(p+(uX*aQ.x+uY*aQ.y)*r*3.,1.);
 }`;
   const DOT_F = V + SIGN + `
-in vec2 vQ; in vec2 vV; in float vB; flat in float vG; out vec4 o; uniform float uDay,uBack,uGain; uniform vec3 uC1,uC2,uC3;
-void main(){ float r=length(vQ)*3.; vec3 c=vG<9.5?hue(vV.x,uBack):vG<10.5?uC1:vG<11.5?uC2:uC3;
+in vec2 vQ; in vec2 vV; in float vB; flat in float vG; out vec4 o; uniform float uDay,uBack,uGain; uniform vec3 uC1,uC2,uC3,uC4;
+void main(){ float r=length(vQ)*3.; vec3 c=vG<9.5?hue(vV.x,uBack):vG<10.5?uC1:vG<11.5?uC2:vG<12.5?uC3:uC4;
  if(uDay>.5){float a=smoothstep(1.35,1.05,r)*clamp(vV.y*1.6,0.,1.);o=vec4(mix(c*.8,vec3(1),smoothstep(.7,.1,r)*.55)*a,a);}
  else{float g=exp(-r*r*1.5)*1.6+exp(-r*r*.5)*.22,k=smoothstep(1.75,1.5,r)*(.55+.45*smoothstep(1.,1.55,r));g=mix(g,k,vB);o=vec4(mix(c,vec3(1),exp(-r*r*2.5)*.8*(1.-vB))*g*vV.y*uGain*1.5,0.);}
 }`;
@@ -249,7 +250,7 @@ void main(){ float a=min(aV.x,1.1)*(1.-aV.w)*aV.z,d=length(uEye-aP.xyz); vQ=aQ; 
       put(verts, 0); put(insts || [], 1); if (index) gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, index);
       gl.bindVertexArray(null); return v;
     }
-    const SEG = 28, NOWAVE = [-1, -1, -1, -1, -1, -1];
+    const SEG = 28, AX = [1, 0, 0], NOWAVE = [-1, -1, -1, -1, -1, -1];
     function init() {
       ['EXT_color_buffer_float', 'EXT_color_buffer_half_float', 'OES_texture_float_linear'].forEach(e => gl.getExtension(e));   // a context that comes back has forgotten them
       P = { link: prog(LINK_V, LINK_F), dot: prog(DOT_V, DOT_F), skin: prog(BALL_V, SKIN_F), core: prog(BALL_V, CORE_F), wall: prog(BALL_V, WALL_F), tile: prog(TILE_V, TILE_F), port: prog(PORT_V, PORT_F), gate: prog(GATE_V, GATE_F), bake: prog(FULL_V, SKYBAKE_F), sky: prog(FULL_V, SKY_F), dust: prog(DUST_V, DUST_F), tube: prog(TUBE_V, TUBE_F), mote: prog(MOTE_V, MOTE_F), ring: prog(RING_V, RING_F), down: prog(FULL_V, DOWN_F), up: prog(FULL_V, UP_F), out: prog(FULL_V, OUT_F) };
@@ -321,7 +322,7 @@ void main(){ float a=min(aV.x,1.1)*(1.-aV.w)*aV.z,d=length(uEye-aP.xyz); vQ=aQ; 
       const old = E.links; E.links = sets.links.dyn; if (old && old.length === E.links.length) E.links.set(old);
       E.push(); if (innDef) E.inner(innDef);
     };
-    E.bar = (i, x, sx) => { sets.tsA[i * 10] = x; sets.tsA[i * 10 + 4] = sx; sets.barDirty = true; };   // a tile that changes its length
+    E.bar = (i, x, sx, y, sy) => { const a = sets.tsA, o = i * 10; if (x != null) { a[o] = x; a[o + 4] = sx; } if (y != null) { a[o + 1] = y; a[o + 5] = sy; } sets.barDirty = true; };   // a tile that changes its length, along x or upward
     E.push = () => { if (gl.isContextLost() || !sets.links) return; sets.pushed = true; gl.bindBuffer(gl.ARRAY_BUFFER, sets.links.d); gl.bufferSubData(gl.ARRAY_BUFFER, 0, E.links); };
 
     /* the inside of one neuron: { c: [x, y, z], r, col, streams: links, ports: [{ p: [x, y, z], r, sq }], wires: links, bead, gate }.
@@ -393,7 +394,7 @@ void main(){ float a=min(aV.x,1.1)*(1.-aV.w)*aV.z,d=length(uEye-aP.xyz); vQ=aQ; 
     };
     // the scene for one eye, into the framebuffer that is bound. For a headset: P = its programs, tone > 0 at night, vr = its short lists (lean)
     function paint(P, s, C, eye, w, h, px, day, I, near, tone, vr) {
-      const pal = s.pal, n = sets.nb, hues = { uPos: pal.pos, uNeg: pal.neg, uUp: pal.up, uDown: pal.down }, com = Object.assign({ uVP: C.m, uEye: eye, uDay: day, uTime: s.t, uPx: px, uX: C.r, uY: C.u, uBack: s.back ? 1 : 0, uSig: s.sig == null ? 1 : s.sig, uFog: s.fog || 110, uFoc: s.foc || 60, uAp: (s.ap || 0) * (day ? 0.8 : 1), uEnd: 0.95, uC1: pal.ink, uC2: pal.gold, uC3: pal.c3 || pal.ink, uTone: tone }, hues);
+      const pal = s.pal, n = sets.nb, hues = { uPos: pal.pos, uNeg: pal.neg, uUp: pal.up, uDown: pal.down }, com = Object.assign({ uVP: C.m, uEye: eye, uDay: day, uTime: s.t, uPx: px, uX: C.r, uY: C.u, uBack: s.back ? 1 : 0, uSig: s.sig == null ? 1 : s.sig, uFog: s.fog || 110, uFoc: s.foc || 60, uAp: (s.ap || 0) * (day ? 0.8 : 1), uEnd: 0.95, uC1: pal.ink, uC2: pal.gold, uC3: pal.c3 || pal.ink, uC4: pal.c4 || pal.ink, uAx: s.axis || AX, uTone: tone }, hues);
       // sky
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sky[day]); gl.bindVertexArray(B.none);
       P.sky.use().set({ uS: 0, uR: new Float32Array([...C.r, ...C.u, -C.f[0], -C.f[1], -C.f[2]]), uF: [C.tx, C.ty, -C.sh[0], -C.sh[1]], uGain: day ? 1 : 1 - 0.6 * I, uTone: tone }); gl.drawArrays(gl.TRIANGLES, 0, 3);
