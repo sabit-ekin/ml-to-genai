@@ -27,11 +27,11 @@ uniform vec3 uPos,uNeg,uUp,uDown;
 vec3 hue(float s,float back){return back>.5?(s>0.?uUp:uDown):(s>0.?uPos:uNeg);}
 `, BEZ = `
 in vec3 aA,aB; in vec4 aT; in vec4 aV;   // aT: bow, half width, seed, gap; aV: weight, signal, visible, gradient
-uniform vec3 uAx;   // the way in which links leave and arrive: x, or y for a scene that grows upward
-vec3 bez(float t){float u=1.-t;vec3 k=vec3(aT.x,0,0);if(uAx.y>.5)k=k.yxz;return u*u*u*aA+3.*u*u*t*(aA+k)+3.*u*t*t*(aB-k)+t*t*t*aB;}
+vec3 bez(float t){float u=1.-t;vec3 k=vec3(aT.x,0,0);return u*u*u*aA+3.*u*u*t*(aA+k)+3.*u*t*t*(aB-k)+t*t*t*aB;}
 `;
 
   /* ---------- links: ribbons that face the camera, with the signal running through them ---------- */
+  const upward = vs => vs.replace('vec3(aT.x,0,0)', 'vec3(0,aT.x,0)');   // links that leave and arrive along y, for a scene that grows upward
   const LINK_V = V + BEZ + `
 in vec2 aC; uniform mat4 uVP; uniform vec3 uEye; uniform float uPx,uSig,uBack,uWide,uFade,uFoc,uAp;
 out vec4 vD; out float vS,vL,vA,vT,vF; flat out vec2 vG; uniform float uFog;
@@ -250,10 +250,10 @@ void main(){ float a=min(aV.x,1.1)*(1.-aV.w)*aV.z,d=length(uEye-aP.xyz); vQ=aQ; 
       put(verts, 0); put(insts || [], 1); if (index) gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, index);
       gl.bindVertexArray(null); return v;
     }
-    const SEG = 28, AX = [1, 0, 0], NOWAVE = [-1, -1, -1, -1, -1, -1];
+    const SEG = 28, NOWAVE = [-1, -1, -1, -1, -1, -1];
     function init() {
       ['EXT_color_buffer_float', 'EXT_color_buffer_half_float', 'OES_texture_float_linear'].forEach(e => gl.getExtension(e));   // a context that comes back has forgotten them
-      P = { link: prog(LINK_V, LINK_F), dot: prog(DOT_V, DOT_F), skin: prog(BALL_V, SKIN_F), core: prog(BALL_V, CORE_F), wall: prog(BALL_V, WALL_F), tile: prog(TILE_V, TILE_F), port: prog(PORT_V, PORT_F), gate: prog(GATE_V, GATE_F), bake: prog(FULL_V, SKYBAKE_F), sky: prog(FULL_V, SKY_F), dust: prog(DUST_V, DUST_F), tube: prog(TUBE_V, TUBE_F), mote: prog(MOTE_V, MOTE_F), ring: prog(RING_V, RING_F), down: prog(FULL_V, DOWN_F), up: prog(FULL_V, UP_F), out: prog(FULL_V, OUT_F) };
+      P = { link: prog(LINK_V, LINK_F), dot: prog(DOT_V, DOT_F), skin: prog(BALL_V, SKIN_F), core: prog(BALL_V, CORE_F), wall: prog(BALL_V, WALL_F), tile: prog(TILE_V, TILE_F), port: prog(PORT_V, PORT_F), gate: prog(GATE_V, GATE_F), bake: prog(FULL_V, SKYBAKE_F), sky: prog(FULL_V, SKY_F), dust: prog(DUST_V, DUST_F), tube: prog(TUBE_V, TUBE_F), mote: prog(MOTE_V, MOTE_F), ring: prog(RING_V, RING_F), down: prog(FULL_V, DOWN_F), up: prog(FULL_V, UP_F), out: prog(FULL_V, OUT_F) }; P.linkY = prog(upward(LINK_V), LINK_F, P.link); P.dotY = prog(upward(DOT_V), DOT_F, P.dot);
       const strip = []; for (let i = 0; i <= SEG; i++) strip.push(i / SEG, -1, i / SEG, 1);
       const s3 = icosphere(3), s5 = icosphere(4), cb = cube(), dust = new Float32Array(2600 * 3); let q = 7; for (let i = 0; i < dust.length; i++) { q = (q * 16807) % 2147483647; dust[i] = q / 2147483647; }
       B = { strip: buf(new Float32Array(strip)), quad: buf(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1])), s3: buf(s3.v), s3i: buf(s3.i, gl.ELEMENT_ARRAY_BUFFER), n3: s3.i.length, s5: buf(s5.v), s5i: buf(s5.i, gl.ELEMENT_ARRAY_BUFFER), n5: s5.i.length, cb: buf(cb.v), cbi: buf(cb.i, gl.ELEMENT_ARRAY_BUFFER), dust: buf(dust), nd: dust.length / 3 };
@@ -394,7 +394,7 @@ void main(){ float a=min(aV.x,1.1)*(1.-aV.w)*aV.z,d=length(uEye-aP.xyz); vQ=aQ; 
     };
     // the scene for one eye, into the framebuffer that is bound. For a headset: P = its programs, tone > 0 at night, vr = its short lists (lean)
     function paint(P, s, C, eye, w, h, px, day, I, near, tone, vr) {
-      const pal = s.pal, n = sets.nb, hues = { uPos: pal.pos, uNeg: pal.neg, uUp: pal.up, uDown: pal.down }, com = Object.assign({ uVP: C.m, uEye: eye, uDay: day, uTime: s.t, uPx: px, uX: C.r, uY: C.u, uBack: s.back ? 1 : 0, uSig: s.sig == null ? 1 : s.sig, uFog: s.fog || 110, uFoc: s.foc || 60, uAp: (s.ap || 0) * (day ? 0.8 : 1), uEnd: 0.95, uC1: pal.ink, uC2: pal.gold, uC3: pal.c3 || pal.ink, uC4: pal.c4 || pal.ink, uAx: s.axis || AX, uTone: tone }, hues);
+      const pal = s.pal, n = sets.nb, hues = { uPos: pal.pos, uNeg: pal.neg, uUp: pal.up, uDown: pal.down }, com = Object.assign({ uVP: C.m, uEye: eye, uDay: day, uTime: s.t, uPx: px, uX: C.r, uY: C.u, uBack: s.back ? 1 : 0, uSig: s.sig == null ? 1 : s.sig, uFog: s.fog || 110, uFoc: s.foc || 60, uAp: (s.ap || 0) * (day ? 0.8 : 1), uEnd: 0.95, uC1: pal.ink, uC2: pal.gold, uC3: pal.c3 || pal.ink, uC4: pal.c4 || pal.ink, uTone: tone }, hues);
       // sky
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sky[day]); gl.bindVertexArray(B.none);
       P.sky.use().set({ uS: 0, uR: new Float32Array([...C.r, ...C.u, -C.f[0], -C.f[1], -C.f[2]]), uF: [C.tx, C.ty, -C.sh[0], -C.sh[1]], uGain: day ? 1 : 1 - 0.6 * I, uTone: tone }); gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -405,10 +405,10 @@ void main(){ float a=min(aV.x,1.1)*(1.-aV.w)*aV.z,d=length(uEye-aP.xyz); vQ=aQ; 
       P.tile.use().set(com); gl.bindVertexArray(sets.vT); gl.drawElementsInstanced(gl.TRIANGLES, 36, gl.UNSIGNED_SHORT, 0, sets.nt);
       gl.disable(gl.CULL_FACE); gl.depthMask(false);
       if (sets.nr && I < 0.98) { P.ring.use().set(com); gl.bindVertexArray(sets.vR); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, sets.nr); }
-      const lk = (S, o, dots) => {
-        P.link.use().set(Object.assign({ uWide: 1, uFade: 0.9, uGain: 1, uDash: 0.9, uSpeed: 5, uLam: 6.25, uWave: s.wave || NOWAVE }, com, o)); gl.bindVertexArray(S.vL); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 2 * (SEG + 1), S.n);
-        if (!dots) return; P.dot.use().set(Object.assign({ uSpeed: 5, uSize: 1.35, uFade: 0.9, uGain: 1 }, com, o)); gl.bindVertexArray(S.vD);
-        for (let k = 0; k < dots; k++) { P.dot.set({ uK: k / dots }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, S.n); }
+      const Lp = (s.linksUp && P.linkY) || P.link, Dp = (s.linksUp && P.dotY) || P.dot, lk = (S, o, dots) => {
+        Lp.use().set(Object.assign({ uWide: 1, uFade: 0.9, uGain: 1, uDash: 0.9, uSpeed: 5, uLam: 6.25, uWave: s.wave || NOWAVE }, com, o)); gl.bindVertexArray(S.vL); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 2 * (SEG + 1), S.n);
+        if (!dots) return; Dp.use().set(Object.assign({ uSpeed: 5, uSize: 1.35, uFade: 0.9, uGain: 1 }, com, o)); gl.bindVertexArray(S.vD);
+        for (let k = 0; k < dots; k++) { Dp.set({ uK: k / dots }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, S.n); }
       };
       if (!vr || vr.lk.n) lk(vr ? vr.lk : sets.links, { uWide: s.wide || 1, uFade: s.fade || 0.9, uGain: (s.gain || 1) * (1 - 0.85 * I) }, s.dots == null ? 3 : s.dots);
       if (vr && !day && I < 0.9) { P.halo.use().set(com); gl.bindVertexArray(vr.halo); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); }
