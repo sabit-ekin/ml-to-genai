@@ -7,7 +7,7 @@ way, with the formula and the current numbers. `classify.js` is the reference la
 ## Files of one lab
 | file | what it holds |
 |---|---|
-| `js/play/catalog.js` | the gallery card (title, blurb, methods, notes sections, thumbnail). `ready: true` shows it. Put the slug in one category of `PG_TOPICS`, which also sets the order in the gallery, and add it to its chapter's `labs` in `js/course-plan.js`, which links it from the home page (check: `node tools/check_plan_labs.js`). Optional loads before the lab's own files: `uses` (kit parts), `scripts` (a section's widget file whose math the lab reuses) and `algos` (another lab's `-algo.js`). |
+| `js/play/catalog.js` | the gallery card (title, blurb, methods, notes sections, thumbnail). `ready: true` shows it. Put the slug in one category of `PG_TOPICS`, which also sets the order in the gallery, and add it to its chapter's `labs` in `js/course-plan.js`, which links it from the home page (check: `node tools/check_plan_labs.js`). Optional loads before the lab's own files: `uses` (kit parts), `scripts` (a section's widget file whose math the lab reuses) and `algos` (another lab's `-algo.js`). `next` links related labs under the lab, each with what it adds. |
 | `js/play/<slug>-algo.js` | the algorithms, **pure** (no DOM, no `window`), UMD like `classify-algo.js`: in node `module.exports`, in the browser `window.PGA.<slug>`. Builds on `pgmath.js` (`window.PGM`). |
 | `js/play/<slug>.js` | the page: `PG.register('<slug>', (body, api) => { …; return { destroy() {} }; })` |
 | `tools/play_tests/test_<slug>.py` | checks of the algorithms against closed forms, NumPy, SciPy or scikit-learn; run with `uv run tools/check_playgrounds.py <slug>` |
@@ -48,7 +48,7 @@ visible Run button. Not for a part with nothing to wait for: a threshold to drag
   (segmented buttons), `check`, `buttons`, `metrics` (stat tiles), `legend`, `note`. `PG.runner(parent, {step, reset,
   draw, toEnd, speeds, visible})` gives Play/Pause, Step, Reset and speed; it stops when hidden and, under reduced motion,
   Play jumps to the end (`toEnd`).
-- `PG.inspector(L.insp, { explain(sel), idle(), same(a, b), onPin })`. A lab whose Inspector is below the picture on every screen adds `peek: 'all'`: a pick then also comes up as a card at the foot of a wide window (Inside a GPT). A selection is any object `{ kind, id, … }`
+- `PG.inspector(L.insp, { explain(sel), idle(), same(a, b), onPin })`. A lab whose Inspector is below the picture on every screen adds `peek: 'all'`: a pick then also comes up as a card at the foot of a wide window (Inside a GPT). `insp.show(sel)` brings the card up from a link in the controls. A selection is any object `{ kind, id, … }`
   naming a thing in the picture. Call `insp.hover(sel)` on hover, `insp.toggle(sel)` on click, `insp.refresh()`
   after **every** state change (step, refit, slider). The Inspector re-explains the pinned thing from the current
   state, so the math always matches the picture. `explain` returns a card:

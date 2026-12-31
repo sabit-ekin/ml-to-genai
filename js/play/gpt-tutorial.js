@@ -327,7 +327,7 @@
     const has = k => s[k] != null && s[k] !== ''; return { tour: 'tokens', block: 'block', lens: 'why', guess: 'start' }[s.mx] || ((has('t') && +s.t !== LAB.temperature) || has('k') || has('tp') ? 'sampling' : has('l') || has('h') || has('v') ? 'attention' : 'start'); };
   const T = {
     title: 'A small language model, from zero',
-    lead: 'A generative pre-trained transformer (GPT) is the kind of model behind chatbots. The one in this lab is tiny, but it is real, and you can look at every number in it. Six lessons follow one prompt through the model. The other seven each open a scenario of the lab.',
+    lead: 'A generative pre-trained transformer (GPT) is the kind of model behind chatbots. The one in this lab is not GPT-2 or a chatbot. It is our own: tiny, built like GPT-2, and trained only on these course notes. But it is real, and you can look at every number in it. Six lessons follow one prompt through the model. The other seven each open a scenario of the lab.',
     ready,
     // the lab's settings → the lesson that fits them: first the tab, then the sampling settings, then the block and head
     lab: fits,
