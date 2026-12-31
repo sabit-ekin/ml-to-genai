@@ -440,7 +440,7 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
     function labels(eye, I) {
       mark++; taken = []; const L = N.L, W = wo.clientWidth, small = W < 700 || wo.clientHeight <= 500;
       if (introOff && act && act.labels) act.labels(small);
-      if ((introOff || ((cinema || still) && innerHeight > 500)) && st.labels && !stage) {   // the film behind the title shows its numbers too (the instructor's wish), but not on a phone held sideways, where the title stands in the middle
+      if ((introOff || ((cinema || still) && innerHeight > 500 && low() > 0)) && st.labels && !stage) {   // the film behind the title shows its numbers too (the instructor's wish), but not on a phone held sideways, where the title stands in the middle
         const far = !(I && I.S) || Math.hypot(eye[0] - I.S.C[0], eye[1] - I.S.C[1], eye[2] - I.S.C[2]) > 6 * I.S.R;   // on the way out of a neuron the names of the world wait until its shell is behind
         if ((V.lev === 'world' || V.lev === 'layer') && !trip && far) {
           const order = Array.from({ length: L + 1 }, (_, l) => l); if (V.lev === 'layer') order.sort((a, b) => Math.abs(a - V.l) - Math.abs(b - V.l)); else if (small) order.sort((a, b) => (a % L ? 1 : 0) - (b % L ? 1 : 0));
