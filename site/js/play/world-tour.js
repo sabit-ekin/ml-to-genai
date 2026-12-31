@@ -142,7 +142,7 @@
     }
     // the same place for this screen
     function forScreen(v) {
-      const o = Object.assign({}, v); if (v.look && V.l != null && o.lev !== 'stage') { const L = ctx.N.sizes; if (v.l > 0 && v.l < L.length && v.j < L[v.l]) o.cam = POSE[v.look](v.l, v.j); return o; }
+      const o = Object.assign({}, v); if (v.look && V.l != null && o.lev !== 'stage') { const L = ctx.N.sizes; if (v.l > 0 && v.l < L.length && v.j < L[v.l]) o.cam = POSE[v.look](v.l, v.j); if (on && v.look === 'back' && wo.clientHeight > 500) o.cam.fov = Math.min(114, 2 * Math.atan(Math.tan(o.cam.fov * Math.PI / 360) * 1.62) * 180 / Math.PI); return o; }   // the whole wall above the large text
       if (on && !v.cam && !['signal', 'learn'].includes(v.mode) && (v.lev === 'world' || (v.lev === 'layer' && v.l < ctx.N.sizes.length))) { o.cam = POSE[v.lev](v.l); o.cam.d *= 1.12; return o; }   // a little further away: the large text must not touch the network
       if (v.cam && v.asp) { const cap = v.lev === 'inside' || v.lev === 'neuron' ? 1.05 : 9, r = Math.min(v.asp, cap) / Math.min(aspect(v.lev), cap); if (r > 1.02) { o.cam = Object.assign({}, v.cam); if (v.lev === 'inside') o.cam.fov = Math.min(112, 2 * Math.atan(Math.tan(v.cam.fov * Math.PI / 360) * Math.min(1.9, r)) * 180 / Math.PI); else o.cam.d = v.cam.d * Math.min(2.4, r); } }
       return o;

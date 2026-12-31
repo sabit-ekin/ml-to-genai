@@ -340,7 +340,16 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
       if (stage) return stage.pick ? stage.pick(px, py) || null : null;
       if (!view || V.lev === 'inside' || trip) return null; let best = null, bd = 1e9; const H = wo.clientHeight, slack = coarse ? 16 : 5;
       for (let l = 0; l <= N.L; l++) for (let j = 0; j < N.sizes[l]; j++) { const q = proj(G.pos[l][j]); if (!q) continue; const R = (l ? G.r[l] : 1.1) / q[2] / view.ty * H / 2, d = Math.hypot(q[0] - px, q[1] - py); if (d < R + slack && (q[2] < bd || (best && d < best.d * 0.5 && d < R))) { bd = q[2]; best = { l, j, d }; } }
-      return best;
+      if (best && best.l === 0) { const j = tileAt(px, py); if (j >= 0) best.j = j; } return best;
+    }
+    // the pixel of the wall under the pointer: every tile is a box, so slices from its back to its front are tried and the nearest one wins
+    function tileAt(px, py) {
+      const P = G.pos[0], u0 = P[1], v0 = P[8], o = P[0]; let b = -1, bw = 1e9;
+      for (let i = 0; i < 64; i++) for (let k = 0; k < 4; k++) {
+        const p = P[i], X = p[0] - 0.38 + 0.253 * k, c = proj([X, p[1], p[2]]); if (!c || c[2] >= bw) continue; const u = proj([X, p[1] + u0[1] - o[1], p[2] + u0[2] - o[2]]), v = proj([X, p[1] + v0[1] - o[1], p[2] + v0[2] - o[2]]); if (!u || !v) continue;
+        const a = u[0] - c[0], d = u[1] - c[1], e = v[0] - c[0], f = v[1] - c[1], D = a * f - d * e, x1 = px - c[0], y1 = py - c[1]; if (Math.abs(D) > 1e-6 && Math.abs((x1 * f - y1 * e) / D) <= 0.5 && Math.abs((a * y1 - d * x1) / D) <= 0.5) { b = i; bw = c[2]; }
+      }
+      return b;
     }
     let coarse = false;
     const clampCam = () => { cam.pit = clamp(cam.pit, -1.45, 1.45); };
@@ -774,7 +783,7 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
     save();
     raf = requestAnimationFrame(frame);
     api.about(ABOUT);
-    wo._world = { ctx, kits, snd, step, openTool, closeTool, get act() { return act; }, get over() { return over; }, get stage() { return stage; }, E, V, cam, st, go, ride, tick, enter, POSE, setMode, tourTo, setCinema, get G() { return G; }, get x() { return x; }, get N() { return N; }, get FW() { return FW; }, get T() { return T; }, get trip() { return trip; }, get flight() { return flight; }, get inner() { return inner; }, get q() { return q; }, run, think, addUp, setSky, perf(n) { on = false; const g = E.gl, b = new Uint8Array(4), t0 = performance.now(); for (let i = 0; i < n; i++) { tick(0.016); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, b); } return ((performance.now() - t0) / n).toFixed(1) + ' ms/frame at ' + cv.width + 'x' + cv.height; }, proj, pump(s, f) { on = false; for (let t = 0; t < s; t += f || 0.033) tick(f || 0.033); }, live() { on = true; } };
+    wo._world = { ctx, kits, snd, step, openTool, closeTool, get act() { return act; }, get over() { return over; }, get stage() { return stage; }, E, V, cam, st, go, ride, tick, enter, pick, POSE, setMode, tourTo, setCinema, get G() { return G; }, get x() { return x; }, get N() { return N; }, get FW() { return FW; }, get T() { return T; }, get trip() { return trip; }, get flight() { return flight; }, get inner() { return inner; }, get q() { return q; }, run, think, addUp, setSky, perf(n) { on = false; const g = E.gl, b = new Uint8Array(4), t0 = performance.now(); for (let i = 0; i < n; i++) { tick(0.016); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, b); } return ((performance.now() - t0) / n).toFixed(1) + ' ms/frame at ' + cv.width + 'x' + cv.height; }, proj, pump(s, f) { on = false; for (let t = 0; t < s; t += f || 0.033) tick(f || 0.033); }, live() { on = true; } };
     return { destroy() { dead = true; [act, over].forEach(g => { try { if (g && g.stop) g.stop(true); } catch (e) { console.error(e); } }); Object.values(kits).forEach(k => k.destroy && k.destroy()); cancelAnimationFrame(raf); clearTimeout(cardT); run.destroy(); insp.destroy(); ro.disconnect(); io.disconnect(); document.removeEventListener('keydown', onKey); document.documentElement.classList.remove('wo-lock'); snd.stop(); E.destroy(); } };
   });
   const link = (u, t) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
