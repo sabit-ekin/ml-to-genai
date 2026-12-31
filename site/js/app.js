@@ -2591,7 +2591,9 @@
     const full = $('pgFull') || document.createElement('p'), more = $('pgBlurb').querySelector('.pg-more');
     full.id = 'pgFull'; full.className = 'sub pg-full'; full.hidden = true; full.textContent = c.blurb; $('pgBlurb').after(full);
     if (more) more.onclick = () => { full.hidden = !full.hidden; more.setAttribute('aria-expanded', String(!full.hidden)); more.textContent = full.hidden ? 'More' : 'Less'; };
-    $('pgChips').innerHTML = (notes.length ? `<div class="pg-nl"><b>In the notes</b>${notes.map(s => `<a href="${secHash(s)}" title="${esc(s.title)}">${esc(s.pid)} ${esc(s.short || s.title)}</a>`).join('')}</div>` : '') + `<div><b>Topics</b>${c.methods.map(m => `<span>${esc(m)}</span>`).join('')}</div>`;
+    $('pgChips').innerHTML = (notes.length ? `<div class="pg-nl"><b>In the notes</b>${notes.map(s => `<a href="${secHash(s)}" title="${esc(s.title)}">${esc(s.pid)} ${esc(s.short || s.title)}</a>`).join('')}</div>` : '')
+      + ((c.next || []).length ? `<div class="pg-next"><b>Related labs</b><ul>${c.next.map(([to, why]) => { const x = window.PG_CATALOG.find(l => l.slug === to.split('?')[0]); return x && x.ready ? `<li><a href="#play-${esc(to)}">${esc(x.title)}</a>${esc(why)}</li>` : ''; }).join('')}</ul></div>` : '')   // what each adds: catalog.js
+      + `<div><b>Topics</b>${c.methods.map(m => `<span>${esc(m)}</span>`).join('')}</div>`;
     $('pgAbout').innerHTML = '';
     const mnt = $('pgMount'), keys = $('pgKeys') || document.createElement('p');
     keys.id = 'pgKeys'; keys.className = 'pg-keys'; keys.hidden = true; mnt.after(keys, $('pgChips'));   // PG.keys fills the line when a lab answers to the arrow keys

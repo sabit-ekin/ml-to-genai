@@ -104,6 +104,9 @@
         + '.gp-chip:focus-visible{outline:2px solid var(--p-blue);outline-offset:1px}.gp-chip.unk{--c:var(--p-rose)}.gp-sl{font:600 .72em var(--ui);color:var(--ink-2);align-self:center;padding:0 .3em}'
         + '.gp-lab .pg-lead{display:grid;align-items:start;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-content:start}.gp-lab .pg-lead>.pg-gh,.gp-lab .pg-lead>.pg-note{grid-column:1/-1}.gp-pr{display:flex;flex-direction:column;gap:.25em;font:600 .82em var(--ui)}.gp-pr textarea{width:100%;box-sizing:border-box;height:3.5em;resize:none;font:500 1.02em/1.35 var(--read);padding:.35em .45em;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)}'
         + '.gp-bs{display:flex;flex-wrap:wrap;gap:.18em;margin:.1em 0}.gp-bs code{font:600 .82em var(--mono);padding:.08em .3em;border-radius:4px;background:var(--surface);border:1px solid var(--line);white-space:pre}.gp-bs code.nw{border-color:var(--p-teal);background:color-mix(in srgb,var(--p-teal) 18%,var(--surface))}'
+        + '.gp-way{align-items:center;padding:.12em .3em;border:1px solid transparent;border-radius:6px}.gp-way>span{font:600 .84em var(--mono);min-width:8em;color:var(--ink-2)}.gp-way.on{border-color:var(--p-blue)}.gp-way.on>span{color:var(--ink)}'
+        + '.gp-from{font:600 1em var(--ui);border:0;background:none;padding:0;color:var(--iv);text-decoration:underline;text-underline-offset:2px;cursor:pointer}'
+        + '.gp-ot{border-collapse:collapse;margin:.4em 0 .7em;font:500 .9em/1.4 var(--ui)}.gp-ot th,.gp-ot td{text-align:left;vertical-align:top;padding:.28em .9em .28em 0;border-bottom:1px solid var(--line)}.gp-ot th{font-weight:600;color:var(--ink-2)}.gp-ot td:nth-child(2){font-weight:700;color:var(--ink)}'
         + '.gp-bar{display:inline-block;height:.62em;background:var(--c);border-radius:2px;vertical-align:middle;margin-right:.35em}.gp-hi{color:var(--c);font-weight:700}.gp-cc .btn{padding:.38em .6em;font-size:.8em}.gp-warn{border-left:3px solid var(--p-gold);padding-left:.5em}'
         // the versions of a scenario side by side (Inspector)
         + '.gp-cmp{border:1px solid var(--line);border-left:4px solid var(--c);border-radius:7px;padding:.4em .55em .45em;margin:0 0 .5em}.gp-cmp.on{background:color-mix(in srgb,var(--c) 10%,var(--surface));border-color:var(--c)}.gp-cmp>b{display:block;font:600 .92em var(--ui);margin-bottom:.25em}'
@@ -120,7 +123,7 @@
     }
     L.stage.classList.add('gp-stage');
     const wait = PG.el(L.stage, 'p', 'pg-note gp-wait', 'Loading the model…');
-    const insp0 = PG.inspector(L.insp, { idle: () => ({ kicker: 'Inside a GPT', title: 'Loading the model…', body: '<p>The weights of the small GPT (about 1.2 MB) are on their way.</p>' }), explain: () => null });
+    const insp0 = PG.inspector(L.insp, { idle: () => ({ kicker: 'Inside a GPT', title: 'Loading the model…', body: '<p>The weights of the small GPT (about 1.3 MB) are on their way.</p>' }), explain: () => null });
     loadWeights().then(W => {
       if (dead) return;
       insp0.destroy(); wait.remove();
@@ -180,6 +183,7 @@
     const prEl = prBox.querySelector('textarea'); prEl.value = st.prompt;
     const preSel = PG.ui.select(gP, { label: 'Or pick an example', value: String(pre0), options: PRESETS.map((t, k) => [String(k), t]), onChange: v => { st.prompt = PRESETS[+v]; prEl.value = st.prompt; setPrompt(); } });
     const prNote = PG.ui.note(gP, '');
+    prNote.addEventListener('click', e => { if (e.target.closest('.gp-from')) insp.show({ kind: 'concept', id: 'origin' }); });
     let prT = 0;
     prEl.addEventListener('input', () => { clearTimeout(prT); prT = setTimeout(() => { st.prompt = prEl.value; setPrompt(); }, 180); });
 
@@ -231,7 +235,7 @@
     const segChip = PG.ui.seg(gV, { label: 'Under each token', value: st.chip, options: [['', 'Its number'], ['p', 'Its chance']], onChange: v => { st.chip = v; save(); buildStrip(); metrics(); insp.refresh(); } });
     const met = PG.ui.metrics(L.low, ['Tokens', 'Model sees', 'Entropy', 'Pass']);
     const gC = PG.ui.group(L.low, 'Explain', { cls: 'gp-cc' });
-    PG.ui.buttons(gC, [['pipeline', 'The whole pipeline'], ['bpe', 'Tokens (BPE)'], ['attention', 'Attention'], ['mlp', 'MLP'], ['residual', 'Residual stream'], ['sampling', 'Sampling']].map(([k, t]) => ({ label: t, onClick: () => insp.toggle({ kind: 'concept', id: k }) })));
+    PG.ui.buttons(gC, [['origin', 'Where is it from?'], ['pipeline', 'The whole pipeline'], ['bpe', 'Tokens (BPE)'], ['attention', 'Attention'], ['mlp', 'MLP'], ['residual', 'Residual stream'], ['sampling', 'Sampling']].map(([k, t]) => ({ label: t, onClick: () => insp.toggle({ kind: 'concept', id: k }) })));
 
     /* ---------- model state ---------- */
     const full = () => ids.length - nPrompt >= MAXGEN;
@@ -394,7 +398,7 @@
       met.set(String(ids.length), n + ' / ' + cfg.T, dist ? F(A.entropy(dist.final), 2) + ' nats' : '–', f ? passMs.toFixed(0) + ' ms' : '–');
       const gen = ids.length - nPrompt;
       prNote.innerHTML = !ids.length ? 'Type something: the model needs at least one token.'
-        : `${nPrompt} token${nPrompt === 1 ? '' : 's'} in the prompt${gen ? `, ${gen} written by the model (dashed)` : ''}. ${loopy() ? '<b>The text repeats itself:</b> turn on Avoid repeats, or raise the temperature.' : ids.length > cfg.T ? `The model sees only the last ${cfg.T}; older tokens are faded.` : `The model sees up to ${cfg.T} tokens.`}${perp ? ` Perplexity of this text: <b>${F(perp, perp < 100 ? 1 : 0)}</b>.` : ''} A tiny model: ${m.nParams.toLocaleString()} parameters, trained only on the prose of these course notes. Its sentences are not facts.`;
+        : `${nPrompt} token${nPrompt === 1 ? '' : 's'} in the prompt${gen ? `, ${gen} written by the model (dashed)` : ''}. ${loopy() ? '<b>The text repeats itself:</b> turn on Avoid repeats, or raise the temperature.' : ids.length > cfg.T ? `The model sees only the last ${cfg.T}; older tokens are faded.` : `The model sees up to ${cfg.T} tokens.`}${perp ? ` Perplexity of this text: <b>${F(perp, perp < 100 ? 1 : 0)}</b>.` : ''} This is our own tiny model, not GPT-2; its sentences are not facts. <button type="button" class="gp-from">Where does it come from?</button>`;
       runner.info(inRun ? `${GEN_N - genLeft} / ${GEN_N}` : full() ? `${MAXGEN} tokens written: Reset` : '');
     }
     function setFocus(i, pin) {
@@ -562,7 +566,7 @@
       // the prompt as wrapped text; each token tinted by how much the selected token attends to it
       const size = n > 40 ? 12 : 13.5, lh = size + 13, pad = 10;
       ctx.font = `600 ${size}px ${C.mono}`;
-      let x = pad, y = y0 + 34;
+      let x = pad, y = y0 + 62;   // room for the arcs under the caption
       const pos = [];
       for (let j = 0; j < n; j++) {
         const s = tk.strs[f.ids[j]].replace(/ /g, '\u00a0'), tw = ctx.measureText(s).width + 4;
@@ -576,6 +580,7 @@
         const yy = p.y - shift; if (yy < y0 + 12) return;
         if (j <= i) { ctx.fillStyle = PG.mix(C.surface, hc, Math.pow(row[j], 0.6)); rr(ctx, p.x, yy - size / 2 - 4, p.w, size + 8, 4); ctx.fill(); }
         PG.text(ctx, tk.strs[f.ids[j]].replace(/ /g, '\u00a0'), p.x + 2, yy, { C, size, mono: true, color: j > i ? PG.rgba(C.ink2, 0.5) : C.ink });
+        if (tk.strs[f.ids[j]][0] === ' ') PG.text(ctx, '·', p.x + 2, yy, { C, size, mono: true, color: C.ink2 });   // the space belongs to this token, as on the chips
         if (j === i) { ctx.strokeStyle = C.ink; ctx.lineWidth = 1.8; rr(ctx, p.x - 1, yy - size / 2 - 5, p.w + 2, size + 10, 5); ctx.stroke(); }
         if (j <= i) hits.att.push({ x: p.x, y: yy - size / 2 - 4, w: p.w, h: size + 8, sel: { kind: 'cell', id: `cell:${l}:${hh}:${i}:${j}`, l, h: hh, i, j } });
       });
@@ -916,6 +921,14 @@
     const noModel = () => ({ title: 'Nothing to show yet', body: '<p>Type a prompt: the model needs at least one token.</p>' });
     const tq = i => `token ${i} (“${esc(tokStr(i))}”)`;
 
+    // one word in four spellings (capital or not, space or not) and the tokens of each; cur = the spelling in the prompt
+    const cap = w => w[0].toUpperCase() + w.slice(1);
+    function spellings(word, cur) {
+      const lo = word.trim().toLowerCase(), list = [' ' + lo, lo, ' ' + cap(lo), cap(lo)];
+      if (cur && !list.includes(cur)) list.push(cur);   // such as a word in capitals
+      return list.map(w => `<div class="gp-bs gp-way${w === cur ? ' on' : ''}"><span>${esc(show(w))}</span>${tk.encodeChunk(w).map(x => `<code>${esc(show(tk.strs[x]))}</code>`).join('')}</div>`).join('');
+    }
+
     function tokCard(s) {
       const k = s.k; if (k == null || k >= ids.length) return noModel();
       const C = PG.col(), id = ids[k], ws = winStart(), inWin = k >= ws, str = tk.strs[id];
@@ -932,7 +945,8 @@
         body: (id === 0 ? '<p>This character is outside the tokenizer\'s alphabet (printable ASCII, the American Standard Code for Information Interchange, after typographic quotes and dashes are replaced), so it becomes the unknown token 0. The model saw a few of these in training, mostly Greek letters and symbols.</p>' : '')
           + `<p>${id === 0 ? '' : rank < 0 ? 'A single character of the base alphabet: no merge formed it. ' : `Formed by ${depth(tree)} levels of merges; the last one is merge ${rank + 1} of ${tk.merges.length}: the ${ordinal(rank + 1)} merge learned (at that step, the most frequent pair in the training text). `}A dot · marks a space.</p>`
           + (inWin ? `<p>The model sees it at position ${k - ws} of its ${cfg.T}-token window. Click the model picture to follow its vector.</p>` : `<p class="gp-warn">It lies outside the ${cfg.T}-token window, so the model no longer sees it: the window keeps the last ${cfg.T} tokens.</p>`)
-          + (steps ? `<p><b>How BPE split “${esc(show(ch))}”</b> (lowest-rank merge first):</p>${steps.join('')}` : k >= nPrompt ? '<p>The model sampled this token (dashed chip); it was never split from text.</p>' : ''),
+          + (steps ? `<p><b>How BPE split “${esc(show(ch))}”</b> (lowest-rank merge first):</p>${steps.join('')}` : k >= nPrompt ? '<p>The model sampled this token (dashed chip); it was never split from text.</p>' : '')
+          + (ch != null && /^ ?[A-Za-z]{2,}$/.test(ch) ? `<p><b>The same word in other spellings.</b> A capital letter or a missing space makes it another string, so the cut can change (outlined: your prompt):</p>${spellings(ch, ch)}` : ''),
         rows: [['token id', id], ['characters', str.length], ['merge rank', rank < 0 ? 'base character' : rank + 1], ['position in the window', inWin ? k - ws : 'outside'], ['vocabulary size', cfg.V]],
         mini: rank < 0 ? null : (ctx, w, h) => {
           const D = depth(tree), lv = h / (D + 1);
@@ -945,7 +959,7 @@
             PG.text(ctx, show(n.str), x, y, { C, mono: true, size: 11, align: 'center', bold: !n.left ? false : true, color: n.left ? C.blue : C.ink2, halo: true });
           })(tree, 0);
         },
-        foot: 'The tree shows how the token was built from single characters, one learned merge at a time.'
+        foot: rank < 0 ? '' : 'The tree shows how the token was built from single characters, one learned merge at a time.'
       };
     }
 
@@ -1153,6 +1167,15 @@
       };
     }
 
+    // where the model comes from: the text and the comparison with GPT-2 small (the card “Where is it from?” and the text under the lab)
+    const ORIGIN = `This is <b>not GPT-2</b>, and no part of GPT-2 is in it. We made this model for the course: it started from random numbers and learned only from the prose of these notes, about 16 minutes on a laptop. Its tokenizer was learned from the same text. What it shares with GPT-2 is the <b>design</b>: the same kinds of layers in the same order, only fewer and smaller.`;
+    const GPT2 = { V: 50257, T: 1024, d: 768, L: 12, H: 12, n: 124439808 };   // the published config.json; n = its weights, counted
+    const originTable = () => `<table class="gp-ot"><thead><tr><th scope="col"></th><th scope="col">This model</th><th scope="col">GPT-2 small</th></tr></thead><tbody>${[
+      ['Made by', 'this course', 'OpenAI, 2019'],
+      ['Learned from', `these notes: ${(info.corpusChars / 1e6).toFixed(1)} million characters`, 'web pages: 40 GB of text'],
+      ['Weights', m.nParams.toLocaleString('en-US'), GPT2.n.toLocaleString('en-US')], ['Tokens in the vocabulary', cfg.V, GPT2.V.toLocaleString('en-US')],
+      ['Reads at once', cfg.T + ' tokens', GPT2.T.toLocaleString('en-US') + ' tokens'], ['Numbers per token', cfg.d, GPT2.d], ['Blocks × heads', `${cfg.L} × ${cfg.H}`, `${GPT2.L} × ${GPT2.H}`]
+    ].map(([a, b, c]) => `<tr><th scope="row">${a}</th><td>${b}</td><td>${c}</td></tr>`).join('')}</tbody></table>`;
     function conceptCard(id) {
       const C = PG.col();
       const cfgRows = [['vocabulary (BPE tokens)', cfg.V], ['context window', cfg.T + ' tokens'], ['width d', cfg.d], ['blocks × heads', `${cfg.L} × ${cfg.H} (d_head = ${cfg.dk})`], ['MLP hidden units', cfg.F], ['parameters', m.nParams.toLocaleString()], ['held-out loss', info.valLoss != null ? `${F(info.valLoss, 3)} nats per token (perplexity ${F(info.valPerplexity, 1)})` : '–'], ['training text', info.corpusChars ? `${info.corpusChars.toLocaleString()} characters of these notes` : '–']];
@@ -1167,11 +1190,16 @@
           '<b>Softmax.</b> Scores become probabilities; temperature, top-k and top-p reshape them (the list on the right).',
           '<b>Sample.</b> One token is drawn, appended, and the whole pass runs again.'],
         rows: cfgRows,
-        foot: `<span class="gp-warn">This is a tiny model (${m.nParams.toLocaleString()} parameters; GPT-2 small has about 124 million) trained only on the prose of these course notes for 16 minutes on a laptop. It imitates their style and vocabulary; its sentences are often wrong and are never facts.</span> Every number in this lab is computed in your browser from the published weights.`
+        foot: `<span class="gp-warn">This is not GPT-2 but our own tiny model with the same design (${m.nParams.toLocaleString()} parameters; GPT-2 small has about 124 million), trained only on the prose of these course notes for 16 minutes on a laptop. It imitates their style and vocabulary; its sentences are often wrong and are never facts.</span> Every number in this lab is computed in your browser from the published weights.`
+      };
+      if (id === 'origin') return {
+        kicker: 'Where this model comes from', color: C.gold, title: 'Our own small GPT, not GPT-2',
+        body: `<p>${ORIGIN}</p>${originTable()}<p><b>Why not GPT-2 itself?</b> With 4 bytes per weight, GPT-2 small is a download of about ${Math.round(GPT2.n * 4 / 1e6 / 10) * 10} MB. This model is about 1.3 MB, so it opens at once, and its numbers fit in one picture. The steps are the same in both.</p>`,
+        foot: 'It only knows these notes: it imitates their style, and its sentences are often wrong. GPT-2 numbers: Radford et al. (2019) and the published configuration of the model.'
       };
       if (id === 'bpe') return {
         kicker: 'Byte-pair encoding (BPE)', color: C.teal, title: 'Merge the most frequent pair, again and again',
-        body: `<p>The tokenizer starts from ${tk.nBase} single characters (printable ASCII, the American Standard Code for Information Interchange) plus an unknown token. While learning, it counts every adjacent pair of tokens in the training text and adds the most frequent pair as a new token, ${tk.merges.length} times, which gives ${cfg.V} tokens. To encode new text it splits it into chunks (a word with its leading space, a digit, a punctuation mark) and applies the learned merges inside each chunk, lowest rank first. Frequent words become one token; rare words fall apart into pieces.</p><p><b>Two surprises.</b> The space belongs to the token, so “·The” inside a text is one token, but “The” at the very start has no space before it and becomes “T” + “he”. And “·rate” did not appear often enough to earn a token of its own, so it is “·r” + “ate”, while “·learning” did.</p>`,
+        body: `<p>The tokenizer starts from ${tk.nBase} single characters (printable ASCII, the American Standard Code for Information Interchange) plus an unknown token. While learning, it counts every adjacent pair of tokens in the training text and adds the most frequent pair as a new token, ${tk.merges.length} times, which gives ${cfg.V} tokens. To encode new text it splits it into chunks (a word with its leading space, a digit, a punctuation mark) and applies the learned merges inside each chunk, lowest rank first. Frequent words become one token; rare words fall apart into pieces.</p><p><b>One word, four spellings.</b> Why is “Gradient” cut into pieces at the start of a text, while “gradient” is one token later on? Two things differ: “G” and “g” are different characters, and the space before a word belongs to its token (the dot · marks it). So these are four different strings, and only the one that was frequent in the training text has a token of its own:</p>${spellings('gradient')}<p>Nobody tells the model that they are the same word. It has to learn that from the text. GPT-2 does the same: its tokenizer cuts “Gradient” into “Grad” + “ient” and keeps “·gradient” whole. More examples: scenario <i>Words into tokens</i>, version <i>In capitals</i>.</p><p><b>Frequent or not.</b> “·rate” did not appear often enough to earn a token of its own, so it is “·r” + “ate”, while “·learning” did.</p>`,
         rows: [['first merges', tk.merges.slice(0, 6).map((mm, k) => `“${esc(show(tk.strs[1 + tk.nBase + k]))}”`).join(' ')], ['last merges', tk.merges.slice(-4).map((mm, k) => `“${esc(show(tk.strs[cfg.V - 4 + k]))}”`).join(' ')], ['characters per token here', ids.length ? F(st.prompt.replace(/[ \t\r\n\f\v]+$/, '').length / Math.max(1, nPrompt), 2) : '–']],
         foot: 'Click a token chip to see the merges that formed it. GPT-2 uses the same idea on bytes, with 50,257 tokens.'
       };
@@ -1357,12 +1385,16 @@
 <li><i>Why this token</i> shows two views of the prediction at the selected token. The <b>logit lens</b> applies the final layer norm and the output layer to the stream after every sublayer, so you can see the prediction form with depth; each row normalizes the stream again, so the rows do not add up. The <b>shares</b> split the lead of the chosen token over its best rival (the gap between their logits) into one share per sublayer, plus the final layer norm's bias. They add up exactly, because the final layer norm's scale σ is held at its actual value. Choose the token to explain under “Explain the token”, including the token that really comes next.</li>
 <li><i>Guess first</i> hides the probabilities: pick the token the model ranks first among its five favorites (listed alphabetically), then see the answer and your score. Next round adds a token drawn with the sampling settings and asks again. Your data in this lab is your own prompt: type any text.</li></ul>
 <p>Every number in the Inspector is read from the same forward pass that draws the picture. The JavaScript forward pass, tokenizer and sampler, the numbers of the block diagram, the logit lens and the shares (including that they add up to the logit gap) are checked against an independent NumPy implementation that reads the same weights file.</p>
+<h2>Where this model comes from</h2>
+<p>${ORIGIN}</p>
+${originTable()}
+<p>The text and the settings of the training stand in <a href="https://github.com/sabit-ekin/ml-to-genai/blob/main/tools/play_train/README.md" target="_blank" rel="noopener">the training notes</a> of the course. The numbers of GPT-2 small come from its <a href="https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf" target="_blank" rel="noopener">paper</a> and its <a href="https://huggingface.co/openai-community/gpt2/blob/main/config.json" target="_blank" rel="noopener">published configuration</a>; its weights are counted from that configuration (the paper itself says 117 million).</p>
 <h2>What is simplified</h2>
 <p>This model is only pretrained: it continues your text, while chatbots are trained further to follow instructions and answer questions. It read ${parseInt(info.corpus, 10)} sections of these notes, and later sections are unknown to it. The held-out loss comes from the last 5% of each section, so it tests new sentences on topics the model had already read about, not other kinds of text.</p>
 <p>The tokenizer starts from ${tk.nBase} keyboard characters, so an emoji or a Greek letter becomes the unknown token. Tokenizers that start from bytes, as in GPT-2, can write any character. For every new token the lab runs the whole window again, while real systems keep the earlier keys and values and compute only the new ones.</p>
 <h2>References</h2>
 <ul><li>A. Cho et al., <a href="https://arxiv.org/abs/2408.04619" target="_blank" rel="noopener">Transformer Explainer: Learning LLM Transformers with Interactive Visual Explanation and Experimentation</a>, Proceedings of the 2026 CHI Conference on Human Factors in Computing Systems, 2026. The idea of one picture from the text to the next token comes from this <a href="https://poloclub.github.io/transformer-explainer/" target="_blank" rel="noopener">tool</a>; our drawing and our model are different.</li>
-<li>A. Radford et al., <a href="https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf" target="_blank" rel="noopener">Language models are unsupervised multitask learners</a>, OpenAI, 2019. GPT-2, the design this model follows.</li>
+<li>A. Radford et al., <a href="https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf" target="_blank" rel="noopener">Language models are unsupervised multitask learners</a>, OpenAI, 2019. GPT-2: this model follows its design and uses none of its weights.</li>
 <li>A. Vaswani et al., <a href="https://arxiv.org/abs/1706.03762" target="_blank" rel="noopener">Attention is all you need</a>, Advances in Neural Information Processing Systems, 2017.</li>
 <li>R. Sennrich, B. Haddow and A. Birch, <a href="https://arxiv.org/abs/1508.07909" target="_blank" rel="noopener">Neural machine translation of rare words with subword units</a>, ACL, 2016. Byte-pair encoding for words.</li>
 <li>O. Press and L. Wolf, <a href="https://arxiv.org/abs/1608.05859" target="_blank" rel="noopener">Using the output embedding to improve language models</a>, EACL, 2017. One table for the input and the output.</li>

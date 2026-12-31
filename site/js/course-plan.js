@@ -170,7 +170,7 @@ window.COURSE_PLAN = {
     { n: 11, w: [12, 13], title: 'Transformers and large language models',
       scripts: ['js/widgets-ch11a.js', 'js/widgets-ch11b.js', 'js/widgets-ch11c.js', 'js/widgets-ch11d.js', 'js/widgets-ch11e.js', 'js/widgets-ch11f.js', 'js/widgets-ch11g.js', 'js/widgets-ch11h.js', 'js/widgets-ch11i.js', 'js/widgets-ch11j.js', 'js/widgets-ch11k.js', 'js/widgets-ch11l.js', 'js/widgets-ch11m.js'],
       topics: 'Tokens and embeddings · self-attention (Q, K, V) and multi-head attention · positional encoding · the transformer block · encoder/decoder models · pretraining · fine-tuning and alignment · decoding · efficient inference · reasoning models · a tiny GPT · mixture-of-experts and state-space models (Mamba)',
-      labs: { language: 'Tokens and decoding lab', attention: 'Attention lab', gpt: 'Inside a GPT' },
+      labs: { gpt: 'Inside a GPT', language: 'Tokens and decoding lab', attention: 'Attention lab' },
       desc: 'How a transformer reads text and how a chatbot is built from it: tokens become vectors, attention lets every token look at every other, blocks stack into deep models trained on next-token prediction and tuned to follow instructions.',
       sections: [
         { slug: 'tokens-embeddings', title: 'Tokens and embeddings', short: 'Tokens and embeddings' },

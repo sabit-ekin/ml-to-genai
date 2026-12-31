@@ -503,7 +503,7 @@
   //   A lab whose Inspector is below the picture on every screen asks for the card on wide windows too: PG.inspector(el, { peek: 'all' }).
   function peekCard(el, all) {
     const lab = el.parentNode, stage = lab && lab.querySelector('.pg-stage'), mq = matchMedia(all ? 'all' : NARROW);
-    if (!stage) return { offer() {}, close() {}, destroy() {} };
+    if (!stage) return { offer() {}, show() {}, close() {}, destroy() {} };
     const x = document.createElement('button');
     x.type = 'button'; x.className = 'pg-ix'; x.setAttribute('aria-label', 'Close this card'); x.title = 'Close';
     x.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
@@ -542,6 +542,7 @@
         const go = () => { if (down) wait = setTimeout(go, 80); else open(); };   // not in the middle of a drag
         wait = setTimeout(go, 60);
       },
+      show() { clearTimeout(wait); tap = null; wait = setTimeout(open, 60); },
       close,
       destroy() { close(); ['pointerup', 'pointercancel'].forEach(t => removeEventListener(t, up, true)); removeEventListener('scroll', moved); mq.removeEventListener('change', wide); }
     };
@@ -584,6 +585,8 @@
       // (a hover that ended just before must not paint over the pin)
       pin(sel, direct) { clearTimeout(hoverT); pinned = sel; pinTag.hidden = !sel; render(sel || hovered); if (sel) peek.offer(direct); else peek.close(); o.onPin && o.onPin(sel); },
       toggle(sel) { if (sel && pinned && same(sel, pinned)) api.pin(null); else api.pin(sel, true); },
+      // a link in the controls that asks for one card ("Where does it come from?"): the card comes up wherever the Inspector is
+      show(sel) { api.pin(sel); peek.show(); },
       hover(sel) {
         if (sel && hovered && same(sel, hovered)) return;
         hovered = sel; clearTimeout(hoverT);

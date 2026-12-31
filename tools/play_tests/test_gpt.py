@@ -1,7 +1,7 @@
 """Inside a GPT (site/js/play/gpt-algo.js): the shipped weights file, decoded independently with NumPy, against
 the JavaScript forward pass, tokenizer and sampler. These tests read gpt-weights.js as published; they never
 retrain (PyTorch is not bit-reproducible across machines)."""
-import base64, importlib.util, json, os
+import base64, importlib.util, json, os, re
 import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -622,3 +622,15 @@ def test_split_examples(js):
     """The examples of the card on byte-pair encoding: a first word has no space, and a rarer word stays in pieces."""
     r = js(LOAD + "out = ['The learning rate is too', 'We say The'].map(t => Array.from(tk.encode(t)).map(i => tk.strs[i]));")
     assert r[0] == ["T", "he", " learning", " r", "ate", " is", " to", "o"] and r[1][-1] == " The"
+    r = js(LOAD + "out = [' gradient', 'gradient', ' Gradient', 'Gradient'].map(t => tk.encodeChunk(t).map(i => tk.strs[i]));")
+    assert r[0] == [" gradient"] and all(len(x) == 3 for x in r[1:]), f"only the small word with its space has a token of its own: {r}"
+
+
+def test_origin_numbers(js):
+    """The comparison with GPT-2 small: its weight count follows from its published configuration, and the same rule gives ours."""
+    count = lambda V, T, d, L: V * d + T * d + L * (4 * d * d + 4 * d + 8 * d * d + 5 * d + 4 * d) + 2 * d
+    src = open(os.path.join(ROOT, "site", "js", "play", "gpt.js"), encoding="utf-8").read()
+    g = {k: int(v) for k, v in re.findall(r"(\w): (\d+)", re.search(r"const GPT2 = \{(.*?)\}", src).group(1))}
+    assert g == {"V": 50257, "T": 1024, "d": 768, "L": 12, "H": 12, "n": count(50257, 1024, 768, 12)}
+    c = js(LOAD + "out = [m.cfg.V, m.cfg.T, m.cfg.d, m.cfg.L, m.nParams];")
+    assert count(*c[:4]) == c[4], "the same design: the same rule counts the weights of this model"

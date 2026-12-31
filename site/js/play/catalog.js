@@ -7,6 +7,7 @@
    uses     shared extras loaded before the lab (js/play/<use>-algo.js and <use>.js), e.g. 'data' for Your data
    algos    other labs' algorithm files this lab reuses (vaegan: generative), loaded before its own
    scripts  other files loaded first, e.g. a section's widget file whose math the lab reuses (pinn: js/widgets-ch09b.js)
+   next     related labs, linked under the lab: [slug, what it adds] (optional)
    tagline  the one line under the card title (blurb is the lab page's intro and is searched)
    thumb    the card image: an inline SVG (viewBox 0 0 160 96) drawn with the palette tokens, from TH below */
 (function () {
@@ -548,7 +549,7 @@
     ['neural', 'Neural network basics', 'Design a network, choose its parts and train it.', ['world', 'neural', 'designer', 'activation', 'loss', 'optimize']],
     ['arch', 'Deep learning architectures', 'Networks built for images, sequences, graphs and physics.', ['cnn', 'sequence', 'graph', 'pinn']],
     ['ml', 'Machine learning', 'Fit curves, separate classes, find groups and reason with probability.', ['regression', 'classify', 'cluster', 'dimred', 'bayes']],
-    ['language', 'Language models and agents', 'From tokens and attention to a small GPT that looks things up and uses tools.', ['language', 'attention', 'gpt', 'rag', 'agents']],
+    ['language', 'Language models and agents', 'See a whole small GPT at work, then its parts: tokens and attention. Then give a system sources and tools.', ['gpt', 'language', 'attention', 'rag', 'agents']],
     ['generative', 'Generative models', 'Models that make new pictures and points.', ['vaegan', 'generative']],
     ['rl', 'Reinforcement learning and search', 'Learn or plan a way to a goal.', ['rl', 'search']],
     ['trust', 'Evaluation and trust', 'Is the model good, sure of itself, explainable, fair and private?', ['evaluate', 'calibrate', 'explain', 'fairness', 'privacy', 'federated']]
@@ -645,10 +646,11 @@
       thumb: TH.cnn() },
 
     { slug: 'language', ready: true, title: 'Tokens and decoding lab',
-      tagline: 'Build a tokenizer, train a small model and generate text five ways.',
+      tagline: 'Build a tokenizer, train a small model that only counts, and generate text five ways.',
       blurb: 'Watch byte-pair encoding build a vocabulary merge by merge, train a small n-gram model on a text, then generate with greedy, beam search, temperature, top-k and top-p. Click a token to see the distribution it came from. Nine ready-made scenarios compare two to four versions side by side, from letters or words to loops, temperature and cutting the tail. Three modes take one decoding step apart: a block diagram from logits to the sampled token, a step-by-step replay, and a game where you guess the next token.',
       methods: ['byte-pair encoding', 'n-gram language model', 'greedy decoding', 'beam search', 'temperature', 'top-k', 'top-p (nucleus)', 'min-p', 'repetition penalty'],
       notes: ['11.1', '11.9'],
+      next: [['gpt', 'the same ideas in a small GPT, a neural network that also reads capital letters'], ['attention', 'how a transformer looks back over a whole sequence, not only 3 tokens']],
       thumb: TH.language() },
 
     { slug: 'attention', ready: true, title: 'Attention lab',
@@ -656,13 +658,15 @@
       blurb: 'Train a small transformer (one or two blocks) in your browser on a small task, such as reversing or sorting a sequence, and watch its attention learn the pattern. Click any attention cell to trace query, key, softmax and the weighted sum of values. Seven ready-made scenarios compare two or three versions of one idea, such as a causal mask or the number of heads. Four modes follow one query through a head: a block diagram with the real numbers, a step-by-step replay, a showdown of two settings and a guessing game.',
       methods: ['queries, keys and values', 'scaled dot-product attention', 'softmax', 'causal mask', 'multi-head attention', 'positional encoding', 'layer norm', 'residual stream'],
       notes: ['11.2', '11.3', '11.4', '11.5', '11.6'],
+      next: [['gpt', '16 trained heads at work on real text'], ['language', 'where the tokens of a language model come from'], ['sequence', 'the older way: read one step at a time and carry a memory']],
       thumb: TH.attention() },
 
     { slug: 'gpt', ready: true, title: 'Inside a GPT', scripts: ['js/play/gpt-flow.js'],
-      tagline: 'Follow your prompt through a real pretrained transformer in your browser.',
-      blurb: 'Type a prompt and follow it through a real, pretrained generative pre-trained transformer (GPT) that runs in your browser: tokens, embeddings, every attention head, the multilayer perceptron, the residual stream and the next-token probabilities. Click anything to see its numbers. Seven ready-made scenarios compare versions of one idea, such as a rare word, the temperature or a text that repeats itself. Four modes add a guided tour, a block diagram of one transformer block, why the model chose this token, and a game: guess the next token.',
+      tagline: 'Follow your prompt through our own small GPT, trained on these notes.',
+      blurb: 'Type a prompt and follow it through a real generative pre-trained transformer (GPT) that runs in your browser. It is not GPT-2: we trained it for this course, from scratch, on the text of these notes, with the design of GPT-2 and far fewer weights. See its tokens, embeddings, every attention head, the multilayer perceptron, the residual stream and the next-token probabilities. Click anything to see its numbers. Seven ready-made scenarios compare versions of one idea, such as a rare word, the temperature or a text that repeats itself. Four modes add a guided tour, a block diagram of one transformer block, why the model chose this token, and a game: guess the next token.',
       methods: ['byte-pair encoding', 'token and position embeddings', 'layer norm', 'queries, keys and values', 'causal multi-head attention', 'multilayer perceptron', 'residual stream', 'logits and softmax', 'temperature, top-k and top-p'],
       notes: ['11.1', '11.2', '11.3', '11.5', '11.9', '11.12'],
+      next: [['language', 'build a tokenizer merge by merge, and try more ways to pick the next token'], ['attention', 'train the attention step yourself, from random weights'], ['world?mx=words', 'walk through this same model in 3D']],
       thumb: TH.gpt() },
 
     { slug: 'regression', ready: true, title: 'Regression lab', uses: ['data'],
@@ -726,10 +730,11 @@
       thumb: TH.federated() },
 
     { slug: 'rag', ready: true, title: 'Retrieval and RAG lab', scripts: ['js/widgets-ch13d.js'],
-      tagline: 'Follow an answer from the page to the prompt, and see where it gets lost.',
+      tagline: 'Follow an answer from the page to the prompt, and see where it gets lost. No language model runs here.',
       blurb: 'Split a handbook into chunks, search it by keywords or by meaning, and see exactly what retrieval-augmented generation (RAG) puts into the prompt. Then test two retrievers on 13 questions. Nine ready-made scenarios show where an answer gets lost and what brings it back.',
       methods: ['chunking', 'BM25', 'TF-IDF', 'latent semantic analysis (LSA)', 'hybrid search', 'recall@k and nDCG', 'retrieval-augmented generation (RAG)'],
       notes: ['13.3', '13.4'],
+      next: [['gpt', 'what a language model does with a prompt, token by token'], ['agents', 'a system that also acts: it calls tools and must handle their failures']],
       thumb: TH.rag() },
 
     { slug: 'sequence', ready: true, title: 'Sequence models lab', uses: ['data'],
@@ -744,6 +749,7 @@
       blurb: 'Two rule-based agents get the same job and the same failure. Choose how each recovers, compare long jobs with the formula, and see which layer stops a hidden instruction. Nine ready-made scenarios show a missing tool, a short memory, a step limit, a lost reply and more, with versions to compare. No language model runs.',
       methods: ['agent loop', 'tool calling', 'schema check', 'recovery policies', 'reliability', 'prompt injection'],
       notes: ['13.5', '13.6', '13.7', '1.9'],
+      next: [['rag', 'find the right page before answering'], ['gpt', 'how a language model picks its next token']],
       thumb: TH.agents() },
 
     { slug: 'fairness', ready: true, title: 'Fairness and bias lab', uses: ['data'], scripts: ['js/widgets-ch01.js'],

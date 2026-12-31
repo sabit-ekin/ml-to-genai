@@ -971,10 +971,10 @@
 <h2>What is simplified</h2>
 <p>No language model runs here. The planner is a fixed list of rules that knows its three jobs, so it plans well and never misreads a result. Its short memory is a rule too: a value disappears when its result is out of sight. Real models are less predictable: they can choose the wrong tool, invent arguments, or stop too early. The files, addresses and failures are made up. The tools run in your browser, and nothing is sent. Part B assumes independent calls that are all required. It also assumes that two wrong values never agree. Real failures come in groups, so real jobs can do better or worse than the formula. In Part C the share of runs in which marked text is still obeyed (1 in 4) is invented. No single defense against injection is complete; use several layers, and keep the strict ones outside the model.</p>
 <h2>References</h2>
-<ul><li>Yao et al., “ReAct: Synergizing Reasoning and Acting in Language Models,” 2023. <a href="https://arxiv.org/abs/2210.03629">arxiv.org/abs/2210.03629</a></li>
-<li>Schick et al., “Toolformer: Language Models Can Teach Themselves to Use Tools,” 2023. <a href="https://arxiv.org/abs/2302.04761">arxiv.org/abs/2302.04761</a></li>
-<li>Greshake et al., “Not What You’ve Signed Up For: Compromising Real-World LLM-Integrated Applications with Indirect Prompt Injection,” 2023. <a href="https://arxiv.org/abs/2302.12173">arxiv.org/abs/2302.12173</a></li>
-<li>Yao et al., “τ-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains,” 2024. <a href="https://arxiv.org/abs/2406.12045">arxiv.org/abs/2406.12045</a></li></ul>`);
+<ul><li>Yao et al., “ReAct: Synergizing Reasoning and Acting in Language Models,” 2023. <a href="https://arxiv.org/abs/2210.03629" target="_blank" rel="noopener">arxiv.org/abs/2210.03629</a></li>
+<li>Schick et al., “Toolformer: Language Models Can Teach Themselves to Use Tools,” 2023. <a href="https://arxiv.org/abs/2302.04761" target="_blank" rel="noopener">arxiv.org/abs/2302.04761</a></li>
+<li>Greshake et al., “Not What You’ve Signed Up For: Compromising Real-World LLM-Integrated Applications with Indirect Prompt Injection,” 2023. <a href="https://arxiv.org/abs/2302.12173" target="_blank" rel="noopener">arxiv.org/abs/2302.12173</a></li>
+<li>Yao et al., “τ-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains,” 2024. <a href="https://arxiv.org/abs/2406.12045" target="_blank" rel="noopener">arxiv.org/abs/2406.12045</a></li></ul>`);
     return { destroy() { dead = true; stopAll(); offR(); offT(); window.removeEventListener('resize', fitStage); offs.forEach(f => f()); L.stage.removeEventListener('click', onClick); L.stage.removeEventListener('pointerover', onOver); L.stage.removeEventListener('pointerleave', onOut); insp.destroy(); modeBar.destroy(); scBar.remove(); } };
   });
 })();
