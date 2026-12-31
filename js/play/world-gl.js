@@ -393,7 +393,7 @@ void main(){ float a=min(aV.x,1.1)*(1.-aV.w)*aV.z,d=length(uEye-aP.xyz); vQ=aQ; 
     };
     // the scene for one eye, into the framebuffer that is bound. For a headset: P = its programs, tone > 0 at night, vr = its short lists (lean)
     function paint(P, s, C, eye, w, h, px, day, I, near, tone, vr) {
-      const pal = s.pal, n = sets.nb, hues = { uPos: pal.pos, uNeg: pal.neg, uUp: pal.up, uDown: pal.down }, com = Object.assign({ uVP: C.m, uEye: eye, uDay: day, uTime: s.t, uPx: px, uX: C.r, uY: C.u, uBack: s.back ? 1 : 0, uSig: s.sig == null ? 1 : s.sig, uFog: s.fog || 110, uFoc: s.foc || 60, uAp: (s.ap || 0) * (day ? 0.8 : 1), uEnd: 0.95, uC1: pal.ink, uC2: pal.gold, uC3: pal.ink, uTone: tone }, hues);
+      const pal = s.pal, n = sets.nb, hues = { uPos: pal.pos, uNeg: pal.neg, uUp: pal.up, uDown: pal.down }, com = Object.assign({ uVP: C.m, uEye: eye, uDay: day, uTime: s.t, uPx: px, uX: C.r, uY: C.u, uBack: s.back ? 1 : 0, uSig: s.sig == null ? 1 : s.sig, uFog: s.fog || 110, uFoc: s.foc || 60, uAp: (s.ap || 0) * (day ? 0.8 : 1), uEnd: 0.95, uC1: pal.ink, uC2: pal.gold, uC3: pal.c3 || pal.ink, uTone: tone }, hues);
       // sky
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sky[day]); gl.bindVertexArray(B.none);
       P.sky.use().set({ uS: 0, uR: new Float32Array([...C.r, ...C.u, -C.f[0], -C.f[1], -C.f[2]]), uF: [C.tx, C.ty, -C.sh[0], -C.sh[1]], uGain: day ? 1 : 1 - 0.6 * I, uTone: tone }); gl.drawArrays(gl.TRIANGLES, 0, 3);
