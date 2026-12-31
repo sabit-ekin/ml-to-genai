@@ -350,7 +350,8 @@
   }
   const round = s => s.k === 'ellipse' && abs(s.r[0] - s.r[1]) < 1e-3 * s.r[0];   // a circle looks the same however it is turned
   // Handles as { id, x, y }: the ends or the four corners resize, 'bend' curves a line or arrow, 'move' (off px away from
-  // the shape) moves it, 'turn' (off px from a corner) turns it; the ends of a line, arc or arrow turn it already.
+  // the shape) moves it, 'turn' (off px from a corner) turns it; the ends of a line, arc or arrow turn it already;
+  // 'p0', 'p1'… move one corner of a triangle or a four-sided figure.
   // room = [left, top, right, bottom] of the page: 'move' and 'turn' go where they can be reached.
   function handles(s, off, room) {
     const at = (id, q) => ({ id, x: q[0], y: q[1] }), R = room || [-Infinity, 0, Infinity, Infinity];
@@ -368,6 +369,16 @@
     const list = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map((q, i) => at(i, corner(f, ...q)));
     list.push(at('move', first([out(0, -h - off), out(0, h + off), out(w + off, 0), out(-w - off, 0)])));
     if (!round(s)) list.push(at('turn', first([[1, -1], [-1, -1], [1, 1], [-1, 1]].map(([x, y]) => out(x * (w + e), y * (h + e))))));
+    // The corners of a triangle or a four-sided figure can be moved one by one (instructor, Dec 31, 2026). A corner of the box that one of
+    // them covers is marked `hid`: no handle, only the box goes through it. A square made of four points stays a box, and in a
+    // small shape there is no room for both kinds.
+    if (s.p && s.p.length < 5 && 2 * max(w, h) >= 44) {
+      const box = list.slice(0, 4), gap = b => min(...s.p.map(q => dist(q, [b.x, b.y])));
+      if (box.some(b => gap(b) > 1)) {
+        box.forEach(b => { if (gap(b) < 14) b.hid = 1; });
+        s.p.forEach((q, i) => list.push(at('p' + i, q)));
+      }
+    }
     return list;
   }
   const each = (s, fn) => Object.assign({}, s, s.a ? { a: fn(s.a), b: fn(s.b) } : s.p ? { p: s.p.map(fn) } : { c: fn(s.c) });
@@ -419,6 +430,12 @@
       if (s.both) o.both = 1;
       if (o.k === 'arc') o.s = v;
       return o;
+    }
+    if (typeof id === 'string' && id[0] === 'p') {   // one corner; the sides at it settle on level and upright, and it stays `least` away from the others
+      const i = +id.slice(1), n = s.p.length;
+      let v = level(s.p[(i + 1) % n], level(s.p[(i + n - 1) % n], q, 2.5), 2.5);
+      s.p.forEach((o, j) => { const d = dist(o, v); if (j !== i && d < least) v = d ? [o[0] + (v[0] - o[0]) * least / d, o[1] + (v[1] - o[1]) * least / d] : [o[0], o[1] - least]; });
+      return Object.assign({}, s, { p: s.p.map((o, j) => (j === i ? v : o)) });
     }
     const f = frame(s), sx = id === 0 || id === 3 ? -1 : 1, sy = id < 2 ? -1 : 1, O = corner(f, -sx, -sy);
     const v = rot([q[0] - O[0], q[1] - O[1]], -f.t);

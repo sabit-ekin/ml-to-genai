@@ -263,7 +263,7 @@
   function cursorAt(L, h) {   // what the mouse shows over a handle; a corner's arrows follow how the shape is turned
     if (!h) return '';
     if (h.id === 'move') return 'move';
-    if (h.id === 'turn' || selOn(L).sh.a) return 'grab';
+    if (typeof h.id === 'string') return 'grab';   // 'turn', an end or the bend of a line, one corner of a triangle
     const hs = handlesOf(L, selOn(L)), o = hs[(h.id + 2) % 4], a = Math.atan2(h.y - o.y, h.x - o.x) * 180 / Math.PI;
     return ['ew-resize', 'nwse-resize', 'ns-resize', 'nesw-resize'][Math.round((a + 360) / 45) % 4];
   }
@@ -271,7 +271,7 @@
   // edge must not draw a dot there.
   function nearest(hs, x, y, r) {
     let best = null;
-    hs.forEach(h => { const d = Math.hypot(h.x - x, h.y - y) - (h.id === 'turn' || h.id === 'move' ? 5 : 0); if (d <= r && (!best || d < best.d)) best = { d, h }; });
+    hs.forEach(h => { const d = h.hid ? Infinity : Math.hypot(h.x - x, h.y - y) - (h.id === 'turn' || h.id === 'move' ? 5 : 0); if (d <= r && (!best || d < best.d)) best = { d, h }; });
     return best && best.h;
   }
   const handleAt = (L, x, y, r) => { const s = selOn(L); return s ? nearest(handlesOf(L, s), x, y, r) : null; };
@@ -297,7 +297,9 @@
     }
     c.lineWidth = 2;
     hs.forEach(h => {
+      if (h.hid) return;
       const move = h.id === 'move', x = h.x, y = h.y;
+      c.fillStyle = /^p\d/.test(h.id) ? blue : paper;   // full: changes the shape by one corner; empty: resizes all of it
       c.beginPath(); c.arc(x, y, move || h.id === 'turn' ? 10 : 5.5, 0, 7); c.fill(); c.stroke();
       if (h.id === 'turn') {   // an arrow going round
         c.save(); c.translate(x, y); c.scale(TURN_K, TURN_K); c.translate(-12, -12);
