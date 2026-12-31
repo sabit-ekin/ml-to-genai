@@ -8,7 +8,7 @@ What changed in the course, for people who teach or study from their own copy. O
 
 ## December 2026
 
-Site version at the end of the month: 202612311538. The course grew from 53 to 103 sections, and Chapters 1 to 13 are now complete.
+Site version in this release: 202612311538. The course grew from 53 to 103 sections, and Chapters 1 to 13 are now complete.
 
 [All changes since the end of November](https://github.com/sabit-ekin/ml-to-genai/compare/0b011dd4759b0456184025800dc2911f89734620...v2026.12)
 

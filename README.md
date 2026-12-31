@@ -172,7 +172,9 @@ git commit --no-edit
 If you did edit one of them, open it and settle each clash yourself, because `--theirs` replaces the whole file. Afterward, publish your copy again.
 
 **To make updates easy**
-- Put your own material in new section files, at the end of a chapter, and add each one to `site/js/course-plan.js`. New files do not clash with updates.
+- Put your own material in new section files, at the end of a chapter, and add each one to `site/js/course-plan.js`. The files themselves are safe; the plan can clash when the course has gained a section too:
+  - At the `ready` line, keep either version, remove Git's markers and run `python3 tools/update_ready.py`, which writes the line again.
+  - If the course added a section to the same chapter, keep both lines in the plan, with the course's first and a comma between them. Then give your file the next free number, in its name and in the `cNN-sMM` ids inside it, before you run that command.
 - If you publish your own copy, change the `GISCUS` line in `site/js/feedback.js` to your repository, or empty its `categoryId`. Otherwise your students' questions arrive in this course's Discussions.
 - Keep the credit line below, and say that you made changes.
 
