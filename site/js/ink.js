@@ -276,10 +276,11 @@
   }
   const handleAt = (L, x, y, r) => { const s = selOn(L); return s ? nearest(handlesOf(L, s), x, y, r) : null; };
   // A picked shape moves when it is dragged from anywhere, not only by its round handle (instructor, Dec 2026): on its outline, or inside
-  // the dashed box. A shape the pen has just made (`fresh`) waits until it is tapped: before that the pen may be about to write in it.
+  // the dashed box, also right after the pen has made it (instructor, Dec 31, 2026); a tap inside lets go, to write in it. Only a line, an
+  // arc or an arrow the pen has just made (`fresh`) waits until it is tapped: the next stroke may be its head, or a mark across it.
   function grabs(L, x, y, r) {
     const s = selOn(L);
-    if (!s || (sel.fresh && state.tool !== 'shape')) return false;
+    if (!s || (sel.fresh && s.sh.a && state.tool !== 'shape')) return false;
     return onOutline(L, s, x, y, r) || (!s.sh.a && inPoly(handlesOf(L, s).slice(0, 4).map(h => [h.x, h.y]), x * L.w, y * L.w));
   }
   const onOutline = (L, s, x, y, r) => s.pts.some((p, k) => k && segDist(x, y, s.pts[k - 1], p) < r / L.w + s.w / 2);
@@ -1656,7 +1657,8 @@
       if (frame) { cancelAnimationFrame(frame); frame = 0; }
       if (cur.wait) {   // a finger that did not move: a quick tap picks a mark or a shape, and never draws
         if (e.type !== 'pointerup' || e.timeStamp - was.t > 350 || state.tool === 'eraser') return;
-        if (state.tool === 'select') pickUp(pickDown(cur.wait, 16), e); else if (state.tool === 'text') textUp(L, textDown(cur.wait, 16), e); else tapShape(e, was.at);
+        if (state.tool === 'select') pickUp(pickDown(cur.wait, 16), e); else if (state.tool === 'text') textUp(L, textDown(cur.wait, 16), e);
+        else if (!tapShape(e, was.at) && grabs(L, was.at[0], was.at[1], 16)) setGroup(null);   // inside the picked shape: lets go of it, as with a stylus
         return;
       }
       if (cur.words) { textUp(L, cur, e); return; }
