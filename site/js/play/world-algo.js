@@ -97,6 +97,9 @@
     return { d, loss: -Math.log(Math.max(1e-300, F.p[y])) };
   }
 
+  // the slope of the loss for every pixel, from the blame B of backward(): ∂L/∂x_i = Σ_j w_ji · d_j of layer 1
+  function toPixels(N, B) { const g = F64(NPIX), w = N.W[1], d = B.d[1]; for (let j = 0; j < d.length; j++) if (d[j]) for (let i = 0, q = j * NPIX; i < NPIX; i++) g[i] += w[q + i] * d[j]; return g; }
+
   /* ---------- training: Adam (β₁ 0.9, β₂ 0.999) on small batches; an epoch shows every training picture once ---------- */
   function trainer(o) {
     o = Object.assign({}, DEF, o);
@@ -179,5 +182,5 @@
     return R;
   }
 
-  return { OUT, NPIX, SIDE, NTRAIN, NTEST, ACT, DEF, sig, images, fromDrawing, noisy, create, copy, nWeights, nParams, key, forward, backward, trainer, evaluate, parts, goes, survey, dead, quiet, important, ranking, route };
+  return { OUT, NPIX, SIDE, NTRAIN, NTEST, ACT, DEF, sig, images, fromDrawing, noisy, create, copy, nWeights, nParams, key, forward, backward, toPixels, trainer, evaluate, parts, goes, survey, dead, quiet, important, ranking, route };
 });

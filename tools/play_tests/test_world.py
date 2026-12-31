@@ -50,6 +50,11 @@ def test_slopes_by_finite_differences(js):
     g, fd = np.array(r).T; close(g, fd, 1e-5, "slopes of single weights"); assert np.abs(g).max() > 1e-3
 
 
+def test_slopes_of_the_pixels(js):
+    r = js("const o = []; for (const act of ['relu', 'tanh']) { const N = A.trainer({ seed: 2, act, lr: 0.002 }).run(60).N, I = A.images('test'), h = 1e-6; for (const k of [0, 5]) for (const y of [I.y[k], (I.y[k] + 3) % 10]) { const x = Float64Array.from(I.X[k]), g = A.toPixels(N, A.backward(N, A.forward(N, x), y)); for (const i of [10, 20, 27, 36, 44, 58]) { const L = v => { const q = x.slice(); q[i] += v; return A.backward(N, A.forward(N, q), y).loss; }; o.push([g[i], (L(h) - L(-h)) / (2 * h)]); } } } out = o;")
+    g, fd = np.array(r).T; close(g, fd, 1e-5, "slopes of single pixels"); assert np.abs(g).max() > 1e-2
+
+
 def test_training_matches_numpy_adam(js):
     for act, h in (("relu", SIZES["deep"]), ("tanh", SIZES["small"])):
         r = js(DUMP + f"const T = A.trainer({{ hidden: {h}, act: '{act}', lr: 0.002, seed: 4 }}), N0 = dump(T.N), I = A.images('train'), B = [], L = []; for (let k = 0; k < 8; k++) {{ const s = T.next(); B.push({{ X: s.idx.map(i => [...I.X[i]]), y: s.idx.map(i => I.y[i]) }}); L.push(s.loss); }} out = {{ N0, B, L, N1: dump(T.N) }};")
