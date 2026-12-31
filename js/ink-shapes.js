@@ -8,6 +8,8 @@
                                      (the sign is the side); with h a curved arrow
      { k: 'rect' | 'ellipse', c, r: [half width, half height], t: angle }
      { k: 'poly',  p: [points], t? } the corners: 3 or 4, the 10 of a five-pointed star, 3 to 10 of a regular polygon, or 7 or 10 of a block arrow; t = how far it was turned since it was drawn
+     { k: 'axes', c, r, t, e, one?, grid? }   x and y axes in that box: the origin in its middle, or with one (the first quadrant) in its
+                                     lower left corner; e = length of a head's two short lines; axes() has every line to draw
    in any unit of length: scale() changes the unit. */
 (function (root) {
   'use strict';
@@ -321,8 +323,24 @@
       return (s.both ? head(flip(s)) : []).concat(o, head(s));   // always three points for a head: ink.js draws and erases it on its own when the line is dashed
     }
     if (s.k === 'poly') return s.p.concat([s.p[0]]);
+    if (s.k === 'axes') { const { lines: [x, y], heads: [h, v] } = axes(s); return [x[0], x[1], h[0], h[1], h[2], h[1], s.one ? x[0] : s.c, y[0], y[1], v[0], v[1], v[2]]; }   // both axes in one line, back through the origin, for taps and boxes
     if (s.k === 'rect') return [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]].map(q => corner(s, ...q));
     return Array.from({ length: 65 }, (_, i) => corner(s, cos(i * PI / 32), sin(i * PI / 32)));
+  }
+  // Coordinate axes (instructor, Dec 2026) as lists of lines: lines = [x axis, y axis], each from its plain end to its tip; heads, ticks, grid.
+  // One unit is the same length both ways, so the grid has squares: 5 units on each side of the origin along the shorter axis, or 8 in the
+  // first quadrant, and as many as fit along the longer one. The last one keeps clear of the head.
+  function axes(s) {
+    const [w, v] = s.r, o = s.one ? [-w, v] : [0, 0], X = w - o[0], Y = v + o[1], n = s.one ? 8 : 5, S = min(X, Y), e = min(s.e || 0, 0.25 * S), unit = min(S / (n + 0.6), (S - 1.1 * e) / n), tick = min(0.32 * e, 0.3 * unit);
+    const at = (x, y) => { const q = rot([o[0] + x, o[1] - y], s.t || 0); return [s.c[0] + q[0], s.c[1] + q[1]]; };   // y up, as in a plot
+    const count = len => max(0, Math.floor((len - max(0.6 * unit, 1.1 * e)) / unit + 1e-9)), nx = count(X), ny = count(Y), x0 = s.one ? 0 : -nx, y0 = s.one ? 0 : -ny;
+    const steps = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i).filter(Boolean), c = e * cos(deg(28)), d = e * sin(deg(28));
+    return {
+      lines: [[at(s.one ? 0 : -X, 0), at(X, 0)], [at(0, s.one ? 0 : -Y), at(0, Y)]],
+      heads: [[at(X - c, d), at(X, 0), at(X - c, -d)], [at(-d, Y - c), at(0, Y), at(d, Y - c)]],
+      ticks: steps(x0, nx).map(i => [at(i * unit, -tick), at(i * unit, tick)]).concat(steps(y0, ny).map(i => [at(-tick, i * unit), at(tick, i * unit)])),
+      grid: !s.grid ? [] : steps(x0, nx).map(i => [at(i * unit, y0 * unit), at(i * unit, ny * unit)]).concat(steps(y0, ny).map(i => [at(x0 * unit, i * unit), at(nx * unit, i * unit)]))
+    };
   }
   // The box that the handles of a closed shape sit on.
   function frame(s) {
@@ -358,6 +376,7 @@
     const [x, y] = about || [0, 0], o = each(s, q => [x + (q[0] - x) * f, y + (q[1] - y) * f]);
     if (s.r) o.r = [s.r[0] * f, s.r[1] * f];
     if (s.h) o.h = s.h * f;
+    if (s.e) o.e = s.e * f;
     return o;
   }
   const center = s => (s.a ? [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2] : frame(s).c);
@@ -426,9 +445,9 @@
     const H = v / 2, S = 0.41 * H, n = min(0.68 * v, (both ? 0.36 : 0.5) * w);
     return (both ? [[0, 0], [n, -H], [n, -S]] : [[0, -S]]).concat([[w - n, -S], [w - n, -H], [w, 0], [w - n, H], [w - n, S]], both ? [[n, S], [n, H]] : [[0, S]]);
   }
-  // o: { h: length of an arrow's short lines, least: smallest side, even: Shift is down (equal sides, or a line at a multiple of 45 degrees), sides: of a polygon }
+  // o: { h: length of an arrow's short lines, least: smallest side, even: Shift is down (equal sides, or a line at a multiple of 45 degrees), sides: of a polygon, grid: behind axes }
   function make(kind, a, b, o) {
-    const { h = 0, least = 1, even, sides = 6 } = o || {}, dx = b[0] - a[0], dy = b[1] - a[1], many = kind === 'poly' && evenPoly(max(3, min(10, Math.round(sides))));
+    const { h = 0, least = 1, even, sides = 6, grid } = o || {}, dx = b[0] - a[0], dy = b[1] - a[1], many = kind === 'poly' && evenPoly(max(3, min(10, Math.round(sides))));
     const both = /2$/.test(kind); if (both) kind = kind.slice(0, -1);   // arrow2, curve2, block2: a head at both ends
     if (kind === 'line' || kind === 'arrow' || kind === 'curve') {
       const t = Math.round(atan2(dy, dx) / (PI / 4)) * PI / 4, d = dx * cos(t) + dy * sin(t);
@@ -447,16 +466,17 @@
     if (kind === 'star') { if (even || abs(v / w / TALL - 1) < 0.07) { w = max(w, v / TALL); v = w * TALL; } }   // Shift: all five arms alike
     else if (many) { w = max(w, v / many.tall); v = w * many.tall; }   // always equal sides; its handles can stretch it afterward
     else if (even || kind === 'square' || kind === 'circle') w = v = max(w, v);
-    else if ((kind === 'rect' || kind === 'ellipse') && abs(w / v - 1) < 0.07) w = v = (w + v) / 2;
+    else if (/^(rect|ellipse|axes1?)$/.test(kind) && abs(w / v - 1) < 0.07) w = v = (w + v) / 2;
     const x = a[0] + (dx < 0 ? -w : w), y0 = dy < 0 ? a[1] - v : a[1], y1 = y0 + v, X = (a[0] + x) / 2, Y = (y0 + y1) / 2;
     if (kind === 'triangle') return { k: 'poly', p: [[X, y0], [x, y1], [a[0], y1]] };
     if (kind === 'right') return { k: 'poly', p: [[a[0], y0], [x, y1], [a[0], y1]] };   // the right angle on the side where the drag began
     if (kind === 'star') return { k: 'poly', p: starAt([X, Y], w / 2, v / 2) };
     if (many) return { k: 'poly', p: many.p.map(q => [X + q[0] * w / 2, Y + q[1] * v / 2]) };
+    if (/^axes/.test(kind)) return Object.assign({ k: 'axes', c: [X, Y], r: [w / 2, v / 2], t: 0, e: h }, kind === 'axes1' ? { one: 1 } : {}, grid ? { grid: 1 } : {});
     if (kind === 'diamond') return { k: 'poly', p: [[X, y0], [x, Y], [X, y1], [a[0], Y]] };
     return { k: kind === 'ellipse' || kind === 'circle' ? 'ellipse' : 'rect', c: [X, Y], r: [w / 2, v / 2], t: 0 };
   }
 
-  root.InkShapes = { recognize, make, stem, path, frame, handles, drag, shift, scale, center, angle, rotate, turn, pull, level, resample };
+  root.InkShapes = { recognize, make, stem, path, axes, frame, handles, drag, shift, scale, center, angle, rotate, turn, pull, level, resample };
   if (typeof module !== 'undefined') module.exports = root.InkShapes;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -2755,7 +2755,8 @@
         ['block', 'Block arrow', 'M2.500 9H12V4.500L21.500 12 12 19.500V15H2.500z'], ['block2', 'Block arrow, both ends', 'M2 12L8.500 5.500V9.200H15.500V5.500L22 12 15.500 18.500V14.800H8.500V18.500z'],
 ['triangle', 'Triangle', 'M12 4.500L21 19.500H3z'], ['right', 'Right triangle', 'M4.500 4.500V19.500H20z'],
         ['rect', 'Rectangle', 'M2.500 6.500H21.500V17.500H2.500z'], ['square', 'Square', 'M5 5H19V19H5z'], ['ellipse', 'Ellipse', 'M2.500 12a9.500 6 0 1019 0a9.500 6 0 10-19 0z'], ['circle', 'Circle', 'M4 12a8 8 0 1016 0a8 8 0 10-16 0z'], ['diamond', 'Diamond', 'M12 3L21 12 12 21 3 12z'],
-        ['star', 'Star', 'M12 2.900L14.250 9.810 21.510 9.810 15.630 14.080 17.880 20.990 12 16.720 6.120 20.990 8.370 14.080 2.490 9.810 9.750 9.810z'], ['poly', 'Polygon', '']],
+        ['star', 'Star', 'M12 2.900L14.250 9.810 21.510 9.810 15.630 14.080 17.880 20.990 12 16.720 6.120 20.990 8.370 14.080 2.490 9.810 9.750 9.810z'], ['poly', 'Polygon', ''],
+        ['axes', 'Axes', 'M12 21.500V3M2.500 12H21M9 6L12 3 15 6M18 9L21 12 18 15'], ['axes1', 'Axes, first quadrant', 'M5.500 19V3M5.500 19H21.500M2.500 6L5.500 3 8.500 6M18.500 16L21.500 19 18.500 22']],
       colors: [['--ink-maroon', 'Maroon'], ['--ink-black', 'Black'], ['--ink-red', 'Red'], ['--ink-blue', 'Blue'], ['--ink-green', 'Green'], ['--ink-purple', 'Purple'], ['--ink-magenta', 'Magenta']],
       widths: [[1.5, 'Extra fine'], [2.5, 'Fine'], [4, 'Medium'], [6, 'Thick'], [9, 'Extra thick']],
       dashes: [['', 'Solid', ''], ['dash', 'Dashed', '7 6'], ['dot', 'Dotted', '.01 5.6']]
@@ -2795,6 +2796,7 @@
   /* ===== pen tools (their buttons are in the pill below, the same in the notes and the slides) ===== */
   Ink.init([], { mode: () => (slides ? 'slides' : 'notes'), onChange: syncDock, onSelect: (info, at) => selBar(info, at), onFlip: t => toast(t === 'eraser' ? 'Eraser. Double-tap again to go back' : INKS[t].name, 1600),
     onFull: () => toast('This browser has no more room for ink: new marks will be gone when the page closes. Print or save them, or clear ink you no longer need.', 12000),
+    onKept: () => toast('The eraser leaves axes where they are, so you can correct a curve on them. To remove them, select them and press Delete, or erase whole strokes.', 5500),
     onNone: () => toast(marksHere() ? 'Nothing there. Click a mark, or drag a box around it.' : noMarks(), 4500),
     // undo or redo changed a mark somewhere else in this section: go there, so that the change is seen
     onStep: u => {
@@ -2848,7 +2850,7 @@
         if (b.dataset.a === 'style') { const p = sbar.querySelector('.sb-style'); p.hidden = !p.hidden; b.setAttribute('aria-expanded', String(!p.hidden)); placeBar(); return; }
         if (b.dataset.a) { sact[b.dataset.a](); return; }
         if (b.dataset.tx) { MARKS.style('text', textPatch(b)); return; }
-        MARKS.style(b.dataset.f, b.dataset.k ? { color: b.dataset.k } : b.dataset.w ? { width: +b.dataset.w } : { dash: b.dataset.l });
+        MARKS.style(b.dataset.f, b.dataset.g ? { grid: b.getAttribute('aria-pressed') === 'true' ? 0 : 1 } : b.dataset.k ? { color: b.dataset.k } : b.dataset.w ? { width: +b.dataset.w } : { dash: b.dataset.l });
       });
       document.body.appendChild(sbar);
       window.addEventListener('scroll', () => { if (!sbar.hidden) { if (sbAt && sbAt.info) { sbAt.info = MARKS.info(); if (sbAt.info) placeBar(); } else selBar(null); } }, { passive: true });
@@ -2864,10 +2866,11 @@
         const o = INKS[v.kind], f = v.kind === 'hl' ? 'hl' : 'line', on = x => ` aria-pressed="${x}"`, two = now.length > 1 ? (f === 'hl' ? 'Highlights: ' : 'Lines: ') : '';
         return `<span>${two}Color</span><div>${o.colors.map(([c, n]) => `<button data-f="${f}" data-k="${c}" aria-label="${n}" title="${n}" style="--c:var(${c})"${on(c === v.color)}><i></i></button>`).join('')}</div>`
           + `<span>${two}Thickness</span><div style="--c:var(${v.color || '--ink'})">${o.widths.map(([w, n]) => `<button data-f="${f}" data-w="${w}" aria-label="${n}" title="${n}"${on(Math.abs(w - v.width) < 0.6 && v.width !== '')}><i style="height:${f === 'hl' ? Math.round(w * 0.55) : w}px"></i></button>`).join('')}</div>`
-          + (o.dashes ? `<span>${two}Line</span><div style="--c:var(${v.color || '--ink'})">${o.dashes.map(([d, n, a]) => `<button data-f="${f}" data-l="${d}" aria-label="${n}" title="${n}"${on((d || 'solid') === v.dash)}><svg viewBox="0 0 48 10" aria-hidden="true"><path d="M4 5H44" stroke-dasharray="${a}"/></svg></button>`).join('')}</div>` : '');
+          + (o.dashes ? `<span>${two}Line</span><div style="--c:var(${v.color || '--ink'})">${o.dashes.map(([d, n, a]) => `<button data-f="${f}" data-l="${d}" aria-label="${n}" title="${n}"${on((d || 'solid') === v.dash)}><svg viewBox="0 0 48 10" aria-hidden="true"><path d="M4 5H44" stroke-dasharray="${a}"/></svg></button>`).join('')}</div>` : '')
+          + (f === 'line' && info.axes ? `<div><button data-f="line" data-g="1" title="Squares behind the axes"${on(info.axes.grid)}>Grid</button></div>` : '');
       }).join('');
       if (panel.dataset.html !== html) {
-        const f = panel.contains(document.activeElement) && document.activeElement, again = f && f.dataset.tx ? `[data-tx="${f.dataset.tx}"]${f.dataset.tx === 'b' ? '' : `[data-v="${f.dataset.v}"]`}` : f && ['k', 'w', 'l'].filter(x => f.dataset[x] != null).map(x => `[data-f="${f.dataset.f}"][data-${x}="${f.dataset[x]}"]`)[0];
+        const f = panel.contains(document.activeElement) && document.activeElement, again = f && f.dataset.tx ? `[data-tx="${f.dataset.tx}"]${f.dataset.tx === 'b' ? '' : `[data-v="${f.dataset.v}"]`}` : f && ['k', 'w', 'l', 'g'].filter(x => f.dataset[x] != null).map(x => `[data-f="${f.dataset.f}"][data-${x}="${f.dataset[x]}"]`)[0];
         panel.innerHTML = panel.dataset.html = html;
         if (again && panel.querySelector(again)) panel.querySelector(again).focus({ preventScroll: true });
       }
@@ -2945,13 +2948,16 @@
       + `<span>${o.kinds ? 'Color' : o.name + ' color'}</span><div>${o.colors.map(([c, n]) => `<button data-k="${c}" aria-label="${n}" title="${n}" style="--c:var(${c})"><i></i></button>`).join('')}</div>`
       + (o.widths ? `<span>Thickness</span><div>${o.widths.map(([w, n]) => `<button data-w="${w}" aria-label="${n}" title="${n}"><i style="height:${k === 'hl' ? Math.round(w * 0.55) : w}px"></i></button>`).join('')}</div>` : '')
       + (o.dashes ? `<span>Line</span><div>${o.dashes.map(([d, n, a]) => `<button data-l="${d}" aria-label="${n}" title="${n}"><svg viewBox="0 0 48 10" aria-hidden="true"><path d="M4 5H44" stroke-dasharray="${a}"/></svg></button>`).join('')}</div>` : '')
-      + (o.widths && k !== 'laser' ? `<button data-r="1" title="A ruler to draw straight lines along (Shift+R)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8H22V16.500H2zM6 8V11M10 8V12.500M14 8V11M18 8V12.500"/></svg>Ruler</button>` : '')
+      + (o.widths && k !== 'laser' ? `<div><button data-r="1" title="A ruler to draw straight lines along (Shift+R)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8H22V16.500H2zM6 8V11M10 8V12.500M14 8V11M18 8V12.500"/></svg>Ruler</button>`
+        + (o.kinds ? '<button data-g="1" title="Squares behind the axes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3H21V21H3zM9 3V21M15 3V21M3 9H21M3 15H21"/></svg>Grid</button>'
+          : `<button data-ax="1" title="Coordinate axes, with or without a grid (Shift+G)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${INKS.shape.kinds.find(x => x[0] === 'axes')[2]}"/></svg>Axes</button>`) + '</div>' : '')
       + (o.note ? `<span>${o.note}</span>` : '');
     pstyle.querySelectorAll('button').forEach(b => (b.onclick = e => {
       e.stopPropagation();
       use();
       if (b.dataset.r) { ruler(); return; }
-      Ink.setStyle(k, b.dataset.tx ? textPatch(b) : b.dataset.n ? { kind: 'poly', sides: +b.dataset.n } : b.dataset.s ? { kind: b.dataset.s } : b.dataset.k ? { color: b.dataset.k } : b.dataset.w ? { width: +b.dataset.w } : b.dataset.e ? { mode: b.dataset.e } : { dash: b.dataset.l }); markStyle();
+      if (b.dataset.ax) { drawAxes(); return; }
+      Ink.setStyle(k, b.dataset.g ? { grid: Ink.style(k).grid ? 0 : 1 } : b.dataset.tx ? textPatch(b) : b.dataset.n ? { kind: 'poly', sides: +b.dataset.n } : b.dataset.s ? { kind: b.dataset.s } : b.dataset.k ? { color: b.dataset.k } : b.dataset.w ? { width: +b.dataset.w } : b.dataset.e ? { mode: b.dataset.e } : { dash: b.dataset.l }); markStyle();
     }));
     markStyle(); syncPill();
     const pr = pill.getBoundingClientRect(), r = styleBtn(k).getBoundingClientRect(), s = pstyle.style;
@@ -2974,7 +2980,8 @@
     }
     const pg = pstyle.querySelector('[data-s="poly"] path'); if (pg) pg.setAttribute('d', polyPath(v.sides));
     if (v.color) pstyle.style.setProperty('--c', `var(${v.color})`);
-    pstyle.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.r ? rulerOn() : b.dataset.n ? v.kind === 'poly' && +b.dataset.n === v.sides : b.dataset.s ? b.dataset.s === v.kind : b.dataset.k ? b.dataset.k === v.color : b.dataset.w ? +b.dataset.w === v.width : b.dataset.e ? b.dataset.e === v.mode : b.dataset.l === (v.dash || ''))));
+    const gb = pstyle.querySelector('[data-g]'); if (gb) gb.hidden = !/^axes/.test(v.kind);   // a grid belongs to axes
+    pstyle.querySelectorAll('button:not([data-ax])').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.r ? rulerOn() : b.dataset.g ? !!v.grid : b.dataset.n ? v.kind === 'poly' && +b.dataset.n === v.sides : b.dataset.s ? b.dataset.s === v.kind : b.dataset.k ? b.dataset.k === v.color : b.dataset.w ? +b.dataset.w === v.width : b.dataset.e ? b.dataset.e === v.mode : b.dataset.l === (v.dash || ''))));
   }
   function secIds() { return units.concat(...Object.values(away).map(a => (a ? a.nodes : []))).map(u => u.dataset.id); }   // the open section, with the parts that are hidden now
   function syncPill() {
@@ -3118,6 +3125,14 @@
     Ruler.show(true, { onChange: on => Ink.configure({ rule: on ? Ruler : null }) });
     if (first) toast('Start a line at an edge of the ruler and it runs straight along it. Drag the ruler to move it, or its round handle to turn it.', 6000);
   }
+  // Coordinate axes (instructor, Dec 2026): two of the shapes, reached from beside the ruler too. Again while they are in use: put away.
+  function drawAxes() {
+    const on = /^axes/.test(Ink.style('shape').kind);
+    pmenu.hidden = true;
+    if (on && Ink.tool === 'shape') { openStyle(null); Ink.setTool(null); return; }
+    if (!on) Ink.setStyle('shape', { kind: 'axes' });
+    openStyle(null); openStyle('shape');
+  }
   // Copy part of the page as a picture (js/snip.js, with the picture maker of js/slide-pdf.js; both loaded on first use)
   async function snip() {
     openStyle(null); pmenu.hidden = true;
@@ -3221,7 +3236,7 @@
   const tool = n => { const b = document.querySelector(`#toolsMenu [data-tool="${n}"]`); if (b) b.click(); };
   const mact = { spk: strip, blank: () => tool('blank'), white: () => tool('white'), spot: () => tool('spot'), timer: () => tool('t2'),
     anytime: () => { document.querySelector('.lecbar').classList.add('peek'); $('sTools').click(); $('tMin').select(); },
-    print: () => { if (slides) document.querySelector('.lecbar').classList.add('peek'); $('psBtn').click(); }, top: () => hopTo(null), shape: () => openStyle('shape'), text: () => openStyle('text'), laserst: () => openStyle('laser'), ruler: () => ruler(),
+    print: () => { if (slides) document.querySelector('.lecbar').classList.add('peek'); $('psBtn').click(); }, top: () => hopTo(null), shape: () => openStyle('shape'), text: () => openStyle('text'), laserst: () => openStyle('laser'), ruler: () => ruler(), axes: () => drawAxes(),
     finger: () => { Ink.setFinger(!Ink.finger); toast(Ink.finger ? 'A finger draws too' : 'Fingers no longer draw, so a resting hand leaves no marks', 3000); }, snip: () => snip(), paste: () => pasteAny(), share: () => shareLink(), cite: () => copyCite(sec, 'text'), tour: () => Tour.start() };
   // One-letter shortcuts can be switched off in this browser, for readers who dictate or press keys by accident
   const KEYSKEY = 'entc689-keys';
@@ -3327,6 +3342,7 @@
     }
     if (styleKey(k)) { e.preventDefault(); return; }
     if ((k === 'a' || k === 'A') && e.shiftKey) { e.preventDefault(); pact.text(); syncPill(); return; }
+    if ((k === 'g' || k === 'G') && e.shiftKey) { e.preventDefault(); drawAxes(); syncPill(); return; }
     if (k === 'Enter' && (Ink.tool === 'text' || (picked && picked.words)) && !(tgt && tgt.closest && tgt.closest('button, a, [role="button"]'))) { e.preventDefault(); openStyle(null); Ink.typeHere(); return; }   // text without a mouse
     if (slides) {
       if (k === 'm' || k === 'M') return openOutline();
