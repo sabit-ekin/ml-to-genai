@@ -58,7 +58,7 @@ Recorded from the live site. Click a clip to open that slide and try it yourself
 
 <table>
   <tr>
-    <td width="50%"><a href="https://sabit-ekin.github.io/ml-to-genai/#lecture-5-1-slides/c05-s01-sim"><img src=".github/readme/demo-kmeans.gif" alt="k-means alternating between assigning points and moving centroids until it converges" width="100%"></a><br><sub><b>5.1 · k-means step by step.</b> Assign points, move centroids, repeat until nothing changes.</sub></td>
+    <td width="50%"><a href="https://sabit-ekin.github.io/ml-to-genai/#lecture-5-1-slides/c05-s01-predict"><img src=".github/readme/demo-kmeans.gif" alt="k-means alternating between assigning points and moving centroids until it converges" width="100%"></a><br><sub><b>5.1 · k-means step by step.</b> Assign points, move centroids, repeat until nothing changes. Make your prediction first; the next slide then unlocks.</sub></td>
     <td width="50%"><a href="https://sabit-ekin.github.io/ml-to-genai/#lecture-4-2-slides/l4-lab"><img src=".github/readme/demo-gradient-descent.gif" alt="Gradient descent with momentum walking down a loss surface while the fitted line settles" width="100%"></a><br><sub><b>4.2 · Gradient descent with momentum.</b> The path down the loss surface and the fitted line, step by step.</sub></td>
   </tr>
 </table>
@@ -149,7 +149,7 @@ Then open <http://localhost:8765/>. Opening `site/index.html` by double-clicking
 | [`site/js/`](site/js) | The app, simulations, playgrounds and the Python runner |
 | [`tools/`](tools) | Checks (`check_lecture.py` runs every cell and exercise) and generators |
 
-The **Authoring guide** page in the site, and [`CLAUDE.md`](CLAUDE.md), explain how sections are written. Spotted a mistake? Use **Ask or comment** on that page, or open an [issue](https://github.com/sabit-ekin/ml-to-genai/issues).
+The [Authoring guide](https://sabit-ekin.github.io/ml-to-genai/#guide) on the site, and [`CLAUDE.md`](CLAUDE.md), explain how sections are written. Spotted a mistake? Use **Ask or comment** on that page, or open an [issue](https://github.com/sabit-ekin/ml-to-genai/issues).
 
 ## License and citation
 
