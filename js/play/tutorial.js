@@ -237,6 +237,7 @@
       closeBar(); const l = L[i]; bar = document.createElement('div'); bar.className = 'tu-bar'; bar.dataset.tu = ''; bar.tabIndex = -1; bar.setAttribute('aria-label', 'Tutorial guide'); bar._m = seen && T.lab ? labOf(seen) : ''; bar.style.setProperty('--c', `var(--p-${l.color})`); bar.setAttribute('role', 'region');
       bar.innerHTML = `<p><b>${i + 1} of ${L.length} · ${l.short}.</b> ${watch}</p><div class="bs"><button type="button" class="btn" data-b="prev"${i ? '' : ' disabled'} aria-label="Previous lesson">‹</button><button type="button" class="btn" data-b="read">Read lesson</button><button type="button" class="btn primary" data-b="next"${i < L.length - 1 ? '' : ' disabled'}>Next ›</button><button type="button" class="btn" data-b="x" aria-label="Close the guide">✕&#xFE0E;</button></div>`;
       document.body.appendChild(bar); bar.focus({ preventScroll: true });
+      document.documentElement.style.setProperty('--tubar', bar.offsetHeight + 'px');   // the drawing toolbar stands above it (.spill in index.html)
       bar.onclick = e => {
         const b = e.target.closest('[data-b]'); if (!b) return; const k = b.dataset.b;
         if (k === 'x') { closeBar(); ctl.cancel(); ctl.focusLab(); }

@@ -340,7 +340,24 @@
     // no further than the page itself, which must not get longer
     if (y0 < 0) L.t = Math.max(0, Math.min(Math.ceil(-y0 * L.w) + slack, Math.floor(u.top + scrollY)));
     if (y1 * L.w > L.h) L.b = Math.max(0, Math.min(Math.ceil(y1 * L.w - L.h) + slack, Math.floor(root.scrollHeight - u.bottom - scrollY)));
+    // A page outside the sections is one unit and may be very long (the Glossary), more than a canvas can hold: there the layer
+    // is only the part around the window, and moves along with it (follow). Its l, t, r, b are then below 0.
+    L.band = null;
+    if (L.unit.classList.contains('inkpage') && L.t + L.h + L.b > 2 * innerHeight + 400) {
+      const from = Math.max(-L.t, Math.floor(-u.top - 0.6 * innerHeight)), to = Math.min(L.h + L.b, Math.ceil(-u.top + 1.6 * innerHeight));
+      if (to > from) { L.band = [from > -L.t ? from : -Infinity, to < L.h + L.b ? to : Infinity]; L.t = -from; L.b = to - L.h; }
+    }
   }
+  let following = 0;
+  function follow() {
+    following = 0;
+    state.layers.forEach(L => {
+      if (!L.band || !L.unit.isConnected || !L.unit.offsetWidth) return;
+      const top = -L.unit.getBoundingClientRect().top, room = 0.15 * innerHeight;
+      if (top - room < L.band[0] || top + innerHeight + room > L.band[1]) redraw(L);
+    });
+  }
+  window.addEventListener('scroll', () => { if (!following) following = requestAnimationFrame(follow); }, { passive: true });
   function sizeLayer(L) {
     const w = L.unit.offsetWidth, list = seen(L.unit), cv = L.canvas, root = document.documentElement.classList;
     let h = L.unit.offsetHeight;
@@ -1845,7 +1862,9 @@
   const dressShape = v => restyle(sel.s.tool === 'hl' ? 'hl' : 'line', v);
   // Undo and redo take the last change made in what is open now (this section, its notes or its slides); changes made elsewhere
   // wait in the list until that is open again.
-  const openUnits = () => new Map(state.layers.filter(L => L.unit.isConnected).map(L => [keyOf(L.unit), L.unit]));
+  // The section that was open stays in the page while another page shows, and the other way round: `scope` (app.js) says which units count now.
+  const inScope = L => L.unit.isConnected && (!state.scope || state.scope(L.unit));
+  const openUnits = () => new Map(state.layers.filter(inScope).map(L => [keyOf(L.unit), L.unit]));
   const keysOf = a => (a.type === 'clear' ? a.items.map(i => i[0]) : [a.key]);
   function lastHere(list) { const here = openUnits(); let i = list.length - 1; while (i >= 0 && !list[i].both && !keysOf(list[i]).some(k => here.has(k))) i--; return i; }   // both: deleted in the notes and the slides at once, taken back from anywhere
   function stepHere(from, to) {
@@ -1861,7 +1880,7 @@
 
   // Clear the given units (current slide) or every unit in the current mode.
   function clear(units) {
-    const targets = units || state.layers.filter(L => L.unit.isConnected).map(L => L.unit);
+    const targets = units || state.layers.filter(inScope).map(L => L.unit);
     const items = targets.map(u => [keyOf(u), strokes(u).slice()]).filter(([, v]) => v.length);
     if (!items.length) return;
     items.forEach(([k]) => (state.store[k] = []));
@@ -1871,7 +1890,7 @@
   }
 
   function count(units) {
-    return (units || state.layers.map(L => L.unit)).reduce((n, u) => n + strokes(u).length, 0);
+    return (units || state.layers.filter(L => !state.scope || state.scope(L.unit)).map(L => L.unit)).reduce((n, u) => n + strokes(u).length, 0);
   }
 
   // The marks of the notes and the slides together (instructor, Dec 2026), from the store: also of units that are not on the
@@ -1896,7 +1915,7 @@
     // Attach layers to newly loaded units, dropping layers whose units left the page (not those set aside while Python is hidden).
     attach(units) {
       state.layers = state.layers.filter(L => L.unit.isConnected || L.unit._away);
-      units.forEach(attach);
+      units.forEach(u => { if (!u.classList.contains('inkpage') || !state.layers.some(L => L.unit === u)) attach(u); });   // a page keeps its layer when it is opened again
       // their pictures, also those of the other view: printing changes to it and does not wait
       PICS.load([].concat(...units.map(u => ['notes:', 'slides:'].map(m => state.store[m + u.dataset.id] || [])).flat()).filter(s => s.img).map(s => s.img));
     },

@@ -17,6 +17,8 @@
     return `<button type="button" class="ds-sw" data-set="${set}" data-id="${id}"><span class="ds-dot" style="${vars(l, d)}">${TICK}</span>${c.name}</button>`;
   }).join('') + '</div>';
 
+  const toolsOn = () => { try { return localStorage.getItem('entc689-tools') !== '0'; } catch (e) { return true; } };   // the switch itself works in app.js (setTools)
+
   function render(box) {
     if (!box.dataset.ready) {
       box.dataset.ready = '1';
@@ -29,7 +31,8 @@
         <h3 id="ds-page">Page background</h3>${swatches('page', { list: D.PAGE, color: c => [c.l[0], c.d[0]] })}
         <h3 id="ds-card">Slides and cards</h3>${swatches('card', { list: D.CARD, color: c => [c.l, c.d] })}
         <h2>Toolbar</h2>
-        <p class="ds-lead">The bar with the pen and the other tools in the notes and slides.</p>
+        <p class="ds-lead">The bar with the pen and the other tools, on every page.</p>
+        <div class="show-row ds-tools"><span id="dsTbL">Show toolbar</span><button type="button" class="pswitch" data-tools role="switch" aria-checked="${toolsOn()}" aria-labelledby="dsTbL"><i aria-hidden="true"></i></button></div>
         <div class="ds-opts ds-lines" role="radiogroup" aria-labelledby="dsBarLbl"><span id="dsBarLbl">Look</span><span class="ds-seg">${[['', 'Tinted'], ['fill', 'Filled'], ['glass', 'Glass']].map(([v, t]) => `<label><input type="radio" name="dsBar" value="${v}">${t}</label>`).join('')}</span></div>
         <h3 id="ds-tool">Toolbar color</h3>${swatches('tool', { list: Object.assign({ auto: { name: 'As headings' } }, D.INK), color: c => (c.l ? [c.l[0], c.d[1]] : ['var(--maroon)', 'var(--maroon-ink)']) })}
         <h2 id="ds-paper">Paper</h2>

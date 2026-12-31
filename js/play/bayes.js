@@ -431,7 +431,7 @@
       if (RS && RS.data) { data = RS.data.slice(); hand = RS.hand; own = RS.own; }   // back from another topic: the observations made before
       else for (let i = 0; i < Math.min(MAXN, num(Q.n, 0)); i++) data.push(draw1());   // a scenario starts with this many from the stream
       rebuildHist(); metrics();
-      main.el.addEventListener('keydown', e => { if (s.model !== 'coin') return; if (e.key === 'h' || e.key === 'H') byHand(1); if (e.key === 't' || e.key === 'T') byHand(0); });
+      main.el.addEventListener('keydown', e => { if (s.model !== 'coin') return; if (e.metaKey || e.ctrlKey || !/^[ht]$/i.test(e.key)) return; e.preventDefault(); byHand(/h/i.test(e.key) ? 1 : 0); });   // preventDefault: H is the highlighter elsewhere
       function postTex(q) { return s.model === 'coin' ? `\\mathrm{Beta}(a+h,\\ b+t)=\\mathrm{Beta}(${T.n(s.a, 1)}+${q.heads},\\ ${T.n(s.b, 1)}+${q.tails})=\\mathrm{Beta}(${T.n(q.a, 1)},\\ ${T.n(q.b, 1)})` : `\\frac{1}{\\tau_n^2}=\\frac{1}{\\tau_0^2}+\\frac{n}{\\sigma^2}=${T.n(1 / s.tau0 ** 2, 3)}+\\frac{${q.n}}{${T.n(s.sig ** 2, 3)}}=${T.n(q.prec, 3)},\\quad \\mu_n=\\tau_n^2\\Big(\\frac{\\mu_0}{\\tau_0^2}+\\frac{\\sum x_i}{\\sigma^2}\\Big)=${T.n(q.mu, 3)}`; }
       function rowsOf(q) {
         const lv = Math.round(s.level * 100) + '% interval';
