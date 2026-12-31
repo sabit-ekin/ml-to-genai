@@ -275,6 +275,14 @@
     return best && best.h;
   }
   const handleAt = (L, x, y, r) => { const s = selOn(L); return s ? nearest(handlesOf(L, s), x, y, r) : null; };
+  // A picked shape moves when it is dragged from anywhere, not only by its round handle (instructor, Dec 2026): on its outline, or inside
+  // the dashed box. A shape the pen has just made (`fresh`) waits until it is tapped: before that the pen may be about to write in it.
+  function grabs(L, x, y, r) {
+    const s = selOn(L);
+    if (!s || (sel.fresh && state.tool !== 'shape')) return false;
+    return onOutline(L, s, x, y, r) || (!s.sh.a && inPoly(handlesOf(L, s).slice(0, 4).map(h => [h.x, h.y]), x * L.w, y * L.w));
+  }
+  const onOutline = (L, s, x, y, r) => s.pts.some((p, k) => k && segDist(x, y, s.pts[k - 1], p) < r / L.w + s.w / 2);
   // The arrow going round on the 'turn' handle, in a 24 x 24 box, at the size that fits the handle.
   const TURN = 'M21 12a9 9 0 1 1-9-9c2.520 0 4.930 1 6.740 2.740L21 8M21 3v5h-5', TURN_K = 0.54;
   function drawHandles(L, s) {
@@ -1422,6 +1430,11 @@
       }
       if (state.tool === 'select') { active.cur = pickDown(e, near); return; }
       if (state.tool === 'text') { active.cur = textDown(e, near); return; }
+      if (grabs(L, x, y, near)) {
+        const s = selOn(L);
+        active.cur = { edit: true, grab: true, id: 'move', s, before: { pts: s.pts, sh: s.sh, an: s.an, dy: s.dy, hid: s.hid }, from: [x, y], off: [0, 0] };
+        return;
+      }
       if (group) setGroup(null);
       const { color, width, dash } = state.style[state.tool], shape = state.tool === 'shape';
       active.cur = { tool: shape ? 'pen' : state.tool, color, w: width * state.zoom / L.w, pts: [] };   // a dragged-out shape is kept as a pen's clean shape
@@ -1454,7 +1467,7 @@
       if (!mine(e)) {
         if (!active && selOn(L) && e.pointerType === 'mouse') {
           const [x, y] = pt(e);
-          canvas.style.cursor = cursorAt(L, handleAt(L, x * L.w, y * L.w, 11)) || (state.tool === 'select' && inGroup([e.clientX, e.clientY]) ? 'move' : '');
+          canvas.style.cursor = cursorAt(L, handleAt(L, x * L.w, y * L.w, 11)) || ((state.tool === 'select' ? inGroup([e.clientX, e.clientY]) : /^(pen|pencil|hl|shape)$/.test(state.tool) && grabs(L, x, y, 11)) ? 'move' : '');
         } else if (!active && (state.tool === 'select' || state.tool === 'text') && e.pointerType === 'mouse') {
           const p = [e.clientX, e.clientY], h = gripAt(p, 11);
           canvas.style.cursor = h ? (h.id === 'turn' ? 'grab' : h.id === 'wide' ? 'ew-resize' : h.id % 2 ? 'nesw-resize' : 'nwse-resize') : inGroup(p) ? 'move' : '';
@@ -1544,7 +1557,7 @@
     }
     function editTo(cur, q) {
       const { sh } = cur.before;
-      if (!cur.on && Math.hypot(q[0] - cur.from[0], q[1] - cur.from[1]) * L.w < 2) return;
+      if (!cur.on && Math.hypot(q[0] - cur.from[0], q[1] - cur.from[1]) * L.w < (cur.grab ? 4 : 2)) return;
       cur.on = true; loosen(cur.s);
       setShape(cur.s, cur.id === 'move' ? SH.shift(sh, q[0] - cur.from[0], q[1] - cur.from[1])
         : cur.id === 'turn' ? SH.turn(sh, SH.angle(SH.center(sh), cur.from, q)) : SH.drag(sh, cur.id, [q[0] - cur.off[0], q[1] - cur.off[1]], 10 / L.w));
@@ -1636,6 +1649,7 @@
       if (e.type === 'pointerup' && flips(L, was, e)) return;
       if (cur.edit) {
         if (cur.on) { record({ type: 'edit', key: keyOf(unit), stroke: cur.s, before: cur.before }); save(); state.onChange(); }
+        else if (cur.grab && e.type === 'pointerup' && !onOutline(L, cur.s, was.at[0], was.at[1], 11)) setGroup(null);   // a tap inside lets go of it: now something can be drawn there
         redraw(L);
         return;
       }
@@ -1660,7 +1674,7 @@
         strokes(unit).push(cur);
         save();   // ties it to its block, and what was drawn by hand with it
         record({ type: 'add', key: keyOf(unit), stroke: cur }, { type: 'edit', key: keyOf(unit), stroke: cur, before: { pts: raw, sh: null, an: cur.an }, joined });
-        pickShape(L, cur); state.onChange(); redraw(L);
+        pickShape(L, cur); if (sel) sel.fresh = true; state.onChange(); redraw(L);
         return;
       }
       // a quick tap on the outline of a shape brings its handles back
@@ -1911,7 +1925,7 @@
       else if (t === 'text' && state.tool === 'text' && words()) restyle('text', v);
       if (t === 'laser') laser.look = null;
       if (t === 'er') eraserPointer();
-      if (t === 'shape' && state.tool === 'shape' && sel && !v.kind) dressShape(v);
+      if (t === 'shape' && state.tool === 'shape' && sel) { if (v.kind) setGroup(null); else dressShape(v); }   // another shape: the next drag draws it, also from inside the one before
       saveStyle();
       state.onChange();
     },

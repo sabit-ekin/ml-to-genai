@@ -47,6 +47,7 @@ for (const [id, c] of Object.entries(D.INK)) for (const k of ['l', 'd']) {
     const card = rgb(cc[k]), bg = over(t, L ? .11 : .38, card), edge = over(ti, .72, card), glass = over(card, .62, L ? [0, 0, 0] : W);
     need(`toolbar tinted: icons | ${id} ${cid} ${k}`, fg, bg, 7); need(`toolbar tinted: icon under the mouse | ${id} ${cid} ${k}`, fg, over(ti, L ? .15 : .22, bg), 4.5);
     need(`toolbar tinted: the button in use stands out | ${id} ${cid} ${k}`, onBg, bg, 3); need(`toolbar glass: icons over the darkest or lightest thing | ${cid} ${k}`, fg, glass, 3);
+    need(`toolbar glass: the button in use stands out | ${id} ${cid} ${k}`, onBg, card, 3);
     need(`toolbar: edge on a slide | ${id} ${cid} ${k}`, edge, card, 3);
     for (const [pid, p] of Object.entries(D.PAGE)) need(`toolbar: edge on the page | ${id} ${cid} ${pid} ${k}`, edge, rgb(p[k][0]), 3);
   }
@@ -58,6 +59,7 @@ for (const [name, t] of D.READY) if (D.text(D.parse(t)).split(' ').sort().join('
 for (const t of ['paper-none', 'banner-navy', 'paper-grid', 'paper-grid faint', 'paper-grid strong noslides', 'paper-grid nonotes', 'paper-dots faint nonotes noslides nolabs', D.HOME]) if (D.text(D.parse(t)) !== t) { bad++; console.log('FAIL saved lines do not come back:', t); }
 for (const t of ['', 'paper-eng', 'paper-grid slides', ...D.READY.map(r => r[1])]) for (const at of ['notes', 'slides', 'labs']) if (!D.parse(t)[at]) { bad++; console.log(`FAIL the lines must be in the ${at} unless turned off:`, t); }
 for (const t of ['', null, D.HOME]) if (D.text(D.parse(t)) !== D.HOME) { bad++; console.log('FAIL nothing saved must give the standard design'); }
+if (D.parse('').bar !== 'glass' || D.READY[0][1] !== D.HOME || D.text(Object.assign(D.parse(''), { bar: '' })) !== 'page-white' || D.parse('page-white').bar !== '') { bad++; console.log('FAIL the standard design has the glass toolbar, and a tinted one that was picked stays'); }
 if (D.css(D.parse('paper-none')) !== '' || D.text(D.parse('page-<b> paper-x constructor-name __proto__-a')) !== 'paper-none') { bad++; console.log('FAIL the plain look must add no rules'); }
 Object.entries(low).sort((a, b) => a[1] - b[1]).slice(0, 14).forEach(([g, r]) => console.log(r.toFixed(2).padStart(6), ' lowest:', g));
 console.log(bad ? `${bad} of ${n} checks failed` : `All ${n} checks passed`);
