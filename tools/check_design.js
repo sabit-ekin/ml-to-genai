@@ -38,6 +38,21 @@ for (const k of ['l', 'd']) {
     }
   }
 }
+// the toolbar of the notes and slides (.spill in site/index.html): its icons, the button in use, and its edge against the page. The shares of color-mix() there are repeated here.
+for (const [id, c] of Object.entries(D.INK)) for (const k of ['l', 'd']) {
+  const L = k === 'l', t = rgb(c[k][0]), ti = rgb(L ? c.l[0] : c.d[1]), fg = rgb(L ? '#1c191a' : '#f4f1f1'), onFg = L ? W : rgb('#1c191a'), onBg = L ? t : ti;
+  need(`toolbar filled: icons | ${id} ${k}`, W, t, 4.5); need(`toolbar filled: icon under the mouse | ${id} ${k}`, W, over(W, .2, t), 3);
+  need(`toolbar: icon of the button in use | ${id} ${k}`, onFg, onBg, 4.5);
+  for (const [cid, cc] of Object.entries(D.CARD)) {
+    const card = rgb(cc[k]), bg = over(t, L ? .11 : .38, card), edge = over(ti, .72, card), glass = over(card, .62, L ? [0, 0, 0] : W);
+    need(`toolbar tinted: icons | ${id} ${cid} ${k}`, fg, bg, 7); need(`toolbar tinted: icon under the mouse | ${id} ${cid} ${k}`, fg, over(ti, L ? .15 : .22, bg), 4.5);
+    need(`toolbar tinted: the button in use stands out | ${id} ${cid} ${k}`, onBg, bg, 3); need(`toolbar glass: icons over the darkest or lightest thing | ${cid} ${k}`, fg, glass, 3);
+    need(`toolbar: edge on a slide | ${id} ${cid} ${k}`, edge, card, 3);
+    for (const [pid, p] of Object.entries(D.PAGE)) need(`toolbar: edge on the page | ${id} ${cid} ${pid} ${k}`, edge, rgb(p[k][0]), 3);
+  }
+}
+for (const t of ['tool-navy', 'toolfill', 'page-white tool-teal toolglass', 'page-white paper-grid tool-black strong nolabs toolfill']) if (D.text(D.parse(t)) !== t) { bad++; console.log('FAIL the toolbar does not come back:', t, '->', D.text(D.parse(t))); }
+if (!/--tool:#122d62;--tool-ink:#122d62/.test(D.css(D.parse('tool-navy'))) || /--tool/.test(D.css(D.parse('accent-navy toolfill')))) { bad++; console.log('FAIL the toolbar color must be set only when it was picked'); }
 // what is saved comes back the same, and nonsense gives the standard look
 for (const [name, t] of D.READY) if (D.text(D.parse(t)).split(' ').sort().join(' ') !== t.replace('page-cream ', '').split(' ').sort().join(' ')) { bad++; console.log('FAIL ready-made design is not in the lists:', name); }
 for (const t of ['paper-none', 'banner-navy', 'paper-grid', 'paper-grid faint', 'paper-grid strong noslides', 'paper-grid nonotes', 'paper-dots faint nonotes noslides nolabs', D.HOME]) if (D.text(D.parse(t)) !== t) { bad++; console.log('FAIL saved lines do not come back:', t); }

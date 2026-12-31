@@ -200,10 +200,27 @@ for (const kind of ['rect', 'ellipse', 'triangle', 'right', 'diamond', 'star', '
   check(near(b[0], want[0]) && near(b[1], want[1]) && near(b[2], want[0] + w) && near(b[3], want[1] + h), `${kind} dragged ${sx},${sy}`);
   const c = S.handles(s, 26), d = boxOf(S.drag(s, 2, [c[2].x + 40, c[2].y + 9], 8)); check(d.every(Number.isFinite) && near(d[2], b[2] + 40), `${kind} resized`);
 }
+for (let n = 3; n <= 10; n++) for (const [sx, sy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {   // a polygon: n equal sides, on the side of the drag, standing on a side
+  const s = S.make('poly', [200, 200], [200 + sx * 120, 200 + sy * 70], { least: 8, sides: n }), side = s.p.map((p, i) => Math.hypot(p[0] - s.p[(i + 1) % n][0], p[1] - s.p[(i + 1) % n][1])), b = boxOf(s), low = s.p.filter(p => near(p[1], b[3]));
+  check(s.p.length === n && side.every(d => Math.abs(d - side[0]) < 1e-6) && low.length === 2 && near(sx < 0 ? b[2] : b[0], 200) && near(sy < 0 ? b[3] : b[1], 200), `polygon with ${n} sides dragged ${sx},${sy}`);
+  const c = S.handles(s, 26), d = boxOf(S.drag(s, 2, [c[2].x + 40, c[2].y + 9], 8)); check(d.every(Number.isFinite) && d[2] > b[2] + 20, `polygon with ${n} sides resized`);
+}
+check(S.make('poly', [0, 0], [50, 50], { sides: 99 }).p.length === 10 && S.make('poly', [0, 0], [50, 50]).p.length === 6, 'polygon: 10 sides at most, 6 when nothing is said');
 check(boxOf(S.make('rect', [5, 5], [5, 60], { least: 8 })).every(Number.isFinite) && S.make('rect', [0, 0], [100, 96]).r[0] === S.make('rect', [0, 0], [100, 96]).r[1], 'a flat drag, and a nearly square one');
 q = S.make('line', [0, 0], [100, 80], { even: true }); check(close(q.b[0], q.b[1]) && q.b[0] > 80, 'Shift: a line at 45 degrees');
 q = S.make('arrow', [0, 0], [100, 40], { h: 16 }); check(q.k === 'arrow' && q.b[1] === 40 && S.path(q).length === 5, 'arrow');
 q = S.make('curve', [0, 0], [100, 0], { h: 16 }); check(near(boxOf(q)[1], -25) && S.handles(q, 26).some(h => h.id === 'bend'), 'curved arrow');
+// A head at both ends, straight and curved: the two heads mirror each other, and bending or straightening keeps both.
+q = S.make('arrow2', [0, 0], [100, 0], { h: 16 }); o = S.path(q); check(q.both && o.length === 8 && o[1][0] === 0 && o[3][0] === 0 && close(o[0][0], 100 - o[5][0]) && o[0][0] > 10 && o[6][0] === 100, 'two-headed arrow');
+q = S.drag(q, 'bend', [50, -30], 8); check(q.k === 'arc' && q.both && S.drag(q, 'bend', [50, 1], 8).both, 'two-headed arrow bent and straightened');
+q = S.make('curve2', [0, 0], [100, 0], { h: 16 }); o = S.path(q); check(q.k === 'arc' && o.length === 55 && [0, 2].every(i => close(o[i][0], 100 - o[o.length - 1 - i][0]) && close(o[i][1], o[o.length - 1 - i][1])), 'curved arrow with two heads');
+// Block arrows fill the box of the drag and point its way.
+for (const kind of ['block', 'block2']) for (const [dx, dy] of [[120, 70], [-120, 70], [120, -70], [-120, -70], [60, 110], [-60, -110], [60, -110]]) {
+  const s = S.make(kind, [200, 200], [200 + dx, 200 + dy], { least: 8 }), b = boxOf(s), up = Math.abs(dy) > Math.abs(dx), i = up ? 1 : 0;
+  check(s.p.length === (kind === 'block' ? 7 : 10) && near(b[0], Math.min(200, 200 + dx)) && near(b[1], Math.min(200, 200 + dy)) && near(b[2], Math.max(200, 200 + dx)) && near(b[3], Math.max(200, 200 + dy)), `${kind} dragged ${dx},${dy}`);
+  const at = v => s.p.filter(p => near(p[i], v)).length; check(at(200 + [dx, dy][i]) === 1 && at(200) === (kind === 'block' ? 2 : 1), `${kind} points the way of the drag ${dx},${dy}`);
+  const c = S.handles(s, 26), d = boxOf(S.drag(s, 2, [c[2].x + 40, c[2].y + 9], 8)); check(d.every(Number.isFinite) && d[2] > b[2] + 20, `${kind} resized`);
+}
 const t0 = Date.now(); const sq = hand(cases.square[0](), 3); for (let i = 0; i < 50; i++) S.recognize(sq); const ms = (Date.now() - t0) / 50;
 console.log(`one recognition: ${ms.toFixed(1)} ms`); check(ms < 25, 'speed');
 console.log(bad ? `${bad} problem(s)` : 'All shape checks passed.');
