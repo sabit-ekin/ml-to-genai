@@ -565,7 +565,7 @@
       thumb: TH.neural() },
     // home: opens from the home page and is not in the gallery (instructor, Dec 31, 2026: it is 3D, the Playgrounds are 2D); the links from notes and labs stay
     { slug: 'world', ready: true, home: true, title: 'World of neurons', scripts: ['js/play/vaegan-digits.js', 'js/play/world-gl.js', 'js/play/world-scene.js'],
-      tagline: 'Fly through a real neural network in 3D and step inside its neurons.',
+      tagline: 'Fly through a working artificial neural network in 3D and step inside its neurons.',
       blurb: 'A neural network as a world you can travel in. It reads handwritten digits, with 50 neurons and 2,080 connections, and you train it yourself. Fly between the layers, ride a signal through a connection and see the weight change it, step inside a neuron and watch it add up everything that arrives, then follow the answer out. A guided ride explains one signal from pixel to answer, a second one shows how the mistake travels back, and five missions let you hunt for neurons. Two more worlds stand beside it: a convolutional network, and a transformer to climb through stage by stage. Under More you can fool the network with a few pixels, slide through its training, put two networks side by side, and save your own tour for class.',
       methods: ['neuron', 'weights and bias', 'weighted sum', 'activation function', 'hidden layers', 'forward pass', 'softmax', 'backpropagation', 'handwritten digits', 'three-dimensional view', 'adversarial examples', 'convolution', 'attention', 'class tour'],
       notes: ['6.1', '6.2', '6.3', '6.4', '7.1', '9.1', '11.2', '11.3'],
