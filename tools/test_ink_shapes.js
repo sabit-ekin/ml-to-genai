@@ -221,6 +221,19 @@ for (const kind of ['block', 'block2']) for (const [dx, dy] of [[120, 70], [-120
   const at = v => s.p.filter(p => near(p[i], v)).length; check(at(200 + [dx, dy][i]) === 1 && at(200) === (kind === 'block' ? 2 : 1), `${kind} points the way of the drag ${dx},${dy}`);
   const c = S.handles(s, 26), d = boxOf(S.drag(s, 2, [c[2].x + 40, c[2].y + 9], 8)); check(d.every(Number.isFinite) && d[2] > b[2] + 20, `${kind} resized`);
 }
+// Coordinate axes: they fill the box of the drag, the units are equal both ways, y points up, and ticks and grid stay inside, clear of the heads.
+for (const kind of ['axes', 'axes1']) for (const [dx, dy] of [[300, 200], [-300, 200], [300, -200], [-180, -320], [90, 90]]) {
+  const s = S.make(kind, [500, 500], [500 + dx, 500 + dy], { h: 16, least: 10, grid: 1 }), A = S.axes(s), [x, y] = A.lines, box = [Math.min(500, 500 + dx), Math.min(500, 500 + dy), Math.max(500, 500 + dx), Math.max(500, 500 + dy)];
+  check(near(x[1][0], box[2]) && near(y[1][1], box[1]) && near(x[0][0], box[0]) && near(y[0][1], box[3]), `${kind} fill the drag ${dx},${dy}`);
+  const o = kind === 'axes1' ? [box[0], box[3]] : [500 + dx / 2, 500 + dy / 2]; check(near(x[0][1], o[1]) && near(y[0][0], o[0]), `${kind}: where the axes cross ${dx},${dy}`);
+  const up = A.grid.filter(l => near(l[0][0], l[1][0])).map(l => l[0][0]).sort((a, b) => a - b), flat = A.grid.filter(l => near(l[0][1], l[1][1])).map(l => l[0][1]).sort((a, b) => a - b), unit = Math.min(...up.map(v => Math.abs(v - o[0])));
+  check(near(unit, Math.min(...flat.map(v => Math.abs(v - o[1])))) && up.length + flat.length === A.grid.length && A.ticks.length === A.grid.length, `${kind}: squares ${dx},${dy}`);
+  check(Math.min(up.length, flat.length) === (kind === 'axes1' ? 8 : 10) || Math.abs(dx) === 90, `${kind}: units on the shorter axis ${dx},${dy}: ${up.length} by ${flat.length}`);
+  const head = Math.abs(A.heads[0][1][0] - A.heads[0][0][0]);   // shorter on small axes
+  check(up[up.length - 1] <= box[2] - head && flat[0] >= box[1] + head, `${kind}: the last unit is clear of the head ${dx},${dy}`);
+  const c = S.handles(s, 26), d = S.drag(s, 2, [c[2].x + 40, c[2].y + 9], 8); check(d.k === 'axes' && d.grid === 1 && near(S.axes(d).lines[0][1][0], box[2] + 40), `${kind} resized`);
+  const t = S.turn(s, Math.PI / 2), u = S.axes(t).lines[0]; check(near(u[0][0], u[1][0]) && !S.make(kind, [0, 0], [99, 80], { h: 9 }).grid && near(S.scale(s, 2).e, 32), `${kind} turned, scaled, without a grid`);
+}
 const t0 = Date.now(); const sq = hand(cases.square[0](), 3); for (let i = 0; i < 50; i++) S.recognize(sq); const ms = (Date.now() - t0) / 50;
 console.log(`one recognition: ${ms.toFixed(1)} ms`); check(ms < 25, 'speed');
 console.log(bad ? `${bad} problem(s)` : 'All shape checks passed.');

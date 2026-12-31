@@ -19,7 +19,7 @@
     // the last color and thickness of each, kept in this browser; width = CSS px at the current unit width
     // er: the eraser takes away the part of a stroke it passes over ('part') or the whole stroke ('whole'); width = its diameter
     style: { pen: { color: '--ink-maroon', width: 2.5 }, pencil: { color: '--ink-graphite', width: 2.5 }, hl: { color: '--ink-hl', width: 18 }, er: { mode: 'part', width: 24 }, laser: { color: '--laser-red', width: 5, dash: '' },
-      shape: { kind: 'arrow', sides: 6, color: '--ink-maroon', width: 2.5, dash: '' },   // the shapes tool: the shape last picked; sides: of a polygon
+      shape: { kind: 'arrow', sides: 6, grid: 0, color: '--ink-maroon', width: 2.5, dash: '' },   // the shapes tool: the shape last picked; sides: of a polygon; grid: behind axes
       // typed text: size = of the letters, 1 = the unit's own letter size, so that it grows with the slide; frame = its thickness in px, 0 = none
       text: { font: 'sans', b: 0, size: 1.06, color: '--ink-maroon', frame: 0, fcolor: '--ink-maroon' } },
     store: {},           // "mode:unitId" -> [stroke]
@@ -34,15 +34,17 @@
     share: null,         // (message): another window shows the same slides (presenter view); told of every change on a slide, see "two windows"
     zoom: 1,             // how much smaller the slide is here than in that window, so a line is as thick there as on a slide of its own
     onSelect: () => {},  // (info, point): marks were picked, moved or let go; point = where an empty spot was tapped
-    onNone: () => {}     // the select tool was dragged around nothing
+    onNone: () => {},    // the select tool was dragged around nothing
+    onKept: () => {}     // the eraser went over axes only, which it leaves (see eraseAt)
   };
-  const KINDS = ['line', 'arrow', 'arrow2', 'curve', 'curve2', 'block', 'block2', 'triangle', 'right', 'rect', 'square', 'ellipse', 'circle', 'diamond', 'star', 'poly'];   // of the shapes tool; InkShapes.make draws them
+  const KINDS = ['line', 'arrow', 'arrow2', 'curve', 'curve2', 'block', 'block2', 'triangle', 'right', 'rect', 'square', 'ellipse', 'circle', 'diamond', 'star', 'poly', 'axes', 'axes1'];   // of the shapes tool; InkShapes.make draws them
   const STYLE_KEY = 'lecture-ink-style-v1';
   try {
     const v = JSON.parse(localStorage.getItem(STYLE_KEY) || '{}') || {};
     const kind = v.shape && KINDS.includes(v.shape.kind) ? v.shape.kind : 'arrow';
     for (const t of ['pen', 'pencil', 'hl', 'shape']) if (v[t] && /^--ink-[a-z-]+$/.test(v[t].color) && v[t].width > 0 && v[t].width < 100) state.style[t] = { color: v[t].color, width: v[t].width, dash: t !== 'hl' && /^(dash|dot)$/.test(v[t].dash) ? v[t].dash : '' };
     state.style.shape.kind = kind; state.style.shape.sides = v.shape && v.shape.sides >= 3 && v.shape.sides <= 10 ? Math.round(v.shape.sides) : 6;
+    state.style.shape.grid = v.shape && v.shape.grid ? 1 : 0;
     if (v.laser) state.style.laser = { color: /^--laser-(green|blue)$/.test(v.laser.color) ? v.laser.color : '--laser-red', width: v.laser.width >= 1 && v.laser.width <= 30 ? v.laser.width : 5, dash: /^(dash|dot)$/.test(v.laser.dash) ? v.laser.dash : '' };
     const x = v.text, col = c => /^--ink-[a-z-]+$/.test(c);
     if (x && col(x.color) && col(x.fcolor) && x.size > 0.2 && x.size < 20) state.style.text = { font: Object.prototype.hasOwnProperty.call(window.InkText.FONTS, x.font) ? x.font : 'sans', b: x.b ? 1 : 0, size: x.size, color: x.color, frame: x.frame > 0 && x.frame < 40 ? x.frame : 0, fcolor: x.fcolor };
@@ -152,6 +154,7 @@
     return e;
   }
   const topIn = (unit, e) => { const u = unit.getBoundingClientRect(); return r5((e.getBoundingClientRect().top - u.top) / u.width); };
+  const isAxes = s => !!s.sh && s.sh.k === 'axes';
   const spanOf = s => s.pts.reduce((b, p) => [Math.min(b[0], p[0]), Math.min(b[1], p[1]), Math.max(b[2], p[0]), Math.max(b[3], p[1])], [Infinity, Infinity, -Infinity, -Infinity]);
   // Tie the strokes that have no anchor yet to the block under their middle. A stroke right beside the one before it, as in a
   // word, takes that one's, so that a word written over a gap is not torn apart. Strokes from before there were anchors wait
@@ -679,7 +682,12 @@
     if (!p.length) return;
     ctx.save();
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    if (s.sh || s.poly) {   // straight sides and sharp corners, one width
+    if (isAxes(s)) {   // each kind of line in one go, so that the see-through grid is no darker where its lines cross
+      const A = SH.axes(s.sh), lines = list => { ctx.beginPath(); list.forEach(l => l.forEach((v, i) => (i ? ctx.lineTo(v[0] * W, v[1] * W) : ctx.moveTo(v[0] * W, v[1] * W)))); ctx.stroke(); }, w = s.w * W * thin;
+      if (A.grid.length) { ctx.save(); ctx.globalAlpha *= 0.35; ctx.lineWidth = Math.max(0.7, Math.min(2, 0.4 * w)); lines(A.grid); ctx.restore(); }
+      ctx.lineWidth = Math.max(0.8, 0.6 * w); lines(A.ticks);
+      ctx.lineWidth = w; lines(A.heads); setDash(ctx, s, W); lines(A.lines);
+    } else if (s.sh || s.poly) {   // straight sides and sharp corners, one width
       ctx.lineWidth = s.w * W * thin;
       const line = q => { ctx.beginPath(); q.forEach((v, i) => (i ? ctx.lineTo(v[0] * W, v[1] * W) : ctx.moveTo(v[0] * W, v[1] * W))); ctx.stroke(); };
       if (s.dash && s.sh && s.sh.h) { const n = s.sh.both ? 3 : 0; line(p.slice(-3)); if (n) line(p.slice(0, 3)); setDash(ctx, s, W); line(p.slice(n, -3)); }   // the head of an arrow stays solid
@@ -845,6 +853,7 @@
       let hit = p.length === 1 && Math.hypot(x - p[0][0], y - p[0][1]) < r + halfAt(s, p[0]) - eps;
       for (let k = 1; !hit && k < p.length; k++) hit = segDist(x, y, p[k - 1], p[k]) < r + Math.max(halfAt(s, p[k - 1]), halfAt(s, p[k])) - eps;
       if (!hit) { next.push(s); return; }
+      if (mode !== 'whole' && isAxes(s)) { job.kept = true; next.push(s); return; }   // a curve on axes can be corrected without cutting them; "Whole strokes" takes them away
       changed = true;
       if (mode !== 'whole' && p.length > 1) next.push(...cut(s, x, y, r, Math.max(1.5 / L.w, s.w * 0.4)));
     });
@@ -955,7 +964,7 @@
       seen(L.unit).forEach(s => {
         const q = s.pts, n = q.length; if (n < 2) return;
         const b = spanOf(s), w = (b[2] - b[0]) * m.k, h = (b[3] - b[1]) * m.k, e = 6 / m.k;
-        const shut = s.sh && n > 3 && Math.hypot(q[0][0] - q[n - 1][0], q[0][1] - q[n - 1][1]) < 1e-3 && inPoly(q, x, y);
+        const shut = isAxes(s) ? inPoly([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => { const { c, r, t } = s.sh, X = i * r[0], Y = j * r[1]; return [c[0] + X * Math.cos(t) - Y * Math.sin(t), c[1] + X * Math.sin(t) + Y * Math.cos(t)]; }), x, y) : s.sh && n > 3 && Math.hypot(q[0][0] - q[n - 1][0], q[0][1] - q[n - 1][1]) < 1e-3 && inPoly(q, x, y);
         if (!shut && (Math.max(w, h) > 120 || x < b[0] - e || x > b[2] + e || y < b[1] - e || y > b[3] + e)) return;
         if (w * h < size) { size = w * h; best = { L, key: keyOf(L.unit), s }; }
       });
@@ -1004,8 +1013,8 @@
     const same = v => (v.every(x => x === v[0]) ? v[0] : ''), of = (n, l) => l.length && {
       n: l.length, kind: n, color: same(l.map(g => g.s.color)), dash: same(l.map(g => g.s.dash || 'solid')), width: same(l.map(g => Math.round(g.s.w * g.L.w * 2) / 2))
     };
-    const lines = group.list.filter(g => g.s.tool !== 'hl' && !boxed(g.s)), b = groupBox(), text = group.list.filter(g => g.s.tool === 'text').map(g => textStyle(g.L, g.s));
-    return { n: group.list.length, box: b, lone: !!lone(), words: !!words(), text: text.length ? Object.assign({ n: text.length }, ...Object.keys(text[0]).map(k => ({ [k]: same(text.map(t => t[k])) }))) : 0, line: of(lines.every(g => g.s.tool === 'pencil') ? 'pencil' : 'pen', lines), hl: of('hl', group.list.filter(g => g.s.tool === 'hl')) };
+    const axes = group.list.filter(g => isAxes(g.s)), lines = group.list.filter(g => g.s.tool !== 'hl' && !boxed(g.s)), b = groupBox(), text = group.list.filter(g => g.s.tool === 'text').map(g => textStyle(g.L, g.s));
+    return { n: group.list.length, box: b, lone: !!lone(), words: !!words(), axes: axes.length && { n: axes.length, grid: axes.every(g => g.s.sh.grid) }, text: text.length ? Object.assign({ n: text.length }, ...Object.keys(text[0]).map(k => ({ [k]: same(text.map(t => t[k])) }))) : 0, line: of(lines.every(g => g.s.tool === 'pencil') ? 'pencil' : 'pen', lines), hl: of('hl', group.list.filter(g => g.s.tool === 'hl')) };
   }
   // Before a change: keep the lists as they are for undo, and put copies of the picked strokes in new lists.
   function fork() {
@@ -1114,6 +1123,7 @@
       if (v.color) g.s.color = v.color;
       if (v.width) g.s.w = v.width / g.L.w;
       if (v.dash != null) { if (v.dash) g.s.dash = v.dash; else delete g.s.dash; }
+      if (v.grid != null && isAxes(g.s)) { g.s.sh = Object.assign({}, g.s.sh, { grid: 1 }); if (!v.grid) delete g.s.sh.grid; }
     });
     layersOf(group.list).forEach(redraw); saved(); paintGroup(); state.onSelect(selInfo());
   }
@@ -1421,7 +1431,7 @@
         const k = canvas.getBoundingClientRect().width / (L.l + L.w + L.r), g = state.rule.edge(e.clientX, e.clientY, active.cur.w * L.w * k);
         if (g) active.cur.rule = { g, k, a: along(g, e), h: shape && state.style.shape.kind !== 'line', both: shape && state.style.shape.kind === 'arrow2' };
       }
-      if (shape) { active.cur.made = { kind: state.style.shape.kind, sides: state.style.shape.sides, from: [x, y] }; return; }
+      if (shape) { active.cur.made = { kind: state.style.shape.kind, sides: state.style.shape.sides, grid: state.style.shape.grid, from: [x, y] }; return; }
       addPoint(e);
       if (!active.cur.rule) rest([x, y], true);
       if (!frame) frame = requestAnimationFrame(paintLive);
@@ -1482,7 +1492,7 @@
       if (cur.made) {   // the shapes tool
         if (!cur.sh && active.far < 6) return;
         lastRaw = now;
-        setShape(cur, SH.make(cur.made.kind, cur.made.from, now, { h: (9 + 3 * cur.w * L.w) / L.w, least: 10 / L.w, even: e.shiftKey, sides: cur.made.sides }));
+        setShape(cur, SH.make(cur.made.kind, cur.made.from, now, { h: (9 + 3 * cur.w * L.w) / L.w, least: 10 / L.w, even: e.shiftKey, sides: cur.made.sides, grid: cur.made.grid }));
         if (!frame) frame = requestAnimationFrame(paintLive);
         return;
       }
@@ -1622,6 +1632,7 @@
       }
       if (cur.words) { textUp(L, cur, e); return; }
       if (cur.pick) { pickUp(cur, e); return; }
+      if (cur.kept && !cur.undo) state.onKept();
       if (e.type === 'pointerup' && flips(L, was, e)) return;
       if (cur.edit) {
         if (cur.on) { record({ type: 'edit', key: keyOf(unit), stroke: cur.s, before: cur.before }); save(); state.onChange(); }
@@ -1890,7 +1901,7 @@
     setFinger(on) { finger = !!on; try { localStorage.setItem(FINGER_KEY, on ? '1' : '0'); } catch (e) { /* storage unavailable */ } },
     // 'pen' or 'pencil', whichever was used last
     get writer() { return state.write; },
-    // { color, width } of the pen ('pen'), the pencil ('pencil'), the highlighter ('hl') or the laser ('laser'); all but the highlighter also have dash: '' | 'dash' | 'dot', and the shapes tool ('shape') also a kind (KINDS) and sides. The eraser ('er') has { mode: 'part' | 'whole', width }.
+    // { color, width } of the pen ('pen'), the pencil ('pencil'), the highlighter ('hl') or the laser ('laser'); all but the highlighter also have dash: '' | 'dash' | 'dot', and the shapes tool ('shape') also a kind (KINDS), sides and grid. The eraser ('er') has { mode: 'part' | 'whole', width }.
     // Text ('text') has { font, b, size, color, frame, fcolor }: of the text being typed or picked, else as the next one will be.
     style: t => { const g = t === 'text' && (typing || (state.tool === 'text' && words())); return g ? textStyle(g.L, g.s) : state.style[t]; },
     setStyle(t, v) {
