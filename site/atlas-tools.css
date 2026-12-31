@@ -43,10 +43,8 @@ html.ios.slides .spill { opacity: 1; }
 .spill .pn { font: 600 12.5px var(--mono); padding: 0 6px; min-width: 4.4em; white-space: nowrap; text-align: center; font-variant-numeric: tabular-nums; }
 .spill .psep { width: 1px; height: 20px; background: var(--pill-sep); margin: 0 4px; }
 .spill .pinks { display: flex; align-items: center; gap: 2px; }
-.spill .pst i { width: 16px; height: 16px; border-radius: 50%; display: block; background: var(--c); box-shadow: 0 0 0 2px var(--pill-ring); }
-.spill [data-p="hlst"] i { border-radius: 4px; }
-.spill .pst[data-p="laserst"] i { width: 9px; height: 9px; box-shadow: 0 0 0 3.5px color-mix(in srgb, var(--c) 38%, transparent), 0 0 8px 4px color-mix(in srgb, var(--c) 45%, transparent); }
-html.d--toolfill .spill .pst[data-p="laserst"] i { width: 12px; height: 12px; box-shadow: 0 0 0 2px #fff; }
+.spill :is([data-p="pen"], [data-p="pencil"], [data-p="hl"], [data-p="laser"]) { position: relative; }
+.spill :is([data-p="pen"], [data-p="pencil"], [data-p="hl"], [data-p="laser"])::after { content: ""; position: absolute; right: 5px; bottom: 5px; width: 6px; height: 6px; background: currentColor; clip-path: polygon(100% 0, 100% 100%, 0 100%); pointer-events: none; }
 .spill .tint { fill: var(--c); }
 .spill button:has(> svg > .tint) svg { width: 20px; height: 20px; stroke-width: 1.8; }
 .spill [data-p="text"] svg { width: 24px; height: 24px; }
@@ -55,8 +53,6 @@ html.d--toolfill .spill .pst[data-p="laserst"] i { width: 12px; height: 12px; bo
 .spill [data-p="shape"] .rim, .spill [data-p="shape"].picked .back { display: none; }
 .spill [data-p="shape"].open .rim { display: block; stroke-width: 6.2; }
 .spill [data-p="shape"].open .tint { fill: none; stroke: var(--c); stroke-width: 2.8; }
-.spill .pst[aria-expanded="true"] { background: var(--pill-hover); }
-.spill .pst[aria-expanded="true"] i { box-shadow: 0 0 0 2px var(--pill-fg); }
 .spill .pmenu { position: absolute; right: 0; bottom: calc(100% + 8px); display: grid; min-width: 13em; padding: 5px; border-radius: 12px; background: var(--surface); color: var(--pill-fg); border: 1.5px solid var(--pill-edge); box-shadow: 0 12px 30px -12px rgba(0,0,0,.45); }
 .spill .pmenu [data-m="keys"][aria-pressed="true"]:not(:hover) { background: none; color: inherit; }
 .spill .pmenu:not(.pstyle) { overflow-y: auto; }
@@ -132,16 +128,16 @@ html:not(.slides) .spill.fold.tools:is(.dock-l, .dock-r) .psep { display: none; 
 .spill .ptip { position: absolute; z-index: 2; pointer-events: none; white-space: nowrap; font: 600 12.5px/1.2 var(--ui); color: #fff; background: rgba(28, 25, 26, .96); padding: 6px 10px; border-radius: 7px; box-shadow: 0 8px 20px -10px rgba(0,0,0,.6); }
 .spill .ptip[hidden] { display: none; }
 @media (max-width: 640px) {
-.spill [data-p="snip"], html:not([data-ink-tool="shape"]) .spill [data-p="shape"], html:not([data-ink-tool="text"]) .spill [data-p="text"], html:is([data-ink-tool="shape"], [data-ink-tool="text"]) .spill [data-p="laser"], .spill [data-p="laserst"] { display: none; }
+.spill [data-p="snip"], html:not([data-ink-tool="shape"]) .spill [data-p="shape"], html:not([data-ink-tool="text"]) .spill [data-p="text"], html:is([data-ink-tool="shape"], [data-ink-tool="text"]) .spill [data-p="laser"] { display: none; }
 }
 @media (max-width: 640px) {
 .spill [data-p="wbdel"] { display: none; }
 }
-html:not(.slides) .spill:is(.dock-b, .dock-t):is(.fold.tools, .snug) [data-p="snip"], html:not(.slides) .spill.tight:is(.dock-b, .dock-t) [data-p="laserst"], html:not(.slides) .spill.tiny:is(.dock-b, .dock-t) [data-p="theme"] { display: none; }
+html:not(.slides) .spill:is(.dock-b, .dock-t):is(.fold.tools, .snug) [data-p="snip"], html:not(.slides) .spill.tiny:is(.dock-b, .dock-t) [data-p="theme"] { display: none; }
 @media (max-width: 420px) {
 html:not(.slides) .spill.tools [data-p="ask"] { display: none; }
 }
-.spill [data-p="laser"] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+.spill :is([data-p="pen"], [data-p="pencil"], [data-p="hl"], [data-p="er"], [data-p="laser"], [data-p="shape"], [data-p="text"]) { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
 @media (max-width: 640px) {
 .spill button { width: 30px; height: 30px; }
 html:not(.slides) .spill [data-p="full"] { display: none; }

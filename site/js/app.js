@@ -2836,11 +2836,11 @@
       widths: [[1.5, 'Extra fine'], [2.5, 'Fine'], [4, 'Medium'], [6, 'Thick'], [9, 'Extra thick']],
       dashes: [['', 'Solid', ''], ['dash', 'Dashed', '7 6'], ['dot', 'Dotted', '.01 5.6']]
     },
-    er: {   // opened by the eraser's own button while the eraser is in use: the pill has no room for one more
+    er: {
       name: 'Eraser', erases: [['part', 'Part of a stroke'], ['whole', 'Whole strokes']],
       widths: [[10, 'Small'], [24, 'Medium'], [48, 'Large']]
     },
-    laser: {   // opened by the button beside the laser (instructor, Dec 2026), by holding the laser's own button, or with a right click on it
+    laser: {
       name: 'Laser', note: 'Press and drag for a line that fades', colors: [['--laser-red', 'Red'], ['--laser-green', 'Green'], ['--laser-blue', 'Blue']],
       widths: [[3, 'Fine'], [5, 'Medium'], [9, 'Thick'], [14, 'Extra thick']],
       dashes: [['', 'Solid', ''], ['dash', 'Dashed', '7 6'], ['dot', 'Dotted', '.01 5.6']]
@@ -2867,7 +2867,7 @@
   // The polygon's own picture, with the sides it has now
   const polyPath = n => 'M' + Array.from({ length: n }, (_, i) => { const a = Math.PI * (0.5 + 1 / n + 2 * i / n); return [12 + 9.5 * Math.cos(a), 12.5 + 9.5 * Math.sin(a)].map(x => x.toFixed(2)).join(' '); }).join('L') + 'z';
   const SHAPES_ICON = 'M3 3H13V13H3z';   // a square; the circle behind it (.back) is in index.html
-  const toolOf = k => (k === 'er' ? 'eraser' : k), styleBtn = k => q2(k === 'er' || k === 'text' || k === 'shape' ? k : k === 'hl' || k === 'laser' ? k + 'st' : 'penst');   // the pen and the pencil share one color button
+  const toolOf = k => (k === 'er' ? 'eraser' : k), OPTS = ['pen', 'pencil', 'hl', 'er', 'laser', 'shape', 'text'];   // the buttons that open a panel of options
   /* ===== pen tools (their buttons are in the pill below, the same in the notes and the slides) ===== */
   Ink.init([], { mode: () => (slides ? 'slides' : 'notes'), scope: u => (pageUnit ? u === pageUnit : !u.classList.contains('inkpage')), onChange: syncDock, onSelect: (info, at) => selBar(info, at), onFlip: t => toast(t === 'eraser' ? 'Eraser. Double-tap again to go back' : INKS[t].name, 1600),
     onFull: () => toast('This browser has no more room for ink: new marks will be gone when the page closes. Print or save them, or clear ink you no longer need.', 12000),
@@ -2972,6 +2972,14 @@
     Ink.setTool(Ink.tool === t ? null : t);
     if (Ink.tool === 'select' && !marksHere()) toast(noMarks(), 5000);
   };
+  // The pen, the pencil, the highlighter, the eraser and the laser have no button of their own for color and thickness (instructor,
+  // Dec 31, 2026): the first click takes up the tool, the second opens its options, the third puts it away. Holding it opens them too.
+  function pickTool(k) {
+    if (Ink.tool === toolOf(k)) { if (pstyle.hidden || pstyle.dataset.for !== k) openStyle(k); else { openStyle(null); Ink.setTool(null); } return; }
+    let told = true; try { told = !!localStorage.getItem('entc689-pen-tip'); } catch (e) { /* storage unavailable */ }
+    openStyle(null); Ink.setTool(toolOf(k));
+    if (told && k !== 'er') tipOnce('entc689-opts-tip', 'Color and thickness: click the tool again, or hold it.');   // not on top of the pen's own first hint
+  }
   // On a slide: that slide. In the notes it clears the whole section, so it takes a second click.
   function clearInk() {
     if (slides) return Ink.clear([units[cur]]);
@@ -3004,11 +3012,11 @@
 
   /* ===== the pill: page and pen controls, one for the notes and the slides ===== */
   const pill = $('sPill'), pmenu = $('pMenu'), pstyle = $('pStyle');
-  // The panel of colors and thicknesses, for the pen, the pencil or the highlighter; picking one also takes up that tool.
+  // The panel of options (color, thickness…) of a tool in OPTS, next to its button; opening it also takes up that tool.
   function openStyle(k) {   // null = close it
     if (k && !pstyle.hidden && pstyle.dataset.for === k) k = null;
     pstyle.hidden = !k;
-    for (const x of ['pen', 'hl', 'er', 'laser', 'shape', 'text']) styleBtn(x).setAttribute('aria-expanded', String(!!k && styleBtn(x) === styleBtn(k)));
+    for (const x of OPTS) q2(x).setAttribute('aria-expanded', String(x === k));
     if (!k) return;
     pmenu.hidden = true; pstyle.dataset.for = k; pstyle.classList.toggle('hl', k === 'hl'); pstyle.classList.toggle('er', k === 'er');
     const use = () => { if (Ink.tool !== toolOf(k)) Ink.setTool(toolOf(k)); };
@@ -3035,7 +3043,7 @@
       Ink.setStyle(k, b.dataset.g ? { grid: Ink.style(k).grid ? 0 : 1 } : b.dataset.tx ? textPatch(b) : b.dataset.n ? { kind: 'poly', sides: +b.dataset.n } : b.dataset.s ? { kind: b.dataset.s } : b.dataset.k ? { color: b.dataset.k } : b.dataset.w ? { width: +b.dataset.w } : b.dataset.e ? { mode: b.dataset.e } : { dash: b.dataset.l }); markStyle();
     }));
     markStyle(); syncPill();
-    const pr = pill.getBoundingClientRect(), r = styleBtn(k).getBoundingClientRect(), s = pstyle.style;
+    const pr = pill.getBoundingClientRect(), r = q2(k).getBoundingClientRect(), s = pstyle.style;
     s.left = s.top = s.bottom = '';
     const block = getComputedStyle(pill).display === 'grid';   // the slides on a phone held sideways: the bar is a block on the left
     const side = block || pill.classList.contains('dock-l') || pill.classList.contains('dock-r');   // no taller than its room; then it scrolls
@@ -3070,10 +3078,9 @@
     name($('pNum'), $('pNum').getAttribute('aria-label') || '', slides ? 'Type a slide number to jump to it (J)' : 'Type a subsection number to jump to it (J)');
     const ask = slides ? 'Ask or comment on this slide' : 'Ask or comment on this part'; name(q('ask'), ask, ask + ' (Q)');
     if (!q('clr').classList.contains('armed')) name(q('clr'), slides ? 'Clear ink on this slide' : pageUnit ? 'Clear ink on this page' : 'Clear ink in this section', 'Clear ink (C)');
-    for (const [k, b] of [[Ink.writer, q('penst')], ['hl', q('hlst')], ['laser', q('laserst')]]) {
+    for (const [k, full, key] of [['pen', 'Pen', 'P'], ['pencil', 'Pencil', 'G'], ['hl', 'Highlighter', 'H'], ['laser', 'Laser pointer', 'X']]) {
       const v = Ink.style(k), o = INKS[k], c = o.colors.find(x => x[0] === v.color), w = o.widths.find(x => x[0] === v.width);
-      b.style.setProperty('--c', `var(${v.color})`);
-      name(b, `${o.name} color and thickness` + (c && w ? `: ${c[1].toLowerCase()}, ${w[1].toLowerCase()}` : ''));
+      name(q(k), full + (c && w ? `: ${c[1].toLowerCase()}, ${w[1].toLowerCase()}` : ''), t === k ? `${full}. Click again for its color${o.dashes ? ', thickness and line' : ' and thickness'}` : `${full} (${key}). Hold for its color and thickness`);
     }
     q('mouse').setAttribute('aria-pressed', String(!t));   // lit when no tool is in use
     q('pen').setAttribute('aria-pressed', String(t === 'pen')); q('pencil').setAttribute('aria-pressed', String(t === 'pencil')); pill.classList.toggle('w-pencil', Ink.writer === 'pencil'); q('hl').setAttribute('aria-pressed', String(t === 'hl')); q('er').setAttribute('aria-pressed', String(t === 'eraser')); q('laser').setAttribute('aria-pressed', String(t === 'laser')); q('sel').setAttribute('aria-pressed', String(t === 'select'));
@@ -3088,7 +3095,7 @@
     tile.style.cssText = tx.frame ? `stroke:var(${tx.fcolor || tx.color});stroke-width:${Math.min(3, 1 + tx.frame / 3).toFixed(1)}` : '';
     q('text').setAttribute('aria-pressed', String(t === 'text')); name(q('text'), 'Text', t === 'text' ? 'Text. Click again for its font, size, color and frame' : 'Text: type on the page (Shift+A)');
     name(sh, kind ? `Shapes: ${kind[1].toLowerCase()}` : 'Shapes', kind ? `${kind[1]}${kind[0] === 'poly' ? ` with ${Ink.style('shape').sides} sides` : ''}. Click again for other shapes and colors` : 'Shapes: arrow, rectangle, circle, triangle… (U)');
-    name(q('er'), 'Eraser', t === 'eraser' ? 'Click again for the eraser’s size, or to erase whole strokes' : 'Eraser (E)');
+    name(q('er'), 'Eraser', t === 'eraser' ? 'Eraser. Click again for its size, or to erase whole strokes' : 'Eraser (E). Hold for its size');
     q('undo').disabled = !Ink.canUndo(); q('redo').disabled = !Ink.canRedo();
     if (q('bar')) q('bar').setAttribute('aria-pressed', String(document.querySelector('.lecbar').classList.contains('peek')));
     q('steps').setAttribute('aria-pressed', String(stepReveal)); name(q('steps'), 'Reveal step by step', `Reveal step by step: ${stepReveal ? 'on' : 'off'} (I)`);
@@ -3124,9 +3131,9 @@
     const pill = $('sPill'), room = innerHeight - (parseFloat(root.style.getPropertyValue('--topbars')) || 120);
     const want = PRES ? 'b' : pill.dataset.dock || 'b', at = 'lr'.includes(want) && (slides ? innerHeight < 674 : room < 562) ? 'b' : want, wide = innerWidth - (view === 'lecture' && navDocked() ? 310 : 0);   // no room for a column
     DOCKS.forEach(x => pill.classList.toggle('dock-' + x, x === at));
-    pill.classList.toggle('fold', !slides && ('lr'.includes(at) ? room < (pageUnit ? 680 : 880) : wide < (pageUnit ? 660 : 1000)));   // on the other pages it has fewer buttons
-    const row = !slides && !pageUnit;   // the row loses "copy a part", then the laser's color, both in the ••• menu, then light or dark, which is in the maroon bar too
-    pill.classList.toggle('snug', row && wide < 1104); pill.classList.toggle('tight', row && wide < 1070); pill.classList.toggle('tiny', row && wide < 1036);
+    pill.classList.toggle('fold', !slides && ('lr'.includes(at) ? room < (pageUnit ? 584 : 784) : wide < (pageUnit ? 641 : 944)));   // on the other pages it has fewer buttons
+    const row = !slides && !pageUnit;   // the row loses "copy a part", which is in the ••• menu too, then light or dark, which is in the maroon bar too
+    pill.classList.toggle('snug', row && wide < 1014); pill.classList.toggle('tiny', row && wide < 980);
     pill.classList.toggle('tools', !!Ink.tool);
   }
   function setDock(d) {
@@ -3164,16 +3171,13 @@
     pill.addEventListener('pointerup', end); pill.addEventListener('pointercancel', end);
   })();
   const pact = { prev: () => (slides ? prev() : noteStep(-1)), next: () => (slides ? next() : noteStep(1)), over: () => overview(), notes: () => $('sNotes').click(), steps: () => setStepReveal(!stepReveal), mouse: () => { if (Ink.tool) Ink.setTool(null); if (rulerOn()) Ruler.show(false); },   // back to clicking and scrolling (instructor, Dec 31, 2026)
-    pen: () => toggleTool('pen'), pencil: () => toggleTool('pencil'), penst: () => openStyle(Ink.writer), hlst: () => openStyle('hl'),
+    pen: () => pickTool('pen'), pencil: () => pickTool('pencil'), hl: () => pickTool('hl'), er: () => pickTool('er'), laser: () => pickTool('laser'),
     toc: () => { if (slides) openOutline(); else if (navIsOpen()) closeSideNav(false); else openSideNav(true, true); },
-    wb: () => addWhiteboard(), wbdel: () => confirmClick(q2('wbdel'), Ink.count([units[cur]]) > 0, '', removeWhiteboard), hl: () => toggleTool('hl'), er: () => {   // first click: the eraser; second: its options; third: put away
-      const open = !pstyle.hidden && pstyle.dataset.for === 'er';
-      if (Ink.tool !== 'eraser') { openStyle(null); Ink.setTool('eraser'); } else if (open) { openStyle(null); Ink.setTool(null); } else openStyle('er');
-    }, shape: () => {   // the shapes open at once; a click while they show puts the tool away
+    wb: () => addWhiteboard(), wbdel: () => confirmClick(q2('wbdel'), Ink.count([units[cur]]) > 0, '', removeWhiteboard), shape: () => {   // the shapes open at once; a click while they show puts the tool away
       if (Ink.tool === 'shape' && !pstyle.hidden && pstyle.dataset.for === 'shape') { openStyle(null); Ink.setTool(null); } else openStyle('shape');
     }, text: () => {   // the same with the text's font, size, color and frame
       if (Ink.tool === 'text' && !pstyle.hidden && pstyle.dataset.for === 'text') { openStyle(null); Ink.setTool(null); } else openStyle('text');
-    }, laserst: () => openStyle('laser'), sel: () => toggleTool('select'), snip: () => snip(), laser: () => toggleTool('laser'), undo: () => Ink.undo(), redo: () => Ink.redo(), clr: clearInk, full: () => $('sFull').click(), theme: () => toggleTheme(), slidesview: () => $('mSlides').click(), notesview: () => { location.hash = $('mNotes').getAttribute('href'); },
+    }, sel: () => toggleTool('select'), snip: () => snip(), undo: () => Ink.undo(), redo: () => Ink.redo(), clr: clearInk, full: () => $('sFull').click(), theme: () => toggleTheme(), slidesview: () => $('mSlides').click(), notesview: () => { location.hash = $('mNotes').getAttribute('href'); },
     more: () => { pmenu.hidden = !pmenu.hidden; pill.querySelector('[data-p="more"]').setAttribute('aria-expanded', String(!pmenu.hidden)); },
     // the slide's own question thread (the same one as its "Ask or comment" button in the notes); an added blank page uses the slide before it
     bar: () => { const b = document.querySelector('.lecbar'); const on = !b.classList.contains('peek'); b.classList.toggle('peek', on); b.classList.toggle('pin', on); if (!on) closeMenus(); },
@@ -3185,17 +3189,17 @@
     } };
   const q2 = k => pill.querySelector(`[data-p="${k}"]`);
   if (IOS ? PHONE : !root.requestFullscreen) q2('full').classList.add('sonly');   // iPhone: only the slides have a full-window view
-  pill.querySelectorAll('[data-p]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); hidePillTip(); if (!b.matches('.pst, [data-p="er"], [data-p="shape"], [data-p="text"]')) openStyle(null); pact[b.dataset.p](); syncPill(); }));
+  pill.querySelectorAll('[data-p]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); hidePillTip(); if (!OPTS.includes(b.dataset.p)) openStyle(null); pact[b.dataset.p](); syncPill(); }));
   pill.addEventListener('mousedown', e => { if (Ink.typing && !e.target.closest('input')) e.preventDefault(); });   // the text being typed keeps the keyboard while its style is picked
-  // Holding the laser button (or a right click on it) opens its colors too; the click that ends the hold is swallowed.
-  (function holdLaser() {
-    const b = q2('laser'); let t = 0, held = false;
-    const open = () => { hidePillTip(); if (pstyle.hidden || pstyle.dataset.for !== 'laser') openStyle('laser'); };
+  // Holding a tool's button (or a right click on it) opens its options at once; the click that ends the hold is swallowed.
+  OPTS.forEach(k => {
+    const b = q2(k); let t = 0, held = false;
+    const open = () => { hidePillTip(); if (pstyle.hidden || pstyle.dataset.for !== k) openStyle(k); };
     b.addEventListener('pointerdown', e => { held = false; if (e.button === 0) { clearTimeout(t); t = setTimeout(() => { held = true; open(); }, 420); } });
-    ['pointerup', 'pointercancel', 'pointerleave'].forEach(k => b.addEventListener(k, () => clearTimeout(t)));
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(x => b.addEventListener(x, () => { clearTimeout(t); if (held) setTimeout(() => { held = false; }, 300); }));   // no click follows when the finger slid off
     b.addEventListener('click', e => { if (held) { held = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
     b.addEventListener('contextmenu', e => { e.preventDefault(); clearTimeout(t); open(); });
-  })();
+  });
   // The ruler (js/ruler.js, loaded on first use): lies over the page until it is put away; the pen draws straight along its edges
   function rulerOn() { return !!window.Ruler && Ruler.on; }
   async function ruler() {

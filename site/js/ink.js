@@ -1739,7 +1739,7 @@
   /* Laser pointer (instructor, Dec 2026): a glowing dot under the mouse or stylus. Pressing draws a trail that stays until
      the button or pen lifts and then fades. It lives on its own canvas over the window and is never saved. */
   const laser = { cv: null, dot: null, tail: [], trails: [], cur: null, raf: 0 }, FADE = 900, TAIL = 140;
-  // glow (as r, g, b) and the pale core; red, green or blue (instructor, Dec 2026: the color button beside the laser, or hold the laser button)
+  // glow (as r, g, b) and the pale core; red, green or blue (instructor, Dec 2026: click the laser button again, or hold it)
   const BEAM = { '--laser-red': ['255,32,32', '#ffd9d9'], '--laser-green': ['22,210,60', '#deffe4'], '--laser-blue': ['38,120,255', '#d9e8ff'] };
   const laserOn = e => state.tool === 'laser' && !(e.pointerType === 'touch' && !(laser.cur && laser.cur.id === e.pointerId) && (e.type !== 'pointerdown' || isHand(e) || fingers.size > 1));   // a touch from its landing on, unless it is the hand
   function laserPaint() {

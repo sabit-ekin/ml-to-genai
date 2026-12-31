@@ -36,7 +36,7 @@
     { hash: SHOW, title: 'Notes or slides', at: () => [$('#hView'), $('#sPill .pseg')].filter(seen).slice(0, 1),
       text: 'Every section comes in two forms. <b>Notes</b> read like a textbook, with the full explanation. <b>Slides</b> give the short version, one idea per screen. Switching keeps your place. The switch is always in the bar at the bottom, in the notes and in the slides.' },
     { hash: SHOW + '-slides', title: 'Write on the page', at: '#sPill',
-      text: 'These are the slides. This bar turns the pages and has the drawing tools: tap the pen, then draw anywhere. Every page has this bar, and its ••• menu can hide it. What you write is saved in this browser.' },
+      text: 'These are the slides. This bar turns the pages and has the drawing tools: tap the pen, then draw anywhere. Tap it again for its colors and thickness. Every page has this bar, and its ••• menu can hide it. What you write is saved in this browser.' },
     { hash: SHOW, title: 'Try the interactive frames', at: '[data-id="c04-s02-search"] .bench', touch: true, tab: true,
       text: 'You can use every frame with the tab <b>Interactive</b>. <b>Go ahead, use this one now.</b> Guess what will happen before you press a button.' },
     { hash: SHOW, title: 'Check yourself', at: '[data-id="c04-s02-practice"] .practice, [data-hid="practice"] .hid-line', tab: true,
