@@ -3038,6 +3038,10 @@
     sh.setAttribute('aria-pressed', String(t === 'shape')); 
     const art = !kind ? SHAPES_ICON : kind[0] === 'poly' ? polyPath(Ink.style('shape').sides) : kind[2];
     sh.querySelectorAll('.rim, .tint').forEach(p => p.setAttribute('d', art)); sh.classList.toggle('picked', !!kind); sh.classList.toggle('open', !/z$/i.test(art));
+    const tx = Ink.style('text'), face = InkText.FONTS[tx.font] || InkText.FONTS.sans, let_ = q('text').querySelector('.let'), tile = q('text').querySelector('.tile');   // the letter on its button looks like the text it will type
+    const px = tx.size < 0.95 ? 15 : tx.size < 1.3 ? 17.5 : tx.size < 1.9 ? 19 : tx.size < 2.7 ? 20.5 : 22;
+    let_.style.cssText = `font:${face[tx.b ? 2 : 1]} ${px}px var(${face[0]})`; let_.setAttribute('y', (12 + 0.36 * px).toFixed(1));
+    tile.style.cssText = tx.frame ? `stroke:var(${tx.fcolor || tx.color});stroke-width:${Math.min(3, 1 + tx.frame / 3).toFixed(1)}` : '';
     q('text').setAttribute('aria-pressed', String(t === 'text')); name(q('text'), 'Text', t === 'text' ? 'Text. Click again for its font, size, color and frame' : 'Text: type on the page (Shift+A)');
     name(sh, kind ? `Shapes: ${kind[1].toLowerCase()}` : 'Shapes', kind ? `${kind[1]}${kind[0] === 'poly' ? ` with ${Ink.style('shape').sides} sides` : ''}. Click again for other shapes and colors` : 'Shapes: arrow, rectangle, circle, triangle… (U)');
     name(q('er'), 'Eraser', t === 'eraser' ? 'Click again for the eraser’s size, or to erase whole strokes' : 'Eraser (E)');
