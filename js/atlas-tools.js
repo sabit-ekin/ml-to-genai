@@ -453,14 +453,33 @@
     } };
   const q2 = k => pill.querySelector(`[data-p="${k}"]`);
   if (IOS ? PHONE : !root.requestFullscreen) q2('full').classList.add('sonly');   // iPhone: only the slides have a full-window view
-  pill.querySelectorAll('[data-p]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); hidePillTip(); if (!OPTS.includes(b.dataset.p)) openStyle(null); pact[b.dataset.p](); syncPill(); }));
+  // A folded toolbar unfolds when a tool is taken up, and its button moves away from the finger. For a moment a second tap on
+  // the old spot still counts for that tool (k), and the click that ends a hold (k = null) does nothing.
+  let swap = null;
+  const spot0 = k => { const r = q2(k).getBoundingClientRect(); return [r.left, r.top]; };
+  const movedFrom = (k, a) => { const b = spot0(k); return Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) > 8; };
+  pill.addEventListener('click', e => {
+    const s = swap; swap = null;
+    if (!s || !e.detail || performance.now() > s.until || Math.hypot(e.clientX - s.x, e.clientY - s.y) > 26) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    if (s.k) { pact[s.k](); syncPill(); }
+  }, true);
+  pill.querySelectorAll('[data-p]').forEach(b => b.addEventListener('click', e => {
+    const k = b.dataset.p, at = OPTS.includes(k) && e.detail ? spot0(k) : null;
+    e.stopPropagation(); hidePillTip(); if (!OPTS.includes(k)) openStyle(null); pact[k](); syncPill();
+    if (at && Ink.tool && movedFrom(k, at)) swap = { k, x: e.clientX, y: e.clientY, until: performance.now() + 600 };
+  }));
   pill.addEventListener('mousedown', e => { if (Ink.typing && !e.target.closest('input')) e.preventDefault(); });   // the text being typed keeps the keyboard while its style is picked
   // Holding a tool's button (or a right click on it) opens its options at once; the click that ends the hold is swallowed.
   OPTS.forEach(k => {
     const b = q2(k); let t = 0, held = false;
-    const open = () => { hidePillTip(); if (pstyle.hidden || pstyle.dataset.for !== k) openStyle(k); };
-    b.addEventListener('pointerdown', e => { held = false; if (e.button === 0) { clearTimeout(t); t = setTimeout(() => { held = true; open(); }, 420); } });
-    ['pointerup', 'pointercancel', 'pointerleave'].forEach(x => b.addEventListener(x, () => { clearTimeout(t); if (held) setTimeout(() => { held = false; }, 300); }));   // no click follows when the finger slid off
+    const open = () => { hidePillTip(); if (!pstyle.hidden && pstyle.dataset.for === k) return false; openStyle(k); return true; };
+    b.addEventListener('pointerdown', e => {
+      held = false; if (e.button !== 0) return;
+      const x = e.clientX, y = e.clientY; clearTimeout(t);
+      t = setTimeout(() => { const at = spot0(k); held = open(); if (held && movedFrom(k, at)) swap = { k: null, x, y, until: Infinity }; }, 420);   // a slow press while they are open is a click: it closes them
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(x => b.addEventListener(x, () => { clearTimeout(t); if (swap && !swap.k) swap.until = performance.now() + 400; if (held) setTimeout(() => { held = false; }, 300); }));   // no click follows when the finger slid off
     b.addEventListener('click', e => { if (held) { held = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
     b.addEventListener('contextmenu', e => { e.preventDefault(); clearTimeout(t); open(); });
   });
