@@ -13,11 +13,13 @@ if [ -n "$(git status --porcelain)" ]; then
 fi
 # one plain page per section for search engines (site/notes) and the sitemap, always made from the current sections
 uv run -q tools/make_section_pages.py
+# the drawing toolbar of the AI Atlas, always made from the current toolbar
+python3 tools/make_atlas_tools.py
 v=$(date +%Y%m%d%H%M)
-sed -i '' -E "s/\?v=[0-9a-z]+\"/?v=$v\"/g; s/SITE_VERSION = \"[0-9a-z]+\"/SITE_VERSION = \"$v\"/" site/index.html
+sed -i '' -E "s/\?v=[0-9a-z]+\"/?v=$v\"/g; s/SITE_VERSION = \"[0-9a-z]+\"/SITE_VERSION = \"$v\"/" site/index.html site/atlas.html
 # version.json lets an open or cached page see that a newer version is out (check in index.html).
 printf '{"v": "%s"}\n' "$v" > site/version.json
-git add site/index.html site/version.json site/notes site/sitemap.xml
+git add site/index.html site/atlas.html site/atlas-tools.css site/js/atlas-tools.js site/version.json site/notes site/sitemap.xml
 git commit -q -m "Publish site version $v" || true
 git push origin main
 rev=$(git subtree split --prefix site main)
