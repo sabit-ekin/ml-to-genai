@@ -493,8 +493,7 @@
     function drawFlow(C) {
       if (!flowBox.offsetParent) return;
       const sq = (t, fill, o) => Object.assign({ s: 1, r: 5.2, fill, t }, o);
-      PG.key(flowKey).set(f ? [{ s: 'l', stroke: C.maroon || C.ink, lw: 3, t: 'the selected token' }, sq('positive number', C.orange), sq('negative number', C.blue), sq('attention, in %', C.purple), sq('later tokens: hidden', C.sunk, { stroke: C.line }), sq('active units of the multilayer perceptron (MLP)', C.teal), sq('chance after the cuts', C.orange), sq('chance before the cuts', 'none', { stroke: C.ink, dash: '3 2' })] : []);
-      if (!f) { flow = null; flowEl.innerHTML = '<p class="gp-empty">Type a prompt to see the model work.</p>'; return; }
+      if (!f) { PG.key(flowKey).set([]); flow = null; flowEl.innerHTML = '<p class="gp-empty">Type a prompt to see the model work.</p>'; return; }
       const W = Math.floor(flowBox.clientWidth) - 12, pin = insp && insp.pinned, tour = st.mx === 'tour' && st.rev >= 0;
       if (W < 200) return;   // the page is still being laid out: the resize watcher draws it
       const inHead = s => tour && pin && pin.kind === 'attn' && (s.kind === 'qkv' || s.kind === 'mix' || (s.kind === 'head' && s.h === st.h));   // the attention stage: all its parts
@@ -503,6 +502,7 @@
       flow = window.GPTFlow.draw({ f, W, i: focus, l: st.l, h: st.h, V: cfg.V, name: id => show(tk.strs[id]), dist, pct, actual: focus < f.n - 1 ? f.ids[focus + 1] : -1, cell: pin && pin.kind === 'cell' ? pin : null,
         loop: say[0], loopS: say[1], on: s => samePin(s) || inHead(s), dim: s => tour && tourIdx(s) > st.rev });
       flowEl.innerHTML = flow.svg;
+      PG.key(flowKey).set([{ s: 'l', stroke: C.maroon || C.ink, lw: 3, t: 'the selected token' }, sq('positive number', C.orange), sq('negative number', C.blue), sq('attention: stronger color = more' + (flow.geo.grid.cs >= 21 ? ', numbers in %' : ''), C.purple), sq('later tokens: hidden', C.sunk, { stroke: C.line }), sq('active units of the multilayer perceptron (MLP)', C.teal), sq('chance after the cuts', C.orange), sq('chance before the cuts', 'none', { stroke: C.ink, dash: '3 2' })]);
     }
 
     /* ---------- attention view ---------- */
@@ -861,7 +861,7 @@
         });
         return `<p class="pg-dh">The model's five favorites · temperature 1, nothing cut</p>` + D.svg(4 + 5 * 26 + 2, s, 'The five most likely next tokens');
       };
-      const next = `<div class="btns" style="margin-top:.5em"><button type="button" class="btn primary" data-next="1"${full() ? ' disabled' : ''}>Next round ›</button><span class="pg-note" style="align-self:center">Score: <b>${st.score[0]}</b> of ${st.score[1]}</span></div><p class="gp-hint" style="margin-top:.3em">Next round adds a token drawn with the temperature, top-k and top-p in the rail (as Sample one does), then asks about the token after it.</p>`;
+      const next = `<div class="btns" style="margin-top:.5em"><button type="button" class="btn primary" data-next="1"${full() ? ' disabled' : ''}>Next round ›</button><span class="pg-note" style="align-self:center">Score: <b>${st.score[0]}</b> of ${st.score[1]}</span></div><p class="gp-hint" style="margin-top:.3em">Next round adds a token drawn with the temperature, top-k and top-p set under Run (as Sample one does), then asks about the token after it.</p>`;
       if (st.guess == null) {
         return `<div class="pg-gwrap gp-gw"><div class="pg-ghide" aria-hidden="true" inert>${verdict(g.opts[0].id)}${bars(null)}${next}</div>`
           + PG.guessCard({ question: `Which token will the model rank first after “<b>${q}</b>”? Its five favorites, in alphabetical order:`, options: g.opts.map(u => [String(u.id), tokName(u.id, 12), 'blue']), score: st.score }) + '</div>';
