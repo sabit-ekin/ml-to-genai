@@ -131,7 +131,7 @@
         s += heads + part('grid', { kind: 'head', id: `head:${l}:${hd}`, l, h: hd }, `Attention weights of head ${hd + 1}`, box(gx0 - 1, ry, cs * nr + 2, nr * rh, 'gf-hit', 4) + g, 'grid');
         geo.grid = { x0: gx0, cs, ry, rh, y0, y1: yb };
         rows.forEach((k, r) => { if (k >= 0) wires += path(`M${n1(gx0 + (r + 1) * cs)} ${n1(Y(r))}H${n1(xM)}`, 'gf-al' + (r === fr ? ' f' : '')); });
-        s += bar('mix', { kind: 'mix', id: 'mix' }, xM, big || !one ? 'weighted sum of the values' : 'weighted sum of values', 'green', 'Weighted sum of the values', bw0);
+        s += bar('mix', { kind: 'mix', id: 'mix' }, xM, nr * rh < 165 ? 'weighted sum' : big || !one ? 'weighted sum of the values' : 'weighted sum of values', 'green', 'Weighted sum of the values', bw0);
         s += bar('attn', { kind: 'attn', id: 'attn:' + l, l }, xJ, `join the ${NH} heads`, 'purple', `Join the ${NH} heads: the output of attention`, bw0);
         s += plus('add1', { kind: 'res', id: `res:${l}:att`, l, part: 'att' }, xP, 'Add the attention output to the vector');
         x = xEnd;

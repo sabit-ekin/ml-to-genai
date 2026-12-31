@@ -192,8 +192,9 @@ out = {steps: t.steps.map(s => ({ids: s.ids, rank: s.rank})), ids, trees: ids.ma
     assert r["trees"] == r["strs"], "a token's merge tree spells the token"
 
 
-def np_dist(z, T, K, P):
-    z = np.asarray(z, float)
+def np_dist(z, T, K, P, ban=()):
+    z = np.array(z, float)
+    z[list(ban)] = -1e9   # "Avoid repeats": these tokens cannot be drawn
     V = len(z)
     order = sorted(range(V), key=lambda i: (-z[i], i))
     if T <= 0:
@@ -432,8 +433,8 @@ out = {{ids: f.ids, R: P.map(i => {{ const z = A.logitsAt(f, i), tt = A.topToken
 def scen(js, key, extra="{}"):
     """Every version of a scenario: its settings, prompt ids, token texts and result (with the text it writes, if it writes)."""
     return js(LOAD + f"""const s = A.scenario({json.dumps(key)}); out = {{}};
-s.variants.forEach((v, i) => {{ const o = A.scenarioSet(s, i), ids = tk.encode(o.pr), txt = s.N ? A.generate(m, ids, s.N, {{temperature: o.t, topK: o.k, topP: o.tp}}, o.seed) : ids;
-  out[v.key] = Object.assign({{o, ids, str: ids.map(t => tk.strs[t]), r: A.scenarioResult(m, s, o, txt)}}, ({extra})); }});""")
+s.variants.forEach((v, i) => {{ const o = A.scenarioSet(s, i), ids = tk.encode(o.pr), txt = s.N ? A.generate(m, ids, s.N, {{temperature: o.t, topK: o.k, topP: o.tp, avoid: o.nr === '1'}}, o.seed) : ids;
+  out[v.key] = Object.assign({{o, ids, ban: o.nr === '1' ? Array.from(A.repeats(tk, ids)) : [], str: ids.map(t => tk.strs[t]), r: A.scenarioResult(m, s, o, txt)}}, ({extra})); }});""")
 
 
 def test_chances_and_perplexity_match_numpy(js):
@@ -490,7 +491,7 @@ def test_scenario_temperature(js):
     r = scen(js, "temp")
     z = np_parts(r["one"]["ids"])[0]["logits"][-1]
     for k, T in (("cold", 0.3), ("one", 1), ("hot", 2)):
-        p = np_dist(z, T, 0, 1)
+        p = np_dist(z, T, 0, 1, r[k]["ban"])
         o = np_order(z)
         assert [t for t, _ in r[k]["r"]["top"]] == o[:3], "the order never changes"
         close([q for _, q in r[k]["r"]["top"]], p[o[:3]], 1e-9, f"probabilities at T={T}")
@@ -504,10 +505,10 @@ def test_scenario_temperature(js):
 
 def test_scenario_cuts(js):
     r = scen(js, "cuts")
-    assert [r[k]["r"]["kept"] for k in ("openk", "openp", "surek", "surep")] == [5, 132, 5, 1]
+    assert [r[k]["r"]["kept"] for k in ("openk", "openp", "surek", "surep")] == [5, 131, 5, 1]
     for k in r:
         o = r[k]["o"]
-        f = np_dist(np_parts(r[k]["ids"])[0]["logits"][-1], o["t"], o["k"], o["tp"])
+        f = np_dist(np_parts(r[k]["ids"])[0]["logits"][-1], o["t"], o["k"], o["tp"], r[k]["ban"])
         assert int((f > 0).sum()) == r[k]["r"]["kept"], f"kept tokens ({k})"
     p = softmax(np_parts(r["surep"]["ids"])[0]["logits"][-1])
     assert p.max() > 0.9 and np.sort(p)[-5:-2].max() < 0.01, "one token fits; the others make no sense"
@@ -515,7 +516,7 @@ def test_scenario_cuts(js):
 
 def test_scenario_loops(js):
     r = js(LOAD + """const s = A.scenario('loop'); out = {};
-s.variants.forEach((v, i) => { const o = A.scenarioSet(s, i), p = tk.encode(o.pr); out[v.key] = [5, 1, 2, 3, 4].map(q => { const g = A.generate(m, p, s.N, {temperature: o.t, topK: o.k, topP: o.tp}, q); return [A.scenarioResult(m, s, o, g).share, g.slice(p.length).map(t => tk.strs[t]).join('')]; }); });""")
+s.variants.forEach((v, i) => { const o = A.scenarioSet(s, i), p = tk.encode(o.pr); out[v.key] = [5, 1, 2, 3, 4].map(q => { const g = A.generate(m, p, s.N, {temperature: o.t, topK: o.k, topP: o.tp, avoid: o.nr === '1'}, q); return [A.scenarioResult(m, s, o, g).share, g.slice(p.length).map(t => tk.strs[t]).join('')]; }); });""")
     import glob, re
     known = set()
     for f in glob.glob(os.path.join(ROOT, "site", "lectures", "ch*", "*.html")):
@@ -524,6 +525,7 @@ s.variants.forEach((v, i) => { const o = A.scenarioSet(s, i), p = tk.encode(o.pr
     assert min(q[0] for q in r["greedy"]) > 0.5, "greedy: more than half is repeated, whatever the seed"
     assert max(q[0] for q in r["hot"]) == 0, "no loops at T = 2"
     assert max(q[0] for q in r["fix"]) < 0.1, "hardly any loops"
+    assert max(q[0] for q in r["avoid"]) == 0, "no loop with the rule, also at T = 0"
     assert min(odd["hot"]) > 0.15 and np.mean(odd["hot"]) > 0.3, f"many made-up words at T = 2: {odd['hot']}"
     assert np.mean(odd["fix"]) < 0.05, f"real words with the fix: {odd['fix']}"
 
@@ -593,7 +595,7 @@ out = { free: A.FREE, def: A.SCN_DEF, vocab: tk.strs, on: [], off: run('The loss
 for (const p of ['The loss is', 'Gradient descent moves the weights', 'Overfitting means that the model']) for (const [t, s] of [[0, 1], [0.3, 2]]) out.on.push(run(p, { temperature: t, topK: 40, topP: 0.95, avoid: true }, s));
 const f = A.forward(m, tk.encode('The loss is the same as the')), z = A.logitsAt(f, f.n - 1), ban = A.repeats(tk, f.ids); out.z = z; out.ban = Array.from(ban);
 out.D = [[0.8, 5, 0.9], [0, 0, 1], [1, 0, 1]].map(([t, k, p]) => { const D = A.distribution(z, { temperature: t, topK: k, topP: p, ban }); return { t, k, p, final: D.final, top: D.top, n: D.nKept }; });""")
-    assert r["free"]["t"] == 0.3 and r["free"]["nr"] == "1" and r["def"]["nr"] == "0" and r["def"]["t"] == 0.8
+    assert r["free"]["t"] == 0.3 and r["free"]["nr"] == "1" and r["def"]["nr"] == "1" and r["def"]["t"] == 0.8
     V = r["vocab"]; short = set("the and for not are has can its you one all two but was how".split())
     def rule(ids):
         s = len(ids)
@@ -614,3 +616,9 @@ out.D = [[0.8, 5, 0.9], [0, 0, 1], [1, 0, 1]].map(([t, k, p]) => { const D = A.d
         if d["t"] == 0: assert d["n"] == 1 and d["final"][d["top"]] == 1; continue
         if d["p"] == 1: close(d["final"], softmax(left / d["t"]), 1e-9, "the rest is rescaled")
         else: close(d["final"], np_dist(np.where(np.isfinite(left), left, -1e9), d["t"], d["k"], d["p"]), 1e-9, "the cuts work on what is left")
+
+
+def test_split_examples(js):
+    """The examples of the card on byte-pair encoding: a first word has no space, and a rarer word stays in pieces."""
+    r = js(LOAD + "out = ['The learning rate is too', 'We say The'].map(t => Array.from(tk.encode(t)).map(i => tk.strs[i]));")
+    assert r[0] == ["T", "he", " learning", " r", "ate", " is", " to", "o"] and r[1][-1] == " The"
