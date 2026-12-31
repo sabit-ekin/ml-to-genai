@@ -404,9 +404,9 @@
      l, h = block and head, ch = what stands under each token ('p' = its chance). keys = the settings that make a version.
      res = the small number under each version (scenarioResult). N = tokens written before the versions can be compared.
      Every claim is checked on this model's weights in tools/play_tests/test_gpt.py. */
-  const SCN_DEF = { pr: 'Gradient descent moves the weights', t: 0.8, k: 40, tp: 0.95, l: 1, h: 1, v: 'heat', ch: '', seed: 1, nr: '0' };
-  // Free play starts calmer than the scenarios: with a low temperature and no repeats this tiny model writes its most readable text
-  const FREE = Object.assign({}, SCN_DEF, { t: 0.3, nr: '1' });
+  const SCN_DEF = { pr: 'Gradient descent moves the weights', t: 0.8, k: 40, tp: 0.95, l: 1, h: 1, v: 'heat', ch: '', seed: 1, nr: '1' };
+  // Free play starts calmer than the scenarios: with a low temperature this tiny model writes its most readable text
+  const FREE = Object.assign({}, SCN_DEF, { t: 0.3 });
   const STUDY = 'The loss on the training set goes down, but the loss on the test set goes up.';
   const SCENARIOS = [
     { key: 'pieces', name: 'Words into tokens', color: 'blue', notes: '11.1', res: 'pieces', keys: ['pr'], set: {},
@@ -435,11 +435,12 @@
         { key: 'openp', name: 'Many fit, p = 0.9', set: { pr: 'We draw a', k: 0, tp: 0.9 }, see: 'Top-p keeps tokens until they hold 90% together. When the model is unsure, that takes more than a hundred.' },
         { key: 'surek', name: 'One fits, k = 5', set: { pr: 'We compare queries, keys and', k: 5, tp: 1 }, see: 'Always five, also when four of them make no sense here.' },
         { key: 'surep', name: 'One fits, p = 0.9', set: { pr: 'We compare queries, keys and', k: 0, tp: 0.9 }, see: 'One token already holds more than 90%, so only this one stays. Top-p adapts to the model.' }] },
-    { key: 'loop', name: 'Loops and nonsense', color: 'rose', notes: '11.9', res: 'loop', N: 32, keys: ['pr', 't', 'k', 'tp', 'nr'], set: { pr: 'The loss is', seed: 5 },
+    { key: 'loop', name: 'Loops and nonsense', color: 'rose', notes: '11.9', res: 'loop', N: 32, keys: ['pr', 't', 'k', 'tp', 'nr'], set: { pr: 'The loss is', seed: 5, nr: '0' },   // the one scenario without the rule: it shows what the rule prevents
       watch: 'Press Generate, or Compare all to write 32 tokens with each version. The Inspector shows the texts side by side.',
       variants: [{ key: 'greedy', name: 'Greedy: T = 0', set: { t: 0 }, see: 'Always the likeliest token. The text soon says the same thing again and again.' },
         { key: 'hot', name: 'T = 2, no cuts', set: { t: 2, k: 0, tp: 1 }, see: 'No loops, but no sense either: many of its words do not exist.' },
-        { key: 'fix', name: 'Fix: T = 0.8 + cuts', set: {}, see: 'A little chance, and no very unlikely tokens. Hardly any loops, and real words. True it is not: the model only imitates.' }] },
+        { key: 'fix', name: 'T = 0.8 + cuts', set: {}, see: 'A fix: a little chance, and no very unlikely tokens. Hardly any loops, and real words. True it is not: the model only imitates.' },
+        { key: 'avoid', name: 'Avoid repeats', set: { t: 0, nr: '1' }, see: 'Another fix: the likeliest token, but no longer word twice in a sentence. The loop is gone.' }] },
     { key: 'surprise', name: 'Known and unknown', color: 'green', notes: '11.7', res: 'perp', keys: ['pr'], set: { ch: 'p' },
       watch: 'Under each token: the chance the model gave it before reading it. Red means surprised. Perplexity 10 is like guessing among 10 equally likely tokens.',
       variants: [{ key: 'known', name: 'Like the notes', set: { pr: 'The model learns the weights from the training data.' }, see: 'A new sentence, but in the style of its training text. Most tokens are no surprise.' },
@@ -456,7 +457,7 @@
     const f = forward(m, windowIds(ids, m.cfg.T));
     if (s.res === 'perp') return Object.assign({ ids: Array.from(f.ids) }, chances(f));
     if (s.res === 'prev') { const heads = headStats(f).map(L => L.map(q => q.prev)); return { heads, share: heads[o.l - 1][o.h - 1] }; }
-    const D = distribution(logitsAt(f, f.n - 1), { temperature: o.t, topK: o.k, topP: o.tp }), top = D.order.slice(0, 3).map(t => [t, D.final[t]]);
+    const D = distribution(logitsAt(f, f.n - 1), { temperature: o.t, topK: o.k, topP: o.tp, ban: o.nr === '1' ? repeats(tk, ids) : null }), top = D.order.filter(t => !D.ban || !D.ban.has(t)).slice(0, 3).map(t => [t, D.final[t]]);
     return { id: top[0][0], p: top[0][1], kept: D.nKept, top, rest: 1 - top.reduce((q, t) => q + t[1], 0) };
   }
 

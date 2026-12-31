@@ -4,10 +4,10 @@
 (function () {
   'use strict';
   const A = window.PGA.gpt, M = window.PGM, K = PG.tut, { f, par, rd, same, N, W, tok } = K, esc = PG.esc, once = K.memo();
-  const PRE = 4, PROMPT = 'Overfitting means that the model', SEED = 18;   // PRE: the number of this prompt in the lab's menu
-  const LAB = { temperature: 0.8, topK: 40, topP: 0.95 };                  // the sampling settings of the lessons (the lab itself starts at T = 0.3 and avoids repeats)
+  const PRE = 4, PROMPT = 'Overfitting means that the model', SEED = 14;   // PRE: the number of this prompt in the lab's menu
+  const LAB = { temperature: 0.8, topK: 40, topP: 0.95, avoid: true };     // the sampling settings of the lessons (the lab itself starts at T = 0.3)
   const GREEDY = Object.assign({}, LAB, { temperature: 0 });
-  const CUT = { temperature: 0.8, topK: 5, topP: 0.9 };                    // the settings of the lesson on sampling
+  const CUT = { temperature: 0.8, topK: 5, topP: 0.9, avoid: true };       // the settings of the lesson on sampling
   const NG = 12;                                                           // tokens written for the texts on the page
 
   // the weights: the same file, and the same promise, as loadWeights in gpt.js, so it is fetched once
@@ -28,12 +28,13 @@
   const pass = () => once('pass', () => A.forward(model(), ids()));
   const last = () => ids().length - 1;                                     // the position of “ model”
   const logits = () => once('logits', () => A.logitsAt(pass(), last()));
-  const dist = o => once('dist' + JSON.stringify(o), () => A.distribution(logits(), o));
+  const rule = (o, list) => (o.avoid ? Object.assign({ ban: A.repeats(model().tokenizer, list) }, o) : o);   // “Avoid repeats”
+  const dist = o => once('dist' + JSON.stringify(o), () => A.distribution(logits(), rule(o, ids())));
   // text written token by token as in the lab: the last 64 tokens go in, one token is drawn with the seeded generator
   const gens = {};
   function write(o, n) {
     const g = gens[JSON.stringify(o)] || (gens[JSON.stringify(o)] = { ids: ids().slice(), r: M.rng(SEED) }), m = model();
-    while (g.ids.length < ids().length + n) { const w = A.windowIds(g.ids, m.cfg.T), q = A.forward(m, w); g.ids.push(A.sample(A.distribution(A.logitsAt(q, q.n - 1), o), g.r)); }
+    while (g.ids.length < ids().length + n) { const w = A.windowIds(g.ids, m.cfg.T), q = A.forward(m, w); g.ids.push(A.sample(A.distribution(A.logitsAt(q, q.n - 1), rule(o, g.ids)), g.r)); }
     return g.ids.slice(ids().length, ids().length + n);
   }
   const row = (X, i, d) => Array.from(X.subarray(i * d, (i + 1) * d));
@@ -44,7 +45,7 @@
   // the lessons that follow a scenario of the lab: version v of it with its prompt, its pass and, where it writes, its text
   const sc = (key, v) => once(`sc ${key}${v}`, () => {
     const S = A.scenario(key), o = A.scenarioSet(S, v), m = model(), I = m.tokenizer.encode(o.pr), F = A.forward(m, I);
-    const txt = S.N ? A.generate(m, I, S.N, { temperature: o.t, topK: o.k, topP: o.tp }, o.seed) : I;
+    const txt = S.N ? A.generate(m, I, S.N, { temperature: o.t, topK: o.k, topP: o.tp, avoid: o.nr === '1' }, o.seed) : I;
     return { S, o, I, F, i: I.length - 1, txt, name: S.variants[v].name, z: A.logitsAt(F, F.n - 1), r: A.scenarioResult(m, S, o, txt) };
   });
   const scSet = (key, v, more) => Object.assign({ sn: key, sv: A.scenario(key).variants[v].key }, more);   // the lab fills in the settings of the scenario
@@ -251,9 +252,9 @@
     },
     // scenario “Top-k or top-p”
     cuts() {
-      const R = [0, 1, 2, 3].map(v => sc('cuts', v)), full = r => once('full' + r.o.pr, () => A.distribution(r.z, { temperature: 1, topK: 0, topP: 1 })), A_ = full(R[0]), B_ = full(R[2]), cum = D => { let c = 0; return D.order.map(id => (c += D.final[id])); }, ca = cum(A_), cb = cum(B_), k = R[0].o.k, p = R[1].o.tp, na = ca.findIndex(c => c >= p) + 1, nb = cb.findIndex(c => c >= p) + 1, a0 = A_.order[0], b0 = B_.order[0];
+      const R = [0, 1, 2, 3].map(v => sc('cuts', v)), full = r => once('full' + r.o.pr, () => A.distribution(r.z, rule({ temperature: 1, topK: 0, topP: 1, avoid: r.o.nr === '1' }, r.I))), A_ = full(R[0]), B_ = full(R[2]), cum = D => { let c = 0; return D.order.map(id => (c += D.final[id])); }, ca = cum(A_), cb = cum(B_), k = R[0].o.k, p = R[1].o.tp, na = ca.findIndex(c => c >= p) + 1, nb = cb.findIndex(c => c >= p) + 1, a0 = A_.order[0], b0 = B_.order[0];
       const names = [`“${R[0].o.pr}”`, `“… keys and”`];
-      return { ok: na === R[1].r.kept && nb === R[3].r.kept && R[0].r.kept === k && R[2].r.kept === k && same(rd(A_.final[a0], 4) / rd(ca[k - 1], 4), R[0].r.p, 3) && nb === 1 && na > 100, list: [
+      return { ok: na === R[1].r.kept && nb === R[3].r.kept && R[0].r.kept === k && R[2].r.kept === k && same(rd(A_.final[a0], 5) / rd(ca[k - 1], 5), R[0].r.p, 3) && nb === 1 && na > 100, list: [
         { t: 'Sort', d: 'Sort the tokens by probability, for both prompts.', alt: 'Bars: the five likeliest tokens after each prompt', tex: 'p_{(1)}\\ge p_{(2)}\\ge p_{(3)}\\ge\\dots',
           draw: (ctx, w, h, C) => [[A_, C.blue], [B_, C.green]].forEach(([D, col], q) => { const y = q * h / 2; ctx.save(); ctx.translate(0, y + 16); K.hbars(ctx, w, h / 2 - 16, C, D.order.slice(0, k).map(id => ({ name: show(id), v: D.final[id], text: pct(D.final[id]), color: col })), { name: 66, num: 50, max: 1 }); ctx.restore(); label(ctx, C, names[q], 9, y + 11, { bold: true, size: 12 }); }),
           n: [`After ${names[0]} the best token has only ${N(pct(A_.final[a0]))}: many tokens fit.`, `After “${R[2].o.pr}” it has ${N(pct(B_.final[b0]))}: one token fits.`] },
@@ -265,7 +266,7 @@
           n: [`Many fit: ${N(na)} tokens are kept. One fits: ${N(nb)} is enough.`, 'Top-p follows the model. It keeps much when the model is unsure and little when it is sure.'] },
         { t: 'Rescale', d: 'Divide the kept probabilities by their sum, so they add up to 1 again.', alt: 'Bars: the kept tokens before and after rescaling', tex: 'p_w^{\\text{new}}=\\frac{p_w}{\\sum_{\\text{kept}}p}',
           draw: (ctx, w, h, C) => K.hbars(ctx, w, h, C, A_.order.slice(0, k).map((id, r) => ({ name: show(id), v: A_.final[id] / ca[k - 1], text: pct(A_.final[id] / ca[k - 1]), color: C.blue, on: !r })), { name: 66, num: 52 }),
-          n: [`First prompt, k = ${k}: ${T_(a0)} goes from ${N(pct(A_.final[a0]))} to ${W(`${f(A_.final[a0], 4)} / ${f(ca[k - 1], 4)} = ${f(R[0].r.p, 3)}`)}.`, 'Then one of the kept tokens is drawn.'] }] };
+          n: [`First prompt, k = ${k}: ${T_(a0)} goes from ${N(pct(A_.final[a0]))} to ${W(`${f(A_.final[a0], 5)} / ${f(ca[k - 1], 5)} = ${f(R[0].r.p, 3)}`)}.`, 'Then one of the kept tokens is drawn.'] }] };
     },
     // scenario “Loops and nonsense”
     loop() {
@@ -280,7 +281,7 @@
           n: [`“${text(R[0].I.slice(-2)).trim()}” appears ${N(ends.length)} times. Each time ${T_(nx)} is the likeliest next token, though it never has more than ${N(pct(Math.max(...PS)))}.`] },
         { t: 'Measure', d: 'Mark every token that ends a run of four tokens which came before.', draw: txt(0), tex: `\\frac{\\text{marked}}{\\text{written}}=\\frac{${cnt[0]}}{${N_}}=${f(cnt[0] / N_, 2)}`, n: [`${N(pct(cnt[0] / N_))} of the written tokens repeat something.`] },
         { t: 'Add chance', d: 'Draw at random instead. But not too wildly.', draw: `<p><b>T = ${R[1].o.t}, no cuts</b></p>${txt(1)}<p><b>T = ${R[2].o.t}, k = ${R[2].o.k}, p = ${R[2].o.tp}</b></p>${txt(2)}`, rule: 'some chance, but no tail',
-          n: ['Both texts repeat nothing. The first one breaks up into words that do not exist: the long tail wins too often.', 'The second one cuts the tail and keeps real words.'] }] };
+          n: ['Both texts repeat nothing. The first one breaks up into words that do not exist: the long tail wins too often.', 'The second one cuts the tail and keeps real words.', `A second way out: stay at T = 0 and switch on <b>Avoid repeats</b>. Then it writes “${text(sc('loop', 3).txt.slice(0, n0 + 12))} …”`] }] };
     },
     // scenario “Known and unknown”
     surprise() {
@@ -319,7 +320,7 @@
   };
 
   /* ---------- the lessons ---------- */
-  const set = more => Object.assign({ pre: PRE, t: LAB.temperature, nr: '0' }, more);   // T of the lessons, no rule against repeats
+  const set = more => Object.assign({ pre: PRE, t: LAB.temperature }, more);   // T of the lessons
   const noScale = () => { const c = A.explainCell(pass(), 0, 1, last(), 0), p = A.softmaxRow(c.scores.map(s => s * Math.sqrt(c.dk))); return [Math.max(...c.alphas), Math.max(...p)]; };
   const tile = (o, t, note) => () => { const s = text(write(o, NG)); return `<b>T = ${t}${note}</b><br>“… the model${s}${/\.$/.test(s) ? '' : '…'}”`; };
   const fits = s => { if (s.sn && A.scenario(s.sn)) return s.sn;            // the lesson of a scenario has its name
@@ -394,7 +395,7 @@
         sym: '\\(w\\) and \\(v\\) stand for tokens of the vocabulary. \\(\\text{LN}_f\\) is the final layer norm and \\(\\mathbf e_w\\) the row of token \\(w\\) in the token table, so the table is used twice: to read and to answer. \\(z_w\\) is the <b>logit</b>, \\(T\\) the temperature and \\(p_w\\) the probability. <b>Top-p</b> is also called nucleus sampling.',
         facts: [['You choose', '<b>T</b> with its slider under Run. Beside it, cut by <b>Top-k</b>, <b>Top-p</b>, <b>Both</b> or <b>No cut</b>, with a slider for k and one for p.'], ['How to pick', 'T = 0.8 with k = 40 and p = 0.95 is a common start, and our lessons use it. The lab opens with T = 0.3, because a model this tiny soon drifts. Lower T or p when the text drifts, raise them when it repeats itself.'], ['Low T', 'safe and steady, but it soon repeats itself', 'g'], ['High T', 'surprising, but words and sentences fall apart', 'b']],
         how: [tile(GREEDY,'0', ' (greedy)'), tile(Object.assign({}, LAB, { temperature: 0.3 }), '0.3', ' (the lab opens with it)'), tile(LAB, '0.8', ' (used in our lessons)'), tile(Object.assign({}, LAB, { temperature: 1.5 }), '1.5', '')],
-        note: `The four texts: the same prompt, seed ${SEED}, k = 40 and p = 0.95, Avoid repeats off, only T differs. Another seed can change the last three. The greedy text stays the same.`,
+        note: `The four texts: the same prompt, seed ${SEED}, k = 40 and p = 0.95, Avoid repeats on, only T differs. Another seed can change the last three. The greedy text stays the same.`,
         set: set({ seed: SEED, k: 5, tp: 0.9 }), watch: 'The right end of the picture: four tokens are left. Solid is after the cuts, dashed is before. Move the sliders for the temperature, k and p and see which tokens are cut. Sample one draws a token.',
         ask: ['What does the Entropy tile say?', () => `How unsure the choice is, in nats. It is 0 when only one token is possible and grows when many tokens have similar chances. For this prompt it is ${f(A.entropy(dist(CUT).final))} with k = 5 and p = 0.9, and ${f(A.entropy(dist(LAB).final))} with T = 0.8, k = 40 and p = 0.95.`] },
 
@@ -419,7 +420,7 @@
         idea: 'Imagine a walker who takes the widest path at every crossing. Once they come back to a crossing they know, they walk in circles forever. A little chance breaks the circle. Too much chance leads into the bushes.',
         sym: '\\(\\arg\\max_w z_w\\) means: the token \\(w\\) with the highest score. A <b>run of four</b> is four tokens in a row. The lab counts the written tokens that end such a run for the second time.',
         facts: [['Sign', 'the same phrase within a few lines'], ['What helps', 'T around 0.8 together with top-k or top-p', 'g'], ['Also helps', '<b>Avoid repeats</b> under Run: no longer word twice in a sentence, and no run of three tokens again. Chatbots often lower the score of tokens they already wrote.', 'g'], ['Too much', 'T = 2 without cuts: no loops, but many words that do not exist', 'b']],
-        set: scSet('loop', 0), watch: 'The scenario “Loops and nonsense” is open. Press “Compare all”. The Inspector shows the three texts, with the repeated tokens marked.',
+        set: scSet('loop', 0), watch: 'The scenario “Loops and nonsense” is open. Press “Compare all”. The Inspector shows the four texts, with the repeated tokens marked.',
         ask: ['Are large models safe from loops?', () => 'They loop less often, but it still happens, mostly with greedy decoding and long outputs. That is why chatbots normally draw with some chance.'] },
 
       { id: 'surprise', scn: ['surprise'], short: 'Known and unknown', title: 'Measuring surprise: perplexity', color: 'green',
