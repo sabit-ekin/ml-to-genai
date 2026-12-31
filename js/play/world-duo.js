@@ -228,7 +228,7 @@
 
     return {
       start(a) {
-        css(); a = a || {}; pair = PAIRS[a.dp] ? a.dp : 'start'; on = true; ui = {}; panel(); choose(pair);
+        css(); a = a || {}; pair = Object.keys(PAIRS).includes(a.dp) ? a.dp : 'start'; on = true; ui = {}; panel(); choose(pair);
         const s = clamp(+a.dt || 0, 0, STEPS); if (s) { while (W2[1].T.step < s) ui.o.step(); W2.forEach(w => { w.acc = A.evaluate(w.N, 'test'); }); evalAt = s; think('wave'); }
         const g = String(a.dn || '').split('.').map(Number); if (g.length === 3 && W2[g[0]] && g[1] >= 0 && g[1] <= W2[g[0]].N.L && g[2] >= 1 && g[2] <= W2[g[0]].N.sizes[g[1]]) look({ k: g[0], l: g[1], j: g[2] - 1 });
       },
