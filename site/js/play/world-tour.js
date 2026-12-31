@@ -51,14 +51,14 @@
 
   /* ================= the ready-made tour: the default network and the test picture 2 (a handwritten 2) ================= */
   const EX = (() => {
-    const N = { h: 'deep', act: 'relu', lr: 0.002, seed: 1, steps: 500 }, V = o => Object.assign({ mode: 'explore', step: null, d: 1, nz: 0, own: null, y: null, show: 12, lines: 's', off: [], lev: 'world', l: 0, j: 0, look: null, asp: null, cam: null, extra: null }, o);
+    const N = { h: 'small', act: 'relu', lr: 0.002, seed: 1, steps: 500 }, V = o => Object.assign({ mode: 'explore', step: null, d: 1, nz: 0, own: null, y: null, show: 12, lines: 's', off: [], lev: 'world', l: 0, j: 0, look: null, asp: null, cam: null, extra: null }, o);
     return { v: 1, app: 'world-tour', name: 'From pixel to answer', net: N, stops: [
       { title: 'The network sees only numbers', note: 'This wall is a handwritten digit, cut into 8\u00a0×\u00a08 pixels. Each pixel is a number from 0 (empty) to 1 (full of ink). What digit do you see? The network has to find out from 64 numbers.', view: V({ lev: 'layer', l: 0 }) },
       { title: 'A weight changes the signal', note: 'The ring multiplies the number of one pixel by a weight. Blue weights push the next neuron up, orange ones push it down. Training has found these weights.', view: V({ mode: 'signal', step: 3 }) },
-      { title: 'Every neuron has a wish list', note: 'We are inside a neuron and look back at the wall where the signals arrive. Blue: it hopes for ink here. Orange: it does not want ink here. Does the picture fit its wishes?', view: V({ lev: 'inside', l: 1, j: 40, look: 'back' }) },
-      { title: 'Add it all up, then decide', note: 'All 64 signals push the bead along the line. The curve above it decides what goes on. Below zero the gate stays shut. Here the sum is above zero, so the gate is open and one number leaves.', view: V({ lev: 'inside', l: 1, j: 40 }) },
-      { title: 'Deeper layers combine', note: 'This layer never sees a pixel. It sees what the neurons before it have found. Bright neurons send a strong signal, dark ones stay silent. Who can explain why silence is also information?', view: V({ lev: 'layer', l: 3 }) },
-      { title: 'Ten answers, one winner', note: 'Each of these ten neurons stands for one digit. They turn their scores into probabilities, and the longest bar wins. Was your guess at the first stop the same?', view: V({ lev: 'layer', l: 4 }) },
+      { title: 'Every neuron has a wish list', note: 'We are inside a neuron and look back at the wall where the signals arrive. Blue: it hopes for ink here. Orange: it does not want ink here. Does the picture fit its wishes?', view: V({ lev: 'inside', l: 1, j: 17, look: 'back' }) },
+      { title: 'Add it all up, then decide', note: 'All 64 signals push the bead along the line. The curve above it decides what goes on. Below zero the gate stays shut. Here the sum is above zero, so the gate is open and one number leaves.', view: V({ lev: 'inside', l: 1, j: 17 }) },
+      { title: 'Deeper layers combine', note: 'This layer never sees a pixel. It sees what the neurons before it have found. Bright neurons send a strong signal, dark ones stay silent. Who can explain why silence is also information?', view: V({ lev: 'layer', l: 2 }) },
+      { title: 'Ten answers, one winner', note: 'Each of these ten neurons stands for one digit. They turn their scores into probabilities, and the longest bar wins. Was your guess at the first stop the same?', view: V({ lev: 'layer', l: 3 }) },
       { title: 'The same network before training', note: 'Same neurons, same connections, same picture. Only the weights are still random, so no answer stands out, and its best guess is wrong. Learning means finding better weights.', net: Object.assign({}, N, { steps: 0 }), view: V({ lev: 'world' }) }
     ] };
   })();

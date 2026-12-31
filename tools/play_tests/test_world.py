@@ -2,6 +2,8 @@
 guided route; silenced neurons; a drawing reduced like the dataset; and what the texts claim about training."""
 import json
 
+import os
+
 import numpy as np
 
 ACT = {"relu": (lambda z: np.maximum(0, z), lambda z: (z > 0) * 1.0), "tanh": (np.tanh, lambda z: 1 - np.tanh(z) ** 2),
@@ -100,6 +102,18 @@ def test_training_claims(js):
 def test_tutorial_claims(js):
     r = js("const N = A.trainer({ hidden: [72, 48, 28], lr: 0.002, seed: 1 }).run(500).N, base = A.evaluate(N, 'test').acc, one = [], h = new Set(); for (let l = 1; l < 4; l++) for (let j = 0; j < N.sizes[l]; j++) { one.push(A.evaluate(N, 'test', new Set([A.key(l, j)])).acc); if (j % 2 === 0) h.add(A.key(l, j)); } out = { base, one, half: A.evaluate(N, 'test', h).acc, wrong: A.ranking(N).filter(q => q.guess !== q.y).length };")
     one = np.array(r["one"]); assert (one >= r["base"]).sum() > 50 and one.min() < r["base"] - 0.04 and r["half"] < 0.6 and r["wrong"] > 0, (r["base"], one.min(), r["half"])
+
+
+def test_default_network_claims(js):
+    """24 · 16, the network the lab opens with: the counts on its card, and what the lessons say about it"""
+    import re
+    r = js("const N = A.trainer({ hidden: [24, 16], lr: 0.002, seed: 1 }).run(500).N, T = A.images('test'), base = A.evaluate(N, 'test').acc, one = [], h = new Set(); for (let l = 1; l < 3; l++) for (let j = 0; j < N.sizes[l]; j++) { one.push(A.evaluate(N, 'test', new Set([A.key(l, j)])).acc); if (j % 2 === 0) h.add(A.key(l, j)); } const F = A.forward(N, T.X[1]), N0 = A.trainer({ hidden: [24, 16], lr: 0.002, seed: 1 }).N, q = A.ranking(N).find(r => r.guess !== r.y), x = T.X[q.i], G = A.forward(N, x), B = A.backward(N, G, q.y), P = A.copy(N); for (let l = 1; l <= N.L; l++) { const n = N.sizes[l - 1]; B.d[l].forEach((d, j) => { P.b[l][j] -= 0.001 * d; for (let i = 0; i < n; i++) P.W[l][j * n + i] -= 0.001 * d * G.a[l - 1][i]; }); } out = { base, one, half: A.evaluate(N, 'test', h).acc, count: [A.nWeights(N), A.nParams(N)], tour: [F.guess, T.y[1], F.z[1][17], A.forward(N0, T.X[1]).guess], step: [G.p[q.y], A.forward(P, x).p[q.y]], seeds: [1, 2, 3, 4, 5].map(seed => A.evaluate(A.trainer({ hidden: [24, 16], lr: 0.002, seed }).run(500).N, 'test').acc) };")
+    one = np.array(r["one"]); assert min(r["seeds"]) >= 0.92 and (one >= r["base"]).sum() >= 5 and one.min() < r["base"] - 0.2 and r["half"] < 0.5, r
+    assert r["count"] == [64 * 24 + 24 * 16 + 16 * 10, 64 * 24 + 24 * 16 + 16 * 10 + 50] == [2080, 2130]
+    assert r["tour"][0] == r["tour"][1] == 2 and r["tour"][2] > 0 and r["tour"][3] != 2, f"the ready-made class tour: {r['tour']}"
+    assert r["step"][1] > r["step"][0] + 0.05, "one small step must help visibly"
+    src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "site", "js", "play", "world.js"), encoding="utf-8").read()
+    assert re.search(r"DEFAULTS = \{[^}]*size: 'small'", src), "the lab opens with 24 · 16"
 
 
 def test_one_small_step(js):
