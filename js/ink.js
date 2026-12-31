@@ -1196,8 +1196,7 @@
   }
   const loopOf = cur => {
     const a = cur.from, b = cur.now, box = [a, [b[0], a[1]], b, [a[0], b[1]]];
-    if (cur.mouse) return box;
-    // a pen drawn straight across encloses nothing: then the box between its ends
+    // a free loop, with the mouse too (instructor, Dec 31, 2026); a line drawn straight across encloses nothing: then the box between its ends
     const s = cur.path.reduce((n, p, i) => { const q = cur.path[(i + 1) % cur.path.length]; return n + p[0] * q[1] - q[0] * p[1]; }, 0) / 2, d = Math.hypot(a[0] - b[0], a[1] - b[1]);
     return Math.abs(s) < 0.08 * d * d ? box : cur.path;
   };
@@ -1488,7 +1487,7 @@
       if (cur.pick) {
         cur.now = [e.clientX, e.clientY];
         cur.far = cur.far || Math.hypot(cur.now[0] - cur.from[0], cur.now[1] - cur.from[1]) >= 4;   // no longer a tap, even if a loop ends where it began
-        if (!cur.mouse) cur.path.push(...(e.getCoalescedEvents ? e.getCoalescedEvents() : []).map(v => [v.clientX, v.clientY]), cur.now);
+        cur.path.push(...(e.getCoalescedEvents ? e.getCoalescedEvents() : []).map(v => [v.clientX, v.clientY]), cur.now);
         if (!frame) frame = requestAnimationFrame(paintLive);
         return;
       }
