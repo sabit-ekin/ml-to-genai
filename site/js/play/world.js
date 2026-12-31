@@ -20,6 +20,7 @@
     conv: { t: 'Convolutional network', s: 'Small filters slide over the picture', g: 'Other worlds', f: ['world-conv-algo', 'world-conv'] },
     words: { t: 'Transformer', s: 'Words look at each other to guess the next one', g: 'Other worlds', f: ['gpt-weights', 'gpt-algo', 'world-words'] },
     tour: { t: 'Class tour', s: 'Save your own stops and notes, then present them', g: 'For class', f: ['world-tour'], tool: true },
+    vr: { t: 'Enter with a headset', s: 'Stand inside the network', g: 'For class', f: ['world-vr'], tool: true, xr: true },
   };
   const loads = {}, addScript = f => loads[f] || (loads[f] = new Promise(res => { const s = document.createElement('script'); s.src = `js/play/${f}.js?v=${window.SITE_VERSION || ''}`; s.onload = () => res(true); s.onerror = () => { delete loads[f]; s.remove(); res(false); }; document.head.appendChild(s); }));
   const IC = {
@@ -446,7 +447,7 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
     }
 
     /* ================= the frame ================= */
-    let raf = 0, last = 0, on = true, seen = true, q = 1, slow = 0, fast = 0, introOff = false, capEl = null;
+    let raf = 0, last = 0, on = true, trains = false, seen = true, q = 1, slow = 0, fast = 0, introOff = false, capEl = null;
     function frame(ts) {
       raf = requestAnimationFrame(frame); if (!on || !seen || !cv.offsetParent && !wo.classList.contains('wo-full')) { last = 0; return; }
       const dt = last ? Math.min(0.05, (ts - last) / 1000) : 0.016, raw = last ? ts - last : 16; last = ts;
@@ -665,10 +666,10 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
     }
     const ctx = {
       A, S3, E, PG, el, F, esc, cam, V, st, wo, cv, still, TOUCH, snd, params: P, STEPS, SIZES, MODS, clamp, mix, mix3, smooth, sg, sgn, PI,
-      get N() { return N; }, get T() { return T; }, get G() { return G; }, get x() { return x; }, get y() { return y; }, get FW() { return FW; }, get BW() { return BW; }, get acc() { return acc; }, get now() { return now; }, get flight() { return flight; }, get trip() { return trip; }, get lent() { return lent; }, get cinema() { return !!cinema; }, get capEl() { return capEl; }, get hov() { return hov; }, get shown() { return shown; }, get maxA() { return maxA; }, get open() { return act; },
+      get N() { return N; }, get T() { return T; }, get G() { return G; }, get x() { return x; }, get y() { return y; }, get FW() { return FW; }, get BW() { return BW; }, get acc() { return acc; }, get now() { return now; }, get flight() { return flight; }, get trip() { return trip; }, get lent() { return lent; }, get cinema() { return !!cinema; }, get capEl() { return capEl; }, get hov() { return hov; }, get shown() { return shown; }, get maxA() { return maxA; }, get open() { return act; }, get inner() { return inner; }, get run() { return run; },
       trained, training: () => run.playing(), trainedNet, askTrain, showNet, showPicture, think: how => think(how), fire, nextPic, hard: () => A.ranking(N), pct, right, nm, Nm, lname, topOf,
-      go, ride, fly, fit, free, POSE, dir, eyeOf, lab, proj, pickFrom, zoom, stepOut, setMode, setCinema: v => setCinema(v), closeTool, setFull, setSky, stage: setStage, panel, nocard: v => wo.classList.toggle('nocard', v !== false),
-      say, refreshCard: () => refreshCard(), save: () => save(), snapshot, visit, redraw: () => { dirty = true; }, step: dt => step(dt), pause(v) { on = !v; last = 0; }, view: () => view
+      go, hit: h => hit(h), ride, fly, fit, free, POSE, dir, eyeOf, lab, proj, pickFrom, zoom, stepOut, setMode, setCinema: v => setCinema(v), closeTool, setFull, setSky, stage: setStage, panel, nocard: v => wo.classList.toggle('nocard', v !== false),
+      say, refreshCard: () => refreshCard(), save: () => save(), snapshot, visit, redraw: () => { dirty = true; }, step: dt => step(dt), pause(v, train) { on = !v; trains = !!train; last = 0; }, view: () => view
     };
     function setMode(m, stay, arg) {
       if (MODS[m] && !kits[m]) { asked = m; loadMod(m).then(k => { if (k && asked === m) { asked = null; setMode(m, stay, arg); } }); return; }
@@ -680,7 +681,7 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
     }
     const deck = el(wo, 'aside', 'wo-deck wo-p'); deck.setAttribute('aria-label', 'Controls');
     const sT = el(deck, 'section', '', '<h3>Train the network</h3>'), run = PG.runner(sT, {
-      speeds: [['Slow', 0.5], ['Normal', 1.5], ['Fast', 6]], speed: 1, playLabel: 'Train', stepLabel: 'One step', visible: () => on,
+      speeds: [['Slow', 0.5], ['Normal', 1.5], ['Fast', 6]], speed: 1, playLabel: 'Train', stepLabel: 'One step', visible: () => on || trains,
       step() { if (lent) showNet(null); if (T.step >= goal) goal = T.step + STEPS; backup = null; T.next(); surv = null; return T.step < goal; },
       draw() { if (tour) { const s = tstep, m = st.mode; tour = m === 'learn' ? learnTour() : signalTour(); tstep = s; } if (T.step % 8 === 0 || !run.playing()) acc = A.evaluate(N, 'test').acc; think('now'); paintPic(); meters(); if (!run.playing()) save(); },
       reset() { P.tr = 0; newNet(); if (V.lev !== 'world') go('world'); }, toEnd() { if (lent) showNet(null); while (T.step < goal) T.next(); surv = null; },
