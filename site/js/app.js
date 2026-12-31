@@ -2797,7 +2797,7 @@
   Ink.init([], { mode: () => (slides ? 'slides' : 'notes'), onChange: syncDock, onSelect: (info, at) => selBar(info, at), onFlip: t => toast(t === 'eraser' ? 'Eraser. Double-tap again to go back' : INKS[t].name, 1600),
     onFull: () => toast('This browser has no more room for ink: new marks will be gone when the page closes. Print or save them, or clear ink you no longer need.', 12000),
     onKept: () => toast('The eraser leaves axes where they are, so you can correct a curve on them. To remove them, select them and press Delete, or erase whole strokes.', 5500),
-    onNone: () => toast(marksHere() ? 'Nothing there. Click a mark, or drag a box around it.' : noMarks(), 4500),
+    onNone: () => toast(marksHere() ? 'Nothing there. Click a mark, or draw a loop around it.' : noMarks(), 4500),
     // undo or redo changed a mark somewhere else in this section: go there, so that the change is seen
     onStep: u => {
       const i = units.indexOf(u);
@@ -2808,7 +2808,7 @@
   function syncDock() {
     syncPill();
     if (Ink.tool === 'pen' || Ink.tool === 'pencil') penTip();
-    if (Ink.tool === 'select') tipOnce('entc689-sel-tip', 'Tap a mark, or drag around several. Then move, resize or turn them, or use the buttons.');
+    if (Ink.tool === 'select') tipOnce('entc689-sel-tip', 'Tap a mark, or draw a loop around several. Then move, resize or turn them, or use the buttons.');
   }
   const marksHere = () => (slides ? Ink.count([units[cur]]) : Ink.count());
   const noMarks = () => `No marks ${slides ? 'on this slide' : 'in this section'} yet. This tool works on what you write, draw or type, not on the text and figures of the ${slides ? 'slide' : 'page'}.`;
