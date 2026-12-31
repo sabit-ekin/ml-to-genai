@@ -130,6 +130,8 @@ Start from `site/lectures/_template.html`; `ch04/02-gradient-descent.html` and `
 
 ## Publishing
 - GitHub Pages serves the `gh-pages` branch, generated from `site/` by `sh publish-site.sh` (stamps a version so browsers fetch fresh files, pushes `main`, updates `gh-pages`). Standing go-ahead once checked (see Fixed decisions); report what went live and check the live site afterward.
+- **Change log** (instructor, Dec 31, 2026): `CHANGELOG.md` is written for people who teach from their own copy. When a publish holds something they would notice, add a line under the current month, in the same commit round. Write it on `main` just before publishing, never on a branch, so branches do not clash. Corrections to the content come first, with the section number and a link to the commit; anything renamed, renumbered or removed goes under "If you keep a copy". Say what is true now, not every step on the way, and nothing about reviews or private files.
+- **Monthly release:** at the first publish of a new month, first close the month before if it has entries: put its last site version in its heading text, then `gh release create vYYYY.MM --target <last commit of that month>` with that month's part of the change log as the notes. The new month starts with a compare link from that tag.
 - claude.ai Artifact copies (older, secondary): course site `https://claude.ai/artifact/Vxng77AN8gZYLnDvEXkGSY`, design gallery `https://claude.ai/artifact/6JGtusPW9XVgKQDPP1gSnd`. The Claude host rejects `.zip/.whl/.py`, so Python cannot run there. Do not republish them unless asked.
 
 ## Known gotchas

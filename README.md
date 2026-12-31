@@ -41,6 +41,7 @@ Open course notes, developed for **ENTC 689 and ESET 489 at Texas A&M University
 | Go further | [Resources](https://sabit-ekin.github.io/ml-to-genai/#resources): videos, courses, papers and tools by topic |
 | Teach with it | [Teaching with this site](https://sabit-ekin.github.io/ml-to-genai/#teach): sample paths through the course |
 | Ask a question | The **Ask or comment** button on any page, or [Discussions](https://github.com/sabit-ekin/ml-to-genai/discussions) |
+| See what changed | The [change log](CHANGELOG.md), and how to [keep your copy up to date](#keep-your-copy-up-to-date) |
 
 ## What's inside
 
@@ -138,6 +139,42 @@ python3 -m http.server 8765 --directory site
 ```
 
 Then open <http://localhost:8765/>. Opening `site/index.html` by double-clicking will not work: the sections and the Python need a web server.
+
+## Keep your copy up to date
+
+The [change log](CHANGELOG.md) says what is new and what was corrected. For an email when a new version is out, press **Watch → Custom → Releases** at the top of this page.
+
+| Your copy | How to update it |
+|---|---|
+| A clone you have not changed | Run `git pull` in its folder |
+| A fork on GitHub | Press **Sync fork**, then **Update branch**. If GitHub offers to discard your commits, say no: that deletes your own changes. Use the steps below instead |
+| A clone or fork with your own changes | Follow the steps below |
+| A ZIP download | Download the [latest release](https://github.com/sabit-ekin/ml-to-genai/releases/latest) and copy your own files into it. A fork or a clone makes the next update easier |
+
+**With your own changes.** Commit them first. Then, in the folder of your copy:
+
+```bash
+git remote add upstream https://github.com/sabit-ekin/ml-to-genai.git   # only the first time
+git fetch upstream
+git merge upstream/main
+```
+
+Git keeps your changes and adds the new ones. It stops only where both sides changed the same lines, and you choose which to keep.
+
+If you have published your copy with `publish-site.sh`, it will stop at `site/index.html`, `site/atlas.html` and `site/version.json`, because every publish writes a new version number into them. If you never edited these three by hand, take the new ones:
+
+```bash
+git checkout --theirs site/index.html site/atlas.html site/version.json
+git add site/index.html site/atlas.html site/version.json
+git commit --no-edit
+```
+
+If you did edit one of them, open it and settle each clash yourself, because `--theirs` replaces the whole file. Afterward, publish your copy again.
+
+**To make updates easy**
+- Put your own material in new section files, at the end of a chapter, and add each one to `site/js/course-plan.js`. New files do not clash with updates.
+- If you publish your own copy, change the `GISCUS` line in `site/js/feedback.js` to your repository, or empty its `categoryId`. Otherwise your students' questions arrive in this course's Discussions.
+- Keep the credit line below, and say that you made changes.
 
 ## For instructors and contributors
 
