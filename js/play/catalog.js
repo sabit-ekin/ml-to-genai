@@ -546,7 +546,7 @@
 
   // the categories of the gallery and the order of the labs in them: [key, name, one line, slugs]. A new lab goes in exactly one.
   window.PG_TOPICS = [
-    ['neural', 'Neural network basics', 'Design a network, choose its parts and train it.', ['world', 'neural', 'designer', 'activation', 'loss', 'optimize']],
+    ['neural', 'Neural network basics', 'Design a network, choose its parts and train it.', ['neural', 'designer', 'activation', 'loss', 'optimize']],
     ['arch', 'Deep learning architectures', 'Networks built for images, sequences, graphs and physics.', ['cnn', 'sequence', 'graph', 'pinn']],
     ['ml', 'Machine learning', 'Fit curves, separate classes, find groups and reason with probability.', ['regression', 'classify', 'cluster', 'dimred', 'bayes']],
     ['language', 'Language models and agents', 'See a whole small GPT at work, then its parts: tokens and attention. Then give a system sources and tools.', ['gpt', 'language', 'attention', 'rag', 'agents']],
@@ -563,9 +563,10 @@
       notes: ['6.2', '6.3', '7.1', '7.2', '7.3', '7.4', '7.5', '7.6', '7.7', '8.1'],
       next: [['designer', 'start from a problem and get a whole design, with reasons'], ['activation', 'change one part only: what it does to a neuron and to the gradient'], ['optimize', 'watch the optimizers alone, on surfaces you can see']],
       thumb: TH.neural() },
-    { slug: 'world', ready: true, title: 'World of neurons', scripts: ['js/play/vaegan-digits.js', 'js/play/world-gl.js', 'js/play/world-scene.js'],
+    // home: opens from the home page and is not in the gallery (instructor, Dec 31, 2026: it is 3D, the Playgrounds are 2D); the links from notes and labs stay
+    { slug: 'world', ready: true, home: true, title: 'World of neurons', scripts: ['js/play/vaegan-digits.js', 'js/play/world-gl.js', 'js/play/world-scene.js'],
       tagline: 'Fly through a real neural network in 3D and step inside its neurons.',
-      blurb: 'A neural network as a world you can travel in. It reads handwritten digits, with 50 neurons and 2,080 connections, and you train it yourself. Fly between the layers, ride a signal through a connection and see the weight change it, step inside a neuron and watch it add up everything that arrives, then follow the answer out. A guided ride explains one signal from pixel to answer, a second one shows how the mistake travels back, and five missions let you hunt for neurons. Under More you can fool the network with a few pixels, slide through its training, put two networks side by side, visit a convolutional network, climb through a transformer stage by stage, and save your own tour for class.',
+      blurb: 'A neural network as a world you can travel in. It reads handwritten digits, with 50 neurons and 2,080 connections, and you train it yourself. Fly between the layers, ride a signal through a connection and see the weight change it, step inside a neuron and watch it add up everything that arrives, then follow the answer out. A guided ride explains one signal from pixel to answer, a second one shows how the mistake travels back, and five missions let you hunt for neurons. Two more worlds stand beside it: a convolutional network, and a transformer to climb through stage by stage. Under More you can fool the network with a few pixels, slide through its training, put two networks side by side, and save your own tour for class.',
       methods: ['neuron', 'weights and bias', 'weighted sum', 'activation function', 'hidden layers', 'forward pass', 'softmax', 'backpropagation', 'handwritten digits', 'three-dimensional view', 'adversarial examples', 'convolution', 'attention', 'class tour'],
       notes: ['6.1', '6.2', '6.3', '6.4', '7.1', '9.1', '11.2', '11.3'],
       next: [['neural', 'build a network yourself, and read every weight and gradient'], ['cnn', 'see every product behind one pixel of a feature map'], ['gpt', 'the Transformer from this world as one flat picture, with its numbers']],
