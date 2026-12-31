@@ -106,9 +106,10 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
 
   PG.register('world', function mount(body, api) {
     css();
+    const own1 = (o, k) => Object.prototype.hasOwnProperty.call(o, k);   // only names of the lab, not words such as “constructor”
     const P = api.params, st = {
-      sky: P.sky === 'day' ? 'day' : 'night', size: SIZES[P.h] ? P.h : DEFAULTS.size, act: A.ACT[P.act] ? P.act : DEFAULTS.act, lr: RATES[P.lr] ? +P.lr : DEFAULTS.lr, seed: clamp(+P.ws || 1, 1, 9999), d: clamp(P.d == null ? 0 : +P.d || 0, 0, A.NTEST - 1), nz: clamp(+P.nz || 0, 0, 0.6),
-      show: clamp(+P.sh || 12, 2, 100), lines: P.ln === 'w' ? 'w' : 's', mode: ['explore', 'signal', 'learn', 'hunt'].includes(P.mx) || (MODS[P.mx] && !MODS[P.mx].tool) ? P.mx : 'explore', labels: P.lb !== '0', off: new Set()
+      sky: P.sky === 'day' ? 'day' : 'night', size: own1(SIZES, P.h) ? P.h : DEFAULTS.size, act: own1(A.ACT, P.act) ? P.act : DEFAULTS.act, lr: own1(RATES, P.lr) ? +P.lr : DEFAULTS.lr, seed: clamp(+P.ws || 1, 1, 9999), d: clamp(P.d == null ? 0 : +P.d || 0, 0, A.NTEST - 1), nz: clamp(+P.nz || 0, 0, 0.6),
+      show: clamp(+P.sh || 12, 2, 100), lines: P.ln === 'w' ? 'w' : 's', mode: ['explore', 'signal', 'learn', 'hunt'].includes(P.mx) || (own1(MODS, P.mx) && !MODS[P.mx].tool) ? P.mx : 'explore', labels: P.lb !== '0', off: new Set()
     };
     const wo = el(body, 'div', 'wo'); wo.dataset.sky = st.sky;
     wo.innerHTML = `<canvas class="wo-gl" tabindex="0" role="application" aria-label="World of neurons, a three-dimensional network. Arrow keys look around, plus and minus move in and out, Enter goes inside, Escape steps out."></canvas><div class="wo-labs" aria-hidden="true"></div>`;
