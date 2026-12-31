@@ -11,6 +11,18 @@
   const el = PG.el, STEPS = 500, DEFAULTS = { lr: 0.002, act: 'relu', size: 'deep' };
   const SIZES = { deep: ['72 · 48 · 28', [72, 48, 28]], wide: ['120 · 64', [120, 64]], small: ['24 · 16', [24, 16]], tiny: ['4 · 4', [4, 4]] };
   const RATES = { 0.0003: 'Slow (0.0003)', 0.002: 'Good (0.002)', 0.1: 'Far too fast (0.1)' };
+  // Modes that live in files of their own (js/play/<f>.js), loaded when first opened. Each file sets window.WorldMods[id] = ctx => mod;
+  // what a mod can offer and what ctx holds stands below at "guests". tool: runs on top of the other modes. xr: only where a headset is possible
+  const MODS = {
+    fool: { t: 'Fool the network', s: 'Change a few pixels until the answer flips', g: 'Experiments', f: ['world-fool-algo', 'world-fool'] },
+    time: { t: 'Watch it grow', s: 'Slide through the training, from random to trained', g: 'Experiments', f: ['world-time'] },
+    duo: { t: 'Two worlds', s: 'The same digit in two different networks', g: 'Experiments', f: ['world-duo'] },
+    conv: { t: 'Convolutional network', s: 'Small filters slide over the picture', g: 'Other worlds', f: ['world-conv-algo', 'world-conv'] },
+    words: { t: 'Transformer', s: 'Words look at each other to guess the next one', g: 'Other worlds', f: ['gpt-weights', 'gpt-algo', 'world-words'] },
+    tour: { t: 'Class tour', s: 'Save your own stops and notes, then present them', g: 'For class', f: ['world-tour'], tool: true },
+    vr: { t: 'Enter with a headset', s: 'Stand inside the network', g: 'For class', f: ['world-vr'], tool: true, xr: true }
+  };
+  const loads = {}, addScript = f => loads[f] || (loads[f] = new Promise(res => { const s = document.createElement('script'); s.src = `js/play/${f}.js?v=${window.SITE_VERSION || ''}`; s.onload = () => res(true); s.onerror = () => { delete loads[f]; s.remove(); res(false); }; document.head.appendChild(s); }));
   const IC = {
     out: '<path d="M9 5H5v14h14v-4M13 5h6v6M19 5l-8 8"/>', full: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>', moon: '<path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z"/>',
     snd: '<path d="M4 9v6h4l5 4V5L8 9zM16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/>', mute: '<path d="M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6"/>', eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', deck: '<path d="M4 6h10M18 6h2M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="16" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.500v.5"/>'
@@ -45,6 +57,8 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
 .wo[data-sky="day"] .wo-intro{background:radial-gradient(ellipse at center,rgba(255,255,255,.8),rgba(255,255,255,.3) 62%,transparent)}.wo[data-sky="day"] .wo-intro h2{color:#500000;text-shadow:0 0 30px #fff}.wo[data-sky="day"] .wo-intro p{color:#1b1f2a;text-shadow:none}.wo[data-sky="day"] .wo-intro .wo-link{color:#38404f}
 .wo-x{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.wo-exc{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:.3em 0 .5em}.wo-exc canvas{width:100%;aspect-ratio:1;border-radius:5px;image-rendering:pixelated;display:block}.wo-bars{display:grid;grid-template-columns:repeat(10,1fr);gap:3px;align-items:end;height:52px;margin:.3em 0 1.3em}.wo-bars i{position:relative;display:block;background:var(--p-teal);border-radius:3px 3px 0 0;min-height:1px}.wo-bars i::after{content:attr(data-d);position:absolute;top:100%;left:0;right:0;text-align:center;font:600 11px/1.5 var(--ui);color:var(--ink-2);height:0}.wo-lst{list-style:none;margin:.2em 0 .5em;padding:0;display:grid;gap:3px}.wo-lst button{display:flex;gap:.5em;width:100%;align-items:center;font:600 12.5px/1.3 var(--ui);color:var(--ink);background:color-mix(in srgb,var(--sunk) 60%,transparent);border:1px solid transparent;border-left:4px solid var(--c);border-radius:7px;padding:.42em .6em;cursor:pointer;text-align:left}.wo-lst button:hover{border-color:var(--c)}.wo-lst b{margin-left:auto;font-family:var(--mono);font-weight:600}
 .wo-none{display:grid;place-content:center;text-align:center;height:100%;padding:2em}
+.wo.modpanel .wo-deck:not(.wo-mod),.wo.staged .wo-deck:not(.wo-mod),.wo.staged .wo-map,.wo.nocard .wo-card{display:none!important}.wo-mod p{margin:0;font:400 13.5px/1.5 var(--ui)}.wo-mod{max-height:calc(100% - 84px)}
+.wo-modes .wo-more{position:sticky;right:0;display:flex;align-items:center;gap:.45em}.wo-modes .wo-more::after{content:"";width:.42em;height:.42em;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-.15em) rotate(45deg)}.wo-menu{position:absolute;z-index:7;width:min(320px,calc(100% - 12px));max-height:calc(100% - 80px);overflow:auto;padding:8px;background:var(--surface)}.wo-menu[hidden]{display:none}.wo-menu h4{margin:.7em .7em .3em;font:600 12px/1.2 var(--head);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2)}.wo-menu h4:first-child{margin-top:.3em}.wo-menu button{display:block;width:100%;text-align:left;border:0;border-radius:9px;background:none;color:var(--ink);padding:.55em .7em;font:600 14.5px/1.3 var(--ui);cursor:pointer}.wo-menu button small{display:block;font:400 13px/1.35 var(--ui);color:var(--ink-2)}.wo-menu button:hover,.wo-menu button:focus-visible{background:color-mix(in srgb,var(--ink) 10%,transparent)}.wo-menu button[aria-pressed="true"]{box-shadow:inset 3px 0 0 var(--p-gold)}
 @media (max-width:1180px){.wo-card{width:290px}.wo-card .wo-lst button{font-size:11.5px;gap:.3em;padding:.42em .4em}.wo-deck{width:232px}.wo-map{display:none}.wo-modes{margin:0}.wo-tools{margin-left:auto}.wo-tools.only-s{margin-left:0}.wo:not(.noui) .wo-cap{width:min(560px,calc(100% - 24px))}.wo .wo-deck,.wo .wo-card{max-height:calc(100% - 100px - var(--cap,150px))}}
 @media (max-width:760px){.wo{height:calc(100svh - 120px);border-radius:10px}.wo-top{left:6px;right:6px;top:6px;flex-wrap:wrap;gap:6px;justify-content:space-between}.wo.wo-full .wo-top{top:calc(6px + env(safe-area-inset-top,0px))}.wo-modes{order:2;width:100%;overflow-x:auto;scrollbar-width:none}.wo-modes button{padding:.7em .8em;font-size:13px;flex:1 0 auto}.wo .wo-deck,.wo .wo-card{display:none;top:108px;left:6px;right:6px;width:auto;max-height:calc(100% - 122px);z-index:5}.wo-cap .b .btn{padding:.6em .7em;font-size:12px}.wo.showdeck .wo-deck{display:flex}.wo.showcard .wo-card{display:flex}.wo-cap{left:6px!important;right:6px;bottom:calc(6px + env(safe-area-inset-bottom,0px));transform:none;width:auto!important;padding:10px 13px}.wo-cap h2{font-size:16px}.wo-cap p{font-size:13.5px;line-height:1.42}.wo-cap .b{margin-top:8px;gap:5px}.wo-l{font-size:12px}.wo-l.big>span{font-size:14px}.wo-l.win>span{font-size:34px}}
 .wo .only-s{display:none}@media (max-width:760px){.wo .only-s{display:flex}.wo .not-s{display:none!important}}
@@ -55,24 +69,37 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
 .wo .wo-cap,.wo:not(.noui) .wo-cap{left:var(--sl)!important;right:auto;bottom:calc(6px + env(safe-area-inset-bottom,0px));transform:none;width:min(320px,44%)!important;max-height:calc(100% - 66px);overflow:auto;padding:9px 12px}.wo-cap .k{font-size:11px;letter-spacing:.05em;gap:.35em}.wo-cap .k button{white-space:nowrap}.wo-cap h2{font-size:15px}.wo-cap p{font-size:13px;line-height:1.4}.wo-cap .b{margin-top:7px;gap:5px}.wo-cap .b .btn{padding:.5em .65em;font-size:12px}.wo-map{display:none}.wo-intro p{margin:.6em 0 .9em}.wo-intro h2{font-size:40px}}`; document.head.appendChild(s);
   }
 
-  /* ---------- sound (off until asked for): a quiet chord, a whoosh for a flight, one note per neuron ---------- */
+  /* ---------- sound (off until asked for): every layer hums as loud as it is bright, a whoosh for a flight, one note per neuron ---------- */
   function sound() {
     let ac = null, out = null, on = false; const N = [130.8, 146.8, 164.8, 196, 220, 261.6, 293.7, 329.6, 392, 440, 523.3, 587.3];
     const tone = (f, t, dur, g, type) => { const o = ac.createOscillator(), v = ac.createGain(); o.type = type || 'sine'; o.frequency.value = f; v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(g, t + 0.02); v.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(v); v.connect(out); o.start(t); o.stop(t + dur + 0.1); };
+    // What the network does right now, as sound: one tone per layer (deeper layers sound higher), its loudness is the mean brightness of
+    // the layer. The last tone is the answer: two strings that beat against each other while the network is unsure and agree when it is sure.
+    // solo is the neuron or the connection where the visitor is: higher for a positive number, lower for a negative one, silent at zero
+    const LAY = [146.8, 196, 246.9, 293.7, 370, 440, 493.9, 587.3], SOLO = 329.6; let voices = null, heard = null;
+    function voice(f, type) { const g = ac.createGain(), lp = ac.createBiquadFilter(), a = ac.createOscillator(), b = ac.createOscillator(); lp.type = 'lowpass'; lp.frequency.value = 900; g.gain.value = 0; [a, b].forEach(o => { o.type = type; o.frequency.value = f; o.connect(lp); o.start(); }); b.detune.value = 3; lp.connect(g); g.connect(out); return { g, lp, a, b }; }
+    const near = (p, v, k) => p.setTargetAtTime(v, ac.currentTime, k || 0.12);
     let pad = null;
     return {
-      get on() { return on; },
+      get on() { return on; }, get heard() { return heard; }, get ac() { return on ? ac : null; }, get out() { return out; },
+      // { layers: [0..1, …], sure: 0..1, solo: null or { v: 0..1, up: −1..1 } }
+      hear(o) {
+        if (!on || !ac) return; heard = o; if (!voices) voices = { lay: LAY.map(f => voice(f, 'triangle')), solo: voice(SOLO, 'sine') };
+        const solo = o.solo, duck = solo ? 0.35 : 1, L = o.layers.length;
+        voices.lay.forEach((q, l) => { const v = l < L ? Math.max(0, Math.min(1, o.layers[l])) : 0; near(q.g.gain, 0.10 * Math.pow(v, 0.8) * duck); near(q.lp.frequency, 350 + 1800 * v); if (l === L - 1) near(q.b.detune, 3 + 42 * (1 - (o.sure == null ? 1 : o.sure))); else near(q.b.detune, 3); });
+        const s = voices.solo, u = solo ? Math.max(-1, Math.min(1, solo.up || 0)) : 0; near(s.g.gain, solo ? 0.13 * Math.pow(Math.max(0, Math.min(1, solo.v)), 0.7) : 0, 0.08); [s.a, s.b].forEach(k => near(k.frequency, SOLO * Math.pow(2, u), 0.10)); near(s.lp.frequency, 1400);
+      },
       toggle() {
         on = !on;
         try {
           if (on && !ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); out = ac.createGain(); out.gain.value = 0.5; const c = ac.createDynamicsCompressor(); out.connect(c); c.connect(ac.destination); }
-          if (on) { ac.resume(); const g = ac.createGain(), lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420; g.gain.value = 0; g.gain.linearRampToValueAtTime(0.10, ac.currentTime + 3); const os = [65.4, 98, 130.8, 196.4].map((f, i) => { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = i * 5 - 7; o.connect(lp); o.start(); return o; }); lp.connect(g); g.connect(out); pad = { g, os }; }
-          else if (pad) { const p = pad; pad = null; p.g.gain.cancelScheduledValues(ac.currentTime); p.g.gain.setTargetAtTime(0, ac.currentTime, 0.2); setTimeout(() => { p.os.forEach(o => o.stop()); }, 900); }
+          if (on) { ac.resume(); const g = ac.createGain(), lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420; g.gain.value = 0; g.gain.linearRampToValueAtTime(0.025, ac.currentTime + 3); const os = [65.4, 98, 130.8, 196.4].map((f, i) => { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = i * 5 - 7; o.connect(lp); o.start(); return o; }); lp.connect(g); g.connect(out); pad = { g, os }; }
+          else if (pad) { if (voices) { [...voices.lay, voices.solo].forEach(q => { near(q.g.gain, 0, 0.1); setTimeout(() => { try { q.a.stop(); q.b.stop(); } catch (e) { /* stopped already */ } }, 900); }); voices = heard = null; } const p = pad; pad = null; p.g.gain.cancelScheduledValues(ac.currentTime); p.g.gain.setTargetAtTime(0, ac.currentTime, 0.2); setTimeout(() => { p.os.forEach(o => o.stop()); }, 900); }
         } catch (e) { on = false; }
         return on;
       },
       note(k, g) { if (on) tone(N[Math.abs(k) % N.length] * 2, ac.currentTime, 0.9, g || 0.05); },
-      chord(a) { if (on) a.slice(0, 5).forEach((k, i) => tone(N[k % N.length] * 2, ac.currentTime + i * 0.05, 1.2, 0.035)); },
+      chord(a, g) { if (on) a.slice(0, 5).forEach((k, i) => tone(N[k % N.length] * 2, ac.currentTime + i * 0.05, 1.2, g ? Math.max(0.0005, 0.055 * g[i]) : 0.035)); },
       whoosh(T) { if (!on) return; const n = ac.sampleRate * T, b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), t = ac.currentTime; s.buffer = b; f.type = 'bandpass'; f.Q.value = 0.9; f.frequency.setValueAtTime(180, t); f.frequency.linearRampToValueAtTime(900, t + T * 0.5); f.frequency.linearRampToValueAtTime(160, t + T); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.10, t + T * 0.45); g.gain.linearRampToValueAtTime(0.0001, t + T); s.connect(f); f.connect(g); g.connect(out); s.start(); },
       stop() { try { if (ac) ac.close(); } catch (e) { /* closed already */ } }
     };
@@ -82,7 +109,7 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
     css();
     const P = api.params, st = {
       sky: P.sky === 'day' ? 'day' : 'night', size: SIZES[P.h] ? P.h : DEFAULTS.size, act: A.ACT[P.act] ? P.act : DEFAULTS.act, lr: RATES[P.lr] ? +P.lr : DEFAULTS.lr, seed: clamp(+P.ws || 1, 1, 9999), d: clamp(P.d == null ? 0 : +P.d || 0, 0, A.NTEST - 1), nz: clamp(+P.nz || 0, 0, 0.6),
-      show: clamp(+P.sh || 12, 2, 100), lines: P.ln === 'w' ? 'w' : 's', mode: ['explore', 'signal', 'learn', 'hunt'].includes(P.mx) ? P.mx : 'explore', labels: P.lb !== '0', off: new Set()
+      show: clamp(+P.sh || 12, 2, 100), lines: P.ln === 'w' ? 'w' : 's', mode: ['explore', 'signal', 'learn', 'hunt'].includes(P.mx) || (MODS[P.mx] && !MODS[P.mx].tool) ? P.mx : 'explore', labels: P.lb !== '0', off: new Set()
     };
     const wo = el(body, 'div', 'wo'); wo.dataset.sky = st.sky;
     wo.innerHTML = `<canvas class="wo-gl" tabindex="0" role="application" aria-label="World of neurons, a three-dimensional network. Arrow keys look around, plus and minus move in and out, Enter goes inside, Escape steps out."></canvas><div class="wo-labs" aria-hidden="true"></div>`;
@@ -96,17 +123,22 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
     // the cinema shows a trained network. Before the visitor has trained theirs, it borrows a trained copy (film) and keeps theirs aside (mine)
     let film = null, mine = null, turn = false;
     const filmNet = () => film || (film = A.trainer({ hidden: SIZES[st.size][1], act: st.act, lr: st.lr, seed: st.seed }));
-    function useNet(t) { T = t; N = T.N; surv = backup = null; st.off.clear(); acc = A.evaluate(N, 'test').acc; inner = null; E.inner(null); tubeOut = null; ranks = null; think('now'); paintPic(); meters(); }
+    // guests (see below): act = the open mode from a file of its own, over = a tool on top of it, lent = facts about a network that such a
+    // mode shows in place of the visitor's own, stage = its own scene, ownY = the right answer of a picture that is not from the test set
+    let act = null, over = null, lent = null, stage = null, ownY = null, kept = null;
+    // show another network of the same sizes without touching the visitor's own (T); null: back to it. o: { step, acc, loss, how }
+    function showNet(net, o) { if (!net && !lent) return; if (net && net.sizes.join() !== T.N.sizes.join()) throw new Error('showNet: other sizes'); lent = net ? o || {} : null; N = net || T.N; surv = backup = null; ranks = null; acc = lent && lent.acc != null ? lent.acc : A.evaluate(N, 'test').acc; think((o && o.how) || 'now'); paintPic(); meters(); }
+    function useNet(t) { T = t; N = T.N; lent = null; surv = backup = null; st.off.clear(); acc = A.evaluate(N, 'test').acc; inner = null; E.inner(null); tubeOut = null; ranks = null; think('now'); paintPic(); meters(); }
     const nm = (l, j) => (l === 0 ? `pixel, row ${(j >> 3) + 1}, column ${(j & 7) + 1}` : l === N.L ? `answer ${j}` : `neuron ${l}.${j + 1}`), Nm = (l, j) => { const s = nm(l, j); return s[0].toUpperCase() + s.slice(1); };
     const lname = l => (l === 0 ? 'The picture' : l === N.L ? 'The answers' : `Hidden layer ${l}`), survey = () => surv || (surv = A.survey(N));
-    const trained = () => T.step > 0;
+    const trained = () => (lent && lent.step != null ? lent.step : T.step) > 0;
     function newNet() {
-      T = A.trainer({ hidden: SIZES[st.size][1], act: st.act, lr: st.lr, seed: st.seed }); N = T.N; goal = STEPS; surv = backup = film = mine = null; turn = false; st.off.clear();
+      T = A.trainer({ hidden: SIZES[st.size][1], act: st.act, lr: st.lr, seed: st.seed }); N = T.N; goal = STEPS; surv = backup = film = mine = lent = null; turn = false; st.off.clear();
       const pre = +P.tr || 0; if (pre && !newNet.done) { T.run(Math.min(2000, pre)); } newNet.done = true;
       acc = A.evaluate(N, 'test').acc;
       G = S3.layout(N.sizes); E.build(S3.build(G, st.sky)); shown = null; inner = null; E.inner(null);
     }
-    function picture() { x = own || A.noisy(TEST.X[st.d], st.nz, st.d + 1); y = own ? null : TEST.y[st.d]; }
+    function picture() { x = own || A.noisy(TEST.X[st.d], st.nz, st.d + 1); y = own ? ownY : TEST.y[st.d]; }
     // run the network on the picture and let the world show it. how: 'wave' (a front runs through), 'fade', 'now'
     let shown = null, target = null, anim = null, norm = null, wave = null, maxA = [];
     function think(how) {
@@ -128,7 +160,7 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
       target = t;
       if (!shown || how === 'now' || still) { shown = { b: t.b.slice(), t: t.t.slice(), w: t.w.slice(), c: t.c.slice(), g: t.g.slice(), d: t.d.slice() }; anim = null; dirty = true; }
       else { anim = { from: { b: shown.b.slice(), t: shown.t.slice(), w: shown.w.slice(), c: shown.c.slice(), g: shown.g.slice(), d: shown.d.slice() }, t0: now, wave: how === 'wave', T: how === 'wave' ? 0.45 : 0.35 }; if (how === 'wave') fire(); }
-      ranks = null; innerPlan(); refreshCard(); say();
+      ranks = null; innerPlan(); if (act && act.thought) act.thought(how); refreshCard(); say();
     }
     const fire = () => { if (!still) { wave = { t0: now, rang: -1 }; } };
     let ranks = null, dirty = true;
@@ -163,7 +195,7 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
       const wv = wave ? (t - wave.t0) / 0.40 : -1;
       for (let l = 1; l <= N.L; l++) {
         const at = learn ? N.L - l : l, flash = wave && wv > at ? Math.exp(-(wv - at) * 1.6) : 0;
-        if (wave && wv > at && wave.rang < at) { wave.rang = at; snd.chord(A.parts ? topOf(l, 4) : []); }
+        if (wave && wv > at && wave.rang < at) { wave.rang = at; const top4 = topOf(l, 4); snd.chord(top4, top4.map(j => FW.a[l][j] / maxA[l])); }
         for (let j = 0; j < N.sizes[l]; j++) {
           const b = G.ball(l, j), k = b * 4, a = learn ? shown.d[b] : shown.b[b], me = foc && V.l === l && V.j === j; let dim = 1;
           if (foc && !me) dim = Math.abs(l - V.l) === 1 ? 0.55 + 0.45 * link01(l, j) : 0.50; else if (V.lev === 'layer') dim = l === V.l ? 1 : 0.4;
@@ -219,7 +251,7 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
     const dir = c => [Math.cos(c.yaw) * Math.cos(c.pit), -Math.sin(c.pit), -Math.sin(c.yaw) * Math.cos(c.pit)];
     const eyeOf = c => { const f = dir(c); return [c.t[0] - f[0] * c.d, c.t[1] - f[1] * c.d, c.t[2] - f[2] * c.d]; };
     const free = to => {   // the part of the picture that no panel covers: its middle (in half screens) and its share of the width
-      const W = wo.clientWidth, H = wo.clientHeight, ui = !wo.classList.contains('noui') && W > 760 && introOff, lev = to || V.lev; if (H <= 500 && introOff && capEl) { const a = capEl.offsetWidth + 14; return { x: (a + W) / 2 / W * 2 - 1, y: -0.1, fx: (W - a) / W, fy: (H - 60) / H, asp: W / H }; } const a = ui && lev !== 'ride' && lev !== 'inside' ? (W > 1180 ? 272 : 250) : 0, b = ui && lev !== 'ride' && lev !== 'world' ? (W > 1180 ? 344 : 306) : 0, cap = capEl && capEl.offsetHeight && introOff ? capEl.offsetHeight + 20 : 0, top = introOff ? 60 : 0;
+      const W = wo.clientWidth, H = wo.clientHeight, ui = !wo.classList.contains('noui') && W > 760 && introOff, lev = to || V.lev; if (H <= 500 && introOff && capEl) { const a = capEl.offsetWidth + 14; return { x: (a + W) / 2 / W * 2 - 1, y: -0.1, fx: (W - a) / W, fy: (H - 60) / H, asp: W / H }; } const sg3 = lev === 'stage', a = ui && lev !== 'ride' && lev !== 'inside' && (!sg3 || panelEl) ? (W > 1180 ? 272 : 250) : 0, b = ui && lev !== 'ride' && lev !== 'world' && (!sg3 || !wo.classList.contains('nocard')) ? (W > 1180 ? 344 : 306) : 0, cap = capEl && capEl.offsetHeight && introOff ? capEl.offsetHeight + 20 : 0, top = introOff ? 60 : 0;
       return { x: ((a + (W - b)) / 2) / W * 2 - 1, y: ((cap - top) / H) * 0.85, fx: (W - a - b) / W, fy: (H - cap - top) / H, asp: W / H };
     };
     const half = () => (N.L / 2) * S3.GAP;
@@ -258,7 +290,7 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
         cam.t = mix3(a.t, b.t, e); cam.d = Math.exp(mix(Math.log(a.d), Math.log(b.d), e)) + h * f.lift * (Math.min(a.d, b.d) < 12 ? 1 : 0); cam.yaw = mix(a.yaw, b.yaw, e); cam.pit = mix(a.pit, b.pit, e) + h * 0.05; cam.fov = mix(a.fov, b.fov, e) + h * 6;
         if (u >= 1) { flight = null; if (f.cb) f.cb(); }
       } else if (trip) stepTrip(dt);
-      else if (V.lev === 'world' && !still) { idle += dt; if (idle > 1.5) cam.yaw += Math.sin(now * 0.11) * 0.028 * dt * Math.min(1, (idle - 1.5) / 3); }
+      else if ((V.lev === 'world' || (stage && !stage.calm)) && !still) { idle += dt; if (idle > 1.5) cam.yaw += Math.sin(now * 0.11) * 0.028 * dt * Math.min(1, (idle - 1.5) / 3); }
     }
 
     /* ---------- riding through a connection ---------- */
@@ -293,16 +325,19 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
       if (lev === 'neuron' || lev === 'inside') setInner(V.l, V.j);
       const p = o.pose || POSE[lev](V.l, V.j); fly(p, o.T, o.then); say(); refreshCard(); save();
     }
-    const stepOut = () => { if (V.lev === 'ride') go('neuron', V.l, V.j); else if (V.lev === 'inside') go('neuron'); else if (V.lev === 'neuron') go('layer'); else go('world'); };
-    const goIn = () => { if (V.lev === 'world') { const l = 1; go('neuron', l, topOf(l, 1)[0]); } else if (V.lev === 'layer') { go('neuron', V.l, V.l === 0 ? A.parts(N, FW, 1, 0, 'index').reduce((m, p) => (p.a > FW.a[0][m] ? p.i : m), 0) : topOf(V.l, 1)[0]); } else if (V.lev === 'neuron' && V.l > 0) go('inside'); };
-    const beside = d => { const n = N.sizes[V.l]; go(V.lev === 'inside' ? 'inside' : 'neuron', V.l, (V.j + d + n) % n); };
+    const stepOut = () => { if (act && act.back && act.back()) return; if (stage) setMode('explore'); else if (V.lev === 'ride') go('neuron', V.l, V.j); else if (V.lev === 'inside') go('neuron'); else if (V.lev === 'neuron') go('layer'); else go('world'); };
+    const goIn = () => { if ((act && act.enter && act.enter()) || stage) return; if (V.lev === 'world') { const l = 1; go('neuron', l, topOf(l, 1)[0]); } else if (V.lev === 'layer') { go('neuron', V.l, V.l === 0 ? A.parts(N, FW, 1, 0, 'index').reduce((m, p) => (p.a > FW.a[0][m] ? p.i : m), 0) : topOf(V.l, 1)[0]); } else if (V.lev === 'neuron' && V.l > 0) go('inside'); };
+    const beside = d => { if ((act && act.side && act.side(d)) || stage) return; const n = N.sizes[V.l]; go(V.lev === 'inside' ? 'inside' : 'neuron', V.l, (V.j + d + n) % n); };
 
     /* ================= pointer and keys ================= */
     const pts = new Map(); let press = null, pinch = null;
     const xy = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
     let view = null;
     const proj = p => { const m = view.m, w = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15]; if (w <= 0.001) return null; return [((m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12]) / w * 0.5 + 0.5) * wo.clientWidth, (0.5 - (m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13]) / w * 0.5) * wo.clientHeight, w]; };
+    // the nearest of the places Q = [{ p: [x, y, z], r, l, j, … }] under the pointer, or null (for the scenes of guests)
+    function pickFrom(Q, px, py) { if (!view) return null; const slack = coarse ? 14 : 4; let best = null, bd = 1e9; for (const h of Q) { const q = proj(h.p); if (!q) continue; const R = (h.r || 1) / q[2] / view.ty * wo.clientHeight / 2; if (Math.hypot(q[0] - px, q[1] - py) < R + slack && q[2] < bd) { bd = q[2]; best = h; } } return best; }
     function pick(px, py) {
+      if (stage) return stage.pick ? stage.pick(px, py) || null : null;
       if (!view || V.lev === 'inside' || trip) return null; let best = null, bd = 1e9; const H = wo.clientHeight, slack = coarse ? 16 : 5;
       for (let l = 0; l <= N.L; l++) for (let j = 0; j < N.sizes[l]; j++) { const q = proj(G.pos[l][j]); if (!q) continue; const R = (l ? G.r[l] : 1.1) / q[2] / view.ty * H / 2, d = Math.hypot(q[0] - px, q[1] - py); if (d < R + slack && (q[2] < bd || (best && d < best.d * 0.5 && d < R))) { bd = q[2]; best = { l, j, d }; } }
       return best;
@@ -311,6 +346,7 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
     const clampCam = () => { cam.pit = clamp(cam.pit, -1.45, 1.45); };
     const zoom = (f, at) => {
       if (trip) return; idle = 0; if (flight) return;
+      if (stage) { cam.d = clamp(cam.d * f, stage.min || 4, stage.max || 190); const h = f < 1 && at && pick(at[0], at[1]); if (h && h.p) cam.t = mix3(cam.t, h.p, 0.16); return; }
       if (V.lev === 'inside') { const R = G.r[V.l]; cam.d *= f; if (cam.d > R * 0.93) { go('neuron'); return; } cam.d = clamp(cam.d, R * 0.12, R * 0.93); return; }
       if (V.lev === 'neuron') { const R = G.r[V.l]; cam.d *= f; if (V.l > 0 && cam.d < R * 1.7 && f < 1) { go('inside'); return; } cam.d = clamp(cam.d, V.l ? R * 1.5 : 2.5, 160); if (cam.d > R * 26 && f > 1) { V.lev = 'world'; dirty = true; say(); refreshCard(); } return; }
       cam.d = clamp(cam.d * f, 6, 190);
@@ -336,9 +372,9 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
     cv.addEventListener('wheel', e => { if (!wo.classList.contains('wo-full') && !wo.classList.contains('wo-live')) return; e.preventDefault(); if (cinema) { if (now - cinema.t0 > 1) setCinema(false); return; } zoom(Math.exp(clamp(e.deltaY * (e.deltaMode ? 16 : 1), -90, 90) * 0.0022), xy(e)); }, { passive: false });
     wo.addEventListener('pointerleave', () => { if (!wo.classList.contains('wo-full')) wo.classList.remove('wo-live'); });
     function hit(h) {
-      if (st.mode === 'hunt' && hunt.answer(h)) return;
+      if (st.mode === 'hunt' && hunt.answer(h)) return; if ((act && act.hit && act.hit(h)) || stage) return;
       if (V.lev === 'neuron' && V.l === h.l && V.j === h.j) { if (h.l > 0) go('inside'); return; }
-      if (st.mode !== 'explore' && st.mode !== 'hunt') setMode('explore', true);
+      if (st.mode !== 'explore' && st.mode !== 'hunt' && !act) setMode('explore', true);
       snd.note(h.j, 0.08); go('neuron', h.l, h.j);
     }
     const keys = new Set();
@@ -346,6 +382,7 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
       if (e.metaKey || e.ctrlKey || e.altKey) return; const k = e.key; let used = true;
       const move = /^Arrow/.test(k) || /^[wasdqe]$/i.test(k);
       if (cinema && (move || ['Enter', 'Escape', '+', '=', '-', '[', ']'].includes(k))) setCinema(false);   // the first key only ends the cinema
+      else if ((over && over.key && over.key(e)) || (act && act.key && act.key(e))) { /* the guest took it */ }
       else if (move) { keys.add(k.length === 1 ? k.toLowerCase() : k); idle = 0; }
       else if (k === 'Enter') goIn(); else if (k === 'Escape') { if (V.lev !== 'world') stepOut(); else if (wo.classList.contains('wo-full')) setFull(false); }
       else if (k === '+' || k === '=') zoom(0.85); else if (k === '-') zoom(1.18); else if (k === '[') beside(-1); else if (k === ']') beside(1); else used = false;
@@ -355,7 +392,7 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
     function stepKeys(dt) {
       if (!keys.size || flight || trip) return; const r = 1.3 * dt; if (keys.has('ArrowLeft')) cam.yaw += r; if (keys.has('ArrowRight')) cam.yaw -= r; if (keys.has('ArrowUp')) cam.pit += r * 0.7; if (keys.has('ArrowDown')) cam.pit -= r * 0.7; clampCam();
       if (V.lev === 'inside') return; const f = dir(cam), s = [Math.sin(cam.yaw), 0, Math.cos(cam.yaw)], v = clamp(cam.d * 0.55, 3, 34) * dt, a = (keys.has('w') ? 1 : 0) - (keys.has('s') ? 1 : 0), b = (keys.has('d') ? 1 : 0) - (keys.has('a') ? 1 : 0), c = (keys.has('e') ? 1 : 0) - (keys.has('q') ? 1 : 0);
-      if (a || b || c) { if (V.lev !== 'world') { V.lev = 'world'; dirty = true; say(); refreshCard(); } cam.t = cam.t.map((q, i) => clamp(q + (f[i] * a + s[i] * b + (i === 1 ? c : 0)) * v, i === 0 ? -90 : -40, i === 0 ? 90 : 40)); }
+      if (a || b || c) { if (V.lev !== 'world' && !stage) { V.lev = 'world'; dirty = true; say(); refreshCard(); } cam.t = cam.t.map((q, i) => clamp(q + (f[i] * a + s[i] * b + (i === 1 ? c : 0)) * v, i === 0 ? -90 : -40, i === 0 ? 90 : 40)); }
     }
 
     /* ================= labels that hang in the world ================= */
@@ -372,7 +409,8 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
     const sgn = v => (v >= 0 ? 'var(--p-blue)' : 'var(--p-orange)'), sg = (v, d) => (v >= 0 ? '+' : '') + F(v, d == null ? 2 : d);
     function labels(eye, I) {
       mark++; taken = []; const L = N.L, W = wo.clientWidth, small = W < 700 || wo.clientHeight <= 500;
-      if (introOff && st.labels) {
+      if (introOff && act && act.labels) act.labels(small);
+      if (introOff && st.labels && !stage) {
         if ((V.lev === 'world' || V.lev === 'layer') && !trip) {
           const order = Array.from({ length: L + 1 }, (_, l) => l); if (V.lev === 'layer') order.sort((a, b) => Math.abs(a - V.l) - Math.abs(b - V.l)); else if (small) order.sort((a, b) => (a % L ? 1 : 0) - (b % L ? 1 : 0));
           for (const l of order) { const f = V.lev === 'layer' && l !== V.l ? 0.4 : 1; lab('L' + l, [G.X[l], l === 0 ? 11.6 : l === L ? 12.6 : 17.4, 0], `${lname(l)}${small ? '' : `<small>${l === 0 ? '64 pixels' : l === L ? '10 digits' : N.sizes[l] + ' neurons'}</small>`}`, 'big', { op: f, box: small ? [100, 20] : [150, 44] }); }
@@ -406,9 +444,23 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
       if (raw > 27 && raw < 200) { slow++; fast = 0; } else { fast++; slow = Math.max(0, slow - 0.5); } if (slow > 30 && q > 0.5) { q *= 0.82; slow = 0; }   // a slow card gets a coarser picture, not a slower one
       tick(dt);
     }
-    function tick(dt) {
-      now += dt; stepKeys(dt); const cd = dt * pace(); stepCam(cd); if (cinema) cinema(cd); if (mover) mover(dt);
-      const w = values(now), I = innerTick(dt, now), W = wo.clientWidth, H = wo.clientHeight; if (W < 10 || H < 10) return;
+    // what the sound follows: the brightness of every layer, how sure the answer is, and the place where the visitor is
+    function hear() {
+      if (act && act.hear) { const o = act.hear(); if (o) { snd.hear(o); return; } } if (stage || !shown) { snd.hear({ layers: [] }); return; }
+      const learn = st.mode === 'learn', o = { layers: [], sure: FW.p[FW.guess], solo: null }; let s = 0; for (let i = 0; i < A.NPIX; i++) s += shown.t[i]; o.layers.push(learn ? 0 : s / A.NPIX);
+      for (let l = 1; l < N.L; l++) { let v = 0; for (let j = 0; j < N.sizes[l]; j++) v += learn ? shown.d[G.ball(l, j)] : shown.b[G.ball(l, j)]; o.layers.push(Math.min(1, 1.6 * v / N.sizes[l])); }
+      { let m = 0; for (let k = 0; k < 10; k++) m = Math.max(m, shown.t[A.NPIX + k]); o.layers.push(0.75 * m); }
+      if (trip) { const q = trip, a = FW.a[q.l - 1][q.i], c = a * N.W[q.l][q.j * N.sizes[q.l - 1] + q.i], after = q.u > 0.49; o.solo = after ? { v: Math.min(1, Math.abs(c) / norm[q.l - 1].c), up: c >= 0 ? 0.6 : -0.6 } : { v: Math.min(1, Math.abs(a) / maxA[q.l - 1]), up: 0 }; }
+      else if (V.lev === 'inside' && inner) o.solo = { v: inner.add ? 0.6 : Math.min(1, Math.abs(inner.a || 0) / maxA[inner.l]), up: inner.zm ? inner.z / inner.zm : 0 };
+      else if (V.lev === 'neuron') o.solo = { v: Math.min(1, Math.abs(FW.a[V.l][V.j]) / maxA[V.l]), up: 0.3 * Math.sign(FW.a[V.l][V.j]) };
+      snd.hear(o);
+    }
+    let heardAt = 0;
+    function tick(dt) { const s = step(dt); if (s) E.draw(s); }
+    // one step of the clock: everything moves on, and the return value is the picture that E.draw(s) should draw (null: nothing to draw)
+    function step(dt) {
+      now += dt; stepKeys(dt); const cd = dt * pace(); stepCam(cd); if (cinema) cinema(cd); if (mover) mover(dt); if (act && act.frame) act.frame(dt, now); if (over && over.frame) over.frame(dt, now); if (snd.on && now - heardAt > 0.08) { heardAt = now; hear(); }
+      const w = stage ? null : values(now), I = innerTick(dt, now), W = wo.clientWidth, H = wo.clientHeight; if (W < 10 || H < 10) return null;
       const dpr = Math.min(2, devicePixelRatio || 1) * q, cap = Math.min(1, Math.sqrt(2.8e6 / (W * H * dpr * dpr))), k = dpr * cap; E.size(Math.max(2, Math.round(W * k)), Math.max(2, Math.round(H * k)));
       const eye = eyeOf(cam); if (!still && !trip) { const s = V.lev === 'inside' ? 0.012 * (inner ? inner.S.R : 1) : Math.min(0.12, cam.d * 0.003); eye[1] += Math.sin(now * 0.7) * s; eye[2] += Math.cos(now * 0.53) * s; }
       let near = 0, ins = 0; if (inner) { const D = Math.hypot(eye[0] - inner.S.C[0], eye[1] - inner.S.C[1], eye[2] - inner.S.C[2]) / inner.S.R; near = 1 - smooth(3.2, 8.5, D); ins = 1 - smooth(0.93, 1.25, D); }
@@ -417,7 +469,9 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
       const s = { eye, look: cam.t, fov: cam.fov, shift: trip ? [0, 0] : [sx, sy], near: ins > 0.01 || trip ? 0.012 : 0.06, t: now % 3600, sky: st.sky, pal: S3.SKY[st.sky], dpr: k, wave: w, back: st.mode === 'learn', sig: st.lines === 'w' && V.lev !== 'ride' ? 0.15 : 1, inside: ins, close: near, focusBall: inner ? G.ball(inner.l, inner.j) : -1, vel: still ? [0, 0, 0] : vel, cut, clear: V.lev === 'neuron' || (flight && V.lev === 'inside'), aber: trip ? 0.035 : flight ? 0.012 : 0.004, dots: st.sig === 0 ? 0 : 3, bloom: 0.40, foc: foc = still ? cam.d : Math.exp(mix(Math.log(foc || cam.d), Math.log(trip ? 6 : cam.d), Math.min(1, dt * 4))), ap: 0.020 * Math.pow(foc, 0.65) * (trip ? 0.5 : 1), fog: V.lev === 'world' || V.lev === 'layer' ? 170 : Math.max(60, cam.d * 3), gain: V.lev === 'world' ? 1 : V.lev === 'neuron' ? 0.9 + 0.9 * smooth(14, 45, cam.d) : 0.9, wide: V.lev === 'neuron' ? 1 + smooth(14, 45, cam.d) : 1 };
       if (trip) s.tube = { a: trip.e.a, b: trip.e.b, bow: trip.e.bow, r: 0.62, v: tubeVals(trip), on: trip.on }; else if (tubeOut) { tubeOut.on -= dt * 0.9; if (tubeOut.on > 0) s.tube = { a: tubeOut.e.a, b: tubeOut.e.b, bow: tubeOut.e.bow, r: 0.62, v: tubeOut.v, on: tubeOut.on }; else tubeOut = null; }
       const def = E.innerDef && E.innerDef(); if (def && I) { def.gate.open = I.open; def.val = Math.min(1, Math.abs(I.open)); def.off = I.off ? 1 : 0; def.to = [0, inner.S.R * inner.S.RAIL, inner.S.R * (inner.S.toZ || 0)]; def.f = 1; }
-      view = s.cam = E.camera(s); E.draw(s); labels(eye, inner && I); if (mapDot) { const X = clamp((cam.t[0] - dir(cam)[0] * cam.d * (V.lev === 'world' ? 0.12 : 1) + half()) / (2 * half()), -0.06, 1.06); mapDot.setAttribute('transform', `translate(${(20 + X * 192).toFixed(1)} ${(26 - clamp(cam.t[1], -14, 14) * 0.9).toFixed(1)}) rotate(${(-Math.sin(cam.yaw) * 0 + (Math.cos(cam.yaw) >= 0 ? 0 : 180)).toFixed(0)})`); }
+      if (stage) { Object.assign(s, { near: Math.max(0.02, Math.min(0.06, cam.d * 0.01)), back: false, sig: 1, clear: false, focusBall: -1, fog: Math.max(170, cam.d * 2.2), gain: 1, wide: 1 }, stage.draw ? stage.draw(now) : null); }
+      view = s.cam = E.camera(s); labels(eye, inner && I); if (mapDot && !stage) { const X = clamp((cam.t[0] - dir(cam)[0] * cam.d * (V.lev === 'world' ? 0.12 : 1) + half()) / (2 * half()), -0.06, 1.06); mapDot.setAttribute('transform', `translate(${(20 + X * 192).toFixed(1)} ${(26 - clamp(cam.t[1], -14, 14) * 0.9).toFixed(1)}) rotate(${(-Math.sin(cam.yaw) * 0 + (Math.cos(cam.yaw) >= 0 ? 0 : 180)).toFixed(0)})`); }
+      return s;
     }
     const shift = [0, 0]; let foc = 0;
 
@@ -436,6 +490,8 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
     const right = () => (y == null ? '' : FW.guess === y ? 'That is right.' : `It is really a <b>${y}</b>.`);
     function say() {
       if (!capEl || !FW) return;
+      if (!cinema) for (const g of [over, act]) { const c = g && g.say && g.say(); if (c) { caption(c); return; } }   // null: the usual words
+      if (stage) { caption({ k: '', t: '', p: '' }); return; }
       if (tour) { const s = tour[tstep], w = s.words(); caption({ k: `${st.mode === 'learn' ? 'How it learns' : 'Follow the signal'} · ${tstep + 1} of ${tour.length}`, t: w.t, p: w.p, slider: w.slider, b: [{ t: 'Back', f: () => tourTo(tstep - 1), no: tstep === 0 }, '|', ...(w.b || []), { t: tstep === tour.length - 1 ? 'Look around on your own' : 'Next', on: true, f: () => (tstep === tour.length - 1 ? setMode('explore') : tourTo(tstep + 1)) }] }); return; }
       if (st.mode === 'hunt') { hunt.say(); return; }
       if (V.lev === 'ride') {
@@ -526,8 +582,8 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
         if (!cinema) return; cinema = null; wo.classList.remove('noui', 'cine'); modes.querySelector('[data-m="explore"]').setAttribute('aria-pressed', st.mode === 'explore'); bCine.setAttribute('aria-pressed', false);
         if (mine) { const t = mine; mine = null; turn = true; useNet(t); go('world'); } else if (trip) go('neuron', V.l, V.j); else { say(); refreshCard(); save(); } meters(); return;
       }
-      if (cinema) return; if (!trained()) { const f = filmNet(); if (f.step < STEPS) f.run(STEPS - f.step); mine = T; useNet(f); }
-      if (tour || st.mode !== 'explore') setMode('explore', true); wo.classList.add('noui', 'cine'); modes.querySelector('[data-m="explore"]').setAttribute('aria-pressed', false); bCine.setAttribute('aria-pressed', true); let t = 0, k = -1, pose = null; const rnd = n => Math.floor(Math.random() * n);
+      if (cinema) return; if (tour || st.mode !== 'explore') setMode('explore', true); if (!trained()) { const f = filmNet(); if (f.step < STEPS) f.run(STEPS - f.step); mine = T; useNet(f); }
+      wo.classList.add('noui', 'cine'); modes.querySelector('[data-m="explore"]').setAttribute('aria-pressed', false); bCine.setAttribute('aria-pressed', true); let t = 0, k = -1, pose = null; const rnd = n => Math.floor(Math.random() * n);
       // each shot returns its length; together 45, which at pace() 1.5 is one round in 30 seconds
       const shots = [() => { nextPic(1 + rnd(150)); go('world'); return 7; },() => { const l = 1 + rnd(N.L - 1), i = topOf(l - 1, 5)[rnd(5) % N.sizes[l - 1]], j = A.goes(N, FW, l - 1, i)[0].j; ride(l, i, j); return 10.5; }, () => { fly(POSE.back(V.l, V.j), 3); return 4.5; }, () => { const p = A.goes(N, FW, V.l, V.j)[0]; if (p) ride(V.l + 1, V.j, p.j); return 10.5; }, () => { go('neuron', V.l, V.j, { pose: POSE.out(V.l, V.j), T: 3.6 }); return 5.5; }, () => { go('layer', N.L); fire(); return 7; }];
       cinema = dt => { t -= dt; if (t <= 0 && !trip) { k = (k + 1) % shots.length; t = shots[k](); } if (!flight && !trip) cam.yaw += dt * (V.lev === 'inside' ? 0.05 : V.lev === 'world' ? -0.05 : 0.035); }; cinema.t0 = now;
@@ -536,40 +592,104 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
     /* ================= controls ================= */
     const top = el(wo, 'div', 'wo-top'), sp = el(top, 'div', 'wo-tools wo-p only-s'); sp.innerHTML = `<button type="button" data-x="deck" title="Controls" aria-label="Controls">${ico('deck')}</button><button type="button" data-x="card" title="Explain" aria-label="Explain">${ico('info')}</button>`;
     sp.addEventListener('click', e => { const b = e.target.closest('[data-x]'); if (!b) return; const c = 'show' + b.dataset.x, o = c === 'showdeck' ? 'showcard' : 'showdeck'; wo.classList.remove(o); wo.classList.toggle(c); meters(); paintPic(); });
-    const modes = el(top, 'nav', 'wo-modes wo-p'); modes.setAttribute('aria-label', 'Ways to travel'); modes.innerHTML = '<button type="button" data-m="cinema" aria-pressed="false">Cinema</button>' + [['explore', 'Explore'], ['signal', 'Follow the signal'], ['learn', 'How it learns'], ['hunt', 'Missions']].map(([k, t]) => `<button type="button" data-m="${k}">${t}</button>`).join('');
-    const bCine = modes.querySelector('[data-m="cinema"]'); modes.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; b.scrollIntoView({ block: 'nearest', inline: 'center' }); b.dataset.m === 'cinema' ? setCinema(!cinema) : (setCinema(false), setMode(b.dataset.m)); });
+    const modes = el(top, 'nav', 'wo-modes wo-p'); modes.setAttribute('aria-label', 'Ways to travel'); modes.innerHTML = '<button type="button" data-m="cinema" aria-pressed="false">Cinema</button>' + [['explore', 'Explore'], ['signal', 'Follow the signal'], ['learn', 'How it learns'], ['hunt', 'Missions']].map(([k, t]) => `<button type="button" data-m="${k}">${t}</button>`).join('') + '<button type="button" class="wo-more" aria-haspopup="true" aria-expanded="false" aria-pressed="false">More</button>';
+    const bCine = modes.querySelector('[data-m="cinema"]'); modes.addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; asked = null; b.scrollIntoView({ block: 'nearest', inline: 'center' }); b.dataset.m === 'cinema' ? setCinema(!cinema) : (setCinema(false), setMode(b.dataset.m)); });
+    /* the menu of the guests */
+    const bMore = modes.querySelector('.wo-more'), menu = el(wo, 'div', 'wo-menu wo-p'); menu.hidden = true; let xrOK = false;
+    const paintMenu = () => { let g = ''; menu.innerHTML = Object.entries(MODS).filter(([, m]) => !m.xr || xrOK).map(([k, m]) => `${m.g !== g ? `<h4>${(g = m.g)}</h4>` : ''}<button type="button" data-g="${k}" aria-pressed="${m.tool ? over === kits[k] && !!over : st.mode === k}">${m.t}<small>${m.s}</small></button>`).join(''); bMore.textContent = MODS[st.mode] ? MODS[st.mode].t : 'More'; bMore.setAttribute('aria-pressed', !!MODS[st.mode]); };
+    const openMenu = v => { if (v) paintMenu(); menu.hidden = !v; bMore.setAttribute('aria-expanded', v); if (v) { const a = wo.getBoundingClientRect(), b = bMore.getBoundingClientRect(); menu.style.top = b.bottom - a.top + 8 + 'px'; menu.style.left = clamp(b.right - a.left - menu.offsetWidth, 6, a.width - menu.offsetWidth - 6) + 'px'; menu.querySelector('button').focus({ preventScroll: true }); } };
+    bMore.addEventListener('click', () => openMenu(menu.hidden));
+    menu.addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b) return; openMenu(false); const k = b.dataset.g; if (cinema) setCinema(false); if (MODS[k].tool) openTool(k); else setMode(k); try { cv.focus({ preventScroll: true }); } catch (x) { /* old browser */ } });
+    menu.addEventListener('keydown', e => { const L = [...menu.querySelectorAll('button')], i = L.indexOf(document.activeElement); if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { L[(i + (e.key === 'ArrowDown' ? 1 : -1) + L.length) % L.length].focus(); e.preventDefault(); e.stopPropagation(); } else if (e.key === 'Escape') { openMenu(false); bMore.focus(); e.preventDefault(); e.stopPropagation(); } });
+    wo.addEventListener('pointerdown', e => { if (!menu.hidden && !menu.contains(e.target) && !bMore.contains(e.target)) openMenu(false); }, true);
+    if (navigator.xr && navigator.xr.isSessionSupported) navigator.xr.isSessionSupported('immersive-vr').then(v => { xrOK = v; if (!menu.hidden) paintMenu(); }).catch(() => {});
     const tools = el(top, 'div', 'wo-tools wo-p'); tools.innerHTML = `<button type="button" data-t="snd" aria-pressed="false"></button><button type="button" data-t="sky"></button><button type="button" data-t="ui" class="not-s"></button><button type="button" data-t="full"></button>`;
     const tb = k => tools.querySelector(`[data-t="${k}"]`), name = (k, i, t) => { const b = tb(k); b.innerHTML = ico(i); b.title = t; b.setAttribute('aria-label', t); };
     const paintTools = () => { name('snd', snd.on ? 'snd' : 'mute', snd.on ? 'Turn the sound off' : 'Turn the sound on'); tb('snd').setAttribute('aria-pressed', snd.on); name('sky', st.sky === 'night' ? 'sun' : 'moon', st.sky === 'night' ? 'Daylight, for a bright room' : 'Night'); name('ui', 'eye', wo.classList.contains('noui') ? 'Show the panels' : 'Hide the panels'); name('full', wo.classList.contains('wo-full') ? 'x' : 'full', wo.classList.contains('wo-full') ? 'Back to the page (Esc)' : 'Fill the window'); };
     tools.addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; const k = b.dataset.t; if (k === 'snd') snd.toggle(); if (k === 'sky') setSky(st.sky === 'night' ? 'day' : 'night'); if (k === 'ui') { wo.classList.toggle('noui'); if (cinema) setCinema(false); } if (k === 'full') setFull(!wo.classList.contains('wo-full')); paintTools(); });
-    function setFull(v) { wo.classList.toggle('wo-full', v); document.documentElement.classList.toggle('wo-lock', v); paintTools(); if (V.lev === 'world' && !flight) fly(POSE.world(), 0.9); }
-    function setSky(s) { st.sky = s; wo.dataset.sky = s; E.build(S3.build(G, s)); if (inner) { const { l, j } = inner; inner = null; setInner(l, j); } dirty = true; paintPic(); meters(); paintMap(); say(); save(); }
-    function setMode(m, stay) {
-      st.mode = m; modes.querySelectorAll('[data-m]').forEach(b => b.dataset.m !== 'cinema' && b.setAttribute('aria-pressed', b.dataset.m === m)); tour = null; if (inner) inner.add = null; st.off.clear();
+    function setFull(v) { wo.classList.toggle('wo-full', v); document.documentElement.classList.toggle('wo-lock', v); paintTools(); if (stage && stage.home && !flight) fly(stage.home(), 0.9); else if (V.lev === 'world' && !flight) fly(POSE.world(), 0.9); }
+    function setSky(s) { st.sky = s; wo.dataset.sky = s; E.build(stage ? stage.build(s) : S3.build(G, s)); if (act && act.sky) act.sky(s); if (inner) { const { l, j } = inner; inner = null; setInner(l, j); } dirty = true; paintPic(); meters(); paintMap(); say(); save(); }
+    /* ================= guests: modes and tools from files of their own (MODS) =================
+       A file sets window.WorldMods[id] = ctx => mod. Everything in mod is optional:
+         start(arg)   the mode opens; arg: the link's values (strings) or what mod.save() gave the class tour        stop()   it closes
+         say()        → { k, t, p, b: [{ t, f, on, no }], slider } the words at the foot, or null for the usual ones
+         explain()    → the card on the right (PG.inspector's format), or null for the usual one
+         frame(dt, now) every picture · thought(how) after every think() · labels(small) call ctx.lab() here · hear() → what the sound follows
+         hit(h)       a click on a neuron, true: taken · back() Escape · enter() Enter · side(d) [ and ] · key(e) · sky(s) · save() → link values
+       ctx.stage(o) puts a scene of its own in place of the network (o: null = back): { build(sky) → what E.build takes, home() → camera pose,
+         draw(now) → changes to the picture's settings, pick(px, py) → { p, r, l, j }, min, max (camera distance), calm: no slow turn } */
+    const kits = {}; let asked = null, panelEl = null, dead = false;
+    async function loadMod(k) {
+      if (kits[k]) return kits[k];
+      const t = setTimeout(() => { if (asked === k) caption({ k: MODS[k].t, t: 'One moment', p: 'This part of the world is loading.', b: [] }); }, 250); let ok = true; for (const f of MODS[k].f) if (!(ok = await addScript(f))) break; clearTimeout(t); if (dead) return null;
+      if (ok) try { kits[k] = kits[k] || window.WorldMods[k](ctx); } catch (e) { console.error(e); }
+      if (!kits[k] && asked === k) { asked = null; setMode('explore'); caption({ k: MODS[k].t, t: 'This part could not be loaded', p: 'Check the connection and open it again from the menu.', b: [{ t: 'Try again', on: true, f: () => (MODS[k].tool ? openTool(k) : setMode(k)) }] }); }
+      return kits[k];
+    }
+    async function openTool(k) { if (over && over === kits[k]) { closeTool(); return; } asked = k; const m = await loadMod(k); if (!m || asked !== k) return; asked = null; closeTool(); over = m; if (m.start) m.start({}); say(); }
+    function closeTool() { if (!over) return; const o = over; over = null; if (o.stop) o.stop(); say(); }
+    function setStage(o) {
+      if (!o && !stage) return; if (trip) endTrip(); flight = null; tubeOut = null; wave = null; anim = null; inner = null; E.inner(null); hov = null; stage = o; wo.classList.toggle('staged', !!o); idle = 0;
+      if (o) { V.lev = 'stage'; E.build(o.build(st.sky)); const h = o.home ? o.home() : { t: [0, 0, 0], d: 60, yaw: 0.8, pit: 0.2, fov: 44 }; Object.assign(cam, h, still ? {} : { d: h.d * 1.5, yaw: h.yaw - 0.5 }); cut = 1; lastEye = null; if (!still) fly(h, 2.6); }
+      else { V.lev = 'world'; E.build(S3.build(G, st.sky)); shown = null; Object.assign(cam, POSE.world()); cut = 1; lastEye = null; }
+      dirty = true; wo.dataset.lev = V.lev;
+    }
+    function leaveMod() {
+      if (!act) return; const a = act; act = null; try { if (a.stop) a.stop(); } catch (e) { console.error(e); } if (panelEl) { panelEl.remove(); panelEl = null; } wo.classList.remove('modpanel', 'nocard', 'showdeck', 'showcard');
+      setStage(null); if (kept) { own = kept.own; ownY = kept.y; kept = null; picture(); } showNet(null); think('now'); paintPic();
+    }
+    // the controls of a guest in place of the usual ones; returns the empty panel
+    function panel(title) { if (panelEl) panelEl.remove(); panelEl = el(wo, 'aside', 'wo-deck wo-mod wo-p'); panelEl.setAttribute('aria-label', title || 'Controls'); wo.classList.add('modpanel'); if (title) panelEl.innerHTML = `<h3 style="margin:0">${title}</h3>`; return panelEl; }
+    // a picture of the guest's own (64 numbers and its right answer, or null); the visitor's picture comes back when the mode closes. X null: now
+    function showPicture(X, label, how) { if (X) { if (!kept) kept = { own, y: ownY }; own = Float64Array.from(X); ownY = label == null ? null : label; } else if (kept) { own = kept.own; ownY = kept.y; kept = null; } picture(); think(how || 'fade'); paintPic(); }
+    const askTrain = why => ({ k: MODS[st.mode] ? MODS[st.mode].t : '', t: 'Train the network first', p: why, b: [{ t: '▶&#xFE0E; Train it', on: true, no: run.playing(), f: () => run.play() }, { t: 'Use the trained one', f: () => { run.stop(); const f = trainedNet(); film = null; useNet(f); fire(); if (act && act.ready) act.ready(); say(); refreshCard(); save(); } }] });
+    const trainedNet = () => { if (!lent && T.step >= STEPS) return T; const f = filmNet(); if (f.step < STEPS) f.run(STEPS - f.step); return f; };   // the visitor's own if it is trained, else the film's copy
+    // where the visitor is and what they see, as plain data, and the way back there (the class tour)
+    const snapshot = () => ({ mode: act || st.mode !== 'explore' ? st.mode : 'explore', step: tour ? tstep : null, d: st.d, nz: st.nz, own: own && !kept ? Array.from(own, v => +v.toFixed(3)) : null, y: ownY, show: st.show, lines: st.lines, off: [...st.off], lev: V.lev === 'ride' ? 'neuron' : V.lev, l: V.l, j: V.j, cam: V.lev === 'ride' ? null : { t: cam.t.map(v => +v.toFixed(3)), d: +cam.d.toFixed(3), yaw: +cam.yaw.toFixed(4), pit: +cam.pit.toFixed(4), fov: +cam.fov.toFixed(2) }, extra: act && act.save ? act.save() : null });
+    async function visit(s, secs) {
+      if (cinema) setCinema(false); if (MODS[s.mode]) { asked = s.mode; if (!await loadMod(s.mode)) return false; asked = null; }
+      st.show = s.show || st.show; st.lines = s.lines || 's'; if (act || tour || s.mode !== st.mode || MODS[s.mode]) leaveMod();
+      own = s.own ? Float64Array.from(s.own) : null; ownY = s.y == null ? null : s.y; ink = null; st.d = clamp(s.d || 0, 0, A.NTEST - 1); st.nz = s.nz || 0; nz.set(st.nz, true); picture();
+      if (s.mode !== 'explore' || st.mode !== 'explore') setMode(s.mode, true, s.extra || {}); if (tour && s.step != null) { tourTo(s.step); return true; }
+      if (!act) st.off = new Set(s.off || []); ranks = null; think('fade'); paintPic(); const lev = ['layer', 'neuron', 'inside'].includes(s.lev) && s.l <= N.L && (s.lev === 'layer' || s.j < N.sizes[s.l]) ? s.lev : 'world';
+      if (stage) { if (s.cam) fly(s.cam, secs || 2.4); } else go(lev, s.l, s.j, { pose: s.cam && lev === s.lev ? s.cam : null, T: secs || null }); return true;
+    }
+    const ctx = {
+      A, S3, E, PG, el, F, esc, cam, V, st, wo, cv, still, TOUCH, snd, params: P, STEPS, SIZES, MODS, clamp, mix, mix3, smooth, sg, sgn, PI,
+      get N() { return N; }, get T() { return T; }, get G() { return G; }, get x() { return x; }, get y() { return y; }, get FW() { return FW; }, get BW() { return BW; }, get acc() { return acc; }, get now() { return now; }, get flight() { return flight; }, get trip() { return trip; }, get lent() { return lent; }, get cinema() { return !!cinema; }, get capEl() { return capEl; }, get hov() { return hov; }, get shown() { return shown; }, get maxA() { return maxA; }, get open() { return act; },
+      trained, training: () => run.playing(), trainedNet, askTrain, showNet, showPicture, think: how => think(how), fire, nextPic, hard: () => A.ranking(N), pct, right, nm, Nm, lname, topOf,
+      go, ride, fly, fit, free, POSE, dir, eyeOf, lab, proj, pickFrom, zoom, stepOut, setMode, setCinema: v => setCinema(v), closeTool, setFull, setSky, stage: setStage, panel, nocard: v => wo.classList.toggle('nocard', v !== false),
+      say, refreshCard: () => refreshCard(), save: () => save(), snapshot, visit, redraw: () => { dirty = true; }, step: dt => step(dt), pause(v) { on = !v; last = 0; }, view: () => view
+    };
+    function setMode(m, stay, arg) {
+      if (MODS[m] && !kits[m]) { asked = m; loadMod(m).then(k => { if (k && asked === m) { asked = null; setMode(m, stay, arg); } }); return; }
+      asked = null; leaveMod(); st.mode = m; modes.querySelectorAll('[data-m]').forEach(b => b.dataset.m !== 'cinema' && b.setAttribute('aria-pressed', b.dataset.m === m)); tour = null; if (inner) inner.add = null; st.off.clear();
       if (m === 'signal') { think('now'); tour = signalTour(); tstep = 0; } else if (m === 'learn') { tour = learnTour(); tstep = 0; }
-      ranks = null; dirty = true; think('fade'); if (tour) tourTo(0); else if (m === 'hunt') hunt.start(); else if (!stay) go('world'); say(); save();
+      ranks = null; dirty = true; think('fade'); if (tour) tourTo(0); else if (m === 'hunt') hunt.start(); else if (!stay && !MODS[m]) go('world');
+      if (MODS[m]) { if (V.lev !== 'world') go('world'); act = kits[m]; try { if (act.start) act.start(arg || {}); } catch (e) { console.error(e); setMode('explore'); return; } }
+      paintMenu(); say(); refreshCard(); save();
     }
     const deck = el(wo, 'aside', 'wo-deck wo-p'); deck.setAttribute('aria-label', 'Controls');
     const sT = el(deck, 'section', '', '<h3>Train the network</h3>'), run = PG.runner(sT, {
       speeds: [['Slow', 0.5], ['Normal', 1.5], ['Fast', 6]], speed: 1, playLabel: 'Train', stepLabel: 'One step', visible: () => on,
-      step() { if (T.step >= goal) goal = T.step + STEPS; backup = null; T.next(); surv = null; return T.step < goal; },
+      step() { if (lent) showNet(null); if (T.step >= goal) goal = T.step + STEPS; backup = null; T.next(); surv = null; return T.step < goal; },
       draw() { if (tour) { const s = tstep, m = st.mode; tour = m === 'learn' ? learnTour() : signalTour(); tstep = s; } if (T.step % 8 === 0 || !run.playing()) acc = A.evaluate(N, 'test').acc; think('now'); paintPic(); meters(); if (!run.playing()) save(); },
-      reset() { P.tr = 0; newNet(); if (V.lev !== 'world') go('world'); }, toEnd() { while (T.step < goal) T.next(); surv = null; },
-      done() { fire(); say(); refreshCard(); snd.chord([0, 2, 4, 7, 9]); }
+      reset() { P.tr = 0; newNet(); if (V.lev !== 'world') go('world'); }, toEnd() { if (lent) showNet(null); while (T.step < goal) T.next(); surv = null; },
+      done() { fire(); if (act && act.ready) act.ready(); say(); refreshCard(); snd.chord([0, 2, 4, 7, 9]); }
     });
     const reset = () => { run.stop(); P.tr = 0; newNet(); think('fade'); paintPic(); meters(); paintMap(); };
     const met = PG.ui.metrics(sT, ['Right on new digits', 'Loss now']), curve = el(sT, 'canvas', 'wo-curve'); curve.setAttribute('role', 'img'); curve.setAttribute('aria-label', 'Loss during training');
     const cssv = n => getComputedStyle(wo).getPropertyValue(n).trim();
     function meters() {
-      met.set(pct(acc), T.last ? F(T.last.loss) : '–'); const r = curve.getBoundingClientRect(), k = 2; if (!r.width) return; curve.width = r.width * k; curve.height = r.height * k; const c = curve.getContext('2d'); c.scale(k, k); const h = T.hist, w = r.width, H = r.height, M = 2.6; c.strokeStyle = cssv('--line'); c.beginPath(); c.moveTo(0, H - 0.5); c.lineTo(w, H - 0.5); c.stroke(); if (h.length < 2) { c.fillStyle = cssv('--ink-2'); c.font = '500 11.5px ' + cssv('--ui'); c.fillText('The loss will fall here.', 2, H / 2 + 4); return; }
+      met.set(pct(acc), lent && lent.loss != null ? F(lent.loss) : T.last ? F(T.last.loss) : '–'); const r = curve.getBoundingClientRect(), k = 2; if (!r.width) return; curve.width = r.width * k; curve.height = r.height * k; const c = curve.getContext('2d'); c.scale(k, k); const h = T.hist, w = r.width, H = r.height, M = 2.6; c.strokeStyle = cssv('--line'); c.beginPath(); c.moveTo(0, H - 0.5); c.lineTo(w, H - 0.5); c.stroke(); if (h.length < 2) { c.fillStyle = cssv('--ink-2'); c.font = '500 11.5px ' + cssv('--ui'); c.fillText('The loss will fall here.', 2, H / 2 + 4); return; }
       let e = h[0]; c.beginPath(); h.forEach((v, i) => { e = mix(e, v, 0.12); const X = i / Math.max(STEPS, h.length) * w, Y = H - 2 - Math.min(1, e / M) * (H - 5); i ? c.lineTo(X, Y) : c.moveTo(X, Y); }); c.strokeStyle = cssv('--p-gold'); c.lineWidth = 2; c.lineJoin = 'round'; c.stroke();
     }
     const sP = el(deck, 'section', '', `<h3>The picture it reads</h3><div class="wo-pic"><canvas class="wo-pad" width="208" height="208" role="img" aria-label="Drawing pad: draw a digit"></canvas><div class="say"></div></div><div class="wo-row"><button type="button" class="btn" data-p="-1" aria-label="Previous picture">◀&#xFE0E;</button><button type="button" class="btn" data-p="1" aria-label="Next picture">▶&#xFE0E;</button><button type="button" class="btn" data-p="hard">A hard one</button><button type="button" class="btn" data-p="clear" title="Empty the pad and draw">Draw</button></div>`);
     const pad = sP.querySelector('.wo-pad'), sayP = sP.querySelector('.say'), PN = 64; let ink = null, pen = null, hint = false;
     const nz = PG.ui.slider(sP, { label: 'Noise', min: 0, max: 0.6, step: 0.05, value: st.nz, fmt: v => F(v), onInput(v) { st.nz = v; own = null; ink = null; picture(); think('now'); paintPic(); save(); } });
-    function nextPic(d) { own = null; ink = null; hint = false; st.off.clear(); st.d = (st.d + d + A.NTEST) % A.NTEST; picture(); think('wave'); paintPic(); save(); if (tour) { const m = st.mode; setMode(m); } }
+    function nextPic(d) { own = ownY = kept = null; ink = null; hint = false; st.off.clear(); st.d = (st.d + d + A.NTEST) % A.NTEST; picture(); think('wave'); paintPic(); save(); if (tour) { const m = st.mode; setMode(m); } }
     let hardAt = 0;
-    sP.addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; const p = b.dataset.p; if (p === 'hard') { const r = A.ranking(N); st.nz = 0; nz.set(0, true); nextPic(r[hardAt++ % 8].i - st.d); } else if (p === 'clear') { ink = new Uint8Array(PN * PN); own = new Float64Array(64); hint = true; picture(); think('fade'); paintPic(); } else nextPic(+p); });
+    sP.addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; const p = b.dataset.p; if (p === 'hard') { const r = A.ranking(N); st.nz = 0; nz.set(0, true); nextPic(r[hardAt++ % 8].i - st.d); } else if (p === 'clear') { ink = new Uint8Array(PN * PN); own = new Float64Array(64); ownY = null; hint = true; picture(); think('fade'); paintPic(); } else nextPic(+p); });
     function paintPic() {
       const c = pad.getContext('2d'), n = 208 / 8; c.fillStyle = '#05070e'; c.fillRect(0, 0, 208, 208); for (let i = 0; i < 64; i++) { const v = x[i]; c.fillStyle = `rgb(${Math.round(10 + 190 * v)},${Math.round(14 + 215 * v)},${Math.round(26 + 229 * v)})`; c.fillRect((i & 7) * n + 1, (i >> 3) * n + 1, n - 2, n - 2); }
       if (ink && pen) { c.fillStyle = 'rgba(255,210,110,.9)'; const m = 208 / PN; for (let q = 0; q < ink.length; q++) if (ink[q]) c.fillRect((q % PN) * m, Math.floor(q / PN) * m, m + 0.5, m + 0.5); }
@@ -577,7 +697,7 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
       sayP.innerHTML = `It reads<b>${FW.guess}</b>${pct(FW.p[FW.guess])} sure${y == null ? '' : `<br>${FW.guess === y ? 'and it is right' : `but it is a ${y}`}`}`;
     }
     const dab = e => { const r = pad.getBoundingClientRect(), X = (e.clientX - r.left) / r.width * PN, Y = (e.clientY - r.top) / r.height * PN, a = pen.p || [X, Y], k = Math.ceil(Math.hypot(X - a[0], Y - a[1])) + 1, w = 3.4; for (let s = 0; s <= k; s++) { const u = mix(a[0], X, s / k), v = mix(a[1], Y, s / k); for (let j = Math.floor(v - w); j <= v + w; j++) for (let i = Math.floor(u - w); i <= u + w; i++) if (i >= 0 && j >= 0 && i < PN && j < PN && (i - u) ** 2 + (j - v) ** 2 <= w * w) ink[j * PN + i] = 1; } pen.p = [X, Y]; };
-    pad.addEventListener('pointerdown', e => { pad.setPointerCapture(e.pointerId); if (!ink || !own) { ink = new Uint8Array(PN * PN); } pen = { p: null }; hint = false; dab(e); own = A.fromDrawing(ink, PN); picture(); think('now'); paintPic(); });
+    pad.addEventListener('pointerdown', e => { pad.setPointerCapture(e.pointerId); if (!ink || !own) { ink = new Uint8Array(PN * PN); } pen = { p: null }; hint = false; ownY = null; dab(e); own = A.fromDrawing(ink, PN); picture(); think('now'); paintPic(); });
     pad.addEventListener('pointermove', e => { if (!pen) return; dab(e); own = A.fromDrawing(ink, PN); picture(); think('now'); paintPic(); });
     ['pointerup', 'pointercancel'].forEach(k => pad.addEventListener(k, () => { if (!pen) return; pen = null; picture(); think('wave'); paintPic(); }));
     const sV = el(deck, 'details', '', '<summary>What the lines show</summary>');
@@ -607,6 +727,7 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
     const listOut = (l, j, n) => `<ul class="wo-lst">${A.goes(N, FW, l, j).slice(0, n).map(p => `<li><button type="button" data-ride="${l + 1},${j},${p.j}" style="--c:${sgn(p.w)}" title="Ride along this connection">${Nm(l + 1, p.j)}<b>× ${F(p.w)} ${PG.eq(PG.rnd(l === N.L ? FW.p[j] : FW.a[l][j], 2) * PG.rnd(p.w, 2), p.c, 2)} ${sg(p.c)}</b></button></li>`).join('')}</ul>`;
     function explain() {
       if (!FW) return { kicker: 'The whole network', title: 'World of neurons', body: '' };
+      if (act && act.explain) { const c = act.explain(); if (c) return c; } if (stage) return { kicker: '', title: '', body: '' };
       const L = N.L, lt = V.lev, gold = 'var(--p-gold)';
       if (lt === 'world' || (lt === 'layer' && V.l === L)) {
         const o = Array.from(FW.p, (p, k) => [p, k]); return { kicker: lt === 'world' ? 'The whole network' : 'The answers', color: gold, title: `${A.nParams(N).toLocaleString('en-US')} numbers that can learn`, body: `<div class="wo-bars" role="img" aria-label="Probabilities of the ten digits">${o.map(([p, k]) => `<i data-d="${k}" style="height:${Math.max(1, 100 * p)}%;background:${k === FW.guess ? gold : 'var(--p-slate)'}"></i>`).join('')}</div>`, rows: [['It reads', `${FW.guess}, ${pct(FW.p[FW.guess])}`], ['Truth', y == null ? 'your drawing' : y], ['Layers', N.sizes.join(' → ')], ['Connections', G.nl.toLocaleString('en-US')], ['Hidden neurons silent now', `${A.quiet(N, FW)} of ${G.nb - 10}`]], foot: (backup || st.off.size ? '<button type="button" class="btn" data-a="undo">Undo your changes</button> ' : '') + 'Every number here is read from the network you see.' };
@@ -631,19 +752,19 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
       if (a && a.dataset.a === 'undo') { st.off.clear(); if (backup) undo(); else { acc = A.evaluate(N, 'test').acc; think('wave'); paintPic(); meters(); } }
     });
 
-    function save() { if (!N) return; api.save({ mx: st.mode === 'explore' ? null : st.mode, sky: st.sky === 'day' ? 'day' : null, d: st.d || null, nz: st.nz || null, h: st.size === DEFAULTS.size ? null : st.size, act: st.act === DEFAULTS.act ? null : st.act, lr: st.lr === DEFAULTS.lr ? null : st.lr, ws: st.seed === 1 ? null : st.seed, sh: st.show === 12 ? null : st.show, ln: st.lines === 'w' ? 'w' : null, lb: st.labels ? null : 0, tr: (mine || T).step ? Math.min((mine || T).step, 2000) : null, go: cinema || st.mode !== 'explore' || V.lev === 'world' || V.lev === 'ride' ? null : V.lev === 'layer' ? `layer.${V.l}` : `${V.lev}.${V.l}.${V.j + 1}` }); }
+    function save() { if (!N) return; api.save({ mx: st.mode === 'explore' ? null : st.mode, sky: st.sky === 'day' ? 'day' : null, d: st.d || null, nz: st.nz || null, h: st.size === DEFAULTS.size ? null : st.size, act: st.act === DEFAULTS.act ? null : st.act, lr: st.lr === DEFAULTS.lr ? null : st.lr, ws: st.seed === 1 ? null : st.seed, sh: st.show === 12 ? null : st.show, ln: st.lines === 'w' ? 'w' : null, lb: st.labels ? null : 0, tr: (mine || T).step ? Math.min((mine || T).step, 2000) : null, go: cinema || st.mode !== 'explore' || V.lev === 'world' || V.lev === 'ride' ? null : V.lev === 'layer' ? `layer.${V.l}` : `${V.lev}.${V.l}.${V.j + 1}`, ...(act && act.save ? act.save() : null) }); }
 
     /* ================= the opening ================= */
     const intro = el(wo, 'div', 'wo-intro', '<h2>World of neurons</h2><p>A real neural network, big enough to get lost in. Fly between its neurons, ride a signal through a connection, step inside and watch a decision being made.</p><button type="button" class="btn primary">Enter the world</button><button type="button" class="wo-link">Stay in the page</button>');
     const hideUI = v => [top, deck, cardEl, capEl, map].forEach(n => (n.style.visibility = v ? 'hidden' : ''));
     // show: start with the cinema (the instructor's wish), unless the visitor asked for reduced motion
-    function enter(full, show) { introOff = true; intro.classList.add('off'); hideUI(false); if (full) setFull(true); try { cv.focus({ preventScroll: true }); } catch (e) { /* old browser */ } if (st.mode !== 'explore') setMode(st.mode); else if (show && !still) { V.lev = 'world'; setCinema(true); } else { V.lev = 'world'; fly(POSE.world(), 5.2); fire(); say(); refreshCard(); } meters(); }
+    function enter(full, show) { introOff = true; intro.classList.add('off'); hideUI(false); if (full) setFull(true); try { cv.focus({ preventScroll: true }); } catch (e) { /* old browser */ } if (st.mode !== 'explore') setMode(st.mode, false, P); else if (show && !still) { V.lev = 'world'; setCinema(true); } else { V.lev = 'world'; fly(POSE.world(), 5.2); fire(); say(); refreshCard(); } meters(); }
     intro.querySelector('.primary').onclick = () => enter(true, true); intro.querySelector('.wo-link').onclick = () => enter(false, true);
-    const ro = new ResizeObserver(() => { meters(); if (V.lev === 'world' && !flight && introOff) Object.assign(cam, { d: POSE.world().d }); }); ro.observe(wo);
+    const ro = new ResizeObserver(() => { meters(); if (V.lev === 'world' && !flight && introOff) Object.assign(cam, { d: POSE.world().d }); else if (stage && stage.home && !flight) cam.d = stage.home().d; if (!menu.hidden) openMenu(false); }); ro.observe(wo);
     const io = new IntersectionObserver(es => { seen = es[es.length - 1].isIntersecting; last = 0; }); io.observe(wo);
     const onKey = e => { if (e.key === 'Escape' && wo.classList.contains('wo-full') && !e.defaultPrevented) { if (cinema) setCinema(false); else if (V.lev !== 'world') stepOut(); else setFull(false); } }; document.addEventListener('keydown', onKey);
 
-    newNet(); picture(); paintTools(); paintMap(); think('now'); paintPic(); modes.querySelector(`[data-m="${st.mode}"]`).setAttribute('aria-pressed', true);
+    newNet(); picture(); paintTools(); paintMap(); think('now'); paintPic(); paintMenu(); { const b = modes.querySelector(`[data-m="${st.mode}"]`); if (b) b.setAttribute('aria-pressed', true); }
     hideUI(true); { const w = POSE.world(); Object.assign(cam, w, { t: [0, 0, 0], d: w.d * 0.42, yaw: 0.62, pit: 0.10 }); mover = dt => { if (introOff) { mover = null; return; } if (still) return; cam.yaw += dt * 0.045; if (!trained()) { const f = filmNet(), t0 = performance.now(); while (f.step < STEPS && performance.now() - t0 < 5) f.next(); } }; }   // the film's network trains behind the title, a few milliseconds per picture
     // a link with a place (go=inside.1.47) or a journey (mx=signal) opens right there
     if (P.go || st.mode !== 'explore' || api.finished != null) {   // api.finished: an example of the tutorial
@@ -653,8 +774,8 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
     save();
     raf = requestAnimationFrame(frame);
     api.about(ABOUT);
-    wo._world = { E, V, cam, st, go, ride, tick, enter, POSE, setMode, tourTo, setCinema, get G() { return G; }, get x() { return x; }, get N() { return N; }, get FW() { return FW; }, get T() { return T; }, get trip() { return trip; }, get flight() { return flight; }, get inner() { return inner; }, get q() { return q; }, run, think, addUp, setSky, perf(n) { on = false; const g = E.gl, b = new Uint8Array(4), t0 = performance.now(); for (let i = 0; i < n; i++) { tick(0.016); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, b); } return ((performance.now() - t0) / n).toFixed(1) + ' ms/frame at ' + cv.width + 'x' + cv.height; }, proj, pump(s, f) { on = false; for (let t = 0; t < s; t += f || 0.033) tick(f || 0.033); }, live() { on = true; } };
-    return { destroy() { cancelAnimationFrame(raf); clearTimeout(cardT); run.destroy(); insp.destroy(); ro.disconnect(); io.disconnect(); document.removeEventListener('keydown', onKey); document.documentElement.classList.remove('wo-lock'); snd.stop(); E.destroy(); } };
+    wo._world = { ctx, kits, snd, step, openTool, closeTool, get act() { return act; }, get over() { return over; }, get stage() { return stage; }, E, V, cam, st, go, ride, tick, enter, POSE, setMode, tourTo, setCinema, get G() { return G; }, get x() { return x; }, get N() { return N; }, get FW() { return FW; }, get T() { return T; }, get trip() { return trip; }, get flight() { return flight; }, get inner() { return inner; }, get q() { return q; }, run, think, addUp, setSky, perf(n) { on = false; const g = E.gl, b = new Uint8Array(4), t0 = performance.now(); for (let i = 0; i < n; i++) { tick(0.016); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, b); } return ((performance.now() - t0) / n).toFixed(1) + ' ms/frame at ' + cv.width + 'x' + cv.height; }, proj, pump(s, f) { on = false; for (let t = 0; t < s; t += f || 0.033) tick(f || 0.033); }, live() { on = true; } };
+    return { destroy() { dead = true; [act, over].forEach(g => { try { if (g && g.stop) g.stop(true); } catch (e) { console.error(e); } }); Object.values(kits).forEach(k => k.destroy && k.destroy()); cancelAnimationFrame(raf); clearTimeout(cardT); run.destroy(); insp.destroy(); ro.disconnect(); io.disconnect(); document.removeEventListener('keydown', onKey); document.documentElement.classList.remove('wo-lock'); snd.stop(); E.destroy(); } };
   });
   const link = (u, t) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
   const ABOUT = `<h2>How to use this lab</h2>
