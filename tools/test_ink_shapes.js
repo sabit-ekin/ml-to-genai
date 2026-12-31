@@ -160,6 +160,16 @@ q = S.drag(T, 0, [-100, -100], 8); check(near(q.p[0][0], 0) && near(q.p[0][1], -
 const tl = Object.assign({}, R, { t: 0.5 }), h0 = S.handles(tl, 20), t2 = S.drag(tl, 2, [h0[2].x + 20, h0[2].y + 30], 8), h1 = S.handles(t2, 20);
 check(Math.hypot(h1[0].x - h0[0].x, h1[0].y - h0[0].y) < 1e-6 && Math.hypot(h1[2].x - h0[2].x - 20, h1[2].y - h0[2].y - 30) < 1e-6, 'tilted corner drag');
 q = S.drag({ k: 'arrow', a: [0, 0], b: [100, 0], h: 20 }, 'b', [80, 60], 8); check(q.b[0] === 80 && q.b[1] === 60 && q.a[0] === 0, 'arrow end drag');
+// One corner of a triangle or a four-sided figure: the others stay; a corner of the box under it has no handle of its own.
+const ids = s => S.handles(s, 26).filter(h => !h.hid).map(h => h.id).join();
+check(ids(T) === '0,1,move,turn,p0,p1,p2', 'handles of a triangle: ' + ids(T));
+q = S.drag(T, 'p0', [90, -40], 8); check(q.p[0][0] === 90 && q.p[0][1] === -40 && q.p[1] === T.p[1] && q.p[2] === T.p[2] && T.p[0][0] === 50, 'one corner of a triangle');
+q = S.drag(T, 'p1', [160, 102], 8); check(q.p[1][0] === 160 && q.p[1][1] === 100, 'a nearly level side settles level');
+q = S.drag(T, 'p0', [1, 40], 8); check(q.p[0][0] === 0 && q.p[0][1] === 40, 'a nearly upright side settles upright');
+q = S.drag(T, 'p1', [0, 100], 8); check(near(Math.hypot(q.p[1][0] - q.p[2][0], q.p[1][1] - q.p[2][1]), 8), 'two corners never meet');
+check(ids(S.make('diamond', [0, 0], [100, 80], {})) === '0,1,2,3,move,turn,p0,p1,p2,p3', 'handles of a diamond');
+check(ids(S.make('poly', [0, 0], [100, 100], { sides: 4 })) === '0,1,2,3,move,turn' && ids(R) === '0,1,2,3,move,turn', 'a square stays a box');
+check(ids(S.make('star', [0, 0], [100, 100], {})) === '0,1,2,3,move,turn' && ids(S.scale(T, 0.3)) === '0,1,2,3,move,turn', 'no corners on a star or a small triangle');
 // Turning: around the middle, keeping the size; it settles on every 45 degrees; the handles turn along; a circle has no turn handle.
 const close = (a, b) => Math.abs(a - b) < 1e-6, D = Math.PI / 180, side = v => v.p.map((p, i) => Math.hypot(p[0] - v.p[(i + 1) % 3][0], p[1] - v.p[(i + 1) % 3][1]));
 q = S.turn(R, 20 * D); check(close(q.t, 20 * D) && close(q.c[0], 100) && close(q.r[0], 50), 'turn a rectangle');
