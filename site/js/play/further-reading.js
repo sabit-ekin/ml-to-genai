@@ -120,7 +120,7 @@
     ],
     gpt: [
       ['web', 'LLM Visualization', 'B. Bycroft', 'https://bbycroft.net/llm', 'A walk through a small GPT in 3-D, one operation at a time.'],
-      ['web', 'Transformer Explainer', 'Polo Club of Data Science, Georgia Tech', 'https://poloclub.github.io/transformer-explainer/', 'The same view with the real GPT-2 running in your browser. Type your own prompt.'],
+      ['web', 'Transformer Explainer', 'Polo Club of Data Science, Georgia Tech', 'https://poloclub.github.io/transformer-explainer/', 'A flat picture like the one in this lab, with the real GPT-2 running in your browser. Type your own prompt.'],
       ['web', 'The illustrated GPT-2', 'J. Alammar, 2019', 'https://jalammar.github.io/illustrated-gpt2/', 'How a model that only looks back writes one token after another.'],
       ['docs', 'nanoGPT', 'A. Karpathy, GitHub', 'https://github.com/karpathy/nanoGPT', 'A complete GPT in about 300 lines of Python that you can train yourself.'],
       ['paper', 'Language models are unsupervised multitask learners', 'A. Radford et al., OpenAI, 2019', 'https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf', 'The GPT-2 paper: the same parts as in this lab, much larger.'],

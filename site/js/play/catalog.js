@@ -248,22 +248,20 @@
       return B('teal', o);
     },
     gpt: () => {
-      // prompt tokens join the residual stream, which passes an attention block and an MLP block, then the next-token probabilities
-      let o = '';
-      [['The', 'blue'], ['sky', 'teal'], ['is', 'gold'], ['so', 'purple']].forEach(([t, c], i) => {
-        const y = 14 + i * 18;
-        o += `<path d="M34 ${y + 5.5}C40 ${y + 5.5} 38 50 44 50" fill="none" stroke="${v(c)}" stroke-opacity=".6" stroke-width="1.2"/>`;
-        o += `<rect class="pop" style="--i:${i}" x="6" y="${y}" width="28" height="11" rx="3" fill="${s(c)}" stroke="${v(c)}"/>` + tx(20, y + 7.8, t, 6.6, v(c),'text-anchor="middle" font-weight="700"');
+      // the picture of the lab, small: a row per token from the text to the next token, attention, the MLP, the list of chances
+      const Tk = ['The', 'sky', 'is', 'so'], Y = i => 29 + i * 16, d = 11, gx = 50;
+      const At = [[1], [0.35, 0.65], [0.15, 0.6, 0.25], [0.08, 0.57, 0.15, 0.2]];
+      let o = `<rect x="43" y="7" width="79" height="83" rx="4" fill="none" stroke="${v('slate')}" stroke-width="1.1" stroke-dasharray="3 2.4"/>`;
+      Tk.forEach((t, i) => {
+        const on = i === 3;
+        o += on ? draw(`M31 ${Y(i)}H128`, 'blue', 2.2) : `<path d="M31 ${Y(i)}H128" stroke="${v('slate')}" stroke-opacity=".45" stroke-width="1"/>`;
+        o += `<rect class="pop" style="--i:${i}" x="4" y="${Y(i) - 5.5}" width="27" height="11" rx="3" fill="${on ? s('blue') : 'var(--surface)'}" stroke="${v(on ? 'blue' : 'slate')}"/>` + tx(17.5, Y(i) + 2.4, t, 6.6, on ? v('blue') : 'var(--ink)', 'text-anchor="middle" font-weight="700"');
+        for (let j = 0; j < 4; j++) o += j > i ? `<rect x="${gx + j * d}" y="${Y(i) - 5}" width="10" height="10" rx="1.5" fill="var(--sunk)"/>`
+          : `<rect x="${gx + j * d}" y="${Y(i) - 5}" width="10" height="10" rx="1.5" fill="var(--surface)"/><rect class="pop" style="--i:${4 + i * 3 + j}" x="${gx + j * d}" y="${Y(i) - 5}" width="10" height="10" rx="1.5" fill="${v('purple')}" fill-opacity="${(0.1 + 0.9 * At[i][j]).toFixed(2)}"/>`;
+        o += `<rect class="pop" style="--i:${16 + i}" x="101" y="${Y(i) - 4.5}" width="15" height="9" rx="2" fill="${s('teal')}" stroke="${v('teal')}"/>`;
       });
-      o += draw('M44 50H118', 'purple', 3);
-      [[52, 'attention', 'teal'], [84, 'MLP', 'gold']].forEach(([x, t, c], i) => {
-        o += `<path d="M${x + 4} 50V34M${x + 24} 34V50" fill="none" stroke="${v(c)}" stroke-width="1.4"/>`;
-        o += `<rect class="pop" style="--i:${4 + i}" x="${x - 2}" y="18" width="32" height="16" rx="3" fill="${s(c)}" stroke="${v(c)}" stroke-width="1.4"/>` + tx(x + 14, 28.6, t, 6, 'var(--ink)', 'text-anchor="middle" font-weight="700"');
-        o += `<circle cx="${x + 24}" cy="50" r="4" fill="var(--surface)" stroke="${v('purple')}" stroke-width="1.4"/><path d="M${x + 21.6} 50h4.8M${x + 24} 47.6v4.8" stroke="${v('purple')}" stroke-width="1.2"/>`;
-      });
-      o += tx(81, 66, 'residual stream', 6, v('purple'), 'text-anchor="middle" font-weight="700"');
-      [['blue', 0.58], ['clear', 0.2], ['dark', 0.12]].forEach(([t, p], i) => { const x = 122 + i * 12; o += `<rect class="pop" style="--i:${6 + i}" x="${x}" y="${f1(84 - p * 90)}" width="9" height="${f1(p * 90)}" fill="${v(i ? 'slate' : 'orange')}" fill-opacity="${i ? 0.5 : 1}"/>`; });
-      o += tx(138, 92, 'blue · clear · dark', 4.8, 'var(--ink)', 'text-anchor="middle"');
+      o += tx(gx + 2 * d, 17, 'attention', 6.2, v('purple'), 'text-anchor="middle" font-weight="700"') + tx(108.5, 17, 'MLP', 6.2, v('teal'), 'text-anchor="middle" font-weight="700"');
+      [['blue', 0.58], ['clear', 0.2], ['dark', 0.12], ['big', 0.05]].forEach(([t, p], i) => { o += tx(131, Y(i) - 1.6, t, 6, 'var(--ink)', i ? '' : 'font-weight="700"') + `<rect class="pop" style="--i:${20 + i}" x="131" y="${Y(i) + 0.8}" width="${f1(p * 42)}" height="4.6" rx="1" fill="${v('orange')}"/>`; });
       return B('blue', o);
     },
     regression: () => {

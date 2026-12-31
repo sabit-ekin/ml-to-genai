@@ -67,7 +67,7 @@
         + '.pg-lab.pg-grow.gp-lab:not(.gp-side) .pg-insp{position:relative;top:auto;align-self:stretch;height:auto;max-height:none;min-height:34em}'
         // the controls: one row above the picture
         + '.gp-lab .pg-rail{flex-direction:row;align-items:stretch;gap:.8em;padding:0;overflow:visible}.gp-lab .pg-rail>.pg-grp{border-top:0;min-width:0}.gp-lab .pg-rail>.pg-lead{flex:1 1 0;padding-top:.2em;gap:.4em}.gp-lab .pg-rail>.pg-slot{flex:1.55 1 0}'
-        + '.gp-run{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.45fr);gap:.5em 1.3em;align-items:start}.gp-cuts{display:grid;grid-template-columns:1fr 1fr;gap:.25em .9em}.gp-cuts>.pg-segw{grid-column:1/-1}.gp-cuts .pg-segw{display:flex;flex-wrap:wrap;align-items:center;gap:.2em .7em}.gp-cuts .pg-seg{margin:0}.gp-cuts .ctl.off{opacity:.45}'
+        + '.gp-run{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.45fr);gap:.5em 1.3em;align-items:start}.gp-cuts{display:grid;grid-template-columns:1fr 1fr;gap:.25em .9em}.gp-cuts>.pg-segw{grid-column:1/-1}.gp-cuts .pg-segw{display:flex;flex-wrap:wrap;align-items:center;gap:.2em .7em}.gp-cuts .pg-seg{margin:0}.gp-cuts .ctl.off{opacity:.45}.gp-run>.gp-rep{grid-column:1;grid-row:2;margin:0}.gp-run>.gp-cuts{grid-column:2;grid-row:1/span 2}.gp-run{grid-template-rows:auto 1fr}'
         + '.gp-lab .pg-slot .pg-run .pg-segw{flex-basis:auto;margin-left:auto}.gp-lab .pg-slot .pg-seg button{padding:.28em .6em}'
         + '.pg-stage.gp-stage{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;grid-template-areas:"strip" "flow";gap:.5em;height:auto;align-content:start}.gp-stage .gp-strip{grid-area:strip;height:3.05em;box-sizing:border-box}.gp-stage .gp-flow{grid-area:flow;min-height:20em}.gp-stage .gp-wait{grid-area:1/1/-1/-1;align-self:center;justify-self:center}'
         + '.gp-low .gp-att{height:27em}.gp-lab .gp-look{flex-direction:row;flex-wrap:wrap;gap:.4em 1.4em;border-top:0;padding-top:.2em}.gp-look>.pg-gh,.gp-look>.pg-note{flex-basis:100%}'
@@ -113,7 +113,7 @@
         + '.gp-gh{margin:.6em 0 .3em}.gp-gr{display:grid;grid-template-columns:4.2em repeat(4,minmax(0,1fr));gap:.4em;align-items:center;font-size:.82em}.gp-gr span{color:var(--ink-2)}.gp-gr b{font:600 1em/1.9 var(--mono);text-align:center;border-radius:5px;background:color-mix(in srgb,var(--p-blue) var(--a),var(--surface));outline-offset:1px}'
         + '@media (max-width:1180px){.pg-lab.pg-grow.gp-lab.gp-side{grid-template-columns:minmax(0,1fr);grid-template-areas:"rail" "stage" "insp"}.pg-lab.pg-grow.gp-lab.gp-side .pg-insp{height:26em}}'
         + '@media (max-width:1000px){.gp-lab .pg-rail{flex-direction:column}.pg-lab.pg-grow.gp-lab:not(.gp-side){grid-template-columns:minmax(0,1fr);grid-template-areas:"rail" "stage" "low" "insp"}.pg-lab.pg-grow.gp-lab:not(.gp-side) .pg-insp{min-height:28em}}'
-        + '@media (max-width:760px){.pg-lab.pg-grow.gp-lab,.pg-lab.pg-grow.gp-lab.gp-side,.pg-lab.pg-grow.gp-lab:not(.gp-side){grid-template-columns:minmax(0,1fr);grid-template-rows:auto;grid-template-areas:"dock" "stage" "low" "insp"}.gp-lab .pg-rail{display:none}.pg-lab.pg-grow.gp-lab .pg-insp{min-height:12em;height:auto!important}.gp-lab .pg-lead,.gp-run,.gp-cuts{grid-template-columns:minmax(0,1fr)}.gp-stage .gp-strip{height:5.6em}.gp-low .gp-att{height:auto;aspect-ratio:1/1.16;min-height:0}'
+        + '@media (max-width:760px){.pg-lab.pg-grow.gp-lab,.pg-lab.pg-grow.gp-lab.gp-side,.pg-lab.pg-grow.gp-lab:not(.gp-side){grid-template-columns:minmax(0,1fr);grid-template-rows:auto;grid-template-areas:"dock" "stage" "low" "insp"}.gp-lab .pg-rail{display:none}.pg-lab.pg-grow.gp-lab .pg-insp{min-height:12em;height:auto!important}.gp-lab .pg-lead,.gp-run,.gp-cuts{grid-template-columns:minmax(0,1fr)}.gp-run>.gp-cuts{grid-column:1;grid-row:auto}.gp-stage .gp-strip{height:5.6em}.gp-low .gp-att{height:auto;aspect-ratio:1/1.16;min-height:0}'
         + '.gp-tour{flex-wrap:wrap}.gp-cap{flex-basis:100%;white-space:normal;min-height:2.6em}'
         + '.gp-gw{min-height:27em}.pg-verdict.gp-v{height:8.6em}.gp-line{flex-wrap:wrap;white-space:normal}.gp-line.gp-tg{height:7.2em}}';
       document.head.appendChild(s);
@@ -139,7 +139,7 @@
     const pre0 = Math.max(0, Math.min(PRESETS.length - 1, Math.floor(+P.pre) || 0));
     const clamp = (v, a, b, d) => (isFinite(+v) && v !== '' && v != null ? Math.max(a, Math.min(b, +v)) : d);
     const st = {
-      prompt: PRESETS[pre0], chip: P.ch === 'p' ? 'p' : '', scn: S0 ? S0.key : null, sv: v0, temp: clamp(P.t, 0, 2, 0.8), k: TOPK.includes(+P.k) ? +P.k : 40, p: clamp(P.tp, 0.05, 1, 0.95),
+      prompt: PRESETS[pre0], chip: P.ch === 'p' ? 'p' : '', scn: S0 ? S0.key : null, sv: v0, temp: clamp(P.t, 0, 2, A.FREE.t), avoid: (P.nr == null || P.nr === '' ? A.FREE.nr : String(P.nr)) === '1', k: TOPK.includes(+P.k) ? +P.k : 40, p: clamp(P.tp, 0.05, 1, 0.95),
       l: Math.floor(clamp(P.l, 1, cfg.L, 1)) - 1, h: Math.floor(clamp(P.h, 1, cfg.H, 1)) - 1, view: P.v === 'text' ? 'text' : 'heat',
       seed: Math.floor(clamp(P.seed, 1, 9999, 1)),
       // the explain mode, the Tour's stage (−1: not started), the guess and the score, the token Why this token explains, the clicked box
@@ -186,6 +186,8 @@
     const gN = PG.ui.group(L.rail, 'Run · next token', { run: true });
     const runG = PG.el(gN, 'div', 'gp-run');
     const sT = PG.ui.slider(runG, { label: 'Temperature T', min: 0, max: 2, step: 0.05, value: st.temp, fmt: v => (v === 0 ? '0 (greedy)' : v.toFixed(2)), onInput: v => { st.temp = v; redist(); } });
+    const cR = PG.ui.check(runG, { label: 'Avoid repeats', value: st.avoid, onChange: v => { st.avoid = v; redist(); } });
+    cR.el.classList.add('gp-rep'); cR.el.title = 'No longer word twice in a sentence, and no run of three tokens that came before';
     // the two cuts: one of them, both, or none. A cut that is not in use is off, and its slider waits with its last value
     const cuts = PG.el(runG, 'div', 'gp-cuts'), keepCut = { k: st.k || 40, p: st.p < 1 ? st.p : 0.95 }, cutNow = () => (st.k ? (st.p < 1 ? 'both' : 'k') : st.p < 1 ? 'p' : 'none');
     const segS = PG.ui.seg(cuts, { label: 'Sampling: cut by', value: cutNow(), options: [['k', 'Top-k', 'Keep the k likeliest tokens'], ['p', 'Top-p', 'Keep the likeliest tokens until they hold the share p together'], ['both', 'Both', 'Top-k first, then top-p'], ['none', 'No cut', 'Every token can be drawn']],
@@ -209,7 +211,7 @@
         if (genLeft <= 0 || full()) { inRun = false; return false; }
         return true;
       },
-      reset: () => { inRun = false; const s = curS(); if (s && s.N) delete runs[st.sv]; setPrompt(true); },
+      reset: () => { inRun = false; const s = curS(); if (s && s.N) delete runs[st.sv]; else if (!s && ids.length > nPrompt) st.seed = 1 + Math.floor(Math.random() * 9999); setPrompt(true); }   /* new random numbers: Generate then writes another text */,
       draw: () => { if (dirty) { dirty = false; changed(); } },
       toEnd: () => { const t0 = performance.now(); let k = 0; while (f && k < GEN_N && !full() && performance.now() - t0 < 1500) { addToken(pickNext(false)); k++; } inRun = false; },
       done: () => changed(true),
@@ -237,15 +239,15 @@
     function save() {
       matchScen();
       // a typed prompt is not put in the link (it can be long or private): the button says so (Codex review, Dec 2026)
-      const own = PRESETS.indexOf(st.prompt) < 0, s = curS(), cur = curSet(), base = s ? A.scenarioSet(s, Math.max(0, st.sv)) : Object.assign({}, A.SCN_DEF, { pr: PRESETS[0] });
+      const own = PRESETS.indexOf(st.prompt) < 0, s = curS(), cur = curSet(), base = s ? A.scenarioSet(s, Math.max(0, st.sv)) : Object.assign({}, A.FREE, { pr: PRESETS[0] });
       if (api.share) api.share(own ? 'Copy settings link' : null, own ? 'The link keeps the settings and the mode. Your typed prompt is not in it: it stays in this browser.' : '');
       const o = { sn: s ? s.key : '', sv: s && st.sv >= 0 ? s.variants[st.sv].key : '', pre: own || st.prompt === base.pr ? '' : PRESETS.indexOf(st.prompt), mx: st.mx === 'classic' ? '' : st.mx };
-      ['t', 'k', 'tp', 'l', 'h', 'v', 'ch', 'seed'].forEach(k => { o[k] = cur[k] === base[k] ? '' : k === 'ch' ? cur.ch || 'n' : cur[k]; });   // only what differs from the start or from the scenario
+      ['t', 'k', 'tp', 'nr', 'l', 'h', 'v', 'ch', 'seed'].forEach(k => { o[k] = cur[k] === base[k] ? '' : k === 'ch' ? cur.ch || 'n' : cur[k]; });   // only what differs from the start or from the scenario
       api.save(o); paintScen();
     }
 
     /* ---------- scenarios (their settings, claims and results: gpt-algo.js) ---------- */
-    const curSet = () => ({ pr: st.prompt, t: st.temp, k: st.k, tp: st.p, l: st.l + 1, h: st.h + 1, v: st.view, ch: st.chip, seed: st.seed });
+    const curSet = () => ({ pr: st.prompt, t: st.temp, k: st.k, tp: st.p, l: st.l + 1, h: st.h + 1, v: st.view, ch: st.chip, seed: st.seed, nr: st.avoid ? '1' : '0' });
     function buildScen() {
       scBar = PG.scenarios(L.stage.parentNode, {
         list: A.SCENARIOS, state: () => ({ key: st.scn, v: st.sv }), pick: applyScen, leave: leaveScen, onCompare: compareAll,
@@ -280,16 +282,20 @@
     }
     function paintScen() { const s = curS(); if (!scBar) return; scBar.paint(); if (s) scBar.results(i => scSmall(s, i)); }
     function stopCompare() { if (cmpT) { clearTimeout(cmpT); cmpT = 0; scBar.busy(''); } }
-    function leaveScen() { stopCompare(); runner.stop(); st.scn = null; st.sv = -1; runs = {}; save(); insp.refresh(); }
+    function leaveScen() {
+      stopCompare(); runner.stop(); st.scn = null; st.sv = -1; runs = {};
+      setSampling(A.FREE); redist(true); save(); draw(); metrics(); renderPanel(); insp.refresh();   // back to the calm start values, not the scenario's
+    }
+    function setSampling(o) { st.temp = o.t; st.k = o.k; st.p = o.tp; st.avoid = o.nr === '1'; sT.set(st.temp, true); cR.set(st.avoid, true); syncCuts(); }
     function applyScen(key, vi) {
       const s = A.scenario(key); if (!s) return;
       runner.stop(); stopCompare();
       const o = A.scenarioSet(s, vi), same = st.scn === key, put = k => !same || s.keys.includes(k);   // what is not part of the comparison stays as the reader set it
       if (!same) { runs = {}; st.seed = o.seed; st.chip = o.ch; }
-      if (put('t')) st.temp = o.t; if (put('k')) st.k = o.k; if (put('tp')) st.p = o.tp;
+      if (put('t')) st.temp = o.t; if (put('k')) st.k = o.k; if (put('tp')) st.p = o.tp; if (put('nr')) st.avoid = o.nr === '1';
       if (put('l')) st.l = o.l - 1; if (put('h')) st.h = o.h - 1;
       Object.assign(st, { prompt: o.pr, scn: key, sv: vi, box: null, tgt: null }); prEl.value = o.pr;
-      sT.set(st.temp, true); syncCuts(); segL.set(String(st.l + 1), true); segH.set(String(st.h + 1), true); segChip.set(st.chip, true);
+      sT.set(st.temp, true); cR.set(st.avoid, true); syncCuts(); segL.set(String(st.l + 1), true); segH.set(String(st.h + 1), true); segChip.set(st.chip, true);
       if (insp.pinned) insp.pin(null);   // the Inspector compares the versions
       setPrompt(false, runs[vi]);
     }
@@ -301,7 +307,7 @@
       let i = 0;
       const go = () => {
         const o = A.scenarioSet(s, i);
-        runs[i] = A.generate(m, tk.encode(o.pr), s.N, { temperature: o.t, topK: o.k, topP: o.tp }, st.seed);
+        runs[i] = A.generate(m, tk.encode(o.pr), s.N, { temperature: o.t, topK: o.k, topP: o.tp, avoid: o.nr === '1' }, st.seed);
         if (i === st.sv) setPrompt(true, runs[i]);
         paintScen(); insp.refresh(); i++;
         if (i < s.variants.length) cmpT = setTimeout(go, 30); else { cmpT = 1; stopCompare(); insp.pin(null); }
@@ -342,13 +348,14 @@
       st.guess = null;   // new tokens: a new question
       redist(true);
     }
+    const banAt = k => (st.avoid ? A.repeats(tk, ids.slice(0, winStart() + k + 1)) : null);
     function redist(quiet) {
-      dist = f ? A.distribution(A.logitsAt(f, focus), { temperature: st.temp, topK: st.k, topP: st.p }) : null;
+      dist = f ? A.distribution(A.logitsAt(f, focus), { temperature: st.temp, topK: st.k, topP: st.p, ban: banAt(focus) }) : null;
       if (!quiet) { save(); draw(); metrics(); insp.refresh(); }
     }
-    // the next token is always drawn at the last position (the bars may show another position: see drawBars)
+    // the next token is always drawn at the last position (the picture may follow another token)
     function pickNext(greedy) {
-      const d = A.distribution(A.logitsAt(f, f.n - 1), greedy ? { temperature: 0 } : { temperature: st.temp, topK: st.k, topP: st.p }), id = A.sample(d, rng);
+      const d = A.distribution(A.logitsAt(f, f.n - 1), Object.assign({ ban: banAt(f.n - 1) }, greedy ? { temperature: 0 } : { temperature: st.temp, topK: st.k, topP: st.p })), id = A.sample(d, rng);
       lastD = { id, p: d.final[id], at: ids.length };
       return id;
     }
@@ -380,12 +387,14 @@
       if (force || !runner.playing() || now - lastRef > 600) { lastRef = now; insp.refresh(); }
       else refT = setTimeout(() => { lastRef = performance.now(); insp.refresh(); }, 650);
     }
+    // more than a quarter of what the model wrote ends a run of four tokens that came before
+    const loopy = () => { if (st.avoid || ids.length - nPrompt < 12) return false; const mk = A.repeatMarks(ids); let q = 0; for (let k = nPrompt; k < ids.length; k++) q += mk[k] ? 1 : 0; return q > (ids.length - nPrompt) / 4; };
     function metrics() {
       const n = f ? f.n : 0;
       met.set(String(ids.length), n + ' / ' + cfg.T, dist ? F(A.entropy(dist.final), 2) + ' nats' : '–', f ? passMs.toFixed(0) + ' ms' : '–');
       const gen = ids.length - nPrompt;
       prNote.innerHTML = !ids.length ? 'Type something: the model needs at least one token.'
-        : `${nPrompt} token${nPrompt === 1 ? '' : 's'} in the prompt${gen ? `, ${gen} written by the model (dashed)` : ''}. ${ids.length > cfg.T ? `The model sees only the last ${cfg.T}; older tokens are faded.` : `The model sees up to ${cfg.T} tokens.`}${perp ? ` Perplexity of this text: <b>${F(perp, perp < 100 ? 1 : 0)}</b>.` : ''} A tiny model: ${m.nParams.toLocaleString()} parameters, trained only on the prose of these course notes. Its sentences are not facts.`;
+        : `${nPrompt} token${nPrompt === 1 ? '' : 's'} in the prompt${gen ? `, ${gen} written by the model (dashed)` : ''}. ${loopy() ? '<b>The text repeats itself:</b> turn on Avoid repeats, or raise the temperature.' : ids.length > cfg.T ? `The model sees only the last ${cfg.T}; older tokens are faded.` : `The model sees up to ${cfg.T} tokens.`}${perp ? ` Perplexity of this text: <b>${F(perp, perp < 100 ? 1 : 0)}</b>.` : ''} A tiny model: ${m.nParams.toLocaleString()} parameters, trained only on the prose of these course notes. Its sentences are not facts.`;
       runner.info(inRun ? `${GEN_N - genLeft} / ${GEN_N}` : full() ? `${MAXGEN} tokens written: Reset` : '');
     }
     function setFocus(i, pin) {
@@ -774,7 +783,7 @@
     const arrowL = (x, y) => `<path class="gp-ah" d="M${x} ${y}l8 -4.5v9z"/>`;
     // Inside a block: one transformer block for the selected token, every box with its number from this pass
     function blockPanel() {
-      const l = st.l, i = focus, e = blockInfo(), on = boxOn(), D = PG.dg({ sel: on }), d = f.d, Lr = f.layers[l], HC = ['blue', 'orange', 'teal', 'purple'];
+      const l = st.l, i = focus, e = blockInfo(), on = boxOn(), D = PG.dg({ sel: on }), d = f.d, Lr = f.layers[l];
       const Y0 = 22, Y1 = Y0 + 196, YS = Y1 + 132;
       let s = D.lab(56, Y0 - 9, 'Stream', 'h') + D.lab(128, Y0 - 9, `Attention · ${cfg.H} heads of ${f.dk}`, 'h', 'start') + D.lab(128, Y1 - 10, `MLP · ${d} → ${f.F} → ${d}`, 'h', 'start');
       // lines first, boxes on top
@@ -784,13 +793,13 @@
       s += D.edge(564, Y0 + 67, 578, Y0 + 67) + `<path class="pg-e" d="M606 ${Y0 + 98}V${Y0 + 156}H114M567 ${Y1 + 36}V${Y1 + 70}H114"/>` + arrowL(106, Y0 + 156) + arrowL(106, Y1 + 70);
       s += D.edge(214, Y1 + 18, 236, Y1 + 18) + D.edge(336, Y1 + 18, 358, Y1 + 18) + D.edge(478, Y1 + 18, 500, Y1 + 18);
       s += D.node('b:xin', 6, Y0, 100, 36, 'slate', 'x in', `‖x‖ ${F(e.xin, 2)}`);
-      s += D.node('b:ln1', 128, Y0 + 44, 86, 36, 'green', 'LN₁', `σ ${F(e.ln1.sigma, 2)}`);
-      s += D.node('b:q', 236, Y0 + 2, 84, 34, 'blue', 'Q', `‖q‖ ${F(e.q, 2)}`) + D.node('b:k', 236, Y0 + 47, 84, 34, 'slate', 'K', `‖k‖ ${F(e.k, 2)}`) + D.node('b:v', 236, Y0 + 92, 84, 34, 'teal', 'V', `‖v‖ ${F(e.v, 2)}`);
-      e.heads.forEach((hd, hh) => { s += D.node('b:h' + hh, 344, Y0 + 34 * hh, 150, 30, HC[hh % 4], `Head ${hh + 1} → “${tokName(f.ids[hd.top], 8)}”`, `${pct(hd.w)} · ‖o‖ ${F(hd.out, 2)}`); });
+      s += D.node('b:ln1', 128, Y0 + 44, 86, 36, 'slate', 'LN₁', `σ ${F(e.ln1.sigma, 2)}`);
+      s += D.node('b:q', 236, Y0 + 2, 84, 34, 'blue', 'Q', `‖q‖ ${F(e.q, 2)}`) + D.node('b:k', 236, Y0 + 47, 84, 34, 'orange', 'K', `‖k‖ ${F(e.k, 2)}`) + D.node('b:v', 236, Y0 + 92, 84, 34, 'green', 'V', `‖v‖ ${F(e.v, 2)}`);
+      e.heads.forEach((hd, hh) => { s += D.node('b:h' + hh, 344, Y0 + 34 * hh, 150, 30, 'purple', `Head ${hh + 1} → “${tokName(f.ids[hd.top], 8)}”`, `${pct(hd.w)} · ‖o‖ ${F(hd.out, 2)}`); });
       s += D.node('b:cat', 514, Y0 + 36, 50, 62, 'purple', 'concat', `${cfg.H}×${f.dk}`);
       s += D.node('b:wo', 578, Y0 + 36, 56, 62, 'purple', 'W<tspan dy="3" font-size="9">O</tspan>', `‖·‖ ${F(e.attOut, 1)}`);
       s += D.node('b:add1', 6, Y0 + 138, 100, 36, 'slate', 'x′ = x + Attn', `‖x′‖ ${F(e.xMid, 2)}`);
-      s += D.node('b:ln2', 128, Y1, 86, 36, 'green', 'LN₂', `σ ${F(e.ln2.sigma, 2)}`);
+      s += D.node('b:ln2', 128, Y1, 86, 36, 'slate', 'LN₂', `σ ${F(e.ln2.sigma, 2)}`);
       s += D.node('b:w1', 236, Y1, 100, 36, 'teal', `W₁ ${d}→${f.F}`, `‖h‖ ${F(e.pre, 1)}`);
       s += D.node('b:gelu', 358, Y1, 120, 36, 'teal', 'GELU', `${e.active} of ${f.F} > 0`);
       s += D.node('b:w2', 500, Y1, 134, 36, 'teal', `W₂ ${f.F}→${d}`, `‖MLP‖ ${F(e.mlpOut, 2)}`);
@@ -990,7 +999,7 @@
         body: `<p>Each head has its own ${dk}-number slice of three ${d} × ${d} matrices. The ${{ q: 'query', k: 'key', v: 'value' }[s.which]} of token ${i} is that slice applied to its layer-normalized vector, plus a bias.</p>`,
         tex: [R`\mathbf ${s.which}_{${i}}=W_{${s.which.toUpperCase()}}^{(${hh + 1})}\,\mathrm{LN}_1(\mathbf x_{${i}})+\mathbf b_{${s.which.toUpperCase()}}^{(${hh + 1})}\in\mathbb R^{${dk}}`, R`\mathbf ${s.which}_{${i}}=${vecTex(v, 5)},\quad\lVert\mathbf ${s.which}_{${i}}\rVert=${n3(vnorm(v))}`],
         rows: [['length', F(vnorm(v), 3)], ['largest entry', F(Math.max(...v), 3)], ['smallest entry', F(Math.min(...v), 3)]].concat(extra),
-        mini: barRows([['q_' + i, Array.from(f.layers[l].Q.subarray(i * d + o, i * d + o + dk)), headCol(C, hh), 'a'], ['k_' + i, Array.from(f.layers[l].K.subarray(i * d + o, i * d + o + dk)), C.slate, 'a'], ['v_' + i, Array.from(f.layers[l].V.subarray(i * d + o, i * d + o + dk)), C.teal, 'b']]),
+        mini: barRows([['q_' + i, Array.from(f.layers[l].Q.subarray(i * d + o, i * d + o + dk)), C.blue, 'a'], ['k_' + i, Array.from(f.layers[l].K.subarray(i * d + o, i * d + o + dk)), C.orange, 'a'], ['v_' + i, Array.from(f.layers[l].V.subarray(i * d + o, i * d + o + dk)), C.green, 'b']]),
         foot: 'Bars: the ' + dk + ' numbers of the head (q and k on one scale).'
       };
     }
@@ -1016,7 +1025,7 @@
           `Softmax over the row (the table, top weights first): every weight is positive and they add to 1. Key ${j} ranks ${rank} of ${i + 1}. The formula subtracts the largest score (${F(e.maxShift, 2)}) first, which does not change the result.`,
           `The head's output for token ${i} is the weighted average of the value vectors; token ${j} brings \\(\\alpha\\mathbf v_{${j}}\\) (fifth row of bars).`],
         rows: [['key (token) · score s → weight α', '']].concat(rows).concat([['row entropy', `${F(e.entropy, 3)} nats (max ln ${i + 1} = ${F(e.maxEntropy, 3)})`]]),
-        mini: barRows([['q_' + i, e.q, col, 'qk'], ['k_' + j, e.k, C.slate, 'qk'], ['q ⊙ k', prod, C.purple], ['v_' + j, e.v, C.teal, 'v'], ['α·v_' + j, e.contrib, col, 'v'], ['o_' + i, e.out, C.green, 'v']]),
+        mini: barRows([['q_' + i, e.q, C.blue, 'qk'], ['k_' + j, e.k, C.orange, 'qk'], ['q ⊙ k', prod, C.slate], ['v_' + j, e.v, C.green, 'v'], ['α·v_' + j, e.contrib, C.green, 'v'], ['o_' + i, e.out, C.purple, 'v']]),
         foot: 'Bars: one per dimension of the head. q and k share a scale; v, α·v and o share another.'
       };
     }
@@ -1106,9 +1115,9 @@
 
     function logitCard(s) {
       if (!f || !dist) return noModel();
-      const C = PG.col(), i = focus, id = s.top ? dist.order[0] : s.tok, z = A.logitsAt(f, i), T = st.temp;
+      const C = PG.col(), i = focus, id = s.top ? dist.top : s.tok, z = A.logitsAt(f, i), T = st.temp;
       const r = dist.order.indexOf(id), d = f.d, x = Array.from(f.lnf.Y.subarray(i * d, (i + 1) * d)), e = Array.from(m.tok.subarray(id * d, (id + 1) * d));
-      const cut = dist.greedy ? (r ? 'temperature 0 keeps only the top token' : '') : !dist.keepK[id] ? `top-k = ${st.k} keeps only the ${st.k} highest` : !dist.keepP[id] ? `top-p = ${F(st.p, 2)}: the ${dist.nKept} most likely tokens already reach ${F(st.p, 2)} of the probability` : '';
+      const cut = dist.ban && dist.ban.has(id) ? '“Avoid repeats” is on: this sentence already has this word, or the token would end a run of three that came before' : dist.greedy ? (r ? 'temperature 0 keeps only the top token' : '') : !dist.keepK[id] ? `top-k = ${st.k} keeps only the ${st.k} highest` : !dist.keepP[id] ? `top-p = ${F(st.p, 2)}: the ${dist.nKept} most likely tokens already reach ${F(st.p, 2)} of the probability` : '';
       const last = i === f.n - 1;
       return {
         kicker: `Next token after ${tq(i)}`, color: C.orange,
@@ -1137,7 +1146,7 @@
       const a = Array.from(Lr.attOut.subarray(i * d, (i + 1) * d)), b = Array.from(Lr.mlpOut.subarray(i * d, (i + 1) * d));
       return {
         kicker: `Transformer block ${s.l + 1}`, color: C.blue, title: 'One block: attention, then the MLP, each added to the stream',
-        body: `<p>All ${cfg.L} blocks have the same shape and different weights. Pre-layer-norm (as in GPT-2): each sublayer reads a normalized copy of the stream. Block ${s.l + 1} is now the one shown open in the picture.</p>`,
+        body: `<p>All ${cfg.L} blocks have the same shape and different weights. Pre-layer-norm (as in GPT-2): each sublayer reads a normalized copy of the stream. Block ${s.l + 1} is now the one shown open in the picture of the whole model.</p>`,
         tex: [R`\mathbf x'=\mathbf x+\mathrm{MultiHead}\big(\mathrm{LN}_1(\mathbf x)\big),\qquad \mathbf x''=\mathbf x'+\mathrm{MLP}\big(\mathrm{LN}_2(\mathbf x')\big)`],
         rows: [['‖x‖ in', F(vnorm(Array.from(Lr.xin.subarray(i * d, (i + 1) * d))), 3)], ['‖attention added‖', F(vnorm(a), 3)], ['‖MLP added‖', F(vnorm(b), 3)], ['‖x‖ out', F(vnorm(Array.from(Lr.xout.subarray(i * d, (i + 1) * d))), 3)], ['weights in this block', (4 * d * d + 4 * d + 2 * d * cfg.F + cfg.F + d + 4 * d).toLocaleString()]],
         mini: barRows([['+ attention', a, C.purple, 'x'], ['+ MLP', b, C.teal, 'x']])
@@ -1185,9 +1194,9 @@
       };
       return {
         kicker: 'Sampling', color: C.orange, title: 'Temperature, top-k and top-p',
-        body: `<p>The model gives a probability to every one of the ${cfg.V} tokens. How you pick from them changes the text a lot. Greedy (temperature 0) always takes the top token and tends to repeat itself. Temperature T divides the logits: below 1 the distribution sharpens, above 1 it flattens. Top-k keeps only the k most likely tokens; top-p (nucleus sampling) keeps the smallest set of top tokens whose probabilities add up to at least p. The order here: temperature, then top-k, then top-p, then rescale the kept tokens to add to 1 and draw one with a seeded random number generator.</p>`,
+        body: `<p>The model gives a probability to every one of the ${cfg.V} tokens. How you pick from them changes the text a lot. Greedy (temperature 0) always takes the top token and tends to repeat itself. Temperature T divides the logits: below 1 the distribution sharpens, above 1 it flattens. Top-k keeps only the k most likely tokens; top-p (nucleus sampling) keeps the smallest set of top tokens whose probabilities add up to at least p. “Avoid repeats” first leaves out longer words that the sentence already has and tokens that would bring back a run of three. The order here: temperature, repeats, top-k, top-p, then rescale the kept tokens to add to 1 and draw one with a seeded random number generator.</p>`,
         tex: [R`p_T(v)=\frac{e^{z_v/T}}{\sum_{u}e^{z_u/T}},\qquad p_{\text{final}}(v)=\frac{p_T(v)\,[v\text{ kept}]}{\sum_{u\text{ kept}}p_T(u)}`],
-        rows: dist ? [['temperature', st.temp === 0 ? '0 (greedy)' : F(st.temp, 2)], ['top-k', st.k || 'off'], ['top-p', st.p >= 1 ? 'off' : F(st.p, 2)], ['tokens kept now', dist.nKept], ['probability mass kept', pct(dist.massKept)]] : null
+        rows: dist ? [['temperature', st.temp === 0 ? '0 (greedy)' : F(st.temp, 2)], ['top-k', st.k || 'off'], ['top-p', st.p >= 1 ? 'off' : F(st.p, 2)], ['avoid repeats', dist.ban ? `on, ${dist.ban.size} left out here` : st.avoid ? 'on' : 'off'], ['tokens kept now', dist.nKept], ['probability mass kept', pct(dist.massKept)]] : null
       };
     }
 
@@ -1327,14 +1336,15 @@
 <li><b>Read the picture from left to right.</b> Every row is one token, from the text to the next token. A tall bar is one step that does the same to every row. <b>1</b>: the numbers for the meaning of a token and for its place add up to one vector (the strips show 6 of its ${cfg.d} numbers). <b>2</b>: attention. Each token makes a query (Q), a key (K) and a value (V). The keys go up to the columns of the grid, each query runs into its own row, and the values go under the grid to the weighted sum. <b>3</b>: the multilayer perceptron (MLP) works on each row alone. The gray arches carry a copy over each step to the ⊕, where it is added back. Then the other blocks repeat the same steps. <b>4</b>: the vector of the selected token gives a score to all ${cfg.V} tokens, and softmax turns the scores into chances.</li>
 <li><b>Follow one token.</b> Click its name on the left, or its chip: its row lights up through the whole model, and the list on the right shows what the model expects after it. “actual” marks the token that really comes next. A long text shows its last tokens around the selected one; the others are counted together as “earlier”.</li>
 <li><b>Look at attention.</b> The row of the selected token shows in percent how much it looks at itself and at each earlier token. Gray cells are later tokens, which stay hidden. Click a number beside “head” for another head, and a slim card to open another block. Below the picture the same grid is drawn for all tokens; “Text and arcs” tints the prompt instead.</li>
-<li><b>Generate.</b> The list on the right holds the likeliest next tokens. Move the temperature and choose how to cut: Top-k, Top-p, both or no cut. A solid bar is the chance after the cuts, a dashed frame the chance before them. Sample one adds one token drawn by these chances, Greedy adds the most likely one, Generate writes ${GEN_N} tokens in a row, Reset goes back to your prompt.</li>
+<li><b>Generate.</b> The list on the right holds the likeliest next tokens. Move the temperature and choose how to cut: Top-k, Top-p, both or no cut. A solid bar is the chance after the cuts, a dashed frame the chance before them. Sample one adds one token drawn by these chances, Greedy adds the most likely one, Generate writes ${GEN_N} tokens in a row, Reset goes back to your prompt, and the next text is drawn with new random numbers.</li>
+<li><b>Avoid repeats.</b> A tiny model likes to say the same thing again and again. While this box is on, a longer word cannot come twice in one sentence, and a run of three tokens cannot come back; such tokens are marked “used” in the list. Switch it off to see what the model would do on its own.</li>
 <li><b>See where the model is surprised.</b> Set <i>Under each token</i> to <i>Its chance</i>. Each chip then shows how likely the model found this token before it read it: green from 20%, yellow from 2%, red below. The perplexity of the whole text stands next to it.</li>
 <li><b>Inspect.</b> Click any part of the picture: its card comes up at the foot of the window, and stands in the Inspector below the picture. Every card shows the formula with this forward pass's numbers: a token's merges, an embedding, a layer norm's mean and variance, a query, key or value, an attention weight \\(\\alpha_{ij}\\) from \\(\\mathbf q_i\\cdot\\mathbf k_j/\\sqrt{d_k}\\), a head, the MLP's GELU units, the residual stream, a logit and its probability.</li></ul>
 <h2>Things to try</h2>
 <ul><li><b>Three words in capitals.</b> Open the scenario “Words into tokens”, then type words of your own: a name, a long word, a word in another language. Which one costs the most tokens per letter?</li>
 <li><b>Hunt for surprises.</b> Open “Known and unknown” and write two sentences: one that the model finds easy and one that it finds hard. Can you get below perplexity 10?</li>
-<li><b>Temperature 0 against 1.5.</b> Press Greedy a dozen times, then Reset, set the temperature to 1.5 and press Generate. Greedy text tends to loop; high temperature drifts into made-up words. Where in between does the text read best?</li>
-<li><b>Top-p 0.5.</b> Set top-p to 0.5 and watch the bars: often only two or three tokens survive. Which prompts leave the model sure (one token kept) and which leave it unsure?</li>
+<li><b>Temperature 0 against 1.5.</b> Switch Avoid repeats off. Press Greedy a dozen times, then Reset, set the temperature to 1.5 and press Generate. Greedy text tends to loop; high temperature drifts into made-up words. Where in between does the text read best?</li>
+<li><b>Top-p 0.5.</b> Choose Top-p, set p to 0.5 and watch the list of next tokens: often only two or three tokens survive. Which prompts leave the model sure (one token kept) and which leave it unsure?</li>
 <li><b>Find the previous-token head.</b> In block 1, click through the four heads and find the one with a bright line just below the diagonal. Its card gives the share of attention each token gives to the token before it.</li>
 <li><b>A word the notes never use.</b> Type "My grandmother bakes" and click each chip: rare words fall apart into many small tokens. Then generate: the model drifts back to course vocabulary, because that is all it has read.</li>
 <li><b>What was predicted where.</b> Click a token in the middle of a preset. The list switches to what the model predicted at that point, and “actual” marks the token that really comes next. How often is the real token in the top three?</li>

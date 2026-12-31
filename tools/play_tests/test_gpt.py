@@ -583,3 +583,34 @@ for (const t of texts) for (const W of [1384, 800, 325]) for (const [l, h, back]
         close(o["op"], [0.05 + 0.95 * c ** 0.6 for c in cells], 0.0051, "the color of every cell")
         d = np_dist(P["logits"][i], 0.8, 5, 0.95); kept = np.sort(d[d > 0])[::-1]
         assert len(o["list"]) == 11 and [t for t in o["list"] if t != "cut"] == [f"{100 * v:.3f}%" for v in kept], "the list of next tokens"
+
+
+def test_avoid_repeats(js):
+    """The rule behind "Avoid repeats", rebuilt here: same tokens left out, no loops, no broken words, and the cuts work on what is left."""
+    import re
+    r = js(LOAD + """const run = (p, o, s) => { const ids = Array.from(tk.encode(p)), n = ids.length, all = A.generate(m, ids, 32, o, s); return { n, all, strs: all.map(i => tk.strs[i]), bans: all.map((_, k) => Array.from(A.repeats(tk, all.slice(0, k + 1)))) }; };
+out = { free: A.FREE, def: A.SCN_DEF, vocab: tk.strs, on: [], off: run('The loss is', { temperature: 0 }, 1) };
+for (const p of ['The loss is', 'Gradient descent moves the weights', 'Overfitting means that the model']) for (const [t, s] of [[0, 1], [0.3, 2]]) out.on.push(run(p, { temperature: t, topK: 40, topP: 0.95, avoid: true }, s));
+const f = A.forward(m, tk.encode('The loss is the same as the')), z = A.logitsAt(f, f.n - 1), ban = A.repeats(tk, f.ids); out.z = z; out.ban = Array.from(ban);
+out.D = [[0.8, 5, 0.9], [0, 0, 1], [1, 0, 1]].map(([t, k, p]) => { const D = A.distribution(z, { temperature: t, topK: k, topP: p, ban }); return { t, k, p, final: D.final, top: D.top, n: D.nKept }; });""")
+    assert r["free"]["t"] == 0.3 and r["free"]["nr"] == "1" and r["def"]["nr"] == "0" and r["def"]["t"] == 0.8
+    V = r["vocab"]; short = set("the and for not are has can its you one all two but was how".split())
+    def rule(ids):
+        s = len(ids)
+        while s and not re.search(r"[.?!]", V[ids[s - 1]]): s -= 1
+        out = {i for i in ids[s:] if re.match(r" [A-Za-z]{3,}", V[i]) and V[i][1:] not in short}
+        if s < len(ids) and re.fullmatch(r" [A-Za-z]", V[ids[-1]]): out |= {ids[k + 1] for k in range(s, len(ids) - 1) if ids[k] == ids[-1] and re.match(r"[a-z]", V[ids[k + 1]])}
+        return out | {ids[k] for k in range(2, len(ids)) if ids[k - 2:k] == ids[-2:] and re.match(r" |[^A-Za-z0-9 ]", V[ids[k]])}
+    share = lambda o: sum(o["all"][k - 3:k + 1] in [o["all"][q - 3:q + 1] for q in range(3, k)] for k in range(o["n"], len(o["all"]))) / 32
+    assert share(r["off"]) > 0.25, "without the rule this prompt loops"
+    for o in r["on"]:
+        assert share(o) < 0.07, "no loops with the rule"
+        for k in range(o["n"] - 1, len(o["all"])): assert set(o["bans"][k]) == rule(o["all"][:k + 1])
+        for k in range(o["n"], len(o["all"])): assert o["all"][k] not in o["bans"][k - 1], "a token that was left out is never drawn"
+    z = np.array(r["z"]); ban = r["ban"]; assert len(ban) >= 2
+    for d in r["D"]:
+        assert all(d["final"][i] == 0 for i in ban); left = z.copy(); left[ban] = -np.inf
+        assert d["top"] == int(np.argmax(left))
+        if d["t"] == 0: assert d["n"] == 1 and d["final"][d["top"]] == 1; continue
+        if d["p"] == 1: close(d["final"], softmax(left / d["t"]), 1e-9, "the rest is rescaled")
+        else: close(d["final"], np_dist(np.where(np.isfinite(left), left, -1e9), d["t"], d["k"], d["p"]), 1e-9, "the cuts work on what is left")
