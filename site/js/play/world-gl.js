@@ -28,7 +28,7 @@ vec3 hue(float s,float back){return back>.5?(s>0.?uUp:uDown):(s>0.?uPos:uNeg);}
 `, BEZ = `
 in vec3 aA,aB; in vec4 aT; in vec4 aV;   // aT: bow, half width, seed, gap; aV: weight, signal, visible, gradient
 uniform vec3 uAx;   // the way in which links leave and arrive: x, or y for a scene that grows upward
-vec3 bez(float t){float u=1.-t;vec3 k=uAx*aT.x;return u*u*u*aA+3.*u*u*t*(aA+k)+3.*u*t*t*(aB-k)+t*t*t*aB;}
+vec3 bez(float t){float u=1.-t;vec3 k=vec3(aT.x,0,0);if(uAx.y>.5)k=k.yxz;return u*u*u*aA+3.*u*u*t*(aA+k)+3.*u*t*t*(aB-k)+t*t*t*aB;}
 `;
 
   /* ---------- links: ribbons that face the camera, with the signal running through them ---------- */
