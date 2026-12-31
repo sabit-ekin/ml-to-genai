@@ -1194,7 +1194,7 @@
       };
       if (id === 'origin') return {
         kicker: 'Where this model comes from', color: C.gold, title: 'Our own small GPT, not GPT-2',
-        body: `<p>${ORIGIN}</p>${originTable()}<p><b>Why not GPT-2 itself?</b> With 4 bytes per weight, GPT-2 small is a download of about ${Math.round(GPT2.n * 4 / 1e6 / 10) * 10} MB. This model is about 1.3 MB, so it opens at once, and its numbers fit in one picture. The steps are the same in both.</p>`,
+        body: `<p>${ORIGIN}</p>${originTable()}<p><b>Why not GPT-2 itself?</b> With 4 bytes per weight, GPT-2 small is a download of about ${Math.round(GPT2.n * 4 / 1e6 / 10) * 10} MB. This model is about 1.3 MB (stored with 1 byte per weight), so it opens at once, and its numbers fit in one picture. The steps are the same in both.</p>`,
         foot: 'It only knows these notes: it imitates their style, and its sentences are often wrong. GPT-2 numbers: Radford et al. (2019) and the published configuration of the model.'
       };
       if (id === 'bpe') return {
