@@ -15,7 +15,7 @@
   <img alt="Python runs in the browser" src="https://img.shields.io/badge/Python-runs_in_the_browser-3776AB?logo=python&logoColor=white">
   <br>
   <a href="https://sabit-ekin.github.io/ml-to-genai/"><img alt="Course site status" src="https://img.shields.io/website?url=https%3A%2F%2Fsabit-ekin.github.io%2Fml-to-genai%2F&label=course%20site&up_message=online&down_message=offline"></a>
-  <a href="https://github.com/sabit-ekin/ml-to-genai/deployments/github-pages"><img alt="Latest site deploy" src="https://img.shields.io/github/deployments/sabit-ekin/ml-to-genai/github-pages?label=site%20deploy"></a>
+  <a href="https://github.com/sabit-ekin/ml-to-genai/commits/gh-pages"><img alt="Latest site deploy" src="https://img.shields.io/github/deployments/sabit-ekin/ml-to-genai/github-pages?label=site%20deploy"></a>
   <a href="https://github.com/sabit-ekin/ml-to-genai/commits/main"><img alt="Last update" src="https://img.shields.io/github/last-commit/sabit-ekin/ml-to-genai/main?label=last%20update"></a>
   <a href="https://github.com/sabit-ekin/ml-to-genai/commits/main"><img alt="Commits per month" src="https://img.shields.io/github/commit-activity/m/sabit-ekin/ml-to-genai?label=updates"></a>
   <a href="https://github.com/sabit-ekin/ml-to-genai/discussions"><img alt="Discussions" src="https://img.shields.io/github/discussions/sabit-ekin/ml-to-genai?label=questions%20%26%20discussions"></a>
@@ -30,18 +30,21 @@ Open course notes, developed for **ENTC 689 and ESET 489 at Texas A&M University
 | I want to… | Go to |
 |---|---|
 | Read from the beginning | [Chapter 1 · Foundations of AI, ML, generative AI and tools](https://sabit-ekin.github.io/ml-to-genai/#lecture-1) |
-| See every chapter and section | [Chapters](https://sabit-ekin.github.io/ml-to-genai/#lecture-1) (the side menu lists all of them) |
+| See every chapter and section | [Chapters](https://sabit-ekin.github.io/ml-to-genai/#lecture-1) (the maroon Contents tab on the left edge lists all of them) |
+| Take the shortest path | The 39 sections marked **Core** under their title, about 20 hours of reading; [Teaching with this site](https://sabit-ekin.github.io/ml-to-genai/#teach) lists them |
 | Brush up on the math first | [Chapter 2 · Math refreshers: linear algebra, calculus and probability](https://sabit-ekin.github.io/ml-to-genai/#lecture-2) (self-study) |
-| Try methods hands-on | [Playgrounds](https://sabit-ekin.github.io/ml-to-genai/#playgrounds): 30 full-page labs |
+| Try methods hands-on | [Playgrounds](https://sabit-ekin.github.io/ml-to-genai/#playgrounds): 29 full-page labs |
+| Fly through a neural network | [World of neurons](https://sabit-ekin.github.io/ml-to-genai/#welcome): a 3D world inside a real network that reads handwritten digits |
 | Find a simulation or animation | [Interactives](https://sabit-ekin.github.io/ml-to-genai/#lab), by chapter |
 | See how all the ideas connect | [AI Atlas](https://sabit-ekin.github.io/ml-to-genai/atlas.html): a map of 300+ concepts with learning paths |
 | Look up a term | [Glossary](https://sabit-ekin.github.io/ml-to-genai/#glossary) |
 | Go further | [Resources](https://sabit-ekin.github.io/ml-to-genai/#resources): videos, courses, papers and tools by topic |
+| Teach with it | [Teaching with this site](https://sabit-ekin.github.io/ml-to-genai/#teach): sample paths through the course |
 | Ask a question | The **Ask or comment** button on any page, or [Discussions](https://github.com/sabit-ekin/ml-to-genai/discussions) |
 
 ## What's inside
 
-| 100+ sections | 2,200+ slides | 150+ simulations | 30 playgrounds | 210+ Python cells | 900+ practice questions | 300+ concepts in the Atlas |
+| 100+ sections | 2,500+ slides | 180+ simulations | 29 playgrounds | 250+ Python cells | 1,000+ practice questions | 300+ concepts in the Atlas |
 |:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 
 ### See it in action
@@ -49,29 +52,33 @@ Open course notes, developed for **ENTC 689 and ESET 489 at Texas A&M University
 Recorded from the live site. Click a clip to open that slide and try it yourself.
 
 <p align="center">
-  <a href="https://sabit-ekin.github.io/ml-to-genai/#lecture-6-2-slides"><img src=".github/readme/demo-neural-net.gif" alt="A small neural network learning to separate two interleaved spirals, reaching 100% accuracy" width="800"></a><br>
+  <a href="https://sabit-ekin.github.io/ml-to-genai/#lecture-6-2-slides/c06-s02-play"><img src=".github/readme/demo-neural-net.gif" alt="A small neural network learning to separate two interleaved spirals, reaching 100% accuracy" width="800"></a><br>
   <sub><b>6.2 · Neural network playground.</b> Sixteen hidden units learn to separate two spirals; the decision boundary bends as training runs.</sub>
 </p>
 
 <table>
   <tr>
-    <td width="50%"><a href="https://sabit-ekin.github.io/ml-to-genai/#lecture-5-1-slides"><img src=".github/readme/demo-kmeans.gif" alt="k-means alternating between assigning points and moving centroids until it converges" width="100%"></a><br><sub><b>5.1 · k-means step by step.</b> Assign points, move centroids, repeat until nothing changes.</sub></td>
-    <td width="50%"><a href="https://sabit-ekin.github.io/ml-to-genai/#lecture-4-2-slides"><img src=".github/readme/demo-gradient-descent.gif" alt="Gradient descent with momentum walking down a loss surface while the fitted line settles" width="100%"></a><br><sub><b>4.2 · Gradient descent with momentum.</b> The path down the loss surface and the fitted line, step by step.</sub></td>
+    <td width="50%"><a href="https://sabit-ekin.github.io/ml-to-genai/#lecture-5-1-slides/c05-s01-sim"><img src=".github/readme/demo-kmeans.gif" alt="k-means alternating between assigning points and moving centroids until it converges" width="100%"></a><br><sub><b>5.1 · k-means step by step.</b> Assign points, move centroids, repeat until nothing changes.</sub></td>
+    <td width="50%"><a href="https://sabit-ekin.github.io/ml-to-genai/#lecture-4-2-slides/l4-lab"><img src=".github/readme/demo-gradient-descent.gif" alt="Gradient descent with momentum walking down a loss surface while the fitted line settles" width="100%"></a><br><sub><b>4.2 · Gradient descent with momentum.</b> The path down the loss surface and the fitted line, step by step.</sub></td>
   </tr>
 </table>
 
 <table>
   <tr>
-    <td width="50%"><a href="https://sabit-ekin.github.io/ml-to-genai/"><img src=".github/readme/home.jpg" alt="Course home page"></a><br><b>Home.</b> The course at a glance, your progress, and the AI landscape on one map.</td>
+    <td width="50%"><a href="https://sabit-ekin.github.io/ml-to-genai/"><img src=".github/readme/home.jpg" alt="Course home page"></a><br><b>Home.</b> What is inside the course, drawn as a neural network, then every chapter with its sections and labs.</td>
     <td width="50%"><a href="https://sabit-ekin.github.io/ml-to-genai/#lecture-4-2"><img src=".github/readme/notes.jpg" alt="Notes for section 4.2, Gradient descent"></a><br><b>Notes.</b> Written like a textbook: goals, worked examples, hover-to-explain symbols, references.</td>
   </tr>
   <tr>
-    <td><a href="https://sabit-ekin.github.io/ml-to-genai/#lecture-4-2-slides"><img src=".github/readme/slides-map.jpg" alt="Slide: the section at a glance"></a><br><b>Slides.</b> The same section as a deck, opening with a clickable map of the section.</td>
-    <td><a href="https://sabit-ekin.github.io/ml-to-genai/#lecture-4-2-slides"><img src=".github/readme/slides-figure.jpg" alt="Slide: gradient descent on a loss surface"></a><br><b>Figures.</b> Visual slides with step-by-step reveals, presenter view, a pen and print to PDF.</td>
+    <td><a href="https://sabit-ekin.github.io/ml-to-genai/#lecture-4-2-slides/l4-glance"><img src=".github/readme/slides-map.jpg" alt="Slide: the section at a glance"></a><br><b>Slides.</b> The same section as a deck, opening with a clickable map of the section.</td>
+    <td><a href="https://sabit-ekin.github.io/ml-to-genai/#lecture-4-2-slides/c04-s02-picture"><img src=".github/readme/slides-figure.jpg" alt="Slide: gradient descent in one picture, from a first guess to the line with the lowest loss"></a><br><b>Figures.</b> Visual slides with step-by-step reveals, presenter view, a pen and print to PDF.</td>
   </tr>
   <tr>
     <td><a href="https://sabit-ekin.github.io/ml-to-genai/#play-classify"><img src=".github/readme/playground.jpg" alt="Classifier studio playground"></a><br><b>Playgrounds.</b> Set up data, run ten classifiers side by side, and click any point to see why.</td>
-    <td><a href="https://sabit-ekin.github.io/ml-to-genai/atlas.html"><img src=".github/readme/atlas.jpg" alt="AI Atlas"></a><br><b>AI Atlas.</b> What each idea is, what it builds on, what it leads to, and where to learn it.</td>
+    <td><a href="https://sabit-ekin.github.io/ml-to-genai/atlas.html"><img src=".github/readme/atlas.jpg" alt="AI Atlas: the AI landscape on one map"></a><br><b>AI Atlas.</b> The AI landscape on one map: what each idea is, what it connects to, and where to learn it.</td>
+  </tr>
+  <tr>
+    <td><a href="https://sabit-ekin.github.io/ml-to-genai/#play-gpt"><img src=".github/readme/gpt.jpg" alt="Inside a GPT playground: a prompt followed through a whole small model"></a><br><b>Inside a GPT.</b> Type a prompt and follow it through a whole small model, trained on these notes, to the next token.</td>
+    <td><a href="https://sabit-ekin.github.io/ml-to-genai/#welcome"><img src=".github/readme/world.jpg" alt="World of neurons: a handwritten digit passing through three hidden layers in 3D"></a><br><b>World of neurons.</b> A real neural network in 3D: ride a signal through a connection and step inside a neuron.</td>
   </tr>
 </table>
 
@@ -97,11 +104,11 @@ Each part ends with a **Mixed review**: shuffled practice questions from all its
 
 ## Playgrounds
 
-Full-page labs where you choose the data and the methods and compare them side by side. Click anything and the Inspector explains why it came out that way.
+Full-page labs where you choose the data and the methods and compare them side by side. Click anything and the Inspector explains why it came out that way. Every lab has ready-made scenarios and a tutorial.
 
 | Category | Labs |
 |---|---|
-| **Neural network basics** | [World of neurons](https://sabit-ekin.github.io/ml-to-genai/#play-world) · [Neural network lab](https://sabit-ekin.github.io/ml-to-genai/#play-neural) · [Neural network designer](https://sabit-ekin.github.io/ml-to-genai/#play-designer) · [Activation function lab](https://sabit-ekin.github.io/ml-to-genai/#play-activation) · [Loss function lab](https://sabit-ekin.github.io/ml-to-genai/#play-loss) · [Optimizer arena](https://sabit-ekin.github.io/ml-to-genai/#play-optimize) |
+| **Neural network basics** | [Neural network lab](https://sabit-ekin.github.io/ml-to-genai/#play-neural) · [Neural network designer](https://sabit-ekin.github.io/ml-to-genai/#play-designer) · [Activation function lab](https://sabit-ekin.github.io/ml-to-genai/#play-activation) · [Loss function lab](https://sabit-ekin.github.io/ml-to-genai/#play-loss) · [Optimizer arena](https://sabit-ekin.github.io/ml-to-genai/#play-optimize) |
 | **Deep learning architectures** | [Convolution lab](https://sabit-ekin.github.io/ml-to-genai/#play-cnn) · [Sequence models lab](https://sabit-ekin.github.io/ml-to-genai/#play-sequence) · [Graph neural network lab](https://sabit-ekin.github.io/ml-to-genai/#play-graph) · [Physics-informed networks](https://sabit-ekin.github.io/ml-to-genai/#play-pinn) |
 | **Machine learning** | [Regression lab](https://sabit-ekin.github.io/ml-to-genai/#play-regression) · [Classifier studio](https://sabit-ekin.github.io/ml-to-genai/#play-classify) · [Clustering lab](https://sabit-ekin.github.io/ml-to-genai/#play-cluster) · [Dimensionality reduction lab](https://sabit-ekin.github.io/ml-to-genai/#play-dimred) · [Bayesian inference and sampling lab](https://sabit-ekin.github.io/ml-to-genai/#play-bayes) |
 | **Language models and agents** | [Inside a GPT](https://sabit-ekin.github.io/ml-to-genai/#play-gpt) · [Tokens and decoding lab](https://sabit-ekin.github.io/ml-to-genai/#play-language) · [Attention lab](https://sabit-ekin.github.io/ml-to-genai/#play-attention) · [Retrieval and RAG lab](https://sabit-ekin.github.io/ml-to-genai/#play-rag) · [Agents and tool calling lab](https://sabit-ekin.github.io/ml-to-genai/#play-agents) |
@@ -109,14 +116,18 @@ Full-page labs where you choose the data and the methods and compare them side b
 | **Reinforcement learning and search** | [Grid world lab](https://sabit-ekin.github.io/ml-to-genai/#play-rl) · [Search and planning lab](https://sabit-ekin.github.io/ml-to-genai/#play-search) |
 | **Evaluation and trust** | [Evaluation and overfitting lab](https://sabit-ekin.github.io/ml-to-genai/#play-evaluate) · [Calibration and conformal lab](https://sabit-ekin.github.io/ml-to-genai/#play-calibrate) · [Explainability lab](https://sabit-ekin.github.io/ml-to-genai/#play-explain) · [Fairness and bias lab](https://sabit-ekin.github.io/ml-to-genai/#play-fairness) · [Privacy-preserving learning lab](https://sabit-ekin.github.io/ml-to-genai/#play-privacy) · [Federated learning lab](https://sabit-ekin.github.io/ml-to-genai/#play-federated) |
 
+Beside the labs stands the [World of neurons](https://sabit-ekin.github.io/ml-to-genai/#welcome), which opens from the home page: a neural network in 3D that you can fly through, train and fool, with a convolutional network and a transformer next to it.
+
 ## Features
 
-- **Notes and slides from one source.** Read a section as a page, or click **Slides** to present it. N or the notes button opens the speaker notes in a presenter window of your own, with this slide, the next slide and a timer, while the slides stay on the projector. Keys: N speaker notes, P pen, H highlighter, E eraser, Z undo, B blank screen, L spotlight, T timer, F fullscreen.
+- **Notes and slides from one source.** Read a section as a page, or click **Slides** to present it. N or the notes button opens the presenter window: this slide, the next slide, the speaker notes and a timer, while the slides stay on the projector.
+- **Tools for class.** Pen, pencil, highlighter, shapes, ruler, laser pointer, spotlight and timer, on the slides and most of them on the notes too, with a mouse, a finger or a stylus. The [keyboard shortcuts](https://sabit-ekin.github.io/ml-to-genai/#shortcuts) are on one page.
 - **Python in the browser.** Code cells run on [Pyodide](https://pyodide.org/) with NumPy, SciPy, matplotlib and scikit-learn. Exercises grade themselves.
 - **Practice in every section.** Ten self-check questions of many kinds (multiple choice, true or false, fill in the blanks, estimate a number, find the bug, critique a chatbot answer), plus a prompt to make new ones with your own chatbot.
 - **Questions.** Every page and section has an **Ask or comment** button. Questions and answers are public in [Discussions](https://github.com/sabit-ekin/ml-to-genai/discussions).
 - **Print or save.** Any section prints as notes or as 16:9 slides, and its code downloads as a Jupyter notebook.
-- **Light and dark themes**, keyboard navigation, and layouts that work on a phone.
+- **Make it yours.** Light and dark themes, and a [page](https://sabit-ekin.github.io/ml-to-genai/#design) to pick your own colors and paper. Practice, Python and references can each be hidden.
+- **Keyboard navigation**, and layouts that work on a tablet and a phone.
 
 ## Run it on your computer
 
