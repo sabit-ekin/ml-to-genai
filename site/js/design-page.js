@@ -28,6 +28,10 @@
         <h3 id="ds-accent">Headings, links and buttons</h3>${swatches('accent', { list: D.INK, color: c => [c.l[0], c.d[1]] })}
         <h3 id="ds-page">Page background</h3>${swatches('page', { list: D.PAGE, color: c => [c.l[0], c.d[0]] })}
         <h3 id="ds-card">Slides and cards</h3>${swatches('card', { list: D.CARD, color: c => [c.l, c.d] })}
+        <h2>Toolbar</h2>
+        <p class="ds-lead">The bar with the pen and the other tools in the notes and slides.</p>
+        <div class="ds-opts ds-lines" role="radiogroup" aria-labelledby="dsBarLbl"><span id="dsBarLbl">Look</span><span class="ds-seg">${[['', 'Tinted'], ['fill', 'Filled'], ['glass', 'Glass']].map(([v, t]) => `<label><input type="radio" name="dsBar" value="${v}">${t}</label>`).join('')}</span></div>
+        <h3 id="ds-tool">Toolbar color</h3>${swatches('tool', { list: Object.assign({ auto: { name: 'As headings' } }, D.INK), color: c => (c.l ? [c.l[0], c.d[1]] : ['var(--maroon)', 'var(--maroon-ink)']) })}
         <h2 id="ds-paper">Paper</h2>
         <div class="ds-papers" id="dsPapers" role="group" aria-labelledby="ds-paper"></div>
         <div class="ds-opts" id="dsOpts">
@@ -39,7 +43,8 @@
       <aside class="ds-side"><h2>Sample</h2>
         <div class="ds-page"><div class="ds-ban"><b>Banner</b></div><div class="ds-body"><h3>A heading in the notes</h3><p>Text sits on the page background, with <a href="#lecture-4-2">a link</a> in the color you picked.</p>
         <span class="btn primary">Button</span> <span class="chip m">Label</span></div></div>
-        <div class="ds-slide"><b>A slide</b><ul><li>Slides use the color for slides and cards.</li><li>The lines of the paper you pick appear here if Slides is ticked.</li></ul></div>
+        <div class="ds-slide"><b>A slide</b><ul><li>Slides use the color for slides and cards.</li><li>The lines of the paper you pick appear here if Slides is ticked.</li></ul>
+          <div class="ds-pill" role="img" aria-label="The toolbar">${['M4 6h16M4 12h16M4 18h16', 'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4', 'M3 3H13V13H3zM16.500 9.600A6 6 0 119.600 16.500', 'M5 8V5h14v3M12 5v14M9 19h6'].map((p, i) => `<span${i === 1 ? ' class="on"' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${p}"/></svg></span>`).join('')}</div></div>
         <div class="ds-acts"><button type="button" class="btn" id="dsTheme"></button><button type="button" class="btn" id="dsReset">Back to standard</button></div>
         <p class="ds-say" id="dsSay" role="status"></p>
       </aside></div>`;
@@ -52,7 +57,7 @@
         else return;
         sync(box);
       });
-      box.addEventListener('change', e => { const t = e.target; if (t.dataset.opt) D.set({ [t.dataset.opt]: t.checked }); else if (t.name === 'dsLines') D.set({ lines: t.value }); else return; sync(box); });
+      box.addEventListener('change', e => { const t = e.target; if (t.dataset.opt) D.set({ [t.dataset.opt]: t.checked }); else if (t.name === 'dsLines') D.set({ lines: t.value }); else if (t.name === 'dsBar') D.set({ bar: t.value }); else return; sync(box); });
       addEventListener('designchange', () => sync(box));
       new MutationObserver(() => sync(box)).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class'] });
     }
@@ -64,13 +69,14 @@
     box.dataset.key = key;
     // the tiles show the colors picked so far, so they are drawn again; the focus goes back to the tile it was on
     const at = document.activeElement, was = box.contains(at) && (at.dataset.ready !== undefined ? `[data-ready="${at.dataset.ready}"]` : at.dataset.set === 'paper' ? `[data-set="paper"][data-id="${at.dataset.id}"]` : '');
-    const look = c => D.text(Object.assign({}, c, { lines: '', notes: true, slides: true, labs: true })), same = D.READY.findIndex(([, t]) => look(D.parse(t)) === look(s));   // the lines may be lighter or darker, or off somewhere
+    const look = c => D.text(Object.assign({}, c, { lines: '', notes: true, slides: true, labs: true, tool: 'auto', bar: '' })), same = D.READY.findIndex(([, t]) => look(D.parse(t)) === look(s));   // the lines may be lighter or darker, or off somewhere, and the toolbar of any color
     box.querySelector('#dsReady').innerHTML = D.READY.map(([name, t], i) => `<button type="button" class="ds-tile" data-ready="${i}" aria-pressed="${i === same}">${both(D.parse(t))}<span>${name}</span></button>`).join('');
     box.querySelector('#dsPapers').innerHTML = Object.entries(D.PAPER).map(([id, p]) => `<button type="button" class="ds-tile" data-set="paper" data-id="${id}" aria-pressed="${s.paper === id}">${['l', 'd'].map(k => { const g = D.paper(Object.assign({}, s, { paper: id }), k); return `<span class="ds-pap ds-${k}" aria-hidden="true" style="background-color:${D.PAGE[s.page][k][0]};${g ? `background-image:${g.image};background-size:${g.size}` : ''}"></span>`; }).join('')}<span>${p.name}</span></button>`).join('');
     if (was) { const b = box.querySelector(was); if (b) b.focus({ preventScroll: true }); }
     box.querySelectorAll('.ds-sw').forEach(b => b.setAttribute('aria-pressed', String(s[b.dataset.set] === b.dataset.id)));
     box.querySelectorAll('[data-opt]').forEach(c => { c.checked = s[c.dataset.opt]; c.disabled = s.paper === 'none'; });
     box.querySelectorAll('[name="dsLines"]').forEach(c => { c.checked = s.lines === c.value; c.disabled = s.paper === 'none'; });
+    box.querySelectorAll('[name="dsBar"]').forEach(c => { c.checked = s.bar === c.value; });
     box.querySelector('#dsOpts').classList.toggle('off', s.paper === 'none');
     const g = s.slides ? D.paper(s, dark ? 'd' : 'l') : null, sl = box.querySelector('.ds-slide');
     sl.style.backgroundImage = g ? g.image : ''; sl.style.backgroundSize = g ? g.size : '';

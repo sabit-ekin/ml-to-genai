@@ -3,11 +3,11 @@
    Tested by `node tools/test_ink_shapes.js`.
    A shape is one of
      { k: 'line',  a, b }            two end points
-     { k: 'arrow', a, b, h }         the head is at b; h = length of its two short lines
+     { k: 'arrow', a, b, h, both? }  the head is at b; h = length of its two short lines; with both (a curved arrow too) also a head at a
      { k: 'arc',   a, b, s, h? }     part of a circle from a to b; s = its height over the chord a-b, divided by the chord
                                      (the sign is the side); with h a curved arrow
      { k: 'rect' | 'ellipse', c, r: [half width, half height], t: angle }
-     { k: 'poly',  p: [points], t? } 3 or 4 corners, or the 10 of a five-pointed star; t = how far it was turned since it was drawn
+     { k: 'poly',  p: [points], t? } the corners: 3 or 4, the 10 of a five-pointed star, 3 to 10 of a regular polygon, or 7 or 10 of a block arrow; t = how far it was turned since it was drawn
    in any unit of length: scale() changes the unit. */
 (function (root) {
   'use strict';
@@ -316,9 +316,9 @@
     if (s.a) {
       const o = s.s ? curve(s.a, s.b, s.s, 49) : [s.a, s.b];
       if (!s.h) return o;
-      const h = min(s.h, 0.45 * pathLen(o)), u = arrive(s, 0.7 * h), t = atan2(-u[1], -u[0]);
-      const barb = d => [s.b[0] + h * cos(t + d), s.b[1] + h * sin(t + d)];
-      return o.concat([barb(deg(28)), s.b, barb(deg(-28))]);
+      const h = min(s.h, (s.both ? 0.36 : 0.45) * pathLen(o));
+      const head = z => { const u = arrive(z, 0.7 * h), t = atan2(-u[1], -u[0]), barb = d => [z.b[0] + h * cos(t + d), z.b[1] + h * sin(t + d)]; return [barb(deg(28)), z.b, barb(deg(-28))]; };
+      return (s.both ? head(flip(s)) : []).concat(o, head(s));   // always three points for a head: ink.js draws and erases it on its own when the line is dashed
     }
     if (s.k === 'poly') return s.p.concat([s.p[0]]);
     if (s.k === 'rect') return [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]].map(q => corner(s, ...q));
@@ -397,6 +397,7 @@
       const v = max(-3, min(3, ((q[1] - m[1]) * (s.b[0] - s.a[0]) - (q[0] - m[0]) * (s.b[1] - s.a[1])) / (d * d)));
       const o = { k: abs(v) < 0.04 ? (s.h ? 'arrow' : 'line') : 'arc', a: s.a, b: s.b };
       if (s.h) o.h = s.h;
+      if (s.both) o.both = 1;
       if (o.k === 'arc') o.s = v;
       return o;
     }
@@ -414,24 +415,44 @@
   }
 
   /* ---------- a shape dragged out from a to b with the shapes tool ---------- */
-  // o: { h: length of an arrow's short lines, least: smallest side, even: Shift is down (equal sides, or a line at a multiple of 45 degrees) }
+  // The corners of a polygon with n equal sides, standing on one of them, in a box from -1 to 1 both ways; tall = its height over its width.
+  function evenPoly(n) {
+    const p = Array.from({ length: n }, (_, i) => { const t = PI / 2 + PI / n + i * 2 * PI / n; return [cos(t), sin(t)]; }), [x0, y0, x1, y1] = bounds(p);
+    return { tall: (y1 - y0) / (x1 - x0), p: p.map(q => [2 * (q[0] - x0) / (x1 - x0) - 1, 2 * (q[1] - y0) / (y1 - y0) - 1]) };
+  }
+  // A block arrow (instructor, Dec 2026), or one with a head at both ends, in a box w wide and v high, pointing right from [0, 0], the middle of its left end.
+  // Its form is the usual one: the shaft 0.41 of the height, a head 0.68 of the height long but at most half of the arrow.
+  function blockArrow(w, v, both) {
+    const H = v / 2, S = 0.41 * H, n = min(0.68 * v, (both ? 0.36 : 0.5) * w);
+    return (both ? [[0, 0], [n, -H], [n, -S]] : [[0, -S]]).concat([[w - n, -S], [w - n, -H], [w, 0], [w - n, H], [w - n, S]], both ? [[n, S], [n, H]] : [[0, S]]);
+  }
+  // o: { h: length of an arrow's short lines, least: smallest side, even: Shift is down (equal sides, or a line at a multiple of 45 degrees), sides: of a polygon }
   function make(kind, a, b, o) {
-    const { h = 0, least = 1, even } = o || {}, dx = b[0] - a[0], dy = b[1] - a[1];
+    const { h = 0, least = 1, even, sides = 6 } = o || {}, dx = b[0] - a[0], dy = b[1] - a[1], many = kind === 'poly' && evenPoly(max(3, min(10, Math.round(sides))));
+    const both = /2$/.test(kind); if (both) kind = kind.slice(0, -1);   // arrow2, curve2, block2: a head at both ends
     if (kind === 'line' || kind === 'arrow' || kind === 'curve') {
       const t = Math.round(atan2(dy, dx) / (PI / 4)) * PI / 4, d = dx * cos(t) + dy * sin(t);
       const s = { k: kind === 'curve' ? 'arc' : kind, a, b: even ? [a[0] + d * cos(t), a[1] + d * sin(t)] : kind === 'curve' ? b : level(a, b, 2.5) };
       if (kind === 'curve') s.s = -0.25;   // over the top from left to right, underneath on the way back
       if (kind !== 'line') s.h = h;
+      if (both) s.both = 1;
       return s;
+    }
+    if (kind === 'block') {   // points the way of the drag: left, right, up or down (its turn handle does the rest), and is as tall as the drag
+      const up = abs(dy) > abs(dx), W = max(least, up ? abs(dy) : abs(dx)), V = even ? 0.74 * W : max(least, 0.25 * W, up ? abs(dx) : abs(dy));
+      const along = (up ? dy : dx) < 0 ? -1 : 1, side = (up ? dx : dy) < 0 ? -1 : 1;
+      return { k: 'poly', p: blockArrow(W, V, both).map(([x, y]) => (up ? [a[0] + side * V / 2 + y, a[1] + along * x] : [a[0] + along * x, a[1] + side * V / 2 + y])) };
     }
     let w = max(least, abs(dx)), v = max(least, abs(dy));
     if (kind === 'star') { if (even || abs(v / w / TALL - 1) < 0.07) { w = max(w, v / TALL); v = w * TALL; } }   // Shift: all five arms alike
+    else if (many) { w = max(w, v / many.tall); v = w * many.tall; }   // always equal sides; its handles can stretch it afterward
     else if (even || kind === 'square' || kind === 'circle') w = v = max(w, v);
     else if ((kind === 'rect' || kind === 'ellipse') && abs(w / v - 1) < 0.07) w = v = (w + v) / 2;
     const x = a[0] + (dx < 0 ? -w : w), y0 = dy < 0 ? a[1] - v : a[1], y1 = y0 + v, X = (a[0] + x) / 2, Y = (y0 + y1) / 2;
     if (kind === 'triangle') return { k: 'poly', p: [[X, y0], [x, y1], [a[0], y1]] };
     if (kind === 'right') return { k: 'poly', p: [[a[0], y0], [x, y1], [a[0], y1]] };   // the right angle on the side where the drag began
     if (kind === 'star') return { k: 'poly', p: starAt([X, Y], w / 2, v / 2) };
+    if (many) return { k: 'poly', p: many.p.map(q => [X + q[0] * w / 2, Y + q[1] * v / 2]) };
     if (kind === 'diamond') return { k: 'poly', p: [[X, y0], [x, Y], [X, y1], [a[0], Y]] };
     return { k: kind === 'ellipse' || kind === 'circle' ? 'ellipse' : 'rect', c: [X, Y], r: [w / 2, v / 2], t: 0 };
   }
