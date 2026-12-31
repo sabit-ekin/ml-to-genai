@@ -122,6 +122,7 @@
     s.onerror = () => { console.warn('Could not load ' + src); delete loaded[src]; s.remove(); res(false); };
     document.head.appendChild(s);
   }));
+  window.siteScript = loadScript;   // for js/welcome.js: one list of loaded files, so that no file runs twice
   // MathJax, once it is ready. It loads on its own, so on a slow connection a section can be on the page first.
   const mathReady = () => new Promise((ok, no) => {
     let n = 0;
