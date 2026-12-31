@@ -1,10 +1,8 @@
 /* Inside a GPT (#play-gpt): a small pretrained generative pre-trained transformer (GPT) running in the browser.
-   Top: the prompt as byte-pair-encoding (BPE) tokens, one chip each, plus the tokens the model writes.
-   Left: the model as a flow, for the selected token: embeddings, four blocks (layer norm, multi-head attention,
-   add; layer norm, multilayer perceptron, add), the final layer norm and the logits. The residual stream runs down
-   the left edge; its width is the length of the vector.
-   Right: the attention of one head (heat map or tinted text with arcs) and the next-token probabilities with
-   temperature, top-k and top-p. The Inspector explains anything you click, with the numbers of this forward pass.
+   Top: the prompt, Generate, the temperature and the cuts; then the text as byte-pair-encoding (BPE) tokens, one chip each.
+   Middle, over the whole width: the model from start to end (gpt-flow.js). Every row is one token; one block is open.
+   Below: the attention of one head at full size (heat map or tinted text with arcs) and the Inspector, which explains
+   anything you click with the numbers of this forward pass. The three panel modes put their panel beside the Inspector.
    Weights: gpt-weights.js (loaded on demand); math: gpt-algo.js (tested against NumPy). */
 (function () {
   'use strict';
@@ -22,7 +20,7 @@
   A.SCENARIOS.forEach((s, k) => s.variants.forEach((v, i) => { const t = A.scenarioSet(s, i).pr; if (!PRESETS.includes(t)) PRESETS.push(t); }));
   const TOPK = [0, 1, 2, 3, 5, 10, 20, 40, 100];
   const PAL = ['blue', 'teal', 'orange', 'purple', 'gold', 'green', 'slate'];
-  const headCol = (C, h) => [C.blue, C.orange, C.teal, C.purple][h % 4];
+  const headCol = C => C.purple;   // attention is purple, whatever the head; Q blue, K orange, V green, as in gpt-flow.js
   const n3 = (x, d) => TX.n(x, d == null ? 3 : d);
   const pct = p => (p <= 0 ? '0' : p >= 0.9995 ? '100' : p >= 0.1 ? (100 * p).toFixed(1) : p >= 0.001 ? (100 * p).toFixed(2) : (100 * p).toExponential(0)) + '%';
   const vnorm = v => Math.sqrt(v.reduce((s, t) => s + t * t, 0));
@@ -31,9 +29,9 @@
   const cut = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
   // the explain modes: [key, tab label, one line shown above the panel (and as the tab's tooltip)]
   const MODES = [
-    ['classic', 'Classic', 'The model picture, the attention of one head and the next-token bars, with the Inspector.'],
+    ['classic', 'Classic', 'The whole model in one picture, from your text to the next token. Click any part to see its numbers.'],
     ['tour', 'Tour', 'Press Replay to follow the selected token through the model, one stage at a time. The stage lights up in the picture and the Inspector explains it with the numbers of this pass.'],
-    ['block', 'Inside a block', 'One transformer block for the selected token, as a block diagram with its real numbers. Click any box for its math; choose the block above the diagram or in the rail.'],
+    ['block', 'Inside a block', 'One transformer block for the selected token, as a block diagram with its real numbers. Click any box for its math; choose the block above the diagram.'],
     ['lens', 'Why this token', 'How the prediction forms with depth (the logit lens), and which sublayers push the chosen token ahead of its best rival. Click a row or a bar for its math.'],
     ['guess', 'Guess first', 'Which token will the model rank first? Pick one of its five favorites before the probabilities show.']
   ];
@@ -54,21 +52,44 @@
   }
 
   PG.register('gpt', function (body, api) {
-    const L = PG.layout(body);
+    const L = PG.layout(body); body.classList.add('gp-lab'); L.lab = body;
+    L.low = document.createElement('div'); L.low.className = 'gp-low'; body.insertBefore(L.low, L.insp);
     let mx0 = MODES.some(x => x[0] === (api.params || {}).mx) ? api.params.mx : 'classic';
-    const grow = PG.grow(body, { stick: !PANEL.has(mx0) });   // no scrolling inside the lab; panel modes let the page grow
-    let dead = false, inst = null, onMode = v => { mx0 = v; grow.stick(!PANEL.has(v)); };   // a tab clicked while the weights load
+    PG.grow(body, { stick: false });   // no scrolling inside the lab: the page scrolls
+    body.classList.toggle('gp-side', PANEL.has(mx0));
+    let dead = false, inst = null, onMode = v => { mx0 = v; body.classList.toggle('gp-side', PANEL.has(v)); };   // a tab clicked while the weights load
     const modeBar = PG.modes(body, MODES, mx0, v => onMode(v));
     if (!document.getElementById('gpt-style')) {
       const s = document.createElement('style'); s.id = 'gpt-style';
-      s.textContent = '.pg-stage.gp-stage{grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);grid-template-rows:5.1em minmax(0,1fr) 14.2em;grid-template-areas:"strip strip" "flow att" "flow bars"}'
-        + '.gp-stage .gp-strip{grid-area:strip}.gp-stage .gp-flow{grid-area:flow}.gp-stage .gp-att{grid-area:att}.gp-stage .gp-bars{grid-area:bars}.gp-stage .gp-wait{grid-area:1/1/-1/-1;align-self:center;justify-self:center}'
-        // Tour: a bar of fixed height between the tokens and the pictures
-        + '.pg-stage.gp-stage.gp-tourm{grid-template-rows:5.1em 2.5em minmax(0,1fr) 14.2em;grid-template-areas:"strip strip" "tour tour" "flow att" "flow bars"}.gp-stage .gp-tour{grid-area:tour}'
+      s.textContent = '.pg-lab.pg-grow.gp-lab{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);grid-template-rows:auto;grid-template-areas:"rail rail" "stage stage" "low insp";gap:.7em .9em}'
+        + '.pg-lab.pg-grow.gp-lab.gp-side{grid-template-columns:minmax(0,1fr) minmax(19em,25em);grid-template-areas:"rail rail" "stage insp"}'
+        + '.gp-lab .gp-low{grid-area:low;min-width:0;display:flex;flex-direction:column;gap:.7em}.gp-lab.gp-side .gp-low{display:none}'
+        + '.pg-lab.pg-grow.gp-lab:not(.gp-side) .pg-insp{position:relative;top:auto;align-self:stretch;height:auto;max-height:none;min-height:34em}'
+        // the controls: one row above the picture
+        + '.gp-lab .pg-rail{flex-direction:row;align-items:stretch;gap:.8em;padding:0;overflow:visible}.gp-lab .pg-rail>.pg-grp{border-top:0;min-width:0}.gp-lab .pg-rail>.pg-lead{flex:1 1 0;padding-top:.2em;gap:.4em}.gp-lab .pg-rail>.pg-slot{flex:1.55 1 0}'
+        + '.gp-run{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.45fr);gap:.5em 1.3em;align-items:start}.gp-cuts{display:grid;grid-template-columns:1fr 1fr;gap:.25em .9em}.gp-cuts>.pg-segw{grid-column:1/-1}.gp-cuts .pg-segw{display:flex;flex-wrap:wrap;align-items:center;gap:.2em .7em}.gp-cuts .pg-seg{margin:0}.gp-cuts .ctl.off{opacity:.45}'
+        + '.gp-lab .pg-slot .pg-run .pg-segw{flex-basis:auto;margin-left:auto}.gp-lab .pg-slot .pg-seg button{padding:.28em .6em}'
+        + '.pg-stage.gp-stage{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto;grid-template-areas:"strip" "flow";gap:.5em;height:auto;align-content:start}.gp-stage .gp-strip{grid-area:strip;height:3.05em;box-sizing:border-box}.gp-stage .gp-flow{grid-area:flow;min-height:20em}.gp-stage .gp-wait{grid-area:1/1/-1/-1;align-self:center;justify-self:center}'
+        + '.gp-low .gp-att{height:27em}.gp-lab .gp-look{flex-direction:row;flex-wrap:wrap;gap:.4em 1.4em;border-top:0;padding-top:.2em}.gp-look>.pg-gh,.gp-look>.pg-note{flex-basis:100%}'
+        // Tour: a bar of fixed height between the tokens and the picture
+        + '.pg-stage.gp-stage.gp-tourm{grid-template-rows:auto auto auto;grid-template-areas:"strip" "tour" "flow"}.gp-stage .gp-tour{grid-area:tour}'
         + '.gp-tour{display:flex;align-items:center;gap:.4em;min-width:0;font-size:.9em}.gp-tour .btn{padding:.32em .7em;white-space:nowrap}.gp-tour [data-t=play]{min-width:5.6em}.gp-cap{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink-2)}.gp-cap b{color:var(--ink)}'
         // panel modes: the tokens, then a panel that grows with its content
-        + '.pg-stage.gp-stage.gp-panm{grid-template-columns:minmax(0,1fr);grid-template-rows:5.1em auto;grid-template-areas:"strip" "panel";align-content:start}.gp-stage .gp-panel{grid-area:panel}'
-        + '.pg-stage.gp-stage:not(.gp-tourm) .gp-tour,.pg-stage.gp-stage:not(.gp-panm) .gp-panel,.pg-stage.gp-stage.gp-panm .pg-cv{display:none}'
+        + '.pg-stage.gp-stage.gp-panm{grid-template-areas:"strip" "panel"}.gp-stage .gp-panel{grid-area:panel}'
+        + '.pg-stage.gp-stage:not(.gp-tourm) .gp-tour,.pg-stage.gp-stage:not(.gp-panm) .gp-panel,.pg-stage.gp-stage.gp-panm .gp-flow{display:none}'
+        // the picture (gpt-flow.js)
+        + '.gp-flow .gf{display:block;max-width:none}.gf text{font:600 12px var(--ui);fill:var(--ink)}.gf .gf-h{font:600 15px var(--head);letter-spacing:.03em}.gf .gf-no{fill:var(--maroon-ink)}.gf .gf-s{font-size:11px;fill:var(--ink-2)}.gf .gf-c{font-size:11.5px;fill:var(--ink-2)}.gf .gf-l{font-size:11px}'
+        + '.gf .gf-t,.gf .gf-pt{font:600 11.5px var(--mono)}.gf .gf-t.f,.gf .gf-ct.f{font-weight:800;fill:var(--maroon-ink)}.gf .no{fill:var(--ink-2)}.gf .act{fill:var(--p-green);font-weight:800}.gf .gf-ct{font:600 11px var(--mono);fill:var(--ink-2)}.gf .gf-op{font-size:13px;fill:var(--ink-2)}.gf .gf-bk{font-weight:700;fill:var(--maroon-ink)}'
+        + '.gf .gf-hit{fill:transparent;stroke:none}.gf-p{cursor:pointer}.gf-p:hover>.gf-hit{fill:color-mix(in srgb,var(--p-slate) 14%,transparent)}.gf-p.on>.gf-hit{fill:color-mix(in srgb,var(--maroon-ink) 8%,transparent);stroke:var(--maroon-ink);stroke-width:2}.gf-p.dim{opacity:.22}'
+        + '.gf .gf-row{fill:color-mix(in srgb,var(--maroon-ink) 9%,transparent)}.gf .gf-block{fill:none;stroke:var(--ink-2);stroke-width:1.3;stroke-dasharray:6 4}.gf .gf-bg0{fill:var(--surface)}.gf .gf-bg{fill:var(--surface)}.gf .gf-fr{fill:none;stroke:var(--line)}.gf .gf-card{fill:var(--surface);stroke:var(--line);stroke-width:1.2}'
+        + '.gf .c-slate{--c:var(--p-slate)}.gf .c-blue{--c:var(--p-blue)}.gf .c-orange{--c:var(--p-orange)}.gf .c-green{--c:var(--p-green)}.gf .c-purple{--c:var(--p-purple)}.gf .c-teal{--c:var(--p-teal)}.gf text[class*=" c-"]{fill:var(--c)}'
+        + '.gf .gf-bar{fill:color-mix(in srgb,var(--c) 13%,var(--surface));stroke:var(--c);stroke-width:1.4}.gf-p:hover>.gf-bar{fill:color-mix(in srgb,var(--c) 26%,var(--surface))}.gf-p.on>.gf-bar{fill:color-mix(in srgb,var(--c) 34%,var(--surface));stroke-width:3}.gf .gf-bt{font-weight:700;font-size:11.5px}.gf .gf-slim{fill:var(--surface);stroke:var(--ink-2);stroke-width:1.3;stroke-dasharray:6 4}.gf-p:hover>.gf-slim{fill:var(--sunk)}'
+        + '.gf path{fill:none}.gf .gf-w{stroke:var(--p-slate);stroke-opacity:.42;stroke-width:1.6}.gf .gf-w.f{stroke:var(--maroon-ink);stroke-opacity:1;stroke-width:3}.gf .gf-ql{stroke:var(--p-blue);stroke-opacity:.4;stroke-width:1.6}.gf .gf-ql.f{stroke-opacity:1;stroke-width:3}.gf .gf-al{stroke:var(--p-purple);stroke-opacity:.4;stroke-width:1.6}.gf .gf-al.f{stroke-opacity:1;stroke-width:3}'
+        + '.gf .gf-bus{stroke:var(--c);stroke-width:5;stroke-opacity:.34;stroke-linejoin:round}.gf .gf-bus.thin{stroke-width:3}.gf .gf-res{stroke:var(--p-slate);stroke-width:4;stroke-opacity:.38}.gf .gf-dot{fill:var(--p-slate)}.gf .gf-plus{fill:var(--surface);stroke:var(--p-slate);stroke-width:1.6}.gf .gf-pl{stroke:var(--p-slate);stroke-width:1.8}.gf-p.on>.gf-plus{fill:color-mix(in srgb,var(--p-slate) 35%,var(--surface));stroke-width:2.6}'
+        + '.gf .gf-q{fill:color-mix(in srgb,var(--c) 14%,var(--surface));stroke:var(--c);stroke-width:1.2}.gf .gf-q.f{fill:var(--c)}.gf .gf-qt{font-weight:800;font-size:11px}.gf .gf-qt.f{fill:var(--surface)!important}'
+        + '.gf .gf-tab{fill:var(--surface);stroke:var(--line);stroke-width:1.2}.gf .gf-tab.sel{fill:var(--iv-fill);stroke:var(--iv-fill)}.gf .gf-tt.sel{fill:var(--on-maroon)}.gf-p:hover>.gf-tab:not(.sel){stroke:var(--iv)}.gf-p.on>.gf-tab{stroke-width:2.6;stroke:var(--maroon-ink)}'
+        + '.gf .gf-cell{fill:var(--p-purple)}.gf .gf-no0{fill:var(--sunk)}.gf .gf-n{font-size:11px;font-weight:700}.gf .gf-n.in{fill:var(--surface)}.gf .gf-look{fill:none;stroke:var(--maroon-ink);stroke-width:1.8;pointer-events:none}.gf .gf-pick{fill:none;stroke:var(--ink);stroke-width:2.6;pointer-events:none}'
+        + '.gf .gf-fan{fill:color-mix(in srgb,var(--p-teal) 22%,transparent)}.gf .gf-act{fill:var(--p-teal)}.gf .gf-mf{fill:none;stroke:var(--p-teal);stroke-width:1.1}.gf .gf-mf.f{stroke-width:2.4}.gf .gf-out{fill:color-mix(in srgb,var(--p-orange) 16%,transparent)}.gf .gf-pb{fill:var(--p-orange)}.gf .gf-pd{fill:none;stroke:var(--ink);stroke-dasharray:3 2}.gf .gf-pd.no{stroke:var(--ink-2)}.gf .gf-loop{stroke:var(--p-orange);stroke-width:2.2;stroke-dasharray:7 5}'
         + '.gp-hint{margin:0 0 .45em;color:var(--ink-2);font-size:.95em;line-height:1.4}.gp-empty{color:var(--ink-2);padding:2em 1em;text-align:center}'
         + '.gp-line{display:flex;align-items:center;gap:.3em;white-space:nowrap;overflow:hidden;margin:.1em 0 .35em;font-size:.92em;color:var(--ink-2)}.gp-line>span{overflow:hidden;text-overflow:ellipsis;min-width:0}.gp-line b{color:var(--ink)}'
         + '.gp-line .btn{padding:.22em .62em;font:600 .92em var(--mono);white-space:pre}.gp-line .btn[aria-pressed=true]{background:var(--p-blue);border-color:var(--p-blue);color:var(--surface)}'
@@ -81,7 +102,7 @@
         + '.gp-chip{--c:var(--p-blue);font:600 .8em/1.05 var(--mono);display:inline-flex;flex-direction:column;align-items:center;gap:.1em;padding:.2em .32em .16em;border-radius:5px;border:1px solid color-mix(in srgb,var(--c) 60%,transparent);background:color-mix(in srgb,var(--c) 15%,var(--surface));color:var(--ink);cursor:pointer;white-space:pre;max-width:12em;overflow:hidden}'
         + '.gp-chip small{font:600 .7em var(--ui);color:var(--ink-2)}.gp-chip.gen{border-style:dashed;border-width:1.5px}.gp-chip.out{opacity:.4}.gp-chip.on{outline:2px solid var(--c);outline-offset:1px;background:color-mix(in srgb,var(--c) 32%,var(--surface))}'
         + '.gp-chip:focus-visible{outline:2px solid var(--p-blue);outline-offset:1px}.gp-chip.unk{--c:var(--p-rose)}.gp-sl{font:600 .72em var(--ui);color:var(--ink-2);align-self:center;padding:0 .3em}'
-        + '.gp-pr{display:flex;flex-direction:column;gap:.25em;font:600 .82em var(--ui)}.gp-pr textarea{width:100%;box-sizing:border-box;height:5.4em;resize:none;font:500 1.02em/1.35 var(--read);padding:.35em .45em;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)}'
+        + '.gp-lab .pg-lead{display:grid;align-items:start;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-content:start}.gp-lab .pg-lead>.pg-gh,.gp-lab .pg-lead>.pg-note{grid-column:1/-1}.gp-pr{display:flex;flex-direction:column;gap:.25em;font:600 .82em var(--ui)}.gp-pr textarea{width:100%;box-sizing:border-box;height:3.5em;resize:none;font:500 1.02em/1.35 var(--read);padding:.35em .45em;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)}'
         + '.gp-bs{display:flex;flex-wrap:wrap;gap:.18em;margin:.1em 0}.gp-bs code{font:600 .82em var(--mono);padding:.08em .3em;border-radius:4px;background:var(--surface);border:1px solid var(--line);white-space:pre}.gp-bs code.nw{border-color:var(--p-teal);background:color-mix(in srgb,var(--p-teal) 18%,var(--surface))}'
         + '.gp-bar{display:inline-block;height:.62em;background:var(--c);border-radius:2px;vertical-align:middle;margin-right:.35em}.gp-hi{color:var(--c);font-weight:700}.gp-cc .btn{padding:.38em .6em;font-size:.8em}.gp-warn{border-left:3px solid var(--p-gold);padding-left:.5em}'
         // the versions of a scenario side by side (Inspector)
@@ -90,9 +111,11 @@
         + '.gp-cl{display:grid;grid-template-columns:8.6em minmax(0,1fr) 3em;gap:.4em;align-items:center;font-size:.86em;line-height:1.5}.gp-cl span{white-space:pre;overflow:hidden;text-overflow:ellipsis}.gp-cl i{display:block;height:.75em;border-radius:3px;background:linear-gradient(90deg,var(--k) var(--w),var(--sunk) 0)}.gp-cl em{font:600 .95em var(--mono);text-align:right}.gp-ct+.gp-cl{margin-top:.35em}'
         + '.gp-cx{min-height:7.2em;font-size:.92em;line-height:1.45;overflow-wrap:anywhere}.gp-cx mark{background:color-mix(in srgb,var(--p-rose) 32%,transparent);color:inherit;border-radius:2px}'
         + '.gp-gh{margin:.6em 0 .3em}.gp-gr{display:grid;grid-template-columns:4.2em repeat(4,minmax(0,1fr));gap:.4em;align-items:center;font-size:.82em}.gp-gr span{color:var(--ink-2)}.gp-gr b{font:600 1em/1.9 var(--mono);text-align:center;border-radius:5px;background:color-mix(in srgb,var(--p-blue) var(--a),var(--surface));outline-offset:1px}'
-        + '@media (max-width:760px){.pg-stage.gp-stage{grid-template-columns:minmax(0,1fr);grid-template-rows:6.6em 150vw 104vw 66vw;grid-template-areas:"strip" "flow" "att" "bars"}.pg-stage.gp-stage .pg-cv{min-height:0}'
-        + '.pg-stage.gp-stage.gp-tourm{grid-template-rows:6.6em auto 150vw 104vw 66vw;grid-template-areas:"strip" "tour" "flow" "att" "bars"}.gp-tour{flex-wrap:wrap}.gp-cap{flex-basis:100%}'
-        + '.pg-stage.gp-stage.gp-panm{grid-template-rows:6.6em auto;grid-template-areas:"strip" "panel"}.gp-gw{min-height:27em}.pg-verdict.gp-v{height:8.6em}.gp-line{flex-wrap:wrap;white-space:normal}.gp-line.gp-tg{height:7.2em}}';
+        + '@media (max-width:1180px){.pg-lab.pg-grow.gp-lab.gp-side{grid-template-columns:minmax(0,1fr);grid-template-areas:"rail" "stage" "insp"}.pg-lab.pg-grow.gp-lab.gp-side .pg-insp{height:26em}}'
+        + '@media (max-width:1000px){.gp-lab .pg-rail{flex-direction:column}.pg-lab.pg-grow.gp-lab:not(.gp-side){grid-template-columns:minmax(0,1fr);grid-template-areas:"rail" "stage" "low" "insp"}.pg-lab.pg-grow.gp-lab:not(.gp-side) .pg-insp{min-height:28em}}'
+        + '@media (max-width:760px){.pg-lab.pg-grow.gp-lab,.pg-lab.pg-grow.gp-lab.gp-side,.pg-lab.pg-grow.gp-lab:not(.gp-side){grid-template-columns:minmax(0,1fr);grid-template-rows:auto;grid-template-areas:"dock" "stage" "low" "insp"}.gp-lab .pg-rail{display:none}.pg-lab.pg-grow.gp-lab .pg-insp{min-height:12em;height:auto!important}.gp-lab .pg-lead,.gp-run,.gp-cuts{grid-template-columns:minmax(0,1fr)}.gp-stage .gp-strip{height:5.6em}.gp-low .gp-att{height:auto;aspect-ratio:1/1.16;min-height:0}'
+        + '.gp-tour{flex-wrap:wrap}.gp-cap{flex-basis:100%;white-space:normal;min-height:2.6em}'
+        + '.gp-gw{min-height:27em}.pg-verdict.gp-v{height:8.6em}.gp-line{flex-wrap:wrap;white-space:normal}.gp-line.gp-tg{height:7.2em}}';
       document.head.appendChild(s);
     }
     L.stage.classList.add('gp-stage');
@@ -101,7 +124,7 @@
     loadWeights().then(W => {
       if (dead) return;
       insp0.destroy(); wait.remove();
-      inst = mount(L, api, A.load(W), { grow, modeBar, mx: mx0 });
+      inst = mount(L, api, A.load(W), { modeBar, mx: mx0 });
       onMode = inst.setMode;
     }).catch(() => { if (!dead) wait.textContent = 'The model could not be loaded. Reload the page to try again.'; });
     return { destroy() { dead = true; insp0.destroy(); modeBar.destroy(); if (inst) inst.destroy(); } };
@@ -112,7 +135,7 @@
     // a scenario in the link: its settings, then what the link changes on top
     const S0 = P.sn ? A.scenario(P.sn) : null, v0 = S0 ? Math.max(0, S0.variants.findIndex(v => v.key === P.sv)) : -1;
     if (S0) { const o = A.scenarioSet(S0, v0); P = Object.assign(o, { pre: PRESETS.indexOf(o.pr) }, P); }
-    const cfg = m.cfg, tk = m.tokenizer, info = m.info || {}, grow = ui.grow, modeBar = ui.modeBar;
+    const cfg = m.cfg, tk = m.tokenizer, info = m.info || {}, modeBar = ui.modeBar;
     const pre0 = Math.max(0, Math.min(PRESETS.length - 1, Math.floor(+P.pre) || 0));
     const clamp = (v, a, b, d) => (isFinite(+v) && v !== '' && v != null ? Math.max(a, Math.min(b, +v)) : d);
     const st = {
@@ -125,14 +148,14 @@
     let ids = [], nPrompt = 0, focus = -1, f = null, dist = null, rng = PGM.rng(st.seed), passMs = 0, inRun = false, genLeft = 0;
     // scenarios: the bar, the text each version has written (version → token ids), the results by version, the running comparison
     let scBar = null, runs = {}, cmpT = 0; const scRes = {}, curS = () => (st.scn ? A.scenario(st.scn) : null);
-    const hits = { flow: [], att: [], bars: [] };
+    const hits = { att: [] };
+    let flow = null, lastD = null;   // the picture as drawn (parts, rows, grid); the last token drawn by chance
 
     /* ---------- stage ---------- */
     const strip = PG.el(L.stage, 'div', 'gp-strip');
     strip.setAttribute('role', 'group'); strip.setAttribute('aria-label', 'The tokens of the prompt and of the generated text');
-    const cvFlow = PG.canvas(L.stage, { label: 'The model for the selected token: embeddings, four transformer blocks, final layer norm and logits. Click any part to inspect it.', cls: 'gp-flow' });
-    const cvAtt = PG.canvas(L.stage, { label: 'Attention weights of the selected block and head. Click a cell to see how it was computed.', cls: 'gp-att' });
-    const cvBars = PG.canvas(L.stage, { label: 'The ten most likely next tokens with the current temperature, top-k and top-p. Arrow keys step through them.', cls: 'gp-bars' });
+    const flowBox = PG.el(L.stage, 'div', 'pg-cv gp-flow'), flowEl = PG.el(flowBox, 'div', 'gp-fl');   // the whole model (gpt-flow.js)
+    const cvAtt = PG.canvas(L.low, { label: 'Attention weights of the selected block and head, for all tokens. Click a cell to see how it was computed.', cls: 'gp-att' });
     // Tour: Play / Step / Reset and a one-line caption (fixed height)
     const tourBar = document.createElement('div'); tourBar.className = 'gp-tour';
     tourBar.setAttribute('role', 'group'); tourBar.setAttribute('aria-label', 'Tour of the model');
@@ -151,20 +174,30 @@
     });
 
     /* ---------- rail ---------- */
-    const gP = PG.ui.group(L.rail, 'Prompt', { lead: true });
+    const gP = PG.ui.group(L.rail, 'Your text', { lead: true });
     const prBox = PG.el(gP, 'div', 'gp-pr'), prId = PG.id('gp-pr');
     prBox.innerHTML = `<label for="${prId}">Type a prompt</label><textarea id="${prId}" maxlength="600" spellcheck="false" autocomplete="off"></textarea>`;
     const prEl = prBox.querySelector('textarea'); prEl.value = st.prompt;
-    const preSel = PG.ui.select(gP, { label: 'Or start from', value: String(pre0), options: PRESETS.map((t, k) => [String(k), t]), onChange: v => { st.prompt = PRESETS[+v]; prEl.value = st.prompt; setPrompt(); } });
+    const preSel = PG.ui.select(gP, { label: 'Or pick an example', value: String(pre0), options: PRESETS.map((t, k) => [String(k), t]), onChange: v => { st.prompt = PRESETS[+v]; prEl.value = st.prompt; setPrompt(); } });
     const prNote = PG.ui.note(gP, '');
-    PG.ui.note(gP, `<span class="gp-warn">A tiny model: ${m.nParams.toLocaleString()} parameters, trained only on the prose of these course notes. It imitates their style; its sentences are not facts.</span>`);
     let prT = 0;
     prEl.addEventListener('input', () => { clearTimeout(prT); prT = setTimeout(() => { st.prompt = prEl.value; setPrompt(); }, 180); });
 
     const gN = PG.ui.group(L.rail, 'Run · next token', { run: true });
-    const sT = PG.ui.slider(gN, { label: 'Temperature T', min: 0, max: 2, step: 0.05, value: st.temp, fmt: v => (v === 0 ? '0 (greedy)' : v.toFixed(2)), onInput: v => { st.temp = v; redist(); } });
-    const sK = PG.ui.slider(gN, { label: 'Top-k', min: 0, max: TOPK.length - 1, step: 1, value: st.k, map: v => TOPK[v], unmap: v => Math.max(0, TOPK.indexOf(v)), fmt: v => (v ? String(v) : 'off'), onInput: v => { st.k = v; redist(); } });
-    const sP = PG.ui.slider(gN, { label: 'Top-p (nucleus)', min: 0.05, max: 1, step: 0.05, value: st.p, fmt: v => (v >= 1 ? 'off (1.00)' : v.toFixed(2)), onInput: v => { st.p = v; redist(); } });
+    const runG = PG.el(gN, 'div', 'gp-run');
+    const sT = PG.ui.slider(runG, { label: 'Temperature T', min: 0, max: 2, step: 0.05, value: st.temp, fmt: v => (v === 0 ? '0 (greedy)' : v.toFixed(2)), onInput: v => { st.temp = v; redist(); } });
+    // the two cuts: one of them, both, or none. A cut that is not in use is off, and its slider waits with its last value
+    const cuts = PG.el(runG, 'div', 'gp-cuts'), keepCut = { k: st.k || 40, p: st.p < 1 ? st.p : 0.95 }, cutNow = () => (st.k ? (st.p < 1 ? 'both' : 'k') : st.p < 1 ? 'p' : 'none');
+    const segS = PG.ui.seg(cuts, { label: 'Sampling: cut by', value: cutNow(), options: [['k', 'Top-k', 'Keep the k likeliest tokens'], ['p', 'Top-p', 'Keep the likeliest tokens until they hold the share p together'], ['both', 'Both', 'Top-k first, then top-p'], ['none', 'No cut', 'Every token can be drawn']],
+      onChange: v => { const uk = v === 'k' || v === 'both', up = v === 'p' || v === 'both'; st.k = uk ? st.k || keepCut.k : 0; st.p = up ? (st.p < 1 ? st.p : keepCut.p) : 1; syncCuts(); redist(); } });
+    const sK = PG.ui.slider(cuts, { label: 'k', min: 1, max: TOPK.length - 1, step: 1, value: keepCut.k, map: v => TOPK[v], unmap: v => Math.max(1, TOPK.indexOf(v)), fmt: v => `${v} token${v === 1 ? '' : 's'}`, onInput: v => { st.k = keepCut.k = v; redist(); } });
+    const sP = PG.ui.slider(cuts, { label: 'p', min: 0.05, max: 0.95, step: 0.05, value: keepCut.p, fmt: v => v.toFixed(2), onInput: v => { st.p = keepCut.p = v; redist(); } });
+    function syncCuts() {
+      if (st.k) sK.set(keepCut.k = st.k, true); if (st.p < 1) sP.set(keepCut.p = st.p, true);
+      segS.set(cutNow(), true);
+      [[sK, st.k > 0], [sP, st.p < 1]].forEach(([c, on]) => { c.el.classList.toggle('off', !on); c.input.disabled = !on; });
+    }
+    syncCuts();
     const runner = PG.runner(gN, {
       speeds: [['Slow', 0.06], ['Normal', 0.2], ['Fast', 1]], speed: 1, playLabel: 'Generate', stepLabel: 'Sample one',
       step: () => {
@@ -180,22 +213,22 @@
       draw: () => { if (dirty) { dirty = false; changed(); } },
       toEnd: () => { const t0 = performance.now(); let k = 0; while (f && k < GEN_N && !full() && performance.now() - t0 < 1500) { addToken(pickNext(false)); k++; } inRun = false; },
       done: () => changed(true),
-      visible: () => !!strip.offsetParent   // the token strip shows in every mode (the model picture does not)
+      visible: () => !!strip.offsetParent   // the token strip shows in every mode (the picture does not)
     });
     const bGreedy = PG.ui.buttons(gN, [
       { label: 'Greedy', title: 'Add the single most likely token (temperature 0)', onClick: () => { if (!f || full()) return; runner.stop(); addToken(pickNext(true), st.temp > 0); changed(true); } }
     ]);
-    const met = PG.ui.metrics(gN, ['Tokens', 'Model sees', 'Entropy', 'Pass']);
-    const genNote = PG.ui.note(gN, 'Generate writes ' + GEN_N + ' tokens one at a time; each token is drawn from the distribution in the bars. Reset goes back to the prompt.');
-    const guessNote = PG.ui.note(gN, 'Guess first hides Sample one, Greedy and Generate, which would show the answer. “Next round” in the panel adds a token drawn with these settings.');
+    { const bs = runner.el.querySelectorAll('.btn'); runner.el.insertBefore(bGreedy.btns[0], bs[2]); bGreedy.el.remove();   // Generate, Sample one, Greedy, Reset in one row
+      bs[0].title = `Write ${GEN_N} tokens one at a time, each drawn by the chances at the end of the picture`; bs[1].title = 'Draw one token by the chances at the end of the picture'; bs[2].title = 'Back to the prompt'; }
+    const guessNote = PG.ui.note(gN, 'Guess first hides Generate, Sample one and Greedy, which would show the answer. “Next round” below adds a token drawn with these settings.');
 
-    const gV = PG.ui.group(L.rail, 'Look inside');
+    const gV = PG.ui.group(L.low, 'Look closer', { cls: 'gp-look' }); L.low.insertBefore(gV, cvAtt.wrap);
     const segL = PG.ui.seg(gV, { label: 'Block', value: String(st.l + 1), options: Array.from({ length: cfg.L }, (_, k) => [String(k + 1), String(k + 1)]), onChange: v => { st.l = +v - 1; st.box = null; save(); draw(); if (st.mx === 'block') { insp.pin(null); renderPanel(); } insp.refresh(); } });
     const segH = PG.ui.seg(gV, { label: 'Head', value: String(st.h + 1), options: Array.from({ length: cfg.H }, (_, k) => [String(k + 1), String(k + 1)]), onChange: v => { st.h = +v - 1; save(); draw(); insp.refresh(); } });
     const segView = PG.ui.seg(gV, { label: 'Attention picture', value: st.view, options: [['heat', 'Heat map'], ['text', 'Text and arcs']], onChange: v => { st.view = v; save(); draw(); } });
     const segChip = PG.ui.seg(gV, { label: 'Under each token', value: st.chip, options: [['', 'Its number'], ['p', 'Its chance']], onChange: v => { st.chip = v; save(); buildStrip(); metrics(); insp.refresh(); } });
-    PG.ui.note(gV, 'Click a token chip to follow it through the model. Arrow keys on the model picture move along the tokens (left, right) and the blocks (up, down).');
-    const gC = PG.ui.group(L.rail, 'Explain', { cls: 'gp-cc' });
+    const met = PG.ui.metrics(L.low, ['Tokens', 'Model sees', 'Entropy', 'Pass']);
+    const gC = PG.ui.group(L.low, 'Explain', { cls: 'gp-cc' });
     PG.ui.buttons(gC, [['pipeline', 'The whole pipeline'], ['bpe', 'Tokens (BPE)'], ['attention', 'Attention'], ['mlp', 'MLP'], ['residual', 'Residual stream'], ['sampling', 'Sampling']].map(([k, t]) => ({ label: t, onClick: () => insp.toggle({ kind: 'concept', id: k }) })));
 
     /* ---------- model state ---------- */
@@ -256,7 +289,7 @@
       if (put('t')) st.temp = o.t; if (put('k')) st.k = o.k; if (put('tp')) st.p = o.tp;
       if (put('l')) st.l = o.l - 1; if (put('h')) st.h = o.h - 1;
       Object.assign(st, { prompt: o.pr, scn: key, sv: vi, box: null, tgt: null }); prEl.value = o.pr;
-      sT.set(st.temp, true); sK.set(st.k, true); sP.set(st.p, true); segL.set(String(st.l + 1), true); segH.set(String(st.h + 1), true); segChip.set(st.chip, true);
+      sT.set(st.temp, true); syncCuts(); segL.set(String(st.l + 1), true); segH.set(String(st.h + 1), true); segChip.set(st.chip, true);
       if (insp.pinned) insp.pin(null);   // the Inspector compares the versions
       setPrompt(false, runs[vi]);
     }
@@ -315,8 +348,9 @@
     }
     // the next token is always drawn at the last position (the bars may show another position: see drawBars)
     function pickNext(greedy) {
-      const d = A.distribution(A.logitsAt(f, f.n - 1), greedy ? { temperature: 0 } : { temperature: st.temp, topK: st.k, topP: st.p });
-      return A.sample(d, rng);
+      const d = A.distribution(A.logitsAt(f, f.n - 1), greedy ? { temperature: 0 } : { temperature: st.temp, topK: st.k, topP: st.p }), id = A.sample(d, rng);
+      lastD = { id, p: d.final[id], at: ids.length };
+      return id;
     }
     let dirty = false;
     // clean: every token so far was written with the settings of the marked version, so the text counts as this version's
@@ -333,7 +367,7 @@
       stopTour();
       // a trailing space would be a lone space token the model rarely saw before a word: the next token brings its own space
       const text = st.prompt.replace(/[ \t\r\n\f\v]+$/, '');
-      ids = tk.encode(text); nPrompt = ids.length; focus = -1; rng = PGM.rng(st.seed); inRun = false; clean = true;
+      ids = tk.encode(text); nPrompt = ids.length; focus = -1; rng = PGM.rng(st.seed); inRun = false; clean = true; lastD = null;
       if (got) { ids = got.slice(); for (let k = nPrompt; k < ids.length; k++) rng(); }
       preSel.set(String(Math.max(0, PRESETS.indexOf(st.prompt))), true);
       compute(); buildStrip(true); save(); changed(true);
@@ -351,7 +385,7 @@
       met.set(String(ids.length), n + ' / ' + cfg.T, dist ? F(A.entropy(dist.final), 2) + ' nats' : '–', f ? passMs.toFixed(0) + ' ms' : '–');
       const gen = ids.length - nPrompt;
       prNote.innerHTML = !ids.length ? 'Type something: the model needs at least one token.'
-        : `${nPrompt} token${nPrompt === 1 ? '' : 's'} in the prompt${gen ? `, ${gen} written by the model (dashed)` : ''}. ${ids.length > cfg.T ? `The model sees only the last ${cfg.T}; older tokens are faded.` : `The model sees up to ${cfg.T} tokens.`}${perp ? ` Perplexity of this text: <b>${F(perp, perp < 100 ? 1 : 0)}</b>.` : ''}`;
+        : `${nPrompt} token${nPrompt === 1 ? '' : 's'} in the prompt${gen ? `, ${gen} written by the model (dashed)` : ''}. ${ids.length > cfg.T ? `The model sees only the last ${cfg.T}; older tokens are faded.` : `The model sees up to ${cfg.T} tokens.`}${perp ? ` Perplexity of this text: <b>${F(perp, perp < 100 ? 1 : 0)}</b>.` : ''} A tiny model: ${m.nParams.toLocaleString()} parameters, trained only on the prose of these course notes. Its sentences are not facts.`;
       runner.info(inRun ? `${GEN_N - genLeft} / ${GEN_N}` : full() ? `${MAXGEN} tokens written: Reset` : '');
     }
     function setFocus(i, pin) {
@@ -444,6 +478,7 @@
     }
     const inside = (p, r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
     const hitAt = (list, p) => { for (let k = list.length - 1; k >= 0; k--) if (inside(p, list[k])) return list[k]; return null; };
+    const samePin = s => { const a = insp && insp.pinned; return !!(a && s && a.kind === s.kind && a.id === s.id); };
     const isActive = s => { const a = insp && insp.active(); return !!(a && s && a.kind === s.kind && a.id === s.id); };
     let curC = null;
     function fitStr(ctx, s, w, size, mono) { const C = curC || PG.col(); ctx.font = `600 ${size}px ${mono ? C.mono : C.font}`; if (ctx.measureText(s).width <= w) return s; let t = s; while (t.length > 1 && ctx.measureText(t + '…').width > w) t = t.slice(0, -1); return t + '…'; }
@@ -451,144 +486,23 @@
     const tokStr = i => show(tk.strs[f.ids[i]]);
     function empty(ctx, C, w, h, msg) { ctx.fillStyle = C.surface; ctx.fillRect(0, 0, w, h); PG.text(ctx, msg, w / 2, h / 2, { C, align: 'center', color: C.ink2, size: 13 }); }
 
-    /* ---------- the model flow ---------- */
-    function box(ctx, C, r, label, col, sel, o) {
-      o = o || {};
-      const on = isActive(sel);
-      rr(ctx, r.x, r.y, r.w, r.h, 6); ctx.fillStyle = PG.rgba(col, on ? 0.26 : 0.1); ctx.fill();
-      ctx.strokeStyle = col; ctx.lineWidth = on ? 2.4 : 1.2; ctx.stroke();
-      if (label) PG.text(ctx, Array.isArray(label) ? fitAlt(ctx, label, r.w - 8, 11) : fitStr(ctx, label, r.w - 8, 11), r.x + 5, r.y + 8, { C, size: 11, bold: true, color: col });
-      hits.flow.push({ x: r.x, y: r.y, w: r.w, h: r.h, sel });
-    }
-    // every head's attention matrix as an n x n image, rebuilt when the forward pass or the theme changes
-    let thumbKey = null, thumbF = null, thumbImgs = null;
-    function headThumbs(C) {
-      const key = C.surface + C.sunk + C.blue + C.orange + C.teal + C.purple;
-      if (thumbF === f && thumbKey === key) return thumbImgs;
-      const n = f.n, bg = PG.rgb(C.surface), sk = PG.rgb(C.sunk);
-      thumbImgs = f.layers.map(Lr => Lr.att.map((a, hh) => {
-        const cv = document.createElement('canvas'); cv.width = n; cv.height = n;
-        const cx = cv.getContext('2d'), img = cx.createImageData(n, n), D = img.data, hc = PG.rgb(headCol(C, hh));
-        for (let q = 0; q < n; q++) for (let j = 0; j < n; j++) {
-          const o = 4 * (q * n + j), t = j > q ? -1 : Math.pow(a[q * n + j], 0.6);
-          for (let c = 0; c < 3; c++) D[o + c] = t < 0 ? sk[c] : Math.round(bg[c] + (hc[c] - bg[c]) * t);
-          D[o + 3] = 255;
-        }
-        cx.putImageData(img, 0, 0); return cv;
-      }));
-      thumbF = f; thumbKey = key; return thumbImgs;
-    }
+    /* ---------- the picture of the whole model (gpt-flow.js) ---------- */
     // the two colors of every heat tile, for the legends
     const SIGNS = (C, w) => [{ s: 1, r: 5.2, fill: C.orange, t: (w || '') + 'positive number' }, { s: 1, r: 5.2, fill: C.blue, t: 'negative number' }];
+    const flowKey = { wrap: flowBox };
     function drawFlow(C) {
-      const c = cvFlow; if (!c.visible()) return;
-      PG.key(c).set(f ? SIGNS(C) : []);
-      const { ctx, w, h } = c.fit();
-      hits.flow = [];
-      if (!f) { empty(ctx, C, w, h, 'Type a prompt to see the model work.'); return; }
-      ctx.fillStyle = C.surface; ctx.fillRect(0, 0, w, h);
-      // one row per block, and 0.7 of a row each for the embeddings above and the output below
-      const i = focus, NL = cfg.L, top = 24, E0 = 0.7, rh = (h - top - 20) / (NL + 2 * E0), rx = 15, xR = w - 52, x0 = 30, cw = xR - x0 - 4, blockY = l => top + (E0 + l) * rh, laneH = (rh - 24) / 2;
-      PG.text(ctx, fitStr(ctx, `The model at token ${i}: “${tokStr(i)}”`, w - 16, 12), 8, 11, { C, bold: true, size: 12 });
-      const res = A.explainResidual(f, i), mxN = Math.max(...res.map(s => s.norm));
-      // the residual stream: a river down the left edge, its width the length of the vector at that depth
-      const plus = [], thumbs = headThumbs(C);
-      const yEmb = top + rh * E0 - 9;
-      for (let l = 0; l < NL; l++) {
-        const yb = blockY(l), lh = laneH;
-        plus.push({ y: yb + 18 + lh + 1, l, part: 'att' }, { y: yb + 18 + 2 * lh + 4, l, part: 'mlp' });
-      }
-      const yOut = blockY(NL) + rh * E0 * 0.5;
-      let yPrev = yEmb;
-      res.forEach((s, k) => {
-        const y1 = k === 0 ? yEmb : plus[k - 1].y;
-        if (k > 0) { ctx.strokeStyle = PG.rgba(C.slate, 0.55); ctx.lineWidth = 2 + 9 * res[k - 1].norm / mxN; ctx.beginPath(); ctx.moveTo(rx, yPrev); ctx.lineTo(rx, y1); ctx.stroke(); }
-        yPrev = y1;
-      });
-      ctx.strokeStyle = PG.rgba(C.slate, 0.55); ctx.lineWidth = 2 + 9 * res[res.length - 1].norm / mxN; ctx.beginPath(); ctx.moveTo(rx, yPrev); ctx.lineTo(rx, yOut); ctx.stroke();
-
-      // embeddings
-      const er = { y: top + 2, h: rh * E0 - 17 }, ew = (cw - 28) / 3;
-      const eTok = Array.from(f.E.subarray(i * f.d, (i + 1) * f.d)), ePos = Array.from(f.P.subarray(i * f.d, (i + 1) * f.d)), eX = res[0].vec;
-      [[['token embedding', 'token vector', 'token'], eTok, C.blue, 'tok'], ['position ' + i, ePos, C.gold, 'pos'], ['sum x⁰', eX, C.slate, 'sum']].forEach(([lab, v, col, part], k) => {
-        const r = { x: x0 + k * (ew + 14), y: er.y, w: ew, h: er.h }, sel = { kind: 'emb', id: 'emb:' + part, part };
-        box(ctx, C, r, lab, col, sel);
-        tile(ctx, C, r.x + 5, r.y + 16, r.w - 10, Math.max(6, r.h - 21), v, 4);
-        if (k < 2) PG.text(ctx, k ? '=' : '+', r.x + ew + 7, r.y + r.h / 2, { C, align: 'center', bold: true, size: 14, color: C.ink2 });
-      });
-      ctx.strokeStyle = C.slate; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x0 + 2 * (ew + 14) + ew / 2, er.y + er.h); ctx.lineTo(x0 + 2 * (ew + 14) + ew / 2, yEmb + 3); ctx.lineTo(rx + 6, yEmb + 3); ctx.stroke();
-      PG.text(ctx, '‖x‖ ' + F(res[0].norm, 1), w - 3, yEmb, { C, size: 11, color: C.ink2, align: 'right' });
-
-      // blocks
-      for (let l = 0; l < NL; l++) {
-        const yb = blockY(l), lh = laneH, Lr = f.layers[l], cur = l === st.l;
-        if (cur) { ctx.fillStyle = PG.rgba(C.blue, C.dark ? 0.1 : 0.05); rr(ctx, x0 - 4, yb + 1, cw + 8, rh - 2, 8); ctx.fill(); }
-        const bsel = { kind: 'block', id: 'block' + l, l };
-        PG.text(ctx, `Block ${l + 1}`, x0, yb + 9, { C, bold: true, size: 11.5, color: cur ? C.blue : C.ink2 });
-        hits.flow.push({ x: x0, y: yb, w: 60, h: 16, sel: bsel, block: l });
-        const lanes = [
-          { y: yb + 18, part: 'att' }, { y: yb + 18 + lh + 3, part: 'mlp' }
-        ];
-        lanes.forEach(({ y, part }, k) => {
-          const lnW = Math.min(64, cw * 0.2), ln = { x: x0 + 8, y, w: lnW, h: lh - 2 }, sub = { x: ln.x + lnW + 12, y, w: cw - lnW - 26, h: lh - 2 };
-          // branch out of the stream and back in
-          ctx.strokeStyle = C.ink2; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(rx + 4, y + 7); ctx.lineTo(ln.x, y + 7); ctx.stroke();
-          PG.arrow(ctx, ln.x + lnW, y + lh / 2 - 1, sub.x - 1, y + lh / 2 - 1, { color: C.ink2, lw: 1.1, head: 5 });
-          const site = k ? 'ln2' : 'ln1', lnv = Array.from((k ? Lr.ln2 : Lr.ln1).Y.subarray(i * f.d, (i + 1) * f.d));
-          box(ctx, C, ln, k ? 'LN₂' : 'LN₁', C.green, { kind: 'ln', id: `ln:${site}:${l}`, site, l });
-          tile(ctx, C, ln.x + 4, ln.y + 15, ln.w - 8, Math.max(5, ln.h - 19), lnv, 4);
-          const pl = plus[2 * l + k];
-          ctx.strokeStyle = C.ink2; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(sub.x + sub.w, y + lh / 2 - 1); ctx.lineTo(sub.x + sub.w + 6, y + lh / 2 - 1); ctx.lineTo(sub.x + sub.w + 6, pl.y); ctx.lineTo(rx + 7, pl.y); ctx.stroke();
-          if (!k) {
-            box(ctx, C, sub, 'Attention · ' + cfg.H + ' heads', C.purple, { kind: 'attn', id: 'attn:' + l, l });
-            const ts = Math.max(8, Math.min(sub.h - 18, (sub.w * 0.62 - 6 * (cfg.H - 1)) / cfg.H)), ty = sub.y + 15;
-            for (let hh = 0; hh < cfg.H; hh++) {
-              const tx = sub.x + 6 + hh * (ts + 6), hc = headCol(C, hh), hsel = { kind: 'head', id: `head:${l}:${hh}`, l, h: hh };
-              ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(thumbs[l][hh], tx, ty, ts, ts); ctx.restore();
-              const on = (cur && hh === st.h) || isActive(hsel);
-              ctx.strokeStyle = on ? hc : C.line; ctx.lineWidth = on ? 2.2 : 1; ctx.strokeRect(tx + 0.5, ty + 0.5, ts - 1, ts - 1);
-              hits.flow.push({ x: tx, y: ty, w: ts, h: ts, sel: hsel, head: [l, hh] });
-            }
-            const ox = sub.x + 6 + cfg.H * (ts + 6) + 2;
-            if (sub.x + sub.w - 6 - ox > 14) tile(ctx, C, ox, ty, sub.x + sub.w - 6 - ox, Math.max(6, sub.h - 19), Array.from(Lr.attOut.subarray(i * f.d, (i + 1) * f.d)), 4);
-          } else {
-            box(ctx, C, sub, `MLP · ${cfg.d} → ${cfg.F} → ${cfg.d}`, C.teal, { kind: 'mlp', id: 'mlp:' + l, l });
-            const hw = (sub.w - 14) * 0.66;
-            tile(ctx, C, sub.x + 5, sub.y + 15, hw, Math.max(6, sub.h - 19), Array.from(Lr.act.subarray(i * f.F, (i + 1) * f.F)), 4);
-            tile(ctx, C, sub.x + 9 + hw, sub.y + 15, sub.w - hw - 14, Math.max(6, sub.h - 19), Array.from(Lr.mlpOut.subarray(i * f.d, (i + 1) * f.d)), 4);
-          }
-          // the add on the stream
-          const psel = { kind: 'res', id: `res:${l}:${part}`, l, part }, on = isActive(psel);
-          ctx.beginPath(); ctx.arc(rx, pl.y, 6.5, 0, 2 * Math.PI); ctx.fillStyle = on ? C.slate : C.surface; ctx.fill(); ctx.strokeStyle = C.slate; ctx.lineWidth = 1.6; ctx.stroke();
-          ctx.beginPath(); ctx.moveTo(rx - 3.5, pl.y); ctx.lineTo(rx + 3.5, pl.y); ctx.moveTo(rx, pl.y - 3.5); ctx.lineTo(rx, pl.y + 3.5); ctx.strokeStyle = on ? C.surface : C.slate; ctx.lineWidth = 1.6; ctx.stroke();
-          hits.flow.push({ x: rx - 9, y: pl.y - 9, w: 18, h: 18, sel: psel });
-          PG.text(ctx, '‖x‖ ' + F(res[1 + 2 * l + k].norm, 1), w - 3, pl.y, { C, size: 11, color: C.ink2, align: 'right' });
-        });
-      }
-
-      // output: final layer norm, logits, the most likely next token
-      const yo = blockY(NL) + 5, oh = rh * E0 - 8, lnW = Math.min(64, cw * 0.2);
-      ctx.strokeStyle = C.ink2; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(rx, yOut); ctx.lineTo(x0 + 8, yOut); ctx.stroke();
-      const lnr = { x: x0 + 8, y: yo, w: lnW, h: oh }, lgr = { x: lnr.x + lnW + 12, y: yo, w: cw - lnW - 26, h: oh };
-      box(ctx, C, lnr, fitAlt(ctx, ['LN final', 'LN'], lnr.w - 8, 11), C.green, { kind: 'ln', id: 'ln:lnf', site: 'lnf', l: -1 });
-      tile(ctx, C, lnr.x + 4, lnr.y + 15, lnr.w - 8, Math.max(5, lnr.h - 19), Array.from(f.lnf.Y.subarray(i * f.d, (i + 1) * f.d)), 4);
-      PG.arrow(ctx, lnr.x + lnW, yo + oh / 2, lgr.x - 1, yo + oh / 2, { color: C.ink2, lw: 1.1, head: 5 });
-      const top3 = dist.order.slice(0, lgr.w < 210 ? 2 : 3);                    // two boxes where three would cut the words
-      box(ctx, C, lgr, `Logits (${cfg.V}) → softmax`, C.orange, { kind: 'logit', id: 'logit:top', top: true });
-      const bw = (lgr.w - 12) / top3.length;
-      top3.forEach((id, k) => {
-        const p = dist.final[id], bx = lgr.x + 6 + k * bw, by = lgr.y + 15, bh = Math.max(8, lgr.h - 19);
-        ctx.save(); rr(ctx, bx, by, bw - 4, bh, 4); ctx.clip();
-        ctx.fillStyle = PG.rgba(C.orange, 0.18); ctx.fillRect(bx, by, bw - 4, bh);
-        ctx.fillStyle = PG.rgba(C.orange, 0.55); ctx.fillRect(bx, by, (bw - 4) * p, bh); ctx.restore();
-        PG.text(ctx, fitStr(ctx, show(tk.strs[id]) + ' ' + pc0(p), bw - 8, 11, true), bx + 3, by + bh / 2, { C, size: 11, mono: true });
-      });
-      PG.text(ctx, fitAlt(ctx, ['‖x‖: length of the vector = width of the grey line', 'width of the grey line = ‖x‖'], w - 16, 11), w - 6, h - 5, { C, size: 11, color: C.ink2, align: 'right', base: 'bottom' });
-      // Tour: the stages not reached yet are faded
-      if (st.mx === 'tour' && st.rev >= 0) {
-        ctx.fillStyle = PG.rgba(C.surface, 0.74);
-        hits.flow.forEach(t => { if (tourIdx(t.sel) > st.rev) ctx.fillRect(t.x - 2, t.y - 2, t.w + 4, t.h + 4); });
-      }
+      if (!flowBox.offsetParent) return;
+      const sq = (t, fill, o) => Object.assign({ s: 1, r: 5.2, fill, t }, o);
+      PG.key(flowKey).set(f ? [{ s: 'l', stroke: C.maroon || C.ink, lw: 3, t: 'the selected token' }, sq('positive number', C.orange), sq('negative number', C.blue), sq('attention, in %', C.purple), sq('later tokens: hidden', C.sunk, { stroke: C.line }), sq('active units of the multilayer perceptron (MLP)', C.teal), sq('chance after the cuts', C.orange), sq('chance before the cuts', 'none', { stroke: C.ink, dash: '3 2' })] : []);
+      if (!f) { flow = null; flowEl.innerHTML = '<p class="gp-empty">Type a prompt to see the model work.</p>'; return; }
+      const W = Math.floor(flowBox.clientWidth) - 12, pin = insp && insp.pinned, tour = st.mx === 'tour' && st.rev >= 0;
+      if (W < 200) return;   // the page is still being laid out: the resize watcher draws it
+      const inHead = s => tour && pin && pin.kind === 'attn' && (s.kind === 'qkv' || s.kind === 'mix' || (s.kind === 'head' && s.h === st.h));   // the attention stage: all its parts
+      const say = lastD && lastD.at === ids.length - 1 ? [`“${show(tk.strs[lastD.id])}” was drawn (chance ${pct(lastD.p)}) and joined the text. Then the whole pass ran again.`, `“${show(tk.strs[lastD.id])}” was drawn (${pct(lastD.p)}) and joined the text.`]
+        : ['Sample one: a token is drawn by these chances and joins the text. Then the whole pass runs again.', 'Sample one draws a token by these chances.'];
+      flow = window.GPTFlow.draw({ f, W, i: focus, l: st.l, h: st.h, V: cfg.V, name: id => show(tk.strs[id]), dist, pct, actual: focus < f.n - 1 ? f.ids[focus + 1] : -1, cell: pin && pin.kind === 'cell' ? pin : null,
+        loop: say[0], loopS: say[1], on: s => samePin(s) || inHead(s), dim: s => tour && tourIdx(s) > st.rev });
+      flowEl.innerHTML = flow.svg;
     }
 
     /* ---------- attention view ---------- */
@@ -599,13 +513,13 @@
       hits.att = [];
       if (!f) { empty(ctx, C, w, h, 'Attention appears here.'); return; }
       ctx.fillStyle = C.surface; ctx.fillRect(0, 0, w, h);
-      const l = st.l, hh = st.h, hc = headCol(C, hh), n = f.n, a = f.layers[l].att[hh], i = focus, hs = A.headStats(f)[l][hh];
+      const l = st.l, hh = st.h, hc = C.purple, n = f.n, a = f.layers[l].att[hh], i = focus, hs = A.headStats(f)[l][hh];
       PG.text(ctx, `Block ${l + 1} · head ${hh + 1}`, 8, 11, { C, bold: true, size: 12, color: hc });
       PG.text(ctx, fitAlt(ctx, headLabel(hs), w - 120, 11), w - 8, 11, { C, size: 11, color: C.ink2, align: 'right' });
       hits.att.push({ x: 0, y: 0, w: 110, h: 20, sel: { kind: 'head', id: `head:${l}:${hh}`, l, h: hh } });
       // q, k, v of the selected token in this head
       const dk = f.dk, o = hh * dk, qy = 24, qw = (w - 16 - 2 * 8) / 3;
-      [['q', f.layers[l].Q, hc], ['k', f.layers[l].K, C.slate], ['v', f.layers[l].V, C.teal]].forEach(([nm, M, col], k) => {
+      [['q', f.layers[l].Q, C.blue], ['k', f.layers[l].K, C.orange], ['v', f.layers[l].V, C.green]].forEach(([nm, M, col], k) => {
         const x = 8 + k * (qw + 8), sel = { kind: 'qkv', id: 'qkv:' + nm, which: nm }, on = isActive(sel);
         PG.text(ctx, nm + '_' + i, x, qy + 7, { C, size: 11, bold: true, color: col, mono: true });
         tile(ctx, C, x + 33, qy, qw - 33, 14, Array.from(M.subarray(i * f.d + o, i * f.d + o + dk)), 2);
@@ -677,68 +591,46 @@
       return [`spread out (mean entropy ${F(s.entropy, 2)} nats)`, `spread out (${F(s.entropy, 2)} nats)`];
     }
 
-    /* ---------- next-token bars ---------- */
-    function drawBars(C) {
-      const c = cvBars; if (!c.visible()) return;
-      const { ctx, w, h } = c.fit();
-      hits.bars = [];
-      if (!f || !dist) { empty(ctx, C, w, h, 'Next-token probabilities appear here.'); return; }
-      ctx.fillStyle = C.surface; ctx.fillRect(0, 0, w, h);
-      const last = focus === f.n - 1, actual = !last ? f.ids[focus + 1] : -1;
-      const head = last ? `Next token after “${tokStr(focus)}”` : `After token ${focus} (“${tokStr(focus)}”) the text goes on with “${show(tk.strs[actual])}”`;
-      PG.text(ctx, fitStr(ctx, head, w - 16, 11.5), 8, 10, { C, bold: true, size: 11.5 });
-      const N = 10, top = 21, foot = 32, rh = (h - top - foot) / N, lw = Math.min(96, w * 0.27), bx = lw + 8, bw = w - bx - 66;
-      const list = dist.order.slice(0, N);
-      if (actual >= 0 && !list.includes(actual)) list[N - 1] = actual;
-      // the axis ends at the first of these values that holds the largest bar, so the ticks are round numbers
-      const top1 = Math.max(dist.probsT[list[0]], dist.final[list[0]]), mx = [0.04, 0.1, 0.2, 0.4, 0.6, 0.8, 1].find(v => v >= top1 - 1e-9) || 1;
-      [0, 0.25, 0.5, 0.75, 1].forEach(t => {
-        const x = bx + bw * t; ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, top + N * rh + 2); ctx.stroke();
-        if (bw > 150 || t * 2 % 1 === 0) PG.text(ctx, +(100 * mx * t).toFixed(1) + '%', x, top + N * rh + 9, { C, size: 11, color: C.ink2, align: 'center' });   // every second number where the bars are short
-      });
-      list.forEach((id, r) => {
-        const y = top + r * rh, kept = dist.kept[id], pT = dist.probsT[id], pf = dist.final[id], sel = { kind: 'logit', id: 'logit:' + id, tok: id }, on = isActive(sel);
-        if (on) { ctx.fillStyle = PG.rgba(C.orange, 0.12); ctx.fillRect(0, y, w, rh); }
-        PG.text(ctx, fitStr(ctx, show(tk.strs[id]), lw - 4, 11, true), lw, y + rh / 2, { C, size: 11, mono: true, align: 'right', color: kept ? C.ink : C.ink2, bold: id === actual });
-        const bh = Math.max(4, rh - 4), bar = p => { const bl = Math.max(1.5, bw * p / mx); rr(ctx, bx, y + 2, bl, bh, Math.min(3, bl / 2)); };
-        if (kept) { ctx.fillStyle = C.orange; bar(pf); ctx.fill(); }
-        if (!kept || bw * Math.abs(pf - pT) / mx > 1.5) { ctx.strokeStyle = kept ? C.ink : C.ink2; ctx.lineWidth = 1; ctx.setLineDash([3, 2]); bar(pT); ctx.stroke(); ctx.setLineDash([]); }
-        const txt = kept ? pct(pf) : dist.greedy ? 'not the top' : !dist.keepK[id] ? 'cut: top-k' : 'cut: top-p';
-        PG.text(ctx, txt, bx + bw * Math.max(pf, pT) / mx + 5, y + rh / 2, { C, size: 11, color: kept ? C.ink : C.ink2, mono: kept, halo: true });
-        if (id === actual) PG.text(ctx, '◂ actual', w - 4, y + rh / 2, { C, size: 11, color: C.green, align: 'right', bold: true, halo: true });
-        hits.bars.push({ x: 0, y, w, h: rh, sel });
-      });
-      const cutNow = dist.nKept < cfg.V;
-      PG.text(ctx, fitAlt(ctx, cutNow ? [`solid: after the cuts (${dist.nKept} token${dist.nKept === 1 ? '' : 's'} kept, rescaled) · dashed: before the cuts`, `solid: after the cuts (${dist.nKept} kept) · dashed: before`, `${dist.nKept} kept`] : [`probability at temperature ${F(st.temp, 2)}, no cuts: all ${cfg.V} tokens stay`, 'no cuts'], w - 14, 11), 8, h - 4, { C, size: 11, color: C.ink2, base: 'bottom' });
-    }
-
-    function draw() { const C = (curC = PG.col()); drawFlow(C); drawAtt(C); drawBars(C); }
-    let dsoon = 0; const drawSoon = () => { if (!dsoon) dsoon = requestAnimationFrame(() => { dsoon = 0; draw(); }); };
+    function draw() { const C = (curC = PG.col()); drawFlow(C); drawAtt(C); }
+    let dsoon = 0; const drawSoon = () => { if (!dsoon) dsoon = requestAnimationFrame(() => { dsoon = 0; drawAtt((curC = PG.col())); }); };
 
     /* ---------- pointer and keys ---------- */
-    function flowHit(p) { return hitAt(hits.flow, p); }
-    const offFlow = PG.pointer(cvFlow.el, {
-      click: p => {
-        const t = flowHit(p); if (!t) return;
-        if (st.mx === 'tour') {
-          const k = tourIdx(t.sel);
-          if (k >= 0) { if (t.head) { st.h = t.head[1]; segH.set(String(st.h + 1), true); save(); } stopTour(); st.rev = k; tourShow(); return; }
-        }
-        if (t.head) { st.l = t.head[0]; st.h = t.head[1]; segL.set(String(st.l + 1), true); segH.set(String(st.h + 1), true); save(); }
-        const bl = t.block != null ? t.block : t.sel && t.sel.l >= 0 && t.sel.kind !== 'head' ? t.sel.l : null;
-        if (bl != null && bl !== st.l) { st.l = bl; segL.set(String(st.l + 1), true); save(); }
-        insp.toggle(t.sel); draw();
-      },
-      hover: p => { const t = flowHit(p); cvFlow.el.style.cursor = t ? 'pointer' : 'default'; insp.hover(t ? t.sel : null); drawSoon(); },
-      leave: () => { insp.hover(null); drawSoon(); }
+    // which token's row of the picture is at this height, and which cell of the grid is at this point (window coordinates)
+    function flowAt(e) {
+      const svg = flowEl.querySelector('svg'); if (!svg || !flow || (e.type === 'click' && !e.detail)) return { k: -1 };   // a click from the keyboard has no place
+      const r = svg.getBoundingClientRect(), z = r.width / +svg.getAttribute('width') || 1, x = (e.clientX - r.left) / z, y = (e.clientY - r.top) / z, G = flow.geo, ln = G.lines.find(t => y >= t.y0 && y <= t.y1);
+      if (!ln) return { k: -1 };
+      const rows = flow.geo.rows, q = Math.floor((y - ln.ry) / ln.rh), k = q >= 0 && q < rows.length ? rows[q] : -1, g = G.grid, c = g ? Math.floor((x - g.x0) / g.cs) : -1;
+      return { k, j: g && c >= 0 && c < rows.length ? rows[c] : -1 };
+    }
+    // the part under the pointer as an Inspector selection. The grid gives one cell; a row name gives its token
+    function flowSel(e) {
+      const g = e.target.closest && e.target.closest('[data-id]'), s = g && flow && flow.parts[g.dataset.id]; if (!s) return null;
+      if (s.kind === 'row') return { kind: 'tok', id: 'tok' + (winStart() + s.k), k: winStart() + s.k };
+      if (s.kind === 'open') return { kind: 'block', id: s.id, l: s.l };
+      if (g.dataset.id === 'grid') { const { k, j } = flowAt(e); if (k >= 0 && j >= 0 && j <= k) return { kind: 'cell', id: `cell:${st.l}:${st.h}:${k}:${j}`, l: st.l, h: st.h, i: k, j }; }
+      return s;
+    }
+    const toRow = k => { if (k < 0 || k === focus) return false; focus = k; redist(true); paintStrip(); metrics(); paintTour(); return true; };
+    flowEl.addEventListener('click', e => {
+      const g = e.target.closest('[data-id]') || (document.elementFromPoint(e.clientX, e.clientY) || flowEl).closest('[data-id]'), s = g && flow && flow.parts[g.dataset.id]; if (!s || !f) return;
+      if (st.mx === 'tour' && s.kind !== 'row') {
+        const k = tourIdx(s);
+        if (k >= 0) { if (s.kind === 'head') { st.h = s.h; segH.set(String(st.h + 1), true); save(); } stopTour(); st.rev = k; tourShow(); return; }
+      }
+      if (s.kind === 'row') {   // the first click follows the token, a click on the selected one opens its card
+        if (s.k !== focus) { setFocus(s.k); if (st.mx === 'tour' && st.rev >= 0) tourShow(); } else insp.toggle({ kind: 'tok', id: 'tok' + (winStart() + s.k), k: winStart() + s.k });
+        return;
+      }
+      if (s.kind === 'open') { st.l = s.l; segL.set(String(st.l + 1), true); save(); if (insp.pinned) insp.pin(null); draw(); insp.refresh(); return; }
+      if (s.kind === 'head' && g.dataset.id !== 'grid') { st.h = s.h; segH.set(String(st.h + 1), true); save(); insp.pin(s, true); return; }
+      const sel = g.dataset.id === 'grid' ? flowSel({ target: g, clientX: e.clientX, clientY: e.clientY, detail: e.detail, type: 'click' }) : s,   // a tall bar is one step for all rows, so it keeps the selected token
+        moved = /^(emb|qkv|res|mlp|cell)$/.test(sel.kind) && toRow(sel.kind === 'cell' ? sel.i : flowAt(e).k);
+      if (moved) insp.pin(sel, true); else insp.toggle(sel);   // onPin redraws
     });
-    [cvFlow, cvAtt, cvBars].forEach(c => PG.keys(c.el));
-    cvFlow.el.addEventListener('keydown', e => {
-      if (!f) return;
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); setFocus(focus + (e.key === 'ArrowRight' ? 1 : -1)); }
-      else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); st.l = (st.l + (e.key === 'ArrowDown' ? 1 : -1) + cfg.L) % cfg.L; segL.set(String(st.l + 1), true); save(); draw(); insp.refresh(); }
-      else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); insp.toggle({ kind: 'block', id: 'block' + st.l, l: st.l }); draw(); }
-    });
+    flowEl.addEventListener('pointermove', e => { if (e.pointerType !== 'touch') insp.hover(flowSel(e)); });
+    flowEl.addEventListener('pointerleave', () => insp.hover(null));
+    PG.keys(cvAtt.el);
     function attHit(p) {
       const t = hitAt(hits.att, p); if (!t) return null;
       if (t.grid) { const g = t.grid, j = Math.floor((p.x - g.x0) / g.cs), q = Math.floor((p.y - g.y0) / g.cs); if (j < 0 || q < 0 || j >= g.n || q >= g.n) return null; return { kind: 'cell', id: `cell:${st.l}:${st.h}:${q}:${j}`, l: st.l, h: st.h, i: q, j }; }
@@ -759,20 +651,6 @@
       focus = i; redist(true); paintStrip();
       insp.pin({ kind: 'cell', id: `cell:${st.l}:${st.h}:${i}:${j}`, l: st.l, h: st.h, i, j }); draw(); metrics();
     });
-    // keyboard: the arrow keys walk the ten bars (each one pinned in the Inspector), Enter pins the first or the current one
-    cvBars.el.addEventListener('keydown', e => {
-      const B = hits.bars || [], d = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[e.key];
-      if (!B.length || (!d && e.key !== 'Enter' && e.key !== ' ')) return;
-      e.preventDefault();
-      const k = B.findIndex(t => insp.pinned && t.sel.id === insp.pinned.id);
-      insp.pin(B[!d ? Math.max(0, k) : k < 0 ? (d > 0 ? 0 : B.length - 1) : (k + d + B.length) % B.length].sel); drawBars(PG.col());
-    });
-    const offBars = PG.pointer(cvBars.el, {
-      click: p => { const t = hitAt(hits.bars, p); if (t) { insp.toggle(t.sel); drawBars(PG.col()); } },
-      hover: p => { const t = hitAt(hits.bars, p); cvBars.el.style.cursor = t ? 'pointer' : 'default'; insp.hover(t ? t.sel : null); drawSoon(); },
-      leave: () => { insp.hover(null); drawSoon(); }
-    });
-
     /* ---------- Tour: the selected token through the model, one stage at a time ---------- */
     // the stages are the selections the model picture already uses, so pinning one lights it there; 'tok' follows the focus
     const TOUR = [{ kind: 'tok', id: 'tok', cur: true }, { kind: 'emb', id: 'emb:sum', part: 'sum' }];
@@ -780,7 +658,7 @@
     TOUR.push({ kind: 'ln', id: 'ln:lnf', site: 'lnf', l: -1 }, { kind: 'logit', id: 'logit:top', top: true }, { kind: 'concept', id: 'sampling' });
     function tourIdx(sel) {
       if (!sel) return -1;
-      const id = sel.kind === 'emb' ? 'emb:sum' : sel.kind === 'head' ? 'attn:' + sel.l : sel.kind === 'block' ? `ln:ln1:${sel.l}` : sel.kind === 'logit' ? 'logit:top' : sel.id;
+      const id = sel.kind === 'emb' ? 'emb:sum' : sel.kind === 'head' || sel.kind === 'cat' ? 'attn:' + sel.l : sel.kind === 'qkv' || sel.kind === 'mix' ? 'attn:' + st.l : sel.kind === 'row' ? 'tok' : sel.kind === 'block' || sel.kind === 'open' ? `ln:ln1:${sel.l}` : sel.kind === 'logit' ? 'logit:top' : sel.id;
       return TOUR.findIndex(t => t.id === id);
     }
     function stageName(s) {
@@ -994,12 +872,10 @@
     /* ---------- modes ---------- */
     function syncRail() {
       const g = st.mx === 'guess';
-      runner.el.hidden = bGreedy.el.hidden = genNote.hidden = g; guessNote.hidden = !g;   // these would add the answer as a chip
-      gV.hidden = st.mx === 'lens' || g;
-      segView.el.hidden = st.mx === 'block';
+      runner.el.hidden = g; guessNote.hidden = !g;   // these would add the answer as a chip
     }
     function layoutMode() {
-      grow.stick(!PANEL.has(st.mx));
+      L.lab.classList.toggle('gp-side', PANEL.has(st.mx));
       L.stage.classList.toggle('gp-tourm', st.mx === 'tour'); L.stage.classList.toggle('gp-panm', PANEL.has(st.mx));
       syncRail();
     }
@@ -1102,7 +978,7 @@
     function qkvCard(s) {
       if (!f) return noModel();
       const C = PG.col(), i = focus, l = st.l, hh = st.h, dk = f.dk, o = hh * dk, d = f.d, M = f.layers[l][s.which.toUpperCase()];
-      const v = Array.from(M.subarray(i * d + o, i * d + o + dk)), col = s.which === 'q' ? headCol(C, hh) : s.which === 'k' ? C.slate : C.teal;
+      const v = Array.from(M.subarray(i * d + o, i * d + o + dk)), col = s.which === 'q' ? C.blue : s.which === 'k' ? C.orange : C.green;
       const role = { q: 'what this token is looking for', k: 'what this token offers to the tokens after it', v: 'what this token hands over when it is attended to' }[s.which];
       const n = f.n, S = f.layers[l].S[hh];
       let extra = [];
@@ -1160,7 +1036,7 @@
           for (let q = 0; q < n; q++) for (let j = 0; j < n; j++) { ctx.fillStyle = j > q ? C.sunk : PG.mix(C.surface, col, Math.pow(a[q * n + j], 0.6)); ctx.fillRect(ox + j * cs, oy + q * cs, cs + 0.3, cs + 0.3); }
           ctx.strokeStyle = C.line; ctx.strokeRect(ox, oy, cs * n, cs * n);
         },
-        foot: 'Click a head thumbnail in the model picture (or use Block and Head in the rail) to show it large on the right.'
+        foot: 'Pick a head beside the word “head” in the picture, or with Head below it.'
       };
     }
 
@@ -1261,7 +1137,7 @@
       const a = Array.from(Lr.attOut.subarray(i * d, (i + 1) * d)), b = Array.from(Lr.mlpOut.subarray(i * d, (i + 1) * d));
       return {
         kicker: `Transformer block ${s.l + 1}`, color: C.blue, title: 'One block: attention, then the MLP, each added to the stream',
-        body: `<p>All ${cfg.L} blocks have the same shape and different weights. Pre-layer-norm (as in GPT-2): each sublayer reads a normalized copy of the stream. Block ${s.l + 1} is now the one shown large on the right.</p>`,
+        body: `<p>All ${cfg.L} blocks have the same shape and different weights. Pre-layer-norm (as in GPT-2): each sublayer reads a normalized copy of the stream. Block ${s.l + 1} is now the one shown open in the picture.</p>`,
         tex: [R`\mathbf x'=\mathbf x+\mathrm{MultiHead}\big(\mathrm{LN}_1(\mathbf x)\big),\qquad \mathbf x''=\mathbf x'+\mathrm{MLP}\big(\mathrm{LN}_2(\mathbf x')\big)`],
         rows: [['‖x‖ in', F(vnorm(Array.from(Lr.xin.subarray(i * d, (i + 1) * d))), 3)], ['‖attention added‖', F(vnorm(a), 3)], ['‖MLP added‖', F(vnorm(b), 3)], ['‖x‖ out', F(vnorm(Array.from(Lr.xout.subarray(i * d, (i + 1) * d))), 3)], ['weights in this block', (4 * d * d + 4 * d + 2 * d * cfg.F + cfg.F + d + 4 * d).toLocaleString()]],
         mini: barRows([['+ attention', a, C.purple, 'x'], ['+ MLP', b, C.teal, 'x']])
@@ -1274,12 +1150,12 @@
       if (id === 'pipeline') return {
         kicker: 'Inside a GPT', color: C.blue, title: 'From your text to the next token, in seven steps',
         body: `<p>A GPT (generative pre-trained transformer) only ever answers one question: given these tokens, how likely is each possible next token? Follow your prompt through this one:</p>`,
-        steps: ['<b>Tokens.</b> Byte-pair encoding (BPE) splits the text into pieces from a vocabulary of ' + cfg.V + ' (the chips at the top).',
+        steps: ['<b>Tokens.</b> Byte-pair encoding (BPE) splits the text into pieces from a vocabulary of ' + cfg.V + ' (the chips above the picture).',
           '<b>Embeddings.</b> Each token becomes a vector of ' + cfg.d + ' numbers: its token embedding plus a position embedding.',
           `<b>${cfg.L} blocks.</b> In each: layer norm (LN), causal multi-head attention (tokens look back at earlier tokens), add; LN, multilayer perceptron (MLP), add.`,
-          '<b>Residual stream.</b> The grey band: every sublayer adds to it, nothing is overwritten.',
+          '<b>Residual stream.</b> The line of a token runs through the whole picture. A copy goes over each step (the gray arch) and is added back at the ⊕: nothing is overwritten.',
           '<b>Final LN and logits.</b> The last vector is compared with every token embedding: ' + cfg.V + ' scores.',
-          '<b>Softmax.</b> Scores become probabilities; temperature, top-k and top-p reshape them (the bars).',
+          '<b>Softmax.</b> Scores become probabilities; temperature, top-k and top-p reshape them (the list on the right).',
           '<b>Sample.</b> One token is drawn, appended, and the whole pass runs again.'],
         rows: cfgRows,
         foot: `<span class="gp-warn">This is a tiny model (${m.nParams.toLocaleString()} parameters; GPT-2 small has about 124 million) trained only on the prose of these course notes for 16 minutes on a laptop. It imitates their style and vocabulary; its sentences are often wrong and are never facts.</span> Every number in this lab is computed in your browser from the published weights.`
@@ -1294,7 +1170,7 @@
         kicker: 'Causal self-attention', color: C.purple, title: 'Each token looks back and takes a weighted average',
         body: `<p>Every token makes a query, a key and a value (three learned projections, split into ${cfg.H} heads of ${cfg.dk} numbers). A token's query is compared with the keys of itself and all earlier tokens; a softmax turns the scores into weights that add to 1; the output is the weighted average of their values. The causal mask hides later tokens, so the model can be trained on every position of a text at once without seeing the answer.</p>`,
         tex: [R`\mathrm{Attention}(Q,K,V)=\mathrm{softmax}\!\Big(\frac{QK^{\top}}{\sqrt{d_k}}+M\Big)V,\qquad M_{ij}=\begin{cases}0&j\le i\\-\infty&j>i\end{cases}`],
-        foot: 'Click a cell of the heat map, or a q, k or v strip above it.'
+        foot: 'Click a cell of the grid, or a V, K or Q box in the row of a token.'
       };
       if (id === 'mlp') return {
         kicker: 'Multilayer perceptron (MLP)', color: C.teal, title: 'A two-layer network applied to each token on its own',
@@ -1304,7 +1180,7 @@
       };
       if (id === 'residual') return {
         kicker: 'The residual stream', color: C.slate, title: 'One vector per token, added to by every sublayer',
-        body: '<p>The grey band down the left of the model picture is the residual stream. Attention and the MLP read a layer-normalized copy and add their output back; layer norms keep each sublayer\'s input in range while the stream itself grows. Click a ⊕ to see how much each step added for the selected token.</p>',
+        body: '<p>In the picture, the line of a token is its residual stream. Before attention and before the MLP a copy leaves the line, goes over the step (the gray arch) and is added back at the ⊕. Attention and the MLP read a layer-normalized copy and add their output back; layer norms keep each sublayer\'s input in range while the stream itself grows. Click a ⊕ to see how much each step added for the selected token.</p>',
         tex: [R`\mathbf x^{(\ell)}=\mathbf x^{(\ell-1)}+\mathrm{Attn}_\ell+\mathrm{MLP}_\ell`]
       };
       return {
@@ -1325,6 +1201,21 @@
         rows: e.heads.map(t => [`head ${t.h + 1}: looks most at token ${t.top} (“${esc(tokStr(t.top))}”)`, `${pct(t.w)} · ‖o‖ ${F(t.out, 3)}`]).concat([['‖concatenation‖', F(e.cat, 3)]]),
         mini: barRows([['c = [o¹;…;o⁴]', o, C.purple]]),
         foot: `The bars are the ${f.d} numbers, head 1 first (${f.dk} each).`
+      };
+    }
+    // The weighted sum of the values: what one head hands to one token
+    function mixCard() {
+      if (!f) return noModel();
+      const C = PG.col(), i = focus, l = st.l, h = st.h, dk = f.dk, at = i * f.d + h * dk, L0 = f.layers[l], a = L0.att[h];
+      const o = Array.from(L0.heads.subarray(at, at + dk)), order = Array.from({ length: i + 1 }, (_, j) => j).sort((p, q) => a[i * f.n + q] - a[i * f.n + p]).slice(0, 5);
+      const val = j => Array.from(L0.V.subarray(j * f.d + h * dk, j * f.d + (h + 1) * dk)), w = j => a[i * f.n + j], rest = 1 - order.reduce((t, j) => t + w(j), 0);
+      return {
+        kicker: `Weighted sum of the values · block ${l + 1} · head ${h + 1} · ${tq(i)}`, color: C.green, title: 'Take a share of each value and add them up',
+        body: `<p>Attention gave every token a share. This head multiplies the value vector of each token by its share and adds the results: a token with a large share hands over a lot, a token with a share near 0 almost nothing. The sum has ${dk} numbers, and token ${i} takes it along.</p>`,
+        tex: [R`\mathbf o_{${i}}=\sum_{j=0}^{${i}}\alpha_{${i},j}\,\mathbf v_j`, R`\mathbf o_{${i}}=` + order.slice(0, 2).map(j => R`${n3(w(j))}\,\mathbf v_{${j}}`).join('+') + (i > 1 ? '+\\dots' : '')],
+        rows: order.map(j => [`${tq(j)}`, `${pct(w(j))} · ‖v‖ ${F(vnorm(val(j)), 3)}`]).concat(i > 4 ? [['all other tokens together', pct(Math.max(0, rest))]] : [], [['length of the sum ‖o‖', F(vnorm(o), 3)]]),
+        mini: barRows(order.slice(0, 2).map(j => [`v of token ${j}`, val(j), C.green]).concat([['the sum o', o, C.purple]])),
+        foot: `The bars are ${dk} numbers each: the two values with the largest shares, and the sum. All ${cfg.H} heads do this at the same time; “join the ${cfg.H} heads” puts their sums together.`
       };
     }
     // Why this token: one row of the logit lens
@@ -1388,11 +1279,13 @@
       if (!f) return noModel();
       if (hidden()) return guessIdle();   // nothing that could show the answer before the guess
       if (s.kind === 'cat') return catCard(s);
+      if (s.kind === 'mix') return mixCard();
       if (s.kind === 'lens') return lensCard(s);
       if (s.kind === 'attr') return attrCard(s);
       return null;
     }
     const insp = PG.inspector(L.insp, {
+      peek: 'all',   // the Inspector is below the picture on every screen: a pick comes up as a card at the foot of the window
       same: (a, b) => a && b && a.kind === b.kind && a.id === b.id,
       idle: () => {
         if (f && st.mx === 'guess') return hidden() ? guessIdle() : logitCard({ top: true });
@@ -1427,24 +1320,25 @@
     buildScen();
     layoutMode();
     setPrompt();
-    const offR = PG.onResize(L.stage, () => { fitStrip(); draw(); }), offT = PG.onTheme(() => { draw(); renderPanel(); insp.refresh(); });
+    const offR = PG.onResize(L.stage, () => { fitStrip(); draw(); }), offR2 = PG.onResize(cvAtt.wrap, () => drawAtt((curC = PG.col()))), offT = PG.onTheme(() => { draw(); renderPanel(); insp.refresh(); });
     api.about(`<h2>How to use this lab</h2>
 <ul><li><b>Pick a scenario</b> in the bar above the lab. Each one is about one idea, and its two to four versions differ in one point. The number under a version is its result, and the Inspector compares all versions. Change a setting that belongs to the scenario, or type your own prompt, and you are back in <i>Free play</i>.</li>
-<li><b>Type a prompt</b> or pick one. The text is split into byte-pair encoding (BPE) tokens, the chips at the top, and a small GPT (generative pre-trained transformer) runs on them in your browser: ${cfg.L} transformer blocks, ${cfg.H} attention heads each, ${m.nParams.toLocaleString()} parameters.</li>
-<li><b>Follow one token.</b> Click a chip. The model picture on the left shows that token's vector at every step, as heat tiles (orange positive, blue negative): the token and position embeddings, then in each block a layer norm (LN), the attention with a thumbnail of every head, the add to the residual stream (⊕), a second LN, the multilayer perceptron (MLP), another add, and at the bottom the final LN and the logits. The grey band is the residual stream; its width is the length of the vector.</li>
-<li><b>Look at attention.</b> Click a head thumbnail (or use Block and Head) to show it on the right: each row of the heat map is one token's attention over the tokens before it. "Text and arcs" tints the prompt by how much the selected token looks at each earlier token.</li>
-<li><b>Generate.</b> The bars are the next-token probabilities. Move temperature, top-k and top-p and watch tokens get cut and the rest rescaled. Sample one adds one token drawn from the bars, Greedy adds the most likely one, Generate writes ${GEN_N} tokens in a row, Reset goes back to your prompt.</li>
+<li><b>Type a prompt</b> or pick one. The text is split into byte-pair encoding (BPE) tokens, the chips above the picture, and a small GPT (generative pre-trained transformer) runs on them in your browser: ${cfg.L} transformer blocks, ${cfg.H} attention heads each, ${m.nParams.toLocaleString()} parameters.</li>
+<li><b>Read the picture from left to right.</b> Every row is one token, from the text to the next token. A tall bar is one step that does the same to every row. <b>1</b>: the numbers for the meaning of a token and for its place add up to one vector (the strips show 6 of its ${cfg.d} numbers). <b>2</b>: attention. Each token makes a query (Q), a key (K) and a value (V). The keys go up to the columns of the grid, each query runs into its own row, and the values go under the grid to the weighted sum. <b>3</b>: the multilayer perceptron (MLP) works on each row alone. The gray arches carry a copy over each step to the ⊕, where it is added back. Then the other blocks repeat the same steps. <b>4</b>: the vector of the selected token gives a score to all ${cfg.V} tokens, and softmax turns the scores into chances.</li>
+<li><b>Follow one token.</b> Click its name on the left, or its chip: its row lights up through the whole model, and the list on the right shows what the model expects after it. “actual” marks the token that really comes next. A long text shows its last tokens around the selected one; the others are counted together as “earlier”.</li>
+<li><b>Look at attention.</b> The row of the selected token shows in percent how much it looks at itself and at each earlier token. Gray cells are later tokens, which stay hidden. Click a number beside “head” for another head, and a slim card to open another block. Below the picture the same grid is drawn for all tokens; “Text and arcs” tints the prompt instead.</li>
+<li><b>Generate.</b> The list on the right holds the likeliest next tokens. Move the temperature and choose how to cut: Top-k, Top-p, both or no cut. A solid bar is the chance after the cuts, a dashed frame the chance before them. Sample one adds one token drawn by these chances, Greedy adds the most likely one, Generate writes ${GEN_N} tokens in a row, Reset goes back to your prompt.</li>
 <li><b>See where the model is surprised.</b> Set <i>Under each token</i> to <i>Its chance</i>. Each chip then shows how likely the model found this token before it read it: green from 20%, yellow from 2%, red below. The perplexity of the whole text stands next to it.</li>
-<li><b>Inspect.</b> Hover anything to preview it in the Inspector; click to pin it. Every card shows the formula with this forward pass's numbers: a token's merges, an embedding, a layer norm's mean and variance, a query, key or value, an attention weight \\(\\alpha_{ij}\\) from \\(\\mathbf q_i\\cdot\\mathbf k_j/\\sqrt{d_k}\\), a head, the MLP's GELU units, the residual stream, a logit and its probability.</li></ul>
+<li><b>Inspect.</b> Click any part of the picture: its card comes up at the foot of the window, and stands in the Inspector below the picture. Every card shows the formula with this forward pass's numbers: a token's merges, an embedding, a layer norm's mean and variance, a query, key or value, an attention weight \\(\\alpha_{ij}\\) from \\(\\mathbf q_i\\cdot\\mathbf k_j/\\sqrt{d_k}\\), a head, the MLP's GELU units, the residual stream, a logit and its probability.</li></ul>
 <h2>Things to try</h2>
 <ul><li><b>Three words in capitals.</b> Open the scenario “Words into tokens”, then type words of your own: a name, a long word, a word in another language. Which one costs the most tokens per letter?</li>
 <li><b>Hunt for surprises.</b> Open “Known and unknown” and write two sentences: one that the model finds easy and one that it finds hard. Can you get below perplexity 10?</li>
 <li><b>Temperature 0 against 1.5.</b> Press Greedy a dozen times, then Reset, set the temperature to 1.5 and press Generate. Greedy text tends to loop; high temperature drifts into made-up words. Where in between does the text read best?</li>
 <li><b>Top-p 0.5.</b> Set top-p to 0.5 and watch the bars: often only two or three tokens survive. Which prompts leave the model sure (one token kept) and which leave it unsure?</li>
-<li><b>Find the previous-token head.</b> Look at the head thumbnails of block 1 and click the one with a bright line just below the diagonal. Its card gives the share of attention each token gives to the token before it.</li>
+<li><b>Find the previous-token head.</b> In block 1, click through the four heads and find the one with a bright line just below the diagonal. Its card gives the share of attention each token gives to the token before it.</li>
 <li><b>A word the notes never use.</b> Type "My grandmother bakes" and click each chip: rare words fall apart into many small tokens. Then generate: the model drifts back to course vocabulary, because that is all it has read.</li>
-<li><b>What was predicted where.</b> Click a token in the middle of a preset. The bars switch to what the model predicted at that point, and "actual" marks the token that really comes next. How often is the real token in the top three?</li>
-<li><b>Watch the stream grow.</b> Click the ⊕ circles from top to bottom: which sublayers add the most to the stream for the last token?</li>
+<li><b>What was predicted where.</b> Click a token in the middle of a preset. The list switches to what the model predicted at that point, and “actual” marks the token that really comes next. How often is the real token in the top three?</li>
+<li><b>Watch the stream grow.</b> Click the two ⊕ of each block, from block 1 to block 4: which steps add the most to the vector of the last token?</li>
 <li><b>When does the model make up its mind?</b> In <i>Why this token</i>, read the logit lens from top to bottom: after which sublayer does the final answer reach rank 1? Then look at the shares: is it one sublayer that decides, or many small pushes?</li>
 <li><b>Beat the model.</b> Play ten rounds of <i>Guess first</i> on a preset, then ten on a sentence of your own. Which is easier to predict, and why?</li></ul>
 <h2>Modes</h2>
@@ -1457,7 +1351,8 @@
 <p>This model is only pretrained: it continues your text, while chatbots are trained further to follow instructions and answer questions. It read ${parseInt(info.corpus, 10)} sections of these notes, and later sections are unknown to it. The held-out loss comes from the last 5% of each section, so it tests new sentences on topics the model had already read about, not other kinds of text.</p>
 <p>The tokenizer starts from ${tk.nBase} keyboard characters, so an emoji or a Greek letter becomes the unknown token. Tokenizers that start from bytes, as in GPT-2, can write any character. For every new token the lab runs the whole window again, while real systems keep the earlier keys and values and compute only the new ones.</p>
 <h2>References</h2>
-<ul><li>A. Radford et al., <a href="https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf" target="_blank" rel="noopener">Language models are unsupervised multitask learners</a>, OpenAI, 2019. GPT-2, the design this model follows.</li>
+<ul><li>A. Cho et al., <a href="https://arxiv.org/abs/2408.04619" target="_blank" rel="noopener">Transformer Explainer: Learning LLM Transformers with Interactive Visual Explanation and Experimentation</a>, Proceedings of the 2026 CHI Conference on Human Factors in Computing Systems, 2026. The idea of one picture from the text to the next token comes from this <a href="https://poloclub.github.io/transformer-explainer/" target="_blank" rel="noopener">tool</a>; our drawing and our model are different.</li>
+<li>A. Radford et al., <a href="https://cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf" target="_blank" rel="noopener">Language models are unsupervised multitask learners</a>, OpenAI, 2019. GPT-2, the design this model follows.</li>
 <li>A. Vaswani et al., <a href="https://arxiv.org/abs/1706.03762" target="_blank" rel="noopener">Attention is all you need</a>, Advances in Neural Information Processing Systems, 2017.</li>
 <li>R. Sennrich, B. Haddow and A. Birch, <a href="https://arxiv.org/abs/1508.07909" target="_blank" rel="noopener">Neural machine translation of rare words with subword units</a>, ACL, 2016. Byte-pair encoding for words.</li>
 <li>O. Press and L. Wolf, <a href="https://arxiv.org/abs/1608.05859" target="_blank" rel="noopener">Using the output embedding to improve language models</a>, EACL, 2017. One table for the input and the output.</li>
@@ -1466,6 +1361,6 @@
 <li>nostalgebraist, <a href="https://www.lesswrong.com/posts/AcKRB8wDpdaN6v6ru/interpreting-gpt-the-logit-lens" target="_blank" rel="noopener">Interpreting GPT: the logit lens</a>, 2020.</li>
 <li>N. Elhage et al., <a href="https://transformer-circuits.pub/2021/framework/index.html" target="_blank" rel="noopener">A mathematical framework for transformer circuits</a>, Anthropic, 2021. Splitting a logit into shares.</li></ul>`);
 
-    return { setMode, destroy() { stopCompare(); scBar.remove(); runner.destroy(); stopTour(); offR(); offT(); offFlow(); offAtt(); offBars(); insp.destroy(); cancelAnimationFrame(dsoon); clearTimeout(refT); clearTimeout(prT); } };
+    return { setMode, destroy() { stopCompare(); scBar.remove(); runner.destroy(); stopTour(); offR(); offR2(); offT(); offAtt(); insp.destroy(); cancelAnimationFrame(dsoon); clearTimeout(refT); clearTimeout(prT); } };
   }
 })();

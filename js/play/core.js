@@ -500,8 +500,9 @@
   //   when its place scrolls into view, when the pin is cleared, or with its × (the pick stays pinned).
   //   Only a pick made by the reader opens it, never a pin set by a scenario, a replay or a button beside the picture.
   const NARROW = '(max-width: 1180px)';
-  function peekCard(el) {
-    const lab = el.parentNode, stage = lab && lab.querySelector('.pg-stage'), mq = matchMedia(NARROW);
+  //   A lab whose Inspector is below the picture on every screen asks for the card on wide windows too: PG.inspector(el, { peek: 'all' }).
+  function peekCard(el, all) {
+    const lab = el.parentNode, stage = lab && lab.querySelector('.pg-stage'), mq = matchMedia(all ? 'all' : NARROW);
     if (!stage) return { offer() {}, close() {}, destroy() {} };
     const x = document.createElement('button');
     x.type = 'button'; x.className = 'pg-ix'; x.setAttribute('aria-label', 'Close this card'); x.title = 'Close';
@@ -548,7 +549,7 @@
   PG.inspector = (el, o) => {
     el.classList.add('pg-insp');
     el.innerHTML = '<div class="pg-ih"><span class="pg-ik">Inspector</span><span class="pg-ipin" hidden>Pinned · <button type="button" class="pg-iclr">clear</button></span></div><div class="pg-ib" aria-live="polite"></div>';
-    const body = el.querySelector('.pg-ib'), pinTag = el.querySelector('.pg-ipin'), peek = peekCard(el);
+    const body = el.querySelector('.pg-ib'), pinTag = el.querySelector('.pg-ipin'), peek = peekCard(el, o.peek === 'all');
     let pinned = null, hovered = null, shown = '', tsq = Promise.resolve(), hoverT = 0;
     const same = o.same || ((a, b) => a && b && a.kind === b.kind && a.id === b.id);
     // fit the formulas when MathJax has drawn them (whoever asked for it) and when the width of the card changes

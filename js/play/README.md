@@ -48,7 +48,7 @@ visible Run button. Not for a part with nothing to wait for: a threshold to drag
   (segmented buttons), `check`, `buttons`, `metrics` (stat tiles), `legend`, `note`. `PG.runner(parent, {step, reset,
   draw, toEnd, speeds, visible})` gives Play/Pause, Step, Reset and speed; it stops when hidden and, under reduced motion,
   Play jumps to the end (`toEnd`).
-- `PG.inspector(L.insp, { explain(sel), idle(), same(a, b), onPin })`. A selection is any object `{ kind, id, … }`
+- `PG.inspector(L.insp, { explain(sel), idle(), same(a, b), onPin })`. A lab whose Inspector is below the picture on every screen adds `peek: 'all'`: a pick then also comes up as a card at the foot of a wide window (Inside a GPT). A selection is any object `{ kind, id, … }`
   naming a thing in the picture. Call `insp.hover(sel)` on hover, `insp.toggle(sel)` on click, `insp.refresh()`
   after **every** state change (step, refit, slider). The Inspector re-explains the pinned thing from the current
   state, so the math always matches the picture. `explain` returns a card:
