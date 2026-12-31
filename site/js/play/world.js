@@ -20,7 +20,6 @@
     conv: { t: 'Convolutional network', s: 'Small filters slide over the picture', g: 'Other worlds', f: ['world-conv-algo', 'world-conv'] },
     words: { t: 'Transformer', s: 'Words look at each other to guess the next one', g: 'Other worlds', f: ['gpt-weights', 'gpt-algo', 'world-words'] },
     tour: { t: 'Class tour', s: 'Save your own stops and notes, then present them', g: 'For class', f: ['world-tour'], tool: true },
-    vr: { t: 'Enter with a headset', s: 'Stand inside the network', g: 'For class', f: ['world-vr'], tool: true, xr: true }
   };
   const loads = {}, addScript = f => loads[f] || (loads[f] = new Promise(res => { const s = document.createElement('script'); s.src = `js/play/${f}.js?v=${window.SITE_VERSION || ''}`; s.onload = () => res(true); s.onerror = () => { delete loads[f]; s.remove(); res(false); }; document.head.appendChild(s); }));
   const IC = {
@@ -796,6 +795,14 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
 <li><b>Missions.</b> Five things to find in the network, solved by clicking.</li>
 <li><b>Controls on the left.</b> Train the network, choose another picture, draw your own digit, add noise, show signals or weights, and build a network of another size.</li>
 <li><b>The card on the right.</b> The numbers and the formula of the place where you are. Click a line in its lists to ride along that connection.</li></ul>
+<p>More worlds and experiments wait under <b>More</b> in the top bar.</p>
+<ul><li><b>Fool the network.</b> Choose the digit it should read, then press Find it, or click pixels yourself. Pixels that stick out of the wall were changed. The glow shows only what is different from before. Fly to the most changed neuron, and try the same ink at random.</li>
+<li><b>Watch it grow.</b> The training of your own network as a time line. Drag it, or press Play. “Watch one neuron learn” takes you inside a neuron while its weights take shape. Your network is not changed.</li>
+<li><b>Two worlds.</b> Two networks above each other read the same digit. Choose what they differ in and watch both learn. “One where they disagree” finds a digit they read differently.</li>
+<li><b>Convolutional network.</b> Press Train, then watch six small filters slide over the picture. Pause and step to see the nine products behind each tile, or drag the window yourself. Move the digit by one pixel and compare with the dense network.</li>
+<li><b>Transformer.</b> A small, real GPT (generative pre-trained transformer) as a city of light. Every street is one piece of the text, and the light shows which earlier pieces it looks at. Press “Write the next word” and watch it grow. Click a street for its numbers.</li>
+<li><b>Class tour.</b> Go to any place, press “Save this stop”, write a title and a note. “Present” shows the stops one after the other: a clicker, the arrow keys or the space bar move on, Esc ends. Export the tour as a file or copy a link to share it.</li></ul>
+<p><b>Sound.</b> Turn it on with the loudspeaker. Each layer hums as loudly as it is active. Next to a neuron or inside it the layers step back and you hear the neuron’s own tone: the more it sends, the louder. A silent neuron has no tone. When the network is unsure of its answer, the sound wavers.</p>
 <p>Blue whole lines push up, orange broken lines push down. In “How it learns”, green lines should grow and rose ones should shrink. For a bright classroom, switch to daylight with the sun button.</p>
 <h2>Things to try</h2>
 <ul><li>Before you train: go inside a neuron of layer 1 and look back at the wall. Train, and look again. What has changed?</li>
@@ -803,16 +810,32 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
 <li>Add noise in small steps. At which point does the answer change?</li>
 <li>Silence a neuron in the card. How much does “Right on new digits” change?</li>
 <li>Build the network with only 4 · 4 hidden neurons. Can it still learn all ten digits?</li>
-<li>Choose the learning rate “Far too fast” and train. Then look at how many neurons are silent.</li></ul>
+<li>Choose the learning rate “Far too fast” and train. Then look at how many neurons are silent.</li>
+<li>In “Fool the network”: which digit is the easiest to turn into another one, and how many pixels does it take?</li>
+<li>In “Two worlds”, choose two different random starts. Click the same place in both. Do the two neurons do the same job?</li></ul>
 <h2>What is simplified</h2>
 <p>The round neurons, their skin, the tunnel and the places in space are our drawing. A real network has no shape and no distances: only the numbers, the colors and the brightness mean something. Neurons of a layer stand in no special order.</p>
 <p>Only the strongest connections are drawn, 12% at the start, because all of them together would be one bright cloud. The brightness of a neuron is measured against the brightest one of its layer, so compare neurons inside a layer, not between layers. The bead inside a neuron moves step by step. The computer adds everything at once.</p>
 <p>The network is small and learns from 1,000 pictures. With other start values the accuracy on the 200 new digits changes by a few percent. The dataset gives its pictures an 8 × 8 grid, and your drawing is reduced in the same way, but a mouse draws differently from a pen, so your own digits are harder.</p>
-<p>Forward pass, slopes and training steps are compared with NumPy.</p>
+<p><b>Fool the network</b> searches one pixel at a time and tests the most promising ones. A smaller change may exist, also where it finds none. It knows all weights of the network. A real attacker often does not. With only 64 pixels you can see the change. In a large photo it can be too small to notice.</p>
+<p><b>Watch it grow</b> keeps about 55 moments of the training and blends between them while you drag. <b>Two worlds</b> compares single runs: other random starts give other numbers. Compare its numbers, not the brightness, which is scaled for each network.</p>
+<p>The <b>convolutional network</b> is tiny: two layers of filters and 1,210 numbers. Neither network was trained on moved digits. The <b>transformer</b> has 899,840 weights and was trained only on the notes of this course, so its text often means little. The world shows it at most 16 pieces of text and leaves out attention below 2%. Normalization and the feed-forward step of each block are not drawn on their own.</p>
+<p>A <b>class tour</b> is kept in this browser until you export or share it. A weight that you changed by hand is not part of it.</p>
+<p>Forward passes, slopes and training steps of the digit networks are compared with NumPy.</p>
 <h2>References</h2>
 <ul><li>D. E. Rumelhart, G. E. Hinton and R. J. Williams, ${link('https://doi.org/10.1038/323533a0', 'Learning representations by back-propagating errors')}, Nature, 1986.</li>
 <li>V. Nair and G. E. Hinton, ${link('https://www.cs.toronto.edu/~hinton/absps/reluICML.pdf', 'Rectified linear units improve restricted Boltzmann machines')}, International Conference on Machine Learning, 2010.</li>
 <li>D. P. Kingma and J. Ba, ${link('https://arxiv.org/abs/1412.6980', 'Adam: a method for stochastic optimization')}, International Conference on Learning Representations, 2015. The optimizer of this lab.</li>
 <li>I. Goodfellow, Y. Bengio and A. Courville, ${link('https://www.deeplearningbook.org/', 'Deep Learning')}, MIT Press, 2016. Chapter 6.</li>
+<li>X. Glorot, A. Bordes and Y. Bengio, ${link('https://proceedings.mlr.press/v15/glorot11a.html', 'Deep sparse rectifier neural networks')}, International Conference on Artificial Intelligence and Statistics, 2011.</li>
+<li>C. Szegedy et al., ${link('https://arxiv.org/abs/1312.6199', 'Intriguing properties of neural networks')}, 2013. The first examples of small changes that fool a network.</li>
+<li>I. Goodfellow, J. Shlens and C. Szegedy, ${link('https://arxiv.org/abs/1412.6572', 'Explaining and harnessing adversarial examples')}, 2014.</li>
+<li>N. Papernot et al., ${link('https://arxiv.org/abs/1511.07528', 'The limitations of deep learning in adversarial settings')}, 2016. Few pixels, chosen by their slopes, as here.</li>
+<li>J. Frankle, D. J. Schwab and A. S. Morcos, ${link('https://arxiv.org/abs/2002.10365', 'The early phase of neural network training')}, International Conference on Learning Representations, 2020.</li>
+<li>Y. Li et al., ${link('https://arxiv.org/abs/1511.07543', 'Convergent learning: do different neural networks learn the same representations?')}, International Conference on Learning Representations, 2016.</li>
+<li>Y. LeCun, L. Bottou, Y. Bengio and P. Haffner, ${link('https://doi.org/10.1109/5.726791', 'Gradient-based learning applied to document recognition')}, Proceedings of the IEEE, 1998.</li>
+<li>A. Azulay and Y. Weiss, ${link('https://arxiv.org/abs/1805.12177', 'Why do deep convolutional networks generalize so poorly to small image transformations?')}, Journal of Machine Learning Research, 2019.</li>
+<li>A. Vaswani et al., ${link('https://arxiv.org/abs/1706.03762', 'Attention is all you need')}, 2017.</li>
+<li>N. Elhage et al., ${link('https://transformer-circuits.pub/2021/framework/index.html', 'A mathematical framework for transformer circuits')}, Anthropic, 2021. The streets that run through all blocks.</li>
 <li>Digits: E. Alpaydin and C. Kaynak, ${link('https://doi.org/10.24432/C50P49', 'Optical Recognition of Handwritten Digits')}, UCI Machine Learning Repository, 1998, CC BY 4.0. The lab uses 1,200 of the pictures.</li></ul>`;
 })();
