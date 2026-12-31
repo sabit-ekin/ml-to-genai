@@ -1171,10 +1171,10 @@
   }
   // A canvas takes its new, smaller height only when it is drawn again, so fitSlide measures it too tall and shrinks the
   // slide further than needed. Now that everything is drawn: the largest size that fits, found in at most four tries.
-  function regrow(u) {
+  function regrow(u, draw = onSlide) {
     let lo = +u.dataset.fit, hi = 100;
     if (!(lo < 100) || u.classList.contains('scrolls') || over(u) || !u.querySelector('canvas:not(.ink-layer)')) return;
-    const put = p => { u.style.fontSize = p === 100 ? '' : p + '%'; if (p === 100) u.style.removeProperty('--fk'); else u.style.setProperty('--fk', 100 / p); u.dataset.fit = String(p); onSlide(u); };
+    const put = p => { u.style.fontSize = p === 100 ? '' : p + '%'; if (p === 100) u.style.removeProperty('--fk'); else u.style.setProperty('--fk', 100 / p); u.dataset.fit = String(p); draw(u); };
     while (lo < hi) { const mid = lo + 4 * Math.ceil((hi - lo) / 8); put(mid); if (over(u)) hi = mid - 4; else lo = mid; }
     if (+u.dataset.fit !== lo) put(lo);
   }
@@ -1370,6 +1370,17 @@
     b.style.setProperty('--oz', z.toFixed(3));
     b.style.transformOrigin = share(x, w, gap, W - gap) + '% ' + share(y, h, top + gap, H - gap) + '%';
   }
+  // A simulation draws only while its slide is laid out, and a slide is fitted when it is first shown. So for its picture in
+  // All slides a slide that is not open is laid out for a moment, drawn and fitted, and put back before the browser paints:
+  // nothing is seen, and no animation starts (redraw, never onSlide).
+  function drawHidden(u) {
+    if (u.classList.contains('cur')) return;
+    const hid = frags(u).filter(f => !f.classList.contains('shown'));
+    u.classList.add('cur'); hid.forEach(f => f.classList.add('shown'));
+    try { redrawIn(u); fitSlide(u); if (+u.dataset.fit < 100) { redrawIn(u); regrow(u, redrawIn); } }
+    finally { u.classList.remove('cur'); hid.forEach(f => f.classList.remove('shown')); }
+  }
+  let ovRun = 0;
   function overview(force) {
     const o = $('over');
     const open = force != null ? force : o.hidden;
@@ -1378,22 +1389,41 @@
     const sw = parseFloat(getComputedStyle(root).getPropertyValue('--sw')) || 1000;
     const og = $('og'); og.innerHTML = '';
     o.hidden = false; $('ovSearch').value = '';
-    units.forEach((u, k) => {
-      const b = document.createElement('button'); b.className = 'ot' + (k === cur ? ' cur' : ''); b.dataset.k = k; b.dataset.s = slideKey(u, k);
-      const fr = document.createElement('div'); fr.className = 'ot-fr';
-      const inner = document.createElement('div'); inner.className = 'chap ot-in'; inner.inert = true; inner.style.width = sw + 'px';
+    const inners = [], run = ++ovRun;
+    const fill = (u, inner, again) => {
+      drawHidden(u);
+      // a photo that has not come yet has no height: fit and copy the slide once more when its photos are in
+      const wait = again ? [] : [...u.querySelectorAll('img')].filter(im => !im.complete);
+      if (wait.length) Promise.all(wait.map(im => new Promise(r => { im.addEventListener('load', r, { once: true }); im.addEventListener('error', r, { once: true }); im.loading = 'eager'; })))
+        .then(() => { if (run === ovRun && !o.hidden && u.isConnected) { inner.textContent = ''; fill(u, inner, true); } });
       const c = u.cloneNode(true); c.classList.add('cur'); c.style.fontSize = u.style.fontSize;
       c.querySelectorAll('.speaker, .ink-layer').forEach(e => e.remove());
       c.querySelectorAll('[id]').forEach(e => { if (!e.closest('svg')) e.removeAttribute('id'); });
       c.querySelectorAll('.f').forEach(f => f.classList.add('shown'));
       const oc = [...u.querySelectorAll('canvas:not(.ink-layer)')], cc = [...c.querySelectorAll('canvas')];
       cc.forEach((cv, n) => { const src = oc[n]; if (!src || !src.width) return; try { cv.width = src.width; cv.height = src.height; cv.getContext('2d').drawImage(src, 0, 0); } catch (e) { /* ignore */ } });
-      inner.appendChild(c); fr.appendChild(inner); b.appendChild(fr);
+      inner.appendChild(c);
+    };
+    units.forEach((u, k) => {
+      const b = document.createElement('button'); b.className = 'ot' + (k === cur ? ' cur' : ''); b.dataset.k = k; b.dataset.s = slideKey(u, k);
+      const fr = document.createElement('div'); fr.className = 'ot-fr';
+      const inner = document.createElement('div'); inner.className = 'chap ot-in'; inner.inert = true; inner.style.width = sw + 'px'; inners.push(inner);
+      fr.appendChild(inner); b.appendChild(fr);
       b.insertAdjacentHTML('beforeend', `<span class="ot-l"><b>${k + 1}</b>${esc((u.dataset.no ? u.dataset.no + ' ' : '') + (u.dataset.title || ''))}</span>`);
       b.onclick = () => { o.hidden = true; show(k, 'all'); };
       b.addEventListener('pointerenter', () => growFrom(b, o));
       og.appendChild(b);
     });
+    // the pictures come a few at a time, the open slide and its neighbors first, so that the grid opens at once
+    const us = units, at = cur, order = us.map((u, k) => k).sort((a, b) => Math.abs(a - at) - Math.abs(b - at));
+    const some = () => {
+      if (run !== ovRun || o.hidden) return;
+      const t = performance.now();
+      while (order.length && performance.now() - t < 40) { const k = order.shift(); if (us[k].isConnected) try { fill(us[k], inners[k]); } catch (e) { console.error(e); } }
+      if (order.length) setTimeout(some, 0);
+      else if (units[cur] && units[cur].cueUpd) units[cur].cueUpd();   // fitting the others may have touched the open slide's "More below" button
+    };
+    some();
     requestAnimationFrame(() => {
       const f = og.querySelector('.ot-fr'); if (!f) return;
       const sc = f.clientWidth / sw; og.querySelectorAll('.ot-in').forEach(n => (n.style.transform = `scale(${sc})`));
