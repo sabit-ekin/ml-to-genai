@@ -20,7 +20,6 @@
     conv: { t: 'Convolutional network', s: 'Small filters slide over the picture', g: 'Other worlds', f: ['world-conv-algo', 'world-conv'] },
     words: { t: 'Transformer', s: 'Words look at each other to guess the next one', g: 'Other worlds', f: ['gpt-weights', 'gpt-algo', 'world-words'] },
     tour: { t: 'Class tour', s: 'Save your own stops and notes, then present them', g: 'For class', f: ['world-tour'], tool: true },
-    vr: { t: 'Enter with a headset', s: 'Stand inside the network', g: 'For class', f: ['world-vr'], tool: true, xr: true }
   };
   const loads = {}, addScript = f => loads[f] || (loads[f] = new Promise(res => { const s = document.createElement('script'); s.src = `js/play/${f}.js?v=${window.SITE_VERSION || ''}`; s.onload = () => res(true); s.onerror = () => { delete loads[f]; s.remove(); res(false); }; document.head.appendChild(s); }));
   const IC = {
@@ -58,13 +57,13 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
 .wo-x{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.wo-exc{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:.3em 0 .5em}.wo-exc canvas{width:100%;aspect-ratio:1;border-radius:5px;image-rendering:pixelated;display:block}.wo-bars{display:grid;grid-template-columns:repeat(10,1fr);gap:3px;align-items:end;height:52px;margin:.3em 0 1.3em}.wo-bars i{position:relative;display:block;background:var(--p-teal);border-radius:3px 3px 0 0;min-height:1px}.wo-bars i::after{content:attr(data-d);position:absolute;top:100%;left:0;right:0;text-align:center;font:600 11px/1.5 var(--ui);color:var(--ink-2);height:0}.wo-lst{list-style:none;margin:.2em 0 .5em;padding:0;display:grid;gap:3px}.wo-lst button{display:flex;gap:.5em;width:100%;align-items:center;font:600 12.5px/1.3 var(--ui);color:var(--ink);background:color-mix(in srgb,var(--sunk) 60%,transparent);border:1px solid transparent;border-left:4px solid var(--c);border-radius:7px;padding:.42em .6em;cursor:pointer;text-align:left}.wo-lst button:hover{border-color:var(--c)}.wo-lst b{margin-left:auto;font-family:var(--mono);font-weight:600}
 .wo-none{display:grid;place-content:center;text-align:center;height:100%;padding:2em}
 .wo.modpanel .wo-deck:not(.wo-mod),.wo.staged .wo-deck:not(.wo-mod),.wo.staged .wo-map,.wo.nocard .wo-card{display:none!important}.wo-mod p{margin:0;font:400 13.5px/1.5 var(--ui)}.wo-mod{max-height:calc(100% - 84px)}
-.wo-modes .wo-more{position:sticky;right:0;display:flex;align-items:center;gap:.45em}.wo-modes .wo-more::after{content:"";width:.42em;height:.42em;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-.15em) rotate(45deg)}.wo-menu{position:absolute;z-index:7;width:min(320px,calc(100% - 12px));max-height:calc(100% - 80px);overflow:auto;padding:8px;background:var(--surface)}.wo-menu[hidden]{display:none}.wo-menu h4{margin:.7em .7em .3em;font:600 12px/1.2 var(--head);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2)}.wo-menu h4:first-child{margin-top:.3em}.wo-menu button{display:block;width:100%;text-align:left;border:0;border-radius:9px;background:none;color:var(--ink);padding:.55em .7em;font:600 14.5px/1.3 var(--ui);cursor:pointer}.wo-menu button small{display:block;font:400 13px/1.35 var(--ui);color:var(--ink-2)}.wo-menu button:hover,.wo-menu button:focus-visible{background:color-mix(in srgb,var(--ink) 10%,transparent)}.wo-menu button[aria-pressed="true"]{box-shadow:inset 3px 0 0 var(--p-gold)}
-@media (max-width:1180px){.wo-card{width:290px}.wo-card .wo-lst button{font-size:11.5px;gap:.3em;padding:.42em .4em}.wo-deck{width:232px}.wo-map{display:none}.wo-modes{margin:0}.wo-tools{margin-left:auto}.wo-tools.only-s{margin-left:0}.wo:not(.noui) .wo-cap{width:min(560px,calc(100% - 24px))}.wo .wo-deck,.wo .wo-card{max-height:calc(100% - 100px - var(--cap,150px))}}
+@media (max-width:760px),(max-height:500px){.wo.showdeck .wo-deck,.wo.showcard .wo-card{background:var(--surface)}.wo-modes .wo-more{box-shadow:0 0 0 4px var(--surface),-14px 0 10px 2px var(--surface)}.wo-modes .wo-more:not([aria-pressed="true"]){background:var(--surface)}}.wo-modes .wo-more{position:sticky;right:0;display:flex;align-items:center;gap:.45em}.wo-modes .wo-more::after{content:"";width:.42em;height:.42em;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-.15em) rotate(45deg)}.wo-menu{position:absolute;z-index:7;width:min(320px,calc(100% - 12px));max-height:calc(100% - 80px);overflow:auto;padding:8px;background:var(--surface)}.wo-menu[hidden]{display:none}.wo-menu h4{margin:.7em .7em .3em;font:600 12px/1.2 var(--head);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2)}.wo-menu h4:first-child{margin-top:.3em}.wo-menu button{display:block;width:100%;text-align:left;border:0;border-radius:9px;background:none;color:var(--ink);padding:.55em .7em;font:600 14.5px/1.3 var(--ui);cursor:pointer}.wo-menu button small{display:block;font:400 13px/1.35 var(--ui);color:var(--ink-2)}.wo-menu button:hover,.wo-menu button:focus-visible{background:color-mix(in srgb,var(--ink) 10%,transparent)}.wo-menu button[aria-pressed="true"]{box-shadow:inset 3px 0 0 var(--p-gold)}
+@media (max-width:1180px){.wo-card{width:290px}.wo-card .wo-lst button{font-size:11.5px;gap:.3em;padding:.42em .4em}.wo-deck{width:232px}.wo-map{display:none}.wo-modes{margin:0;min-width:0;overflow-x:auto;scrollbar-width:none}.wo-modes button{flex:none}.wo-tools{margin-left:auto;flex:none}.wo-tools.only-s{margin-left:0}.wo:not(.noui) .wo-cap{width:min(560px,calc(100% - 24px))}.wo .wo-deck,.wo .wo-card{max-height:calc(100% - 100px - var(--cap,150px))}}
 @media (max-width:760px){.wo{height:calc(100svh - 120px);border-radius:10px}.wo-top{left:6px;right:6px;top:6px;flex-wrap:wrap;gap:6px;justify-content:space-between}.wo.wo-full .wo-top{top:calc(6px + env(safe-area-inset-top,0px))}.wo-modes{order:2;width:100%;overflow-x:auto;scrollbar-width:none}.wo-modes button{padding:.7em .8em;font-size:13px;flex:1 0 auto}.wo .wo-deck,.wo .wo-card{display:none;top:108px;left:6px;right:6px;width:auto;max-height:calc(100% - 122px);z-index:5}.wo-cap .b .btn{padding:.6em .7em;font-size:12px}.wo.showdeck .wo-deck{display:flex}.wo.showcard .wo-card{display:flex}.wo-cap{left:6px!important;right:6px;bottom:calc(6px + env(safe-area-inset-bottom,0px));transform:none;width:auto!important;padding:10px 13px}.wo-cap h2{font-size:16px}.wo-cap p{font-size:13.5px;line-height:1.42}.wo-cap .b{margin-top:8px;gap:5px}.wo-l{font-size:12px}.wo-l.big>span{font-size:14px}.wo-l.win>span{font-size:34px}}
 .wo .only-s{display:none}@media (max-width:760px){.wo .only-s{display:flex}.wo .not-s{display:none!important}}
 /* a phone held sideways: the words on the left, the world on the right, the panels on request */
 @media (max-height:500px){.wo{--sl:6px;--sr:6px}.wo.wo-full{--sl:calc(6px + env(safe-area-inset-left,0px));--sr:calc(6px + env(safe-area-inset-right,0px))}.wo:not(.wo-full){height:max(300px,calc(100svh - 24px));min-height:0}.wo .only-s{display:flex}.wo .not-s{display:none!important}
-.wo .wo-top,.wo.wo-full .wo-top{left:var(--sl);right:var(--sr);top:6px;flex-wrap:nowrap;gap:6px}.wo-modes{order:0;width:auto;min-width:0;overflow-x:auto;scrollbar-width:none;margin:0}.wo-modes button{padding:.6em .75em;font-size:13px;flex:none}.wo-tools{flex:none}
+.wo .wo-top,.wo.wo-full .wo-top{left:var(--sl);right:var(--sr);top:6px;flex-wrap:nowrap;gap:6px}.wo-l.big>span{font-size:14px}.wo-modes{order:0;width:auto;min-width:0;overflow-x:auto;scrollbar-width:none;margin:0}.wo-modes button{padding:.6em .75em;font-size:13px;flex:none}.wo-tools{flex:none}
 .wo .wo-deck,.wo .wo-card{display:none;top:58px;left:auto;right:var(--sr);width:min(340px,48%);max-height:calc(100% - 64px);z-index:5;transform:none!important;opacity:1!important;visibility:visible!important}.wo.showdeck .wo-deck,.wo.showcard .wo-card{display:flex}
 .wo .wo-cap,.wo:not(.noui) .wo-cap{left:var(--sl)!important;right:auto;bottom:calc(6px + env(safe-area-inset-bottom,0px));transform:none;width:min(320px,44%)!important;max-height:calc(100% - 66px);overflow:auto;padding:9px 12px}.wo-cap .k{font-size:11px;letter-spacing:.05em;gap:.35em}.wo-cap .k button{white-space:nowrap}.wo-cap h2{font-size:15px}.wo-cap p{font-size:13px;line-height:1.4}.wo-cap .b{margin-top:7px;gap:5px}.wo-cap .b .btn{padding:.5em .65em;font-size:12px}.wo-map{display:none}.wo-intro p{margin:.6em 0 .9em}.wo-intro h2{font-size:40px}}`; document.head.appendChild(s);
   }
@@ -107,9 +106,10 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
 
   PG.register('world', function mount(body, api) {
     css();
+    const own1 = (o, k) => Object.prototype.hasOwnProperty.call(o, k);   // only names of the lab, not words such as “constructor”
     const P = api.params, st = {
-      sky: P.sky === 'day' ? 'day' : 'night', size: SIZES[P.h] ? P.h : DEFAULTS.size, act: A.ACT[P.act] ? P.act : DEFAULTS.act, lr: RATES[P.lr] ? +P.lr : DEFAULTS.lr, seed: clamp(+P.ws || 1, 1, 9999), d: clamp(P.d == null ? 0 : +P.d || 0, 0, A.NTEST - 1), nz: clamp(+P.nz || 0, 0, 0.6),
-      show: clamp(+P.sh || 12, 2, 100), lines: P.ln === 'w' ? 'w' : 's', mode: ['explore', 'signal', 'learn', 'hunt'].includes(P.mx) || (MODS[P.mx] && !MODS[P.mx].tool) ? P.mx : 'explore', labels: P.lb !== '0', off: new Set()
+      sky: P.sky === 'day' ? 'day' : 'night', size: own1(SIZES, P.h) ? P.h : DEFAULTS.size, act: own1(A.ACT, P.act) ? P.act : DEFAULTS.act, lr: own1(RATES, P.lr) ? +P.lr : DEFAULTS.lr, seed: clamp(+P.ws || 1, 1, 9999), d: clamp(P.d == null ? 0 : +P.d || 0, 0, A.NTEST - 1), nz: clamp(+P.nz || 0, 0, 0.6),
+      show: clamp(+P.sh || 12, 2, 100), lines: P.ln === 'w' ? 'w' : 's', mode: ['explore', 'signal', 'learn', 'hunt'].includes(P.mx) || (own1(MODS, P.mx) && !MODS[P.mx].tool) ? P.mx : 'explore', labels: P.lb !== '0', off: new Set()
     };
     const wo = el(body, 'div', 'wo'); wo.dataset.sky = st.sky;
     wo.innerHTML = `<canvas class="wo-gl" tabindex="0" role="application" aria-label="World of neurons, a three-dimensional network. Arrow keys look around, plus and minus move in and out, Enter goes inside, Escape steps out."></canvas><div class="wo-labs" aria-hidden="true"></div>`;
@@ -290,7 +290,7 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
         cam.t = mix3(a.t, b.t, e); cam.d = Math.exp(mix(Math.log(a.d), Math.log(b.d), e)) + h * f.lift * (Math.min(a.d, b.d) < 12 ? 1 : 0); cam.yaw = mix(a.yaw, b.yaw, e); cam.pit = mix(a.pit, b.pit, e) + h * 0.05; cam.fov = mix(a.fov, b.fov, e) + h * 6;
         if (u >= 1) { flight = null; if (f.cb) f.cb(); }
       } else if (trip) stepTrip(dt);
-      else if ((V.lev === 'world' || (stage && !stage.calm)) && !still) { idle += dt; if (idle > 1.5) cam.yaw += Math.sin(now * 0.11) * 0.028 * dt * Math.min(1, (idle - 1.5) / 3); }
+      else if ((V.lev === 'world' || (stage && !stage.calm)) && !still) { idle += dt; if (idle > 1.5) cam.yaw += 0.014 * Math.cos((idle - 1.5) * 0.2) * dt * Math.min(1, (idle - 1.5) / 2); }   // a swing of 0.07 to each side: more would turn the ends behind the panels
     }
 
     /* ---------- riding through a connection ---------- */
@@ -340,7 +340,16 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
       if (stage) return stage.pick ? stage.pick(px, py) || null : null;
       if (!view || V.lev === 'inside' || trip) return null; let best = null, bd = 1e9; const H = wo.clientHeight, slack = coarse ? 16 : 5;
       for (let l = 0; l <= N.L; l++) for (let j = 0; j < N.sizes[l]; j++) { const q = proj(G.pos[l][j]); if (!q) continue; const R = (l ? G.r[l] : 1.1) / q[2] / view.ty * H / 2, d = Math.hypot(q[0] - px, q[1] - py); if (d < R + slack && (q[2] < bd || (best && d < best.d * 0.5 && d < R))) { bd = q[2]; best = { l, j, d }; } }
-      return best;
+      if (best && best.l === 0) { const j = tileAt(px, py); if (j >= 0) best.j = j; } return best;
+    }
+    // the pixel of the wall under the pointer: every tile is a box, so slices from its back to its front are tried and the nearest one wins
+    function tileAt(px, py) {
+      const P = G.pos[0], u0 = P[1], v0 = P[8], o = P[0]; let b = -1, bw = 1e9;
+      for (let i = 0; i < 64; i++) for (let k = 0; k < 4; k++) {
+        const p = P[i], X = p[0] - 0.38 + 0.253 * k, c = proj([X, p[1], p[2]]); if (!c || c[2] >= bw) continue; const u = proj([X, p[1] + u0[1] - o[1], p[2] + u0[2] - o[2]]), v = proj([X, p[1] + v0[1] - o[1], p[2] + v0[2] - o[2]]); if (!u || !v) continue;
+        const a = u[0] - c[0], d = u[1] - c[1], e = v[0] - c[0], f = v[1] - c[1], D = a * f - d * e, x1 = px - c[0], y1 = py - c[1]; if (Math.abs(D) > 1e-6 && Math.abs((x1 * f - y1 * e) / D) <= 0.5 && Math.abs((a * y1 - d * x1) / D) <= 0.5) { b = i; bw = c[2]; }
+      }
+      return b;
     }
     let coarse = false;
     const clampCam = () => { cam.pit = clamp(cam.pit, -1.45, 1.45); };
@@ -416,7 +425,7 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
           for (const l of order) { const f = V.lev === 'layer' && l !== V.l ? 0.4 : 1; lab('L' + l, [G.X[l], l === 0 ? 11.6 : l === L ? 12.6 : 17.4, 0], `${lname(l)}${small ? '' : `<small>${l === 0 ? '64 pixels' : l === L ? '10 digits' : N.sizes[l] + ' neurons'}</small>`}`, 'big', { op: f, box: small ? [100, 20] : [150, 44] }); }
         }
         if (V.lev === 'world' || (V.lev === 'layer' && V.l === L)) for (let k = 0; k < 10; k++) { const p = FW.p[k], g = k === FW.guess, q = G.pos[L][k]; lab('D' + k, [q[0], q[1], q[2]], `${k}${p > 0.02 && !small ? `<small>${pct(p)}</small>` : ''}`, 'dig' + (g && trained() ? ' win' : ''), { op: g ? 1 : 0.55 + 0.45 * p }); }
-        if (hov && V.lev !== 'inside') { const q = G.pos[hov.l][hov.j]; lab('H', [q[0], q[1] + (hov.l ? G.r[hov.l] * 1.7 : 1.7), q[2]], `${Nm(hov.l, hov.j)}<small>${hov.l === L ? `probability ${F(100 * FW.p[hov.j], 1)}%` : hov.l === 0 ? `brightness ${F(FW.a[0][hov.j])}` : `sends ${F(FW.a[hov.l][hov.j])}`}</small>`, 'tag', { dy: -18, c: 'var(--p-gold)' }); }
+        if (hov && V.lev !== 'inside') { const q = G.pos[hov.l][hov.j]; lab('H', [q[0], q[1] + (hov.l ? G.r[hov.l] * 1.7 : 1.7), q[2]], `${Nm(hov.l, hov.j)}<small>${hov.l === L ? `probability ${pct(FW.p[hov.j])}` : hov.l === 0 ? `brightness ${F(FW.a[0][hov.j])}` : `sends ${F(FW.a[hov.l][hov.j])}`}</small>`, 'tag', { dy: -18, c: 'var(--p-gold)' }); }
         if (V.lev === 'neuron' && !flight) {
           const q = G.pos[V.l][V.j], r = G.r[V.l]; lab('N', [q[0], q[1] + r * 1.45, q[2]], `<b>${Nm(V.l, V.j)}</b>`, 'tag', { dy: -12, c: 'var(--p-gold)' });
           if (!small) { const say1 = (l, j, w, tag) => { const p = G.pos[l][j]; lab(tag + j, [p[0], p[1] + (l ? G.r[l] : 1) * 1.3, p[2]], `${l === N.L ? j : l + '.' + (j + 1)}`, 'num', { op: 0.9 }); }; if (V.l > 1) A.parts(N, FW, V.l, V.j).slice(0, 4).forEach(p => p.c && say1(V.l - 1, p.i, p, 'i')); if (V.l > 0) A.goes(N, FW, V.l, V.j).slice(0, 4).forEach(p => say1(V.l + 1, p.j, p, 'o')); }
@@ -486,7 +495,7 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
     }
     capEl.addEventListener('click', e => { const b = e.target.closest('[data-i]'), d = e.target.closest('[data-q]'), c = e.target.closest('[data-go]'); if (cinema) { if (b || d || c) setCinema(false); return; } if (b) acts[+b.dataset.i].f(); else if (d) tourTo(+d.dataset.q); else if (c) { const g = c.dataset.go; g === 'world' ? go('world') : g === 'layer' ? go('layer', V.l) : go('neuron', V.l, V.j); } });
     const crumbs = () => { const o = ['<button type="button" data-go="world">Outside</button>']; if (V.lev !== 'world') o.push(V.lev === 'layer' ? lname(V.l) : `<button type="button" data-go="layer">${lname(V.l)}</button>`); if (V.lev === 'inside') o.push(`<button type="button" data-go="neuron">${Nm(V.l, V.j)}</button>`, 'inside'); else if (V.lev === 'neuron') o.push(Nm(V.l, V.j)); return V.lev === 'world' ? 'You are outside' : o.join(' › '); };
-    const pct = v => (v < 1 && v > 0.9995 ? '>99.9%' : F(100 * v, v > 0.995 || v < 0.005 ? 1 : 0) + '%');
+    const pct = v => (v < 1 && v > 0.9995 ? '>99.9%' : v > 0 && v < 0.0005 ? '&lt;0.1%' : F(100 * v, v > 0.995 || v < 0.005 ? 1 : 0) + '%');
     const right = () => (y == null ? '' : FW.guess === y ? 'That is right.' : `It is really a <b>${y}</b>.`);
     function say() {
       if (!capEl || !FW) return;
@@ -627,7 +636,7 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
       return kits[k];
     }
     async function openTool(k) { if (over && over === kits[k]) { closeTool(); return; } asked = k; const m = await loadMod(k); if (!m || asked !== k) return; asked = null; closeTool(); over = m; if (m.start) m.start({}); say(); }
-    function closeTool() { if (!over) return; const o = over; over = null; if (o.stop) o.stop(); say(); }
+    function closeTool() { if (!over) return; const o = over; over = null; if (o.stop) o.stop(); if (o === kits.tour && P.ct) { P.ct = null; save(); } say(); }
     function setStage(o) {
       if (!o && !stage) return; if (trip) endTrip(); flight = null; tubeOut = null; wave = null; anim = null; inner = null; E.inner(null); hov = null; stage = o; wo.classList.toggle('staged', !!o); idle = 0;
       if (o) { V.lev = 'stage'; E.build(o.build(st.sky)); const h = o.home ? o.home() : { t: [0, 0, 0], d: 60, yaw: 0.8, pit: 0.2, fov: 44 }; Object.assign(cam, h, still ? {} : { d: h.d * 1.5, yaw: h.yaw - 0.5 }); cut = 1; lastEye = null; if (!still) fly(h, 2.6); }
@@ -752,7 +761,7 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
       if (a && a.dataset.a === 'undo') { st.off.clear(); if (backup) undo(); else { acc = A.evaluate(N, 'test').acc; think('wave'); paintPic(); meters(); } }
     });
 
-    function save() { if (!N) return; api.save({ mx: st.mode === 'explore' ? null : st.mode, sky: st.sky === 'day' ? 'day' : null, d: st.d || null, nz: st.nz || null, h: st.size === DEFAULTS.size ? null : st.size, act: st.act === DEFAULTS.act ? null : st.act, lr: st.lr === DEFAULTS.lr ? null : st.lr, ws: st.seed === 1 ? null : st.seed, sh: st.show === 12 ? null : st.show, ln: st.lines === 'w' ? 'w' : null, lb: st.labels ? null : 0, tr: (mine || T).step ? Math.min((mine || T).step, 2000) : null, go: cinema || st.mode !== 'explore' || V.lev === 'world' || V.lev === 'ride' ? null : V.lev === 'layer' ? `layer.${V.l}` : `${V.lev}.${V.l}.${V.j + 1}`, ...(act && act.save ? act.save() : null) }); }
+    function save() { if (!N) return; api.save({ ct: P.ct || null, mx: st.mode === 'explore' ? null : st.mode, sky: st.sky === 'day' ? 'day' : null, d: st.d || null, nz: st.nz || null, h: st.size === DEFAULTS.size ? null : st.size, act: st.act === DEFAULTS.act ? null : st.act, lr: st.lr === DEFAULTS.lr ? null : st.lr, ws: st.seed === 1 ? null : st.seed, sh: st.show === 12 ? null : st.show, ln: st.lines === 'w' ? 'w' : null, lb: st.labels ? null : 0, tr: (mine || T).step ? Math.min((mine || T).step, 2000) : null, go: cinema || st.mode !== 'explore' || V.lev === 'world' || V.lev === 'ride' ? null : V.lev === 'layer' ? `layer.${V.l}` : `${V.lev}.${V.l}.${V.j + 1}`, ...(act && act.save ? act.save() : null) }); }
 
     /* ================= the opening ================= */
     const intro = el(wo, 'div', 'wo-intro', '<h2>World of neurons</h2><p>A real neural network, big enough to get lost in. Fly between its neurons, ride a signal through a connection, step inside and watch a decision being made.</p><button type="button" class="btn primary">Enter the world</button><button type="button" class="wo-link">Stay in the page</button>');
@@ -767,14 +776,14 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
     newNet(); picture(); paintTools(); paintMap(); think('now'); paintPic(); paintMenu(); { const b = modes.querySelector(`[data-m="${st.mode}"]`); if (b) b.setAttribute('aria-pressed', true); }
     hideUI(true); { const w = POSE.world(); Object.assign(cam, w, { t: [0, 0, 0], d: w.d * 0.42, yaw: 0.62, pit: 0.10 }); mover = dt => { if (introOff) { mover = null; return; } if (still) return; cam.yaw += dt * 0.045; if (!trained()) { const f = filmNet(), t0 = performance.now(); while (f.step < STEPS && performance.now() - t0 < 5) f.next(); } }; }   // the film's network trains behind the title, a few milliseconds per picture
     // a link with a place (go=inside.1.47) or a journey (mx=signal) opens right there
-    if (P.go || st.mode !== 'explore' || api.finished != null) {   // api.finished: an example of the tutorial
+    if (P.go || P.ct || st.mode !== 'explore' || api.finished != null) {   // api.finished: an example of the tutorial; ct: a class tour
       const g = String(P.go || '').split('.'), l = +g[1], j = +g[2] - 1, place = ['layer', 'neuron', 'inside'].includes(g[0]) && l >= 0 && l <= N.L && (g[0] === 'layer' || (j >= 0 && j < N.sizes[l]));
-      enter(false); if (st.mode === 'explore' && place) go(g[0], l, g[0] === 'layer' ? 0 : j, { T: 2.5 });
+      enter(false); if (st.mode === 'explore' && place) go(g[0], l, g[0] === 'layer' ? 0 : j, { T: 2.5 }); if (P.ct) openTool('tour');
     }
     save();
     raf = requestAnimationFrame(frame);
     api.about(ABOUT);
-    wo._world = { ctx, kits, snd, step, openTool, closeTool, get act() { return act; }, get over() { return over; }, get stage() { return stage; }, E, V, cam, st, go, ride, tick, enter, POSE, setMode, tourTo, setCinema, get G() { return G; }, get x() { return x; }, get N() { return N; }, get FW() { return FW; }, get T() { return T; }, get trip() { return trip; }, get flight() { return flight; }, get inner() { return inner; }, get q() { return q; }, run, think, addUp, setSky, perf(n) { on = false; const g = E.gl, b = new Uint8Array(4), t0 = performance.now(); for (let i = 0; i < n; i++) { tick(0.016); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, b); } return ((performance.now() - t0) / n).toFixed(1) + ' ms/frame at ' + cv.width + 'x' + cv.height; }, proj, pump(s, f) { on = false; for (let t = 0; t < s; t += f || 0.033) tick(f || 0.033); }, live() { on = true; } };
+    wo._world = { ctx, kits, snd, step, openTool, closeTool, get act() { return act; }, get over() { return over; }, get stage() { return stage; }, E, V, cam, st, go, ride, tick, enter, pick, POSE, setMode, tourTo, setCinema, get G() { return G; }, get x() { return x; }, get N() { return N; }, get FW() { return FW; }, get T() { return T; }, get trip() { return trip; }, get flight() { return flight; }, get inner() { return inner; }, get q() { return q; }, run, think, addUp, setSky, perf(n) { on = false; const g = E.gl, b = new Uint8Array(4), t0 = performance.now(); for (let i = 0; i < n; i++) { tick(0.016); g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, b); } return ((performance.now() - t0) / n).toFixed(1) + ' ms/frame at ' + cv.width + 'x' + cv.height; }, proj, pump(s, f) { on = false; for (let t = 0; t < s; t += f || 0.033) tick(f || 0.033); }, live() { on = true; } };
     return { destroy() { dead = true; [act, over].forEach(g => { try { if (g && g.stop) g.stop(true); } catch (e) { console.error(e); } }); Object.values(kits).forEach(k => k.destroy && k.destroy()); cancelAnimationFrame(raf); clearTimeout(cardT); run.destroy(); insp.destroy(); ro.disconnect(); io.disconnect(); document.removeEventListener('keydown', onKey); document.documentElement.classList.remove('wo-lock'); snd.stop(); E.destroy(); } };
   });
   const link = (u, t) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
@@ -787,6 +796,14 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
 <li><b>Missions.</b> Five things to find in the network, solved by clicking.</li>
 <li><b>Controls on the left.</b> Train the network, choose another picture, draw your own digit, add noise, show signals or weights, and build a network of another size.</li>
 <li><b>The card on the right.</b> The numbers and the formula of the place where you are. Click a line in its lists to ride along that connection.</li></ul>
+<p>More worlds and experiments wait under <b>More</b> in the top bar.</p>
+<ul><li><b>Fool the network.</b> Choose the digit it should read, then press Find it, or click pixels yourself. Pixels that stick out of the wall were changed. The glow shows only what is different from before. Fly to the most changed neuron, and try the same ink at random.</li>
+<li><b>Watch it grow.</b> The training of your own network as a time line. Drag it, or press Play. “Watch one neuron learn” takes you inside a neuron while its weights take shape. Your network is not changed.</li>
+<li><b>Two worlds.</b> Two networks above each other read the same digit. Choose what they differ in and watch both learn. “One where they disagree” finds a digit they read differently.</li>
+<li><b>Convolutional network.</b> Press Train, then watch six small filters slide over the picture. Pause and step to see the nine products behind each tile, or drag the window yourself. Move the digit by one pixel and compare with the dense network.</li>
+<li><b>Transformer.</b> A small, real GPT (generative pre-trained transformer) as a city of light. Every street is one piece of the text, and the light shows which earlier pieces it looks at. Press “Write the next word” and watch it grow. Click a street for its numbers.</li>
+<li><b>Class tour.</b> Go to any place, press “Save this stop”, write a title and a note. “Present” shows the stops one after the other: a clicker, the arrow keys or the space bar move on, Esc ends. Export the tour as a file or copy a link to share it.</li></ul>
+<p><b>Sound.</b> Turn it on with the loudspeaker. Each layer hums as loudly as it is active. Next to a neuron or inside it the layers step back and you hear the neuron’s own tone: the more it sends, the louder. A silent neuron has no tone. When the network is unsure of its answer, the sound wavers.</p>
 <p>Blue whole lines push up, orange broken lines push down. In “How it learns”, green lines should grow and rose ones should shrink. For a bright classroom, switch to daylight with the sun button.</p>
 <h2>Things to try</h2>
 <ul><li>Before you train: go inside a neuron of layer 1 and look back at the wall. Train, and look again. What has changed?</li>
@@ -794,16 +811,32 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
 <li>Add noise in small steps. At which point does the answer change?</li>
 <li>Silence a neuron in the card. How much does “Right on new digits” change?</li>
 <li>Build the network with only 4 · 4 hidden neurons. Can it still learn all ten digits?</li>
-<li>Choose the learning rate “Far too fast” and train. Then look at how many neurons are silent.</li></ul>
+<li>Choose the learning rate “Far too fast” and train. Then look at how many neurons are silent.</li>
+<li>In “Fool the network”: which digit is the easiest to turn into another one, and how many pixels does it take?</li>
+<li>In “Two worlds”, choose two different random starts. Click the same place in both. Do the two neurons do the same job?</li></ul>
 <h2>What is simplified</h2>
 <p>The round neurons, their skin, the tunnel and the places in space are our drawing. A real network has no shape and no distances: only the numbers, the colors and the brightness mean something. Neurons of a layer stand in no special order.</p>
 <p>Only the strongest connections are drawn, 12% at the start, because all of them together would be one bright cloud. The brightness of a neuron is measured against the brightest one of its layer, so compare neurons inside a layer, not between layers. The bead inside a neuron moves step by step. The computer adds everything at once.</p>
 <p>The network is small and learns from 1,000 pictures. With other start values the accuracy on the 200 new digits changes by a few percent. The dataset gives its pictures an 8 × 8 grid, and your drawing is reduced in the same way, but a mouse draws differently from a pen, so your own digits are harder.</p>
-<p>Forward pass, slopes and training steps are compared with NumPy.</p>
+<p><b>Fool the network</b> searches one pixel at a time and tests the most promising ones. A smaller change may exist, also where it finds none. It knows all weights of the network. A real attacker often does not. With only 64 pixels you can see the change. In a large photo it can be too small to notice.</p>
+<p><b>Watch it grow</b> keeps about 55 moments of the training and blends between them while you drag. <b>Two worlds</b> compares single runs: other random starts give other numbers. Compare its numbers, not the brightness, which is scaled for each network.</p>
+<p>The <b>convolutional network</b> is tiny: two layers of filters and 1,210 numbers. Neither network was trained on moved digits. The <b>transformer</b> has 899,840 weights and was trained only on the notes of this course, so its text often means little. The world shows it at most 16 pieces of text and leaves out attention below 2%. Normalization and the feed-forward step of each block are not drawn on their own.</p>
+<p>A <b>class tour</b> is kept in this browser until you export or share it. A weight that you changed by hand is not part of it.</p>
+<p>Forward passes, slopes and training steps of the digit networks are compared with NumPy.</p>
 <h2>References</h2>
 <ul><li>D. E. Rumelhart, G. E. Hinton and R. J. Williams, ${link('https://doi.org/10.1038/323533a0', 'Learning representations by back-propagating errors')}, Nature, 1986.</li>
 <li>V. Nair and G. E. Hinton, ${link('https://www.cs.toronto.edu/~hinton/absps/reluICML.pdf', 'Rectified linear units improve restricted Boltzmann machines')}, International Conference on Machine Learning, 2010.</li>
 <li>D. P. Kingma and J. Ba, ${link('https://arxiv.org/abs/1412.6980', 'Adam: a method for stochastic optimization')}, International Conference on Learning Representations, 2015. The optimizer of this lab.</li>
 <li>I. Goodfellow, Y. Bengio and A. Courville, ${link('https://www.deeplearningbook.org/', 'Deep Learning')}, MIT Press, 2016. Chapter 6.</li>
+<li>X. Glorot, A. Bordes and Y. Bengio, ${link('https://proceedings.mlr.press/v15/glorot11a.html', 'Deep sparse rectifier neural networks')}, International Conference on Artificial Intelligence and Statistics, 2011.</li>
+<li>C. Szegedy et al., ${link('https://arxiv.org/abs/1312.6199', 'Intriguing properties of neural networks')}, 2013. The first examples of small changes that fool a network.</li>
+<li>I. Goodfellow, J. Shlens and C. Szegedy, ${link('https://arxiv.org/abs/1412.6572', 'Explaining and harnessing adversarial examples')}, 2014.</li>
+<li>N. Papernot et al., ${link('https://arxiv.org/abs/1511.07528', 'The limitations of deep learning in adversarial settings')}, 2016. Few pixels, chosen by their slopes, as here.</li>
+<li>J. Frankle, D. J. Schwab and A. S. Morcos, ${link('https://arxiv.org/abs/2002.10365', 'The early phase of neural network training')}, International Conference on Learning Representations, 2020.</li>
+<li>Y. Li et al., ${link('https://arxiv.org/abs/1511.07543', 'Convergent learning: do different neural networks learn the same representations?')}, International Conference on Learning Representations, 2016.</li>
+<li>Y. LeCun, L. Bottou, Y. Bengio and P. Haffner, ${link('https://doi.org/10.1109/5.726791', 'Gradient-based learning applied to document recognition')}, Proceedings of the IEEE, 1998.</li>
+<li>A. Azulay and Y. Weiss, ${link('https://arxiv.org/abs/1805.12177', 'Why do deep convolutional networks generalize so poorly to small image transformations?')}, Journal of Machine Learning Research, 2019.</li>
+<li>A. Vaswani et al., ${link('https://arxiv.org/abs/1706.03762', 'Attention is all you need')}, 2017.</li>
+<li>N. Elhage et al., ${link('https://transformer-circuits.pub/2021/framework/index.html', 'A mathematical framework for transformer circuits')}, Anthropic, 2021. The streets that run through all blocks.</li>
 <li>Digits: E. Alpaydin and C. Kaynak, ${link('https://doi.org/10.24432/C50P49', 'Optical Recognition of Handwritten Digits')}, UCI Machine Learning Repository, 1998, CC BY 4.0. The lab uses 1,200 of the pictures.</li></ul>`;
 })();
