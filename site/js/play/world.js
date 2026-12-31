@@ -627,7 +627,7 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
       return kits[k];
     }
     async function openTool(k) { if (over && over === kits[k]) { closeTool(); return; } asked = k; const m = await loadMod(k); if (!m || asked !== k) return; asked = null; closeTool(); over = m; if (m.start) m.start({}); say(); }
-    function closeTool() { if (!over) return; const o = over; over = null; if (o.stop) o.stop(); say(); }
+    function closeTool() { if (!over) return; const o = over; over = null; if (o.stop) o.stop(); if (o === kits.tour && P.ct) { P.ct = null; save(); } say(); }
     function setStage(o) {
       if (!o && !stage) return; if (trip) endTrip(); flight = null; tubeOut = null; wave = null; anim = null; inner = null; E.inner(null); hov = null; stage = o; wo.classList.toggle('staged', !!o); idle = 0;
       if (o) { V.lev = 'stage'; E.build(o.build(st.sky)); const h = o.home ? o.home() : { t: [0, 0, 0], d: 60, yaw: 0.8, pit: 0.2, fov: 44 }; Object.assign(cam, h, still ? {} : { d: h.d * 1.5, yaw: h.yaw - 0.5 }); cut = 1; lastEye = null; if (!still) fly(h, 2.6); }
@@ -752,7 +752,7 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
       if (a && a.dataset.a === 'undo') { st.off.clear(); if (backup) undo(); else { acc = A.evaluate(N, 'test').acc; think('wave'); paintPic(); meters(); } }
     });
 
-    function save() { if (!N) return; api.save({ mx: st.mode === 'explore' ? null : st.mode, sky: st.sky === 'day' ? 'day' : null, d: st.d || null, nz: st.nz || null, h: st.size === DEFAULTS.size ? null : st.size, act: st.act === DEFAULTS.act ? null : st.act, lr: st.lr === DEFAULTS.lr ? null : st.lr, ws: st.seed === 1 ? null : st.seed, sh: st.show === 12 ? null : st.show, ln: st.lines === 'w' ? 'w' : null, lb: st.labels ? null : 0, tr: (mine || T).step ? Math.min((mine || T).step, 2000) : null, go: cinema || st.mode !== 'explore' || V.lev === 'world' || V.lev === 'ride' ? null : V.lev === 'layer' ? `layer.${V.l}` : `${V.lev}.${V.l}.${V.j + 1}`, ...(act && act.save ? act.save() : null) }); }
+    function save() { if (!N) return; api.save({ ct: P.ct || null, mx: st.mode === 'explore' ? null : st.mode, sky: st.sky === 'day' ? 'day' : null, d: st.d || null, nz: st.nz || null, h: st.size === DEFAULTS.size ? null : st.size, act: st.act === DEFAULTS.act ? null : st.act, lr: st.lr === DEFAULTS.lr ? null : st.lr, ws: st.seed === 1 ? null : st.seed, sh: st.show === 12 ? null : st.show, ln: st.lines === 'w' ? 'w' : null, lb: st.labels ? null : 0, tr: (mine || T).step ? Math.min((mine || T).step, 2000) : null, go: cinema || st.mode !== 'explore' || V.lev === 'world' || V.lev === 'ride' ? null : V.lev === 'layer' ? `layer.${V.l}` : `${V.lev}.${V.l}.${V.j + 1}`, ...(act && act.save ? act.save() : null) }); }
 
     /* ================= the opening ================= */
     const intro = el(wo, 'div', 'wo-intro', '<h2>World of neurons</h2><p>A real neural network, big enough to get lost in. Fly between its neurons, ride a signal through a connection, step inside and watch a decision being made.</p><button type="button" class="btn primary">Enter the world</button><button type="button" class="wo-link">Stay in the page</button>');
@@ -767,9 +767,9 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
     newNet(); picture(); paintTools(); paintMap(); think('now'); paintPic(); paintMenu(); { const b = modes.querySelector(`[data-m="${st.mode}"]`); if (b) b.setAttribute('aria-pressed', true); }
     hideUI(true); { const w = POSE.world(); Object.assign(cam, w, { t: [0, 0, 0], d: w.d * 0.42, yaw: 0.62, pit: 0.10 }); mover = dt => { if (introOff) { mover = null; return; } if (still) return; cam.yaw += dt * 0.045; if (!trained()) { const f = filmNet(), t0 = performance.now(); while (f.step < STEPS && performance.now() - t0 < 5) f.next(); } }; }   // the film's network trains behind the title, a few milliseconds per picture
     // a link with a place (go=inside.1.47) or a journey (mx=signal) opens right there
-    if (P.go || st.mode !== 'explore' || api.finished != null) {   // api.finished: an example of the tutorial
+    if (P.go || P.ct || st.mode !== 'explore' || api.finished != null) {   // api.finished: an example of the tutorial; ct: a class tour
       const g = String(P.go || '').split('.'), l = +g[1], j = +g[2] - 1, place = ['layer', 'neuron', 'inside'].includes(g[0]) && l >= 0 && l <= N.L && (g[0] === 'layer' || (j >= 0 && j < N.sizes[l]));
-      enter(false); if (st.mode === 'explore' && place) go(g[0], l, g[0] === 'layer' ? 0 : j, { T: 2.5 });
+      enter(false); if (st.mode === 'explore' && place) go(g[0], l, g[0] === 'layer' ? 0 : j, { T: 2.5 }); if (P.ct) openTool('tour');
     }
     save();
     raf = requestAnimationFrame(frame);
