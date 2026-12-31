@@ -110,10 +110,9 @@
         if (wv > 4.5 && !sel) { let best = null, bd = 1e9; for (let k = 0; k < TOP; k++) { const a = ctx.proj(bar(k, 0)), b = ctx.proj(bar(k, top[k].p)); if (!a || !b || x < a[0] - 12 || x > b[0] + 88) continue; const u = clamp((x - a[0]) / ((b[0] - a[0]) || 1), 0, 1), d = Math.abs(y - mix(a[1], b[1], u)); if (d < bd) { bd = d; best = { p: bar(k, 0), r: 1.3, l: 9, j: k }; } } if (best && bd < 13) return best; }
         return ctx.pickFrom(hits, x, y);
       },
-      // the engine knows four plain link colors, but takes the last one from the same place as the second (pal.ink). It reads that place twice for
-      // one picture: first for links of kind 10, then for kind 12, so a getter can hand out head 2 and then head 4
+      // the engine draws four plain link colors: pos, ink, gold and c3, one for each head
       draw() {
-        const C = col(), pal = Object.assign({}, S3.SKY[sky], { pos: C.h[0], neg: C.neu, gold: C.h[2] }); let k = 0; Object.defineProperty(pal, 'ink', { get: () => (k++ ? C.h[3] : C.h[1]) });
+        const C = col(), pal = Object.assign({}, S3.SKY[sky], { pos: C.h[0], neg: C.neu, gold: C.h[2], ink: C.h[1], c3: C.h[3] });
         return { pal, bloom: 0.36, gain: ride ? 0.5 : 1, fog: Math.max(200, cam.d * 2.6), dots: 3, wide: 1 };
       }
     };
