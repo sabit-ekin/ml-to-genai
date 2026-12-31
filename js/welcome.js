@@ -20,12 +20,13 @@ html.welcoming,html.welcoming body{overflow:hidden}
 .welc .welc-w,.welc .welc-w .wo:not(.wo-full){position:absolute;inset:0;height:auto;min-height:0;border-radius:0}.welc .wo-intro{display:none}
 .welc-t{position:absolute;inset:0;z-index:2;display:grid;place-content:safe end center;justify-items:center;text-align:center;overflow:auto;padding:1.2em max(1.2em,env(safe-area-inset-right)) max(1.2em,env(safe-area-inset-bottom)) max(1.2em,env(safe-area-inset-left));background:linear-gradient(to top,rgba(3,4,10,.92),rgba(3,4,10,.72) 26%,rgba(3,4,10,.3) 44%,transparent 60%);transition:opacity .7s,visibility 0s .7s}
 .welc.in .welc-t{opacity:0;visibility:hidden;pointer-events:none}
-.welc-t .k{margin:0 0 .8em;font:600 clamp(13px,1.25vw,18px)/1.4 var(--ui);color:#e6ebf7;text-shadow:0 0 12px #000}
+.welc-t .k{margin:0 0 .8em;font:600 clamp(13px,1.25vw,18px)/1.4 var(--ui);color:#e6ebf7;text-shadow:0 0 12px #000}.welc-t .k>*{display:block}.welc-t .k b{margin:.1em 0;font-weight:700;font-size:1.28em;line-height:1.3;color:#fff;text-wrap:balance}
 .welc-t h1{margin:0;font:600 clamp(36px,5.6vw,80px)/1 var(--head);letter-spacing:.05em;text-transform:uppercase;color:#fff;text-shadow:0 0 34px rgba(70,140,255,.75),0 0 90px rgba(140,80,255,.5)}
 .welc-t .p{margin:.7em 0 1.1em;max-width:44em;font:400 clamp(15px,1.5vw,19px)/1.5 var(--ui);color:#e6ebf7;text-shadow:0 0 12px #000}
 .welc-t .b{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}.welc-t button{font:600 16px/1.2 var(--ui);padding:.85em 1.6em;border-radius:8px;cursor:pointer;color:#fff;background:rgba(8,10,18,.6);border:1.5px solid rgba(255,255,255,.55)}.welc-t button:hover{border-color:#fff}
 .welc-t button.go{background:#7a1a1a;border-color:#c26a5a;box-shadow:0 0 30px rgba(255,120,70,.35)}.welc-t button.go:hover{background:#94302f}.welc-t button:focus-visible{outline:3px solid #7cb0ff;outline-offset:3px}.welc-t button[hidden]{display:none}
 .welc-t .s{margin:.9em 0 .4em;font:400 13.5px/1.5 var(--ui);color:#cfd8ee;text-shadow:0 0 10px #000}
+@media (max-width:480px) and (max-height:640px){.welc-t{background:rgba(3,4,10,.66)}}
 @media (max-height:500px){.welc-t{place-content:safe center;background:radial-gradient(ellipse at center,rgba(3,4,10,.68),rgba(3,4,10,.34) 62%,rgba(3,4,10,.12))}.welc-t h1{font-size:clamp(30px,6vw,48px)}.welc-t .k{margin-bottom:.5em}.welc-t .p{margin:.6em 0 .9em;font-size:15px}.welc-t .s{margin-top:.7em}}
 @media (prefers-reduced-motion:reduce){.welc,.welc-t{transition:none}}`;
     document.head.appendChild(s);
@@ -37,7 +38,7 @@ html.welcoming,html.welcoming body{overflow:hidden}
     if (!canDraw()) { location.hash = 'play-world'; return; }   // asked for, but this browser cannot draw it: the lab says what to do
     css(); Welcome.on = true; want = false; world = inst = null; back = document.activeElement;
     box = document.createElement('div'); box.className = 'welc'; box.tabIndex = -1; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Welcome: World of neurons');
-    box.innerHTML = `<div class="welc-w"></div><div class="welc-t"><p class="k">${again ? '' : 'Welcome to '}<b>From Classical Machine Learning to Modern (Generative) AI</b> by&nbsp;Sabit&nbsp;Ekin</p><h1>World of neurons</h1><p class="p">This is a real neural network, and you can walk around in it. Ride a signal through a connection, step inside a neuron and watch a decision being made.</p><div class="b"><button type="button" class="go">Enter the world</button><button type="button" class="no">${again ? 'Back' : 'Skip'} to the course</button></div><p class="s">${again ? '' : 'You can come back at any time with “World of neurons” on the home page.'}</p></div>`;
+    box.innerHTML = `<div class="welc-w"></div><div class="welc-t"><p class="k"><span>Welcome to</span> <b>From Classical Machine Learning to Modern (Generative) AI</b> <span>by Sabit Ekin</span></p><h1>World of neurons</h1><p class="p">This is a real neural network, and you can walk around in it. Ride a signal through a connection, step inside a neuron and watch a decision being made.</p><div class="b"><button type="button" class="go">Enter the world</button><button type="button" class="no">${again ? 'Back' : 'Skip'} to the course</button></div><p class="s">${again ? '' : 'You can come back at any time with “World of neurons” on the home page.'}</p></div>`;
     $('.go', box).onclick = enter; $('.no', box).onclick = () => close();
     document.body.appendChild(box); root.classList.add('welcoming');
     off = [...document.body.children].filter(e => e !== box && e.id !== 'search' && !e.inert && !/^(SCRIPT|STYLE)$/.test(e.tagName)); off.forEach(e => { e.inert = true; });   // the page behind is out of reach, also for a screen reader
