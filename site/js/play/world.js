@@ -20,6 +20,7 @@
     conv: { t: 'Convolutional network', s: 'Small filters slide over the picture', g: 'Other worlds', f: ['world-conv-algo', 'world-conv'] },
     words: { t: 'Transformer', s: 'Words look at each other to guess the next one', g: 'Other worlds', f: ['gpt-weights', 'gpt-algo', 'world-words'] },
     tour: { t: 'Class tour', s: 'Save your own stops and notes, then present them', g: 'For class', f: ['world-tour'], tool: true },
+    vr: { t: 'Enter with a headset', s: 'Stand inside the network', g: 'For class', f: ['world-vr'], tool: true, xr: true },
   };
   const loads = {}, addScript = f => loads[f] || (loads[f] = new Promise(res => { const s = document.createElement('script'); s.src = `js/play/${f}.js?v=${window.SITE_VERSION || ''}`; s.onload = () => res(true); s.onerror = () => { delete loads[f]; s.remove(); res(false); }; document.head.appendChild(s); }));
   const IC = {
@@ -446,7 +447,7 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
     }
 
     /* ================= the frame ================= */
-    let raf = 0, last = 0, on = true, seen = true, q = 1, slow = 0, fast = 0, introOff = false, capEl = null;
+    let raf = 0, last = 0, on = true, trains = false, seen = true, q = 1, slow = 0, fast = 0, introOff = false, capEl = null;
     function frame(ts) {
       raf = requestAnimationFrame(frame); if (!on || !seen || !cv.offsetParent && !wo.classList.contains('wo-full')) { last = 0; return; }
       const dt = last ? Math.min(0.05, (ts - last) / 1000) : 0.016, raw = last ? ts - last : 16; last = ts;
@@ -665,10 +666,10 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
     }
     const ctx = {
       A, S3, E, PG, el, F, esc, cam, V, st, wo, cv, still, TOUCH, snd, params: P, STEPS, SIZES, MODS, clamp, mix, mix3, smooth, sg, sgn, PI,
-      get N() { return N; }, get T() { return T; }, get G() { return G; }, get x() { return x; }, get y() { return y; }, get FW() { return FW; }, get BW() { return BW; }, get acc() { return acc; }, get now() { return now; }, get flight() { return flight; }, get trip() { return trip; }, get lent() { return lent; }, get cinema() { return !!cinema; }, get capEl() { return capEl; }, get hov() { return hov; }, get shown() { return shown; }, get maxA() { return maxA; }, get open() { return act; },
+      get N() { return N; }, get T() { return T; }, get G() { return G; }, get x() { return x; }, get y() { return y; }, get FW() { return FW; }, get BW() { return BW; }, get acc() { return acc; }, get now() { return now; }, get flight() { return flight; }, get trip() { return trip; }, get lent() { return lent; }, get cinema() { return !!cinema; }, get capEl() { return capEl; }, get hov() { return hov; }, get shown() { return shown; }, get maxA() { return maxA; }, get open() { return act; }, get inner() { return inner; }, get run() { return run; },
       trained, training: () => run.playing(), trainedNet, askTrain, showNet, showPicture, think: how => think(how), fire, nextPic, hard: () => A.ranking(N), pct, right, nm, Nm, lname, topOf,
-      go, ride, fly, fit, free, POSE, dir, eyeOf, lab, proj, pickFrom, zoom, stepOut, setMode, setCinema: v => setCinema(v), closeTool, setFull, setSky, stage: setStage, panel, nocard: v => wo.classList.toggle('nocard', v !== false),
-      say, refreshCard: () => refreshCard(), save: () => save(), snapshot, visit, redraw: () => { dirty = true; }, step: dt => step(dt), pause(v) { on = !v; last = 0; }, view: () => view
+      go, hit: h => hit(h), ride, fly, fit, free, POSE, dir, eyeOf, lab, proj, pickFrom, zoom, stepOut, setMode, setCinema: v => setCinema(v), closeTool, setFull, setSky, stage: setStage, panel, nocard: v => wo.classList.toggle('nocard', v !== false),
+      say, refreshCard: () => refreshCard(), save: () => save(), snapshot, visit, redraw: () => { dirty = true; }, step: dt => step(dt), pause(v, train) { on = !v; trains = !!train; last = 0; }, view: () => view
     };
     function setMode(m, stay, arg) {
       if (MODS[m] && !kits[m]) { asked = m; loadMod(m).then(k => { if (k && asked === m) { asked = null; setMode(m, stay, arg); } }); return; }
@@ -680,7 +681,7 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
     }
     const deck = el(wo, 'aside', 'wo-deck wo-p'); deck.setAttribute('aria-label', 'Controls');
     const sT = el(deck, 'section', '', '<h3>Train the network</h3>'), run = PG.runner(sT, {
-      speeds: [['Slow', 0.5], ['Normal', 1.5], ['Fast', 6]], speed: 1, playLabel: 'Train', stepLabel: 'One step', visible: () => on,
+      speeds: [['Slow', 0.5], ['Normal', 1.5], ['Fast', 6]], speed: 1, playLabel: 'Train', stepLabel: 'One step', visible: () => on || trains,
       step() { if (lent) showNet(null); if (T.step >= goal) goal = T.step + STEPS; backup = null; T.next(); surv = null; return T.step < goal; },
       draw() { if (tour) { const s = tstep, m = st.mode; tour = m === 'learn' ? learnTour() : signalTour(); tstep = s; } if (T.step % 8 === 0 || !run.playing()) acc = A.evaluate(N, 'test').acc; think('now'); paintPic(); meters(); if (!run.playing()) save(); },
       reset() { P.tr = 0; newNet(); if (V.lev !== 'world') go('world'); }, toEnd() { if (lent) showNet(null); while (T.step < goal) T.next(); surv = null; },
@@ -802,7 +803,8 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
 <li><b>Two worlds.</b> Two networks above each other read the same digit. Choose what they differ in and watch both learn. “One where they disagree” finds a digit they read differently.</li>
 <li><b>Convolutional network.</b> Press Train, then watch six small filters slide over the picture. Pause and step to see the nine products behind each tile, or drag the window yourself. Move the digit by one pixel and compare with the dense network.</li>
 <li><b>Transformer.</b> A small, real GPT (generative pre-trained transformer) as a city of light. Every street is one piece of the text, and the light shows which earlier pieces it looks at. Press “Write the next word” and watch it grow. Click a street for its numbers.</li>
-<li><b>Class tour.</b> Go to any place, press “Save this stop”, write a title and a note. “Present” shows the stops one after the other: a clicker, the arrow keys or the space bar move on, Esc ends. Export the tour as a file or copy a link to share it.</li></ul>
+<li><b>Class tour.</b> Go to any place, press “Save this stop”, write a title and a note. “Present” shows the stops one after the other: a clicker, the arrow keys or the space bar move on, Esc ends. Export the tour as a file or copy a link to share it.</li>
+<li><b>Enter with a headset.</b> For virtual reality (VR). The entry shows only when your browser reports a headset. Stand inside the digit network: point at a neuron and pull the trigger, or pinch, to go to it. Do it again to go inside, and press the grip to step out. The left stick moves you, the right stick turns you. The panel in front of you has the words and main buttons of the page. If you feel dizzy, stop and take the headset off.</li></ul>
 <p><b>Sound.</b> Turn it on with the loudspeaker. Each layer hums as loudly as it is active. Next to a neuron or inside it the layers step back and you hear the neuron’s own tone: the more it sends, the louder. A silent neuron has no tone. When the network is unsure of its answer, the sound wavers.</p>
 <p>Blue whole lines push up, orange broken lines push down. In “How it learns”, green lines should grow and rose ones should shrink. For a bright classroom, switch to daylight with the sun button.</p>
 <h2>Things to try</h2>
@@ -822,6 +824,7 @@ html.wo-lock .search{z-index:70}.wo.wo-full{position:fixed;inset:0;z-index:60;he
 <p><b>Watch it grow</b> keeps about 55 moments of the training and blends between them while you drag. <b>Two worlds</b> compares single runs: other random starts give other numbers. Compare its numbers, not the brightness, which is scaled for each network.</p>
 <p>The <b>convolutional network</b> is tiny: two layers of filters and 1,210 numbers. Neither network was trained on moved digits. The <b>transformer</b> has 899,840 weights and was trained only on the notes of this course, so its text often means little. The world shows it at most 16 pieces of text and leaves out attention below 2%. Normalization and the feed-forward step of each block are not drawn on their own.</p>
 <p>A <b>class tour</b> is kept in this browser until you export or share it. A weight that you changed by hand is not part of it.</p>
+<p>The <b>headset view</b> shows only the digit network. Bright things have a softer glow there, and the ride through a connection becomes a view from beside it. It is new and was tested only with a simulated headset, so tell us if something does not work on yours.</p>
 <p>Forward passes, slopes and training steps of the digit networks are compared with NumPy.</p>
 <h2>References</h2>
 <ul><li>D. E. Rumelhart, G. E. Hinton and R. J. Williams, ${link('https://doi.org/10.1038/323533a0', 'Learning representations by back-propagating errors')}, Nature, 1986.</li>
