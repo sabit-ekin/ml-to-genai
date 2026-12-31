@@ -63,10 +63,10 @@
     const last = net.sizes.length - 1, out = v.map((L, l) => L.map(m => { const mx = Math.max(...m.map(Math.abs), 1e-12); return m.map(q => (l === last ? 2 * q - 1 : q / mx)); }));
     grids.set(net, out); return out;
   }
-  const rrect = (ctx, x, y, s) => { const r = s * 0.2; ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + s, y, x + s, y + s, r); ctx.arcTo(x + s, y + s, x, y + s, r); ctx.arcTo(x, y + s, x, y, r); ctx.arcTo(x, y, x + s, y, r); ctx.closePath(); };   // round corners, as in the lab
-  function tile(ctx, x, y, s, m, C) {
+  const rrect = (ctx, x, y, s, round) => { const r = round ? s / 2 : s * 0.2; ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + s, y, x + s, y + s, r); ctx.arcTo(x + s, y + s, x, y + s, r); ctx.arcTo(x, y + s, x, y, r); ctx.arcTo(x, y, x + s, y, r); ctx.closePath(); };   // as in the lab: round corners on a neuron, a circle for an input
+  function tile(ctx, x, y, s, m, C, round) {
     const c = document.createElement('canvas'); c.width = c.height = G; const o = c.getContext('2d'), im = o.createImageData(G, G), col = paint(C);
-    m.forEach((t, k) => { const q = col(t); im.data.set([q[0], q[1], q[2], 255], 4 * k); }); o.putImageData(im, 0, 0); ctx.imageSmoothingEnabled = true; ctx.save(); rrect(ctx, x, y, s); ctx.clip(); ctx.drawImage(c, x, y, s, s); ctx.restore();
+    m.forEach((t, k) => { const q = col(t); im.data.set([q[0], q[1], q[2], 255], 4 * k); }); o.putImageData(im, 0, 0); ctx.imageSmoothingEnabled = true; ctx.save(); rrect(ctx, x, y, s, round); ctx.clip(); ctx.drawImage(c, x, y, s, s); ctx.restore();
   }
   // the network as the lab draws it: a tile per neuron, a line per weight (orange solid positive, blue dashed negative).
   // o = { x: the point (a small ring in every tile), upto: last layer already computed, val(l, j) and valCol(l, j, C): the number under a tile,
@@ -84,8 +84,8 @@
       PG.text(ctx, l === 0 ? (tight ? 'In' : 'Input') : l === nc - 1 ? (tight ? 'Out' : 'Output') : nc > 3 ? (tight ? 'H' : 'Hidden ') + l : 'Hidden', Math.max(20, Math.min(w - 22, X(l) + s / 2)), 11, { C, size: 11, bold: true, align: 'center' });
       for (let j = 0; j < S[l]; j++) {
         const x = X(l), y = Y(l, j), lit = l <= upto, on = (o.on || []).some(q => q[0] === l && q[1] === j);
-        if (lit) tile(ctx, x, y, s, T[l][j], C); else { ctx.fillStyle = C.sunk; rrect(ctx, x, y, s); ctx.fill(); PG.text(ctx, '?', x + s / 2, y + s / 2, { C, size: 13, color: C.ink2, align: 'center' }); }
-        ctx.strokeStyle = on ? C.ink : C.ink2; ctx.lineWidth = on ? 3 : 1.2; rrect(ctx, x, y, s); ctx.stroke();
+        if (lit) tile(ctx, x, y, s, T[l][j], C, l === 0); else { ctx.fillStyle = C.sunk; rrect(ctx, x, y, s); ctx.fill(); PG.text(ctx, '?', x + s / 2, y + s / 2, { C, size: 13, color: C.ink2, align: 'center' }); }
+        ctx.strokeStyle = on ? C.ink : C.ink2; ctx.lineWidth = on ? 3 : 1.2; rrect(ctx, x, y, s, l === 0); ctx.stroke();
         if (lit && o.x) { ctx.beginPath(); ctx.arc(x + s * (o.x[0] + 1) / 2, y + s * (1 - o.x[1]) / 2, 3.2, 0, 7); ctx.fillStyle = C.surface; ctx.fill(); ctx.strokeStyle = C.ink; ctx.lineWidth = 1.6; ctx.stroke(); }
         if (l === 0) PG.text(ctx, ['x₁', 'x₂'][j], x - 5, y + s / 2, { C, size: 12, bold: true, align: 'right' });
         const t = o.val && o.val(l, j); if (t) PG.text(ctx, t, Math.max(20, Math.min(w - 21, x + s / 2)), y + s + 9, { C, size: 11.5, mono: true, bold: true, align: 'center', color: o.valCol ? o.valCol(l, j, C) : C.ink });
