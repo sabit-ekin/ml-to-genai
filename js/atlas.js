@@ -8,7 +8,7 @@
    related links with a one-sentence reason. "Known" marks and the level filter live in localStorage. */
 (function () {
   'use strict';
-  const A = window.ATLAS;
+  const A = window.ATLAS, VER = (/\?v=\w+/.exec((document.currentScript || {}).src || '') || [''])[0];   // the version stamped by publish-site.sh
   const $ = id => document.getElementById(id);
   const main = $('main');
   if (!A) { main.innerHTML = '<p>The atlas data could not be loaded.</p>'; return; }
@@ -513,7 +513,7 @@
   function loadLand() {
     return landLib = landLib || new Promise(res => {
       const s = document.createElement('script');
-      s.src = 'js/widgets-ch01d.js?v=7';
+      s.src = 'js/widgets-ch01d.js' + VER;
       s.onload = () => {
         const L = window.Widgets.c1alib;
         Object.values(L.N).forEach(n => { const [t, d] = L.INFO[n.id] || [n.label, '']; HAY.push({ box: n.id, t, n: ' ' + words(n.label + ' ' + t), a: ' ', d: ' ' + words(d || '') }); });
@@ -596,13 +596,8 @@
       const d = e.key === 'ArrowRight' ? 1 : -1;
       if (onPath) { const j = curPath.i + d; if (j >= 0 && j < curPath.n) { e.preventDefault(); location.hash = curPath.base + (j + 1); } }
       else if (onTime) { e.preventDefault(); stopPlay(); location.replace('#/time/' + Math.min(EV.length - 1, Math.max(0, tIndex + d))); }
-    } else if (e.key === 'Escape' && !$('v-dom').hidden && curSel) { location.hash = '#/d/' + curDom; }
-  });
-  $('themeBtn').addEventListener('click', () => {
-    const r = document.documentElement, dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
-    r.dataset.theme = dark ? 'light' : 'dark';
-    try { localStorage.setItem('entc689-theme', r.dataset.theme); } catch (err) { /* storage unavailable */ }
-  });
+    } else if (e.key === 'Escape' && !$('v-dom').hidden && curSel && !(window.AtlasTools && AtlasTools.busy())) { location.hash = '#/d/' + curDom; }   // a drawing tool in use goes first
+  });   // light or dark: js/atlas-tools.js, with the toolbar
   let rz = 0;
   addEventListener('resize', () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { drawWires(); document.querySelectorAll('.panel').forEach(drawFlow); }); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { drawWires(); document.querySelectorAll('.panel').forEach(drawFlow); });
