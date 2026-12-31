@@ -2242,7 +2242,7 @@
     const secWords = s => s.title + ' ' + (s.short || '');
     return S.prepare(idx.units.map(u => ({ r: u, k: u.k, title: u.title, text: S.plain(u.raw), sec: secWords(u.sec), kind: u.kind, weight: u.k === 0 ? 1.15 : 1, where: u.sec.pid + ' ' + u.sec.title }))
       .concat(idx.glossary.map(g => { const secs = termSecs(g); return { r: { sec: secs[0], title: g.t }, k: -1, title: g.t, text: S.plain(termText(g)), weight: 0.8, where: 'Glossary · Section' + (secs.length > 1 ? 's ' : ' ') + secs.map(s => s.pid).join(', ') }; }))
-      .concat((window.PG_CATALOG || []).filter(c => c.ready).map(c => ({ r: c, k: -2, title: c.title, text: `${c.tagline} ${c.methods.join(', ')}. ${c.blurb} Interactive lab in the Playgrounds.`, weight: 0.9, where: 'Lab in the Playgrounds' }))));
+      .concat((window.PG_CATALOG || []).filter(c => c.ready).map(c => ({ r: c, k: -2, title: c.title, text: `${c.tagline} ${c.methods.join(', ')}. ${c.blurb} ${c.home ? '' : 'Interactive lab in the Playgrounds.'}`, weight: 0.9, where: c.home ? 'On the home page' : 'Lab in the Playgrounds' }))));
   })());
   let searchTok = 0;
   const markSel = i => {
@@ -2527,7 +2527,7 @@
     await loadPlayCatalog();
     // the labs by category (PG_TOPICS); a lab that is in no category shows at the end, so it cannot get lost
     const CAT = window.PG_CATALOG || [], TOP = window.PG_TOPICS || [], bySlug = Object.fromEntries(CAT.map(c => [c.slug, c])), placed = new Set(TOP.flatMap(t => t[3]));
-    const used = TOP.concat([['more', 'More labs', '', CAT.filter(c => !placed.has(c.slug)).map(c => c.slug)]]).map(([k, name, line, slugs]) => ({ k, name, line, labs: slugs.map(s => bySlug[s]).filter(Boolean) })).filter(g => g.labs.length);
+    const used = TOP.concat([['more', 'More labs', '', CAT.filter(c => !placed.has(c.slug) && !c.home).map(c => c.slug)]]).map(([k, name, line, slugs]) => ({ k, name, line, labs: slugs.map(s => bySlug[s]).filter(Boolean) })).filter(g => g.labs.length);
     const fb = $('pgFilter');
     if (!fb.dataset.built) {
       fb.dataset.built = '1';
@@ -2583,7 +2583,8 @@
     const c = (window.PG_CATALOG || []).find(x => x.slug === slug);
     if (!c || !c.ready) { location.hash = '#playgrounds'; return; }   // a coming-soon lab has no page yet
     playSlug = slug;
-    document.title = `${c.title} · Playgrounds · ML to Gen AI`;
+    document.title = `${c.title}${c.home ? '' : ' · Playgrounds'} · ML to Gen AI`;
+    { const up = $('pgCrumb').parentNode.querySelector('a'); up.textContent = c.home ? 'Home' : 'Playgrounds'; up.setAttribute('href', c.home ? '#home' : '#playgrounds'); }   // home: reached from the home page, not from the gallery
     $('pgCrumb').textContent = c.title; $('pgTitle').textContent = c.title;
     Feedback.attachPage(document.querySelector('#v-play .pg-hacts'), { id: 'pg:' + slug, title: c.title + ' · Playgrounds' }, 'append');
     const notes = (c.notes || []).map(pid => READY.find(s => s.pid === pid)).filter(Boolean);
