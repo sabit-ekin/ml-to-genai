@@ -7,6 +7,12 @@
                                         links (weight −1..1, signal −1..1, visible 0.., gradient −1..1); E.push() sends them to the card
      E.inner(o)                         the inside of the neuron the camera is near (null: none)
      E.draw(s)                          one picture: s = { eye, look, up, fov, shift, t, sky, … }
+     E.drawViews(s, fb, views)          the same scene for a headset, straight into its framebuffer fb, once per eye:
+                                        views [{ m: view × projection, r, u, f: right, up and forward of the eye, eye, p: its projection
+                                        matrix, x, y, w, h: its part of fb }]. No depth of field and no spill of light: a halo stands in for it
+     E.prepare()                        makes the headset's programs ahead of the first drawViews
+     E.kit = { prog, buf, vao }, E.gen  for a guest that draws something of its own (world-vr.js); E.gen grows when the browser took the
+                                        graphics context away and gave it back: then such things must be made again
    Two skies: night (light adds up, bright things bloom) and day (ink on a bright page). Every shader does both with uDay. */
 (function () {
   'use strict';
@@ -189,6 +195,14 @@ void main(){ vec2 q=vU-.5; float r2=dot(q*uAsp,q*uAsp); vec2 ab=q*r2*uAber; vec3
  else c*=1.-.10*smoothstep(.15,.8,r2);
  c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233))+uTime)*43758.5453)-.5)*(uDay>.5?.006:.014); c*=1.-uCut; o=vec4(c,1.); }`;
 
+  /* ---------- for a headset: the glow of a bright neuron as a soft disc behind it, and the night's tone curve inside every shader ----------
+     The flat picture gets both from its last passes; a headset gets the scene straight into its own framebuffer, which is much cheaper. */
+  const HALO_V = V + `in vec2 aQ; in vec4 aP; in vec3 aCol; in vec4 aV; uniform mat4 uVP; uniform vec3 uX,uY,uEye; uniform float uFog; out vec2 vQ; out vec3 vC;
+void main(){ float a=min(aV.x,1.1)*(1.-aV.w)*aV.z,d=length(uEye-aP.xyz); vQ=aQ; vC=mix(aCol,vec3(1.),.25)*a*a*smoothstep(aP.w*1.2,aP.w*3.,d)/(1.+d*d/(uFog*uFog)); gl_Position=a<.12?vec4(2,2,2,1):uVP*vec4(aP.xyz+(uX*aQ.x+uY*aQ.y)*aP.w*3.,1.); }`;
+  const HALO_F = V + `in vec2 vQ; in vec3 vC; out vec4 o; void main(){ float r=length(vQ); o=vec4(vC*(exp(-r*r*7.)*.55+exp(-r*r*22.)*.35)*smoothstep(1.,.7,r),0.); }`;
+  // fs with a last step: what is bright bends toward white instead of being cut off, as in OUT_F. grain hides the steps between dark colors
+  const toned = (fs, grain) => fs.replace(/void main\(\)\s*\{/, 'uniform float uTone; void scene(){') + `\nvoid main(){ scene(); if(uTone>0.){ float m=max(o.r,max(o.g,o.b))+1e-5,t=1.-exp(-m*uTone); o.rgb=mix(o.rgb/m*t,vec3(t),smoothstep(1.1,5.,m)*.5)${grain ? '+(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)*.008' : ''}; } }`;
+
   /* ---------- small matrices (columns first, as WebGL wants them) ---------- */
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   const nrm = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, dt = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -215,16 +229,19 @@ void main(){ vec2 q=vU-.5; float r2=dot(q*uAsp,q*uAsp); vec2 ab=q*r2*uAber; vec3
     const msMax = Math.max(0, ...(gl.getInternalformatParameter(gl.RENDERBUFFER, FMT, gl.SAMPLES) || [0])), MS = Math.min(4, msMax);
 
     /* programs */
-    function prog(vs, fs) {
+    // like: another program whose vertex arrays this one should be able to use (same names at the same places)
+    function prog(vs, fs, like) {
       const p = gl.createProgram(), sh = (t, s) => { const h = gl.createShader(t); gl.shaderSource(h, s); gl.compileShader(h); if (!gl.getShaderParameter(h, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error('shader: ' + gl.getShaderInfoLog(h) + '\n' + s.slice(0, 200)); gl.attachShader(p, h); };
-      sh(gl.VERTEX_SHADER, vs); sh(gl.FRAGMENT_SHADER, fs); gl.linkProgram(p);
+      sh(gl.VERTEX_SHADER, vs); sh(gl.FRAGMENT_SHADER, fs); if (like) for (let i = 0, n = gl.getProgramParameter(like.p, gl.ACTIVE_ATTRIBUTES) || 0; i < n; i++) { const q = gl.getActiveAttrib(like.p, i).name, a = like.a(q); if (a >= 0) gl.bindAttribLocation(p, a, q); } gl.linkProgram(p);
       if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error('link: ' + gl.getProgramInfoLog(p));
       const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) || 0; for (let i = 0; i < n; i++) { const q = gl.getActiveUniform(p, i); u[q.name.replace('[0]', '')] = [gl.getUniformLocation(p, q.name), q.size > 1 ? 'arr' : q.type]; }
       const a = s => gl.getAttribLocation(p, s);
       return { p, a, use() { gl.useProgram(p); return this; }, set(o) { for (const k in o) { const q = u[k]; if (!q) continue; const v = o[k]; switch (q[1]) { case 'arr': gl.uniform1fv(q[0], v); break; case gl.FLOAT: gl.uniform1f(q[0], v); break; case gl.FLOAT_VEC2: gl.uniform2f(q[0], v[0], v[1]); break; case gl.FLOAT_VEC3: gl.uniform3f(q[0], v[0], v[1], v[2]); break; case gl.FLOAT_VEC4: gl.uniform4f(q[0], v[0], v[1], v[2], v[3]); break; case gl.FLOAT_MAT3: gl.uniformMatrix3fv(q[0], false, v); break; case gl.FLOAT_MAT4: gl.uniformMatrix4fv(q[0], false, v); break; default: gl.uniform1i(q[0], v); } } return this; } };
     }
-    let P = {}, B = {}, T = null, sky = {}, W = 0, H = 0, sets = {}, inn = null;
-    const buf = (data, kind, use) => { const b = gl.createBuffer(); gl.bindBuffer(kind || gl.ARRAY_BUFFER, b); gl.bufferData(kind || gl.ARRAY_BUFFER, data, use || gl.STATIC_DRAW); return b; };
+    // X: the headset's programs, made when first needed. E.gen counts the graphics contexts: a guest makes its own things again when it changes
+    const E = { gl, hdr, ms: MS, balls: null, tiles: null, links: null, lost: false, gen: 0, kit: { prog, buf, vao } };
+    let P = {}, X = null, B = {}, T = null, sky = {}, W = 0, H = 0, sets = {}, inn = null;
+    function buf(data, kind, use) { const b = gl.createBuffer(); gl.bindBuffer(kind || gl.ARRAY_BUFFER, b); gl.bufferData(kind || gl.ARRAY_BUFFER, data, use || gl.STATIC_DRAW); return b; }
     // a vertex array: per vertex [name, buffer, size, stride, offset], per instance the same in the second list
     function vao(pr, verts, insts, index) {
       const v = gl.createVertexArray(); gl.bindVertexArray(v);
@@ -234,6 +251,7 @@ void main(){ vec2 q=vU-.5; float r2=dot(q*uAsp,q*uAsp); vec2 ab=q*r2*uAber; vec3
     }
     const SEG = 28, NOWAVE = [-1, -1, -1, -1, -1, -1];
     function init() {
+      ['EXT_color_buffer_float', 'EXT_color_buffer_half_float', 'OES_texture_float_linear'].forEach(e => gl.getExtension(e));   // a context that comes back has forgotten them
       P = { link: prog(LINK_V, LINK_F), dot: prog(DOT_V, DOT_F), skin: prog(BALL_V, SKIN_F), core: prog(BALL_V, CORE_F), wall: prog(BALL_V, WALL_F), tile: prog(TILE_V, TILE_F), port: prog(PORT_V, PORT_F), gate: prog(GATE_V, GATE_F), bake: prog(FULL_V, SKYBAKE_F), sky: prog(FULL_V, SKY_F), dust: prog(DUST_V, DUST_F), tube: prog(TUBE_V, TUBE_F), mote: prog(MOTE_V, MOTE_F), ring: prog(RING_V, RING_F), down: prog(FULL_V, DOWN_F), up: prog(FULL_V, UP_F), out: prog(FULL_V, OUT_F) };
       const strip = []; for (let i = 0; i <= SEG; i++) strip.push(i / SEG, -1, i / SEG, 1);
       const s3 = icosphere(3), s5 = icosphere(4), cb = cube(), dust = new Float32Array(2600 * 3); let q = 7; for (let i = 0; i < dust.length; i++) { q = (q * 16807) % 2147483647; dust[i] = q / 2147483647; }
@@ -241,7 +259,27 @@ void main(){ vec2 q=vU-.5; float r2=dot(q*uAsp,q*uAsp); vec2 ab=q*r2*uAber; vec3
       const TN = 180, TM = 28, tv = [], ti = []; for (let i = 0; i <= TN; i++) for (let j = 0; j <= TM; j++) tv.push(i / TN, j / TM); for (let i = 0; i < TN; i++) for (let j = 0; j < TM; j++) { const a = i * (TM + 1) + j, b = a + TM + 1; ti.push(a, b, a + 1, a + 1, b, b + 1); }
       B.tube = buf(new Float32Array(tv)); B.tubei = buf(new Uint16Array(ti), gl.ELEMENT_ARRAY_BUFFER); B.nTube = ti.length; B.vTube = vao(P.tube, [['aC', B.tube, 2]], [], B.tubei); B.vMote = vao(P.mote, [['aD', B.dust, 3]]);
       B.vDust = vao(P.dust, [['aQ', B.quad, 2]], [['aD', B.dust, 3]]); B.none = gl.createVertexArray(); B.vGate = vao(P.gate, [['aQ', B.quad, 2]]);
-      sky = {}; T = null; W = H = 0;
+      sky = {}; T = null; W = H = 0; X = null; E.gen++;
+    }
+    function initViews() {
+      const t = (vs, fs, like, grain) => prog(vs, toned(fs, grain), like);
+      X = { link: t(LINK_V, LINK_F, P.link), dot: t(DOT_V, DOT_F, P.dot), skin: t(BALL_V, SKIN_F, P.skin), core: t(BALL_V, CORE_F, P.core), wall: t(BALL_V, WALL_F, P.wall, 1), tile: t(TILE_V, TILE_F, P.tile), port: t(PORT_V, PORT_F, P.port), gate: t(GATE_V, GATE_F, P.gate), sky: t(FULL_V, SKY_F, null, 1), dust: t(DUST_V, DUST_F, P.dust), mote: t(MOTE_V, MOTE_F, P.mote), ring: t(RING_V, RING_F, P.ring), halo: t(HALO_V, HALO_F) };
+      const s2 = icosphere(2); B.s2 = buf(s2.v); B.s2i = buf(s2.i, gl.ELEMENT_ARRAY_BUFFER); B.n2 = s2.i.length;
+    }
+    E.prepare = () => { if (!gl.isContextLost() && !X) initViews(); };   // before the first picture in a headset, so that it does not have to wait
+    // A headset draws everything twice, 72 times a second and often on the chip of a phone. So: rounder balls only for the nearest neurons,
+    // and only the links that can be seen, copied into a short list whenever the links change
+    function lean() {
+      const o = scene.links, D = E.links, n = sets.nb, near = Math.min(24, n); let v = sets.vr;
+      if (!v) {
+        const bi = k => [['aP', sets.bs, 4, 7, k * 7], ['aCol', sets.bs, 3, 7, 4 + k * 7], ['aV', sets.bd, 4, 4, k * 4]];
+        v = sets.vr = { near, halo: vao(X.halo, [['aQ', B.quad, 2]], bi(0)), far: vao(P.skin, [['aN', B.s2, 3]], bi(0), B.s2i), close: vao(P.skin, [['aN', B.s3, 3]], bi(n - near), B.s3i), core: vao(P.core, [['aN', B.s2, 3]], bi(0), B.s2i), lk: linkSet(o), old: true };
+        v.st = new Float32Array(o.length * 10); v.full = new Float32Array(o.length * 10); o.forEach((k, i) => v.full.set([...k.a, ...k.b, k.bow, k.w, k.seed, k.gap || 0], i * 10));
+      }
+      if (!v.old && !sets.pushed) return; v.old = sets.pushed = false; let m = 0;
+      for (let i = 0; i < o.length; i++) if (D[i * 4 + 2] > 0) { for (let q = 0; q < 10; q++) v.st[m * 10 + q] = v.full[i * 10 + q]; for (let q = 0; q < 4; q++) v.lk.dyn[m * 4 + q] = D[i * 4 + q]; m++; }
+      v.lk.n = m; if (!m) return;
+      gl.bindBuffer(gl.ARRAY_BUFFER, v.lk.s); gl.bufferSubData(gl.ARRAY_BUFFER, 0, v.st, 0, m * 10); gl.bindBuffer(gl.ARRAY_BUFFER, v.lk.d); gl.bufferSubData(gl.ARRAY_BUFFER, 0, v.lk.dyn, 0, m * 4);
     }
     function bake(day) {   // the sky is worked out once into a picture and only looked up afterwards
       const w = 2048, h = 1024, t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, FMT, w, h);
@@ -261,7 +299,6 @@ void main(){ vec2 q=vU-.5; float r2=dot(q*uAsp,q*uAsp); vec2 ab=q*r2*uAber; vec3
     }
 
     /* ---------- the scene ---------- */
-    const E = { gl, hdr, ms: MS, balls: null, tiles: null, links: null, lost: false };
     function linkSet(L) {   // { n, dyn, vao… } for a list of links
       const st = new Float32Array(L.length * 10), dyn = new Float32Array(L.length * 4);
       L.forEach((k, i) => st.set([...k.a, ...k.b, k.bow, k.w, k.seed, k.gap || 0], i * 10));
@@ -272,7 +309,7 @@ void main(){ vec2 q=vU-.5; float r2=dot(q*uAsp,q*uAsp); vec2 ab=q*r2*uAber; vec3
     let scene = null;
     E.build = o => {
       scene = o; if (gl.isContextLost()) return;
-      if (sets.links) freeLinks(sets.links); if (sets.b) ['bs', 'bd', 'ts', 'td'].forEach(k => gl.deleteBuffer(sets[k]));
+      if (sets.links) freeLinks(sets.links); if (sets.vr) { freeLinks(sets.vr.lk); ['halo', 'far', 'close', 'core'].forEach(k => gl.deleteVertexArray(sets.vr[k])); } if (sets.b) ['bs', 'bd', 'ts', 'td'].forEach(k => gl.deleteBuffer(sets[k]));
       const bs = new Float32Array(o.balls.length * 7), ts = new Float32Array(o.tiles.length * 10);
       o.balls.forEach((b, i) => bs.set([b.x, b.y, b.z, b.r, ...b.c], i * 7)); o.tiles.forEach((b, i) => ts.set([b.x, b.y, b.z, 1, b.sx, b.sy, b.sz, ...b.c], i * 10));
       sets = { b: 1, bs: buf(bs, 0, gl.DYNAMIC_DRAW), bd: buf(new Float32Array(o.balls.length * 4), 0, gl.DYNAMIC_DRAW), ts: buf(ts, 0, gl.DYNAMIC_DRAW), td: buf(new Float32Array(o.tiles.length * 4), 0, gl.DYNAMIC_DRAW), links: linkSet(o.links), nb: o.balls.length, nt: o.tiles.length, tsA: ts, bsA: bs, ord: o.balls.map((_, i) => i), bs2: new Float32Array(bs.length), bd2: new Float32Array(o.balls.length * 4) };
@@ -285,7 +322,7 @@ void main(){ vec2 q=vU-.5; float r2=dot(q*uAsp,q*uAsp); vec2 ab=q*r2*uAber; vec3
       E.push(); if (innDef) E.inner(innDef);
     };
     E.bar = (i, x, sx) => { sets.tsA[i * 10] = x; sets.tsA[i * 10 + 4] = sx; sets.barDirty = true; };   // a tile that changes its length
-    E.push = () => { if (gl.isContextLost() || !sets.links) return; gl.bindBuffer(gl.ARRAY_BUFFER, sets.links.d); gl.bufferSubData(gl.ARRAY_BUFFER, 0, E.links); };
+    E.push = () => { if (gl.isContextLost() || !sets.links) return; sets.pushed = true; gl.bindBuffer(gl.ARRAY_BUFFER, sets.links.d); gl.bufferSubData(gl.ARRAY_BUFFER, 0, E.links); };
 
     /* the inside of one neuron: { c: [x, y, z], r, col, streams: links, ports: [{ p: [x, y, z], r, sq }], wires: links, bead, gate }.
        E.inS / E.inW / E.inP hold the changing rows of streams, wires (neon lines) and ports */
@@ -320,38 +357,63 @@ void main(){ vec2 q=vU-.5; float r2=dot(q*uAsp,q*uAsp); vec2 ab=q*r2*uAber; vec3
       const pr = new Float32Array([1 / tx, 0, 0, 0, 0, 1 / ty, 0, 0, -sh[0], -sh[1], -(fa + n) / (fa - n), -1, 0, 0, -2 * fa * n / (fa - n), 0]);
       return { m: mul(pr, view), r, u, f, eye: s.eye, tx, ty, sh };
     };
-    E.draw = s => {
-      if (gl.isContextLost() || !scene) return;
-      const w = canvas.width, h = canvas.height; if (w !== W || h !== H) targets(w, h);
-      const day = s.sky === 'day' ? 1 : 0; if (!sky[day]) sky[day] = bake(day);
-      const C = s.cam || E.camera(s), eye = s.eye, px = 2 * C.ty / h * (s.dpr || 1), I = inn ? s.inside || 0 : 0, near = inn ? s.close || 0 : 0;   // I: how much we are inside (0..1); near: how visible the inside is through the skin
-      const pal = s.pal, hues = { uPos: pal.pos, uNeg: pal.neg, uUp: pal.up, uDown: pal.down }, com = Object.assign({ uVP: C.m, uEye: eye, uDay: day, uTime: s.t, uPx: px, uX: C.r, uY: C.u, uBack: s.back ? 1 : 0, uSig: s.sig == null ? 1 : s.sig, uFog: s.fog || 110, uFoc: s.foc || 60, uAp: (s.ap || 0) * (day ? 0.8 : 1), uEnd: 0.95, uC1: pal.ink, uC2: pal.gold, uC3: pal.ink }, hues);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, T.fb); gl.viewport(0, 0, w, h); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.depthMask(true); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT);
-      // sky
-      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sky[day]); gl.bindVertexArray(B.none);
-      P.sky.use().set({ uS: 0, uR: new Float32Array([...C.r, ...C.u, -C.f[0], -C.f[1], -C.f[2]]), uF: [C.tx, C.ty, -C.sh[0], -C.sh[1]], uGain: day ? 1 : 1 - 0.6 * I }); gl.drawArrays(gl.TRIANGLES, 0, 3);
-      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
-      gl.depthMask(false); P.dust.use().set(Object.assign({ uBox: 70, uRes: [w / 2, h / 2], uVel: s.vel || [0, 0, 0], uGain: 1 - I }, com)); gl.bindVertexArray(B.vDust); if (I < 0.98) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, B.nd);
+    const sub1 = (b, d) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, d); };
+    // what changes is sent to the card once per picture, also when a headset draws it twice
+    function send(s, eye, I, near) {
       // far things first: neurons are see-through, so they are sorted by distance
       const n = sets.nb, dst = sets.dst || (sets.dst = new Float32Array(n)); if (dst.length !== n) sets.dst = new Float32Array(n);
       for (let i = 0; i < n; i++) { const b = scene.balls[i]; sets.dst[i] = (b.x - eye[0]) ** 2 + (b.y - eye[1]) ** 2 + (b.z - eye[2]) ** 2; }
       sets.ord.sort((a, b) => sets.dst[b] - sets.dst[a]);
       const out = 1 - 0.8 * I;
       sets.ord.forEach((k, i) => { sets.bs2.set(sets.bsA.subarray(k * 7, k * 7 + 7), i * 7); const hide = k === s.focusBall ? 1 - near : 1; sets.bd2[i * 4] = E.balls[k * 4]; sets.bd2[i * 4 + 1] = E.balls[k * 4 + 1]; sets.bd2[i * 4 + 2] = E.balls[k * 4 + 2] * hide * out; sets.bd2[i * 4 + 3] = E.balls[k * 4 + 3]; });
-      const sub1 = (b, d) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferSubData(gl.ARRAY_BUFFER, 0, d); };
       sub1(sets.bs, sets.bs2); sub1(sets.bd, sets.bd2); sub1(sets.td, E.tiles); if (sets.barDirty) { sub1(sets.ts, sets.tsA); sets.barDirty = false; }
+      if (sets.nr && I < 0.98) sub1(sets.rd, E.rings);
+    }
+    E.draw = s => {
+      if (gl.isContextLost() || !scene) return;
+      const w = canvas.width, h = canvas.height; if (w !== W || h !== H) targets(w, h);
+      const day = s.sky === 'day' ? 1 : 0; if (!sky[day]) sky[day] = bake(day);
+      const C = s.cam || E.camera(s), I = inn ? s.inside || 0 : 0, near = inn ? s.close || 0 : 0;   // I: how much we are inside (0..1); near: how visible the inside is through the skin
+      send(s, s.eye, I, near);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, T.fb); gl.viewport(0, 0, w, h); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.depthMask(true); gl.clearDepth(1); gl.clear(gl.DEPTH_BUFFER_BIT);
+      paint(P, s, C, s.eye, w, h, 2 * C.ty / h * (s.dpr || 1), day, I, near, 0);
+      finish(s, w, h, day);
+    };
+    E.drawViews = (s, fb, views) => {
+      if (gl.isContextLost() || !scene || !views.length) return;
+      E.prepare(); const day = s.sky === 'day' ? 1 : 0; if (!sky[day]) sky[day] = bake(day); lean();
+      const I = inn ? s.inside || 0 : 0, near = inn ? s.close || 0 : 0, mid = [0, 1, 2].map(k => views.reduce((q, v) => q + v.eye[k], 0) / views.length); send(s, mid, I, near);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.disable(gl.SCISSOR_TEST); gl.colorMask(true, true, true, true); gl.depthMask(true); gl.clearColor(0, 0, 0, 1); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.enable(gl.SCISSOR_TEST);   // the eyes stand side by side in one picture: nothing may spill from one into the other
+      for (const v of views) {
+        const p = v.p, C = { m: v.m, r: v.r, u: v.u, f: v.f, tx: 1 / p[0], ty: 1 / p[5], sh: [-p[8], -p[9]] }; gl.viewport(v.x, v.y, v.w, v.h); gl.scissor(v.x, v.y, v.w, v.h); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
+        paint(X, s, C, v.eye, v.w, v.h, 2 * C.ty / v.h, day, I, near, day ? 0 : 1.5, sets.vr);
+      }
+      gl.disable(gl.SCISSOR_TEST);
+    };
+    // the scene for one eye, into the framebuffer that is bound. For a headset: P = its programs, tone > 0 at night, vr = its short lists (lean)
+    function paint(P, s, C, eye, w, h, px, day, I, near, tone, vr) {
+      const pal = s.pal, n = sets.nb, hues = { uPos: pal.pos, uNeg: pal.neg, uUp: pal.up, uDown: pal.down }, com = Object.assign({ uVP: C.m, uEye: eye, uDay: day, uTime: s.t, uPx: px, uX: C.r, uY: C.u, uBack: s.back ? 1 : 0, uSig: s.sig == null ? 1 : s.sig, uFog: s.fog || 110, uFoc: s.foc || 60, uAp: (s.ap || 0) * (day ? 0.8 : 1), uEnd: 0.95, uC1: pal.ink, uC2: pal.gold, uC3: pal.ink, uTone: tone }, hues);
+      // sky
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sky[day]); gl.bindVertexArray(B.none);
+      P.sky.use().set({ uS: 0, uR: new Float32Array([...C.r, ...C.u, -C.f[0], -C.f[1], -C.f[2]]), uF: [C.tx, C.ty, -C.sh[0], -C.sh[1]], uGain: day ? 1 : 1 - 0.6 * I, uTone: tone }); gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+      gl.depthMask(false); P.dust.use().set(Object.assign({ uBox: 70, uRes: [w / 2, h / 2], uVel: s.vel || [0, 0, 0], uGain: 1 - I }, com)); gl.bindVertexArray(B.vDust); if (I < 0.98) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, B.nd);
       gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
-      gl.depthMask(true); P.core.use().set(Object.assign({ uScale: 0.40, uWob: 0, uNr: s.clear ? 1 : 0 }, com)); gl.bindVertexArray(sets.vC); gl.drawElementsInstanced(gl.TRIANGLES, B.n3, gl.UNSIGNED_SHORT, 0, n);
+      gl.depthMask(true); P.core.use().set(Object.assign({ uScale: 0.40, uWob: 0, uNr: s.clear ? 1 : 0 }, com)); gl.bindVertexArray(vr ? vr.core : sets.vC); gl.drawElementsInstanced(gl.TRIANGLES, vr ? B.n2 : B.n3, gl.UNSIGNED_SHORT, 0, n);
       P.tile.use().set(com); gl.bindVertexArray(sets.vT); gl.drawElementsInstanced(gl.TRIANGLES, 36, gl.UNSIGNED_SHORT, 0, sets.nt);
       gl.disable(gl.CULL_FACE); gl.depthMask(false);
-      if (sets.nr && I < 0.98) { sub1(sets.rd, E.rings); P.ring.use().set(com); gl.bindVertexArray(sets.vR); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, sets.nr); }
+      if (sets.nr && I < 0.98) { P.ring.use().set(com); gl.bindVertexArray(sets.vR); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, sets.nr); }
       const lk = (S, o, dots) => {
         P.link.use().set(Object.assign({ uWide: 1, uFade: 0.9, uGain: 1, uDash: 0.9, uSpeed: 5, uLam: 6.25, uWave: s.wave || NOWAVE }, com, o)); gl.bindVertexArray(S.vL); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 2 * (SEG + 1), S.n);
         if (!dots) return; P.dot.use().set(Object.assign({ uSpeed: 5, uSize: 1.35, uFade: 0.9, uGain: 1 }, com, o)); gl.bindVertexArray(S.vD);
         for (let k = 0; k < dots; k++) { P.dot.set({ uK: k / dots }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, S.n); }
       };
-      lk(sets.links, { uWide: s.wide || 1, uGain: (s.gain || 1) * (1 - 0.85 * I) }, s.dots == null ? 3 : s.dots);
-      gl.enable(gl.CULL_FACE); P.skin.use().set(Object.assign({ uScale: 1, uWob: 0.05, uNr: s.clear ? 1 : 0 }, com)); gl.bindVertexArray(sets.vS); gl.drawElementsInstanced(gl.TRIANGLES, B.n3, gl.UNSIGNED_SHORT, 0, n);
+      if (!vr || vr.lk.n) lk(vr ? vr.lk : sets.links, { uWide: s.wide || 1, uFade: s.fade || 0.9, uGain: (s.gain || 1) * (1 - 0.85 * I) }, s.dots == null ? 3 : s.dots);
+      if (vr && !day && I < 0.9) { P.halo.use().set(com); gl.bindVertexArray(vr.halo); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); }
+      gl.enable(gl.CULL_FACE); P.skin.use().set(Object.assign({ uScale: 1, uWob: 0.05, uNr: s.clear ? 1 : 0 }, com));
+      if (vr) { gl.bindVertexArray(vr.far); gl.drawElementsInstanced(gl.TRIANGLES, B.n2, gl.UNSIGNED_SHORT, 0, n - vr.near); gl.bindVertexArray(vr.close); gl.drawElementsInstanced(gl.TRIANGLES, B.n3, gl.UNSIGNED_SHORT, 0, vr.near); }
+      else { gl.bindVertexArray(sets.vS); gl.drawElementsInstanced(gl.TRIANGLES, B.n3, gl.UNSIGNED_SHORT, 0, n); }
       // the inside
       if (inn && near > 0.01) {
         const N = innDef, one = new Float32Array([N.val || 0, 0, 1, N.off || 0]); sub1(inn.oneD, one);
@@ -366,8 +428,11 @@ void main(){ vec2 q=vU-.5; float r2=dot(q*uAsp,q*uAsp); vec2 ab=q*r2*uAber; vec3
         for (let k = 0; k < 3; k++) { P.dot.set({ uK: k / 3 }); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, inn.S.n); }
         if (I < 0.99) { gl.enable(gl.CULL_FACE); sub1(inn.oneD, new Float32Array([(N.val || 0) * 0.5, s.focusGlow || 0, 0.55 * near * (1 - I), N.off || 0])); P.skin.use().set(Object.assign({ uScale: 1, uWob: 0.05, uNr: 0 }, com)); gl.bindVertexArray(inn.vSk); gl.drawElementsInstanced(gl.TRIANGLES, B.n5, gl.UNSIGNED_SHORT, 0, 1); }
       }
-      if (s.tube && s.tube.on > 0.01) { const t = s.tube; gl.disable(gl.CULL_FACE); P.tube.use().set(Object.assign({}, com, { uA: t.a, uB: t.b, uBow: t.bow, uRad: t.r, uW: t.v, uIn: t.on })); gl.bindVertexArray(B.vTube); gl.drawElements(gl.TRIANGLES, B.nTube, gl.UNSIGNED_SHORT, 0); }
-      gl.disable(gl.CULL_FACE); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true);
+      if (s.tube && s.tube.on > 0.01 && P.tube) { const t = s.tube; gl.disable(gl.CULL_FACE); P.tube.use().set(Object.assign({}, com, { uA: t.a, uB: t.b, uBow: t.bow, uRad: t.r, uW: t.v, uIn: t.on })); gl.bindVertexArray(B.vTube); gl.drawElements(gl.TRIANGLES, B.nTube, gl.UNSIGNED_SHORT, 0); }
+      gl.disable(gl.CULL_FACE); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(true); gl.bindVertexArray(null);
+    }
+    // the last passes of the flat picture: light that spills over, the tone curve, the edges of the lens
+    function finish(s, w, h, day) {
       if (MS) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, T.fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, T.res); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]); }
       // light that spills over: smaller and smaller copies of the bright parts, added back up
       gl.bindVertexArray(B.none); const lv = T.lv;
