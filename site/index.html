@@ -281,6 +281,7 @@ html.slides .sn-tab { display: none; }
    room (instructor, Dec 31, 2026). They come back into the bar while the reader has hidden the toolbar (.notools). The Tools panel stays: the ••• menu opens it */
 html.slides:not(.pres, .notools) .lecbar :is(#sOver, #sNotes, #sTools, #sFull, .lb-sep, .seg) { display: none; }
 html.slides:not(.pres, .notools) .lecbar :is(.slide-ctl, .slide-ctl .menu-wrap) { align-self: stretch; }
+html.slides.notools .lecbar .btn.lb .bl { display: none; } html.slides.notools .lecbar .btn.lb { padding: .55em .62em; }   /* icons only, the titles go first */
 .lecbar .crumb { flex: 1 1 8em; container-type: inline-size; }
 /* short on room: the chapter chip keeps only its badge (full name in its tooltip), so the section name gets the space */
 @container (max-width: 680px) { .crumb .cr-ch span { display: none; } .crumb .cr-ch { flex: none; min-width: 0; padding-right: 4px; } }
