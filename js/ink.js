@@ -7,7 +7,8 @@
    solution opens above it.
    Shapes (instructor, Dec 2026): holding the pen still at the end of a stroke turns a drawn line, arc, arrow, square,
    triangle, circle… into a clean one (js/ink-shapes.js). Moving on before lifting resizes and turns it; afterwards it has
-   handles. A shape is a stroke that also has `sh`, its geometry; `pts` then holds its outline.
+   handles. A shape is a stroke that also has `sh`, its geometry; `pts` then holds its outline. A closed one can have a `fill`
+   (a color; `solid`: not see-through) (instructor, Jan 1, 2027).
    Typed text (instructor, Dec 2026) is a mark too, tool 'text': see js/ink-text.js, and "typed text" below. */
 (function () {
   'use strict';
@@ -19,7 +20,7 @@
     // the last color and thickness of each, kept in this browser; width = CSS px at the current unit width
     // er: the eraser takes away the part of a stroke it passes over ('part') or the whole stroke ('whole'); width = its diameter
     style: { pen: { color: '--ink-maroon', width: 2.5 }, pencil: { color: '--ink-graphite', width: 2.5 }, hl: { color: '--ink-hl', width: 18 }, er: { mode: 'part', width: 24 }, laser: { color: '--laser-red', width: 5, dash: '' },
-      shape: { kind: 'arrow', sides: 6, grid: 0, color: '--ink-maroon', width: 2.5, dash: '' },   // the shapes tool: the shape last picked; sides: of a polygon; grid: behind axes
+      shape: { kind: 'arrow', sides: 6, grid: 0, color: '--ink-maroon', width: 2.5, dash: '', fill: '', solid: 0 },   // the shapes tool: the shape last picked; sides: of a polygon; grid: behind axes; fill: a color, '' = none
       // typed text: size = of the letters, 1 = the unit's own letter size, so that it grows with the slide; frame = its thickness in px, 0 = none
       text: { font: 'sans', b: 0, size: 1.06, color: '--ink-maroon', frame: 0, fcolor: '--ink-maroon' } },
     store: {},           // "mode:unitId" -> [stroke]
@@ -38,6 +39,7 @@
     onKept: () => {}     // the eraser went over axes only, which it leaves (see eraseAt)
   };
   const KINDS = ['line', 'arrow', 'arrow2', 'curve', 'curve2', 'block', 'block2', 'triangle', 'right', 'rect', 'square', 'ellipse', 'circle', 'diamond', 'star', 'poly', 'axes', 'axes1'];   // of the shapes tool; InkShapes.make draws them
+  const OPEN = /^(line|arrow2?|curve2?|axes1?)$/;   // of these, the ones with no inside to fill
   const STYLE_KEY = 'lecture-ink-style-v1';
   try {
     const v = JSON.parse(localStorage.getItem(STYLE_KEY) || '{}') || {};
@@ -45,7 +47,8 @@
     for (const t of ['pen', 'pencil', 'hl', 'shape']) if (v[t] && /^--ink-[a-z-]+$/.test(v[t].color) && v[t].width > 0 && v[t].width < 100) state.style[t] = { color: v[t].color, width: v[t].width, dash: t !== 'hl' && /^(dash|dot)$/.test(v[t].dash) ? v[t].dash : '' };
     state.style.shape.kind = kind; state.style.shape.sides = v.shape && v.shape.sides >= 3 && v.shape.sides <= 10 ? Math.round(v.shape.sides) : 6;
     state.style.shape.grid = v.shape && v.shape.grid ? 1 : 0;
-    if (v.laser) state.style.laser = { color: /^--laser-(green|blue)$/.test(v.laser.color) ? v.laser.color : '--laser-red', width: v.laser.width >= 1 && v.laser.width <= 30 ? v.laser.width : 5, dash: /^(dash|dot)$/.test(v.laser.dash) ? v.laser.dash : '' };
+    state.style.shape.fill = v.shape && /^--ink-[a-z-]+$/.test(v.shape.fill) ? v.shape.fill : ''; state.style.shape.solid = v.shape && v.shape.solid ? 1 : 0;
+    if (v.laser) state.style.laser = { color: /^--laser-(green|blue)$/.test(v.laser.color) ? v.laser.color : '--laser-red', width: v.laser.width >= 1 && v.laser.width <= 30 ? v.laser.width : 5, dash: /^(dash|dot|star)$/.test(v.laser.dash) ? v.laser.dash : '' };
     const x = v.text, col = c => /^--ink-[a-z-]+$/.test(c);
     if (x && col(x.color) && col(x.fcolor) && x.size > 0.2 && x.size < 20) state.style.text = { font: Object.prototype.hasOwnProperty.call(window.InkText.FONTS, x.font) ? x.font : 'sans', b: x.b ? 1 : 0, size: x.size, color: x.color, frame: x.frame > 0 && x.frame < 40 ? x.frame : 0, fcolor: x.fcolor };
     if (v.write === 'pencil') state.write = 'pencil';
@@ -155,6 +158,7 @@
   }
   const topIn = (unit, e) => { const u = unit.getBoundingClientRect(); return r5((e.getBoundingClientRect().top - u.top) / u.width); };
   const isAxes = s => !!s.sh && s.sh.k === 'axes';
+  const closed = s => { const p = s.pts, n = p.length; return !!s.sh && !isAxes(s) && n > 3 && Math.hypot(p[0][0] - p[n - 1][0], p[0][1] - p[n - 1][1]) < 1e-3; };   // a shape with an inside
   const topOf = s => (s.gr ? s.gr[0] : '');   // gr: the ids of the groups a mark is in, the outermost first ('' = in none)
   const spanOf = s => s.pts.reduce((b, p) => [Math.min(b[0], p[0]), Math.min(b[1], p[1]), Math.max(b[2], p[0]), Math.max(b[3], p[1])], [Infinity, Infinity, -Infinity, -Infinity]);
   // Tie the strokes that have no anchor yet to the block under their middle. A stroke right beside the one before it, as in a
@@ -683,18 +687,25 @@
     }
     ctx.restore();
   }
+  // The inside of a closed shape, under its line: see-through, so that the words below it can be read, or solid.
+  function paintFill(ctx, s, W, a) {
+    ctx.save(); ctx.fillStyle = css(s.fill); ctx.globalAlpha *= a;
+    ctx.beginPath(); s.pts.forEach((v, i) => (i ? ctx.lineTo(v[0] * W, v[1] * W) : ctx.moveTo(v[0] * W, v[1] * W))); ctx.fill(); ctx.restore();
+  }
+  const filled = s => !!s.fill && closed(s), fillOf = s => (s.solid ? 1 : 0.28);
   function drawStroke(ctx, s, W, spot) {
     if (s.img) { drawPic(ctx, s, W); return; }
     if (s.tool === 'text') { TXT.draw(ctx, s, W, css); return; }
     ctx.save();
     ctx.strokeStyle = css(s.color);
     if (s.tool === 'hl') ctx.globalAlpha = 0.35;
-    if (s.tool === 'hl' && !s.sh && !s.poly && s.pts.length > 1 && madeOf(s, W).S.length > 60) washOf(ctx, s, W, spot);
-    else trace(ctx, s, W, 1, spot);
+    if (s.tool === 'hl' && (filled(s) || (!s.sh && !s.poly && s.pts.length > 1 && madeOf(s, W).S.length > 60))) { washOf(ctx, s, W, spot); ctx.restore(); return; }
+    if (filled(s)) paintFill(ctx, s, W, fillOf(s));
+    trace(ctx, s, W, 1, spot);
     ctx.restore();
   }
   // Safari strokes a long path in parts, and see-through color is darker where two parts meet. So a long highlight is
-  // painted solid on a helper canvas first, and laid down see-through in one go.
+  // painted solid on a helper canvas first, and laid down see-through in one go. So is a filled one: its line and its inside overlap.
   function washOf(ctx, s, W, spot) {
     const T = ctx.getTransform(), k = T.a, b = madeOf(s, W).box, lim = spot ? [Math.max(b[0], spot[0]), Math.max(b[1], spot[1]), Math.min(b[2], spot[2]), Math.min(b[3], spot[3])] : b;
     const x0 = Math.max(0, Math.floor(lim[0] * k + T.e)), x1 = Math.min(ctx.canvas.width, Math.ceil(lim[2] * k + T.e)), y0 = Math.max(0, Math.floor(lim[1] * k + T.f)), y1 = Math.min(ctx.canvas.height, Math.ceil(lim[3] * k + T.f));
@@ -705,6 +716,7 @@
       const hh = Math.min(BAND, y1 - y), h = helperOf(9, w, hh);
       h.setTransform(1, 0, 0, 1, 0, 0); h.globalCompositeOperation = 'source-over'; h.globalAlpha = 1; h.clearRect(0, 0, w, hh);
       h.setTransform(k, 0, 0, k, T.e - x0, T.f - y); h.strokeStyle = ctx.strokeStyle;
+      if (filled(s)) paintFill(h, s, W, 1);
       trace(h, s, W, 1, spot);
       ctx.drawImage(h.canvas, 0, 0, w, hh, x0, y, w, hh);
     }
@@ -745,6 +757,7 @@
       if (!s.pts.length) return;
       const box = madeOf(s, W).box;
       if (part && !meet(box, part)) return;
+      if (s.tool === 'pencil' && filled(s)) { flush(); paintFill(ctx, s, W, fillOf(s)); }
       if (s.tool === 'pencil') { if (over.some(o => meet(madeOf(o, W).box, box))) flush(); run.push(s); }
       else if (run.length) over.push(s);
       else drawStroke(ctx, s, W, part);
@@ -789,7 +802,7 @@
     if (cur !== sentCur || cur.sh || cur.pts.length < sentN) { sentCur = cur; sentN = 0; }
     if (sentN === cur.pts.length) return;
     const m = { line: keyOf(L.unit), at: sentN, pts: cur.pts.slice(sentN) };
-    if (!sentN) m.s = { tool: cur.tool, color: cur.color, w: cur.w, dash: cur.dash, sh: cur.sh };
+    if (!sentN) m.s = { tool: cur.tool, color: cur.color, w: cur.w, dash: cur.dash, sh: cur.sh, fill: cur.fill, solid: cur.solid };
     sentN = cur.pts.length; state.share(m);
   }
   const layerOf = key => state.layers.find(L => L.unit.isConnected && keyOf(L.unit) === key);
@@ -997,7 +1010,7 @@
       seen(L.unit).forEach(s => {
         const q = s.pts, n = q.length; if (n < 2) return;
         const b = spanOf(s), w = (b[2] - b[0]) * m.k, h = (b[3] - b[1]) * m.k, e = 6 / m.k;
-        const shut = isAxes(s) ? inPoly([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => { const { c, r, t } = s.sh, X = i * r[0], Y = j * r[1]; return [c[0] + X * Math.cos(t) - Y * Math.sin(t), c[1] + X * Math.sin(t) + Y * Math.cos(t)]; }), x, y) : s.sh && n > 3 && Math.hypot(q[0][0] - q[n - 1][0], q[0][1] - q[n - 1][1]) < 1e-3 && inPoly(q, x, y);
+        const shut = isAxes(s) ? inPoly([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => { const { c, r, t } = s.sh, X = i * r[0], Y = j * r[1]; return [c[0] + X * Math.cos(t) - Y * Math.sin(t), c[1] + X * Math.sin(t) + Y * Math.cos(t)]; }), x, y) : closed(s) && inPoly(q, x, y);
         if (!shut && (Math.max(w, h) > 120 || x < b[0] - e || x > b[2] + e || y < b[1] - e || y > b[3] + e)) return;
         if (w * h < size) { size = w * h; best = { L, key: keyOf(L.unit), s }; }
       });
@@ -1071,7 +1084,8 @@
   function selInfo() {
     if (!group) return null;
     const same = v => (v.every(x => x === v[0]) ? v[0] : ''), of = (n, l) => l.length && {
-      n: l.length, kind: n, color: same(l.map(g => g.s.color)), dash: same(l.map(g => g.s.dash || 'solid')), width: same(l.map(g => Math.round(g.s.w * g.L.w * 2) / 2))
+      n: l.length, kind: n, color: same(l.map(g => g.s.color)), dash: same(l.map(g => g.s.dash || 'solid')), width: same(l.map(g => Math.round(g.s.w * g.L.w * 2) / 2)),
+      fill: l.some(g => closed(g.s)) ? same(l.filter(g => closed(g.s)).map(g => g.s.fill || 'none')) : null, solid: same(l.filter(g => filled(g.s)).map(g => (g.s.solid ? 1 : 0)))   // fill: null = nothing here can be filled
     };
     const axes = group.list.filter(g => isAxes(g.s)), lines = group.list.filter(g => g.s.tool !== 'hl' && !boxed(g.s)), b = groupBox(), text = group.list.filter(g => g.s.tool === 'text').map(g => textStyle(g.L, g.s));
     return { n: group.list.length, box: b, lone: !!lone(), words: !!words(), group: canGroup(), ungroup: groupsIn().size > 0, axes: axes.length && { n: axes.length, grid: axes.every(g => g.s.sh.grid) }, text: text.length ? Object.assign({ n: text.length }, ...Object.keys(text[0]).map(k => ({ [k]: same(text.map(t => t[k])) }))) : 0, line: of(lines.every(g => g.s.tool === 'pencil') ? 'pencil' : 'pen', lines), hl: of('hl', group.list.filter(g => g.s.tool === 'hl')) };
@@ -1185,6 +1199,8 @@
       if (v.color) g.s.color = v.color;
       if (v.width) g.s.w = v.width / g.L.w;
       if (v.dash != null) { if (v.dash) g.s.dash = v.dash; else delete g.s.dash; }
+      if (v.fill != null && closed(g.s)) { if (v.fill) g.s.fill = v.fill; else { delete g.s.fill; delete g.s.solid; } }
+      if (v.solid != null && g.s.fill) { if (v.solid && kind !== 'hl') g.s.solid = 1; else delete g.s.solid; }
       if (v.grid != null && isAxes(g.s)) { g.s.sh = Object.assign({}, g.s.sh, { grid: 1 }); if (!v.grid) delete g.s.sh.grid; }
     });
     layersOf(group.list).forEach(redraw); saved(); paintGroup(); state.onSelect(selInfo());
@@ -1499,6 +1515,7 @@
         const k = canvas.getBoundingClientRect().width / (L.l + L.w + L.r), g = state.rule.edge(e.clientX, e.clientY, active.cur.w * L.w * k);
         if (g) active.cur.rule = { g, k, a: along(g, e), h: shape && state.style.shape.kind !== 'line', both: shape && state.style.shape.kind === 'arrow2' };
       }
+      if (shape && state.style.shape.fill && !OPEN.test(state.style.shape.kind)) { active.cur.fill = state.style.shape.fill; if (state.style.shape.solid) active.cur.solid = 1; }
       if (shape) { active.cur.made = { kind: state.style.shape.kind, sides: state.style.shape.sides, grid: state.style.shape.grid, from: [x, y] }; return; }
       addPoint(e);
       if (!active.cur.rule) rest([x, y], true);
@@ -1778,6 +1795,29 @@
   // glow (as r, g, b) and the pale core; red, green or blue (instructor, Dec 2026: click the laser button again, or hold it)
   const BEAM = { '--laser-red': ['255,32,32', '#ffd9d9'], '--laser-green': ['22,210,60', '#deffe4'], '--laser-blue': ['38,120,255', '#d9e8ff'] };
   const laserOn = e => state.tool === 'laser' && !(e.pointerType === 'touch' && !(laser.cur && laser.cur.id === e.pointerId) && (e.type !== 'pointerdown' || isHand(e) || fingers.size > 1));   // a touch from its landing on, unless it is the hand
+  // The shooting star (instructor, Jan 1, 2027): thick at the laser's point, narrower and narrower to where the line began. A
+  // path to fill, d px thick at its point: a tapered piece and a disc at every step, all turning the same way, so that they add
+  // up to one shape and see-through color is nowhere darker.
+  function starPoints(p) {   // along the curve, a few px apart, each with its distance from the start
+    const out = [[p[0][0], p[0][1], 0]], mid2 = i => [(p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2];
+    const add = (x, y) => { const a = out[out.length - 1], d = Math.hypot(x - a[0], y - a[1]); if (d > 1.5) out.push([x, y, a[2] + d]); };
+    let a = p[0];
+    for (let i = 1; i < p.length; i++) {
+      const last = i === p.length - 1, q = p[i], b = last ? q : mid2(i), n = Math.min(24, Math.ceil((Math.hypot(q[0] - a[0], q[1] - a[1]) + Math.hypot(b[0] - q[0], b[1] - q[1])) / 5));
+      for (let j = 1; j <= n; j++) { const t = j / n, u = 1 - t; add(u * u * a[0] + 2 * u * t * q[0] + t * t * b[0], u * u * a[1] + 2 * u * t * q[1] + t * t * b[1]); }
+      a = b;
+    }
+    return out;
+  }
+  function starPath(pts, d) {
+    const P = new Path2D(), all = pts[pts.length - 1][2] || 1, r = v => d / 2 * (0.05 + 0.95 * Math.pow(v[2] / all, 0.75));
+    pts.forEach((b, i) => {
+      const rb = r(b);
+      if (i) { const a = pts[i - 1], ra = r(a), l = Math.hypot(b[0] - a[0], b[1] - a[1]), x = -(b[1] - a[1]) / l, y = (b[0] - a[0]) / l; P.moveTo(a[0] - x * ra, a[1] - y * ra); P.lineTo(b[0] - x * rb, b[1] - y * rb); P.lineTo(b[0] + x * rb, b[1] + y * rb); P.lineTo(a[0] + x * ra, a[1] + y * ra); P.closePath(); }
+      P.moveTo(b[0] + rb, b[1]); P.arc(b[0], b[1], rb, 0, 2 * Math.PI);
+    });
+    return P;
+  }
   function laserPaint() {
     laser.raf = 0;
     // its own size, not the window's: while the page is zoomed with two fingers Safari's innerWidth is only the part in view
@@ -1785,13 +1825,18 @@
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     const o = cv.getBoundingClientRect();   // not at 0, 0 while zoomed
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H); c.translate(-o.left, -o.top);
-    laser.tail =laser.tail.filter(p => now - p[2] < TAIL);
+    laser.tail = laser.tail.filter(p => now - p[2] < ((laser.look || state.style.laser).dash === 'star' ? 2 * TAIL : TAIL));
     laser.trails = laser.trails.filter(s => !s.end || now - s.end < FADE);
     c.lineCap = c.lineJoin = 'round';
-    // its look: this reader's own, or that of the other window; k = its size, 1 = as thick as it always was; the trail can be dashed or dotted
+    // its look: this reader's own, or that of the other window; k = its size, 1 = as thick as it always was; the trail can be dashed, dotted or a shooting star
     const { color, width, dash } = laser.look || state.style.laser, [glow, core] = BEAM[color] || BEAM['--laser-red'], k = (width || 5) / 5;
     const line = (p, a, tail) => {
       if (p.length < 2) return;
+      if (dash === 'star') {
+        const pts = starPoints(p), fill = (d, col, al) => { c.globalAlpha = al; c.fillStyle = col; c.fill(starPath(pts, d)); };
+        fill(20 * k, `rgb(${glow})`, a * 0.28); fill(10 * k, `rgb(${glow})`, a); fill(2 * k, core, a * 0.9);
+        return;
+      }
       const path = () => { c.beginPath(); c.moveTo(p[0][0], p[0][1]); for (let i = 1; i < p.length - 1; i++) c.quadraticCurveTo(p[i][0], p[i][1], (p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2); c.lineTo(p[p.length - 1][0], p[p.length - 1][1]); c.stroke(); };
       c.setLineDash(tail || !dash ? [] : dash === 'dash' ? [16 * k, 17 * k] : [0.01, 15 * k]);
       c.globalAlpha = a * 0.28; c.strokeStyle = `rgb(${glow})`; c.lineWidth = 13 * k; path();
@@ -1800,7 +1845,7 @@
       c.setLineDash([]);
     };
     for (const s of laser.trails) line(s.p, s.end ? 1 - (now - s.end) / FADE : 1);
-    if (!laser.cur) line(laser.tail, 0.45, true);
+    if (!laser.cur) line(laser.tail, dash === 'star' ? 0.7 : 0.45, true);
     if (laser.dot) {
       const [x, y] = laser.dot, g = c.createRadialGradient(x, y, k, x, y, 16 * k);
       g.addColorStop(0, `rgba(${glow},.75)`); g.addColorStop(0.45, `rgba(${glow},.3)`); g.addColorStop(1, `rgba(${glow},0)`);
@@ -1973,7 +2018,7 @@
     setFinger(on) { finger = !!on; try { localStorage.setItem(FINGER_KEY, on ? '1' : '0'); } catch (e) { /* storage unavailable */ } },
     // 'pen' or 'pencil', whichever was used last
     get writer() { return state.write; },
-    // { color, width } of the pen ('pen'), the pencil ('pencil'), the highlighter ('hl') or the laser ('laser'); all but the highlighter also have dash: '' | 'dash' | 'dot', and the shapes tool ('shape') also a kind (KINDS), sides and grid. The eraser ('er') has { mode: 'part' | 'whole', width }.
+    // { color, width } of the pen ('pen'), the pencil ('pencil'), the highlighter ('hl') or the laser ('laser'); all but the highlighter also have dash: '' | 'dash' | 'dot', and the shapes tool ('shape') also a kind (KINDS), sides, grid, fill and solid. The eraser ('er') has { mode: 'part' | 'whole', width }.
     // Text ('text') has { font, b, size, color, frame, fcolor }: of the text being typed or picked, else as the next one will be.
     style: t => { const g = t === 'text' && (typing || (state.tool === 'text' && words())); return g ? textStyle(g.L, g.s) : state.style[t]; },
     setStyle(t, v) {
@@ -1983,10 +2028,11 @@
       else if (t === 'text' && state.tool === 'text' && words()) restyle('text', v);
       if (t === 'laser') laser.look = null;
       if (t === 'er') eraserPointer();
-      if (t === 'shape' && state.tool === 'shape' && sel) { if (v.kind) setGroup(null); else dressShape(v); }   // another shape: the next drag draws it, also from inside the one before
+      if (t === 'shape' && state.tool === 'shape' && sel) { if (v.kind) setGroup(null); else dressShape(v.fill ? { fill: v.fill, solid: state.style.shape.solid } : v); }   // another shape: the next drag draws it, also from inside the one before
       saveStyle();
       state.onChange();
     },
+    fills: kind => !OPEN.test(kind),   // has this shape an inside?
     canUndo: () => lastHere(state.undo) >= 0,
     canRedo: () => lastHere(state.redo) >= 0,
     // The marks picked with the select tool, or the shape that has the handles. info() is what state.onSelect gets: null when none are. The rest return how many marks they acted on.

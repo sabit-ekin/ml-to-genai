@@ -190,7 +190,7 @@
     laser: {
       name: 'Laser', note: 'Press and drag for a line that fades', colors: [['--laser-red', 'Red'], ['--laser-green', 'Green'], ['--laser-blue', 'Blue']],
       widths: [[3, 'Fine'], [5, 'Medium'], [9, 'Thick'], [14, 'Extra thick']],
-      dashes: [['', 'Solid', ''], ['dash', 'Dashed', '7 6'], ['dot', 'Dotted', '.01 5.6']]
+      dashes: [['', 'Solid', ''], ['dash', 'Dashed', '7 6'], ['dot', 'Dotted', '.01 5.6'], ['star', 'Shooting star: thick at the point, narrower toward its tail', null]]
     },
     text: {   // typed text (instructor, Dec 2026); its rows come from textRows. sizes: 1 = the letters of the slide or the notes
       name: 'Text', note: 'Click on the page and type. Click beside it when you are done.',
@@ -211,6 +211,12 @@
       + `<span>${pre}Frame color</span><div>${dots('fcolor', v.frame === 0 ? '' : v.fcolor)}</div>`;
   }
   const textPatch = b => ({ [b.dataset.tx]: /^(b|size|frame)$/.test(b.dataset.tx) ? +b.dataset.v : b.dataset.v });
+  // The rows for the inside of a shape, the same in the toolbar and on a picked shape. f: 'line' | 'hl' there; v = the style now ('' = they differ), no: nothing to fill
+  function fillRows(o, v, f = '', pre = '', no = false) {
+    const b = (at, name, on, inner, css = '', off = no) => `<button${f ? ` data-f="${f}"` : ''} ${at} aria-label="${name}" title="${name}"${css} aria-pressed="${!!on}"${off ? ' disabled' : ''}>${inner}</button>`, none = !v.fill || v.fill === 'none';
+    return `<span>${pre}Fill</span><div class="fills">${b('data-fl=""', 'No fill', v.fill === '' && f ? false : none, '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19L19 5"/><rect x="3.500" y="3.500" width="17" height="17" rx="3"/></svg>')}${o.colors.map(([c, n]) => b(`data-fl="${c}"`, 'Fill: ' + n.toLowerCase(), c === v.fill, '<i></i>', ` style="--c:var(${c})"`)).join('')}</div>`
+      + (f === 'hl' ? '' : `<div class="fills">${[['0', 'See-through'], ['1', 'Solid']].map(([x, n]) => b(`data-so="${x}"`, n, !none && String(v.solid || 0) === x && v.solid !== '', n, '', no || (none && !(f && v.fill === '')))).join('')}</div>`);
+  }
   // The polygon's own picture, with the sides it has now
   const polyPath = n => 'M' + Array.from({ length: n }, (_, i) => { const a = Math.PI * (0.5 + 1 / n + 2 * i / n); return [12 + 9.5 * Math.cos(a), 12.5 + 9.5 * Math.sin(a)].map(x => x.toFixed(2)).join(' '); }).join('L') + 'z';
   const SHAPES_ICON = 'M3 3H13V13H3z';   // a square; the circle behind it (.back) is in index.html
@@ -276,7 +282,7 @@
         if (b.dataset.a === 'style') { const p = sbar.querySelector('.sb-style'); p.hidden = !p.hidden; b.setAttribute('aria-expanded', String(!p.hidden)); placeBar(); return; }
         if (b.dataset.a) { sact[b.dataset.a](); return; }
         if (b.dataset.tx) { MARKS.style('text', textPatch(b)); return; }
-        MARKS.style(b.dataset.f, b.dataset.g ? { grid: b.getAttribute('aria-pressed') === 'true' ? 0 : 1 } : b.dataset.k ? { color: b.dataset.k } : b.dataset.w ? { width: +b.dataset.w } : { dash: b.dataset.l });
+        MARKS.style(b.dataset.f, b.dataset.fl != null ? { fill: b.dataset.fl } : b.dataset.so ? { solid: +b.dataset.so } : b.dataset.g ? { grid: b.getAttribute('aria-pressed') === 'true' ? 0 : 1 } : b.dataset.k ? { color: b.dataset.k } : b.dataset.w ? { width: +b.dataset.w } : { dash: b.dataset.l });
       });
       document.body.appendChild(sbar);
       window.addEventListener('scroll', () => { if (!sbar.hidden) { if (sbAt && sbAt.info) { sbAt.info = MARKS.info(); if (sbAt.info) placeBar(); } else selBar(null); } }, { passive: true });
@@ -292,11 +298,12 @@
         const o = INKS[v.kind], f = v.kind === 'hl' ? 'hl' : 'line', on = x => ` aria-pressed="${x}"`, two = now.length > 1 ? (f === 'hl' ? 'Highlights: ' : 'Lines: ') : '';
         return `<span>${two}Color</span><div>${o.colors.map(([c, n]) => `<button data-f="${f}" data-k="${c}" aria-label="${n}" title="${n}" style="--c:var(${c})"${on(c === v.color)}><i></i></button>`).join('')}</div>`
           + `<span>${two}Thickness</span><div style="--c:var(${v.color || '--ink'})">${o.widths.map(([w, n]) => `<button data-f="${f}" data-w="${w}" aria-label="${n}" title="${n}"${on(Math.abs(w - v.width) < 0.6 && v.width !== '')}><i style="height:${f === 'hl' ? Math.round(w * 0.55) : w}px"></i></button>`).join('')}</div>`
+          + (v.fill != null ? fillRows(o, v, f, two) : '')
           + (o.dashes ? `<span>${two}Line</span><div style="--c:var(${v.color || '--ink'})">${o.dashes.map(([d, n, a]) => `<button data-f="${f}" data-l="${d}" aria-label="${n}" title="${n}"${on((d || 'solid') === v.dash)}><svg viewBox="0 0 48 10" aria-hidden="true"><path d="M4 5H44" stroke-dasharray="${a}"/></svg></button>`).join('')}</div>` : '')
           + (f === 'line' && info.axes ? `<div><button data-f="line" data-g="1" title="Squares behind the axes"${on(info.axes.grid)}>Grid</button></div>` : '');
       }).join('');
       if (panel.dataset.html !== html) {
-        const f = panel.contains(document.activeElement) && document.activeElement, again = f && f.dataset.tx ? `[data-tx="${f.dataset.tx}"]${f.dataset.tx === 'b' ? '' : `[data-v="${f.dataset.v}"]`}` : f && ['k', 'w', 'l', 'g'].filter(x => f.dataset[x] != null).map(x => `[data-f="${f.dataset.f}"][data-${x}="${f.dataset[x]}"]`)[0];
+        const f = panel.contains(document.activeElement) && document.activeElement, again = f && f.dataset.tx ? `[data-tx="${f.dataset.tx}"]${f.dataset.tx === 'b' ? '' : `[data-v="${f.dataset.v}"]`}` : f && ['k', 'w', 'l', 'g', 'fl', 'so'].filter(x => f.dataset[x] != null).map(x => `[data-f="${f.dataset.f}"][data-${x}="${f.dataset[x]}"]`)[0];
         panel.innerHTML = panel.dataset.html = html;
         if (again && panel.querySelector(again)) panel.querySelector(again).focus({ preventScroll: true });
       }
@@ -305,6 +312,7 @@
   }
   // Above the marks when there is room, else below them, always inside the window and off the pill.
   function placeBar() {
+    sbar.style.maxHeight = innerHeight - 16 - (parseFloat(root.style.getPropertyValue(slides ? '--bh' : '--topbars')) || 0) + 'px';   // a phone held sideways: no taller than its room, then it scrolls
     const { info, at } = sbAt, w = sbar.offsetWidth, h = sbar.offsetHeight, b = info ? info.box : [at[0], at[1], at[0], at[1]], gap = !info ? 14 : info.lone ? 40 : 34;
     const p = pill.getBoundingClientRect(), top = 8 + (parseFloat(root.style.getPropertyValue(slides ? '--bh' : '--topbars')) || 0), low = Math.min(innerHeight, p.height && p.width > p.height && p.top > innerHeight / 2 ? p.top : innerHeight) - h - 8;
     const y = b[1] - gap - h >= top ? b[1] - gap - h : b[3] + gap <= low ? b[3] + gap : Math.max(top, Math.min(low, b[1] + 8));
@@ -389,7 +397,8 @@
       + (o.sides ? `<span>Sides of the polygon</span><div class="sides">${o.sides.map(n => `<button data-n="${n}" aria-label="Polygon with ${n} sides" title="Polygon with ${n} sides">${n}</button>`).join('')}</div>` : '')
       + `<span>${o.kinds ? 'Color' : o.name + ' color'}</span><div>${o.colors.map(([c, n]) => `<button data-k="${c}" aria-label="${n}" title="${n}" style="--c:var(${c})"><i></i></button>`).join('')}</div>`
       + (o.widths ? `<span>Thickness</span><div>${o.widths.map(([w, n]) => `<button data-w="${w}" aria-label="${n}" title="${n}"><i style="height:${k === 'hl' ? Math.round(w * 0.55) : w}px"></i></button>`).join('')}</div>` : '')
-      + (o.dashes ? `<span>Line</span><div>${o.dashes.map(([d, n, a]) => `<button data-l="${d}" aria-label="${n}" title="${n}"><svg viewBox="0 0 48 10" aria-hidden="true"><path d="M4 5H44" stroke-dasharray="${a}"/></svg></button>`).join('')}</div>` : '')
+      + (o.kinds ? fillRows(o, Ink.style(k), '', '', !Ink.fills(Ink.style(k).kind)) : '')
+      + (o.dashes ? `<span>Line</span><div>${o.dashes.map(([d, n, a]) => `<button data-l="${d}" aria-label="${n}" title="${n}"><svg viewBox="0 0 48 10" aria-hidden="true">${a === null ? '<path class="star" d="M2 5L41 1.500A3.500 3.500 0 0141 8.500z"/>' : `<path d="M4 5H44" stroke-dasharray="${a}"/>`}</svg></button>`).join('')}</div>` : '')
       + (o.widths && k !== 'laser' ? `<div><button data-r="1" title="A ruler to draw straight lines along (Shift+R)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8H22V16.500H2zM6 8V11M10 8V12.500M14 8V11M18 8V12.500"/></svg>Ruler</button>`
         + (o.kinds ? '<button data-g="1" title="Squares behind the axes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3H21V21H3zM9 3V21M15 3V21M3 9H21M3 15H21"/></svg>Grid</button>'
           : `<button data-ax="1" title="Coordinate axes, with or without a grid (Shift+G)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${INKS.shape.kinds.find(x => x[0] === 'axes')[2]}"/></svg>Axes</button>`) + '</div>' : '')
@@ -399,7 +408,7 @@
       use();
       if (b.dataset.r) { ruler(); return; }
       if (b.dataset.ax) { drawAxes(); return; }
-      Ink.setStyle(k, b.dataset.g ? { grid: Ink.style(k).grid ? 0 : 1 } : b.dataset.tx ? textPatch(b) : b.dataset.n ? { kind: 'poly', sides: +b.dataset.n } : b.dataset.s ? { kind: b.dataset.s } : b.dataset.k ? { color: b.dataset.k } : b.dataset.w ? { width: +b.dataset.w } : b.dataset.e ? { mode: b.dataset.e } : { dash: b.dataset.l }); markStyle();
+      Ink.setStyle(k, b.dataset.fl != null ? { fill: b.dataset.fl } : b.dataset.so ? { solid: +b.dataset.so } : b.dataset.g ? { grid: Ink.style(k).grid ? 0 : 1 } : b.dataset.tx ? textPatch(b) : b.dataset.n ? { kind: 'poly', sides: +b.dataset.n } : b.dataset.s ? { kind: b.dataset.s } : b.dataset.k ? { color: b.dataset.k } : b.dataset.w ? { width: +b.dataset.w } : b.dataset.e ? { mode: b.dataset.e } : { dash: b.dataset.l }); markStyle();
     }));
     markStyle(); syncPill();
     const pr = pill.getBoundingClientRect(), r = q2(k).getBoundingClientRect(), s = pstyle.style;
@@ -423,7 +432,8 @@
     const pg = pstyle.querySelector('[data-s="poly"] path'); if (pg) pg.setAttribute('d', polyPath(v.sides));
     if (v.color) pstyle.style.setProperty('--c', `var(${v.color})`);
     const gb = pstyle.querySelector('[data-g]'); if (gb) gb.hidden = !/^axes/.test(v.kind);   // a grid belongs to axes
-    pstyle.querySelectorAll('button:not([data-ax])').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.r ? rulerOn() : b.dataset.g ? !!v.grid : b.dataset.n ? v.kind === 'poly' && +b.dataset.n === v.sides : b.dataset.s ? b.dataset.s === v.kind : b.dataset.k ? b.dataset.k === v.color : b.dataset.w ? +b.dataset.w === v.width : b.dataset.e ? b.dataset.e === v.mode : b.dataset.l === (v.dash || ''))));
+    pstyle.querySelectorAll('[data-fl], [data-so]').forEach(b => { b.disabled = !Ink.fills(v.kind) || (b.dataset.so != null && !v.fill); });
+    pstyle.querySelectorAll('button:not([data-ax])').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.fl != null ? b.dataset.fl === v.fill : b.dataset.so ? !!v.fill && +b.dataset.so === v.solid : b.dataset.r ? rulerOn() : b.dataset.g ? !!v.grid : b.dataset.n ? v.kind === 'poly' && +b.dataset.n === v.sides : b.dataset.s ? b.dataset.s === v.kind : b.dataset.k ? b.dataset.k === v.color : b.dataset.w ? +b.dataset.w === v.width : b.dataset.e ? b.dataset.e === v.mode : b.dataset.l === (v.dash || ''))));
   }
   function secIds() { return pageUnit ? [pageUnit.dataset.id] : units.concat(...Object.values(away).map(a => (a ? a.nodes : []))).map(u => u.dataset.id); }   // the open section, with the parts that are hidden now
   function syncPill() {
