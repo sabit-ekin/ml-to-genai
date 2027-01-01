@@ -60,8 +60,10 @@ html.ios.slides:not(.pres) .spill.dock-b { bottom: calc(8px + env(safe-area-inse
 .spill .pn { font: 600 12.5px var(--mono); padding: 0 6px; min-width: 4.4em; white-space: nowrap; text-align: center; font-variant-numeric: tabular-nums; }
 .spill .psep { width: 1px; height: 20px; background: var(--pill-sep); margin: 0 4px; }
 .spill .pinks { display: flex; align-items: center; gap: 2px; }
-.spill :is([data-p="pen"], [data-p="pencil"], [data-p="hl"], [data-p="laser"]) { position: relative; }
-.spill :is([data-p="pen"], [data-p="pencil"], [data-p="hl"], [data-p="laser"])::after { content: ""; position: absolute; right: 5px; bottom: 5px; width: 6px; height: 6px; background: currentColor; clip-path: polygon(100% 0, 100% 100%, 0 100%); pointer-events: none; }
+.spill [data-p][aria-haspopup="true"] { position: relative; }
+.spill [data-p][aria-haspopup="true"]::after { content: ""; position: absolute; right: 5px; bottom: 5px; width: 6px; height: 6px; background: currentColor; clip-path: polygon(100% 0, 100% 100%, 0 100%); pointer-events: none; }
+.spill [data-p="shape"] svg { transform: translate(-2px, -2px); }
+.spill [data-p="er"] svg { transform: translate(-1px, -1.5px); }
 .spill .tint { fill: var(--c); }
 .spill button:has(> svg > .tint) svg { width: 20px; height: 20px; stroke-width: 1.8; }
 .spill [data-p="text"] svg { width: 24px; height: 24px; }
