@@ -74,6 +74,7 @@ html.ios.slides:not(.pres) .spill.dock-b { bottom: calc(8px + env(safe-area-inse
 .spill .pmenu [data-m="keys"][aria-pressed="true"]:not(:hover) { background: none; color: inherit; }
 .spill .pmenu:not(.pstyle) { overflow-y: auto; }
 .spill .pmenu button { white-space: nowrap; width: auto; height: auto; border-radius: 7px; padding: 7px 12px; text-align: left; font: 600 13px var(--ui); display: block; }
+.spill .pmenu button.inbar { display: none; }
 .spill.dock-t { bottom: auto; top: calc(14px + env(safe-area-inset-top, 0px)); }
 .spill.dock-l, .spill.dock-r { flex-direction: column; left: calc(10px + env(safe-area-inset-left, 0px)); right: auto; bottom: auto; top: 50%; transform: translateY(-50%); padding: 8px 4px; max-width: none; max-height: calc(100vh - 20px); }
 .spill.dock-r { left: auto; right: calc(10px + env(safe-area-inset-right, 0px)); }

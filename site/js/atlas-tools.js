@@ -60,6 +60,7 @@
   function showTools() {
     const may = mayDraw();
     $('sPill').hidden = !may || !(toolsOn || PRES); $('toolTab').hidden = !may || toolsOn || PRES;
+    root.classList.toggle('notools', !toolsOn && !PRES);   // the slides' top bar then has the buttons that are otherwise in the toolbar only
     document.querySelectorAll('.pswitch[data-tools]').forEach(b => b.setAttribute('aria-checked', String(toolsOn)));
   }
   /* The toolbar flows into the pen button in the corner, like a window into the Dock of a Mac, and out of it again, so that one sees where it
@@ -422,6 +423,7 @@
   }
   function secIds() { return pageUnit ? [pageUnit.dataset.id] : units.concat(...Object.values(away).map(a => (a ? a.nodes : []))).map(u => u.dataset.id); }   // the open section, with the parts that are hidden now
   function syncPill() {
+    const IN_BAR = [['shape', 'shape'], ['text', 'text'], ['laserst', 'laser'], ['ruler', 'pen pencil'], ['axes', 'pen pencil shape'], ['theme', 'theme'], ['snip', 'snip'], ['wbdel', 'wbdel'], ['hide', 'hide']];   // [••• menu item, its button(s)]
     const pill = $('sPill'), pmenu = $('pMenu');
     if (!pill || !pmenu) return;
     const t = Ink.tool, q = k => pill.querySelector(`[data-p="${k}"]`);
@@ -469,6 +471,8 @@
     }
     const onWb = slides && !!(units[cur] && units[cur].classList.contains('wb')), nWb = units.filter(u => u.classList.contains('wb')).length;
     pmenu.querySelector('[data-m="wbdel"]').hidden = !onWb; q('wbdel').hidden = !onWb;
+    // what has a button in the toolbar right now, or is in the panel of one (the laser's color; Ruler and Axes in the pen's), is not in the menu (instructor, Dec 31, 2026)
+    if (!pmenu.hidden) IN_BAR.forEach(([m, p]) => pmenu.querySelector(`[data-m="${m}"]`).classList.toggle('inbar', p.split(' ').some(x => { const b = q(x); return !!b && b.getClientRects().length > 0; })));
     const all = pmenu.querySelector('[data-m="wbdelall"]'); all.hidden = !nWb;
     if (!all.classList.contains('armed')) all.textContent = nWb > 1 ? `Delete all ${nWb} added blank pages` : 'Delete the added blank page';
     const here = pmenu.querySelector('[data-m="inksec"]'); here.hidden = !Ink.countBoth(secIds());
