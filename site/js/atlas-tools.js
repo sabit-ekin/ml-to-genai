@@ -456,7 +456,7 @@
     name(sh, kind ? `Shapes: ${kind[1].toLowerCase()}` : 'Shapes', kind ? `${kind[1]}${kind[0] === 'poly' ? ` with ${Ink.style('shape').sides} sides` : ''}. Click again for other shapes and colors` : 'Shapes: arrow, rectangle, circle, triangle… (U)');
     name(q('er'), 'Eraser', t === 'eraser' ? 'Eraser. Click again for its size, or to erase whole strokes' : 'Eraser (E). Hold for its size');
     q('undo').disabled = !Ink.canUndo(); q('redo').disabled = !Ink.canRedo();
-    if (q('bar')) q('bar').setAttribute('aria-pressed', String(document.querySelector('.lecbar').classList.contains('peek')));
+    if (q('bar')) { const on = document.querySelector('.lecbar').classList.contains('pin'); q('bar').setAttribute('aria-pressed', String(on)); name(q('bar'), 'Top bar', on ? 'Hide the top bar' : 'Show the top bar, and keep it (titles, Share, Print)'); }
     q('steps').setAttribute('aria-pressed', String(stepReveal)); name(q('steps'), 'Reveal step by step', `Reveal step by step: ${stepReveal ? 'on' : 'off'} (I)`);
     if (pageUnit) { /* no previous, next or number outside the sections */ } else if (!slides) {
       const subs = noteSubs(), at = noteAt(), no = at ? at.dataset.no : sec ? sec.pid : '', n = $('pNum'), dot = no.lastIndexOf('.');
@@ -546,7 +546,7 @@
     }, sel: () => toggleTool('select'), snip: () => snip(), undo: () => Ink.undo(), redo: () => Ink.redo(), clr: clearInk, hide: () => { setTools(false, true); $('toolTab').focus({ preventScroll: true }); }, full: () => $('sFull').click(), theme: () => toggleTheme(), slidesview: () => $('mSlides').click(), notesview: () => { location.hash = $('mNotes').getAttribute('href'); },
     more: () => { pmenu.hidden = !pmenu.hidden; pill.querySelector('[data-p="more"]').setAttribute('aria-expanded', String(!pmenu.hidden)); },
     // the slide's own question thread (the same one as its "Ask or comment" button in the notes); an added blank page uses the slide before it
-    bar: () => { const b = document.querySelector('.lecbar'); const on = !b.classList.contains('peek'); b.classList.toggle('peek', on); b.classList.toggle('pin', on); if (!on) closeMenus(); },
+    bar: () => { const b = document.querySelector('.lecbar'); const on = !b.classList.contains('pin'); b.classList.toggle('peek', on); b.classList.toggle('pin', on); b.classList.remove('low'); if (!on) closeMenus(); },
     ask: () => {
       let i = slides ? cur : units.indexOf(hop && noteAt() ? noteAt() : units[unitInView()]);
       while (i > 0 && units[i].classList.contains('wb')) i--;
