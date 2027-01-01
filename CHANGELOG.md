@@ -11,7 +11,7 @@ What changed in the course, for people who teach or study from their own copy. O
 [All changes since v2026.12](https://github.com/sabit-ekin/ml-to-genai/compare/v2026.12...main)
 
 - **Make it yours:** the toolbar is now faded while it is not in use, and comes back in full under the mouse or with a tap. Readers can also pick always shown, see-through or almost gone.
-- **Slides:** the top bar now always shows outside full screen, with the slide below it. In full screen it still appears when the mouse reaches the top edge, or stays if you press its button in the toolbar. On an iPad the toolbar stands below the slide instead of on it.
+- **Slides:** the top bar now always shows, also in full screen, with the slide below it. In full screen its button in the toolbar (or the ••• menu, where the toolbar has no room for it) hides it; it then appears only when the mouse reaches the top edge. On an iPad the toolbar stands below the slide instead of on it.
 - **Slides:** the chapter, section and subsection titles have more room in the top bar. Overview, Speaker notes, Tools, Full screen and the Notes | Slides switch are in the toolbar only, and come back to the top bar while the toolbar is hidden.
 - **Toolbar:** the ••• menu is shorter. It no longer repeats what has its own button in the toolbar. Shapes, Text and Eraser now have the small arrow that marks a tool with options, and the eraser's icon is half filled when it removes part of a stroke and fully filled when it removes whole strokes.
 - **Drawing:** marks you have selected can be grouped, so that one click picks, moves, resizes or copies them together, and ungrouped again (Ctrl or ⌘ G, with Shift to ungroup).
