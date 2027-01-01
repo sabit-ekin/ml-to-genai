@@ -12,6 +12,8 @@ What changed in the course, for people who teach or study from their own copy. O
 
 - **Make it yours:** the toolbar is now faded while it is not in use, and comes back in full under the mouse or with a tap. Readers can also pick always shown, see-through or almost gone.
 - **Slides:** the top bar now always shows outside full screen, with the slide below it. In full screen it still appears when the mouse reaches the top edge. On an iPad the toolbar stands below the slide instead of on it.
+- **Slides:** the chapter, section and subsection titles have more room in the top bar. Overview, Speaker notes, Tools, Full screen and the Notes | Slides switch are in the toolbar only, and come back to the top bar while the toolbar is hidden.
+- **Toolbar:** the ••• menu is shorter. It no longer repeats what has its own button in the toolbar.
 
 ## December 2026
 
