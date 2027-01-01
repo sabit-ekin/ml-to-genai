@@ -52,7 +52,7 @@ for (const [id, c] of Object.entries(D.INK)) for (const k of ['l', 'd']) {
     for (const [pid, p] of Object.entries(D.PAGE)) need(`toolbar: edge on the page | ${id} ${cid} ${pid} ${k}`, edge, rgb(p[k][0]), 3);
   }
 }
-for (const t of ['tool-navy', 'toolfill', 'page-white tool-teal toolglass', 'page-white paper-grid tool-black strong nolabs toolfill']) if (D.text(D.parse(t)) !== t) { bad++; console.log('FAIL the toolbar does not come back:', t, '->', D.text(D.parse(t))); }
+for (const t of ['tool-navy', 'toolfill', 'page-white tool-teal toolglass', 'page-white paper-grid tool-black strong nolabs toolfill', 'restfade', 'page-white toolglass restclear', 'page-white paper-grid tool-navy toolfill restfaint']) if (D.text(D.parse(t)) !== t) { bad++; console.log('FAIL the toolbar does not come back:', t, '->', D.text(D.parse(t))); }
 if (!/--tool:#122d62;--tool-ink:#122d62/.test(D.css(D.parse('tool-navy'))) || /--tool/.test(D.css(D.parse('accent-navy toolfill')))) { bad++; console.log('FAIL the toolbar color must be set only when it was picked'); }
 // what is saved comes back the same, and nonsense gives the standard look
 for (const [name, t] of D.READY) if (D.text(D.parse(t)).split(' ').sort().join(' ') !== t.replace('page-cream ', '').split(' ').sort().join(' ')) { bad++; console.log('FAIL ready-made design is not in the lists:', name); }

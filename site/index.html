@@ -952,7 +952,7 @@ html.pv.slides .chap { border-radius: 0; box-shadow: none; }
 html.pres .stagewrap, html.ios.slides .stagewrap { padding-bottom: var(--ph, 0px); }   /* an iPad too: underPill in app.js */
 html.pres :is(.sarrow, .otab, .sprog, .tour-offer, .spk, #newVer) { display: none !important; }
 html.pres.slides .chap { box-shadow: 0 0 0 1px var(--line); }
-html.pres .spill { opacity: 1; bottom: 6px; box-shadow: none; }
+html.pres .spill { bottom: 6px; box-shadow: none; } html.pres.slides .spill { opacity: 1; }
 html.pres .spill :is(.pgrip, .pseg, .pdock, [data-p="hide"], [data-m="hide"], [data-p="full"], [data-p="bar"], [data-p="notes"], [data-m="spk"], [data-m="tour"], [data-m="print"], [data-m="share"], [data-m="cite"]) { display: none !important; }
 /* --z: that page is scaled down to fit its part of the window (fitNow in presenter.html), and its toolbar is not, so that a finger still hits the buttons */
 html.pres.slides .spill { flex-wrap: wrap; justify-content: center; row-gap: 2px; border-radius: 22px; width: max-content; max-width: calc(100vw - 12px); } html.pres.slides .spill .psep { display: none; }
@@ -960,13 +960,27 @@ html.pres.slides .spill button:not(.pmenu button) { width: calc(32px * var(--z, 
 html.pres :is(.pstyle, .pmenu, .selbar) > * { zoom: var(--z, 1); }
 html.pres .lecbar:not(.peek) { box-shadow: none; }
 html.pres .lecbar > :not(.slide-ctl, :has(#toolsMenu)) { display: none; }
-.spill { display: flex; align-items: center; gap: 2px; position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 26; padding: 5px 8px; border-radius: 999px; background: var(--pill-bg); color: var(--pill-fg); border: 1.5px solid var(--pill-edge); box-shadow: 0 10px 26px -10px rgba(0,0,0,.5); max-width: calc(100vw - 24px); }
+.spill { display: flex; align-items: center; gap: 2px; position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 26; padding: 5px 8px; border-radius: 999px; background: var(--pill-bg); color: var(--pill-fg); border: 1.5px solid var(--pill-edge); box-shadow: 0 10px 26px -10px rgba(0,0,0,.5); max-width: calc(100vw - 24px); opacity: var(--rest-o, 1); }
 html.slides .spill { z-index: 29; opacity: 0; transition: opacity .25s; }
-html.slides.mouse-live .spill, html.slides .spill:hover, html.slides .spill:focus-within, html.slides .spill.pinned, html.slides .spill:has(.pstyle:not([hidden])) { opacity: 1; }
-@media (hover: none) { html.slides .spill { opacity: 1; } }
+html.slides.mouse-live .spill, html.slides .spill:hover, html.slides .spill:focus-within, html.slides .spill.pinned, html.slides .spill:has(.pstyle:not([hidden])) { opacity: var(--rest-o, 1); }
+@media (hover: none) { html.slides .spill { opacity: var(--rest-o, 1); } }
+/* At rest (instructor, Dec 31, 2026): always in full, or, picked under "Make it yours", faded (d--restfade), see-through (d--restclear) or almost gone
+   (d--restfaint) while it is not in use. .awake: the mouse is on it or was a moment ago, or a finger or pen was on it in the last 3 seconds (wakePill in
+   app.js). An open menu, a drag, the keyboard, the tour and the presenter window keep it in full; in the last two a tool in use stays clear.
+   --ink and --ti, because the Filled look has white icons, which would be lost without the bar. .ds-pill = the sample on the Design page. */
+html:is(.d--restfade, .d--restclear, .d--restfaint) .spill { transition: opacity .25s, background-color .25s, border-color .25s, box-shadow .25s; }
+html:is(.d--restfade, .d--restclear, .d--restfaint) .spill :is(button, .pn, .psep, .pgrip) { transition: opacity .25s; }
+html.d--restfade:not(.pres, .touring) .spill:not(.awake, .dragging, :has(.pmenu:not([hidden]), :focus-visible)) { --rest-o: .36; }
+html:is(.d--restclear, .d--restfaint):not(.pres, .touring) .spill:not(.awake, .dragging, :has(.pmenu:not([hidden]), :focus-visible)), html:is(.d--restclear, .d--restfaint) .ds-slide .ds-pill:not(:hover) { --dim: .45; --pill-fg: var(--ink); --pill-on-bg: var(--ti); --pill-on-fg: var(--surface); --pill-sep: color-mix(in srgb, var(--ti) 38%, transparent); background: transparent; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.d--restfaint:not(.pres, .touring) .spill:not(.awake, .dragging, :has(.pmenu:not([hidden]), :focus-visible)), html.d--restfaint .ds-slide .ds-pill:not(:hover) { --dim: .16; border-color: color-mix(in srgb, var(--pill-edge) 20%, transparent); }
+html:is(.d--restclear, .d--restfaint):not(.pres, .touring) .spill:not(.awake, .dragging, :has(.pmenu:not([hidden]), :focus-visible)) :is(button, .pn, .psep, .pgrip) { opacity: var(--dim); }
+html:is(.d--restclear, .d--restfaint):not(.pres, .touring) .spill:not(.awake, .dragging, :has(.pmenu:not([hidden]), :focus-visible)) button:disabled { opacity: calc(var(--dim) * .5); }
+html:is(.d--restclear, .d--restfaint):not(.pres, .touring) .spill:not(.awake, .dragging, :has(.pmenu:not([hidden]), :focus-visible)) [aria-pressed="true"]:is([data-p="pen"], [data-p="pencil"], .pinks > *) { opacity: 1; }
+html:is(.d--restclear, .d--restfaint):not(.pres, .touring) .spill:not(.awake, .dragging, :has(.pmenu:not([hidden]), :focus-visible)) .pseg { border-color: color-mix(in srgb, var(--pill-sep) 40%, transparent); }
+html.d--restfade .ds-slide .ds-pill:not(:hover) { opacity: .36; } html:is(.d--restclear, .d--restfaint) .ds-slide .ds-pill:not(:hover) span:not(.on) { opacity: var(--dim); }
 html.ios.fs:not(.slides) :is(.appbar, .lecbar) { display: none; }   /* notes in full screen on an iPad (iosFs in app.js) */
 html.ios.fs:not(.slides) .side-nav { top: env(safe-area-inset-top, 0px); }
-html.ios.slides .spill { opacity: 1; }   /* an iPad with a keyboard or trackpad too */
+html.ios.slides .spill { opacity: var(--rest-o, 1); }   /* an iPad with a keyboard or trackpad too */
 @media (min-width: 600px) and (min-height: 500px) { html.ios.slides:not(.pres) .spill.dock-b { bottom: calc(8px + env(safe-area-inset-bottom, 0px)); } }   /* closer to the edge: more height for the slide above it */
 .spill button { width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 999px; background: none; color: inherit; cursor: pointer; padding: 0; }
 .spill button:hover:not(:disabled) { background: var(--pill-hover); }

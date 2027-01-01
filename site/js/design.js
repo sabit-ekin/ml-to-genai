@@ -78,8 +78,9 @@
   ];
   const SETS = { banner: INK, accent: INK, page: PAGE, card: CARD, paper: PAPER, tool: INK };   // tool: the toolbar of the notes and slides (instructor, Dec 2026)
   // the plain look that the pages have by themselves (index.html); the rules made here are what differs from it
-  const STD = { banner: 'maroon', accent: 'maroon', page: 'cream', card: 'white', paper: 'none', lines: '', notes: true, slides: true, labs: true, tool: 'auto', bar: '' };   // lines of the paper: '' (default), 'faint' (lighter) or 'strong' (darker); then where they are shown; the toolbar's color ('auto' = that of the headings) and its look (BARS)
+  const STD = { banner: 'maroon', accent: 'maroon', page: 'cream', card: 'white', paper: 'none', lines: '', notes: true, slides: true, labs: true, tool: 'auto', bar: '', rest: '' };   // lines of the paper: '' (default), 'faint' (lighter) or 'strong' (darker); then where they are shown; the toolbar's color ('auto' = that of the headings), its look (BARS) and how it looks while it is not in use (RESTS)
   const BARS = { toolfill: 'fill', toolglass: 'glass' };   // the saved word for the toolbar filled with its color, or see-through; without one it is tinted. The looks are in index.html (.spill)
+  const RESTS = { restfade: 'fade', restclear: 'clear', restfaint: 'faint' };   // the saved word for a toolbar that is faded, see-through or almost gone while it is not in use; without one it is always in full (instructor, Dec 31, 2026)
   const OFF = { nonotes: 'notes', noslides: 'slides', nolabs: 'labs' };   // the saved word that turns the lines off there
 
   // text <-> choice; no text is the standard design, and a word that is not in the lists is left out
@@ -89,13 +90,14 @@
       if (t === 'faint' || t === 'strong') { s.lines = t; return; }
       if (Object.prototype.hasOwnProperty.call(OFF, t)) { s[OFF[t]] = false; return; }
       if (Object.prototype.hasOwnProperty.call(BARS, t)) { s.bar = BARS[t]; return; }
+      if (Object.prototype.hasOwnProperty.call(RESTS, t)) { s.rest = RESTS[t]; return; }
       const m = t.match(/^([a-z]+)-([a-z]+)$/);
       if (m && Object.prototype.hasOwnProperty.call(SETS, m[1]) && Object.prototype.hasOwnProperty.call(SETS[m[1]], m[2])) s[m[1]] = m[2];
     });
     return s;
   }
   const PLAIN = 'paper-none';
-  const text = s => Object.keys(SETS).filter(k => s[k] !== STD[k]).map(k => k + '-' + s[k]).concat(s.paper !== 'none' ? [s.lines, ...Object.keys(OFF).filter(w => !s[OFF[w]])].filter(Boolean) : []).concat(Object.keys(BARS).filter(w => BARS[w] === s.bar)).join(' ') || PLAIN;
+  const text = s => Object.keys(SETS).filter(k => s[k] !== STD[k]).map(k => k + '-' + s[k]).concat(s.paper !== 'none' ? [s.lines, ...Object.keys(OFF).filter(w => !s[OFF[w]])].filter(Boolean) : []).concat(Object.keys(BARS).filter(w => BARS[w] === s.bar), Object.keys(RESTS).filter(w => RESTS[w] === s.rest)).join(' ') || PLAIN;
 
   const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${+a.toFixed(3)})`; };
   // how much of the line color is laid over the page: [thin line, heavy line or plaid band, plaid thread]

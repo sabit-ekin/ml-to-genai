@@ -35,8 +35,17 @@ html.d--toolglass .spill { --pill-bg: color-mix(in srgb, var(--surface) 62%, tra
 html.d--toolglass .spill { --pill-bg: color-mix(in srgb, var(--surface) 95%, transparent); }
 }
 html.inking { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-.spill { display: flex; align-items: center; gap: 2px; position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 26; padding: 5px 8px; border-radius: 999px; background: var(--pill-bg); color: var(--pill-fg); border: 1.5px solid var(--pill-edge); box-shadow: 0 10px 26px -10px rgba(0,0,0,.5); max-width: calc(100vw - 24px); }
-html.ios.slides .spill { opacity: 1; }
+.spill { display: flex; align-items: center; gap: 2px; position: fixed; left: 50%; bottom: calc(14px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 26; padding: 5px 8px; border-radius: 999px; background: var(--pill-bg); color: var(--pill-fg); border: 1.5px solid var(--pill-edge); box-shadow: 0 10px 26px -10px rgba(0,0,0,.5); max-width: calc(100vw - 24px); opacity: var(--rest-o, 1); }
+html:is(.d--restfade, .d--restclear, .d--restfaint) .spill { transition: opacity .25s, background-color .25s, border-color .25s, box-shadow .25s; }
+html:is(.d--restfade, .d--restclear, .d--restfaint) .spill :is(button, .pn, .psep, .pgrip) { transition: opacity .25s; }
+html.d--restfade:not(.pres, .touring) .spill:not(.awake, .dragging, :has(.pmenu:not([hidden]), :focus-visible)) { --rest-o: .36; }
+html:is(.d--restclear, .d--restfaint):not(.pres, .touring) .spill:not(.awake, .dragging, :has(.pmenu:not([hidden]), :focus-visible)) { --dim: .45; --pill-fg: var(--ink); --pill-on-bg: var(--ti); --pill-on-fg: var(--surface); --pill-sep: color-mix(in srgb, var(--ti) 38%, transparent); background: transparent; border-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+html.d--restfaint:not(.pres, .touring) .spill:not(.awake, .dragging, :has(.pmenu:not([hidden]), :focus-visible)) { --dim: .16; border-color: color-mix(in srgb, var(--pill-edge) 20%, transparent); }
+html:is(.d--restclear, .d--restfaint):not(.pres, .touring) .spill:not(.awake, .dragging, :has(.pmenu:not([hidden]), :focus-visible)) :is(button, .pn, .psep, .pgrip) { opacity: var(--dim); }
+html:is(.d--restclear, .d--restfaint):not(.pres, .touring) .spill:not(.awake, .dragging, :has(.pmenu:not([hidden]), :focus-visible)) button:disabled { opacity: calc(var(--dim) * .5); }
+html:is(.d--restclear, .d--restfaint):not(.pres, .touring) .spill:not(.awake, .dragging, :has(.pmenu:not([hidden]), :focus-visible)) [aria-pressed="true"]:is([data-p="pen"], [data-p="pencil"], .pinks > *) { opacity: 1; }
+html:is(.d--restclear, .d--restfaint):not(.pres, .touring) .spill:not(.awake, .dragging, :has(.pmenu:not([hidden]), :focus-visible)) .pseg { border-color: color-mix(in srgb, var(--pill-sep) 40%, transparent); }
+html.ios.slides .spill { opacity: var(--rest-o, 1); }
 @media (min-width: 600px) and (min-height: 500px) {
 html.ios.slides:not(.pres) .spill.dock-b { bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
 }

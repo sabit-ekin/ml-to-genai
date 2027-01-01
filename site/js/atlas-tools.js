@@ -140,6 +140,7 @@
   function setTools(on, say) {
     const move = toolsOn !== !!on && mayDraw() && !PRES && !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches, t = genie ? genie.t : on ? 1 : 0;
     let go = null;
+    const bar = $('sPill'); bar.style.transition = 'none'; wakePill(3000); void getComputedStyle(bar).backgroundColor; bar.style.transition = '';   // in full at once: the genie copies its colors
     endGenie();
     toolsOn = !!on;
     try { if (on) localStorage.removeItem(TOOLSKEY); else localStorage.setItem(TOOLSKEY, '0'); } catch (e) { /* storage off */ }
@@ -357,6 +358,14 @@
 
   /* ===== the pill: page and pen controls, one for the notes and the slides ===== */
   const pill = $('sPill'), pmenu = $('pMenu'), pstyle = $('pStyle');
+  // The toolbar may rest while it is not in use, faded or nearly gone ("Make it yours"; the looks are in index.html): .awake shows it in full.
+  let restT = 0, lastPtr = '';
+  function wakePill(ms) {   // ms: how long until it rests again; without it, it stays awake
+    clearTimeout(restT); pill.classList.add('awake');
+    if (ms) restT = setTimeout(() => { if (lastPtr === 'mouse' && pill.matches(':hover')) wakePill(ms); else pill.classList.remove('awake'); }, ms);
+  }
+  for (const k of ['pointerenter', 'pointerdown']) pill.addEventListener(k, e => { lastPtr = e.pointerType; wakePill(); });
+  for (const k of ['pointerleave', 'pointercancel']) pill.addEventListener(k, e => wakePill(e.pointerType === 'mouse' ? 500 : 3000));   // a finger or a pen leaves as soon as it is lifted
   // The panel of options (color, thickness…) of a tool in OPTS, next to its button; opening it also takes up that tool.
   function openStyle(k) {   // null = close it
     if (k && !pstyle.hidden && pstyle.dataset.for === k) k = null;
