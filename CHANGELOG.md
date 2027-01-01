@@ -6,6 +6,12 @@ What changed in the course, for people who teach or study from their own copy. O
 - **To hear about new versions**, press **Watch → Custom → Releases** at the top of the [repository](https://github.com/sabit-ekin/ml-to-genai). A [release](https://github.com/sabit-ekin/ml-to-genai/releases) closes each month that brought changes.
 - **Section numbers** are the ones in use when the entry was written. If you teach from a copy, read the corrections first; each group links to the commit with the exact changes.
 
+## Since the December release
+
+[All changes since v2026.12](https://github.com/sabit-ekin/ml-to-genai/compare/v2026.12...main)
+
+- **Make it yours:** the toolbar can be faded, see-through or almost gone while it is not in use. Always shown is still the standard.
+
 ## December 2026
 
 Site version in this release: 202612311538. The course grew from 53 to 103 sections, and Chapters 1 to 13 are now complete.
