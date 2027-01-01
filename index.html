@@ -964,7 +964,7 @@ html.pres .lecbar > :not(.slide-ctl, :has(#toolsMenu)) { display: none; }
 html.slides .spill { z-index: 29; opacity: 0; transition: opacity .25s; }
 html.slides.mouse-live .spill, html.slides .spill:hover, html.slides .spill:focus-within, html.slides .spill.pinned, html.slides .spill:has(.pstyle:not([hidden])) { opacity: var(--rest-o, 1); }
 @media (hover: none) { html.slides .spill { opacity: var(--rest-o, 1); } }
-/* At rest (instructor, Dec 31, 2026): always in full, or, picked under "Make it yours", faded (d--restfade), see-through (d--restclear) or almost gone
+/* At rest (instructor, Dec 31, 2026): as picked under "Make it yours", always in full, faded (d--restfade, the standard), see-through (d--restclear) or almost gone
    (d--restfaint) while it is not in use. .awake: the mouse is on it or was a moment ago, or a finger or pen was on it in the last 3 seconds (wakePill in
    app.js). An open menu, a drag, the keyboard, the tour and the presenter window keep it in full; in the last two a tool in use stays clear.
    --ink and --ti, because the Filled look has white icons, which would be lost without the bar. .ds-pill = the sample on the Design page. */
