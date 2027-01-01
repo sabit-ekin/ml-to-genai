@@ -14,6 +14,7 @@ What changed in the course, for people who teach or study from their own copy. O
 - **Slides:** the top bar now always shows outside full screen, with the slide below it. In full screen it still appears when the mouse reaches the top edge. On an iPad the toolbar stands below the slide instead of on it.
 - **Slides:** the chapter, section and subsection titles have more room in the top bar. Overview, Speaker notes, Tools, Full screen and the Notes | Slides switch are in the toolbar only, and come back to the top bar while the toolbar is hidden.
 - **Toolbar:** the ••• menu is shorter. It no longer repeats what has its own button in the toolbar.
+- **Drawing:** marks you have selected can be grouped, so that one click picks, moves, resizes or copies them together, and ungrouped again (Ctrl or ⌘ G, with Shift to ungroup).
 
 ## December 2026
 
