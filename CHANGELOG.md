@@ -10,7 +10,7 @@ What changed in the course, for people who teach or study from their own copy. O
 
 [All changes since v2026.12](https://github.com/sabit-ekin/ml-to-genai/compare/v2026.12...main)
 
-- **Make it yours:** the toolbar can be faded, see-through or almost gone while it is not in use. Always shown is still the standard.
+- **Make it yours:** the toolbar is now faded while it is not in use, and comes back in full under the mouse or with a tap. Readers can also pick always shown, see-through or almost gone.
 
 ## December 2026
 
