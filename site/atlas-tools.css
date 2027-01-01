@@ -63,7 +63,10 @@ html.ios.slides:not(.pres) .spill.dock-b { bottom: calc(8px + env(safe-area-inse
 .spill [data-p][aria-haspopup="true"] { position: relative; }
 .spill [data-p][aria-haspopup="true"]::after { content: ""; position: absolute; right: 5px; bottom: 5px; width: 6px; height: 6px; background: currentColor; clip-path: polygon(100% 0, 100% 100%, 0 100%); pointer-events: none; }
 .spill [data-p="shape"] svg { transform: translate(-2px, -2px); }
-.spill [data-p="er"] svg { transform: translate(-1px, -1.5px); }
+.spill [data-p="er"] svg { width: 19px; height: 19px; transform: translate(-1px, -1.5px); }
+.spill .ef { fill: currentColor; }
+.spill .pstyle.er [data-e] { display: flex; align-items: center; gap: 7px; }
+.spill .pstyle.er [data-e] svg { width: 18px; height: 18px; flex: none; }
 .spill .tint { fill: var(--c); }
 .spill button:has(> svg > .tint) svg { width: 20px; height: 20px; stroke-width: 1.8; }
 .spill [data-p="text"] svg { width: 24px; height: 24px; }
