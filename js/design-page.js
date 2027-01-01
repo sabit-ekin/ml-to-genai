@@ -34,6 +34,8 @@
         <p class="ds-lead">The bar with the pen and the other tools, on every page.</p>
         <div class="show-row ds-tools"><span id="dsTbL">Show toolbar</span><button type="button" class="pswitch" data-tools role="switch" aria-checked="${toolsOn()}" aria-labelledby="dsTbL"><i aria-hidden="true"></i></button></div>
         <div class="ds-opts ds-lines" role="radiogroup" aria-labelledby="dsBarLbl"><span id="dsBarLbl">Look</span><span class="ds-seg">${[['', 'Tinted'], ['fill', 'Filled'], ['glass', 'Glass']].map(([v, t]) => `<label><input type="radio" name="dsBar" value="${v}">${t}</label>`).join('')}</span></div>
+        <div class="ds-opts ds-lines ds-rest" role="radiogroup" aria-labelledby="dsRestLbl" aria-describedby="dsRestSay"><span id="dsRestLbl">When not in use</span><span class="ds-seg">${[['', 'Always shown'], ['fade', 'Faded'], ['clear', 'See-through'], ['faint', 'Almost gone']].map(([v, t]) => `<label><input type="radio" name="dsRest" value="${v}">${t}</label>`).join('')}</span></div>
+        <p class="ds-note" id="dsRestSay">Faded, see-through or almost gone, the toolbar comes back in full when you move the mouse onto it or tap it.</p>
         <h3 id="ds-tool">Toolbar color</h3>${swatches('tool', { list: Object.assign({ auto: { name: 'As headings' } }, D.INK), color: c => (c.l ? [c.l[0], c.d[1]] : ['var(--maroon)', 'var(--maroon-ink)']) })}
         <h2 id="ds-paper">Paper</h2>
         <div class="ds-papers" id="dsPapers" role="group" aria-labelledby="ds-paper"></div>
@@ -54,13 +56,13 @@
       box.addEventListener('click', e => {
         const b = e.target.closest('button'); if (!b) return;
         if (b.dataset.set) D.set({ [b.dataset.set]: b.dataset.id });
-        else if (b.dataset.ready !== undefined) D.set(D.READY[+b.dataset.ready][1]);
+        else if (b.dataset.ready !== undefined) { const rest = D.state.rest; D.set(D.READY[+b.dataset.ready][1]); D.set({ rest }); }   // new colors, the same habit
         else if (b.id === 'dsReset') D.set('');
         else if (b.id === 'dsTheme') document.getElementById('themeBtn').click();
         else return;
         sync(box);
       });
-      box.addEventListener('change', e => { const t = e.target; if (t.dataset.opt) D.set({ [t.dataset.opt]: t.checked }); else if (t.name === 'dsLines') D.set({ lines: t.value }); else if (t.name === 'dsBar') D.set({ bar: t.value }); else return; sync(box); });
+      box.addEventListener('change', e => { const t = e.target; if (t.dataset.opt) D.set({ [t.dataset.opt]: t.checked }); else if (t.name === 'dsLines') D.set({ lines: t.value }); else if (t.name === 'dsBar') D.set({ bar: t.value }); else if (t.name === 'dsRest') D.set({ rest: t.value }); else return; sync(box); });
       addEventListener('designchange', () => sync(box));
       new MutationObserver(() => sync(box)).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class'] });
     }
@@ -72,7 +74,7 @@
     box.dataset.key = key;
     // the tiles show the colors picked so far, so they are drawn again; the focus goes back to the tile it was on
     const at = document.activeElement, was = box.contains(at) && (at.dataset.ready !== undefined ? `[data-ready="${at.dataset.ready}"]` : at.dataset.set === 'paper' ? `[data-set="paper"][data-id="${at.dataset.id}"]` : '');
-    const look = c => D.text(Object.assign({}, c, { lines: '', notes: true, slides: true, labs: true, tool: 'auto', bar: '' })), same = D.READY.findIndex(([, t]) => look(D.parse(t)) === look(s));   // the lines may be lighter or darker, or off somewhere, and the toolbar of any color
+    const look = c => D.text(Object.assign({}, c, { lines: '', notes: true, slides: true, labs: true, tool: 'auto', bar: '', rest: '' })), same = D.READY.findIndex(([, t]) => look(D.parse(t)) === look(s));   // the lines may be lighter or darker, or off somewhere, and the toolbar of any color
     box.querySelector('#dsReady').innerHTML = D.READY.map(([name, t], i) => `<button type="button" class="ds-tile" data-ready="${i}" aria-pressed="${i === same}">${both(D.parse(t))}<span>${name}</span></button>`).join('');
     box.querySelector('#dsPapers').innerHTML = Object.entries(D.PAPER).map(([id, p]) => `<button type="button" class="ds-tile" data-set="paper" data-id="${id}" aria-pressed="${s.paper === id}">${['l', 'd'].map(k => { const g = D.paper(Object.assign({}, s, { paper: id }), k); return `<span class="ds-pap ds-${k}" aria-hidden="true" style="background-color:${D.PAGE[s.page][k][0]};${g ? `background-image:${g.image};background-size:${g.size}` : ''}"></span>`; }).join('')}<span>${p.name}</span></button>`).join('');
     if (was) { const b = box.querySelector(was); if (b) b.focus({ preventScroll: true }); }
@@ -80,6 +82,7 @@
     box.querySelectorAll('[data-opt]').forEach(c => { c.checked = s[c.dataset.opt]; c.disabled = s.paper === 'none'; });
     box.querySelectorAll('[name="dsLines"]').forEach(c => { c.checked = s.lines === c.value; c.disabled = s.paper === 'none'; });
     box.querySelectorAll('[name="dsBar"]').forEach(c => { c.checked = s.bar === c.value; });
+    box.querySelectorAll('[name="dsRest"]').forEach(c => { c.checked = s.rest === c.value; });
     box.querySelector('#dsOpts').classList.toggle('off', s.paper === 'none');
     const g = s.slides ? D.paper(s, dark ? 'd' : 'l') : null, sl = box.querySelector('.ds-slide');
     sl.style.backgroundImage = g ? g.image : ''; sl.style.backgroundSize = g ? g.size : '';
