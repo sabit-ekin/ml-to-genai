@@ -63,7 +63,7 @@
     dots:  { name: 'Dots', tone: ['#55779f', '#8fabc9'] },
     plaid: { name: 'Plaid' }   // in the color of the headings
   };
-  const HOME = 'page-white toolglass';  // the standard design of the site, for every reader who has not picked one; its toolbar is see-through (instructor, Dec 31, 2026)
+  const HOME = 'page-white toolglass restfade';  // the standard design of the site, for every reader who has not picked one; its toolbar is glass, and faded while it is not in use (instructor, Dec 31, 2026)
   const READY = [
     ['Aggie maroon', HOME],
     ['Engineering pad', 'banner-green accent-green page-green paper-eng'],

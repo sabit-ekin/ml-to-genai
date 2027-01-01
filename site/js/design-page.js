@@ -56,7 +56,7 @@
       box.addEventListener('click', e => {
         const b = e.target.closest('button'); if (!b) return;
         if (b.dataset.set) D.set({ [b.dataset.set]: b.dataset.id });
-        else if (b.dataset.ready !== undefined) { const rest = D.state.rest; D.set(D.READY[+b.dataset.ready][1]); D.set({ rest }); }   // new colors, the same habit
+        else if (b.dataset.ready !== undefined) { const rest = D.state.rest; D.set(D.READY[+b.dataset.ready][1]); if (+b.dataset.ready) D.set({ rest }); }   // new colors, the same habit; the first one is the standard design, all of it
         else if (b.id === 'dsReset') D.set('');
         else if (b.id === 'dsTheme') document.getElementById('themeBtn').click();
         else return;
