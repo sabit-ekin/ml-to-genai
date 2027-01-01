@@ -11,6 +11,7 @@ What changed in the course, for people who teach or study from their own copy. O
 [All changes since v2026.12](https://github.com/sabit-ekin/ml-to-genai/compare/v2026.12...main)
 
 - **Make it yours:** the toolbar is now faded while it is not in use, and comes back in full under the mouse or with a tap. Readers can also pick always shown, see-through or almost gone.
+- **Slides:** the top bar now always shows outside full screen, with the slide below it. In full screen it still appears when the mouse reaches the top edge. On an iPad the toolbar stands below the slide instead of on it.
 
 ## December 2026
 
