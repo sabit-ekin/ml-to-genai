@@ -150,6 +150,7 @@ html:not(.slides) .spill.fold.tools:is(.dock-l, .dock-r) .psep { display: none; 
 .spill.dock-t [data-p="hide"] svg { transform: rotate(180deg); }
 .spill.dock-l [data-p="hide"] svg { transform: rotate(90deg); }
 .spill.dock-r [data-p="hide"] svg { transform: rotate(-90deg); }
+.spill .nofit { display: none; }
 @media (max-width: 640px) {
 .spill [data-p="wbdel"] { display: none; }
 }

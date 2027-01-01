@@ -301,7 +301,7 @@
   // Above the marks when there is room, else below them, always inside the window and off the pill.
   function placeBar() {
     const { info, at } = sbAt, w = sbar.offsetWidth, h = sbar.offsetHeight, b = info ? info.box : [at[0], at[1], at[0], at[1]], gap = !info ? 14 : info.lone ? 40 : 34;
-    const p = pill.getBoundingClientRect(), top = 8 + (slides ? 0 : parseFloat(root.style.getPropertyValue('--topbars')) || 0), low = Math.min(innerHeight, p.height && p.width > p.height && p.top > innerHeight / 2 ? p.top : innerHeight) - h - 8;
+    const p = pill.getBoundingClientRect(), top = 8 + (parseFloat(root.style.getPropertyValue(slides ? '--bh' : '--topbars')) || 0), low = Math.min(innerHeight, p.height && p.width > p.height && p.top > innerHeight / 2 ? p.top : innerHeight) - h - 8;
     const y = b[1] - gap - h >= top ? b[1] - gap - h : b[3] + gap <= low ? b[3] + gap : Math.max(top, Math.min(low, b[1] + 8));
     const Y = Math.min(y, Math.max(top, low)), X = Math.max(8, Math.min(innerWidth - w - 8, (b[0] + b[2]) / 2 - w / 2));
     sbar.style.top = Y + 'px'; sbar.style.left = X + 'px';
@@ -481,14 +481,19 @@
   // One place for the notes and the slides.
   const DOCKS = ['b', 't', 'l', 'r'];
   // In the notes: .fold when all the buttons do not fit in one row (or column); then the writing tools show only while in use (.tools).
+  // [button, the height up to which it is left out of a column]
+  const COLUMN = [['text', 1012], ['snip', 978], ['shape', 944], ['hl', 910], ['clr', 910], ['laser', 846], ['sel', 814], ['er', 780], ['redo', 746], ['theme', 712], ['hide', 680]];
   function layoutPill() {
     const pill = $('sPill'), room = innerHeight - (parseFloat(root.style.getPropertyValue('--topbars')) || 120);
-    const want = PRES ? 'b' : pill.dataset.dock || 'b', at = 'lr'.includes(want) && (slides ? innerHeight < 674 : room < 562) ? 'b' : want, wide = innerWidth - (view === 'lecture' && navDocked() ? 310 : 0);   // no room for a column
+    const tall = innerHeight - (view === 'lecture' && slides ? barRoom() : 0);   // slides: the height a column has below the top bar
+    const want = PRES ? 'b' : pill.dataset.dock || 'b', at = 'lr'.includes(want) && (slides ? tall < 674 : room < 562) ? 'b' : want, wide = innerWidth - (view === 'lecture' && navDocked() ? 310 : 0);   // no room for a column
     DOCKS.forEach(x => pill.classList.toggle('dock-' + x, x === at));
     pill.classList.toggle('fold', !slides && ('lr'.includes(at) ? room < (pageUnit ? 616 : 816) : wide < (pageUnit ? 641 : 978)));   // on the other pages it has fewer buttons
     const row = !slides && !pageUnit;   // the row loses "copy a part", which is in the ••• menu too, then light or dark, which is in the maroon bar too
     pill.classList.toggle('snug', row && wide < 1048); pill.classList.toggle('tiny', row && wide < 1014);
     pill.classList.toggle('tools', !!Ink.tool);
+    // a column in the slides leaves out what does not fit; those are in the ••• menu
+    COLUMN.forEach(([p, h]) => { const b = pill.querySelector(`[data-p="${p}"]`); if (b) b.classList.toggle('nofit', slides && 'lr'.includes(at) && tall <= h); });
   }
   function setDock(d) {
     if (!DOCKS.includes(d)) d = 'b';
