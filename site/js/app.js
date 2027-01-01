@@ -1122,16 +1122,30 @@
 
   /* ===== slides ===== */
   let spkOn = false, inkZoom = 1;   // inkZoom: how much smaller the slide is in the presenter window than for the class
+  // iPad (instructor, Dec 31, 2026): the toolbar stands in the free strip below the slide, not on the slide. How much height
+  // it needs there; 0 when it is hidden or stands on another side.
+  function underPill() {
+    const p = $('sPill');
+    return IOS && !PHONE && !PRES && !root.classList.contains('pv') && p.classList.contains('dock-b') && p.offsetHeight ? p.offsetHeight + parseFloat(getComputedStyle(p).bottom) + 6 : 0;
+  }
+  if (IOS && !PHONE) {
+    let was = 0;   // hidden, shown, moved to another side, one row or two: the slide takes or gives the room
+    const again = () => { const n = underPill(); if (n === was) return; was = n; if (!slides || !units[cur]) return; sizeStage(); fitSlide(units[cur]); onSlide(units[cur]); Ink.redrawAll(); };
+    new ResizeObserver(again).observe($('sPill'));
+    new MutationObserver(again).observe($('sPill'), { attributes: true, attributeFilter: ['class', 'hidden'] });
+  }
   function sizeStage() {
     // the slide fills the window (a small margin) or, in full screen, the whole screen edge to edge
-    const m = root.classList.contains('fs') || root.classList.contains('pv') ? 0 : 16;
+    const fs = root.classList.contains('fs'), under = underPill();
+    const m = fs || root.classList.contains('pv') ? 0 : under ? 8 : 16;
     // on a phone held sideways the stage keeps room at its sides for the toolbar, the Next arrow and the camera cutout
     const st = root.classList.contains('slides') ? getComputedStyle(document.querySelector('.stagewrap')) : null;
     const side = st ? parseFloat(st.paddingLeft) + parseFloat(st.paddingRight) : 0;
-    const pill = PRES ? $('sPill').offsetHeight + 14 : 0;   // in the presenter window the toolbar is under the slide, never on it
-    if (PRES) root.style.setProperty('--ph', pill + 'px');
+    const pill = PRES ? $('sPill').offsetHeight + 14 : fs ? 0 : under;   // in the presenter window and on an iPad the toolbar is under the slide, not on it
     const sw = Math.max(280, Math.min(innerWidth - side - m, (innerHeight - m - pill) * 16 / 9));
     root.style.setProperty('--sw', sw + 'px');
+    // full screen keeps the slide as large as the screen: only the height it leaves free goes to the toolbar
+    root.style.setProperty('--ph', (PRES ? pill : Math.max(0, Math.min(under, innerHeight - sw * 9 / 16))) + 'px');
     if (!PRES && mate) tell();   // how wide the class sees the slide: the pen in the presenter window is as thick in proportion
     penZoom();
   }

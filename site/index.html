@@ -949,7 +949,7 @@ html.slides:has(.spill.dock-b:not([hidden])) .spk { bottom: calc(68px + env(safe
 html.pv body > :not(main, #v-lecture), html.pv #v-lecture .lecbar { display: none !important; }
 html.pv.slides .chap { border-radius: 0; box-shadow: none; }
 /* the slide with the toolbar in the presenter window: the toolbar always shows, below the slide; what belongs to a page of its own is gone */
-html.pres .stagewrap { padding-bottom: var(--ph, 0px); }
+html.pres .stagewrap, html.ios.slides .stagewrap { padding-bottom: var(--ph, 0px); }   /* an iPad too: underPill in app.js */
 html.pres :is(.sarrow, .otab, .sprog, .tour-offer, .spk, #newVer) { display: none !important; }
 html.pres.slides .chap { box-shadow: 0 0 0 1px var(--line); }
 html.pres .spill { opacity: 1; bottom: 6px; box-shadow: none; }
@@ -967,6 +967,7 @@ html.slides.mouse-live .spill, html.slides .spill:hover, html.slides .spill:focu
 html.ios.fs:not(.slides) :is(.appbar, .lecbar) { display: none; }   /* notes in full screen on an iPad (iosFs in app.js) */
 html.ios.fs:not(.slides) .side-nav { top: env(safe-area-inset-top, 0px); }
 html.ios.slides .spill { opacity: 1; }   /* an iPad with a keyboard or trackpad too */
+@media (min-width: 600px) and (min-height: 500px) { html.ios.slides:not(.pres) .spill.dock-b { bottom: calc(8px + env(safe-area-inset-bottom, 0px)); } }   /* closer to the edge: more height for the slide above it */
 .spill button { width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 999px; background: none; color: inherit; cursor: pointer; padding: 0; }
 .spill button:hover:not(:disabled) { background: var(--pill-hover); }
 .spill button[aria-pressed="true"] { background: var(--pill-on-bg); color: var(--pill-on-fg); }
