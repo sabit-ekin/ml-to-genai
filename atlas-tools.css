@@ -17,6 +17,11 @@ html:has(.pg-insp.pg-peek) :is(.spill.dock-b:not(.tools, .pinned), .tooltab) { v
 .tooltab { display: grid; place-items: center; position: fixed; right: calc(14px + env(safe-area-inset-right, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px)); z-index: 26; width: 52px; height: 52px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--maroon-ink); box-shadow: 0 6px 18px -8px rgba(0,0,0,.5); opacity: .9; cursor: pointer; }
 .tooltab:hover, .tooltab:focus-visible { opacity: 1; }
 .tooltab svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.genie > .spill { opacity: 1 !important; transition: none !important; background: none !important; border-color: transparent !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.genie > .tooltab { opacity: 1; transition: none; }
+@media print {
+.genie > .spill { display: none !important; }
+}
 @media print {
 .tooltab { display: none !important; }
 }
