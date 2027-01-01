@@ -1131,7 +1131,7 @@
     return IOS && !PHONE && !PRES && !root.classList.contains('pv') && p.classList.contains('dock-b') && p.offsetHeight ? p.offsetHeight + parseFloat(getComputedStyle(p).bottom) + 6 : 0;
   }
   // Outside full screen the top bar always shows and the slide starts below it (instructor, Dec 31, 2026). In full screen it does
-  // the same once the toolbar's button has pinned it (.pin; instructor, Jan 1, 2027). Its height, else 0.
+  // the same (.pin; instructor, Jan 1, 2027) until the toolbar's button lets it go. Its height, else 0.
   const barRoom = () => { const b = document.querySelector('.lecbar'); return slides && !PRES && !root.classList.contains('pv') && (!root.classList.contains('fs') || b.classList.contains('pin')) ? b.offsetHeight : 0; };
   {
     // the bar on one row or two; on an iPad also the toolbar hidden, shown, on another side: the slide takes or gives the room
@@ -1623,8 +1623,8 @@
       if (e.clientY < 30 && !PRES) bar.classList.add('peek'); else if (bar.classList.contains('peek') && !bar.classList.contains('pin') && e.clientY > bar.offsetHeight + 30 && !(e.target.closest && e.target.closest('.lecbar'))) { bar.classList.remove('peek'); syncPill(); } }
   });
   // A touch screen has no mouse to reach the top edge: a swipe down from the top of the slide shows the bar, and a tap
-  // on the slide outside the bar hides it again. Shown with the toolbar's button it stays until that button is pressed
-  // again or full screen ends (instructor, Jan 1, 2027): no tap, pen stroke or next slide takes it away.
+  // on the slide outside the bar hides it again. That is once it has been let go: full screen always starts with the bar
+  // pinned, and it stays until the toolbar's button is pressed (instructor, Jan 1, 2027): no tap, pen stroke or next slide takes it away.
   let swipeY = null;
   document.addEventListener('touchstart', e => { swipeY = slides && !PRES && e.touches.length === 1 && e.touches[0].clientY < 60 ? e.touches[0].clientY : null; }, { passive: true });
   document.addEventListener('touchmove', e => {
@@ -1644,10 +1644,11 @@
   const setFs = on => {
     // the notes on the iPad lose or get back the bars above them: what is being read stays where it is
     const u = IOS && !slides && scrollY > 0 ? units[unitInView()] : null, y = u ? u.getBoundingClientRect().top : 0;
-    root.classList.toggle('fs', on);
+    const was = root.classList.contains('fs'), bar = document.querySelector('.lecbar'); root.classList.toggle('fs', on);
+    if (on !== was) { bar.classList.remove('low'); ['peek', 'pin'].forEach(c => bar.classList.toggle(c, on && !PRES)); }   // the browser reports its own full screen once more: a bar let go meanwhile stays so
     if (IOS && !slides) setTopBars();
     if (u) window.scrollBy({ top: u.getBoundingClientRect().top - y, behavior: 'instant' });
-    root.classList.toggle('fs-mac', on && !!document.fullscreenElement && /Mac/i.test(navigator.platform || navigator.userAgent)); document.querySelector('.lecbar').classList.remove('peek', 'pin', 'low'); if (slides) { sizeStage(); fitSlide(units[cur]); onSlide(units[cur]); } syncPill(); };
+    root.classList.toggle('fs-mac', on && !!document.fullscreenElement && /Mac/i.test(navigator.platform || navigator.userAgent)); if (slides) { sizeStage(); fitSlide(units[cur]); onSlide(units[cur]); } syncPill(); };
   $('sFull').onclick = () => {
     if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; }
     if (root.classList.contains('fs')) { setFs(false); return; }
@@ -3211,7 +3212,7 @@
   }
   function secIds() { return pageUnit ? [pageUnit.dataset.id] : units.concat(...Object.values(away).map(a => (a ? a.nodes : []))).map(u => u.dataset.id); }   // the open section, with the parts that are hidden now
   function syncPill() {
-    const IN_BAR = [['shape', 'shape'], ['text', 'text'], ['laserst', 'laser'], ['axes', 'shape'], ['theme', 'theme'], ['snip', 'snip'], ['wbdel', 'wbdel'], ['hide', 'hide']];   // [••• menu item, its button]. The ruler has no button of its own, so it stays
+    const IN_BAR = [['shape', 'shape'], ['text', 'text'], ['laserst', 'laser'], ['axes', 'shape'], ['theme', 'theme'], ['snip', 'snip'], ['wbdel', 'wbdel'], ['hide', 'hide'], ['bar', 'bar']];   // [••• menu item, its button]. The ruler has no button of its own, so it stays
     const pill = $('sPill'), pmenu = $('pMenu');
     if (!pill || !pmenu) return;
     const t = Ink.tool, q = k => pill.querySelector(`[data-p="${k}"]`);
@@ -3263,6 +3264,7 @@
     pmenu.querySelector('[data-m="wbdel"]').hidden = !onWb; q('wbdel').hidden = !onWb;
     // what has a button in the toolbar right now, or is in the panel of one (the laser's color, the axes), is not in the menu (instructor, Dec 31, 2026)
     if (!pmenu.hidden) IN_BAR.forEach(([m, p]) => { const b = q(p); pmenu.querySelector(`[data-m="${m}"]`).classList.toggle('inbar', !!b && b.getClientRects().length > 0); });
+    const mb = pmenu.querySelector('[data-m="bar"]'); mb.hidden = !slides || !root.classList.contains('fs'); if (!mb.hidden) mb.textContent = document.querySelector('.lecbar').classList.contains('pin') ? 'Hide the top bar' : 'Show the top bar, and keep it';
     const all = pmenu.querySelector('[data-m="wbdelall"]'); all.hidden = !nWb;
     if (!all.classList.contains('armed')) all.textContent = nWb > 1 ? `Delete all ${nWb} added blank pages` : 'Delete the added blank page';
     const here = pmenu.querySelector('[data-m="inksec"]'); here.hidden = !Ink.countBoth(secIds());
@@ -3493,7 +3495,7 @@
     n.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === n) { e.preventDefault(); editNum(n); } });
   });
   const tool = n => { const b = document.querySelector(`#toolsMenu [data-tool="${n}"]`); if (b) b.click(); };
-  const mact = { spk: strip, blank: () => tool('blank'), white: () => tool('white'), spot: () => tool('spot'), timer: () => tool('t2'),
+  const mact = { bar: () => pact.bar(), spk: strip, blank: () => tool('blank'), white: () => tool('white'), spot: () => tool('spot'), timer: () => tool('t2'),
     anytime: () => { document.querySelector('.lecbar').classList.add('peek'); $('sTools').click(); $('tMin').select(); },
     print: () => { if (slides) document.querySelector('.lecbar').classList.add('peek'); $('psBtn').click(); }, top: () => hopTo(null), shape: () => openStyle('shape'), text: () => openStyle('text'), laserst: () => openStyle('laser'), ruler: () => ruler(), axes: () => drawAxes(),
     finger: () => { Ink.setFinger(!Ink.finger); toast(Ink.finger ? 'A finger draws too' : 'Fingers no longer draw, so a resting hand leaves no marks', 3000); }, snip: () => snip(), paste: () => pasteAny(), share: () => shareLink(), cite: () => copyCite(sec, 'text'), tour: () => Tour.start(), theme: () => toggleTheme(), hide: () => setTools(false, true) };
