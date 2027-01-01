@@ -3001,6 +3001,8 @@
   const SB = {
     edit: ['Edit text', '<path d="M5 7V5h9v2M9.500 5v13M7.500 18h4"/><path d="M20 9.500l-5.500 5.500-.8 2.800 2.800-.8 5.500-5.500a1.400 1.400 0 00-2-2z"/>'],
     style: ['Style', '<path d="M12 3a9 9 0 100 18c1.7 0 2-1.2 1.4-2.2-.7-1.3.1-2.8 1.8-2.8H18a3 3 0 003-3c0-5.500-4-10-9-10z"/><path d="M7.500 12h.01M10 7.700h.01M15 7.700h.01" stroke-width="2.800"/>'],
+    group: ['Group', '<path d="M3.500 7V3.500H7M17 3.500h3.500V7M20.500 17v3.500H17M7 20.500H3.500V17"/><rect x="7" y="7" width="6.500" height="6.500" rx="1"/><circle cx="14" cy="14" r="3.200"/>'],
+    ungroup: ['Ungroup', '<rect x="3.500" y="3.500" width="8" height="8" rx="1"/><circle cx="16.500" cy="16.500" r="4"/><path d="M15.500 4.500h4v4M8.500 19.500h-4v-4"/>'],
     duplicate: ['Duplicate', '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 15V6a2 2 0 012-2h9M14 11.500v5M11.500 14h5"/>'],
     copy: ['Copy', '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 15V6a2 2 0 012-2h9"/>'],
     cut: ['Cut', '<circle cx="6" cy="18" r="2.600"/><circle cx="18" cy="18" r="2.600"/><path d="M7.600 16L17 4M16.400 16L7 4"/>'],
@@ -3012,12 +3014,13 @@
   // A shape picked while drawing: copying it takes up the select tool, whose next tap on an empty spot pastes; a pen would draw there.
   const toPaste = (n, did) => { if (Ink.tool !== 'select') Ink.setTool('select'); pasteTip(n, did); };
   const sact = {
+    group: () => { if (MARKS.group()) tipOnce('entc689-group-tip', 'Grouped. A tap on any part picks all of it; Ungroup takes it apart again.'); }, ungroup: () => MARKS.ungroup(),
     edit: () => MARKS.edit(), duplicate: () => MARKS.duplicate(), remove: () => MARKS.remove(), all: () => MARKS.all(),
     copy: () => toPaste(MARKS.copy()), cut: () => toPaste(MARKS.cut(), 'cut'), paste: () => pasteAny()
   };
   // info = the marks picked (Ink.marks.info()); without it, at = an empty spot that was tapped: Paste and Select all.
   function selBar(info, at) {
-    const items = info ? [info.words && 'edit', (info.line || info.hl || info.text) && 'style', 'duplicate', 'copy', 'cut', 'remove'].filter(Boolean) : at ? [MARKS.held() && 'paste', Ink.count(slides ? [units[cur]] : null) && 'all'].filter(Boolean) : [];
+    const items = info ? [info.words && 'edit', (info.line || info.hl || info.text) && 'style', info.group && 'group', info.ungroup && 'ungroup', 'duplicate', 'copy', 'cut', 'remove'].filter(Boolean) : at ? [MARKS.held() && 'paste', Ink.count(slides ? [units[cur]] : null) && 'all'].filter(Boolean) : [];
     if (!items.length) { if (sbar) sbar.hidden = true; sbAt = null; return; }
     if (!sbar) {
       sbar = document.createElement('div'); sbar.className = 'selbar'; sbar.setAttribute('role', 'toolbar');
@@ -3550,6 +3553,7 @@
     if ((e.metaKey || e.ctrlKey) && /^[zy]$/i.test(k)) { e.preventDefault(); if (e.shiftKey || /y/i.test(k)) Ink.redo(); else Ink.undo(); return; }
     // the marks picked with the select tool, or the shape that has the handles; the browser keeps these keys when none are, or when text is selected
     const picked = Ink.tool && MARKS.info(), low = k.toLowerCase();
+    if ((e.metaKey || e.ctrlKey) && low === 'g' && picked && (picked.n > 1 || picked.ungroup)) { e.preventDefault(); sact[e.shiftKey ? 'ungroup' : 'group'](); return; }   // not the browser's Find again
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && Ink.tool && String(getSelection()) === '') {
       const go = picked && { c: 'copy', x: 'cut', d: 'duplicate' }[low] || (low === 'a' && Ink.tool === 'select' ? 'all' : '');
       if (go) { e.preventDefault(); sact[go](); return; }

@@ -155,6 +155,7 @@
   }
   const topIn = (unit, e) => { const u = unit.getBoundingClientRect(); return r5((e.getBoundingClientRect().top - u.top) / u.width); };
   const isAxes = s => !!s.sh && s.sh.k === 'axes';
+  const topOf = s => (s.gr ? s.gr[0] : '');   // gr: the ids of the groups a mark is in, the outermost first ('' = in none)
   const spanOf = s => s.pts.reduce((b, p) => [Math.min(b[0], p[0]), Math.min(b[1], p[1]), Math.max(b[2], p[0]), Math.max(b[3], p[1])], [Infinity, Infinity, -Infinity, -Infinity]);
   // Tie the strokes that have no anchor yet to the block under their middle. A stroke right beside the one before it, as in a
   // word, takes that one's, so that a word written over a gap is not torn apart. Strokes from before there were anchors wait
@@ -165,8 +166,11 @@
     let hit = false;
     list.forEach((s, i) => {
       if (s.an || !s.pts.length || (unanchored.has(s) && !old)) return;
-      const b = spanOf(s), p = list[i - 1], near = 0.06;
-      if (p && p.an && !p.hid && s.tool !== 'hl' && p.tool !== 'hl' && !boxed(s) && !boxed(p)) {
+      const p = list[i - 1], near = 0.06, mates = s.gr && list.filter(x => topOf(x) === topOf(s)), tied = mates && mates.find(x => x.an && !x.hid);
+      // grouped marks stay with one block, the one under the middle of the group
+      const b = mates ? mates.map(spanOf).reduce((a, c) => [Math.min(a[0], c[0]), Math.min(a[1], c[1]), Math.max(a[2], c[2]), Math.max(a[3], c[3])]) : spanOf(s);
+      if (tied) { s.an = tied.an; if (tied.dy) s.dy = tied.dy; }
+      else if (!mates && p && p.an && !p.hid && s.tool !== 'hl' && p.tool !== 'hl' && !boxed(s) && !boxed(p)) {
         const q = all[i - 1] || spanOf(p);
         if (q[3] - q[1] < 0.12 && b[1] <= q[3] && b[3] >= q[1] && b[0] - q[2] < near && q[0] - b[2] < near) { s.an = p.an; if (p.dy) s.dy = p.dy; }
       }
@@ -176,7 +180,7 @@
         s.an = [k.path, k.words, topIn(unit, k.e)];
       }
       if (s.sh) s.sh = r7(s.sh);
-      all[i] = b; hit = true; unanchored.delete(s);
+      all[i] = mates ? spanOf(s) : b; hit = true; unanchored.delete(s);
     });
     return hit;
   }
@@ -866,6 +870,7 @@
     return runs.filter(q => size(q.pts) > least).map(q => {
       const o = { tool: s.tool, color: s.color, w: s.w, pts: q.pts };
       if (s.an) { o.an = s.an; if (s.dy) o.dy = s.dy; }   // the pieces stay together
+      if (s.gr) o.gr = s.gr;   // and in their group
       if (s.sh || s.poly) o.poly = 1;
       if (s.dash && !q.head) { o.dash = s.dash; o.off = r5(q.off); }
       return o;
@@ -1023,12 +1028,39 @@
   const lone = () => (group && group.list.length === 1 && group.list[0].s.sh ? group.list[0] : null);
   // A single typed text: it can be moved, resized, turned and made wider or narrower with the text tool as well as with the select tool.
   const words = () => (group && group.list.length === 1 && group.list[0].s.tool === 'text' ? group.list[0] : null);
-  const picks = () => state.tool === 'select' || (state.tool === 'text' && !!words());
+  // Marks grouped by the reader (instructor, Dec 31, 2026: "group and ungroup for selected items") are picked together, whichever of them
+  // is tapped, and are then one thing: moved, resized, turned, styled, copied, deleted. Groups can be grouped again. The eraser still works line by line.
+  const whole = () => !!group && group.list.length > 1 && !!topOf(group.list[0].s) && group.list.every(g => topOf(g.s) === topOf(group.list[0].s));   // one group and nothing else
+  function withMates(list) {
+    const ids = new Set(list.map(g => topOf(g.s)).filter(Boolean)), have = new Set(list.map(g => g.s));
+    if (!ids.size) return list;
+    return list.concat(...state.layers.filter(shown).map(L => seen(L.unit).filter(s => ids.has(topOf(s)) && !have.has(s)).map(s => ({ L, key: keyOf(L.unit), s }))));
+  }
+  const groupsIn = () => { const n = new Map(); group.list.forEach(g => { const t = topOf(g.s); if (t) n.set(t, (n.get(t) || 0) + 1); }); return new Set([...n.keys()].filter(t => n.get(t) > 1)); };   // a group of which one mark is left is none
+  const canGroup = () => !!group && group.list.length > 1 && !whole();
+  const newId = () => Math.random().toString(36).slice(2, 9);
+  function bind() {
+    if (!canGroup()) return 0;
+    const job = fork(), id = newId();
+    group.list.forEach(g => { g.s.gr = [id].concat(g.s.gr || []); loosen(g.s); });
+    rehome(job);   // in the notes: into one subsection, tied to one block
+    return regrouped();
+  }
+  function unbind() {
+    const ids = group ? groupsIn() : new Set(); if (!ids.size) return 0;
+    fork();
+    group.list.forEach(g => { if (!ids.has(topOf(g.s))) return; if (g.s.gr.length > 1) g.s.gr = g.s.gr.slice(1); else delete g.s.gr; });
+    return regrouped();
+  }
+  function regrouped() { const list = group.list; setGroup(list); layersOf(list).forEach(redraw); saved(); return list.length; }
+
+  const picks = () => state.tool === 'select' || (state.tool === 'text' && !!words()) || whole();
   // It can also be picked while a pen or the shapes tool is in use: a shape just drawn, or tapped on its outline (instructor,
   // Dec 2026: whenever something is selected, its buttons are there). Drawing on lets go of it.
   const pickShape = (L, s) => setGroup([{ L, key: keyOf(L.unit), s }]);
   function setGroup(list, at) {
-    group = list && list.length ? { list } : null;
+    if (group && !(list && list.length)) group.list.forEach(g => { g.L.canvas.style.cursor = ''; });
+    group = list && list.length ? { list: withMates(list) } : null;
     const one = lone();
     if (one) { select(one.L, one.s); redraw(one.L); }
     else if (sel) { const L = sel.L; select(L, null); redraw(L); }
@@ -1042,7 +1074,7 @@
       n: l.length, kind: n, color: same(l.map(g => g.s.color)), dash: same(l.map(g => g.s.dash || 'solid')), width: same(l.map(g => Math.round(g.s.w * g.L.w * 2) / 2))
     };
     const axes = group.list.filter(g => isAxes(g.s)), lines = group.list.filter(g => g.s.tool !== 'hl' && !boxed(g.s)), b = groupBox(), text = group.list.filter(g => g.s.tool === 'text').map(g => textStyle(g.L, g.s));
-    return { n: group.list.length, box: b, lone: !!lone(), words: !!words(), axes: axes.length && { n: axes.length, grid: axes.every(g => g.s.sh.grid) }, text: text.length ? Object.assign({ n: text.length }, ...Object.keys(text[0]).map(k => ({ [k]: same(text.map(t => t[k])) }))) : 0, line: of(lines.every(g => g.s.tool === 'pencil') ? 'pencil' : 'pen', lines), hl: of('hl', group.list.filter(g => g.s.tool === 'hl')) };
+    return { n: group.list.length, box: b, lone: !!lone(), words: !!words(), group: canGroup(), ungroup: groupsIn().size > 0, axes: axes.length && { n: axes.length, grid: axes.every(g => g.s.sh.grid) }, text: text.length ? Object.assign({ n: text.length }, ...Object.keys(text[0]).map(k => ({ [k]: same(text.map(t => t[k])) }))) : 0, line: of(lines.every(g => g.s.tool === 'pencil') ? 'pencil' : 'pen', lines), hl: of('hl', group.list.filter(g => g.s.tool === 'hl')) };
   }
   // Before a change: keep the lists as they are for undo, and put copies of the picked strokes in new lists.
   function fork() {
@@ -1058,8 +1090,9 @@
   function layerAt(y) { return state.layers.filter(shown).find(L => { const r = L.unit.getBoundingClientRect(); return y >= r.top && y < r.bottom; }) || null; }
   function rehome(job) {
     if (document.documentElement.classList.contains('slides')) return;
-    group.list.forEach(g => {
-      const b = boundsOf([g]), M = layerAt((b[1] + b[3]) / 2);
+    const to = group.list.map(g => { const t = topOf(g.s), b = boundsOf(t ? group.list.filter(x => topOf(x.s) === t) : [g]); return layerAt((b[1] + b[3]) / 2); });   // a group goes as a whole
+    group.list.forEach((g, i) => {
+      const M = to[i];
       if (!M || M === g.L) return;
       const m = mapOf(g.L), n = mapOf(M), f = m.k / n.k, key = keyOf(M.unit), old = state.store[g.key];
       const s = moved(g.s, [0, 0], f, 0, [(m.x - n.x) / n.k, (m.y - n.y) / n.k]);
@@ -1088,8 +1121,9 @@
     return clip.list.length;
   }
   function addMarks(news) {   // [{ L, s }]: new marks, picked at once so that they can be moved
-    const job = { type: 'clear', items: [] };
+    const job = { type: 'clear', items: [] }, ids = new Map();
     news.forEach(g => {
+      if (g.s.gr) g.s.gr = g.s.gr.map(t => { if (!ids.has(t)) ids.set(t, newId()); return ids.get(t); });   // the copy of a group is a group of its own
       g.key = keyOf(g.L.unit);
       if (!job.items.some(i => i[0] === g.key)) { job.items.push([g.key, strokes(g.L.unit)]); state.store[g.key] = strokes(g.L.unit).slice(); }
       state.store[g.key].push(g.s);
@@ -1262,12 +1296,13 @@
       return;
     }
     if (e.type !== 'pointerup') return;
-    if (state.tool === 'text') { const g = words(); if (g && cur.pick === 'move') openText(g.L, g.s); return; }   // a tap on a text: change it
+    if (state.tool === 'text') { const g = words() || textAt(cur.from); if (g && cur.pick === 'move') openText(g.L, g.s); return; }   // a tap on a text: change it
+    if (state.tool !== 'select') { const m = markAt(cur.from, 11); if (!m || !isGrouped(m.s)) setGroup(null); return; }   // a pen: a tap inside the group lets go of it, to draw there
     // just copied and not pasted yet: an empty spot, also inside a circle, is where it goes
     const g = markAt(cur.from, cur.mouse ? 8 : 13) || (clip && !clip.n ? null : markAround(cur.from)), had = !!group, twice = g && tapped && tapped.s === g.s && e.timeStamp - tapped.t < 450;   // a tap
     tapped = g && { s: g.s, t: e.timeStamp };
     if (twice && g.s.tool === 'text') openText(g.L, g.s);   // two quick ones on a text: change it
-    else if (g && cur.add) setGroup(isGrouped(g.s) ? group.list.filter(x => x.s !== g.s) : (group ? group.list : []).concat(g));
+    else if (g && cur.add) setGroup(isGrouped(g.s) ? group.list.filter(x => x.s !== g.s && !(topOf(g.s) && topOf(x.s) === topOf(g.s))) : (group ? group.list : []).concat(g));
     else if (g) setGroup([g]);
     else setGroup(null, !had || (clip && !clip.n) ? cur.from : null);
   }
@@ -1372,7 +1407,7 @@
   }
   function textDown(e, near) {
     const p = [e.clientX, e.clientY];
-    if (words() && (gripAt(p, near) || inGroup(p))) return pickDown(e, near);
+    if ((words() && inGroup(p)) || ((words() || whole()) && gripAt(p, near))) return pickDown(e, near);
     const g = textAt(p);
     if (g) { setGroup([g]); return pickDown(e, near); }
     if (group) setGroup(null);
@@ -1454,6 +1489,7 @@
         active.cur = { edit: true, grab: true, id: 'move', s, before: { pts: s.pts, sh: s.sh, an: s.an, dy: s.dy, hid: s.hid }, from: [x, y], off: [0, 0] };
         return;
       }
+      if (whole() && (gripAt([e.clientX, e.clientY], near) || inGroup([e.clientX, e.clientY]))) { active.cur = pickDown(e, near); return; }   // a group picked with the pen moves like a shape
       if (group) setGroup(null);
       const { color, width, dash } = state.style[state.tool], shape = state.tool === 'shape';
       active.cur = { tool: shape ? 'pen' : state.tool, color, w: width * state.zoom / L.w, pts: [] };   // a dragged-out shape is kept as a pen's clean shape
@@ -1487,9 +1523,9 @@
         if (!active && selOn(L) && e.pointerType === 'mouse') {
           const [x, y] = pt(e);
           canvas.style.cursor = cursorAt(L, handleAt(L, x * L.w, y * L.w, 11)) || ((state.tool === 'select' ? inGroup([e.clientX, e.clientY]) : /^(pen|pencil|hl|shape)$/.test(state.tool) && grabs(L, x, y, 11)) ? 'move' : '');
-        } else if (!active && (state.tool === 'select' || state.tool === 'text') && e.pointerType === 'mouse') {
+        } else if (!active && (state.tool === 'select' || state.tool === 'text' || (whole() && state.tool !== 'eraser')) && e.pointerType === 'mouse') {
           const p = [e.clientX, e.clientY], h = gripAt(p, 11);
-          canvas.style.cursor = h ? (h.id === 'turn' ? 'grab' : h.id === 'wide' ? 'ew-resize' : h.id % 2 ? 'nesw-resize' : 'nwse-resize') : inGroup(p) ? 'move' : '';
+          canvas.style.cursor = h ? (h.id === 'turn' ? 'grab' : h.id === 'wide' ? 'ew-resize' : h.id % 2 ? 'nesw-resize' : 'nwse-resize') : inGroup(p) && (state.tool !== 'text' || words() || textAt(p)) ? 'move' : '';
         }
         return;
       }
@@ -1558,7 +1594,7 @@
       if (!sh) return;
       if (sh.h) sh.h = Math.max(sh.h, 1.8 * cur.w * W);   // the head of an arrow shows beside a line as wide as a highlighter's
       cur.raw = cur.pts;
-      if (sh.joined) { cur.joined = { s: prev, i: list.length - 1 }; list.pop(); delete sh.joined; }
+      if (sh.joined) { cur.joined = { s: prev, i: list.length - 1 }; if (prev.gr) cur.gr = prev.gr; list.pop(); delete sh.joined; }
       setShape(cur, SH.scale(sh, 1 / W));
       cur.pull = { from: lastRaw, sh: cur.sh };
       if (!frame) frame = requestAnimationFrame(paintLive);
@@ -1824,7 +1860,7 @@
     if (state.tool === 'laser' && t !== 'laser') laserOff();
     if (t === 'pen' || t === 'pencil' || t === 'hl' || t === 'shape') before = t;
     if ((t === 'pen' || t === 'pencil') && t !== state.write) { state.write = t; saveStyle(); }
-    if (t !== state.tool && (group || state.tool === 'select') && !(t === 'select' && lone()) && !(/^(select|text)$/.test(t) && words())) setGroup(null);   // a picked shape or text stays picked for the select tool
+    if (t !== state.tool && (group || state.tool === 'select') && !(t === 'select' && (lone() || whole())) && !(/^(select|text)$/.test(t) && words())) setGroup(null);   // a picked shape or text stays picked for the select tool
     if (t && !state.tool) redrawAll();   // the margins may have changed since (the Contents panel, a rotated tablet)
     state.tool = t;
     document.documentElement.classList.toggle('inking', !!t);
@@ -1954,7 +1990,7 @@
     canUndo: () => lastHere(state.undo) >= 0,
     canRedo: () => lastHere(state.redo) >= 0,
     // The marks picked with the select tool, or the shape that has the handles. info() is what state.onSelect gets: null when none are. The rest return how many marks they acted on.
-    marks: { info: selInfo, copy: copyGroup, cut: () => (copyGroup(), removeGroup()), remove: removeGroup, duplicate, paste, all: selectAll, style: restyle, edit: () => { const g = words(); if (g) openText(g.L, g.s); }, held: () => (!clip ? 0 : clip.pic ? 1 : clip.list.length),
+    marks: { info: selInfo, copy: copyGroup, cut: () => (copyGroup(), removeGroup()), remove: removeGroup, group: bind, ungroup: unbind, duplicate, paste, all: selectAll, style: restyle, edit: () => { const g = words(); if (g) openText(g.L, g.s); }, held: () => (!clip ? 0 : clip.pic ? 1 : clip.list.length),
       heldAt: () => (clip ? clip.t : 0), hold }   // heldAt = when it was copied
   };
   let soon = 0;
