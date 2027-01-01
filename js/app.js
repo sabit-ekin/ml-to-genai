@@ -2974,6 +2974,7 @@
   // The polygon's own picture, with the sides it has now
   const polyPath = n => 'M' + Array.from({ length: n }, (_, i) => { const a = Math.PI * (0.5 + 1 / n + 2 * i / n); return [12 + 9.5 * Math.cos(a), 12.5 + 9.5 * Math.sin(a)].map(x => x.toFixed(2)).join(' '); }).join('L') + 'z';
   const SHAPES_ICON = 'M3 3H13V13H3z';   // a square; the circle behind it (.back) is in index.html
+  const ER = { part: 'M7.5 10.5L3 15l5 5h6l2-2z', whole: 'M13 5l8 8-7 7H8l-5-5z' };   // how far the eraser's icon is filled
   const toolOf = k => (k === 'er' ? 'eraser' : k), OPTS = ['pen', 'pencil', 'hl', 'er', 'laser', 'shape', 'text'];   // the buttons that open a panel of options
   /* ===== pen tools (their buttons are in the pill below, the same in the notes and the slides) ===== */
   Ink.init([], { mode: () => (slides ? 'slides' : 'notes'), scope: u => (pageUnit ? u === pageUnit : !u.classList.contains('inkpage')), onChange: syncDock, onSelect: (info, at) => selBar(info, at), onFlip: t => toast(t === 'eraser' ? 'Eraser. Double-tap again to go back' : INKS[t].name, 1600),
@@ -3141,7 +3142,7 @@
     use();
     const o = INKS[k];
     pstyle.setAttribute('aria-label', o.erases ? 'What the eraser removes, and its size' : o.kinds ? 'Shapes, their color and thickness' : o.fonts ? 'Font, size, color and frame of the text' : `${o.name} color${o.widths ? ' and thickness' : ''}`);
-    if (o.erases) pstyle.innerHTML = `<span>Eraser removes</span><div>${o.erases.map(([m, n]) => `<button data-e="${m}">${n}</button>`).join('')}</div>`
+    if (o.erases) pstyle.innerHTML = `<span>Eraser removes</span><div>${o.erases.map(([m, n]) => `<button data-e="${m}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 20H8l-5-5 10-10 8 8-7 7"/><path class="ef" d="${ER[m]}"/></svg>${n}</button>`).join('')}</div>`
       + `<span>Size</span><div>${o.widths.map(([w, n]) => `<button data-w="${w}" aria-label="${n}" title="${n}"><i style="width:${w}px;height:${w}px"></i></button>`).join('')}</div>`;
     else if (o.fonts) pstyle.innerHTML = textRows(Ink.style('text')) + `<span>${o.note}</span>`;
     else pstyle.innerHTML = (o.kinds ? `<span>Shape</span><div class="kinds">${o.kinds.map(([s, n, d]) => `<button data-s="${s}" aria-label="${n}" title="${n}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${s === 'poly' ? polyPath(Ink.style('shape').sides) : d}"/></svg></button>`).join('')}</div>` : '')
@@ -3214,7 +3215,9 @@
     tile.style.cssText = tx.frame ? `stroke:var(${tx.fcolor || tx.color});stroke-width:${Math.min(3, 1 + tx.frame / 3).toFixed(1)}` : '';
     q('text').setAttribute('aria-pressed', String(t === 'text')); name(q('text'), 'Text', t === 'text' ? 'Text. Click again for its font, size, color and frame' : 'Text: type on the page (Shift+A)');
     name(sh, kind ? `Shapes: ${kind[1].toLowerCase()}` : 'Shapes', kind ? `${kind[1]}${kind[0] === 'poly' ? ` with ${Ink.style('shape').sides} sides` : ''}. Click again for other shapes and colors` : 'Shapes: arrow, rectangle, circle, triangle… (U)');
-    name(q('er'), 'Eraser', t === 'eraser' ? 'Eraser. Click again for its size, or to erase whole strokes' : 'Eraser (E). Hold for its size');
+    const em = Ink.style('er').mode === 'whole' ? 'whole' : 'part', says = em === 'whole' ? 'whole strokes' : 'part of a stroke';
+    q('er').querySelector('.ef').setAttribute('d', ER[em]);
+    name(q('er'), `Eraser: ${says}`, t === 'eraser' ? `Eraser: removes ${says}. Click again to change that, or its size` : `Eraser: removes ${says} (E). Hold for its options`);
     q('undo').disabled = !Ink.canUndo(); q('redo').disabled = !Ink.canRedo();
     if (q('bar')) { const on = document.querySelector('.lecbar').classList.contains('pin'); q('bar').setAttribute('aria-pressed', String(on)); name(q('bar'), 'Top bar', on ? 'Hide the top bar' : 'Show the top bar, and keep it (titles, Share, Print)'); }
     q('steps').setAttribute('aria-pressed', String(stepReveal)); name(q('steps'), 'Reveal step by step', `Reveal step by step: ${stepReveal ? 'on' : 'off'} (I)`);
