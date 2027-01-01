@@ -15,7 +15,7 @@ What changed in the course, for people who teach or study from their own copy. O
 - **Slides:** the chapter, section and subsection titles have more room in the top bar. Overview, Speaker notes, Tools, Full screen and the Notes | Slides switch are in the toolbar only, and come back to the top bar while the toolbar is hidden.
 - **Toolbar:** the ••• menu is shorter. It no longer repeats what has its own button in the toolbar. Shapes, Text and Eraser now have the small arrow that marks a tool with options, and the eraser's icon is half filled when it removes part of a stroke and fully filled when it removes whole strokes.
 - **Drawing:** marks you have selected can be grouped, so that one click picks, moves, resizes or copies them together, and ungrouped again (Ctrl or ⌘ G, with Shift to ungroup).
-- **Drawing:** closed shapes can be filled with a color, see-through or solid: in the options of the Shapes tool, or under Style for a shape you have picked, also one recognized from your drawing.
+- **Drawing:** closed shapes can be filled with a color, see-through or solid: in the options of the Shapes tool, or under Style for a shape you have picked, also one recognized from your drawing. Axes now come with a grid; the Grid button takes it away.
 - **Laser pointer:** a fourth kind of line, the shooting star, is thick at the laser's point and gets narrower toward its tail.
 - **Presenter view:** an Exit button goes back to the slides. Before, there was no way out of it when the site ran from an icon on an iPad's Home Screen.
 
