@@ -277,12 +277,15 @@ html.slides .sn-tab { display: none; }
 .btn.lb[aria-pressed="true"], .btn.lb[aria-expanded="true"] { background: var(--bc); border-color: var(--bc); color: #fff; }
 .btn.lb[aria-pressed="true"] svg, .btn.lb[aria-expanded="true"] svg { stroke: #fff; }
 .slide-ctl { display: none; align-items: center; gap: 6px; }
-/* top bar order (instructor, Nov 2026): breadcrumb | slide navigation | Overview, Speaker notes, Tools, Full screen | Notes/Slides, Print / Save — one row; labels drop to icons when the window is narrow */
+/* top bar: breadcrumb | Share, Print / Save. In the slides Overview, Speaker notes, Tools, Full screen and Notes/Slides are in the toolbar, and the titles have their
+   room (instructor, Dec 31, 2026). They come back into the bar while the reader has hidden the toolbar (.notools). The Tools panel stays: the ••• menu opens it */
+html.slides:not(.pres, .notools) .lecbar :is(#sOver, #sNotes, #sTools, #sFull, .lb-sep, .seg) { display: none; }
+html.slides:not(.pres, .notools) .lecbar :is(.slide-ctl, .slide-ctl .menu-wrap) { align-self: stretch; }
 .lecbar .crumb { flex: 1 1 8em; container-type: inline-size; }
 /* short on room: the chapter chip keeps only its badge (full name in its tooltip), so the section name gets the space */
 @container (max-width: 680px) { .crumb .cr-ch span { display: none; } .crumb .cr-ch { flex: none; min-width: 0; padding-right: 4px; } }
-@media (max-width: 640px) { .lecbar .crumb { flex-basis: 100%; } }
-@media (max-width: 960px) and (min-height: 481px) { html.slides .lecbar .crumb { flex-basis: 100%; } }   /* tablets held upright: the slides' bar has more buttons, so the breadcrumb takes its own row */
+@media (max-width: 640px) { html:not(.slides) .lecbar .crumb { flex-basis: 100%; } }
+@media (max-width: 960px) and (min-height: 481px) { html.slides.notools .lecbar .crumb { flex-basis: 100%; } }   /* tablets held upright: with all its buttons the slides' bar has a row for the breadcrumb */
 .lecbar .btn.lb { padding: .55em .8em; gap: .45em; }
 .btn.lb svg.car { width: 13px; height: 13px; margin: 0 -.2em 0 -.15em; stroke: currentColor; opacity: .7; }
 .lb-sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; flex: none; }
@@ -820,6 +823,10 @@ html.print-no-exsol:not(.print-slides) .example > .ex-sol, html.print-no-exsol .
 .crumb:has(.cr-sub:not([hidden])) .cr-ch span { display: none; }
 @container (max-width: 600px) { .crumb .cr-sub { flex-basis: 176px; width: 176px; } }
 @container (max-width: 440px) { .crumb .cr-sub { flex-basis: 150px; width: 150px; } }
+/* the slides' bar has room for the titles: a wider subsection chip (still one width, so nothing beside it moves), then the chapter's name too */
+@container (min-width: 700px) { html.slides .crumb .cr-sub { flex-basis: 300px; width: 300px; } }
+@container (min-width: 960px) { html.slides .crumb .cr-sub { flex-basis: 360px; width: 360px; }
+  html.slides .crumb:has(.cr-sub:not([hidden])) .cr-ch { flex: 0 3 auto; min-width: 10em; } html.slides .crumb:has(.cr-sub:not([hidden])) .cr-ch span { display: inline; } }
 .otp { display: none; position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; width: 370px; max-width: 100%; max-height: min(660px, calc(100vh - 190px)); padding: 14px 14px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 18px 44px -20px rgba(0,0,0,.45); }
 .otp.open:not([hidden]) { display: flex; flex-direction: column; }
 .otp > * { flex: none; }
@@ -1012,6 +1019,7 @@ html.ios.slides .spill { opacity: var(--rest-o, 1); }   /* an iPad with a keyboa
 .spill .pmenu [data-m="keys"][aria-pressed="true"]:not(:hover) { background: none; color: inherit; }   /* its words say on or off */
 .spill .pmenu:not(.pstyle) { overflow-y: auto; }   /* its largest height is set in syncPill (app.js) */
 .spill .pmenu button { white-space: nowrap; width: auto; height: auto; border-radius: 7px; padding: 7px 12px; text-align: left; font: 600 13px var(--ui); display: block; }
+.spill .pmenu button.inbar { display: none; }   /* it has its own button in the toolbar (IN_BAR in app.js) */
 .spill.dock-t { bottom: auto; top: calc(14px + env(safe-area-inset-top, 0px)); }
 .spill.dock-l, .spill.dock-r { flex-direction: column; left: calc(10px + env(safe-area-inset-left, 0px)); right: auto; bottom: auto; top: 50%; transform: translateY(-50%); padding: 8px 4px; max-width: none; max-height: calc(100vh - 20px); }
 .spill.dock-r { left: auto; right: calc(10px + env(safe-area-inset-right, 0px)); }
