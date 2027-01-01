@@ -20,7 +20,7 @@
     // the last color and thickness of each, kept in this browser; width = CSS px at the current unit width
     // er: the eraser takes away the part of a stroke it passes over ('part') or the whole stroke ('whole'); width = its diameter
     style: { pen: { color: '--ink-maroon', width: 2.5 }, pencil: { color: '--ink-graphite', width: 2.5 }, hl: { color: '--ink-hl', width: 18 }, er: { mode: 'part', width: 24 }, laser: { color: '--laser-red', width: 5, dash: '' },
-      shape: { kind: 'arrow', sides: 6, grid: 0, color: '--ink-maroon', width: 2.5, dash: '', fill: '', solid: 0 },   // the shapes tool: the shape last picked; sides: of a polygon; grid: behind axes; fill: a color, '' = none
+      shape: { kind: 'arrow', sides: 6, grid: 1, color: '--ink-maroon', width: 2.5, dash: '', fill: '', solid: 0 },   // the shapes tool: the shape last picked; sides: of a polygon; grid: behind axes, on unless it was switched off (instructor, Jan 1, 2027); fill: a color, '' = none
       // typed text: size = of the letters, 1 = the unit's own letter size, so that it grows with the slide; frame = its thickness in px, 0 = none
       text: { font: 'sans', b: 0, size: 1.06, color: '--ink-maroon', frame: 0, fcolor: '--ink-maroon' } },
     store: {},           // "mode:unitId" -> [stroke]
@@ -46,7 +46,7 @@
     const kind = v.shape && KINDS.includes(v.shape.kind) ? v.shape.kind : 'arrow';
     for (const t of ['pen', 'pencil', 'hl', 'shape']) if (v[t] && /^--ink-[a-z-]+$/.test(v[t].color) && v[t].width > 0 && v[t].width < 100) state.style[t] = { color: v[t].color, width: v[t].width, dash: t !== 'hl' && /^(dash|dot)$/.test(v[t].dash) ? v[t].dash : '' };
     state.style.shape.kind = kind; state.style.shape.sides = v.shape && v.shape.sides >= 3 && v.shape.sides <= 10 ? Math.round(v.shape.sides) : 6;
-    state.style.shape.grid = v.shape && v.shape.grid ? 1 : 0;
+    state.style.shape.grid = v.v >= 2 && v.shape && !v.shape.grid ? 0 : 1;   // v: 2 since the grid is the standard; before, an unused grid was saved as off
     state.style.shape.fill = v.shape && /^--ink-[a-z-]+$/.test(v.shape.fill) ? v.shape.fill : ''; state.style.shape.solid = v.shape && v.shape.solid ? 1 : 0;
     if (v.laser) state.style.laser = { color: /^--laser-(green|blue)$/.test(v.laser.color) ? v.laser.color : '--laser-red', width: v.laser.width >= 1 && v.laser.width <= 30 ? v.laser.width : 5, dash: /^(dash|dot|star)$/.test(v.laser.dash) ? v.laser.dash : '' };
     const x = v.text, col = c => /^--ink-[a-z-]+$/.test(c);
@@ -54,7 +54,7 @@
     if (v.write === 'pencil') state.write = 'pencil';
     if (v.er && v.er.width >= 4 && v.er.width <= 100) state.style.er = { mode: v.er.mode === 'whole' ? 'whole' : 'part', width: v.er.width };
   } catch (e) { /* storage unavailable */ }
-  const saveStyle = () => { try { localStorage.setItem(STYLE_KEY, JSON.stringify(Object.assign({ write: state.write }, state.style))); } catch (e) { /* storage unavailable */ } };
+  const saveStyle = () => { try { localStorage.setItem(STYLE_KEY, JSON.stringify(Object.assign({ v: 2, write: state.write }, state.style))); } catch (e) { /* storage unavailable */ } };
 
   const heard = new Map();   // "mode:unitId" -> { text, t }: lists another window told of over the channel, before it saved them
   // Two windows of the site can be open at once. Each remembers what storage held when it last read or wrote it (raw, and kept:
