@@ -923,6 +923,9 @@ html:has(.pg-insp.pg-peek) :is(.spill.dock-b:not(.tools, .pinned), .tooltab) { v
 .tooltab:hover, .tooltab:focus-visible { opacity: 1; }
 .tooltab svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 html.slides .tooltab { z-index: 29; opacity: 0; transition: opacity .25s; } html.slides.mouse-live .tooltab, html.slides .tooltab:is(:hover, :focus-visible) { opacity: .8; } @media (hover: none) { html.slides .tooltab { opacity: .8; } }
+.genie > .spill { opacity: 1 !important; transition: none !important; background: none !important; border-color: transparent !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }   /* the copy that flows into the corner button and back (makeGenie in app.js); its bar is drawn */
+.genie > .tooltab { opacity: 1; transition: none; }
+@media print { .genie > .spill, .genie > svg { display: none !important; } }
 @media print { .tooltab { display: none !important; } } html.printing .tooltab, html.pv .tooltab { display: none !important; }
 .spill, .ds-pill { --t: var(--tool, var(--maroon)); --ti: var(--tool-ink, var(--maroon-ink)); --pill-bg: color-mix(in srgb, var(--t) 11%, var(--surface)); --pill-edge: color-mix(in srgb, var(--ti) 72%, var(--surface)); }
 html.is-dark .spill, .is-dark .ds-pill { --pill-bg: color-mix(in srgb, var(--t) 38%, var(--surface)); }

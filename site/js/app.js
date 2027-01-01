@@ -245,6 +245,7 @@
   let pageH = 0, pageT = 0;
   const pageSize = new ResizeObserver(es => { const h = es[es.length - 1].contentRect.height; if (Math.abs(h - pageH) < 1) return; pageH = h; clearTimeout(pageT); pageT = setTimeout(() => { if (pageUnit) Ink.redrawAll(); }, 60); });   // the page got longer: a search, an opened part, a lab
   function markPage(id) {
+    endGenie();
     const el = id && !NO_TOOLS.test(id) ? $('v-' + view).firstElementChild : null;
     if (pageUnit && pageUnit !== el) { pageSize.unobserve(pageUnit); const c = pageUnit.querySelector(':scope > .ink-layer'); if (c) c.width = c.height = 0; }   // an iPad has little memory for canvases
     pageUnit = el; pageH = 0;
@@ -256,11 +257,92 @@
     $('sPill').hidden = !may || !(toolsOn || PRES); $('toolTab').hidden = !may || toolsOn || PRES;
     document.querySelectorAll('.pswitch[data-tools]').forEach(b => b.setAttribute('aria-checked', String(toolsOn)));
   }
+  /* The toolbar flows into the pen button in the corner, like a window into the Dock of a Mac, and out of it again, so that one sees where it
+     went (instructor, Dec 31, 2026). A copy moves, never the toolbar itself: its buttons run along a curve into the corner button, the near end
+     first, and the bar around them is one drawn outline that narrows to a neck. t = 0: in its place, t = 1: inside the corner button. */
+  let genie = null;
+  function endGenie() { const g = genie; genie = null; if (g) g.end(); }
+  function makeGenie(hide, t) {   // called while the toolbar is laid out; returns the function that starts the motion
+    const pill = $('sPill'), tab = $('toolTab'), was = tab.hidden; tab.hidden = false;
+    const R = pill.getBoundingClientRect(), T = tab.getBoundingClientRect(), cs = getComputedStyle(pill), seen = cs.visibility === 'visible' && getComputedStyle(tab).visibility === 'visible', tabZ = getComputedStyle(tab).zIndex;
+    tab.hidden = was;
+    if (!R.width || !T.width || !seen) return null;
+    const ghost = document.createElement('div'), copy = pill.cloneNode(true), face = tab.cloneNode(true);
+    ghost.className = 'genie'; ghost.setAttribute('aria-hidden', 'true'); ghost.inert = true;
+    ghost.style.cssText = `position:fixed;inset:0;pointer-events:none;z-index:${tabZ}`;
+    const skin = `fill="${cs.backgroundColor}" stroke="${cs.borderTopColor}" stroke-width="1.5"`, glass = /blur/.test(cs.backdropFilter || cs.webkitBackdropFilter || '');
+    ghost.innerHTML = `<svg width="100%" height="100%" style="position:absolute;inset:0;overflow:visible">${glass ? '<path style="fill:var(--surface)" opacity=".94"/>' : ''}<path ${skin}/></svg>`;
+    copy.querySelectorAll('.pmenu').forEach(x => x.remove());
+    [copy, face, ...copy.querySelectorAll('[id]')].forEach(x => x.removeAttribute('id'));
+    copy.hidden = false; ghost.appendChild(copy);
+    if (!hide) { face.hidden = false; ghost.appendChild(face); }   // the corner button, which fades as the toolbar leaves it
+    const paths = ghost.firstElementChild.querySelectorAll('path');   // not the icons of the copy
+    // u runs along the bar towards the corner button, v across it
+    const up = R.height > R.width, U = r => (up ? r.top + r.height / 2 : r.left + r.width / 2), V = r => (up ? r.left + r.width / 2 : r.top + r.height / 2);
+    const len = up ? R.height : R.width, half = (up ? R.width : R.height) / 2, u0 = U(R) - len / 2, mid = V(R), tu = U(T), tv = V(T), rad = Math.min(half, parseFloat(cs.borderTopLeftRadius) || 0);
+    const q = tv - mid, a = Math.max(u0 + 0.3 * len, Math.min(u0 + len, tu - Math.max(70, Math.min(260, Math.abs(q) / 2)))), p = tu - a;   // the curve leaves the bar at a; a long way down takes a wide bend
+    const C = [[a, mid], [a + 0.6 * p, mid], Math.abs(q) > 80 ? [tu, tv - 0.7 * q] : [tu - p / 2, tv], [tu, tv]], pts = [[a, mid, 0]];
+    for (let i = 1, s = 0; i <= 40; i++) {
+      const k = i / 40, m = 1 - k, [x, y] = [0, 1].map(j => m * m * m * C[0][j] + 3 * m * m * k * C[1][j] + 3 * m * k * k * C[2][j] + k * k * k * C[3][j]), b = pts[i - 1];
+      s += Math.hypot(x - b[0], y - b[1]); pts.push([x, y, s]);
+    }
+    const end = a + pts[40][2], neck0 = a - 0.45 * len, ease = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
+    const along = s => {   // a place on the bar's line and then on the curve: [u, v, angle]
+      if (s <= a) return [s, mid, 0];
+      let i = 1; while (i < 40 && pts[i][2] < s - a) i++;
+      const b = pts[i - 1], c = pts[i], k = Math.min(1, (s - a - b[2]) / (c[2] - b[2] || 1));
+      return [b[0] + k * (c[0] - b[0]), b[1] + k * (c[1] - b[1]), Math.atan2(c[1] - b[1], c[0] - b[0])];
+    };
+    const went = s0 => s0 + (end - s0) * ease((t - 0.12 - 0.28 * (1 - (s0 - u0) / len)) / 0.6);   // the near end leaves first
+    const at = s0 => {
+      const g = ease(t / 0.45), s = went(s0), [u, v, w] = along(s);
+      return { u: s + g * (u - s), v: mid + g * (v - mid), w: g * w, k: 1 - g * 0.84 * ease((s - neck0) / (end - neck0)) };
+    };
+    const items = () => [...copy.children].flatMap(x => (x.classList.contains('pinks') ? [...x.children] : [x])).map(el => ({ el, r: el.getBoundingClientRect() })).filter(x => x.r.width);
+    const rim = [0, 0.3, 1, 2.2, 4, 6.5, 10, 14].map(d => d * rad / 20).flatMap(d => [u0 + d, u0 + len - d]).concat([...Array(81).keys()].map(i => u0 + rad + (len - 2 * rad) * i / 80)).sort((x, y) => x - y);   // closer together at the round ends
+    const draw = list => {
+      const one = [], two = [];
+      for (const s0 of rim) {
+        const d = Math.min(rad, s0 - u0, u0 + len - s0), o = at(s0), h = o.k * (half - rad + Math.sqrt(Math.max(0, rad * rad - (rad - d) * (rad - d)))), x = Math.sin(o.w) * h, y = Math.cos(o.w) * h;
+        const put = (u, v) => (up ? v.toFixed(1) + ' ' + u.toFixed(1) : u.toFixed(1) + ' ' + v.toFixed(1));
+        one.push(put(o.u + x, o.v - y)); two.unshift(put(o.u - x, o.v + y));
+      }
+      paths.forEach(e => e.setAttribute('d', 'M' + one.concat(two).join('L') + 'Z'));
+      for (const { el, r } of list) {
+        const s0 = U(r), c = (V(r) - mid), o = at(s0), long = Math.max(0.05, Math.min(1.25, (went(s0 + 1) - went(s0 - 1)) / 2));
+        const du = o.u - Math.sin(o.w) * c * o.k - s0, dv = o.v + Math.cos(o.w) * c * o.k - V(r);
+        el.style.transform = `translate(${(up ? dv : du).toFixed(1)}px,${(up ? du : dv).toFixed(1)}px) rotate(${(up ? -o.w : o.w).toFixed(3)}rad) scale(${(up ? o.k : long).toFixed(3)},${(up ? long : o.k).toFixed(3)})`;
+      }
+    };
+    return () => {
+      const real = hide ? tab : pill, me = { get t() { return t; }, end() {   // the real one takes over; on the slides it then fades when the mouse rests
+        cancelAnimationFrame(raf); ghost.remove();
+        real.style.transition = 'none'; real.style.opacity = '1'; real.getBoundingClientRect(); real.style.transition = real.style.opacity = '';
+      } };
+      let raf = 0, last = 0;
+      real.style.transition = 'none'; real.style.opacity = hide ? '1' : '0';
+      tab.before(ghost); const list = items(); draw(list);   // under the corner button, which comes after it
+      if (!hide) face.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.6)' }], { duration: 300, fill: 'forwards' });
+      const step = now => {
+        t += (hide ? 1 : -1) * Math.min(34, last ? now - last : 0) / (hide ? 640 : 560); last = now;
+        if (hide ? t < 1 : t > 0) { draw(list); raf = requestAnimationFrame(step); return; }
+        endGenie();
+        if (hide) tab.animate([{ transform: 'none' }, { transform: 'scale(1.18)' }, { transform: 'none' }], { duration: 260, easing: 'ease-out' });
+      };
+      genie = me; raf = requestAnimationFrame(step);
+    };
+  }
   function setTools(on, say) {
+    const move = toolsOn !== !!on && mayDraw() && !PRES && !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches, t = genie ? genie.t : on ? 1 : 0;
+    let go = null;
+    endGenie();
     toolsOn = !!on;
     try { if (on) localStorage.removeItem(TOOLSKEY); else localStorage.setItem(TOOLSKEY, '0'); } catch (e) { /* storage off */ }
     if (!on) { $('pMenu').hidden = true; openStyle(null); if (Ink.tool) Ink.setTool(null); if (window.Ruler) Ruler.show(false); }
+    if (move && !on) go = makeGenie(true, t);
     showTools(); if (mayDraw()) syncPill();
+    if (move && on) go = makeGenie(false, t);
+    if (go) go();
     if (say) toast(on ? 'The toolbar is back' : 'The toolbar is hidden on every page. The pen button in the corner, or Shift+H, brings it back.', on ? 1500 : 5000);
   }
   let leftY = null;   // where the notes were left for another page; null = they were left from the slides
