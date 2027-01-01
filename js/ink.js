@@ -1080,6 +1080,11 @@
     paintGroup();
     state.onSelect(selInfo(), at);
   }
+  // Every handle in the window, [x, y, radius]: the buttons keep off them (app.js, placeBar). Those of a tilted shape stand out of its box.
+  function gripSpots() {
+    const one = lone(), m = one && mapOf(one.L), R = id => (id === 'turn' || id === 'move' ? 11 : id === 'wide' ? 9 : 6.5);
+    return (one ? handlesOf(one.L, one.s).filter(h => !h.hid).map(h => [h, toWin(m, [h.x / one.L.w, h.y / one.L.w])]) : gripsOf(groupBox()).map(h => [h, [h.x, h.y]])).map(([h, q]) => [q[0], q[1], R(h.id)]);
+  }
   // For the buttons: how many marks, where they are, and the style they share ('' = they differ), for lines and for highlights.
   function selInfo() {
     if (!group) return null;
@@ -1088,7 +1093,7 @@
       fill: l.some(g => closed(g.s)) ? same(l.filter(g => closed(g.s)).map(g => g.s.fill || 'none')) : null, solid: same(l.filter(g => filled(g.s)).map(g => (g.s.solid ? 1 : 0)))   // fill: null = nothing here can be filled
     };
     const axes = group.list.filter(g => isAxes(g.s)), lines = group.list.filter(g => g.s.tool !== 'hl' && !boxed(g.s)), b = groupBox(), text = group.list.filter(g => g.s.tool === 'text').map(g => textStyle(g.L, g.s));
-    return { n: group.list.length, box: b, lone: !!lone(), words: !!words(), group: canGroup(), ungroup: groupsIn().size > 0, axes: axes.length && { n: axes.length, grid: axes.every(g => g.s.sh.grid) }, text: text.length ? Object.assign({ n: text.length }, ...Object.keys(text[0]).map(k => ({ [k]: same(text.map(t => t[k])) }))) : 0, line: of(lines.every(g => g.s.tool === 'pencil') ? 'pencil' : 'pen', lines), hl: of('hl', group.list.filter(g => g.s.tool === 'hl')) };
+    return { n: group.list.length, box: b, grips: gripSpots(), lone: !!lone(), words: !!words(), group: canGroup(), ungroup: groupsIn().size > 0, axes: axes.length && { n: axes.length, grid: axes.every(g => g.s.sh.grid) }, text: text.length ? Object.assign({ n: text.length }, ...Object.keys(text[0]).map(k => ({ [k]: same(text.map(t => t[k])) }))) : 0, line: of(lines.every(g => g.s.tool === 'pencil') ? 'pencil' : 'pen', lines), hl: of('hl', group.list.filter(g => g.s.tool === 'hl')) };
   }
   // Before a change: keep the lists as they are for undo, and put copies of the picked strokes in new lists.
   function fork() {

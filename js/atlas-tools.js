@@ -310,13 +310,27 @@
     }
     sbAt = { info, at }; sbar.hidden = false; placeBar();
   }
-  // Above the marks when there is room, else below them, always inside the window and off the pill.
+  // Above the marks when there is room, else below them or beside them, always inside the window and off the pill. The handles count
+  // with the marks (instructor, Jan 1, 2027): those of a tilted shape stand out of its box, and a covered one cannot be used. Marks that
+  // fill the window get the buttons on top of them, where they cover the fewest handles.
   function placeBar() {
-    sbar.style.maxHeight = innerHeight - 16 - (parseFloat(root.style.getPropertyValue(slides ? '--bh' : '--topbars')) || 0) + 'px';   // a phone held sideways: no taller than its room, then it scrolls
-    const { info, at } = sbAt, w = sbar.offsetWidth, h = sbar.offsetHeight, b = info ? info.box : [at[0], at[1], at[0], at[1]], gap = !info ? 14 : info.lone ? 40 : 34;
-    const p = pill.getBoundingClientRect(), top = 8 + (parseFloat(root.style.getPropertyValue(slides ? '--bh' : '--topbars')) || 0), low = Math.min(innerHeight, p.height && p.width > p.height && p.top > innerHeight / 2 ? p.top : innerHeight) - h - 8;
-    const y = b[1] - gap - h >= top ? b[1] - gap - h : b[3] + gap <= low ? b[3] + gap : Math.max(top, Math.min(low, b[1] + 8));
-    const Y = Math.min(y, Math.max(top, low)), X = Math.max(8, Math.min(innerWidth - w - 8, (b[0] + b[2]) / 2 - w / 2));
+    const top = 8 + (parseFloat(root.style.getPropertyValue(slides ? '--bh' : '--topbars')) || 0);
+    sbar.style.maxHeight = innerHeight - 8 - top + 'px';   // a phone held sideways: no taller than its room, then it scrolls
+    const { info, at } = sbAt, w = sbar.offsetWidth, h = sbar.offsetHeight, grips = info ? info.grips : [], gap = info ? 12 : 14, p = pill.getBoundingClientRect();
+    const b = grips.reduce((a, [x, y, r]) => [Math.min(a[0], x - r), Math.min(a[1], y - r), Math.max(a[2], x + r), Math.max(a[3], y + r)], info ? info.box : [at[0], at[1], at[0], at[1]]);
+    const low = Math.max(top, Math.min(innerHeight, p.height && p.width > p.height && p.top > innerHeight / 2 ? p.top : innerHeight) - h - 8), right = Math.max(8, innerWidth - w - 8);
+    const inX = x => Math.max(8, Math.min(right, x)), inY = y => Math.max(top, Math.min(low, y)), cx = inX((b[0] + b[2]) / 2 - w / 2), cy = inY((b[1] + b[3]) / 2 - h / 2);
+    let to = [[cx, b[1] - gap - h], [cx, b[3] + gap], [b[2] + gap, cy], [b[0] - gap - w, cy]].find(([x, y]) => x >= 8 && x <= right && y >= top && y <= low);
+    if (!to) {
+      const from = [cx, inY(info ? info.box[1] + 8 : b[1] + 8)], hit = (x, y) => grips.filter(([a, c, r]) => Math.hypot(Math.max(x - a, 0, a - x - w), Math.max(y - c, 0, c - y - h)) < r + 4).length;
+      let best = Infinity;
+      for (let y = top; ; y = Math.min(low, y + 12)) {
+        for (let x = 8; ; x = Math.min(right, x + 12)) { const v = 1e5 * hit(x, y) + Math.hypot(x - from[0], y - from[1]); if (v < best) { best = v; to = [x, y]; } if (x >= right) break; }
+        if (y >= low) break;
+      }
+      if (1e5 * hit(...from) <= best) to = from;
+    }
+    const [X, Y] = to;
     sbar.style.top = Y + 'px'; sbar.style.left = X + 'px';
     const r = sbar.getBoundingClientRect();   // zoomed with two fingers, what is fixed to the window is not where its left and top say
     if (Math.abs(r.left - X) + Math.abs(r.top - Y) > 1) { sbar.style.top = 2 * Y - r.top + 'px'; sbar.style.left = 2 * X - r.left + 'px'; }
