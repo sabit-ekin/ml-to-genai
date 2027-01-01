@@ -15,6 +15,7 @@ What changed in the course, for people who teach or study from their own copy. O
 - **Slides:** the chapter, section and subsection titles have more room in the top bar. Overview, Speaker notes, Tools, Full screen and the Notes | Slides switch are in the toolbar only, and come back to the top bar while the toolbar is hidden.
 - **Toolbar:** the ••• menu is shorter. It no longer repeats what has its own button in the toolbar.
 - **Drawing:** marks you have selected can be grouped, so that one click picks, moves, resizes or copies them together, and ungrouped again (Ctrl or ⌘ G, with Shift to ungroup).
+- **Presenter view:** an Exit button goes back to the slides. Before, there was no way out of it when the site ran from an icon on an iPad's Home Screen.
 
 ## December 2026
 
