@@ -1129,24 +1129,29 @@
     const p = $('sPill');
     return IOS && !PHONE && !PRES && !root.classList.contains('pv') && p.classList.contains('dock-b') && p.offsetHeight ? p.offsetHeight + parseFloat(getComputedStyle(p).bottom) + 6 : 0;
   }
-  if (IOS && !PHONE) {
-    let was = 0;   // hidden, shown, moved to another side, one row or two: the slide takes or gives the room
-    const again = () => { const n = underPill(); if (n === was) return; was = n; if (!slides || !units[cur]) return; sizeStage(); fitSlide(units[cur]); onSlide(units[cur]); Ink.redrawAll(); };
-    new ResizeObserver(again).observe($('sPill'));
-    new MutationObserver(again).observe($('sPill'), { attributes: true, attributeFilter: ['class', 'hidden'] });
+  // Outside full screen the top bar always shows and the slide starts below it (instructor, Dec 31, 2026): its height, else 0.
+  const barRoom = () => slides && !PRES && !['fs', 'pv'].some(c => root.classList.contains(c)) ? document.querySelector('.lecbar').offsetHeight : 0;
+  {
+    // the bar on one row or two; on an iPad also the toolbar hidden, shown, on another side: the slide takes or gives the room
+    const again = () => { if (!slides || !units[cur] || underPill() + '|' + barRoom() === roomWas) return; layoutPill(); sizeStage(); fitSlide(units[cur]); onSlide(units[cur]); Ink.redrawAll(); };
+    const ro = new ResizeObserver(again); ro.observe(document.querySelector('.lecbar'));
+    if (IOS && !PHONE) { ro.observe($('sPill')); new MutationObserver(again).observe($('sPill'), { attributes: true, attributeFilter: ['class', 'hidden'] }); }
   }
+  let roomWas = '';
   function sizeStage() {
-    // the slide fills the window (a small margin) or, in full screen, the whole screen edge to edge
-    const fs = root.classList.contains('fs'), under = underPill();
+    // the slide fills the window below the top bar (a small margin) or, in full screen, the whole screen edge to edge
+    const fs = root.classList.contains('fs'), under = underPill(), over = barRoom();
+    roomWas = under + '|' + over;
+    root.style.setProperty('--bh', over + 'px');
     const m = fs || root.classList.contains('pv') ? 0 : under ? 8 : 16;
     // on a phone held sideways the stage keeps room at its sides for the toolbar, the Next arrow and the camera cutout
     const st = root.classList.contains('slides') ? getComputedStyle(document.querySelector('.stagewrap')) : null;
     const side = st ? parseFloat(st.paddingLeft) + parseFloat(st.paddingRight) : 0;
     const pill = PRES ? $('sPill').offsetHeight + 14 : fs ? 0 : under;   // in the presenter window and on an iPad the toolbar is under the slide, not on it
-    const sw = Math.max(280, Math.min(innerWidth - side - m, (innerHeight - m - pill) * 16 / 9));
+    const sw = Math.max(280, Math.min(innerWidth - side - m, (innerHeight - m - pill - over) * 16 / 9));
     root.style.setProperty('--sw', sw + 'px');
     // full screen keeps the slide as large as the screen: only the height it leaves free goes to the toolbar
-    root.style.setProperty('--ph', (PRES ? pill : Math.max(0, Math.min(under, innerHeight - sw * 9 / 16))) + 'px');
+    root.style.setProperty('--ph', (PRES ? pill : Math.max(0, Math.min(under, innerHeight - over - sw * 9 / 16))) + 'px');
     if (!PRES && mate) tell();   // how wide the class sees the slide: the pen in the presenter window is as thick in proportion
     penZoom();
   }
@@ -3052,7 +3057,7 @@
   // Above the marks when there is room, else below them, always inside the window and off the pill.
   function placeBar() {
     const { info, at } = sbAt, w = sbar.offsetWidth, h = sbar.offsetHeight, b = info ? info.box : [at[0], at[1], at[0], at[1]], gap = !info ? 14 : info.lone ? 40 : 34;
-    const p = pill.getBoundingClientRect(), top = 8 + (slides ? 0 : parseFloat(root.style.getPropertyValue('--topbars')) || 0), low = Math.min(innerHeight, p.height && p.width > p.height && p.top > innerHeight / 2 ? p.top : innerHeight) - h - 8;
+    const p = pill.getBoundingClientRect(), top = 8 + (parseFloat(root.style.getPropertyValue(slides ? '--bh' : '--topbars')) || 0), low = Math.min(innerHeight, p.height && p.width > p.height && p.top > innerHeight / 2 ? p.top : innerHeight) - h - 8;
     const y = b[1] - gap - h >= top ? b[1] - gap - h : b[3] + gap <= low ? b[3] + gap : Math.max(top, Math.min(low, b[1] + 8));
     const Y = Math.min(y, Math.max(top, low)), X = Math.max(8, Math.min(innerWidth - w - 8, (b[0] + b[2]) / 2 - w / 2));
     sbar.style.top = Y + 'px'; sbar.style.left = X + 'px';
@@ -3232,14 +3237,19 @@
   // One place for the notes and the slides.
   const DOCKS = ['b', 't', 'l', 'r'];
   // In the notes: .fold when all the buttons do not fit in one row (or column); then the writing tools show only while in use (.tools).
+  // [button, the height up to which it is left out of a column]
+  const COLUMN = [['text', 1012], ['snip', 978], ['shape', 944], ['hl', 910], ['clr', 910], ['laser', 846], ['sel', 814], ['er', 780], ['redo', 746], ['theme', 712], ['hide', 680]];
   function layoutPill() {
     const pill = $('sPill'), room = innerHeight - (parseFloat(root.style.getPropertyValue('--topbars')) || 120);
-    const want = PRES ? 'b' : pill.dataset.dock || 'b', at = 'lr'.includes(want) && (slides ? innerHeight < 674 : room < 562) ? 'b' : want, wide = innerWidth - (view === 'lecture' && navDocked() ? 310 : 0);   // no room for a column
+    const tall = innerHeight - (view === 'lecture' && slides ? barRoom() : 0);   // slides: the height a column has below the top bar
+    const want = PRES ? 'b' : pill.dataset.dock || 'b', at = 'lr'.includes(want) && (slides ? tall < 674 : room < 562) ? 'b' : want, wide = innerWidth - (view === 'lecture' && navDocked() ? 310 : 0);   // no room for a column
     DOCKS.forEach(x => pill.classList.toggle('dock-' + x, x === at));
     pill.classList.toggle('fold', !slides && ('lr'.includes(at) ? room < (pageUnit ? 616 : 816) : wide < (pageUnit ? 641 : 978)));   // on the other pages it has fewer buttons
     const row = !slides && !pageUnit;   // the row loses "copy a part", which is in the ••• menu too, then light or dark, which is in the maroon bar too
     pill.classList.toggle('snug', row && wide < 1048); pill.classList.toggle('tiny', row && wide < 1014);
     pill.classList.toggle('tools', !!Ink.tool);
+    // a column in the slides leaves out what does not fit; those are in the ••• menu
+    COLUMN.forEach(([p, h]) => { const b = pill.querySelector(`[data-p="${p}"]`); if (b) b.classList.toggle('nofit', slides && 'lr'.includes(at) && tall <= h); });
   }
   function setDock(d) {
     if (!DOCKS.includes(d)) d = 'b';
