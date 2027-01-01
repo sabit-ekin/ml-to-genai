@@ -49,6 +49,7 @@ body { margin: 0; height: 100dvh; background: var(--bg); color: var(--ink); font
 button { font: 600 14.5px/1.2 var(--ui); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; min-height: 40px; min-width: 44px; cursor: pointer; touch-action: manipulation; }
 button:hover { border-color: currentColor; } button:focus-visible { outline: 3px solid var(--maroon-ink); outline-offset: 2px; } button[aria-pressed="true"] { border-color: var(--maroon-ink); color: var(--maroon-ink); box-shadow: inset 0 0 0 1px var(--maroon-ink); }
 button.go { background: var(--maroon); border-color: var(--maroon); color: #fff; padding-inline: 20px; } button.big { font-size: 16px; }
+#exit { display: flex; align-items: center; gap: 6px; margin-right: 6px; } #exit svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; }
 .seg { gap: 0; } .seg button { border-radius: 0; margin-left: -1px; } .seg button:first-child { border-radius: 8px 0 0 8px; margin: 0; } .seg button:last-child { border-radius: 0 8px 8px 0; } .seg button[aria-pressed="true"] { position: relative; }
 .say { flex: none; display: flex; align-items: center; gap: 12px; border: 1px solid var(--maroon-ink); border-radius: 8px; padding: 6px 8px 6px 14px; font-size: 15px; } .say span { flex: 1; } .say button { flex: none; }
 #live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -67,7 +68,7 @@ button.go { background: var(--maroon); border-color: var(--maroon); color: #fff;
   </div>
 </div>
 <div class="bar">
-  <div class="grp"><span class="clock" id="clock" role="timer" aria-label="Time since you started">00:00</span><button id="pause">Pause</button><button id="reset">Reset</button><small id="time"></small></div>
+  <div class="grp"><button id="exit" aria-label="Exit the speaker notes" title="Close the speaker notes and go back to the slides"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>Exit</button><span class="clock" id="clock" role="timer" aria-label="Time since you started">00:00</span><button id="pause">Pause</button><button id="reset">Reset</button><small id="time"></small></div>
   <span class="sp"></span>
   <div class="grp seg" role="group" aria-label="Sizes"><button data-set="0">Big slide</button><button data-set="1">Even</button><button data-set="2">Big notes</button></div>
   <div class="grp seg" role="group" aria-label="Text size of the notes"><button id="less" aria-label="Smaller notes" title="Smaller notes">A−</button><button id="more" aria-label="Larger notes" title="Larger notes">A+</button></div>
@@ -209,6 +210,18 @@ button.go { background: var(--maroon); border-color: var(--maroon); color: #fff;
   let fs = +store('entc689-notes-size') || 18;
   const size = d => { fs = Math.max(13, Math.min(44, fs + d)); $('notes').style.setProperty('--fs', fs + 'px'); if (d) store('entc689-notes-size', String(fs)); };
   size(0); $('less').onclick = () => size(-2); $('more').onclick = () => size(2);
+
+  // Exit (instructor, Dec 31, 2026). Beside open slides this window closes. In a Home Screen app on an iPad it has taken the place of the slides and there
+  // is no browser button to leave it, so the slides come back in the same window, at the slide shown here.
+  $('exit').onclick = () => {
+    const hash = last ? last.hash : /^#lecture-/.test(location.hash) ? location.hash : '#home';
+    let o = null; try { o = window.opener && window.opener !== window && !window.opener.closed && window.opener.document ? window.opener : null; } catch (e) { /* that window shows another site now */ }
+    if (o) {
+      try { if (TABLET && o.document.documentElement.classList.contains('slides')) o.location.hash = hash; } catch (e) { /* gone */ }   // a tab in the background may have missed the last slides
+      window.close();
+    }
+    setTimeout(() => location.replace('index.html' + hash), o ? 400 : 0);   // still here: it could not be closed
+  };
 
   // Next, Back and every key work on the slide in "Now", wherever the focus is
   $('fwd').onclick = () => key({ key: 'ArrowRight' }); $('prev').onclick = () => key({ key: 'ArrowLeft' });
