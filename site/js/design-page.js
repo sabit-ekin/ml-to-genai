@@ -33,7 +33,7 @@
         <h2>Toolbar</h2>
         <p class="ds-lead">The bar with the pen and the other tools, on every page.</p>
         <div class="show-row ds-tools"><span id="dsTbL">Show toolbar</span><button type="button" class="pswitch" data-tools role="switch" aria-checked="${toolsOn()}" aria-labelledby="dsTbL"><i aria-hidden="true"></i></button></div>
-        <div class="ds-opts ds-lines" role="radiogroup" aria-labelledby="dsBarLbl"><span id="dsBarLbl">Look</span><span class="ds-seg">${[['', 'Tinted'], ['fill', 'Filled'], ['glass', 'Glass']].map(([v, t]) => `<label><input type="radio" name="dsBar" value="${v}">${t}</label>`).join('')}</span></div>
+        <div class="ds-opts ds-lines" role="radiogroup" aria-labelledby="dsBarLbl"><span id="dsBarLbl">While in use</span><span class="ds-seg">${[['', 'Tinted'], ['fill', 'Filled'], ['glass', 'Glass']].map(([v, t]) => `<label><input type="radio" name="dsBar" value="${v}">${t}</label>`).join('')}</span></div>
         <div class="ds-opts ds-lines ds-rest" role="radiogroup" aria-labelledby="dsRestLbl" aria-describedby="dsRestSay"><span id="dsRestLbl">When not in use</span><span class="ds-seg">${[['', 'Always shown'], ['fade', 'Faded'], ['clear', 'See-through'], ['faint', 'Almost gone']].map(([v, t]) => `<label><input type="radio" name="dsRest" value="${v}">${t}</label>`).join('')}</span></div>
         <p class="ds-note" id="dsRestSay">Faded, see-through or almost gone, the toolbar comes back in full when you move the mouse onto it or tap it.</p>
         <h3 id="ds-tool">Toolbar color</h3>${swatches('tool', { list: Object.assign({ auto: { name: 'As headings' } }, D.INK), color: c => (c.l ? [c.l[0], c.d[1]] : ['var(--maroon)', 'var(--maroon-ink)']) })}
